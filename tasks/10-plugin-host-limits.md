@@ -14,25 +14,25 @@ Three host functions do not apply the per-plugin boundaries the plugin documenta
 
 ## Current behavior
 
-- A route pattern can match paths outside `/<own-namespace>/...` (prefix-sharing namespaces such as `shop` vs `shop-extra`, and reserved/core namespaces).
-- Transients and options are not counted by the per-plugin storage quota, and option values have no size check, although the README says options have size checks; options are loaded into every instance's settings cache.
+- `compileRestRoute` builds `^/` + QuoteMeta(ns) + `(?:` + route + `)$`; a top-level `|` inside the route lets a later alternative continue right after the namespace (e.g. route `/x|-extra/y` matches `/shop-extra/y`), so a pattern can match another plugin's namespace or a core one.
+- Transients and options are not counted by the per-plugin storage quota, and option values have no size check (unlike `StorageSet`, `plugins.go`); options are loaded into every instance's settings cache.
 - An ownerless core job dispatches every plugin subscribed to that hook in the elevated scheduled-event scope, so a plugin without the `cron` permission gets the write rights that scope grants.
 
 ## Expected behavior
 
-- Route patterns match only `/<namespace>/` + rest (exact segment boundary); reserved namespaces are refused at registration.
+- Route patterns match only `/<namespace>/...` (exact segment boundary), whatever alternatives the pattern holds.
 - One per-plugin quota covers storage, transients and options; option values have the documented size limit.
 - A job runs callbacks of its owner only: plugin-scheduled events go to the scheduling plugin, ownerless core jobs run core callbacks only.
 
 ## Suggested approach
 
-- Anchor the compiled regexp as `^/` + QuoteMeta(namespace) + `/(?:` + pattern + `)$` and refuse namespaces in `reservedSlugs`.
-- Route `TransientSet` and `UpdateOption` through the same quota accounting as plugin storage; add the value size check.
+- Compile as `^/` + QuoteMeta(ns) + `/(?:` + strings.TrimPrefix(route, "/") + `)$` (routes start with `/`, so no double slash), so every alternative stays under `/ns/`.
+- Route `TransientSet` and `UpdateOption` through the same quota accounting as plugin storage; add a value size limit for options (e.g. the same limit as plugin storage values).
 - In `runJob`, when the job has no owner, skip plugin hook subscribers (or require the `cron` permission and the plugin's own events).
 
 ## Tests to add (fail on main, pass with the change)
 
-- Plugin tests: a pattern that would match `/<other-ns>/x` does not; a reserved namespace is refused.
+- Plugin tests: route `/x|-extra/y` under namespace `shop` does not match `/shop-extra/y`; `/shop/x` still matches.
 - Many transients/options from one plugin hit the quota error; an oversized option value is refused.
 - Ownerless core job does not call a plugin's hook callback; the plugin's own scheduled event still runs.
 
