@@ -10,8 +10,8 @@ Four front-end outputs print values that users without `unfiltered_html` (or sco
 
 - Contact form template: `internal/server/gontact_admin.go` `gontactSaveScreen`, `gontact_plugin.go` `gontactSave` (stored unfiltered), `gontact_render.go` `formHTML` (rendered inline); `csp_trusted.go` `cspTrustTypes`
 - Cookie policy URL: `internal/server/rest_pursae_options.go` `pursaeOptionsHandler` → `gooike.go` `gooikeSave` (no URL check on this path; the settings screen uses `gooikeURL`); printed by `gooike_front.go` `gooikeMarkup`
-- SEO RSS footer: `internal/server/seogo_front.go` `seogoFeedContent.fill` (substituted values such as the post title are expanded again and not escaped)
-- Consent config element: `internal/server/gooike_front.go` (config element in `wp_footer`), `web/gooike/gooike.js` reads it by id/selector that post content can also provide
+- SEO RSS footer: `internal/server/seogo_front.go` `seogoFeedContent`, local closure `fill` (variables are replaced, then `sc.replace` (`seogo_vars.go`) expands the result again and returns values unescaped)
+- Consent config element: `internal/server/gooike_front.go` prints `#gooike-config` in `wp_footer`; `web/gooike/gooike.js` reads `document.getElementById('gooike-config')`, which returns the first match, so an element with that id earlier in post content is used instead
 
 ## Current behavior
 
@@ -26,13 +26,16 @@ Four front-end outputs print values that users without `unfiltered_html` (or sco
 
 ## Suggested approach
 
-- Apply `wp.KsesPost` in `gontactSave` without `unfiltered_html`; call `gooikeURL` in `gooikeSave`; escape values in `seogoFeedContent.fill` and do the replacement in one pass; give the config element a per-response nonce attribute checked by `gooike.js`, and strip that id from KSES-allowed attributes.
+- Form: `gontactSave` has no user, so filter in `gontactSaveScreen` (and any REST save) with `wp.KsesPost` unless `u.Can("unfiltered_html")`.
+- Cookie URL: call `gooikeURL` in `gooikeSave` (or answer 400 in `pursaeOptionsHandler`).
+- Feed: in `fill`, expand once and HTML-escape each substituted value.
+- Consent: pages are cached, so avoid a per-response value; have `gooike.js` read its config from `document.currentScript` (a `data-config` attribute or the adjacent JSON element printed with the script) instead of a document-wide id lookup.
 
 ## Tests to add (fail on main, pass with the change)
 
 - Author saves a form template with `<b data-x="1">` → stored filtered; administrator keeps it.
 - Settings-scoped REST save of a non-http(s) policy URL → 400.
-- Post titled `<b data-x=1>` with a footer template using `%%title%%` → escaped in `content:encoded`.
+- Post inserted directly (title filtering would change it) titled `<b data-x=1>`, footer template with `%%title%%` → escaped in `content:encoded`.
 - Post content containing an element with the config id → banner still shown, categories unchanged.
 
 ## Done when
