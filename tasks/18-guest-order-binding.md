@@ -10,7 +10,7 @@ Guest order pages and the guest session rely on values a client can set or copy;
 
 - Thank-you page: `internal/server/goo_front_checkout.go` `gooCheckoutPageView`, `gooThankYouHTML` (order id + key in URL); siblings requiring the session (`gooSessionOwnsOrder`) or billing e-mail: Store API order route, cancel path, downloads
 - Guest session: `internal/server/goo_session.go` `gooSessionFor` (accepts a client-chosen session key), `gooSaveSession`; `goo_checkout.go` `gooProcessCheckout` (no re-key)
-- Stripe: `internal/server/goo_gateway_stripe.go` `gooStripeReturn` (Checkout Session branch checks `client_reference_id` only), `gooStripeApplyIntent` (PaymentIntent branch checks `order_id` and `order_key` metadata)
+- Stripe: `internal/server/goo_gateway_stripe.go` `gooStripeReturn` (Checkout Session branch checks `client_reference_id` only), `gooStripeIntentIsFor` (used by the PaymentIntent branch and the webhook; compares `order_id` and `order_key` metadata). The Checkout Session is already created with that metadata (`gooStripeOrderMeta` for `metadata` and `payment_intent_data[metadata]`); only the return path does not compare it.
 
 ## Current behavior
 
@@ -28,7 +28,8 @@ Guest order pages and the guest session rely on values a client can set or copy;
 
 - Reuse `gooSessionOwnsOrder` and the billing-e-mail form of the order-tracking page in `gooThankYouHTML`.
 - In `gooSessionFor` only accept keys that exist server-side; rotate the key in `gooProcessCheckout` after the order is created.
-- Set `order_key` metadata when creating the Checkout Session and compare it in `gooStripeReturn`.
+- In the Checkout Session branch of `gooStripeReturn`, compare the session's `metadata` (`order_id`, `order_key`) with the order, as `gooStripeIntentIsFor` does for intents.
+- Session rotation must keep the cart contents and the guest's order list (`gooRememberGuestOrder`); an emailed or other-browser thank-you link falls back to the billing e-mail form, not to an error.
 
 ## Tests to add (fail on main, pass with the change)
 
