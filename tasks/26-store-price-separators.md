@@ -18,15 +18,15 @@ The thousand/decimal separator settings are stored as given and inserted into pr
 
 ## Expected behavior
 
-- Separators are validated on every save path (short plain text, no `<`, `>`, `&`, quotes, control characters, e.g. max 3 runes) and the formatted price escapes them when printed.
+- Separators are validated on every save path (short plain text, e.g. max 3 runes, no `<`, `>`, `&`, quotes or control characters; a non-breaking or thin space is entered as the character itself) and the formatted price escapes them when printed.
 
 ## Suggested approach
 
-- Add a validator used by `gooSaveSetting` for `woocommerce_price_thousand_sep`, `woocommerce_price_decimal_sep` (and currency symbol position values); in `gooNumberFormat` (or the HTML wrapper) HTML-escape the separators.
+- Add a validator used by `gooSaveSetting` for the fields `price_thousand_sep` and `price_decimal_sep` (`goo_options.go`; the REST URL form adds a `woocommerce_` prefix that `gooFieldIn` strips), in one place every save path uses (`gooSetOpts` callers: `goo_admin_settings.go`, `goo_rest_v3_misc.go`, `goo_demo.go`); in `gooNumberFormat` (or the HTML wrapper) HTML-escape the separators.
 
 ## Tests to add (fail on main, pass with the change)
 
-- PUT `/wc/v3/settings/general/woocommerce_price_decimal_sep` with `<b data-x="1">` → 400; a value stored directly in the DB still renders escaped on the shop page and the admin product list.
+- PUT `/wp-json/wc/v3/settings/general/woocommerce_price_decimal_sep` with `<b data-x="1">` → 400; a value stored directly in the DB still renders escaped on the shop page and the admin product list.
 
 ## Done when
 
