@@ -4,11 +4,11 @@ import (
 	"fmt"
 	"html"
 	"path"
-	"regexp"
 	"sort"
 	"strconv"
 	"strings"
 	"unicode/utf8"
+	"wpgo/internal/lazyre"
 
 	xhtml "golang.org/x/net/html"
 	"golang.org/x/net/html/atom"
@@ -288,7 +288,7 @@ func SiteLeafParent(key string) (string, bool) {
 // siteFieldRE matches the custom field names BindSite stores as plain post meta: design_<n> (the
 // varying parts of a group's pages) and list<n>_<k> (a listing's card fields), each with its
 // attribute companions (<name>_href, <name>_src, <name>_alt, <name>_aria_current, …).
-var siteFieldRE = regexp.MustCompile(`^(design_[1-9][0-9]{0,3}|list[1-9][0-9]{0,3}_[1-9][0-9]{0,3})(_[a-z]+(_[a-z]+)?)?$`)
+var siteFieldRE = lazyre.MustCompile(`^(design_[1-9][0-9]{0,3}|list[1-9][0-9]{0,3}_[1-9][0-9]{0,3})(_[a-z]+(_[a-z]+)?)?$`)
 
 // SiteFieldName reports whether name is a custom field a site import stores as plain post meta
 // (design_<n>, list<n>_<k> and their attribute companions). The front end lets a code binding read
@@ -556,7 +556,7 @@ func normMarkup(src string) string {
 	return out
 }
 
-var wsRunRE = regexp.MustCompile(`[ \t\r\n\f]+`)
+var wsRunRE = lazyre.MustCompile(`[ \t\r\n\f]+`)
 
 // bindDebug, when set (tests), is told where a planned binding did not reproduce the design.
 var bindDebug func(what, got, want string)
@@ -843,7 +843,7 @@ func originalIDAttr(k string) bool {
 	return k == "id" || k == "class" || strings.HasPrefix(k, "data-") && k != AttrCodeID && !strings.HasPrefix(k, "data-wb-")
 }
 
-var digitRunRE = regexp.MustCompile(`[0-9]{2,}`)
+var digitRunRE = lazyre.MustCompile(`[0-9]{2,}`)
 
 func digitsNormed(vals []string) []string {
 	out := make([]string, len(vals))
@@ -902,7 +902,7 @@ type generalizer struct {
 
 var bindableAttrs = toSet([]string{"href", "src", "srcset", "sizes", "width", "height", "alt", "datetime", "target"})
 
-var delayRE = regexp.MustCompile(`(?i)(animation|transition)-delay\s*:\s*[^;]*;?`)
+var delayRE = lazyre.MustCompile(`(?i)(animation|transition)-delay\s*:\s*[^;]*;?`)
 
 func attrMap(n *xhtml.Node) (map[string]string, []string) {
 	m := map[string]string{}
@@ -1287,7 +1287,7 @@ func groupHead(head string) string {
 	return normVolatile(groupHeadRE.ReplaceAllString(head, ""), nil)
 }
 
-var groupHeadRE = regexp.MustCompile(`(?is)<script\b[^>]*type="application/ld\+json"[^>]*>.*?</script>\n?`)
+var groupHeadRE = lazyre.MustCompile(`(?is)<script\b[^>]*type="application/ld\+json"[^>]*>.*?</script>\n?`)
 
 // splitVariants partitions the pages by the html region (other than the largest) whose
 // normalized versions take two to four values shared by two pages or more.

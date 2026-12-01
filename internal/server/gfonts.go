@@ -12,11 +12,11 @@ import (
 	"os"
 	"path"
 	"path/filepath"
-	"regexp"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
+	"wpgo/internal/lazyre"
 
 	"wpgo/internal/webbuilder"
 )
@@ -156,9 +156,9 @@ func gfontURL(f webbuilder.FontFamily) string {
 }
 
 var (
-	gfontCSSURLRe  = regexp.MustCompile(`url\(([^)]+)\)`)
-	gfontFaceRe    = regexp.MustCompile(`(?s)@font-face\s*\{[^}]*\}`)
-	gfontDisplayRe = regexp.MustCompile(`font-display\s*:[^;}]*`)
+	gfontCSSURLRe  = lazyre.MustCompile(`url\(([^)]+)\)`)
+	gfontFaceRe    = lazyre.MustCompile(`(?s)@font-face\s*\{[^}]*\}`)
+	gfontDisplayRe = lazyre.MustCompile(`font-display\s*:[^;}]*`)
 )
 
 // gfontDownload fetches a family's CSS and font files and writes the local stylesheet.
@@ -266,10 +266,10 @@ func gfontWriteFileAtomic(p string, b []byte) error {
 var gfontPreloadCache sync.Map // path -> [2]string{mtime, file}
 
 var (
-	gfontFaceCommentRe = regexp.MustCompile(`(?s)/\*\s*([a-z0-9-]+)\s*\*/\s*(@font-face\s*\{[^}]*\})`)
-	gfontFaceWeightRe  = regexp.MustCompile(`font-weight\s*:\s*(\d+|normal)`)
-	gfontFaceStyleRe   = regexp.MustCompile(`font-style\s*:\s*(\w+)`)
-	gfontFaceWoff2Re   = regexp.MustCompile(`url\(\.\./fonts/([^)]+\.woff2)\)`)
+	gfontFaceCommentRe = lazyre.MustCompile(`(?s)/\*\s*([a-z0-9-]+)\s*\*/\s*(@font-face\s*\{[^}]*\})`)
+	gfontFaceWeightRe  = lazyre.MustCompile(`font-weight\s*:\s*(\d+|normal)`)
+	gfontFaceStyleRe   = lazyre.MustCompile(`font-style\s*:\s*(\w+)`)
+	gfontFaceWoff2Re   = lazyre.MustCompile(`url\(\.\./fonts/([^)]+\.woff2)\)`)
 )
 
 // gfontPreloadFile picks the face to preload: regular (400 normal), latin subset when marked.

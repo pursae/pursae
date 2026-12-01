@@ -18,11 +18,11 @@ import (
 	"os"
 	"path"
 	"path/filepath"
-	"regexp"
 	"sort"
 	"strconv"
 	"strings"
 	"time"
+	"wpgo/internal/lazyre"
 
 	"wpgo/internal/backupcrypt"
 	"wpgo/internal/config"
@@ -194,11 +194,11 @@ func (st bmgrRemoteSettings) problem() error {
 }
 
 var (
-	bmgrRemoteBucketRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{1,61}[A-Za-z0-9]$`)
-	bmgrRemotePrefixRe = regexp.MustCompile(`^[A-Za-z0-9._/-]{0,200}$`)
-	bmgrRemoteRegionRe = regexp.MustCompile(`^[A-Za-z0-9-]{0,40}$`)
+	bmgrRemoteBucketRe = lazyre.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{1,61}[A-Za-z0-9]$`)
+	bmgrRemotePrefixRe = lazyre.MustCompile(`^[A-Za-z0-9._/-]{0,200}$`)
+	bmgrRemoteRegionRe = lazyre.MustCompile(`^[A-Za-z0-9-]{0,40}$`)
 	// bmgrRemoteNameRe is an encrypted archive in the bucket: an archive name plus ".enc".
-	bmgrRemoteNameRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,120}\.zip\.enc$`)
+	bmgrRemoteNameRe = lazyre.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,120}\.zip\.enc$`)
 )
 
 // bmgrRemoteCleanPrefix makes "backups", "/backups/" and "backups//" the folder "backups/".

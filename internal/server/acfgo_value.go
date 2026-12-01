@@ -8,12 +8,12 @@ import (
 	"html/template"
 	"maps"
 	"path"
-	"regexp"
 	"slices"
 	"sort"
 	"strconv"
 	"strings"
 	"time"
+	"wpgo/internal/lazyre"
 
 	"wpgo/internal/store"
 	"wpgo/internal/wp"
@@ -558,7 +558,7 @@ func (s *Server) acfgoCloneBase(f acfField, base string) string {
 	return base
 }
 
-var acfgoHexColor = regexp.MustCompile(`^#?[0-9a-fA-F]{3,8}$|^rgba?\(`)
+var acfgoHexColor = lazyre.MustCompile(`^#?[0-9a-fA-F]{3,8}$|^rgba?\(`)
 
 // acfgoSanitize turns submitted input into the stored value of a simple field.
 func (s *Server) acfgoSanitize(ctx context.Context, o *acfObject, w *acfWrite, f acfField, in any, unfiltered bool) any {
@@ -1282,8 +1282,8 @@ func acfgoColorArray(v string) map[string]any {
 }
 
 var (
-	acfgoYouTubeRe = regexp.MustCompile(`(?i)(?:youtube\.com/watch\?(?:.*&)?v=|youtu\.be/|youtube\.com/embed/|youtube\.com/shorts/)([\w-]{6,})`)
-	acfgoVimeoRe   = regexp.MustCompile(`(?i)vimeo\.com/(?:video/)?(\d+)`)
+	acfgoYouTubeRe = lazyre.MustCompile(`(?i)(?:youtube\.com/watch\?(?:.*&)?v=|youtu\.be/|youtube\.com/embed/|youtube\.com/shorts/)([\w-]{6,})`)
+	acfgoVimeoRe   = lazyre.MustCompile(`(?i)vimeo\.com/(?:video/)?(\d+)`)
 )
 
 // acfgoEmbedHTML is the oEmbed HTML of a URL for the providers that need no API call; anything

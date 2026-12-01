@@ -12,11 +12,11 @@ import (
 	"net/url"
 	"os"
 	"path"
-	"regexp"
 	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
+	"wpgo/internal/lazyre"
 
 	"github.com/gin-gonic/gin"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -235,7 +235,7 @@ func (s *Server) appHandler() http.Handler {
 	})
 }
 
-var legacyPHP = regexp.MustCompile(`^/(wp-admin/[a-z0-9-]+|wp-login|wp-comments-post)\.php$`)
+var legacyPHP = lazyre.MustCompile(`^/(wp-admin/[a-z0-9-]+|wp-login|wp-comments-post)\.php$`)
 
 // stripPHP maps a WordPress-style .php URL to its clean path.
 func stripPHP(p string) (string, bool) {

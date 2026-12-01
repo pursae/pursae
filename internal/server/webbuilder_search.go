@@ -3,8 +3,8 @@ package server
 import (
 	"context"
 	"html"
-	"regexp"
 	"strings"
+	"wpgo/internal/lazyre"
 )
 
 // The Web Builder search form (form[data-wb-search], contract §11.5) is published with the home URL
@@ -14,8 +14,8 @@ import (
 // (Pursae Multi Language).
 
 var (
-	wbFormTagRE  = regexp.MustCompile(`<form\b[^>]*>`)
-	wbTagAttrsRE = regexp.MustCompile(`\s+([^\s"'>/=]+)(?:="([^"]*)")?`)
+	wbFormTagRE  = lazyre.MustCompile(`<form\b[^>]*>`)
+	wbTagAttrsRE = lazyre.MustCompile(`\s+([^\s"'>/=]+)(?:="([^"]*)")?`)
 )
 
 // wbSearchForms rewrites the action of every search form of a filled snapshot to the home of the

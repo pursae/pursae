@@ -7,10 +7,10 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
-	"regexp"
 	"sort"
 	"strconv"
 	"strings"
+	"wpgo/internal/lazyre"
 
 	"github.com/gin-gonic/gin"
 
@@ -325,10 +325,10 @@ func optionGroupNames() []string {
 // secretMask replaces stored secrets on output.
 const secretMask = "********"
 
-var secretKey = regexp.MustCompile(`(?i)(pass(word)?|secret|token|api[_-]?key|access[_-]?key|private|license|client[_-]?id|signing|webhook|smtp_auth|key$)`)
+var secretKey = lazyre.MustCompile(`(?i)(pass(word)?|secret|token|api[_-]?key|access[_-]?key|private|license|client[_-]?id|signing|webhook|smtp_auth|key$)`)
 
 // secretURLKey names the URL fields of a secret-looking object (a webhook's urls).
-var secretURLKey = regexp.MustCompile(`(?i)^(urls?|endpoints?)$`)
+var secretURLKey = lazyre.MustCompile(`(?i)^(urls?|endpoints?)$`)
 
 // maskSecrets replaces non-empty string values whose key looks secret.
 func maskSecrets(v any, key string) any {

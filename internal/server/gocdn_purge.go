@@ -17,6 +17,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"wpgo/internal/lazyre"
 
 	"wpgo/internal/gocdn"
 )
@@ -32,7 +33,7 @@ import (
 // automatic purge of GoCDN (purge everything) and every deleted offloaded file (its URLs) is sent
 // to it. Secrets are sealed like the storage secret and never shown again.
 
-var gocdnZoneID = regexp.MustCompile(`^[a-f0-9]{32}$`)
+var gocdnZoneID = lazyre.MustCompile(`^[a-f0-9]{32}$`)
 
 // The providers' API bases (tests point them at httptest fakes).
 var (
@@ -51,7 +52,7 @@ type gocdnPurger struct {
 }
 
 var gocdnPurgers = []gocdnPurger{
-	{Key: "cloudflare", Name: "Cloudflare", ZoneLabel: "Zone ID", SecretName: "API token", Zone: gocdnZoneID,
+	{Key: "cloudflare", Name: "Cloudflare", ZoneLabel: "Zone ID", SecretName: "API token", Zone: gocdnZoneID.Regexp(),
 		Help: "A token with the Zone › Cache Purge permission; the zone ID is on the zone's Overview page."},
 	{Key: "cloudfront", Name: "Amazon CloudFront", ZoneLabel: "Distribution ID", KeyIDLabel: "Access key ID", SecretName: "Secret access key",
 		Zone: regexp.MustCompile(`^[A-Z0-9]{8,32}$`), Help: "An IAM key allowed cloudfront:CreateInvalidation on the distribution. Purging everything invalidates /*."},

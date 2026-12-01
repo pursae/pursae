@@ -5,13 +5,13 @@ import (
 	"encoding/json"
 	"errors"
 	"html/template"
-	"regexp"
 	"sort"
 	"strconv"
 	"strings"
 	"time"
 	"unicode"
 	"unicode/utf8"
+	"wpgo/internal/lazyre"
 
 	"wpgo/internal/store"
 )
@@ -172,8 +172,8 @@ func forumDefaultBadges() []forumBadge {
 // Sanitizing ------------------------------------------------------------------------------------------
 
 var (
-	forumColorRe = regexp.MustCompile(`^#(?:[0-9a-f]{3}|[0-9a-f]{6})$`)
-	forumIDRe    = regexp.MustCompile(`^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$`)
+	forumColorRe = lazyre.MustCompile(`^#(?:[0-9a-f]{3}|[0-9a-f]{6})$`)
+	forumIDRe    = lazyre.MustCompile(`^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$`)
 )
 
 // forumColor is c as a lowercase #hex colour, or def when it is not one.

@@ -6,6 +6,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"wpgo/internal/lazyre"
 )
 
 // Pursae SEO post and term meta. Every field has its own _seogo_* key; reads fall back to the keys
@@ -71,7 +72,7 @@ func seogoRaw(m map[string]any, key string) (string, bool) {
 	return string(b), true
 }
 
-var phpStrRe = regexp.MustCompile(`s:\d+:"([^"]*)"`)
+var phpStrRe = lazyre.MustCompile(`s:\d+:"([^"]*)"`)
 
 // phpList reads the values of a serialized PHP array (a:2:{i:0;s:5:"index";…}) or a comma list.
 func phpList(v string) []string {
@@ -187,7 +188,7 @@ func yoastVars(v string) string {
 	return yoastVarRe.ReplaceAllString(v, "%$1%")
 }
 
-var yoastVarRe = regexp.MustCompile(`%%([a-zA-Z0-9_]+)%%`)
+var yoastVarRe = lazyre.MustCompile(`%%([a-zA-Z0-9_]+)%%`)
 
 // seogoSetMeta writes one field under Pursae SEO's key ("" removes it so the fallbacks apply again
 // only when no Yoast/Rank Math value exists; otherwise an empty override is stored).

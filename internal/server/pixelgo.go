@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"regexp"
 	"strings"
+	"wpgo/internal/lazyre"
 
 	"github.com/gin-gonic/gin"
 
@@ -313,15 +314,15 @@ func pixelMerge(def, saved pixelSettings) pixelSettings {
 }
 
 var (
-	pixelNameRe  = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9_ -]{0,39}$`)
-	pixelParamRe = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9_]{0,39}$`)
-	pixelNumsRe  = regexp.MustCompile(`[^0-9,]+`)
-	pixelExtRe   = regexp.MustCompile(`[^a-z0-9]+`)
-	pixelCurRe   = regexp.MustCompile(`^[A-Z]{3}$`)
-	pixelIDRe    = regexp.MustCompile(`^[a-z0-9]{6,16}$`)
-	pixelAcctRe  = regexp.MustCompile(`^[0-9]{0,24}$`)
-	pixelLabelRe = regexp.MustCompile(`^[A-Za-z0-9_-]+$`)
-	pixelValueRe = regexp.MustCompile(`^[0-9]{1,9}(\.[0-9]{1,4})?$`)
+	pixelNameRe  = lazyre.MustCompile(`^[A-Za-z][A-Za-z0-9_ -]{0,39}$`)
+	pixelParamRe = lazyre.MustCompile(`^[A-Za-z][A-Za-z0-9_]{0,39}$`)
+	pixelNumsRe  = lazyre.MustCompile(`[^0-9,]+`)
+	pixelExtRe   = lazyre.MustCompile(`[^a-z0-9]+`)
+	pixelCurRe   = lazyre.MustCompile(`^[A-Z]{3}$`)
+	pixelIDRe    = lazyre.MustCompile(`^[a-z0-9]{6,16}$`)
+	pixelAcctRe  = lazyre.MustCompile(`^[0-9]{0,24}$`)
+	pixelLabelRe = lazyre.MustCompile(`^[A-Za-z0-9_-]+$`)
+	pixelValueRe = lazyre.MustCompile(`^[0-9]{1,9}(\.[0-9]{1,4})?$`)
 )
 
 // pixelSanitize keeps the settings consistent: IDs match their platform, names and numbers are valid.

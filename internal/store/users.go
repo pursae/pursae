@@ -5,10 +5,10 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"regexp"
 	"strconv"
 	"strings"
 	"time"
+	"wpgo/internal/lazyre"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -386,4 +386,4 @@ func prefixed(alias, cols string) string {
 }
 
 // colRe matches identifiers in our column lists, with a trailing "(" for function calls.
-var colRe = regexp.MustCompile(`[a-z_][a-z0-9_]*\(?`)
+var colRe = lazyre.MustCompile(`[a-z_][a-z0-9_]*\(?`)

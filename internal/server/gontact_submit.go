@@ -13,11 +13,11 @@ import (
 	"net/http"
 	"net/mail"
 	"path/filepath"
-	"regexp"
 	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
+	"wpgo/internal/lazyre"
 
 	"github.com/gin-gonic/gin"
 
@@ -146,7 +146,7 @@ func (sub *gfSubmission) flatPosted() map[string]string {
 	return out
 }
 
-var gfNullRe = regexp.MustCompile("\x00")
+var gfNullRe = lazyre.MustCompile("\x00")
 
 // formValues returns the values posted under name or name[] (PHP's array syntax).
 func (sub *gfSubmission) formValues(name string) []string {
@@ -208,10 +208,10 @@ func (sub *gfSubmission) setupPostedData() {
 }
 
 var (
-	gfTelRe  = regexp.MustCompile(`^[+]?[0-9() -]*[0-9][0-9() -]*$`)
-	gfDateRe = regexp.MustCompile(`^[0-9]{4,}-[0-9]{2}-[0-9]{2}$`)
-	gfNumRe  = regexp.MustCompile(`^[-]?(?:[0-9]+|[0-9]*[.][0-9]+)(?:[eE][+-]?[0-9]+)?$`)
-	gfURLRe  = regexp.MustCompile(`(?i)^[a-z][a-z0-9.+-]*:[^\s]+$`)
+	gfTelRe  = lazyre.MustCompile(`^[+]?[0-9() -]*[0-9][0-9() -]*$`)
+	gfDateRe = lazyre.MustCompile(`^[0-9]{4,}-[0-9]{2}-[0-9]{2}$`)
+	gfNumRe  = lazyre.MustCompile(`^[-]?(?:[0-9]+|[0-9]*[.][0-9]+)(?:[eE][+-]?[0-9]+)?$`)
+	gfURLRe  = lazyre.MustCompile(`(?i)^[a-z][a-z0-9.+-]*:[^\s]+$`)
 )
 
 // gfIsEmail is wpcf7_is_email(): one address with a dotted domain.
@@ -985,16 +985,16 @@ func (s *Server) gontactDeleteREST(c *gin.Context, r *restRequest) {
 
 // Compiled once (they used to be compiled on every call).
 var (
-	gfUnitTagRe     = regexp.MustCompile(`^wpcf7-f[0-9]+(-p[0-9]+)?-o[0-9]+$`)
-	gfSchemeRe      = regexp.MustCompile(`(?i)^[a-z][a-z0-9.+-]*:`)
-	gfTelStripRe    = regexp.MustCompile(`[\s\x{00a0}\x{200b}-\x{200d}\x{2060}\x{feff}\x{3000}\-\x{2010}-\x{2015}]+`)
-	gfFileSpecialRe = regexp.MustCompile(`[?\[\]/\\=<>:;,'"&$#*()|~` + "`" + `!{}%+’«»”“\x00-\x1f]+`)
-	gfFileDashRe    = regexp.MustCompile(`[\s-]+`)
-	gfBadExtRe      = regexp.MustCompile(`^\.(php|phtml|pht|phar|pl|py|cgi|asp|aspx|js|sh|exe|bat|html?|svg)\d*$`)
+	gfUnitTagRe     = lazyre.MustCompile(`^wpcf7-f[0-9]+(-p[0-9]+)?-o[0-9]+$`)
+	gfSchemeRe      = lazyre.MustCompile(`(?i)^[a-z][a-z0-9.+-]*:`)
+	gfTelStripRe    = lazyre.MustCompile(`[\s\x{00a0}\x{200b}-\x{200d}\x{2060}\x{feff}\x{3000}\-\x{2010}-\x{2015}]+`)
+	gfFileSpecialRe = lazyre.MustCompile(`[?\[\]/\\=<>:;,'"&$#*()|~` + "`" + `!{}%+’«»”“\x00-\x1f]+`)
+	gfFileDashRe    = lazyre.MustCompile(`[\s-]+`)
+	gfBadExtRe      = lazyre.MustCompile(`^\.(php|phtml|pht|phar|pl|py|cgi|asp|aspx|js|sh|exe|bat|html?|svg)\d*$`)
 )
 
 // gfTagMarkRe matches a form tag ([text* your-name "x"], [/group]) in a form template.
-var gfTagMarkRe = regexp.MustCompile(`\[[^\[\]<>]*\]`)
+var gfTagMarkRe = lazyre.MustCompile(`\[[^\[\]<>]*\]`)
 
 // gontactKsesForm filters a form template when its author lacks unfiltered_html: the template is
 // printed as markup on every page that shows the form. It uses the Contact form template policy

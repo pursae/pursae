@@ -12,6 +12,7 @@ import (
 	"regexp"
 	"strings"
 	"time"
+	"wpgo/internal/lazyre"
 
 	"github.com/gin-gonic/gin"
 
@@ -46,7 +47,7 @@ type appPasswordCreated struct {
 	Name, Password string
 }
 
-var uuidRe = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$`)
+var uuidRe = lazyre.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$`)
 
 // isUUID is wp_is_uuid( $uuid, 4 ) relaxed to any RFC 4122 version.
 func isUUID(v string) bool { return uuidRe.MatchString(strings.ToLower(v)) }

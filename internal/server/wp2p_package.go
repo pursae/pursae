@@ -16,9 +16,9 @@ import (
 	"io"
 	"os"
 	"path/filepath"
-	"regexp"
 	"sort"
 	"strings"
+	"wpgo/internal/lazyre"
 
 	"golang.org/x/crypto/nacl/secretbox"
 )
@@ -267,7 +267,7 @@ type wp2pSkip struct {
 }
 
 // wp2pEntryRE are the archive entries an import reads; anything else is ignored.
-var wp2pEntryRE = regexp.MustCompile(`^(manifest\.json|options\.json|media/[0-9]{1,19}|(users|media|woo/(orders|coupons|customers|tax_rates))(\.[0-9]{6})?\.jsonl|content(\.[0-9]{6})?\.xml)$`)
+var wp2pEntryRE = lazyre.MustCompile(`^(manifest\.json|options\.json|media/[0-9]{1,19}|(users|media|woo/(orders|coupons|customers|tax_rates))(\.[0-9]{6})?\.jsonl|content(\.[0-9]{6})?\.xml)$`)
 
 // wp2pMaxEntry bounds one archive entry (a media file, or the WXR of a very large site).
 const wp2pMaxEntry = int64(16) << 30

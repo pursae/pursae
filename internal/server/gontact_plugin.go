@@ -9,10 +9,10 @@ import (
 	"html/template"
 	"net/http"
 	"net/url"
-	"regexp"
 	"strconv"
 	"strings"
 	"time"
+	"wpgo/internal/lazyre"
 
 	"github.com/gin-gonic/gin"
 
@@ -159,9 +159,9 @@ func (f *gfForm) message(key string) string {
 	return ""
 }
 
-var gfHashRe = regexp.MustCompile(`^[0-9a-fA-F]{7,40}$`)
+var gfHashRe = lazyre.MustCompile(`^[0-9a-fA-F]{7,40}$`)
 
-var gfSettingRe = regexp.MustCompile(`^([a-zA-Z0-9_]+)[\t ]*:(.*)$`)
+var gfSettingRe = lazyre.MustCompile(`^([a-zA-Z0-9_]+)[\t ]*:(.*)$`)
 
 // setting is additional_setting(): the values of every "name: value" line, last one wins in isTrue.
 func (f *gfForm) setting(name string) []string {

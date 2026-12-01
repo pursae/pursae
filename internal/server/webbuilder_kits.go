@@ -13,13 +13,13 @@ import (
 	"os"
 	"path"
 	"path/filepath"
-	"regexp"
 	"sort"
 	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
+	"wpgo/internal/lazyre"
 
 	"github.com/gin-gonic/gin"
 
@@ -50,8 +50,8 @@ const (
 )
 
 var (
-	wbKitSlugRE = regexp.MustCompile(`^[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?$`)
-	wbKitSegRE  = regexp.MustCompile(`^[A-Za-z0-9_][A-Za-z0-9._@+-]{0,127}$`)
+	wbKitSlugRE = lazyre.MustCompile(`^[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?$`)
+	wbKitSegRE  = lazyre.MustCompile(`^[A-Za-z0-9_][A-Za-z0-9._@+-]{0,127}$`)
 	// What a kit may hold: web assets only (no HTML documents, no server-side code).
 	wbKitExts = map[string]bool{
 		".css": true, ".js": true, ".mjs": true, ".map": true, ".json": true, ".txt": true,
@@ -701,7 +701,7 @@ func (s *Server) wbKitRemove(c *gin.Context, slug string) (status int, code, msg
 	return http.StatusOK, "", ""
 }
 
-var wbKitOriginRE = regexp.MustCompile(`['"\x60(]https://([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+(?::\d{1,5})?)[/'"\x60)]`)
+var wbKitOriginRE = lazyre.MustCompile(`['"\x60(]https://([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+(?::\d{1,5})?)[/'"\x60)]`)
 
 // wbKitOrigins lists the https origins named in the kit's scripts and stylesheets (at most 24).
 func wbKitOrigins(dir string, files map[string]int64) []string {
@@ -932,9 +932,9 @@ func (s *Server) wbKitCacheControl(c *gin.Context, rel string) (string, bool) {
 }
 
 var (
-	wbCodeScriptRE = regexp.MustCompile(`(?is)<script\b[^>]*\ssrc\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>"']+))`)
-	wbCodeLinkRE   = regexp.MustCompile(`(?is)<link\b[^>]*\shref\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>"']+))`)
-	wbCodeFrameRE  = regexp.MustCompile(`(?is)<iframe\b[^>]*\ssrc\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>"']+))`)
+	wbCodeScriptRE = lazyre.MustCompile(`(?is)<script\b[^>]*\ssrc\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>"']+))`)
+	wbCodeLinkRE   = lazyre.MustCompile(`(?is)<link\b[^>]*\shref\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>"']+))`)
+	wbCodeFrameRE  = lazyre.MustCompile(`(?is)<iframe\b[^>]*\ssrc\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>"']+))`)
 )
 
 // wbCodeSourceCache: post id, rev and update time → the doc's code markup (wbCodeSource).

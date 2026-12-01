@@ -6,9 +6,9 @@ import (
 	"fmt"
 	"html"
 	"html/template"
-	"regexp"
 	"sort"
 	"strings"
+	"wpgo/internal/lazyre"
 
 	"wpgo/internal/pay/all"
 
@@ -453,7 +453,7 @@ func (s *Server) gooGatewayHeaderHTML(ctx context.Context, g *gooGatewayHandle) 
 	return b.String()
 }
 
-var gooNotifyRow = regexp.MustCompile(`(?s)<div id="notify_url-description"><p>(.*?)<code>(.*?)</code>(.*?)</p></div>`)
+var gooNotifyRow = lazyre.MustCompile(`(?s)<div id="notify_url-description"><p>(.*?)<code>(.*?)</code>(.*?)</p></div>`)
 
 // gooGatewayNotifyCopyable turns the notification URL description of a hosted-payment method into a
 // read-only box with a Copy button (store.js handles the click). The input has no name: it is not saved.

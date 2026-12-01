@@ -7,10 +7,10 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"regexp"
 	"sort"
 	"strings"
 	"sync"
+	"wpgo/internal/lazyre"
 )
 
 // layer is one translation file of a catalog.
@@ -174,7 +174,7 @@ func (c *Catalog) lookupDirect(msgid string) (string, bool) {
 // Lookup returns the translation of msgid (in any context) and whether one exists.
 func (c *Catalog) Lookup(msgid string) (string, bool) { return c.lookup(msgid) }
 
-var wsRun = regexp.MustCompile(`\s+`)
+var wsRun = lazyre.MustCompile(`\s+`)
 
 func normalizeMsgid(s string) string {
 	return strings.TrimSpace(collapseWS(html.UnescapeString(s)))
@@ -272,7 +272,7 @@ func (m *Manager) Reset() {
 	m.scriptMu.Unlock()
 }
 
-var localeRe = regexp.MustCompile(`^[a-z]{2,3}(_[A-Za-z0-9]{2,8}){0,2}$`)
+var localeRe = lazyre.MustCompile(`^[a-z]{2,3}(_[A-Za-z0-9]{2,8}){0,2}$`)
 
 func validLocale(l string) bool { return localeRe.MatchString(l) }
 

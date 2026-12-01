@@ -3,8 +3,8 @@ package server
 import (
 	"context"
 	"fmt"
-	"regexp"
 	"strings"
+	"wpgo/internal/lazyre"
 )
 
 // Relation targets that point at WordPress objects: wp:post, wp:page and wp:user, plus
@@ -12,7 +12,7 @@ import (
 // Fields types) and wp:term:<taxonomy> for the terms of a public taxonomy (categories, tags,
 // product categories, custom taxonomies).
 
-var hgWPSlugRe = regexp.MustCompile(`^[a-z0-9_-]{1,32}$`)
+var hgWPSlugRe = lazyre.MustCompile(`^[a-z0-9_-]{1,32}$`)
 
 // hgWPPostType is the post type a post-like target stands for.
 func hgWPPostType(target string) (string, bool) {

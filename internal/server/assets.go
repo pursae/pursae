@@ -9,10 +9,10 @@ import (
 	"io/fs"
 	"mime"
 	"path"
-	"regexp"
 	"strings"
 	"sync/atomic"
 	"time"
+	"wpgo/internal/lazyre"
 
 	"github.com/gin-gonic/gin"
 
@@ -149,7 +149,7 @@ func inlineList(v any) []string {
 	return out
 }
 
-var noncePlaceholder = regexp.MustCompile(`NONCE:([A-Za-z0-9_\-]+)`)
+var noncePlaceholder = lazyre.MustCompile(`NONCE:([A-Za-z0-9_\-]+)`)
 
 // headScripts is the header group of a resolved script list: every script not marked footer
 // and all of its transitive dependencies. In WP_Dependencies a dependency takes the lowest

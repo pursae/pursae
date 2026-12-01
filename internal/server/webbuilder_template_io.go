@@ -4,9 +4,9 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
-	"regexp"
 	"strconv"
 	"strings"
+	"wpgo/internal/lazyre"
 
 	"github.com/gin-gonic/gin"
 
@@ -26,7 +26,7 @@ import (
 // import. The doc is validated and normalized for the importing user's capabilities, so a file is
 // no way around unfiltered_html.
 
-var wbExportNameRE = regexp.MustCompile(`[^a-z0-9]+`)
+var wbExportNameRE = lazyre.MustCompile(`[^a-z0-9]+`)
 
 // wbTemplateFileOf builds the file of template t; ok is false when it has no stored design yet.
 func (s *Server) wbTemplateFileOf(c *gin.Context, t *store.WBTemplate) (webbuilder.TemplateFile, bool) {

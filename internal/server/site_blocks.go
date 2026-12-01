@@ -13,12 +13,12 @@ import (
 	"net"
 	"net/http"
 	"net/url"
-	"regexp"
 	"sort"
 	"strconv"
 	"strings"
 	"syscall"
 	"time"
+	"wpgo/internal/lazyre"
 
 	"wpgo/internal/blocks"
 	"wpgo/internal/netguard"
@@ -160,7 +160,7 @@ func (s *Server) getCalendar(ctx context.Context, rc *renderCtx, year, month int
 
 // Tag cloud ----------------------------------------------------------------------------------------
 
-var fontSizeUnitRe = regexp.MustCompile(`(?i)^[0-9.]+([a-z%]+)$`)
+var fontSizeUnitRe = lazyre.MustCompile(`(?i)^[0-9.]+([a-z%]+)$`)
 
 // phpFloat formats a float the way PHP casts it to a string (14 significant digits).
 func phpFloat(f float64) string {
@@ -654,7 +654,7 @@ var socialExtraPaths = map[string]string{
 	"x": `<path d="M13.982 10.622 20.54 3h-1.554l-5.693 6.618L8.745 3H3.5l6.876 10.007L3.5 21h1.554l6.012-6.989 4.8 6.989h5.245l-7.13-10.378Zm-2.128 2.474-.697-.997-5.543-7.93H8l4.474 6.4.697.996 5.815 8.318h-2.387l-4.745-6.787Z"></path>`,
 }
 
-var svgInnerRe = regexp.MustCompile(`(?s)<svg[^>]*>(.*)</svg>`)
+var svgInnerRe = lazyre.MustCompile(`(?s)<svg[^>]*>(.*)</svg>`)
 
 // socialLinkIcon is block_core_social_link_get_icon(): the service's 24px icon, the chain icon otherwise.
 func socialLinkIcon(service string) string {
@@ -682,7 +682,7 @@ func socialLinkIcon(service string) string {
 	return `<svg width="24" height="24" viewBox="0 0 24 24" version="1.1" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">` + inner + `</svg>`
 }
 
-var emailRe = regexp.MustCompile(`^[^@\s]+@[^@\s]+\.[^@\s]+$`)
+var emailRe = lazyre.MustCompile(`^[^@\s]+@[^@\s]+\.[^@\s]+$`)
 
 // renderSocialLink is render_block_core_social_link(); openInNewTab and showLabels are the parent
 // social-links block's context.

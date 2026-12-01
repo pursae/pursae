@@ -2,8 +2,8 @@ package server
 
 import (
 	"fmt"
-	"regexp"
 	"strings"
+	"wpgo/internal/lazyre"
 )
 
 // Gooike's banner themes. A theme is a layout (where and how the first layer sits) with a palette
@@ -106,7 +106,7 @@ func gooikeFontStack(k string) string {
 	return "inherit"
 }
 
-var gooikeColorRe = regexp.MustCompile(`^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$`)
+var gooikeColorRe = lazyre.MustCompile(`^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$`)
 
 func gooikeColor(v, def string) string {
 	v = strings.TrimSpace(v)

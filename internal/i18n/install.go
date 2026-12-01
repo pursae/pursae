@@ -16,12 +16,12 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
-	"regexp"
 	"runtime"
 	"sort"
 	"strings"
 	"syscall"
 	"time"
+	"wpgo/internal/lazyre"
 
 	"wpgo/internal/netguard"
 )
@@ -189,7 +189,7 @@ func (in *Installer) packageFor(ctx context.Context, query, locale string) (stri
 	return "", nil
 }
 
-var packFile = regexp.MustCompile(`^[A-Za-z0-9_.@-]+\.(mo|json)$`)
+var packFile = lazyre.MustCompile(`^[A-Za-z0-9_.@-]+\.(mo|json)$`)
 
 // extract writes the .mo and .json files of a pack zip into dir (.po and .l10n.php are not
 // needed: WordPress Go reads the binary catalogs).

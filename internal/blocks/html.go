@@ -1,14 +1,14 @@
 package blocks
 
 import (
-	"regexp"
 	"strings"
+	"wpgo/internal/lazyre"
 
 	xhtml "golang.org/x/net/html"
 )
 
 var (
-	classAttr = regexp.MustCompile(`(?i)\sclass\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>\x60]+))`)
+	classAttr = lazyre.MustCompile(`(?i)\sclass\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>\x60]+))`)
 )
 
 // AddClass adds classes to the first element of html, the way WP_HTML_Tag_Processor::add_class() is used by render callbacks.

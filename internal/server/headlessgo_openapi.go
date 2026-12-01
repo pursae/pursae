@@ -6,6 +6,7 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+	"wpgo/internal/lazyre"
 
 	"github.com/gin-gonic/gin"
 )
@@ -384,7 +385,7 @@ func hgTSType(sch map[string]any) string {
 	return ts
 }
 
-var hgTSIdent = regexp.MustCompile(`^[A-Za-z_$][A-Za-z0-9_$]*$`)
+var hgTSIdent = lazyre.MustCompile(`^[A-Za-z_$][A-Za-z0-9_$]*$`)
 
 // hgTypeScript renders the types of the document hgOpenAPI built.
 func hgTypeScript(doc map[string]any) string {

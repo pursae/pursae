@@ -16,11 +16,11 @@ import (
 	"os"
 	"path"
 	"path/filepath"
-	"regexp"
 	"sort"
 	"strconv"
 	"strings"
 	"time"
+	"wpgo/internal/lazyre"
 
 	"github.com/jackc/pgx/v5"
 
@@ -94,7 +94,7 @@ type bmgrEntry struct {
 	Err      string
 }
 
-var bmgrNameRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,120}\.zip$`)
+var bmgrNameRe = lazyre.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,120}\.zip$`)
 
 // bmgrCompressed are the file types stored as they are: deflating them again only costs time.
 var bmgrCompressed = map[string]bool{".jpg": true, ".jpeg": true, ".png": true, ".gif": true, ".webp": true, ".avif": true, ".heic": true,

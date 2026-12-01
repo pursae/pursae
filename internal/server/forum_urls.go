@@ -3,10 +3,10 @@ package server
 import (
 	"context"
 	"net/url"
-	"regexp"
 	"strconv"
 	"strings"
 	"unicode/utf8"
+	"wpgo/internal/lazyre"
 
 	"github.com/gin-gonic/gin"
 )
@@ -32,8 +32,8 @@ import (
 // forumSlugRe is a slug as a path segment (decoded): lowercase letters of any script, digits, -, _,
 // %, and . (nicenames may contain dots and @).
 var (
-	forumSlugRe     = regexp.MustCompile(`^[\p{L}\p{Mn}\p{Mc}\p{N}_%-]+$`)
-	forumNicenameRe = regexp.MustCompile(`^[\p{Ll}\p{Lo}\p{Lm}\p{Mn}\p{Mc}\p{N}_%.@-]+$`)
+	forumSlugRe     = lazyre.MustCompile(`^[\p{L}\p{Mn}\p{Mc}\p{N}_%-]+$`)
+	forumNicenameRe = lazyre.MustCompile(`^[\p{Ll}\p{Lo}\p{Lm}\p{Mn}\p{Mc}\p{N}_%.@-]+$`)
 )
 
 // The length limits (200 / 100 runes) are checked outside the regexps: a counted {1,200} repeat over

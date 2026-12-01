@@ -10,6 +10,7 @@ import (
 	"regexp/syntax"
 	"strings"
 	"time"
+	"wpgo/internal/lazyre"
 
 	"wpgo/internal/wp"
 )
@@ -35,8 +36,8 @@ const (
 
 var (
 	postStatuses = map[string]bool{"draft": true, "pending": true, "publish": true, "private": true, "future": true, "trash": true}
-	postTypeRe   = regexp.MustCompile(`^[a-z0-9_-]{1,20}$`)
-	nsRe         = regexp.MustCompile(`^[a-z0-9-]+(/v[0-9]+)?$`)
+	postTypeRe   = lazyre.MustCompile(`^[a-z0-9_-]{1,20}$`)
+	nsRe         = lazyre.MustCompile(`^[a-z0-9-]+(/v[0-9]+)?$`)
 )
 
 func hostRegisterShortcode(_ context.Context, p *Plugin, req []byte) (any, error) {
@@ -481,7 +482,7 @@ func hostEnqueue(p *Plugin, req []byte, kind string) (any, error) {
 // maxRouteHeaders caps the extra request headers one route may ask for.
 const maxRouteHeaders = 16
 
-var headerNameRe = regexp.MustCompile(`^[A-Za-z0-9-]{1,64}$`)
+var headerNameRe = lazyre.MustCompile(`^[A-Za-z0-9-]{1,64}$`)
 
 // secretRequestHeaders never reach a plugin: they carry the visitor's credentials.
 var secretRequestHeaders = map[string]bool{"Cookie": true, "Authorization": true, "Proxy-Authorization": true}

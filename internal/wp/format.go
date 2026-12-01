@@ -8,6 +8,7 @@ import (
 	"strings"
 	"unicode"
 	"unicode/utf8"
+	"wpgo/internal/lazyre"
 
 	"golang.org/x/text/unicode/norm"
 )
@@ -44,11 +45,11 @@ func RemoveAccents(s string) string {
 var (
 	// Quoted attribute values may contain '>'. The last alternative keeps the old behaviour for
 	// malformed tags (an unclosed quote), so they are still stripped instead of passing through.
-	tagRe        = regexp.MustCompile(`(?s)<!--.*?-->|<(?:"[^"]*"|'[^']*'|[^'">])*>|<[^>]*>`)
-	rawContentRe = regexp.MustCompile(`(?is)<script\b[^>]*>.*?</script\s*>|<style\b[^>]*>.*?</style\s*>`)
-	entityRe     = regexp.MustCompile(`&[^;\s]+;`)
-	dashesRe     = regexp.MustCompile(`-+`)
-	pctOctetRe   = regexp.MustCompile(`%[0-9A-Fa-f]{2}`)
+	tagRe        = lazyre.MustCompile(`(?s)<!--.*?-->|<(?:"[^"]*"|'[^']*'|[^'">])*>|<[^>]*>`)
+	rawContentRe = lazyre.MustCompile(`(?is)<script\b[^>]*>.*?</script\s*>|<style\b[^>]*>.*?</style\s*>`)
+	entityRe     = lazyre.MustCompile(`&[^;\s]+;`)
+	dashesRe     = lazyre.MustCompile(`-+`)
+	pctOctetRe   = lazyre.MustCompile(`%[0-9A-Fa-f]{2}`)
 	slugReplace  = strings.NewReplacer(".", "-", "/", "-", " ", "-", "\u00a0", "-", "–", "-", "—", "-")
 )
 
@@ -103,7 +104,7 @@ func TrimWords(text string, n int, more string) string {
 }
 
 // moreTagRe is the <!--more--> tag with its optional custom link text.
-var moreTagRe = regexp.MustCompile(`<!--more(.*?)?-->`)
+var moreTagRe = lazyre.MustCompile(`<!--more(.*?)?-->`)
 
 // SplitMore splits post content at the <!--more--> tag. teaser is the part before
 // it, or the whole content when there is no tag; hasMore reports whether it was found.
@@ -120,16 +121,16 @@ func SplitMore(content string) (teaser string, rest string, moreText string, has
 }
 
 var (
-	preBlockRe   = regexp.MustCompile(`(?is)<pre[^>]*>.*?</pre>`)
+	preBlockRe   = lazyre.MustCompile(`(?is)<pre[^>]*>.*?</pre>`)
 	blockElems   = `(?:table|thead|tfoot|caption|col|colgroup|tbody|tr|td|th|div|dl|dd|dt|ul|ol|li|pre|form|map|area|blockquote|address|math|style|p|h[1-6]|hr|fieldset|legend|section|article|aside|hgroup|header|footer|nav|figure|figcaption|details|menu|summary)`
-	openBlockRe  = regexp.MustCompile(`(?i)(<` + blockElems + `[\s/>])`)
-	closeBlockRe = regexp.MustCompile(`(?i)(</` + blockElems + `>)`)
-	pEmptyRe     = regexp.MustCompile(`<p>\s*</p>`)
-	pAroundOpen  = regexp.MustCompile(`(?i)<p>\s*(</?` + blockElems + `[^>]*>)`)
-	pAroundClose = regexp.MustCompile(`(?i)(</?` + blockElems + `[^>]*>)\s*</p>`)
-	brAfterBlock = regexp.MustCompile(`(?i)(</?` + blockElems + `[^>]*>)\s*<br />`)
-	brBeforeBlk  = regexp.MustCompile(`(?i)<br />(\s*</?(?:p|li|div|dl|dd|dt|th|pre|td|ul|ol)[^>]*>)`)
-	multiNL      = regexp.MustCompile(`\n\s*\n`)
+	openBlockRe  = lazyre.MustCompile(`(?i)(<` + blockElems + `[\s/>])`)
+	closeBlockRe = lazyre.MustCompile(`(?i)(</` + blockElems + `>)`)
+	pEmptyRe     = lazyre.MustCompile(`<p>\s*</p>`)
+	pAroundOpen  = lazyre.MustCompile(`(?i)<p>\s*(</?` + blockElems + `[^>]*>)`)
+	pAroundClose = lazyre.MustCompile(`(?i)(</?` + blockElems + `[^>]*>)\s*</p>`)
+	brAfterBlock = lazyre.MustCompile(`(?i)(</?` + blockElems + `[^>]*>)\s*<br />`)
+	brBeforeBlk  = lazyre.MustCompile(`(?i)<br />(\s*</?(?:p|li|div|dl|dd|dt|th|pre|td|ul|ol)[^>]*>)`)
+	multiNL      = lazyre.MustCompile(`\n\s*\n`)
 )
 
 // Autop is a compact port of wpautop(): double line breaks become paragraphs,
@@ -190,9 +191,9 @@ func Autop(text string) string {
 const autopNL = "\x1ewpnl\x1e"
 
 var (
-	optionBeforeRe  = regexp.MustCompile(`\s*<option`)
-	optionAfterRe   = regexp.MustCompile(`</option>\s*`)
-	autopPreserveRe = regexp.MustCompile(`(?is)<(?:script|style|svg|math)\b.*?</(?:script|style|svg|math)>`)
+	optionBeforeRe  = lazyre.MustCompile(`\s*<option`)
+	optionAfterRe   = lazyre.MustCompile(`</option>\s*`)
+	autopPreserveRe = lazyre.MustCompile(`(?is)<(?:script|style|svg|math)\b.*?</(?:script|style|svg|math)>`)
 )
 
 // protectTagNewlines swaps the newlines inside tags and comments for autopNL. Quoted attribute

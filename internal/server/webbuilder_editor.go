@@ -9,12 +9,12 @@ import (
 	"net/http"
 	"os"
 	"reflect"
-	"regexp"
 	"sort"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
+	"wpgo/internal/lazyre"
 
 	"github.com/gin-gonic/gin"
 
@@ -660,7 +660,7 @@ func wbUserName(u *store.User) string {
 // --- edit lock -------------------------------------------------------------------------------------
 
 // wbLockValue matches WordPress' _edit_lock "<unix>:<user id>".
-var wbLockValue = regexp.MustCompile(`^([0-9]{1,18}):([0-9]{1,18})$`)
+var wbLockValue = lazyre.MustCompile(`^([0-9]{1,18}):([0-9]{1,18})$`)
 
 // wbParseLock reads a post's _edit_lock meta.
 func wbParseLock(v any) (uid int64, at time.Time, ok bool) {

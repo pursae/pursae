@@ -5,10 +5,10 @@ import (
 	"html/template"
 	"math"
 	"net/http"
-	"regexp"
 	"sort"
 	"strconv"
 	"strings"
+	"wpgo/internal/lazyre"
 
 	"github.com/gin-gonic/gin"
 
@@ -427,7 +427,7 @@ func (s *Server) gooStoreQuery(c *gin.Context) gooProductQuery {
 	return q
 }
 
-var gooAttrParamRe = regexp.MustCompile(`^attributes\[(\d+)\]\[(attribute|term_id|slug|operator)\](\[\d*\])?$`)
+var gooAttrParamRe = lazyre.MustCompile(`^attributes\[(\d+)\]\[(attribute|term_id|slug|operator)\](\[\d*\])?$`)
 
 // gooQueryAttrTerms reads the attribute filters as taxonomy → term ids.
 func (s *Server) gooQueryAttrTerms(c *gin.Context) map[string][]int64 {

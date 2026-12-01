@@ -9,10 +9,10 @@ import (
 	"encoding/json"
 	"errors"
 	"net/url"
-	"regexp"
 	"strconv"
 	"strings"
 	"time"
+	"wpgo/internal/lazyre"
 
 	"wpgo/internal/auth"
 )
@@ -258,7 +258,7 @@ func (s *Server) hgCheckPreviewToken(st hgSettings, tok string) (uid, doc, local
 	return parts[0], parts[1], parts[2], true
 }
 
-var hgPlaceholderRe = regexp.MustCompile(`\{([A-Za-z][A-Za-z0-9_]*)\}`)
+var hgPlaceholderRe = lazyre.MustCompile(`\{([A-Za-z][A-Za-z0-9_]*)\}`)
 
 // hgPreviewURL fills a type's preview URL template for an entry: {documentId}, {locale},
 // {status}, {secret}, {previewToken}, {uid}, {pluralApiId}, {singularApiId} and any top-level

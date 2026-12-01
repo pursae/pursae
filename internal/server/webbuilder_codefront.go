@@ -6,11 +6,11 @@ import (
 	"encoding/binary"
 	"hash/maphash"
 	"html/template"
-	"regexp"
 	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
+	"wpgo/internal/lazyre"
 
 	"github.com/gin-gonic/gin"
 
@@ -24,7 +24,7 @@ import (
 // <html> lang and attributes and <body> attributes are printed.
 
 // wbLangRE is a language tag a design may give its <html> (tr, en-US, zh-Hant-TW).
-var wbLangRE = regexp.MustCompile(`^[A-Za-z]{2,8}(?:-[A-Za-z0-9]{1,8}){0,3}$`)
+var wbLangRE = lazyre.MustCompile(`^[A-Za-z]{2,8}(?:-[A-Za-z0-9]{1,8}){0,3}$`)
 
 var (
 	wbCodeInfoCache sync.Map // "post:rev:updated" → *wbCodeInfoEntry

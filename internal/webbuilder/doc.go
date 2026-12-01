@@ -6,10 +6,10 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"regexp"
 	"sort"
 	"strconv"
 	"strings"
+	"wpgo/internal/lazyre"
 )
 
 // Doc parsing, validation and normalization (contract §8.1).
@@ -566,14 +566,14 @@ func (n *normalizer) storedCSS(id string) (string, bool) {
 // Validation.
 
 var (
-	idRE         = regexp.MustCompile(IDPattern)
-	contentKeyRE = regexp.MustCompile(`^[A-Za-z0-9_.-]{1,64}$`)
-	elKeyRE      = regexp.MustCompile(`^[A-Za-z0-9_.:-]{1,200}$`)
-	cssIDRE      = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9_-]{0,63}$`)
-	tagRE        = regexp.MustCompile(`^[a-z][a-z0-9-]{0,15}$`)
-	iconNameRE   = regexp.MustCompile(`^[A-Za-z0-9 _.-]{0,64}$`)
-	fontNameRE   = regexp.MustCompile(`^@?[^'"\\;{}<>()]{0,100}$`)
-	imageKeyRE   = regexp.MustCompile(`^(image[0-9]*|poster|avatar|logoImage|bgImage|photo[0-9]*)$`)
+	idRE         = lazyre.MustCompile(IDPattern)
+	contentKeyRE = lazyre.MustCompile(`^[A-Za-z0-9_.-]{1,64}$`)
+	elKeyRE      = lazyre.MustCompile(`^[A-Za-z0-9_.:-]{1,200}$`)
+	cssIDRE      = lazyre.MustCompile(`^[A-Za-z][A-Za-z0-9_-]{0,63}$`)
+	tagRE        = lazyre.MustCompile(`^[a-z][a-z0-9-]{0,15}$`)
+	iconNameRE   = lazyre.MustCompile(`^[A-Za-z0-9 _.-]{0,64}$`)
+	fontNameRE   = lazyre.MustCompile(`^@?[^'"\\;{}<>()]{0,100}$`)
+	imageKeyRE   = lazyre.MustCompile(`^(image[0-9]*|poster|avatar|logoImage|bgImage|photo[0-9]*)$`)
 )
 
 var enums = map[string]map[string]bool{

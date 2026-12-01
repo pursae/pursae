@@ -6,6 +6,7 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+	"wpgo/internal/lazyre"
 
 	"golang.org/x/net/html"
 	"golang.org/x/net/html/atom"
@@ -35,7 +36,7 @@ type SiteRefs struct {
 }
 
 // siteRefLiteralRE: a quoted string that looks like a file path (an extension, no spaces).
-var siteRefLiteralRE = regexp.MustCompile(`["'` + "`" + `]((?:[A-Za-z0-9_@%~+.\-]+:)?(?://)?[^"'` + "`" + `\s<>(){}\[\]\\,;]{0,400}?\.[A-Za-z0-9]{1,6})(?:[?#][^"'` + "`" + `\s<>]*)?["'` + "`" + `]`)
+var siteRefLiteralRE = lazyre.MustCompile(`["'` + "`" + `]((?:[A-Za-z0-9_@%~+.\-]+:)?(?://)?[^"'` + "`" + `\s<>(){}\[\]\\,;]{0,400}?\.[A-Za-z0-9]{1,6})(?:[?#][^"'` + "`" + `\s<>]*)?["'` + "`" + `]`)
 
 // SiteReferences walks the site (see the type comment). files lists every file of the folder that
 // is not a page (path → size).

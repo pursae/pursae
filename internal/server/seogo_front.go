@@ -19,6 +19,7 @@ import (
 	"sync"
 	"syscall"
 	"time"
+	"wpgo/internal/lazyre"
 
 	"github.com/gin-gonic/gin"
 
@@ -69,7 +70,7 @@ func (s *Server) seogoIntercept(c *gin.Context, path string) bool {
 	return false
 }
 
-var seogoSitemapPagedRe = regexp.MustCompile(`^([a-z0-9_]+)-sitemap(\d+)\.xml$`)
+var seogoSitemapPagedRe = lazyre.MustCompile(`^([a-z0-9_]+)-sitemap(\d+)\.xml$`)
 
 // --- robots.txt --------------------------------------------------------------------------------
 
@@ -232,7 +233,7 @@ func (s *Server) seogoTermLoc(ctx context.Context, t *store.Term) string {
 	return s.links(ctx).TermLink(t)
 }
 
-var seogoAllImgRe = regexp.MustCompile(`(?i)<img[^>]+src=["']([^"']+)["']`)
+var seogoAllImgRe = lazyre.MustCompile(`(?i)<img[^>]+src=["']([^"']+)["']`)
 
 // seogoPostImages are the image entries of a post: its featured image (from the page's batch) and
 // the images of its content.
@@ -683,10 +684,10 @@ func (s *Server) seogoNewsSitemap(c *gin.Context) {
 }
 
 var (
-	ytRe    = regexp.MustCompile(`(?i)(?:youtube\.com/(?:watch\?v=|embed/)|youtu\.be/)([A-Za-z0-9_-]{11})`)
-	vimeoRe = regexp.MustCompile(`(?i)vimeo\.com/(?:video/)?(\d+)`)
+	ytRe    = lazyre.MustCompile(`(?i)(?:youtube\.com/(?:watch\?v=|embed/)|youtu\.be/)([A-Za-z0-9_-]{11})`)
+	vimeoRe = lazyre.MustCompile(`(?i)vimeo\.com/(?:video/)?(\d+)`)
 	// videoFileRe finds self-hosted video files (<video src>, <source src>).
-	videoFileRe = regexp.MustCompile(`(?i)<(?:video|source)\s[^>]*src=["']([^"']+\.(?:mp4|webm|ogv|m4v|mov)(?:\?[^"']*)?)["']`)
+	videoFileRe = lazyre.MustCompile(`(?i)<(?:video|source)\s[^>]*src=["']([^"']+\.(?:mp4|webm|ogv|m4v|mov)(?:\?[^"']*)?)["']`)
 )
 
 func (s *Server) seogoVideoSitemap(c *gin.Context) {

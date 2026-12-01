@@ -15,13 +15,13 @@ import (
 	"net/mail"
 	"os"
 	"path/filepath"
-	"regexp"
 	"sort"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
 	"unicode"
+	"wpgo/internal/lazyre"
 
 	"github.com/gin-gonic/gin"
 )
@@ -519,9 +519,9 @@ func paoValues(form map[string][]string, name string, multi bool) []string {
 }
 
 var (
-	paoLettersRe = regexp.MustCompile(`^[\p{L}\s]*$`)
-	paoNumbersRe = regexp.MustCompile(`^[0-9\s]*$`)
-	paoAlnumRe   = regexp.MustCompile(`^[\p{L}0-9\s]*$`)
+	paoLettersRe = lazyre.MustCompile(`^[\p{L}\s]*$`)
+	paoNumbersRe = lazyre.MustCompile(`^[0-9\s]*$`)
+	paoAlnumRe   = lazyre.MustCompile(`^[\p{L}0-9\s]*$`)
 )
 
 // paoAddToCart validates the posted add-ons and stores the chosen ones ("addons") in the item data.

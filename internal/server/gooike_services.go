@@ -6,6 +6,7 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+	"wpgo/internal/lazyre"
 )
 
 // Known services: presets of the script manager. A service script stores only its ID; the code is
@@ -344,13 +345,13 @@ func (sc gooikeScript) codeWith(nonce string) string {
 }
 
 var (
-	gooikeScriptTagRe   = regexp.MustCompile(`(?is)<script\b([^>]*)>(.*?)</script\s*>`)
-	gooikeNoscriptRe    = regexp.MustCompile(`(?is)<noscript\b[^>]*>.*?</noscript\s*>`)
-	gooikeSrcTagRe      = regexp.MustCompile(`(?is)<(iframe|img|embed)\b([^>]*)>`)
-	gooikeTypeAttrRe    = regexp.MustCompile(`(?is)\s+type\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)`)
-	gooikeSrcAttrRe     = regexp.MustCompile(`(?is)(\s)(src|srcset)(\s*=)`)
-	gooikeSrcValueRe    = regexp.MustCompile(`(?is)\ssrc\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)`)
-	gooikeURLInScriptRe = regexp.MustCompile(`https://[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}`)
+	gooikeScriptTagRe   = lazyre.MustCompile(`(?is)<script\b([^>]*)>(.*?)</script\s*>`)
+	gooikeNoscriptRe    = lazyre.MustCompile(`(?is)<noscript\b[^>]*>.*?</noscript\s*>`)
+	gooikeSrcTagRe      = lazyre.MustCompile(`(?is)<(iframe|img|embed)\b([^>]*)>`)
+	gooikeTypeAttrRe    = lazyre.MustCompile(`(?is)\s+type\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)`)
+	gooikeSrcAttrRe     = lazyre.MustCompile(`(?is)(\s)(src|srcset)(\s*=)`)
+	gooikeSrcValueRe    = lazyre.MustCompile(`(?is)\ssrc\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)`)
+	gooikeURLInScriptRe = lazyre.MustCompile(`https://[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}`)
 )
 
 // gooikeWrap makes plain JavaScript (a snippet without any tag) a script element.
@@ -446,7 +447,7 @@ func gooikeCSPSources(st *gooikeSettings) map[string][]string {
 	return out
 }
 
-var gooikeHostSourceRe = regexp.MustCompile(`^(https|wss)://(\*\.)?[a-zA-Z0-9-]+(\.[a-zA-Z0-9-]+)+$`)
+var gooikeHostSourceRe = lazyre.MustCompile(`^(https|wss)://(\*\.)?[a-zA-Z0-9-]+(\.[a-zA-Z0-9-]+)+$`)
 
 // gooikeEmbedFor returns the embed provider of an iframe URL, when blocking it is switched on.
 func gooikeEmbedFor(st *gooikeSettings, src string) (key, name string) {
@@ -542,4 +543,4 @@ func gooikeBlockScripts(st *gooikeSettings, doc string) string {
 	})
 }
 
-var gooikeCategoryAttrRe = regexp.MustCompile(`(?is)\s+data-gooike-category\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)`)
+var gooikeCategoryAttrRe = lazyre.MustCompile(`(?is)\s+data-gooike-category\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)`)

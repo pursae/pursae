@@ -13,6 +13,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"wpgo/internal/lazyre"
 
 	"github.com/gin-gonic/gin"
 	"github.com/jackc/pgx/v5"
@@ -613,8 +614,8 @@ func (s *Server) gmemMessage(ctx context.Context, kind string, plans []*gooMembe
 }
 
 var (
-	gmemDiscountRe  = regexp.MustCompile(`\[goocommerce_member_discount([^\]]*)\]`)
-	gmemPlansAttrRe = regexp.MustCompile(`plans?\s*=\s*["']([^"']*)["']`)
+	gmemDiscountRe  = lazyre.MustCompile(`\[goocommerce_member_discount([^\]]*)\]`)
+	gmemPlansAttrRe = lazyre.MustCompile(`plans?\s*=\s*["']([^"']*)["']`)
 )
 
 // gmemReplaceEnclosing replaces each outermost [tag attrs]inner[/tag] with fn(attrs, inner). The

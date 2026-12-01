@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"wpgo/internal/lazyre"
 )
 
 // Shortcodes follow WordPress' shortcode syntax (get_shortcode_regex()):
@@ -31,7 +32,7 @@ func ValidShortcodeTag(tag string) bool {
 	return shortcodeTagRe.MatchString(tag)
 }
 
-var shortcodeTagRe = regexp.MustCompile(`^[a-z0-9_-]{1,64}$`)
+var shortcodeTagRe = lazyre.MustCompile(`^[a-z0-9_-]{1,64}$`)
 
 // DoShortcode expands every occurrence of the given tags in content with fn.
 // It mirrors do_shortcode(): escaped shortcodes ([[tag]]) lose one pair of
@@ -450,7 +451,7 @@ func buildShortcodeRegex(tags []string) *regexp.Regexp {
 }
 
 // lonePShortcodeRe is a whole paragraph (no "</p>" inside), which must be one shortcode.
-var lonePShortcodeRe = regexp.MustCompile(`<p>\s*(\[(?:[^<]|<(?:[^/]|/[^p]|/p[^>]))*?\])\s*</p>`)
+var lonePShortcodeRe = lazyre.MustCompile(`<p>\s*(\[(?:[^<]|<(?:[^/]|/[^p]|/p[^>]))*?\])\s*</p>`)
 
 // unautopShortcodes removes the <p>…</p> wpautop() wraps around a lone shortcode.
 func unautopShortcodes(content string, re *regexp.Regexp) string {
@@ -467,7 +468,7 @@ func unautopShortcodes(content string, re *regexp.Regexp) string {
 }
 
 // shortcodeAttrRe is get_shortcode_atts_regex(): attribute names may hold dashes (data-id="5").
-var shortcodeAttrRe = regexp.MustCompile(`([\w-]+)\s*=\s*"([^"]*)"|([\w-]+)\s*=\s*'([^']*)'|([\w-]+)\s*=\s*([^\s'"]+)|"([^"]*)"|'([^']*)'|(\S+)`)
+var shortcodeAttrRe = lazyre.MustCompile(`([\w-]+)\s*=\s*"([^"]*)"|([\w-]+)\s*=\s*'([^']*)'|([\w-]+)\s*=\s*([^\s'"]+)|"([^"]*)"|'([^']*)'|(\S+)`)
 
 // ParseShortcodeAttrs is shortcode_parse_atts(): named attributes keep their
 // (lower-cased) name, bare words and quoted strings become positional "0",

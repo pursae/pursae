@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"wpgo/internal/lazyre"
 
 	"wpgo/internal/store"
 )
@@ -551,7 +552,7 @@ var tagPatterns = map[string]string{
 	"%author%":   `([^/]+)`,
 }
 
-var tagRe = regexp.MustCompile(`%[a-z_]+%`)
+var tagRe = lazyre.MustCompile(`%[a-z_]+%`)
 
 // NewMatcher compiles a permalink structure such as /%year%/%monthnum%/%postname%/.
 func NewMatcher(structure string) *Matcher {

@@ -8,11 +8,11 @@ import (
 	"html"
 	"html/template"
 	"log/slog"
-	"regexp"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
+	"wpgo/internal/lazyre"
 
 	"github.com/gin-gonic/gin"
 
@@ -346,8 +346,8 @@ func (s *Server) pllAlternates(c *gin.Context, q *siteQuery) []pllAlternate {
 	return out
 }
 
-var pllHTMLTag = regexp.MustCompile(`(?s)<html\b[^>]*>`)
-var pllLangAttr = regexp.MustCompile(`\slang="[^"]*"`)
+var pllHTMLTag = lazyre.MustCompile(`(?s)<html\b[^>]*>`)
+var pllLangAttr = lazyre.MustCompile(`\slang="[^"]*"`)
 
 // golylangHTML finishes a front-end page: <html lang> (and dir) of the current language, and the
 // hreflang links before </head>.

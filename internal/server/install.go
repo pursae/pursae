@@ -8,9 +8,9 @@ import (
 	"log/slog"
 	"net/http"
 	"net/mail"
-	"regexp"
 	"strings"
 	"time"
+	"wpgo/internal/lazyre"
 
 	"github.com/gin-gonic/gin"
 	"github.com/jackc/pgx/v5"
@@ -46,7 +46,7 @@ type installView struct {
 	ErrorField string
 }
 
-var validUsername = regexp.MustCompile(`^[A-Za-z0-9 _.\-@]+$`)
+var validUsername = lazyre.MustCompile(`^[A-Za-z0-9 _.\-@]+$`)
 
 // installLockID is the advisory lock the installer holds (db.Migrate uses 7_356_001).
 const installLockID = 7_356_002

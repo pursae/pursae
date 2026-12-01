@@ -14,10 +14,10 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
-	"regexp"
 	"strconv"
 	"strings"
 	"sync"
+	"wpgo/internal/lazyre"
 
 	"github.com/gin-gonic/gin"
 
@@ -372,7 +372,7 @@ func (s *Server) wbSiteAssets() (webbuilder.SiteManifest, error) {
 
 // wbSiteAssetRe is a plain hashed file name inside the site bundle (nothing that leaves it or
 // breaks out of an attribute).
-var wbSiteAssetRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]*\.(?:js|css)$`)
+var wbSiteAssetRe = lazyre.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]*\.(?:js|css)$`)
 
 func wbReadSiteAssets(fsys fs.FS) (webbuilder.SiteManifest, error) {
 	name := webbuilder.EmbedDir + "/" + webbuilder.ManifestFile
@@ -549,10 +549,10 @@ func (s *Server) wbFontPreload(cssPath, ver string) string {
 // --- embeds and the Content-Security-Policy ------------------------------------------------------
 
 var (
-	wbIframeRe  = regexp.MustCompile(`(?is)<iframe\b[^>]*>`)
-	wbAttrSrcRe = regexp.MustCompile(`(?is)\ssrc\s*=\s*(?:"([^"]*)"|'([^']*)')`)
-	wbSrcdocRe  = regexp.MustCompile(`(?is)\ssrcdoc\s*=\s*(?:"([^"]*)"|'([^']*)')`)
-	wbURLAttrRe = regexp.MustCompile(`(?is)\s(?:src|href)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>"']+))`)
+	wbIframeRe  = lazyre.MustCompile(`(?is)<iframe\b[^>]*>`)
+	wbAttrSrcRe = lazyre.MustCompile(`(?is)\ssrc\s*=\s*(?:"([^"]*)"|'([^']*)')`)
+	wbSrcdocRe  = lazyre.MustCompile(`(?is)\ssrcdoc\s*=\s*(?:"([^"]*)"|'([^']*)')`)
+	wbURLAttrRe = lazyre.MustCompile(`(?is)\s(?:src|href)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>"']+))`)
 )
 
 // wbEmbedCSP adds what the snapshot's iframes load to this response's policy: video players by

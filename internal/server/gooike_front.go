@@ -6,9 +6,9 @@ import (
 	"fmt"
 	"html"
 	"net/url"
-	"regexp"
 	"strconv"
 	"strings"
+	"wpgo/internal/lazyre"
 
 	"github.com/gin-gonic/gin"
 )
@@ -358,8 +358,8 @@ func gooikeCookieTable(tx gooikeTexts, rows []gooikeCookieRow, class string) str
 }
 
 var (
-	gooikeShortcodeRe = regexp.MustCompile(`(?:<p>\s*)?\[gooike_(preferences|cookie_table|do_not_sell|consent_id)((?:\s+[a-z_]+="[^"\]]*")*)\s*/?\](?:\s*</p>)?`)
-	gooikeSCAttrRe    = regexp.MustCompile(`([a-z_]+)="([^"]*)"`)
+	gooikeShortcodeRe = lazyre.MustCompile(`(?:<p>\s*)?\[gooike_(preferences|cookie_table|do_not_sell|consent_id)((?:\s+[a-z_]+="[^"\]]*")*)\s*/?\](?:\s*</p>)?`)
+	gooikeSCAttrRe    = lazyre.MustCompile(`([a-z_]+)="([^"]*)"`)
 )
 
 // gooikeShortcodes renders [gooike_preferences], [gooike_cookie_table category="…"],
@@ -427,9 +427,9 @@ func (s *Server) gooikeShortcodes(ctx context.Context, content string) string {
 }
 
 var (
-	gooikeIframeRe    = regexp.MustCompile(`(?is)<iframe\b([^>]*)>(.*?)</iframe\s*>`)
+	gooikeIframeRe    = lazyre.MustCompile(`(?is)<iframe\b([^>]*)>(.*?)</iframe\s*>`)
 	gooikeEmbedStyle  = `<link rel="stylesheet" id="gooike-css"`
-	gooikeIframeSrcRe = regexp.MustCompile(`(?is)(\s)src(\s*=)`) // any quoting: an unquoted src=… must not keep loading
+	gooikeIframeSrcRe = lazyre.MustCompile(`(?is)(\s)src(\s*=)`) // any quoting: an unquoted src=… must not keep loading
 )
 
 // gooikeFilterPage holds back the iframes of YouTube, Vimeo and Google Maps on a rendered page:

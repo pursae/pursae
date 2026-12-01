@@ -5,9 +5,9 @@ import (
 	"fmt"
 	"html"
 	"path"
-	"regexp"
 	"strconv"
 	"strings"
+	"wpgo/internal/lazyre"
 
 	"wpgo/internal/store"
 )
@@ -27,17 +27,17 @@ const (
 )
 
 var (
-	contentImgRe     = regexp.MustCompile(`(?is)<img\s[^>]+>`)
-	imgClassIDRe     = regexp.MustCompile(`(?i)wp-image-([0-9]+)`)
-	imgSrcRe         = regexp.MustCompile(`(?i)\ssrc=["']([^"']+)["']`)
-	imgWidthRe       = regexp.MustCompile(`(?i)\swidth=["']([0-9]+)["']`)
-	imgHeightRe      = regexp.MustCompile(`(?i)\sheight=["']([0-9]+)["']`)
-	imgLoadingRe     = regexp.MustCompile(`(?i)\sloading=["']([^"']*)["']`)
-	imgPriorityRe    = regexp.MustCompile(`(?i)\sfetchpriority=["']([^"']*)["']`)
-	imgDecodingRe    = regexp.MustCompile(`(?i)\sdecoding=["']([^"']*)["']`)
-	imgSizesRe       = regexp.MustCompile(`(?i)\ssizes=["']([^"']*)["']`)
-	imgEndRe         = regexp.MustCompile(`^<img\s(.+?)[/\s]*>$`)
-	sizesValidAutoRe = regexp.MustCompile(`(?i)^auto\s*(,|$)`)
+	contentImgRe     = lazyre.MustCompile(`(?is)<img\s[^>]+>`)
+	imgClassIDRe     = lazyre.MustCompile(`(?i)wp-image-([0-9]+)`)
+	imgSrcRe         = lazyre.MustCompile(`(?i)\ssrc=["']([^"']+)["']`)
+	imgWidthRe       = lazyre.MustCompile(`(?i)\swidth=["']([0-9]+)["']`)
+	imgHeightRe      = lazyre.MustCompile(`(?i)\sheight=["']([0-9]+)["']`)
+	imgLoadingRe     = lazyre.MustCompile(`(?i)\sloading=["']([^"']*)["']`)
+	imgPriorityRe    = lazyre.MustCompile(`(?i)\sfetchpriority=["']([^"']*)["']`)
+	imgDecodingRe    = lazyre.MustCompile(`(?i)\sdecoding=["']([^"']*)["']`)
+	imgSizesRe       = lazyre.MustCompile(`(?i)\ssizes=["']([^"']*)["']`)
+	imgEndRe         = lazyre.MustCompile(`^<img\s(.+?)[/\s]*>$`)
+	sizesValidAutoRe = lazyre.MustCompile(`(?i)^auto\s*(,|$)`)
 )
 
 // filterContentTags is wp_filter_content_tags() for <img> tags: width/height, srcset/sizes for images

@@ -3,10 +3,10 @@ package server
 import (
 	"html"
 	"net/url"
-	"regexp"
 	"strconv"
 	"strings"
 	"time"
+	"wpgo/internal/lazyre"
 
 	"wpgo/internal/plugins"
 	"wpgo/internal/wp"
@@ -16,7 +16,7 @@ import (
 // row of every field type and one parser for the posted value, so a settings page and a meta box
 // treat a field the same way.
 
-var pluginColorRe = regexp.MustCompile(`^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$`)
+var pluginColorRe = lazyre.MustCompile(`^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$`)
 
 // pluginFieldRow renders a field as a WordPress form-table row (<tr><th>…</th><td>…</td></tr>).
 // name is the input name (and id); v the stored value (nil = the field's default).

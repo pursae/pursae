@@ -11,8 +11,8 @@ import (
 	"io"
 	"net/http"
 	"net/url"
-	"regexp"
 	"strings"
+	"wpgo/internal/lazyre"
 
 	"github.com/gin-gonic/gin"
 
@@ -49,7 +49,7 @@ func (s *Server) msSign(parts ...string) string {
 // msWebhookToken is the secret part of the bounce webhook URLs.
 func (s *Server) msWebhookToken() string { return s.msSign("webhook") }
 
-var msHrefRe = regexp.MustCompile(`(?i)(<a\s[^>]*?\bhref\s*=\s*)(?:"([^"]*)"|'([^']*)')`)
+var msHrefRe = lazyre.MustCompile(`(?i)(<a\s[^>]*?\bhref\s*=\s*)(?:"([^"]*)"|'([^']*)')`)
 
 // msApplyTracking rewrites the links and appends the open pixel of an HTML message.
 func (s *Server) msApplyTracking(home, id string, opens, clicks bool, msg gomail.Message) gomail.Message {

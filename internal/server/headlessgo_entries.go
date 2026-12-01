@@ -14,6 +14,7 @@ import (
 	"strings"
 	"time"
 	"unicode/utf8"
+	"wpgo/internal/lazyre"
 
 	"github.com/jackc/pgx/v5"
 
@@ -205,9 +206,9 @@ func (h *hgCoercer) fail(path []string, format string, a ...any) {
 }
 
 var (
-	hgUIDValueRe = regexp.MustCompile(`^[A-Za-z0-9\-_.~]*$`)
-	hgDateRe     = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}$`)
-	hgTimeRe     = regexp.MustCompile(`^(\d{2}):(\d{2})(?::(\d{2})(?:\.(\d{1,3}))?)?$`)
+	hgUIDValueRe = lazyre.MustCompile(`^[A-Za-z0-9\-_.~]*$`)
+	hgDateRe     = lazyre.MustCompile(`^\d{4}-\d{2}-\d{2}$`)
+	hgTimeRe     = lazyre.MustCompile(`^(\d{2}):(\d{2})(?::(\d{2})(?:\.(\d{1,3}))?)?$`)
 )
 
 // object coerces the input of one object (an entry or a component value) of schema sc over the

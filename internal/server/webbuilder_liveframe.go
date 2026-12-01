@@ -9,11 +9,11 @@ import (
 	"net/http"
 	"net/url"
 	pathpkg "path"
-	"regexp"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
+	"wpgo/internal/lazyre"
 
 	"github.com/gin-gonic/gin"
 
@@ -175,7 +175,7 @@ func (s *Server) registerWebBuilderLiveFrameREST() {
 		map[string]restHandler{http.MethodPost: s.wbREST(s.wbRESTLiveFrame, true)}, nil)
 }
 
-var wbLiveTokenRE = regexp.MustCompile(`^[0-9a-f]{36}$`)
+var wbLiveTokenRE = lazyre.MustCompile(`^[0-9a-f]{36}$`)
 
 // wbLiveFrameServe answers GET <path>?wb-live-frame=<token> with the frame its user made.
 func (s *Server) wbLiveFrameServe(c *gin.Context) {

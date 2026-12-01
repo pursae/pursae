@@ -8,10 +8,10 @@ import (
 	"fmt"
 	"net"
 	"net/http"
-	"regexp"
 	"strings"
 	"sync"
 	"time"
+	"wpgo/internal/lazyre"
 
 	"github.com/gin-gonic/gin"
 
@@ -32,7 +32,7 @@ var gooikeActions = map[string]string{
 	"gpc":        "Privacy signal (GPC / DNT)",
 }
 
-var gooikeConsentIDRe = regexp.MustCompile(`^[a-f0-9][a-f0-9-]{15,63}$`)
+var gooikeConsentIDRe = lazyre.MustCompile(`^[a-f0-9][a-f0-9-]{15,63}$`)
 
 func (s *Server) registerGooikeREST() {
 	s.rest.register(gooikeNamespace, "/"+gooikeNamespace+"/consent", map[string]restHandler{http.MethodPost: s.gooikeConsentREST}, nil)

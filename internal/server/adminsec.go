@@ -10,11 +10,11 @@ import (
 	"net"
 	"net/http"
 	"net/url"
-	"regexp"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
+	"wpgo/internal/lazyre"
 
 	"github.com/gin-gonic/gin"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -243,7 +243,7 @@ func (s *Server) lostPasswordURL(ctx context.Context) string {
 	return s.loginPath() + "?action=lostpassword"
 }
 
-var asSlugRe = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{2,63}$`)
+var asSlugRe = lazyre.MustCompile(`^[a-z0-9][a-z0-9_-]{2,63}$`)
 
 // asReservedSlug lists paths a login slug may not take.
 func asReservedSlug(slug string) bool {

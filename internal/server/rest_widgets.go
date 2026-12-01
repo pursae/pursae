@@ -13,10 +13,10 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
-	"regexp"
 	"sort"
 	"strconv"
 	"strings"
+	"wpgo/internal/lazyre"
 
 	"github.com/gin-gonic/gin"
 
@@ -111,7 +111,7 @@ func (s *Server) sidebarAreaID(ctx context.Context, sidebar string) (*int64, boo
 // widgetID is the WordPress widget id ("block-12").
 func widgetID(w *store.AdminWidget) string { return w.Type + "-" + itoa64(w.ID) }
 
-var widgetIDRe = regexp.MustCompile(`^(.+)-(\d+)$`)
+var widgetIDRe = lazyre.MustCompile(`^(.+)-(\d+)$`)
 
 // parseWidgetID is wp_parse_widget_id(); it returns the row id.
 func parseWidgetID(id string) (string, int64, bool) {
@@ -472,7 +472,7 @@ func (api *restAPI) widgetInstance(c *gin.Context, r *restRequest, idBase string
 	return nil, false, nil
 }
 
-var formFieldRe = regexp.MustCompile(`^widget-([\w-]+)\[(-?\d*)\]\[([^\]]+)\]$`)
+var formFieldRe = lazyre.MustCompile(`^widget-([\w-]+)\[(-?\d*)\]\[([^\]]+)\]$`)
 
 // formDataInstance extracts widget-<id_base>[n][field] values from a serialized widget form.
 func formDataInstance(fd any, idBase string) map[string]any {

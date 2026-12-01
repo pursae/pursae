@@ -10,6 +10,7 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"wpgo/internal/lazyre"
 )
 
 // Registrations other than hooks: shortcodes, REST routes, the settings page
@@ -64,8 +65,8 @@ const (
 
 var (
 	restMethods = map[string]bool{"GET": true, "POST": true, "PUT": true, "PATCH": true, "DELETE": true}
-	handleRe    = regexp.MustCompile(`^[a-z0-9_-]{1,64}$`)
-	fieldIDRe   = regexp.MustCompile(`^[a-z0-9_]{1,64}$`)
+	handleRe    = lazyre.MustCompile(`^[a-z0-9_-]{1,64}$`)
+	fieldIDRe   = lazyre.MustCompile(`^[a-z0-9_]{1,64}$`)
 	// fieldTypes are the declarative field types of settings pages, meta boxes, block attributes and
 	// Web Builder widget controls. "image" (a media library picker) is rendered by the admin forms
 	// only, so blocks and widgets refuse it (checkNoImage).

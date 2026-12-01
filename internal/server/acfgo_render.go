@@ -5,11 +5,11 @@ import (
 	"encoding/json"
 	"fmt"
 	"io/fs"
-	"regexp"
 	"sort"
 	"strconv"
 	"strings"
 	"sync"
+	"wpgo/internal/lazyre"
 
 	"wpgo/internal/store"
 	"wpgo/internal/wp"
@@ -120,7 +120,7 @@ func (r *acfgoRender) field(f acfField, name string, v any, labelPlacement, inst
 	r.w(`</div></div>`)
 }
 
-var acfgoIDClean = regexp.MustCompile(`[^a-zA-Z0-9_-]+`)
+var acfgoIDClean = lazyre.MustCompile(`[^a-zA-Z0-9_-]+`)
 
 func acfgoInputID(name string) string {
 	return strings.Trim(acfgoIDClean.ReplaceAllString(name, "-"), "-")
@@ -909,7 +909,7 @@ func (s *Server) acfgoUserChoices(ctx context.Context, f acfField, search string
 var (
 	acfgoDashiconsOnce sync.Once
 	acfgoDashiconsList []string
-	acfgoDashiconRe    = regexp.MustCompile(`\.(dashicons-[a-z0-9-]+):before`)
+	acfgoDashiconRe    = lazyre.MustCompile(`\.(dashicons-[a-z0-9-]+):before`)
 )
 
 // acfgoDashicons lists the dashicons of the admin's dashicons.css (the Icon Picker's library).

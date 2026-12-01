@@ -5,9 +5,9 @@ import (
 	"encoding/json"
 	"html/template"
 	"net/http"
-	"regexp"
 	"strings"
 	"sync/atomic"
+	"wpgo/internal/lazyre"
 
 	"github.com/gin-gonic/gin"
 
@@ -161,7 +161,7 @@ func forumDefaults() forumSettings {
 		OnlineMinutes: 5, Notify: true}
 }
 
-var forumBaseRe = regexp.MustCompile(`^[a-z0-9-]{1,40}$`)
+var forumBaseRe = lazyre.MustCompile(`^[a-z0-9-]{1,40}$`)
 
 // forumReservedBases are first path segments the forum base may not take (core and plugin routes).
 var forumReservedBases = map[string]bool{

@@ -7,10 +7,10 @@ import (
 	"html"
 	"html/template"
 	"log"
-	"regexp"
 	"strings"
 	"sync"
 	"sync/atomic"
+	"wpgo/internal/lazyre"
 
 	"github.com/gin-gonic/gin"
 
@@ -201,10 +201,10 @@ func wbDocCanvas(d *store.WebBuilderDoc) bool {
 }
 
 // wbHelloCSSRE is Hello Pursae's stylesheet link (theme_hellopursae.go).
-var wbHelloCSSRE = regexp.MustCompile(`<link rel='stylesheet' id='hello-pursae-css'[^>]*>\n?`)
+var wbHelloCSSRE = lazyre.MustCompile(`<link rel='stylesheet' id='hello-pursae-css'[^>]*>\n?`)
 
 // wbBlockCSSRE is the block library's stylesheet, which a page of code sections has no use for.
-var wbBlockCSSRE = regexp.MustCompile(`<link rel='stylesheet' id='wp-block-library-css'[^>]*>\n?`)
+var wbBlockCSSRE = lazyre.MustCompile(`<link rel='stylesheet' id='wp-block-library-css'[^>]*>\n?`)
 
 // wbRenderTheme renders the request with Hello Pursae and its Theme Builder parts. false (nothing
 // written) when no location has a part: the theme renders the view as usual.

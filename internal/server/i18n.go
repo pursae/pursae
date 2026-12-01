@@ -10,10 +10,10 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
-	"regexp"
 	"strings"
 	"sync"
 	"time"
+	"wpgo/internal/lazyre"
 
 	"github.com/gin-gonic/gin"
 
@@ -249,7 +249,7 @@ func (s *Server) translateAdminPage(c *gin.Context, out []byte) []byte {
 
 type staticRoot struct{ prefix, dir string }
 
-var stylesheetHref = regexp.MustCompile(`(<link\b[^>]*\bhref=["'])([^"'?#]+?)((?:\.min)?\.css)([?#][^"']*)?(["'])`)
+var stylesheetHref = lazyre.MustCompile(`(<link\b[^>]*\bhref=["'])([^"'?#]+?)((?:\.min)?\.css)([?#][^"']*)?(["'])`)
 
 // rtlStylesheets loads the right-to-left version of the admin stylesheets for a right-to-left
 // language, like WordPress' wp_style_add_data( $handle, 'rtl', 'replace' ): "common.min.css" becomes

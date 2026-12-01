@@ -6,11 +6,11 @@ import (
 	"html/template"
 	"net/http"
 	"net/url"
-	"regexp"
 	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
+	"wpgo/internal/lazyre"
 
 	"github.com/gin-gonic/gin"
 
@@ -332,7 +332,7 @@ func forumTextLen(content string) int {
 }
 
 // forumBlockEnds keeps words of adjacent blocks apart when tags are stripped.
-var forumBlockEnds = regexp.MustCompile(`(?i)</p>|<br|</li>|</blockquote>|</pre>|</h|</div>`)
+var forumBlockEnds = lazyre.MustCompile(`(?i)</p>|<br|</li>|</blockquote>|</pre>|</h|</div>`)
 
 // forumExcerpt is the first words of post HTML as plain text.
 func forumExcerpt(content string, words int) string {

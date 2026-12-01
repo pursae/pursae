@@ -7,9 +7,9 @@ import (
 	"fmt"
 	"io"
 	"net/url"
-	"regexp"
 	"strconv"
 	"strings"
+	"wpgo/internal/lazyre"
 
 	"wpgo/internal/wp"
 )
@@ -110,9 +110,9 @@ func ValidSetupURL(u string) bool {
 const maxManifestSize = 64 << 10
 
 var (
-	slugRe    = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
-	versionRe = regexp.MustCompile(`^\d+\.\d+(\.\d+)?(-[0-9A-Za-z.-]+)?$`)
-	hookRe    = regexp.MustCompile(`^[A-Za-z0-9_.:/-]+$`)
+	slugRe    = lazyre.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
+	versionRe = lazyre.MustCompile(`^\d+\.\d+(\.\d+)?(-[0-9A-Za-z.-]+)?$`)
+	hookRe    = lazyre.MustCompile(`^[A-Za-z0-9_.:/-]+$`)
 )
 
 // ManifestError lists every problem found while validating a manifest.
@@ -320,8 +320,8 @@ const (
 )
 
 var (
-	sha256HexRe   = regexp.MustCompile(`^[0-9a-f]{64}$`)
-	assetPathRe   = regexp.MustCompile(`^[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*$`)
+	sha256HexRe   = lazyre.MustCompile(`^[0-9a-f]{64}$`)
+	assetPathRe   = lazyre.MustCompile(`^[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*$`)
 	assetTypes    = map[string]string{".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp", ".woff2": "font/woff2"}
 	assetExtOrder = []string{".css", ".js", ".svg", ".png", ".jpg", ".jpeg", ".webp", ".woff2"}
 )

@@ -9,11 +9,11 @@ import (
 	"html/template"
 	"net/http"
 	"net/url"
-	"regexp"
 	"sort"
 	"strconv"
 	"strings"
 	"time"
+	"wpgo/internal/lazyre"
 
 	"github.com/gin-gonic/gin"
 
@@ -60,15 +60,15 @@ type siteQuery struct {
 var (
 	// The keyword has to be a whole path segment, like WordPress' rewrite rules ((.+?)/feed/…, (.+?)/page/…):
 	// "chicken-feed" or "front-page/2" are slugs, not feeds or paged archives.
-	pagedRe       = regexp.MustCompile(`^(?:(.*)/)?page/(\d+)$`)
-	feedRe        = regexp.MustCompile(`^(?:(.*)/)?feed(?:/(rss2|rss|atom|rdf))?$`)
-	dateRe        = regexp.MustCompile(`^(\d{4})(?:/(\d{1,2}))?(?:/(\d{1,2}))?$`)
-	commentPageRe = regexp.MustCompile(`^(?:(.*)/)?comment-page-(\d+)$`)
-	singlePageRe  = regexp.MustCompile(`^(.+)/(\d+)$`)
+	pagedRe       = lazyre.MustCompile(`^(?:(.*)/)?page/(\d+)$`)
+	feedRe        = lazyre.MustCompile(`^(?:(.*)/)?feed(?:/(rss2|rss|atom|rdf))?$`)
+	dateRe        = lazyre.MustCompile(`^(\d{4})(?:/(\d{1,2}))?(?:/(\d{1,2}))?$`)
+	commentPageRe = lazyre.MustCompile(`^(?:(.*)/)?comment-page-(\d+)$`)
+	singlePageRe  = lazyre.MustCompile(`^(.+)/(\d+)$`)
 )
 
 // verbosePageRulesRe is WP_Rewrite::init()'s test for use_verbose_page_rules.
-var verbosePageRulesRe = regexp.MustCompile(`^[^%]*%(?:postname|category|tag|author)%`)
+var verbosePageRulesRe = lazyre.MustCompile(`^[^%]*%(?:postname|category|tag|author)%`)
 
 var errNotFound = errors.New("not found")
 

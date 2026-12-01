@@ -5,6 +5,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"wpgo/internal/lazyre"
 )
 
 // Gontact Form form-tags: the [type* name option:value "value"] syntax of Contact Form 7
@@ -35,9 +36,9 @@ type gfTag struct {
 
 var (
 	gfTagRe  *regexp.Regexp
-	gfNameRe = regexp.MustCompile(`^[A-Za-z][-A-Za-z0-9_:.]*$`)
-	gfAttsRe = regexp.MustCompile(`^([-+*=0-9a-zA-Z:.!?#$&@_/|%\s]*?)((?:\s*"[^"]*"|\s*'[^']*')*)$`)
-	gfValRe  = regexp.MustCompile(`"[^"]*"|'[^']*'`)
+	gfNameRe = lazyre.MustCompile(`^[A-Za-z][-A-Za-z0-9_:.]*$`)
+	gfAttsRe = lazyre.MustCompile(`^([-+*=0-9a-zA-Z:.!?#$&@_/|%\s]*?)((?:\s*"[^"]*"|\s*'[^']*')*)$`)
+	gfValRe  = lazyre.MustCompile(`"[^"]*"|'[^']*'`)
 )
 
 func init() {
@@ -236,15 +237,15 @@ func (t *gfTag) firstMatch(re *regexp.Regexp) []string {
 }
 
 var (
-	gfSizeRe = regexp.MustCompile(`^([0-9]*)/([0-9]*)$`)
-	gfColsRe = regexp.MustCompile(`^([0-9]*)x([0-9]*)$`)
+	gfSizeRe = lazyre.MustCompile(`^([0-9]*)/([0-9]*)$`)
+	gfColsRe = lazyre.MustCompile(`^([0-9]*)x([0-9]*)$`)
 )
 
 func (t *gfTag) sizeOption(def string) string {
 	if v := t.option1("size", "int"); v != "" {
 		return v
 	}
-	if m := t.firstMatch(gfSizeRe); m != nil && m[1] != "" {
+	if m := t.firstMatch(gfSizeRe.Regexp()); m != nil && m[1] != "" {
 		return m[1]
 	}
 	return def
@@ -254,7 +255,7 @@ func (t *gfTag) maxlengthOption(def string) string {
 	if v := t.option1("maxlength", "int"); v != "" {
 		return v
 	}
-	if m := t.firstMatch(gfSizeRe); m != nil && m[2] != "" {
+	if m := t.firstMatch(gfSizeRe.Regexp()); m != nil && m[2] != "" {
 		return m[2]
 	}
 	return def
@@ -266,7 +267,7 @@ func (t *gfTag) colsOption(def string) string {
 	if v := t.option1("cols", "int"); v != "" {
 		return v
 	}
-	if m := t.firstMatch(gfColsRe); m != nil && m[1] != "" {
+	if m := t.firstMatch(gfColsRe.Regexp()); m != nil && m[1] != "" {
 		return m[1]
 	}
 	return def
@@ -276,7 +277,7 @@ func (t *gfTag) rowsOption(def string) string {
 	if v := t.option1("rows", "int"); v != "" {
 		return v
 	}
-	if m := t.firstMatch(gfColsRe); m != nil && m[2] != "" {
+	if m := t.firstMatch(gfColsRe.Regexp()); m != nil && m[2] != "" {
 		return m[2]
 	}
 	return def
@@ -290,7 +291,7 @@ func (t *gfTag) autocompleteOption() string {
 // limitOption is get_limit_option(): the file size limit in bytes (1 MB by default).
 func (t *gfTag) limitOption() int64 {
 	re := gfLimitRe
-	if m := t.firstMatch(re); m != nil {
+	if m := t.firstMatch(re.Regexp()); m != nil {
 		n, _ := strconv.ParseInt(m[1], 10, 64)
 		switch strings.ToLower(m[2]) {
 		case "kb":
@@ -304,7 +305,7 @@ func (t *gfTag) limitOption() int64 {
 }
 
 // gfDateRe matches the relative dates date options accept: today, today+7days, today-1month …
-var gfRelDateRe = regexp.MustCompile(`^today(?:([+-][0-9]+)(days?|weeks?|months?|years?))?$`)
+var gfRelDateRe = lazyre.MustCompile(`^today(?:([+-][0-9]+)(days?|weeks?|months?|years?))?$`)
 
 // dateOption is get_date_option(): an absolute YYYY-MM-DD or a date relative to today.
 func (t *gfTag) dateOption(name string, today func() (int, int, int)) string {
@@ -356,9 +357,9 @@ func (t *gfTag) hasPipes() bool {
 
 // Compiled once (they used to be compiled on every call).
 var (
-	gfTrailingBrRe = regexp.MustCompile(`(?m)<br[\r\n\t ]*/?>$`)
-	gfLimitRe      = regexp.MustCompile(`(?i)^limit:([1-9][0-9]*)([kKmM]?[bB])?$`)
-	gfAbsDateRe    = regexp.MustCompile(`^` + gfOptPatterns["date"] + `$`)
+	gfTrailingBrRe = lazyre.MustCompile(`(?m)<br[\r\n\t ]*/?>$`)
+	gfLimitRe      = lazyre.MustCompile(`(?i)^limit:([1-9][0-9]*)([kKmM]?[bB])?$`)
+	gfAbsDateRe    = lazyre.MustCompile(`^` + gfOptPatterns["date"] + `$`)
 )
 
 // gfDataList fills a select from a built-in list: `data:countries` (every country, as Pursae

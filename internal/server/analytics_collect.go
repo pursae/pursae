@@ -10,10 +10,10 @@ import (
 	"net"
 	"net/http"
 	"net/url"
-	"regexp"
 	"strings"
 	"sync"
 	"time"
+	"wpgo/internal/lazyre"
 
 	"github.com/gin-gonic/gin"
 
@@ -44,7 +44,7 @@ type analyticsHit struct {
 
 var analyticsEventNames = map[string]bool{"outbound": true, "download": true, "form": true, "404": true}
 
-var analyticsBotRe = regexp.MustCompile(`(?i)bot|crawl|spider|slurp|headless|lighthouse|pagespeed|preview|facebookexternalhit|curl|wget|python|go-http|java/|okhttp|monitor|uptime|pingdom`)
+var analyticsBotRe = lazyre.MustCompile(`(?i)bot|crawl|spider|slurp|headless|lighthouse|pagespeed|preview|facebookexternalhit|curl|wget|python|go-http|java/|okhttp|monitor|uptime|pingdom`)
 
 func (s *Server) analyticsCollect(c *gin.Context) {
 	c.Status(http.StatusNoContent)

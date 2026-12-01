@@ -7,9 +7,9 @@ import (
 	"io/fs"
 	"net/http"
 	"path"
-	"regexp"
 	"strings"
 	"sync"
+	"wpgo/internal/lazyre"
 
 	"github.com/gin-gonic/gin"
 
@@ -40,7 +40,7 @@ func (s *Server) wbRegisterAssets(r *gin.Engine) {
 
 // wbHashedName matches Vite's hashed file names: "index-r47ukO3c.js", "runtime.BUPc1PCe.js",
 // "inter-latin-400-normal-C38fXH4l.woff2", "wb.4d16e08a.css".
-var wbHashedName = regexp.MustCompile(`[.-][A-Za-z0-9_-]{8}\.(?:js|mjs|css|woff2?|ttf|otf|svg|png|jpe?g|gif|webp|avif|map|json)$`)
+var wbHashedName = lazyre.MustCompile(`[.-][A-Za-z0-9_-]{8}\.(?:js|mjs|css|woff2?|ttf|otf|svg|png|jpe?g|gif|webp|avif|map|json)$`)
 
 // wbImmutable is the Cache-Control of hashed bundle files.
 const wbImmutable = "public, max-age=31536000, immutable"

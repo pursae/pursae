@@ -3,8 +3,8 @@ package server
 import (
 	"encoding/json"
 	"html"
-	"regexp"
 	"strings"
+	"wpgo/internal/lazyre"
 
 	"github.com/gin-gonic/gin"
 
@@ -19,7 +19,7 @@ import (
 // Pursae Contact Form) gets a hidden g-recaptcha-response input that a small script fills before
 // the runtime's own submit handler reads the form.
 
-var wbFormBlockRE = regexp.MustCompile(`(?s)(<form\b[^>]*\bdata-wb-form\b[^>]*>)(.*?)(</form>)`)
+var wbFormBlockRE = lazyre.MustCompile(`(?s)(<form\b[^>]*\bdata-wb-form\b[^>]*>)(.*?)(</form>)`)
 
 // wbFormCaptchas adds the configured captcha widget (and its scripts, once) to the builder forms of h.
 func (s *Server) wbFormCaptchas(c *gin.Context, h string) string {
@@ -88,7 +88,7 @@ func (s *Server) wbFormCaptchas(c *gin.Context, h string) string {
 
 // --- redirect after sending ----------------------------------------------------------------------
 
-var wbFormActionRE = regexp.MustCompile(`/forms/(\d+)/([A-Za-z0-9_-]{1,64})`)
+var wbFormActionRE = lazyre.MustCompile(`/forms/(\d+)/([A-Za-z0-9_-]{1,64})`)
 
 // wbFormEnhance adds what the stored form settings need to the filled snapshot: data-wb-redirect on
 // forms whose redirect is set (the runtime sets data-wb-state="sent" and a small script follows it)

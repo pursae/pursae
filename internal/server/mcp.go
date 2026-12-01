@@ -12,13 +12,13 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"path"
-	"regexp"
 	"sort"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
 	"unicode/utf8"
+	"wpgo/internal/lazyre"
 
 	"github.com/gin-gonic/gin"
 
@@ -588,7 +588,7 @@ func mcpToolByName(name string) *mcpTool {
 	return nil
 }
 
-var mcpPathArg = regexp.MustCompile(`\{([a-z_]+)\}`)
+var mcpPathArg = lazyre.MustCompile(`\{([a-z_]+)\}`)
 
 // mcpRouteCache memoises mcpRouteFor by tool path (paths are constants).
 var mcpRouteCache sync.Map
@@ -603,7 +603,7 @@ func mcpRouteFor(p string) string {
 	return r
 }
 
-var mcpSafeSegment = regexp.MustCompile(`^[A-Za-z0-9_\-.]+$`)
+var mcpSafeSegment = lazyre.MustCompile(`^[A-Za-z0-9_\-.]+$`)
 
 // mcpCall runs a tool as a REST request and wraps the answer as an MCP tool result.
 func (s *Server) mcpCall(c *gin.Context, t *mcpTool, args map[string]any) map[string]any {

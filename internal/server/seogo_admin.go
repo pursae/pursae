@@ -10,13 +10,13 @@ import (
 	"io"
 	"net/http"
 	"net/url"
-	"regexp"
 	"slices"
 	"sort"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
+	"wpgo/internal/lazyre"
 
 	"github.com/gin-gonic/gin"
 
@@ -1164,7 +1164,7 @@ func (s *Server) seogoWizardPost(c *gin.Context, o *seogoOptions) (string, error
 
 // --- Image SEO ---------------------------------------------------------------------------------
 
-var imgNoAltRe = regexp.MustCompile(`(?i)<img\s[^>]*>`)
+var imgNoAltRe = lazyre.MustCompile(`(?i)<img\s[^>]*>`)
 
 // seogoImageSEO fills empty alt (and title) attributes of images in rendered content.
 func (s *Server) seogoImageSEO(ctx context.Context, content string) string {

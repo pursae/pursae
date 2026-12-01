@@ -8,10 +8,10 @@ import (
 	"html"
 	"net/http"
 	"net/url"
-	"regexp"
 	"strconv"
 	"strings"
 	"time"
+	"wpgo/internal/lazyre"
 
 	"github.com/gin-gonic/gin"
 	"github.com/jackc/pgx/v5"
@@ -175,7 +175,7 @@ func (s *Server) gooStoreHeaders(c *gin.Context) {
 
 // Cart schema ------------------------------------------------------------------------------------------
 
-var gooTagRe = regexp.MustCompile(`<[^>]*>`)
+var gooTagRe = lazyre.MustCompile(`<[^>]*>`)
 
 // gooPlainMsg is an engine notice as the Store API's plain-text error message.
 func gooPlainMsg(msg string) string {

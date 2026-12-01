@@ -12,10 +12,10 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
-	"regexp"
 	"strconv"
 	"strings"
 	"time"
+	"wpgo/internal/lazyre"
 
 	"github.com/gin-gonic/gin"
 
@@ -31,7 +31,7 @@ import (
 
 const wxrImportMax = 256 << 20
 
-var wxrTokenRE = regexp.MustCompile(`^[a-f0-9]{32}$`)
+var wxrTokenRE = lazyre.MustCompile(`^[a-f0-9]{32}$`)
 
 // wxrImportDir keeps uploaded files until their job has run. It is not under the uploads directory,
 // which the web server serves: an export holds drafts and private content.

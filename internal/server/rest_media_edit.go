@@ -12,9 +12,9 @@ import (
 	"os"
 	"path"
 	"path/filepath"
-	"regexp"
 	"strconv"
 	"strings"
+	"wpgo/internal/lazyre"
 
 	"github.com/gin-gonic/gin"
 
@@ -39,7 +39,7 @@ type mediaEditOp struct {
 // (WordPress also lists image/avif and image/heic, which are not decoded).
 var mediaEditTypes = map[string]bool{"image/jpeg": true, "image/png": true, "image/gif": true, "image/webp": true}
 
-var mediaEditedSuffix = regexp.MustCompile(`-edited(-\d+)?$`)
+var mediaEditedSuffix = lazyre.MustCompile(`-edited(-\d+)?$`)
 
 func (api *restAPI) editMedia(c *gin.Context, r *restRequest) {
 	s := api.s

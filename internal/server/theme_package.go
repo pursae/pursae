@@ -12,11 +12,11 @@ import (
 	"os"
 	"path"
 	"path/filepath"
-	"regexp"
 	"sort"
 	"strconv"
 	"strings"
 	"sync"
+	"wpgo/internal/lazyre"
 
 	"github.com/gin-gonic/gin"
 
@@ -180,13 +180,13 @@ func (ch *themeCzChoices) UnmarshalJSON(b []byte) error {
 }
 
 var (
-	themeSlugRe    = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
-	themeHandleRe  = regexp.MustCompile(`^[a-z0-9]+([_-][a-z0-9]+)*$`)
-	themeSemverRe  = regexp.MustCompile(`^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?(?:\+[0-9A-Za-z.-]+)?$`)
-	themeCSSVarRe  = regexp.MustCompile(`^--[A-Za-z0-9_-]+$`)
-	themeClassRe   = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9_-]*(\{value\}[A-Za-z0-9_-]*)?$`)
-	themeClassBad  = regexp.MustCompile(`[^a-z0-9_-]+`)
-	themeCSSTextRe = regexp.MustCompile(`[{}<>;\\\r\n]`)
+	themeSlugRe    = lazyre.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
+	themeHandleRe  = lazyre.MustCompile(`^[a-z0-9]+([_-][a-z0-9]+)*$`)
+	themeSemverRe  = lazyre.MustCompile(`^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?(?:\+[0-9A-Za-z.-]+)?$`)
+	themeCSSVarRe  = lazyre.MustCompile(`^--[A-Za-z0-9_-]+$`)
+	themeClassRe   = lazyre.MustCompile(`^[A-Za-z][A-Za-z0-9_-]*(\{value\}[A-Za-z0-9_-]*)?$`)
+	themeClassBad  = lazyre.MustCompile(`[^a-z0-9_-]+`)
+	themeCSSTextRe = lazyre.MustCompile(`[{}<>;\\\r\n]`)
 )
 
 // themeCzTypes are the Customizer setting types a package may declare.

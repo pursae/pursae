@@ -2,8 +2,8 @@ package webbuilder
 
 import (
 	"html"
-	"regexp"
 	"strings"
+	"wpgo/internal/lazyre"
 )
 
 // Fallback HTML (contract §6.2): readable, semantic HTML generated from the doc (never from the
@@ -29,8 +29,8 @@ type fallback struct {
 }
 
 var (
-	headingTagRE = regexp.MustCompile(`^h[1-6]$`)
-	richListRE   = regexp.MustCompile(`<(ul|ol)\b`)
+	headingTagRE = lazyre.MustCompile(`^h[1-6]$`)
+	richListRE   = lazyre.MustCompile(`<(ul|ol)\b`)
 )
 
 func (f *fallback) w(s ...string) {

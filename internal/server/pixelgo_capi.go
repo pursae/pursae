@@ -9,12 +9,12 @@ import (
 	"log/slog"
 	"net/http"
 	"net/url"
-	"regexp"
 	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
+	"wpgo/internal/lazyre"
 
 	"github.com/gin-gonic/gin"
 )
@@ -138,9 +138,9 @@ func pixelAdmit(source string) bool {
 }
 
 var (
-	pixelEventIDRe = regexp.MustCompile(`^[A-Za-z0-9_.:-]{8,64}$`)
-	pixelKeyOK     = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9_]{0,39}$`)
-	pixelPathRe    = regexp.MustCompile(`^/[^\s<>"']{0,500}$`)
+	pixelEventIDRe = lazyre.MustCompile(`^[A-Za-z0-9_.:-]{8,64}$`)
+	pixelKeyOK     = lazyre.MustCompile(`^[A-Za-z][A-Za-z0-9_]{0,39}$`)
+	pixelPathRe    = lazyre.MustCompile(`^/[^\s<>"']{0,500}$`)
 )
 
 // pixelServerEvent is one event for the server-side senders, in canonical form.

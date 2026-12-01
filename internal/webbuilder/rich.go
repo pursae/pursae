@@ -2,8 +2,8 @@ package webbuilder
 
 import (
 	"fmt"
-	"regexp"
 	"strings"
+	"wpgo/internal/lazyre"
 
 	"golang.org/x/net/html"
 	"golang.org/x/net/html/atom"
@@ -14,16 +14,16 @@ import (
 // re-sanitized on the server with the same rules as sanitizeRich(html, {lists: true}).
 
 var (
-	richRE      = regexp.MustCompile(`(?i)</?(b|strong|i|em|u|s|strike|del|code|a|br|ul|ol|li|span)\b[^>]*>`)
-	richColorRE = regexp.MustCompile(`(?i)(?:^|;)\s*color\s*:\s*(#[0-9a-f]{3}|#[0-9a-f]{6}|rgba?\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}\s*(?:,\s*(?:0|1|0?\.\d+)\s*)?\))\s*(?:;|$)`)
-	richBr3RE   = regexp.MustCompile(`(<br>){3,}`)
-	richLeadRE  = regexp.MustCompile(`^(<br>)+`)
-	richTrailRE = regexp.MustCompile(`(<br>)+(</li>|</?(?:ul|ol)>|$)`)
-	richTagRE   = regexp.MustCompile(`<(?:[^>"']|"[^"]*"|'[^']*')*>`)
-	plainBrRE   = regexp.MustCompile(`(?i)<br\s*/?>`)
-	plainLiRE   = regexp.MustCompile(`(?i)<li\b[^>]*>`)
-	plainListRE = regexp.MustCompile(`(?i)</(ul|ol)>`)
-	plainNLRE   = regexp.MustCompile(`\n{3,}`)
+	richRE      = lazyre.MustCompile(`(?i)</?(b|strong|i|em|u|s|strike|del|code|a|br|ul|ol|li|span)\b[^>]*>`)
+	richColorRE = lazyre.MustCompile(`(?i)(?:^|;)\s*color\s*:\s*(#[0-9a-f]{3}|#[0-9a-f]{6}|rgba?\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}\s*(?:,\s*(?:0|1|0?\.\d+)\s*)?\))\s*(?:;|$)`)
+	richBr3RE   = lazyre.MustCompile(`(<br>){3,}`)
+	richLeadRE  = lazyre.MustCompile(`^(<br>)+`)
+	richTrailRE = lazyre.MustCompile(`(<br>)+(</li>|</?(?:ul|ol)>|$)`)
+	richTagRE   = lazyre.MustCompile(`<(?:[^>"']|"[^"]*"|'[^']*')*>`)
+	plainBrRE   = lazyre.MustCompile(`(?i)<br\s*/?>`)
+	plainLiRE   = lazyre.MustCompile(`(?i)<li\b[^>]*>`)
+	plainListRE = lazyre.MustCompile(`(?i)</(ul|ol)>`)
+	plainNLRE   = lazyre.MustCompile(`\n{3,}`)
 )
 
 var richDrop = toSet([]string{"script", "style", "template", "iframe", "frame", "object", "embed", "noscript", "head", "title", "meta", "link", "base", "svg", "math", "img", "picture", "video", "audio", "source", "canvas", "input", "button", "select", "textarea", "form", "option"})

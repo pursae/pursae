@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 	"unicode"
+	"wpgo/internal/lazyre"
 
 	"wpgo/internal/wp"
 )
@@ -175,7 +176,7 @@ func (c *Catalog) Text(plain string) string {
 	return html.UnescapeString(c.text(html.EscapeString(plain), false))
 }
 
-var spaceRun = regexp.MustCompile(`\s+`)
+var spaceRun = lazyre.MustCompile(`\s+`)
 
 // miss reports escaped text without a translation to MissHook, unless the language writes the
 // message as it is ("Peru" in Turkish).
@@ -227,7 +228,7 @@ func (c *Catalog) translateText(core string) (string, bool) {
 
 var (
 	monthNames = []string{"January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"}
-	dateRe     = regexp.MustCompile(`^(January|February|March|April|May|June|July|August|September|October|November|December) (\d{1,2}), (\d{4})$`)
+	dateRe     = lazyre.MustCompile(`^(January|February|March|April|May|June|July|August|September|October|November|December) (\d{1,2}), (\d{4})$`)
 )
 
 // translateDate rewrites a date in WordPress' default format ("October 5, 2026", date_i18n()
@@ -283,7 +284,7 @@ func (c *Catalog) translateDate(plain string) (string, bool) {
 var partSeps = []string{" — ", " · ", " | ", " – ", " › ", ", "}
 
 // codePart is a part that stays as it is: a currency or country code, a number, a symbol.
-var codePart = regexp.MustCompile(`^(?:[A-Z]{2,4}|[^\p{L}]*|\([^()]*\))$`)
+var codePart = lazyre.MustCompile(`^(?:[A-Z]{2,4}|[^\p{L}]*|\([^()]*\))$`)
 
 // has reports whether msgid is a message of the catalog, even one translated as itself.
 func (c *Catalog) has(msgid string) bool {
@@ -303,8 +304,8 @@ func nameLike(p string) bool {
 }
 
 var (
-	trailingParen = regexp.MustCompile(`^(.*\p{L}.*?)(\s*\([^()]*\))$`)
-	edgePunct     = regexp.MustCompile(`^([^\p{L}\p{N}"'“‘(\[{]*)(.*?\p{L}.*?)([^\p{L}\p{N}"'”’)\]}%]*)$`)
+	trailingParen = lazyre.MustCompile(`^(.*\p{L}.*?)(\s*\([^()]*\))$`)
+	edgePunct     = lazyre.MustCompile(`^([^\p{L}\p{N}"'“‘(\[{]*)(.*?\p{L}.*?)([^\p{L}\p{N}"'”’)\]}%]*)$`)
 )
 
 // translateParts translates text made of messages that the page put together: separated
@@ -365,7 +366,7 @@ func (c *Catalog) translateParts(plain string, depth int) (string, bool) {
 	return "", false
 }
 
-var entityRe = regexp.MustCompile(`^&(#[0-9]+|#[xX][0-9a-fA-F]+|[a-zA-Z][a-zA-Z0-9]*);`)
+var entityRe = lazyre.MustCompile(`^&(#[0-9]+|#[xX][0-9a-fA-F]+|[a-zA-Z][a-zA-Z0-9]*);`)
 
 // escapeText escapes a translation for HTML text like esc_html(): existing entities
 // ("&#8220;", "&hellip;") are kept, not double-encoded.
@@ -483,7 +484,7 @@ func (c *Catalog) translateTitle(t string) (string, bool) {
 	return b.String() + site, any
 }
 
-var titleSep = regexp.MustCompile(`\s+(?:&lsaquo;|‹|&rsaquo;|›)\s+`)
+var titleSep = lazyre.MustCompile(`\s+(?:&lsaquo;|‹|&rsaquo;|›)\s+`)
 
 // leadingControl finds an <input> that opens the content at src[i] (after whitespace): its
 // start, and the index just past it.
@@ -579,7 +580,7 @@ type pattern struct {
 	rule  *pluralRule
 }
 
-var placeholderRe = regexp.MustCompile(`%(?:(\d+)\$)?[-+ 0#']*\d*(?:\.\d+)?([sdfuFxXeEgGc%])`)
+var placeholderRe = lazyre.MustCompile(`%(?:(\d+)\$)?[-+ 0#']*\d*(?:\.\d+)?([sdfuFxXeEgGc%])`)
 
 func (c *Catalog) buildPatterns() {
 	c.patterns, c.markup = map[string][]*pattern{}, map[string][]*pattern{}
@@ -703,7 +704,7 @@ func stripTags(s string) string {
 	return tagRe.ReplaceAllString(s, " ")
 }
 
-var tagRe = regexp.MustCompile(`<[^>]*>`)
+var tagRe = lazyre.MustCompile(`<[^>]*>`)
 
 func (c *Catalog) matchPattern(text string) (string, bool) {
 	c.patOnce.Do(c.buildPatterns)
@@ -768,7 +769,7 @@ func matchIn(index map[string][]*pattern, text string, raw bool) (string, bool) 
 	return fillPlaceholders(msgstr, vals, raw), true
 }
 
-var sentenceEnd = regexp.MustCompile(`[.!?]\s+\p{Lu}|[.!?]$`)
+var sentenceEnd = lazyre.MustCompile(`[.!?]\s+\p{Lu}|[.!?]$`)
 
 // sentenceArg reports whether a captured argument is prose rather than a name or number:
 // "Customize %s" must not take "Customize WordPress with powerful, professional and intuitive
@@ -958,7 +959,7 @@ func indexClose(s string, i int, name string) int {
 }
 
 // dateWordRe splits a date into words and the separators between them.
-var dateWordRe = regexp.MustCompile(`[A-Za-z]+|\d+|[^A-Za-z\d]+`)
+var dateWordRe = lazyre.MustCompile(`[A-Za-z]+|\d+|[^A-Za-z\d]+`)
 
 // dateNames are the English month and weekday names (full and abbreviated) date_i18n() writes.
 var dateNames = func() map[string]bool {

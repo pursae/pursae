@@ -8,9 +8,9 @@ import (
 	"net/url"
 	"os"
 	"path"
-	"regexp"
 	"strconv"
 	"strings"
+	"wpgo/internal/lazyre"
 
 	"github.com/gin-gonic/gin"
 
@@ -64,7 +64,7 @@ func (s *Server) serveMovedUpload(c *gin.Context) bool {
 }
 
 var (
-	mediaStyleRe    = regexp.MustCompile(`(?i)\sstyle=("([^"]*)"|'([^']*)')`)
+	mediaStyleRe    = lazyre.MustCompile(`(?i)\sstyle=("([^"]*)"|'([^']*)')`)
 	mediaUploadsMrk = []byte("/wp-content/uploads/")
 )
 

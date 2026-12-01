@@ -9,6 +9,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"wpgo/internal/lazyre"
 
 	"github.com/jackc/pgx/v5"
 )
@@ -267,9 +268,9 @@ func (s *Server) hgRegFlush() {
 // Validation ----------------------------------------------------------------------------------------
 
 var (
-	hgAPIIDRe     = regexp.MustCompile(`^[a-z][a-z0-9-]*[a-z0-9]$|^[a-z]$`)
-	hgFieldNameRe = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9_]*$`)
-	hgCompPartRe  = regexp.MustCompile(`^[a-z][a-z0-9_-]*$`)
+	hgAPIIDRe     = lazyre.MustCompile(`^[a-z][a-z0-9-]*[a-z0-9]$|^[a-z]$`)
+	hgFieldNameRe = lazyre.MustCompile(`^[A-Za-z][A-Za-z0-9_]*$`)
+	hgCompPartRe  = lazyre.MustCompile(`^[a-z][a-z0-9_-]*$`)
 )
 
 // hgReservedFields are attribute names the API uses itself.

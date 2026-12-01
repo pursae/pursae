@@ -12,6 +12,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"wpgo/internal/lazyre"
 
 	"github.com/gin-gonic/gin"
 
@@ -133,7 +134,7 @@ func (s *Server) flipbookUpdate(ctx context.Context, fn func(*flipbookStore) err
 }
 
 // flipbookShortcodeIDRe finds the book a shortcode in stored content names.
-var flipbookShortcodeIDRe = regexp.MustCompile(`\[` + flipbookTag + `\b[^\]]*?\bid\s*=\s*(?:["'“”″]|&quot;|&#8220;|&#8221;)?([0-9]{1,10})`)
+var flipbookShortcodeIDRe = lazyre.MustCompile(`\[` + flipbookTag + `\b[^\]]*?\bid\s*=\s*(?:["'“”″]|&quot;|&#8220;|&#8221;)?([0-9]{1,10})`)
 
 // flipbookMisses remembers for a moment the books no published post was found to hold, so requests
 // for a private book's address cost one search of the posts, not one each.
@@ -213,7 +214,7 @@ func (s *Server) flipbookVisible(c *gin.Context, b *flipbook) bool {
 	return flipbookCan(currentUser(c), *b, "edit_others_posts")
 }
 
-var flipbookColorRe = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
+var flipbookColorRe = lazyre.MustCompile(`^#[0-9a-fA-F]{6}$`)
 
 // flipbookSanitize repairs a book read from the option or an import.
 func flipbookSanitize(b flipbook) flipbook {
@@ -299,7 +300,7 @@ func (s *Server) registerFlipbook(r *gin.Engine) {
 	s.static(r, flipbookAssets, "flipbook", s.flipbookOnly())
 }
 
-var flipbookPathRe = regexp.MustCompile(`^/flipbook/([1-9][0-9]{0,9})(?:/|/qr\.(svg|png))?$`)
+var flipbookPathRe = lazyre.MustCompile(`^/flipbook/([1-9][0-9]{0,9})(?:/|/qr\.(svg|png))?$`)
 
 // flipbookRoute serves /flipbook/N from the site's fallback chain (before the site itself), so any
 // other address under /flipbook/ (a page or post of that name) is still the site's.
@@ -372,7 +373,7 @@ func (s *Server) flipbookQR(c *gin.Context, b flipbook, ext string) {
 
 // --- Front end -----------------------------------------------------------------------------------
 
-var flipbookParaRe = regexp.MustCompile(`<p>\s*(\[` + flipbookTag + `\b[^\]]*\])\s*</p>`)
+var flipbookParaRe = lazyre.MustCompile(`<p>\s*(\[` + flipbookTag + `\b[^\]]*\])\s*</p>`)
 
 // flipbookContent expands [pursae_flipbook id="N"] in rendered content.
 func (s *Server) flipbookContent(ctx context.Context, content string) string {

@@ -9,9 +9,9 @@ import (
 	"io"
 	"math"
 	"os"
-	"regexp"
 	"strconv"
 	"strings"
+	"wpgo/internal/lazyre"
 
 	_ "golang.org/x/image/bmp"  // decode BMP uploads for their sizes
 	_ "golang.org/x/image/tiff" // decode TIFF uploads for their sizes
@@ -251,9 +251,9 @@ func urlSchemeFlat(v string) string {
 	return strings.ReplaceAll(v[:i], "/", "") + v[i:]
 }
 
-var svgScriptURL = regexp.MustCompile(`(?i)^\s*(javascript|vbscript|livescript):`)
-var svgSafeData = regexp.MustCompile(`(?i)^\s*data:image/(png|jpe?g|gif|webp|avif);`)
-var svgBadCSS = regexp.MustCompile(`(?i)(@import|expression\s*\(|javascript:|url\s*\(\s*['"]?\s*(?:javascript|https?:|//))`)
+var svgScriptURL = lazyre.MustCompile(`(?i)^\s*(javascript|vbscript|livescript):`)
+var svgSafeData = lazyre.MustCompile(`(?i)^\s*data:image/(png|jpe?g|gif|webp|avif);`)
+var svgBadCSS = lazyre.MustCompile(`(?i)(@import|expression\s*\(|javascript:|url\s*\(\s*['"]?\s*(?:javascript|https?:|//))`)
 
 // svgPaintAttrs are presentation attributes that take a paint server, so url() is a resource load.
 var svgPaintAttrs = map[string]bool{

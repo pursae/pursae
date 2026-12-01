@@ -5,13 +5,13 @@ import (
 	"errors"
 	"html"
 	"log"
-	"regexp"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
 	"unicode"
 	"unicode/utf8"
+	"wpgo/internal/lazyre"
 
 	"github.com/gin-gonic/gin"
 	"github.com/microcosm-cc/bluemonday"
@@ -41,7 +41,7 @@ type wbPreview struct {
 var (
 	errWBBadPreview  = errors.New("web builder: bad preview object")
 	errWBPreviewNone = errors.New("web builder: preview object names nothing")
-	wbSlugRe         = regexp.MustCompile(webbuilder.SlugPattern)
+	wbSlugRe         = lazyre.MustCompile(webbuilder.SlugPattern)
 )
 
 // wbParsePreview parses a preview object (errWBBadPreview when it is malformed).
@@ -816,7 +816,7 @@ func (s *Server) wbDynamicFor(c *gin.Context, p *store.Post, t *store.WBTemplate
 	return dyn
 }
 
-var wbRoleSlugRE = regexp.MustCompile(webbuilder.SlugPattern)
+var wbRoleSlugRE = lazyre.MustCompile(webbuilder.SlugPattern)
 
 // wbRoleInfos lists the roles an audience rule (user/role/<slug>) can name.
 func (s *Server) wbRoleInfos(ctx context.Context) []webbuilder.RoleInfo {

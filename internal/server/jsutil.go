@@ -3,8 +3,8 @@ package server
 import (
 	"bytes"
 	"encoding/json"
-	"regexp"
 	"strings"
+	"wpgo/internal/lazyre"
 )
 
 // Helpers for JavaScript that the server prints or reads.
@@ -24,7 +24,7 @@ func scriptJSON(v any) string {
 // String literals of a script that may be UI text: jsLiteralRe finds '…', "…" and `…` literals
 // (no template substitutions), jsHasWordRe asks for a word, jsNotTextRe rejects code-like text.
 var (
-	jsLiteralRe = regexp.MustCompile(`'((?:[^'\\\n]|\\.){0,160})'|"((?:[^"\\\n]|\\.){0,160})"|` + "`([^`$\\n]{0,160})`")
-	jsNotTextRe = regexp.MustCompile(`[{}<>=;]|^\.|^#|\\u|https?:|^[A-Z][a-z]+[A-Z]|^[A-Z_]+$`)
-	jsHasWordRe = regexp.MustCompile(`[A-Za-z]{2}`)
+	jsLiteralRe = lazyre.MustCompile(`'((?:[^'\\\n]|\\.){0,160})'|"((?:[^"\\\n]|\\.){0,160})"|` + "`([^`$\\n]{0,160})`")
+	jsNotTextRe = lazyre.MustCompile(`[{}<>=;]|^\.|^#|\\u|https?:|^[A-Z][a-z]+[A-Z]|^[A-Z_]+$`)
+	jsHasWordRe = lazyre.MustCompile(`[A-Za-z]{2}`)
 )

@@ -5,9 +5,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"regexp"
 	"sort"
 	"strings"
+	"wpgo/internal/lazyre"
 
 	"wpgo/internal/wp"
 )
@@ -144,9 +144,9 @@ const (
 )
 
 var (
-	capRe           = regexp.MustCompile(`^[a-z][a-z0-9_]{0,63}$`)
-	iconRe          = regexp.MustCompile(`^[a-z0-9-]{1,64}$`)
-	blockNameRe     = regexp.MustCompile(`^[a-z0-9-]+/[a-z0-9-]+$`)
+	capRe           = lazyre.MustCompile(`^[a-z][a-z0-9_]{0,63}$`)
+	iconRe          = lazyre.MustCompile(`^[a-z0-9-]{1,64}$`)
+	blockNameRe     = lazyre.MustCompile(`^[a-z0-9-]+/[a-z0-9-]+$`)
 	blockCategories = map[string]bool{"text": true, "media": true, "design": true, "widgets": true, "theme": true, "embed": true}
 )
 

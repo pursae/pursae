@@ -5,11 +5,11 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
-	"regexp"
 	"strconv"
 	"strings"
 	"sync"
 	"unicode/utf8"
+	"wpgo/internal/lazyre"
 
 	"golang.org/x/net/html"
 	"golang.org/x/net/html/atom"
@@ -209,11 +209,11 @@ type dynElem struct {
 var dynMarkers = []string{AttrSlot, AttrIf, AttrIfNot, AttrLoop, AttrMenuLoc, AttrText, AttrMenuSub}
 
 var (
-	dynFormatRE  = regexp.MustCompile(DynFormatPattern)
-	slugRE       = regexp.MustCompile(SlugPattern)
-	fieldRE      = regexp.MustCompile(`^[A-Za-z0-9_-]{1,64}$`)
-	menuLocRE    = regexp.MustCompile(`^[A-Za-z0-9_-]{1,64}$`)
-	classTokenRE = regexp.MustCompile(`^[A-Za-z0-9_-]{1,64}$`)
+	dynFormatRE  = lazyre.MustCompile(DynFormatPattern)
+	slugRE       = lazyre.MustCompile(SlugPattern)
+	fieldRE      = lazyre.MustCompile(`^[A-Za-z0-9_-]{1,64}$`)
+	menuLocRE    = lazyre.MustCompile(`^[A-Za-z0-9_-]{1,64}$`)
+	classTokenRE = lazyre.MustCompile(`^[A-Za-z0-9_-]{1,64}$`)
 	dynSizeSet   = toSet(DynImageSizes)
 	slotAttrSet  = toSet(SlotAttrs)
 	ariaCurrent  = toSet([]string{"page", "step", "location", "date", "time", "true", "false"})

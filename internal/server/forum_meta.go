@@ -5,11 +5,11 @@ import (
 	"encoding/json"
 	"errors"
 	"net/url"
-	"regexp"
 	"strconv"
 	"strings"
 	"time"
 	"unicode"
+	"wpgo/internal/lazyre"
 
 	"github.com/gin-gonic/gin"
 	"github.com/jackc/pgx/v5"
@@ -490,7 +490,7 @@ func (s *Server) forumWeeklyMembers(ctx context.Context, n int) ([]*forumWeekly,
 
 // Similar topics ------------------------------------------------------------------------------------
 
-var forumWordRe = regexp.MustCompile(`[\p{L}\p{N}]+`)
+var forumWordRe = lazyre.MustCompile(`[\p{L}\p{N}]+`)
 
 // forumSimilarTerms are the distinct words of a title worth matching (3+ runes, at most 8).
 func forumSimilarTerms(title string) []string {

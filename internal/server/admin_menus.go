@@ -7,10 +7,10 @@ import (
 	"html/template"
 	"net/http"
 	"net/url"
-	"regexp"
 	"sort"
 	"strconv"
 	"strings"
+	"wpgo/internal/lazyre"
 
 	"github.com/gin-gonic/gin"
 
@@ -284,8 +284,8 @@ func (s *Server) menuItemOriginal(ctx context.Context, it *store.EditItem) (stri
 	return "", it.URL
 }
 
-var menuFieldRe = regexp.MustCompile(`^([a-z-]+)\[(-?\d+)\]$`)
-var menuAddRe = regexp.MustCompile(`^menu-item\[(-?\d+)\]\[([a-z-]+)\]$`)
+var menuFieldRe = lazyre.MustCompile(`^([a-z-]+)\[(-?\d+)\]$`)
+var menuAddRe = lazyre.MustCompile(`^menu-item\[(-?\d+)\]\[([a-z-]+)\]$`)
 
 // navMenusSave handles action=update (create a menu, or save its name, items, settings and locations)
 // and action=locations (Manage Locations tab).

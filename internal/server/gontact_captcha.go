@@ -18,11 +18,11 @@ import (
 	"math/big"
 	mrand "math/rand/v2"
 	"net/http"
-	"regexp"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
+	"wpgo/internal/lazyre"
 
 	"github.com/gin-gonic/gin"
 	"github.com/jackc/pgx/v5"
@@ -57,7 +57,7 @@ type gfCaptchaOpts struct {
 	FG, BG       color.RGBA
 }
 
-var gfCaptchaColorRe = regexp.MustCompile(`^(?i)(fg|bg):#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$`)
+var gfCaptchaColorRe = lazyre.MustCompile(`^(?i)(fg|bg):#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$`)
 
 // gfCaptchaOptions reads size:s|m|l, fg:#rrggbb and bg:#rrggbb (CF7's defaults otherwise).
 func gfCaptchaOptions(t *gfTag) gfCaptchaOpts {
@@ -113,7 +113,7 @@ func gfCaptchaPrefix() string {
 	return strconv.FormatInt(n.Int64()+1e15, 10)
 }
 
-var gfCaptchaPrefixRe = regexp.MustCompile(`^[0-9]{6,20}$`)
+var gfCaptchaPrefixRe = lazyre.MustCompile(`^[0-9]{6,20}$`)
 
 var gfCaptchaFont = sync.OnceValues(func() (*opentype.Font, error) { return opentype.Parse(gobold.TTF) })
 

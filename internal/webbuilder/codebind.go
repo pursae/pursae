@@ -3,12 +3,12 @@ package webbuilder
 import (
 	"encoding/json"
 	"fmt"
-	"regexp"
 	"slices"
 	"sort"
 	"strconv"
 	"strings"
 	"unicode/utf8"
+	"wpgo/internal/lazyre"
 
 	"golang.org/x/net/html"
 )
@@ -75,10 +75,10 @@ var (
 	bindKindSet   = toSet(BindKinds)
 	bindFieldSet  = toSet(BindFields)
 	bindCustomSet = toSet(BindCustomAttrs)
-	wbcIDRE       = regexp.MustCompile(`^[0-9]{1,9}$`)
+	wbcIDRE       = lazyre.MustCompile(`^[0-9]{1,9}$`)
 	// FormFieldPattern: the generic Pursae form field name (field_<name>) besides FormFields.
 	FormFieldPattern = `^field_[a-z0-9_]{1,40}$`
-	formFieldRE      = regexp.MustCompile(FormFieldPattern)
+	formFieldRE      = lazyre.MustCompile(FormFieldPattern)
 )
 
 // CodeBind is one binding (see the file comment). Every field is optional except Kind.
@@ -287,7 +287,7 @@ func checkBind(b *CodeBind) []string {
 	return out
 }
 
-var formInputRE = regexp.MustCompile(`^[A-Za-z0-9_.\[\]-]{1,64}$`)
+var formInputRE = lazyre.MustCompile(`^[A-Za-z0-9_.\[\]-]{1,64}$`)
 
 // FormFieldOK reports whether name is a Pursae form field name: one of FormFields or field_<name>.
 func FormFieldOK(name string) bool {

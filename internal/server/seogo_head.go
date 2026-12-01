@@ -5,10 +5,10 @@ import (
 	"fmt"
 	"html"
 	"html/template"
-	"regexp"
 	"strconv"
 	"strings"
 	"time"
+	"wpgo/internal/lazyre"
 
 	"github.com/gin-gonic/gin"
 
@@ -246,7 +246,7 @@ type seogoImage struct {
 	ID            int64
 }
 
-var seogoImgSrcRe = regexp.MustCompile(`(?i)<img[^>]+src=["']([^"']+)["']`)
+var seogoImgSrcRe = lazyre.MustCompile(`(?i)<img[^>]+src=["']([^"']+)["']`)
 
 // image picks the social image: the field's own value, the featured image, the first image of the
 // content, the site default.
@@ -538,7 +538,7 @@ func (s *Server) seogoHeadFor(sc *seogoCtx, preview bool) string {
 	return sb.String()
 }
 
-var seogoVerifyContentRe = regexp.MustCompile(`content=["']([^"']+)["']`)
+var seogoVerifyContentRe = lazyre.MustCompile(`content=["']([^"']+)["']`)
 
 // seogoVerifyCode accepts either the bare code or the whole <meta> tag a search console shows.
 func seogoVerifyCode(v string) string {

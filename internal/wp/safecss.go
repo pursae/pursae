@@ -1,8 +1,8 @@
 package wp
 
 import (
-	"regexp"
 	"strings"
+	"wpgo/internal/lazyre"
 )
 
 // safeStyleCSS is the default safe_style_css list of safecss_filter_attr() (wp-includes/kses.php).
@@ -54,12 +54,12 @@ var cssURLDataTypes = map[string]bool{"background": true, "background-image": tr
 	"marker-mid": true, "marker-start": true, "mask": true, "stroke": true}
 
 var (
-	cssCustomVarRe = regexp.MustCompile(`^--[a-zA-Z0-9-_]+$`)
-	cssURLRe       = regexp.MustCompile(`url\([^)]+\)`)
-	cssURLPartsRe  = regexp.MustCompile(`^url\(\s*(['"]?)(.*?)['"]?\s*\)$`)
-	cssGradientRe  = regexp.MustCompile(`(?:repeating-)?(?:linear|radial|conic)-gradient\((?:[^()]|\([^()]*\))*\)`)
-	cssFuncNameRe  = regexp.MustCompile(`\b(?:var|calc|min|max|minmax|clamp|repeat|matrix|matrix3d|perspective|rotate|rotate3d|rotateX|rotateY|rotateZ|scale|scale3d|scaleX|scaleY|scaleZ|skew|skewX|skewY|translate|translate3d|translateX|translateY|translateZ|circle|ellipse|inset|path|polygon|rect|shape|xywh)\(`)
-	cssUnsafeRe    = regexp.MustCompile(`[\\(&=}]|/\*`)
+	cssCustomVarRe = lazyre.MustCompile(`^--[a-zA-Z0-9-_]+$`)
+	cssURLRe       = lazyre.MustCompile(`url\([^)]+\)`)
+	cssURLPartsRe  = lazyre.MustCompile(`^url\(\s*(['"]?)(.*?)['"]?\s*\)$`)
+	cssGradientRe  = lazyre.MustCompile(`(?:repeating-)?(?:linear|radial|conic)-gradient\((?:[^()]|\([^()]*\))*\)`)
+	cssFuncNameRe  = lazyre.MustCompile(`\b(?:var|calc|min|max|minmax|clamp|repeat|matrix|matrix3d|perspective|rotate|rotate3d|rotateX|rotateY|rotateZ|scale|scale3d|scaleX|scaleY|scaleZ|skew|skewX|skewY|translate|translate3d|translateX|translateY|translateZ|circle|ellipse|inset|path|polygon|rect|shape|xywh)\(`)
+	cssUnsafeRe    = lazyre.MustCompile(`[\\(&=}]|/\*`)
 )
 
 // SafeCSS is safecss_filter_attr(): it keeps the declarations of an inline style whose property is

@@ -7,6 +7,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"wpgo/internal/lazyre"
 
 	"golang.org/x/net/html"
 	"golang.org/x/net/html/atom"
@@ -126,9 +127,9 @@ func (im *importer) id(prefix string) string {
 // --- CSS -------------------------------------------------------------------------------------
 
 var (
-	cssCommentRE = regexp.MustCompile(`(?s)/\*.*?\*/`)
-	cssVarRE     = regexp.MustCompile(`var\(\s*(--[A-Za-z0-9_-]+)\s*(?:,\s*([^()]*(?:\([^()]*\))?[^()]*))?\)`)
-	cssCompRE    = regexp.MustCompile(`^([a-zA-Z][a-zA-Z0-9-]*|\*)?((?:[.#][A-Za-z0-9_-]+)*)$`)
+	cssCommentRE = lazyre.MustCompile(`(?s)/\*.*?\*/`)
+	cssVarRE     = lazyre.MustCompile(`var\(\s*(--[A-Za-z0-9_-]+)\s*(?:,\s*([^()]*(?:\([^()]*\))?[^()]*))?\)`)
+	cssCompRE    = lazyre.MustCompile(`^([a-zA-Z][a-zA-Z0-9-]*|\*)?((?:[.#][A-Za-z0-9_-]+)*)$`)
 )
 
 func (im *importer) collectStyles(n *html.Node) {
@@ -338,7 +339,7 @@ var (
 	inlineTags = map[string]bool{"a": true, "b": true, "strong": true, "i": true, "em": true, "u": true, "s": true, "del": true, "span": true, "br": true, "code": true, "small": true, "mark": true, "sub": true, "sup": true, "abbr": true, "time": true, "q": true, "cite": true, "kbd": true, "label": true}
 	wrapTags   = map[string]bool{"div": true, "main": true, "article": true, "body": true}
 	partTags   = map[string]bool{"header": true, "nav": true, "section": true, "footer": true, "aside": true, "article": true, "form": true, "figure": true}
-	headingTag = regexp.MustCompile(`^h[1-6]$`)
+	headingTag = lazyre.MustCompile(`^h[1-6]$`)
 )
 
 func (im *importer) hidden(n *html.Node) bool {
@@ -630,7 +631,7 @@ func hrefOf(n *html.Node) map[string]any {
 	return map[string]any{"href": h}
 }
 
-var okHrefRE = regexp.MustCompile(`(?i)^(https?:|mailto:|tel:|#|/|\./|\.\./|[a-z0-9_-]+(\.[a-z0-9]+)?([/?#].*)?$)`)
+var okHrefRE = lazyre.MustCompile(`(?i)^(https?:|mailto:|tel:|#|/|\./|\.\./|[a-z0-9_-]+(\.[a-z0-9]+)?([/?#].*)?$)`)
 
 func okHref(h string) bool {
 	return okHrefRE.MatchString(h) && !strings.HasPrefix(strings.ToLower(h), "javascript:")
@@ -917,11 +918,11 @@ func (im *importer) elStyle(kind string, st map[string]string, n *html.Node, par
 	return es
 }
 
-var hexColorRE = regexp.MustCompile(`^#[0-9a-f]{6}$`)
+var hexColorRE = lazyre.MustCompile(`^#[0-9a-f]{6}$`)
 
 var namedColors = map[string]string{"white": "#ffffff", "black": "#000000", "red": "#ff0000", "blue": "#0000ff", "green": "#008000", "gray": "#808080", "grey": "#808080", "orange": "#ffa500", "yellow": "#ffff00", "purple": "#800080", "navy": "#000080", "teal": "#008080", "silver": "#c0c0c0", "transparent": "transparent"}
 
-var rgbRE = regexp.MustCompile(`^rgba?\(\s*(\d+)[\s,]+(\d+)[\s,]+(\d+)\s*(?:[,/]\s*([\d.]+%?))?\s*\)$`)
+var rgbRE = lazyre.MustCompile(`^rgba?\(\s*(\d+)[\s,]+(\d+)[\s,]+(\d+)\s*(?:[,/]\s*([\d.]+%?))?\s*\)$`)
 
 // normColor returns #rrggbb, an rgba()/hsl()/color-mix() value unchanged, "transparent" or "".
 func normColor(v string) string {
@@ -987,7 +988,7 @@ func luminance(hex string) float64 {
 	return (0.299*float64((n>>16)&255) + 0.587*float64((n>>8)&255) + 0.114*float64(n&255)) / 255
 }
 
-var cssURLRE = regexp.MustCompile(`url\(\s*['"]?([^'")]*)['"]?\s*\)`)
+var cssURLRE = lazyre.MustCompile(`url\(\s*['"]?([^'")]*)['"]?\s*\)`)
 
 func cssSafeURLs(v string) bool {
 	if strings.ContainsAny(v, ";{}<>") {
@@ -1001,7 +1002,7 @@ func cssSafeURLs(v string) bool {
 	return true
 }
 
-var lenRE = regexp.MustCompile(`^(-?[\d.]+)(px|rem|em|%|vh|vw)?$`)
+var lenRE = lazyre.MustCompile(`^(-?[\d.]+)(px|rem|em|%|vh|vw)?$`)
 
 func lenUnit(v string) (float64, string) {
 	v = strings.TrimSpace(strings.ToLower(v))

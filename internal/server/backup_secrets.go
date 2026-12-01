@@ -9,8 +9,8 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
-	"regexp"
 	"strings"
+	"wpgo/internal/lazyre"
 )
 
 // Secrets sealed with the site secret. Several built-in plugins keep credentials encrypted in the
@@ -36,7 +36,7 @@ var bmgrSealKinds = []struct{ Prefix, Purpose string }{
 }
 
 // bmgrSealedRe finds sealed values in a JSON line: the longest prefix wins (pllenc: before enc:).
-var bmgrSealedRe = regexp.MustCompile(`(?:pllenc|enc|asg|sec):v1:[A-Za-z0-9+/]+`)
+var bmgrSealedRe = lazyre.MustCompile(`(?:pllenc|enc|asg|sec):v1:[A-Za-z0-9+/]+`)
 
 func bmgrSealAEAD(purpose, secret string) cipher.AEAD {
 	k := sha256.Sum256([]byte(purpose + secret))

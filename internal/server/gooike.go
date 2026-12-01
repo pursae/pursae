@@ -7,10 +7,10 @@ import (
 	"encoding/json"
 	"html/template"
 	"net/http"
-	"regexp"
 	"slices"
 	"sort"
 	"strings"
+	"wpgo/internal/lazyre"
 
 	"github.com/gin-gonic/gin"
 
@@ -452,7 +452,7 @@ func (st *gooikeSettings) visibleCategories() []gooikeCategory {
 // optIn reports whether the regulation asks for consent before anything optional runs.
 func (st *gooikeSettings) optIn() bool { return st.Regulation != "ccpa" }
 
-var gooikeKeyRe = regexp.MustCompile(`[^a-z0-9_-]+`)
+var gooikeKeyRe = lazyre.MustCompile(`[^a-z0-9_-]+`)
 
 // gooikeKey is a category key: lowercase letters, digits, dashes and underscores.
 func gooikeKey(v string) string {

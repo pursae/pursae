@@ -14,10 +14,10 @@ import (
 	"os"
 	"path"
 	"path/filepath"
-	"regexp"
 	"strconv"
 	"strings"
 	"time"
+	"wpgo/internal/lazyre"
 
 	"github.com/gin-gonic/gin"
 
@@ -32,7 +32,7 @@ var mediaL10nJSON []byte
 //go:embed defaults/media-templates.html
 var mediaTemplates string
 
-var uploadErrorFlag = regexp.MustCompile(`"[a-z]+_upload_error":true,`)
+var uploadErrorFlag = lazyre.MustCompile(`"[a-z]+_upload_error":true,`)
 
 // imageSizes are the registered sizes: the three from Settings › Media, medium_large and
 // the two large sizes WordPress 5.3+ adds.

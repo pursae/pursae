@@ -7,10 +7,10 @@ import (
 	"fmt"
 	"html"
 	"net/mail"
-	"regexp"
 	"strconv"
 	"strings"
 	"time"
+	"wpgo/internal/lazyre"
 
 	"github.com/gin-gonic/gin"
 	"github.com/jackc/pgx/v5"
@@ -87,7 +87,7 @@ func gooStateRequired(country string) bool {
 // gooPostcodeOptional are countries without postcodes in WooCommerce's locale.
 var gooPostcodeOptional = map[string]bool{"AE": true, "AO": true, "BS": true, "BZ": true, "HK": true, "IE": false, "QA": true, "SA": false, "TT": true}
 
-var gooPhoneRe = regexp.MustCompile(`^[\s\#0-9_\-\+\/\(\)\.]*$`)
+var gooPhoneRe = lazyre.MustCompile(`^[\s\#0-9_\-\+\/\(\)\.]*$`)
 
 // gooCheckoutData is the posted checkout (WC_Checkout::get_posted_data()).
 type gooCheckoutData struct {

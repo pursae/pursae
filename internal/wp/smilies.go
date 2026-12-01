@@ -2,9 +2,9 @@ package wp
 
 import (
 	"html"
-	"regexp"
 	"sort"
 	"strings"
+	"wpgo/internal/lazyre"
 )
 
 // smilies is $wpsmiliestrans from smilies_init(): every smiley maps to an emoji character
@@ -72,7 +72,7 @@ var smileyKeys = func() []string {
 }()
 
 var (
-	smileyIgnoreRe = regexp.MustCompile(`(?i)^<(code|pre|style|script|textarea)(?:[\t\n\f\r ][^>]*|/?)>`)
+	smileyIgnoreRe = lazyre.MustCompile(`(?i)^<(code|pre|style|script|textarea)(?:[\t\n\f\r ][^>]*|/?)>`)
 )
 
 // smileySpaceBefore reports whether position i follows wp_spaces_regexp() (a space, newline, tab,

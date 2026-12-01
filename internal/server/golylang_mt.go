@@ -12,12 +12,12 @@ import (
 	"net"
 	"net/http"
 	"net/url"
-	"regexp"
 	"strconv"
 	"strings"
 	"sync/atomic"
 	"time"
 	"unicode"
+	"wpgo/internal/lazyre"
 
 	"github.com/gin-gonic/gin"
 
@@ -260,9 +260,9 @@ func hasLetter(s string) bool {
 }
 
 // pllMTPlaceholder matches printf placeholders (%s, %1$s, %d, %.2f) and {name} tokens.
-var pllMTPlaceholder = regexp.MustCompile(`%(?:\d+\$)?[-+ 0#]*\d*(?:\.\d+)?[sdfFuxXboceEgG]|\{[A-Za-z0-9_.:-]+\}`)
+var pllMTPlaceholder = lazyre.MustCompile(`%(?:\d+\$)?[-+ 0#]*\d*(?:\.\d+)?[sdfFuxXboceEgG]|\{[A-Za-z0-9_.:-]+\}`)
 
-var pllMTProtected = regexp.MustCompile(`(?s)<span[^>]*notranslate[^>]*>(.*?)</span>`)
+var pllMTProtected = lazyre.MustCompile(`(?s)<span[^>]*notranslate[^>]*>(.*?)</span>`)
 
 // pllMTProtect turns a plain text into HTML whose placeholders are marked as not translatable.
 func pllMTProtect(s string) string {
@@ -651,7 +651,7 @@ func pllMTParseChat(content string) ([]string, error) {
 // Block content --------------------------------------------------------------------------------
 
 // pllBlockDelim matches the block comment delimiters of serialized block content.
-var pllBlockDelim = regexp.MustCompile(`(?s)<!--\s*/?wp:.*?-->`)
+var pllBlockDelim = lazyre.MustCompile(`(?s)<!--\s*/?wp:.*?-->`)
 
 // pllMTKsesSafe reports whether KSES keeps the markup of an HTML part (same tags and attributes):
 // only such parts are machine translated, and their translation is run through KSES.

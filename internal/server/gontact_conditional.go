@@ -3,9 +3,9 @@ package server
 import (
 	"encoding/json"
 	"html"
-	"regexp"
 	"strconv"
 	"strings"
+	"wpgo/internal/lazyre"
 )
 
 // Conditional fields for Pursae Contact Form (the idea of CF7 Conditional Fields).
@@ -27,7 +27,7 @@ import (
 // a hidden group are not validated, not required, and dropped from the mail and the stored entry.
 
 var (
-	gfGroupMarkRe = regexp.MustCompile(`\[group\s+([A-Za-z][-A-Za-z0-9_]*)[^\]]*\]|\[/group\]`)
+	gfGroupMarkRe = lazyre.MustCompile(`\[group\s+([A-Za-z][-A-Za-z0-9_]*)[^\]]*\]|\[/group\]`)
 	gfCondOps     = map[string]bool{"equals": true, "not equals": true, "is empty": true, "not empty": true, "contains": true, "greater than": true, "less than": true}
 )
 

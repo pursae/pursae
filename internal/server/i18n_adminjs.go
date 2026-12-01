@@ -5,11 +5,11 @@ import (
 	"html"
 	"io/fs"
 	"net/http"
-	"regexp"
 	"sort"
 	"strconv"
 	"strings"
 	"sync"
+	"wpgo/internal/lazyre"
 
 	"github.com/gin-gonic/gin"
 
@@ -31,9 +31,9 @@ var adminJSSources = []string{"admin/assets/js/*.js", "admin/assets/acfgo/*.js",
 var (
 	adminJSStringsOnce sync.Once
 	adminJSStringsList []string
-	inlineScriptRe     = regexp.MustCompile(`(?s)<script\b[^>]*>(.*?)</script>|\bon[a-z]+="([^"]*)"|\bdata-confirm="([^"]*)"`)
+	inlineScriptRe     = lazyre.MustCompile(`(?s)<script\b[^>]*>(.*?)</script>|\bon[a-z]+="([^"]*)"|\bdata-confirm="([^"]*)"`)
 	adminL10nCache     sync.Map // *i18n.Catalog -> *adminL10n
-	jsPlaceholder      = regexp.MustCompile(`\{[a-z_]+\}`)
+	jsPlaceholder      = lazyre.MustCompile(`\{[a-z_]+\}`)
 )
 
 // jsUIStrings returns the literals of a script that read as UI text (jsLiteralRe, jsHasWordRe and jsNotTextRe).

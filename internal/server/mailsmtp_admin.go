@@ -11,11 +11,11 @@ import (
 	"net"
 	"net/http"
 	"net/url"
-	"regexp"
 	"sort"
 	"strconv"
 	"strings"
 	"time"
+	"wpgo/internal/lazyre"
 
 	"github.com/gin-gonic/gin"
 
@@ -547,7 +547,7 @@ func parseOneAddr(v string) (string, error) {
 	return a[0].Address, nil
 }
 
-var msRouteKey = regexp.MustCompile(`^routes\[(\d+)\]\[g\]\[(\d+)\]\[(\d+)\]\[(property|operator|value)\]$`)
+var msRouteKey = lazyre.MustCompile(`^routes\[(\d+)\]\[g\]\[(\d+)\]\[(\d+)\]\[(property|operator|value)\]$`)
 
 // msParseRoutes reads routes[R][connection|enabled] and routes[R][g][G][N][property|operator|value].
 func msParseRoutes(c *gin.Context) []msRoute {

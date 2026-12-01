@@ -5,11 +5,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"regexp"
 	"sort"
 	"strconv"
 	"strings"
 	"time"
+	"wpgo/internal/lazyre"
 
 	"github.com/jackc/pgx/v5"
 
@@ -121,7 +121,7 @@ type forumDemoReply struct {
 const forumDemoMaxCount = 10_000_000
 
 // forumDemoRefRe is a demo ref: lowercase letters, digits, - and _.
-var forumDemoRefRe = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,39}$`)
+var forumDemoRefRe = lazyre.MustCompile(`^[a-z0-9][a-z0-9_-]{0,39}$`)
 
 // forumDemoRoles are the roles a demo member may get (never one that edits content or the site).
 var forumDemoRoles = map[string]bool{forumRoleParticipant: true, forumRoleModerator: true, "subscriber": true}

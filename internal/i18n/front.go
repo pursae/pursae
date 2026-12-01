@@ -3,9 +3,9 @@ package i18n
 import (
 	"bytes"
 	"html"
-	"regexp"
 	"strconv"
 	"strings"
+	"wpgo/internal/lazyre"
 )
 
 // Front-end string translation (Pursae Multi Language) ----------------------------------------
@@ -355,7 +355,7 @@ func (w *frontWalker) attrs(tag, name string, a attrList) string {
 
 // ucSentinel matches a user content sentinel, also in the escaped forms a template may have
 // written it in (an attribute: &lt;!--pll:uc--&gt;; a script string: <!--pll:uc-->).
-var ucSentinel = regexp.MustCompile(`(?i)(?:<|&lt;|&#0*60;|&#x0*3c;|\\u003c|\\x3c)!--(\\?/)?pll:uc(?:\s+post(?:=|\\u003d|&#0*61;|&#x0*3d;)(\d+))?\s*--(?:>|&gt;|&#0*62;|&#x0*3e;|\\u003e|\\x3e)`)
+var ucSentinel = lazyre.MustCompile(`(?i)(?:<|&lt;|&#0*60;|&#x0*3c;|\\u003c|\\x3c)!--(\\?/)?pll:uc(?:\s+post(?:=|\\u003d|&#0*61;|&#x0*3d;)(\d+))?\s*--(?:>|&gt;|&#0*62;|&#x0*3e;|\\u003e|\\x3e)`)
 
 var ucMarker = []byte("pll:uc")
 

@@ -10,11 +10,11 @@ import (
 	"encoding/json"
 	"html"
 	"net/url"
-	"regexp"
 	"slices"
 	"strconv"
 	"strings"
 	"unicode"
+	"wpgo/internal/lazyre"
 
 	"wpgo/internal/blocks"
 )
@@ -34,10 +34,10 @@ type seogoTOCOpts struct {
 }
 
 var (
-	seogoHeadingRe = regexp.MustCompile(`(?is)<h([1-6])(\s[^>]*)?>(.*?)</h([1-6])>`)
-	seogoIDAttrRe  = regexp.MustCompile(`(?i)\sid\s*=\s*["']([^"']*)["']`)
-	seogoTagRe     = regexp.MustCompile(`(?s)<[^>]*>`)
-	seogoTOCMarkRe = regexp.MustCompile(`<!--seogo-toc:([^>]*?)-->`)
+	seogoHeadingRe = lazyre.MustCompile(`(?is)<h([1-6])(\s[^>]*)?>(.*?)</h([1-6])>`)
+	seogoIDAttrRe  = lazyre.MustCompile(`(?i)\sid\s*=\s*["']([^"']*)["']`)
+	seogoTagRe     = lazyre.MustCompile(`(?s)<[^>]*>`)
+	seogoTOCMarkRe = lazyre.MustCompile(`<!--seogo-toc:([^>]*?)-->`)
 )
 
 // seogoTOCDefaults are the panel's defaults (General Settings › Table of Contents).
@@ -332,7 +332,7 @@ func (s *Server) seogoTOCFor(ctx context.Context, content string) string {
 
 // seogoRawOpenRe finds the start of what the table of contents does not scan: a comment, or an
 // element whose content is text, inert or not shown (a heading-looking string there is no heading).
-var seogoRawOpenRe = regexp.MustCompile(`(?i)<!--|<(script|style|textarea|title|template|noscript|xmp|iframe)[\s>/]`)
+var seogoRawOpenRe = lazyre.MustCompile(`(?i)<!--|<(script|style|textarea|title|template|noscript|xmp|iframe)[\s>/]`)
 
 // seogoRawRanges are the byte ranges [start, end) of a content's comments and of its script, style,
 // textarea, title, template, noscript, xmp and iframe elements, in order. An unclosed one runs to the end.

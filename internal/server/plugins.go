@@ -17,11 +17,11 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
-	"regexp"
 	"sort"
 	"strings"
 	"sync"
 	"time"
+	"wpgo/internal/lazyre"
 
 	"github.com/gin-gonic/gin"
 	"github.com/jackc/pgx/v5"
@@ -577,7 +577,7 @@ func (h *pluginHost) HTTPRequest(ctx context.Context, plugin string, r plugins.H
 
 // pluginNetAddr matches a resolved address so a blocked private or link-local IP is not returned
 // to the plugin (the dial error otherwise includes it: "dial tcp 169.254.169.254:80: …").
-var pluginNetAddr = regexp.MustCompile(`(?:\d{1,3}\.){3}\d{1,3}|(?:[0-9a-fA-F]{0,4}:){2,}[0-9a-fA-F]{0,4}`)
+var pluginNetAddr = lazyre.MustCompile(`(?:\d{1,3}\.){3}\d{1,3}|(?:[0-9a-fA-F]{0,4}:){2,}[0-9a-fA-F]{0,4}`)
 
 // pluginHTTPError is err with any resolved IP removed. The URL the plugin asked for stays; the
 // address it resolved to does not.

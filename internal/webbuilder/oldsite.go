@@ -6,6 +6,7 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+	"wpgo/internal/lazyre"
 
 	"golang.org/x/net/html"
 	"golang.org/x/net/html/atom"
@@ -44,13 +45,13 @@ var codeTrackers = []struct{ name, marker string }{
 	{"Microsoft Ads", "bat.bing.com"}, {"Yandex Metrica", "mc.yandex.ru"}, {"PixelYourSite", "pysOptions"},
 }
 
-var oldHrefRE = regexp.MustCompile(`(?i)<(?:a|link|meta)\b[^>]*>`)
+var oldHrefRE = lazyre.MustCompile(`(?i)<(?:a|link|meta)\b[^>]*>`)
 
 // oldAbsURLRE: an absolute or protocol-relative URL in markup or script text (JSON-escaped too).
-var oldAbsURLRE = regexp.MustCompile(`(?i)(?:https?:)?(?:\\?/){2}([a-z0-9][a-z0-9.-]*\.[a-z]{2,})(?::[0-9]+)?((?:\\?/[^"'\s<>()\\]*)*)`)
+var oldAbsURLRE = lazyre.MustCompile(`(?i)(?:https?:)?(?:\\?/){2}([a-z0-9][a-z0-9.-]*\.[a-z]{2,})(?::[0-9]+)?((?:\\?/[^"'\s<>()\\]*)*)`)
 
 // oldWPPathRE: the path of a WordPress install's own endpoints and folders.
-var oldWPPathRE = regexp.MustCompile(`(?i)^/(?:wp-admin/|wp-json|wp-content/|wp-includes/|xmlrpc\.php|wp-comments-post\.php|wp-login\.php)`)
+var oldWPPathRE = lazyre.MustCompile(`(?i)^/(?:wp-admin/|wp-json|wp-content/|wp-includes/|xmlrpc\.php|wp-comments-post\.php|wp-login\.php)`)
 
 // DetectOldHosts finds the domain(s) a saved site was saved from (see the file comment): a host
 // that on at least half of the pages is the absolute host of the canonical link or og:url, of a

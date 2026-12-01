@@ -9,10 +9,10 @@ import (
 	"net/mail"
 	"os"
 	"path/filepath"
-	"regexp"
 	"strconv"
 	"strings"
 	"time"
+	"wpgo/internal/lazyre"
 
 	wpmail "wpgo/internal/mail"
 	"wpgo/internal/store"
@@ -22,7 +22,7 @@ import (
 // Mail: WPCF7_Mail and WPCF7_MailTaggedText — mail-tags ([your-name], [_raw_…], [_format_…],
 // special tags) replaced in the Mail / Mail (2) templates, then handed to the core mail queue.
 
-var gfMailTagRe = regexp.MustCompile(`(\[?)\[[\t ]*([a-zA-Z_][0-9a-zA-Z:._-]*)((?:[\t ]+"[^"]*"|[\t ]+'[^']*')*)[\t ]*\](\]?)`)
+var gfMailTagRe = lazyre.MustCompile(`(\[?)\[[\t ]*([a-zA-Z_][0-9a-zA-Z:._-]*)((?:[\t ]+"[^"]*"|[\t ]+'[^']*')*)[\t ]*\](\]?)`)
 
 // mailTags replaces the mail-tags of text. With htmlMode values are escaped; replaced collects the
 // values that replaced tags (for exclude_blank).

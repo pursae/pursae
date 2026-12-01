@@ -8,10 +8,10 @@ import (
 	"html/template"
 	"net/http"
 	"net/url"
-	"regexp"
 	"strconv"
 	"strings"
 	"time"
+	"wpgo/internal/lazyre"
 
 	"github.com/gin-gonic/gin"
 
@@ -407,7 +407,7 @@ func commentUnfilteredAction(postID int64) string {
 // quoted href value is consumed whole so the URL inside it is not counted again; a bare http(s):// URL
 // counts too. The old pattern matched both "<a " and the URL of every anchor, holding a comment with
 // one link when the limit was 2.
-var linkRe = regexp.MustCompile(`(?i)<a\s[^>]*?href\s*=\s*(?:"[^"]*"?|'[^']*'?|[^\s>]*)|https?://`)
+var linkRe = lazyre.MustCompile(`(?i)<a\s[^>]*?href\s*=\s*(?:"[^"]*"?|'[^']*'?|[^\s>]*)|https?://`)
 
 // commentLinkCount is the number of links in s (see linkRe).
 func commentLinkCount(s string) int { return len(linkRe.FindAllString(s, -1)) }

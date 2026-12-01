@@ -7,12 +7,12 @@ import (
 	"encoding/xml"
 	"html"
 	"net/http"
-	"regexp"
 	"sort"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
+	"wpgo/internal/lazyre"
 
 	"github.com/gin-gonic/gin"
 )
@@ -23,7 +23,7 @@ import (
 // catalog and the events match. The token is the only access control; hidden, password-protected and
 // unpublished products are left out.
 
-var pixelTagRe = regexp.MustCompile(`(?s)<[^>]*>`)
+var pixelTagRe = lazyre.MustCompile(`(?s)<[^>]*>`)
 
 type pixelFeedRow struct {
 	ID             int64

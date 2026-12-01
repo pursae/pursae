@@ -3,7 +3,7 @@ package server
 import (
 	"context"
 	"io/fs"
-	"regexp"
+	"wpgo/internal/lazyre"
 )
 
 // Payment method logos: one SVG (or, where the company publishes no SVG, a PNG) per gateway id in the
@@ -12,7 +12,7 @@ import (
 
 const gooGatewayLogoDir = "images/payment-gateways"
 
-var gooGatewayLogoID = regexp.MustCompile(`^[a-z0-9_-]+$`)
+var gooGatewayLogoID = lazyre.MustCompile(`^[a-z0-9_-]+$`)
 
 // gooGatewayLogoURL is the absolute URL of a gateway's logo, or of the generic card tile.
 func (s *Server) gooGatewayLogoURL(ctx context.Context, id string) string {

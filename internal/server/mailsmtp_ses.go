@@ -15,10 +15,10 @@ import (
 	"io"
 	"net/http"
 	"net/url"
-	"regexp"
 	"strings"
 	"sync"
 	"time"
+	"wpgo/internal/lazyre"
 )
 
 // Amazon SES delivery status for Pursae SMTP.
@@ -51,7 +51,7 @@ type msSNSMessage struct {
 	SubscribeURL     string
 }
 
-var msSNSHostRe = regexp.MustCompile(`^sns\.[a-z0-9-]+\.amazonaws\.com(\.cn)?$`)
+var msSNSHostRe = lazyre.MustCompile(`^sns\.[a-z0-9-]+\.amazonaws\.com(\.cn)?$`)
 
 // msSNSURL validates a URL an SNS message points at: https, an Amazon SNS host, default port, no
 // credentials.

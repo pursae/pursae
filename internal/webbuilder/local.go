@@ -4,10 +4,10 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
-	"regexp"
 	"sort"
 	"strconv"
 	"strings"
+	"wpgo/internal/lazyre"
 )
 
 // Local styles of code sections (docs/developer/web-builder-code-sections.md, "Styling"; contract
@@ -90,8 +90,8 @@ var (
 )
 
 var (
-	localIDRE   = regexp.MustCompile(`^[A-Za-z0-9_-]{1,64}$`)
-	localPropRE = regexp.MustCompile(`^(?:--[A-Za-z0-9_-]{1,80}|-?[a-z][a-z0-9-]{0,62})$`)
+	localIDRE   = lazyre.MustCompile(`^[A-Za-z0-9_-]{1,64}$`)
+	localPropRE = lazyre.MustCompile(`^(?:--[A-Za-z0-9_-]{1,80}|-?[a-z][a-z0-9-]{0,62})$`)
 )
 
 // orDefault replaces out-of-range thresholds (zero included) by DefaultBreakpoints.

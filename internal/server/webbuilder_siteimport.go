@@ -7,10 +7,10 @@ import (
 	"net/http"
 	"path"
 	"path/filepath"
-	"regexp"
 	"sort"
 	"strings"
 	"unicode/utf8"
+	"wpgo/internal/lazyre"
 
 	"github.com/gin-gonic/gin"
 
@@ -46,7 +46,7 @@ const (
 	wbSiteTemplatePriority = 10
 )
 
-var wbSiteTitleRE = regexp.MustCompile(`(?is)<title[^>]*>(.*?)</title>`)
+var wbSiteTitleRE = lazyre.MustCompile(`(?is)<title[^>]*>(.*?)</title>`)
 
 // wbSiteOwned finds the non-trashed post of a type the import of kit made for key (0: none).
 // A page of the import that a collection made a post (wbSiteGroups) is still the import's page:

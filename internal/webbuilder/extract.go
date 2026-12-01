@@ -7,8 +7,8 @@ import (
 	"html"
 	"math"
 	"net/url"
-	"regexp"
 	"strings"
+	"wpgo/internal/lazyre"
 )
 
 // Exact HTML import: extract.js runs in a browser (the import page's sandboxed frame), reads the
@@ -207,7 +207,7 @@ func (c *extractConv) warn(w string) {
 	c.warnings = append(c.warnings, w)
 }
 
-var extractIDRE = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9_-]{0,63}$`)
+var extractIDRE = lazyre.MustCompile(`^[A-Za-z][A-Za-z0-9_-]{0,63}$`)
 
 func (c *extractConv) section(s ExtractSection, i int) map[string]any {
 	items := []map[string]any{}
@@ -254,11 +254,11 @@ var (
 		"justify": {"start": true, "center": true, "end": true, "space-between": true},
 		"self":    {"start": true, "center": true, "end": true, "stretch": true},
 	}
-	cssValueRE    = regexp.MustCompile(`^[A-Za-z0-9#%(),./\s:;'"_+-]*$`)
-	cssImageRE    = regexp.MustCompile(`^[A-Za-z0-9#%(),./\s:'"_+?&=~-]*$`)
-	extractFontRE = regexp.MustCompile(`^[A-Za-z0-9 _-]{1,48}$`)
-	listStyleRE   = regexp.MustCompile(`^[a-z-]{1,24}$`)
-	colorValRE    = regexp.MustCompile(`^(#[0-9a-f]{6}|rgba\(\d{1,3},\d{1,3},\d{1,3},(0|1|0?\.\d+)\))$`)
+	cssValueRE    = lazyre.MustCompile(`^[A-Za-z0-9#%(),./\s:;'"_+-]*$`)
+	cssImageRE    = lazyre.MustCompile(`^[A-Za-z0-9#%(),./\s:'"_+?&=~-]*$`)
+	extractFontRE = lazyre.MustCompile(`^[A-Za-z0-9 _-]{1,48}$`)
+	listStyleRE   = lazyre.MustCompile(`^[a-z-]{1,24}$`)
+	colorValRE    = lazyre.MustCompile(`^(#[0-9a-f]{6}|rgba\(\d{1,3},\d{1,3},\d{1,3},(0|1|0?\.\d+)\))$`)
 )
 
 // node adds n and its subtree to items; it returns the new item id ("" = left out).

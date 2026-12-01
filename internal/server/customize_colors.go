@@ -1,9 +1,9 @@
 package server
 
 import (
-	"regexp"
 	"strconv"
 	"strings"
+	"wpgo/internal/lazyre"
 )
 
 // Customizer colors of the themes: the controls a theme registers in the Colors section and the
@@ -116,7 +116,7 @@ func modInt(mods map[string]any, key string, def int) int {
 	return def
 }
 
-var hexColorRe = regexp.MustCompile(`^#?([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$`)
+var hexColorRe = lazyre.MustCompile(`^#?([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$`)
 
 // sanitizeHex is sanitize_hex_color(): "#abc" or "#aabbcc", or "" when invalid.
 func sanitizeHex(v string) string {

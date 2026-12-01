@@ -8,9 +8,9 @@ import (
 	"html/template"
 	"net/http"
 	"net/url"
-	"regexp"
 	"strconv"
 	"strings"
+	"wpgo/internal/lazyre"
 
 	"github.com/gin-gonic/gin"
 
@@ -181,8 +181,8 @@ func pllTabs(cur string) []pllTab {
 }
 
 var (
-	pllLocaleRe = regexp.MustCompile(`^[a-z]{2,3}(?:_[A-Z]{2})?(?:_[a-z0-9]+)?$`)
-	pllSlugRe   = regexp.MustCompile(`^[a-z][a-z0-9_-]*$`)
+	pllLocaleRe = lazyre.MustCompile(`^[a-z]{2,3}(?:_[A-Z]{2})?(?:_[a-z0-9]+)?$`)
+	pllSlugRe   = lazyre.MustCompile(`^[a-z][a-z0-9_-]*$`)
 )
 
 // pllLangNotices are the ?pll_msg= notices of the Languages screen.

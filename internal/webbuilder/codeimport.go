@@ -7,6 +7,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"wpgo/internal/lazyre"
 
 	"golang.org/x/net/html"
 	"golang.org/x/net/html/atom"
@@ -102,9 +103,9 @@ type CodeImport struct {
 }
 
 var (
-	codeCSSURLRE    = regexp.MustCompile(`url\(\s*(['"]?)([^'")]+)(['"]?)\s*\)`)
-	codeCSSImportRE = regexp.MustCompile(`@import\s+(['"])([^'"]+)(['"])`)
-	codeSchemeRE    = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9+.-]*:`)
+	codeCSSURLRE    = lazyre.MustCompile(`url\(\s*(['"]?)([^'")]+)(['"]?)\s*\)`)
+	codeCSSImportRE = lazyre.MustCompile(`@import\s+(['"])([^'"]+)(['"])`)
+	codeSchemeRE    = lazyre.MustCompile(`^[A-Za-z][A-Za-z0-9+.-]*:`)
 )
 
 // codeOpaque are elements whose insides are never edited (or are not markup).
@@ -1082,7 +1083,7 @@ func (cv *codeConv) rewrite(n *html.Node) {
 }
 
 // codeImportMapRE: the string values of an import map ("three": "/assets/vendor/three.module.js").
-var codeImportMapRE = regexp.MustCompile(`(:\s*")([^"\\]+)(")`)
+var codeImportMapRE = lazyre.MustCompile(`(:\s*")([^"\\]+)(")`)
 
 // importMap points the URLs an import map maps to (its values, never its specifier keys) at the kit
 // when they name kit files: a root-relative "/assets/vendor/three.module.js" resolves against the
@@ -1114,10 +1115,10 @@ var codeAssetExts = map[string]bool{".css": true, ".js": true, ".mjs": true, ".j
 	".ico": true, ".mp4": true, ".webm": true, ".mp3": true, ".ogg": true, ".wav": true, ".glb": true, ".gltf": true, ".wasm": true, ".pdf": true}
 
 // codeSrcsetDescRE is a srcset candidate's descriptor (300w, 2x, 1.5x).
-var codeSrcsetDescRE = regexp.MustCompile(`^[0-9]+(?:\.[0-9]+)?[wx]$`)
+var codeSrcsetDescRE = lazyre.MustCompile(`^[0-9]+(?:\.[0-9]+)?[wx]$`)
 
 // codeJSONStringRE: the string values of a JSON list or object in a data-* attribute.
-var codeJSONStringRE = regexp.MustCompile(`"((?:[^"\\]|\\.)*)"`)
+var codeJSONStringRE = lazyre.MustCompile(`"((?:[^"\\]|\\.)*)"`)
 
 // dataValue maps the value of a data-* attribute: the path of a kit file (or of a remapped file)
 // → its URL; a srcset-like list ("a.png 1489w, b.png 300w", a lazy loader's data-*-srcset) of

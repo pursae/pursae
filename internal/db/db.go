@@ -8,12 +8,12 @@ import (
 	"fmt"
 	"io/fs"
 	"net/url"
-	"regexp"
 	"runtime"
 	"sort"
 	"strings"
 	"time"
 	"wpgo/internal/config"
+	"wpgo/internal/lazyre"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -328,9 +328,9 @@ func isNoTransaction(sql string) bool {
 
 // concurrentIndexName is the index a CREATE [UNIQUE] INDEX CONCURRENTLY IF NOT EXISTS migration
 // builds, or "" for any other statement.
-var concurrentIndexName = regexp.MustCompile(`(?is)^\s*CREATE\s+(?:UNIQUE\s+)?INDEX\s+CONCURRENTLY\s+IF\s+NOT\s+EXISTS\s+([A-Za-z_][A-Za-z0-9_$.]*|"[^"]+")`)
+var concurrentIndexName = lazyre.MustCompile(`(?is)^\s*CREATE\s+(?:UNIQUE\s+)?INDEX\s+CONCURRENTLY\s+IF\s+NOT\s+EXISTS\s+([A-Za-z_][A-Za-z0-9_$.]*|"[^"]+")`)
 
-var usesConcurrently = regexp.MustCompile(`(?i)\bCONCURRENTLY\b`)
+var usesConcurrently = lazyre.MustCompile(`(?i)\bCONCURRENTLY\b`)
 
 // stripLineComments drops "--" comment lines (the marker among them) so a statement's first word
 // can be matched.

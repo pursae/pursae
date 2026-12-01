@@ -11,13 +11,13 @@ import (
 	"html/template"
 	"net/http"
 	"net/url"
-	"regexp"
 	"sort"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
 	"unicode/utf8"
+	"wpgo/internal/lazyre"
 
 	"github.com/gin-gonic/gin"
 
@@ -340,8 +340,8 @@ type pllVisualImage struct {
 }
 
 var (
-	pllVisualRegionRe = regexp.MustCompile(`<pll-uc data-pll-post="(\d+)"`)
-	pllVisualAltRe    = regexp.MustCompile(`(?is)\salt\s*=\s*(?:"([^"]*)"|'([^']*)')`)
+	pllVisualRegionRe = lazyre.MustCompile(`<pll-uc data-pll-post="(\d+)"`)
+	pllVisualAltRe    = lazyre.MustCompile(`(?is)\salt\s*=\s*(?:"([^"]*)"|'([^']*)')`)
 )
 
 func pllVisualMarker(key string) string {

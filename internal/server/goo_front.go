@@ -8,11 +8,11 @@ import (
 	"log"
 	"net/http"
 	"net/url"
-	"regexp"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
+	"wpgo/internal/lazyre"
 
 	"github.com/gin-gonic/gin"
 
@@ -1231,6 +1231,6 @@ func gooScriptSafe(raw []byte) string {
 }
 
 var (
-	gooSlugRe  = regexp.MustCompile(`[^a-z0-9_-]+`)
-	gooClassRe = regexp.MustCompile(`[^A-Za-z0-9_-]+`)
+	gooSlugRe  = lazyre.MustCompile(`[^a-z0-9_-]+`)
+	gooClassRe = lazyre.MustCompile(`[^A-Za-z0-9_-]+`)
 )

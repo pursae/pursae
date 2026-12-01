@@ -21,6 +21,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"time"
+	"wpgo/internal/lazyre"
 
 	"github.com/gin-gonic/gin"
 
@@ -528,7 +529,7 @@ type gooImportData struct {
 	Error     string
 }
 
-var gooImportTokenRe = regexp.MustCompile(`^goo-import-[0-9]+\.csv$`)
+var gooImportTokenRe = lazyre.MustCompile(`^goo-import-[0-9]+\.csv$`)
 
 func (s *Server) gooImportFields() []gooOpt {
 	out := []gooOpt{{"", "Do not import"}}

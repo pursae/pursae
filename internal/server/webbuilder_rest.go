@@ -11,13 +11,13 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
-	"regexp"
 	"sort"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
 	"unicode/utf8"
+	"wpgo/internal/lazyre"
 
 	"github.com/gin-gonic/gin"
 	"github.com/jackc/pgx/v5"
@@ -1164,7 +1164,7 @@ func (s *Server) wbRESTLibraryDelete(c *gin.Context, r *restRequest) {
 
 // --- prefs -----------------------------------------------------------------------------------------
 
-var wbPrefKeyRe = regexp.MustCompile(webbuilder.PrefKeyPattern)
+var wbPrefKeyRe = lazyre.MustCompile(webbuilder.PrefKeyPattern)
 
 // wbRESTPrefs is GET prefs: the user's editor preferences.
 func (s *Server) wbRESTPrefs(c *gin.Context, _ *restRequest) {
@@ -1354,9 +1354,9 @@ func wbAbs(x int) int {
 }
 
 var (
-	wbFaceBlockRe = regexp.MustCompile(`(?s)(/\*[^*]*\*/\s*)?@font-face\s*\{[^}]*\}`)
-	wbFaceURLRe   = regexp.MustCompile(`url\(\s*['"]?\.\./fonts/([A-Za-z0-9._-]+)['"]?\s*\)`)
-	wbFaceWRe     = regexp.MustCompile(`font-weight\s*:\s*([0-9]+|normal|bold)(?:\s+([0-9]+))?`)
+	wbFaceBlockRe = lazyre.MustCompile(`(?s)(/\*[^*]*\*/\s*)?@font-face\s*\{[^}]*\}`)
+	wbFaceURLRe   = lazyre.MustCompile(`url\(\s*['"]?\.\./fonts/([A-Za-z0-9._-]+)['"]?\s*\)`)
+	wbFaceWRe     = lazyre.MustCompile(`font-weight\s*:\s*([0-9]+|normal|bold)(?:\s+([0-9]+))?`)
 )
 
 // wbFontFaces filters a localized family stylesheet (gfonts.go, every weight) down to the

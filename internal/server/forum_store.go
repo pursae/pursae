@@ -8,11 +8,11 @@ import (
 	"html/template"
 	"log"
 	"math"
-	"regexp"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
+	"wpgo/internal/lazyre"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/microcosm-cc/bluemonday"
@@ -1240,7 +1240,7 @@ func forumClean(u *store.User, raw string) string {
 
 // forumCodeLangRe is the only class a member may set: a language-xxx hint on <code> (Devboard and
 // highlighters read it).
-var forumCodeLangRe = regexp.MustCompile(`^language-[a-z0-9][a-z0-9+#._-]{0,29}$`)
+var forumCodeLangRe = lazyre.MustCompile(`^language-[a-z0-9][a-z0-9+#._-]{0,29}$`)
 
 // forumMemberPolicy is what members without unfiltered_html may post: wp_kses_data()'s comment set
 // plus what a forum needs for code and structure (paragraphs, line breaks, <pre>, <code
@@ -1255,7 +1255,7 @@ var forumMemberPolicy = sync.OnceValue(func() *bluemonday.Policy {
 	p.AllowAttrs("cite").OnElements("blockquote", "q")
 	p.AllowAttrs("datetime").OnElements("del", "ins")
 	p.AllowAttrs("start").Matching(bluemonday.Integer).OnElements("ol")
-	p.AllowAttrs("class").Matching(forumCodeLangRe).OnElements("code")
+	p.AllowAttrs("class").Matching(forumCodeLangRe.Regexp()).OnElements("code")
 	p.AllowURLSchemes(wp.AllowedProtocols...)
 	p.AllowRelativeURLs(true)
 	p.RequireParseableURLs(true)

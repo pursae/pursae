@@ -6,10 +6,10 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"regexp"
 	"sort"
 	"strings"
 	"time"
+	"wpgo/internal/lazyre"
 
 	"github.com/gin-gonic/gin"
 
@@ -68,7 +68,7 @@ func (s *Server) wbSiteMenu(c *gin.Context, kit string, m *webbuilder.SiteMenu, 
 	return s.store.ReplaceNamedMenu(c, wbSiteMenuName(kit), webbuilder.MenuLocationPrimary, plan(m.Items))
 }
 
-var wbSiteFieldKeyRE = regexp.MustCompile(`^(_wb_html_)?(design|list\d+)_`)
+var wbSiteFieldKeyRE = lazyre.MustCompile(`^(_wb_html_)?(design|list\d+)_`)
 
 // wbSitePageFields stores a page's custom fields (post meta) from the import, replacing the ones
 // an earlier import of the design wrote (design_*, list<n>_*).

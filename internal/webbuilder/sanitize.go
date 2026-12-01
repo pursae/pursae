@@ -6,6 +6,7 @@ import (
 	"regexp"
 	"strings"
 	"sync"
+	"wpgo/internal/lazyre"
 
 	"github.com/microcosm-cc/bluemonday"
 	"golang.org/x/net/html"
@@ -142,8 +143,8 @@ func pass2(src string) (string, error) {
 // URL rules shared by the doc validator, the sanitizers and the fallback generator.
 
 var (
-	schemeRE   = regexp.MustCompile(`^([A-Za-z][A-Za-z0-9+.-]*):`)
-	dataImgRE  = regexp.MustCompile(`^(?i)data:(image/[a-z0-9.+-]+)[;,]`)
+	schemeRE   = lazyre.MustCompile(`^([A-Za-z][A-Za-z0-9+.-]*):`)
+	dataImgRE  = lazyre.MustCompile(`^(?i)data:(image/[a-z0-9.+-]+)[;,]`)
 	urlCtrlSet = func(r rune) bool { return r <= 0x20 || (r >= 0x7f && r <= 0x9f) }
 )
 
@@ -255,14 +256,14 @@ var (
 	ariaSet = toSet(ariaAttrs)
 	// Form control names (contract §3.5) plus the honeypot and timing fields.
 	formNameSet  = toSet(append(append([]string{}, FormFields...), FormHoneypot, FormTiming))
-	idPatternRE  = regexp.MustCompile(IDPattern)
-	dataWBRE     = regexp.MustCompile(`^data-wb-[a-z0-9-]{1,40}$`)
-	htmlIDRE     = regexp.MustCompile(`^[^\s"'<>&\x60]{1,128}$`)
-	srcsetDescRE = regexp.MustCompile(`^[0-9.]+[wx]$`)
-	sameDocRefRE = regexp.MustCompile(`^#[A-Za-z0-9_:.-]{1,128}$`)
-	urlRefRE     = regexp.MustCompile(`(?i)url\(`)
-	sameDocURLRE = regexp.MustCompile(`(?i)^\s*url\(\s*['"]?#[A-Za-z0-9_:.-]{1,128}['"]?\s*\)\s*$`)
-	numberishRE  = regexp.MustCompile(`^[0-9.]{1,10}(%|px)?$`)
+	idPatternRE  = lazyre.MustCompile(IDPattern)
+	dataWBRE     = lazyre.MustCompile(`^data-wb-[a-z0-9-]{1,40}$`)
+	htmlIDRE     = lazyre.MustCompile(`^[^\s"'<>&\x60]{1,128}$`)
+	srcsetDescRE = lazyre.MustCompile(`^[0-9.]+[wx]$`)
+	sameDocRefRE = lazyre.MustCompile(`^#[A-Za-z0-9_:.-]{1,128}$`)
+	urlRefRE     = lazyre.MustCompile(`(?i)url\(`)
+	sameDocURLRE = lazyre.MustCompile(`(?i)^\s*url\(\s*['"]?#[A-Za-z0-9_:.-]{1,128}['"]?\s*\)\s*$`)
+	numberishRE  = lazyre.MustCompile(`^[0-9.]{1,10}(%|px)?$`)
 	allowTokens  = toSet([]string{"accelerometer", "autoplay", "clipboard-write", "encrypted-media", "gyroscope", "picture-in-picture", "fullscreen", "web-share"})
 	relTokens    = toSet([]string{"noopener", "noreferrer", "nofollow", "ugc", "sponsored", "external"})
 )
@@ -848,12 +849,12 @@ func snapshotPolicy() *bluemonday.Policy {
 		}
 		for _, a := range SVGAttrs {
 			if a == "href" {
-				p.AllowAttrs("href").Matching(sameDocRefRE).OnElements(svgEls...)
+				p.AllowAttrs("href").Matching(sameDocRefRE.Regexp()).OnElements(svgEls...)
 				continue
 			}
 			p.AllowAttrs(strings.ToLower(a)).OnElements(svgEls...)
 		}
-		p.AllowAttrs("xlink:href").Matching(sameDocRefRE).OnElements(svgEls...)
+		p.AllowAttrs("xlink:href").Matching(sameDocRefRE.Regexp()).OnElements(svgEls...)
 		p.RequireParseableURLs(true)
 		p.AllowRelativeURLs(true)
 		p.AllowURLSchemes("http", "https", "mailto", "tel")

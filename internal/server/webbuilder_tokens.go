@@ -3,8 +3,8 @@ package server
 import (
 	"context"
 	"encoding/json"
-	"regexp"
 	"strings"
+	"wpgo/internal/lazyre"
 )
 
 // Design tokens of the Pursae Web Builder: site-wide colours and fonts kept as CSS custom
@@ -27,10 +27,10 @@ type wbTokens struct {
 }
 
 var (
-	wbTokenHexRE   = regexp.MustCompile(`^#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$`)
-	wbTokenFuncRE  = regexp.MustCompile(`^(?:rgb|rgba|hsl|hsla)\(\s*[0-9.]+(?:deg|%)?(?:\s*[,\s/]\s*[0-9.]+%?){2,3}\s*\)$`)
-	wbTokenFontRE  = regexp.MustCompile(`^[A-Za-z0-9 ,'"_-]{1,120}$`)
-	wbTokenNamedRE = regexp.MustCompile(`^[a-zA-Z]{3,24}$`)
+	wbTokenHexRE   = lazyre.MustCompile(`^#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$`)
+	wbTokenFuncRE  = lazyre.MustCompile(`^(?:rgb|rgba|hsl|hsla)\(\s*[0-9.]+(?:deg|%)?(?:\s*[,\s/]\s*[0-9.]+%?){2,3}\s*\)$`)
+	wbTokenFontRE  = lazyre.MustCompile(`^[A-Za-z0-9 ,'"_-]{1,120}$`)
+	wbTokenNamedRE = lazyre.MustCompile(`^[a-zA-Z]{3,24}$`)
 )
 
 // wbTokenColor returns v when it is a safe CSS colour (hex, rgb/hsl function or a colour keyword).

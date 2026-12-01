@@ -10,12 +10,12 @@ import (
 	"net/http"
 	"net/url"
 	"os"
-	"regexp"
 	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
+	"wpgo/internal/lazyre"
 
 	"github.com/gin-gonic/gin"
 
@@ -30,7 +30,7 @@ import (
 // echoed on the response and written to the access log.
 const HeaderRequestID = "X-Request-ID"
 
-var requestIDRe = regexp.MustCompile(`^[A-Za-z0-9._:@/+=-]{1,128}$`)
+var requestIDRe = lazyre.MustCompile(`^[A-Za-z0-9._:@/+=-]{1,128}$`)
 
 // bodyIdleTimeout is how long a request body may make no progress: a client that stops sending
 // mid-upload fails after it instead of holding the connection and its handler forever. There is

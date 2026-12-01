@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"wpgo/internal/lazyre"
 
 	"github.com/microcosm-cc/bluemonday"
 )
@@ -17,14 +18,14 @@ var (
 	// keptCommentRe finds the comments kses keeps: block delimiters and the <!--more-->,
 	// <!--nextpage--> and <!--noteaser--> tags. None may hold ">", so a kept comment can never be
 	// closed early by "--!>" and let markup inside it through.
-	keptCommentRe = regexp.MustCompile(`<!--\s+/?wp:[^>]*?-->|<!--(?:more[^>]*?|nextpage|noteaser)-->`)
+	keptCommentRe = lazyre.MustCompile(`<!--\s+/?wp:[^>]*?-->|<!--(?:more[^>]*?|nextpage|noteaser)-->`)
 	// mediaURLRe accepts a relative URL or one with an allowed protocol for the media src/poster
 	// attributes bluemonday does not check itself (wp_kses_bad_protocol() on every URI attribute).
-	mediaURLRe  = regexp.MustCompile(`(?i)^\s*(?:(?:` + strings.Join(AllowedProtocols, "|") + `):|[^:/?#]*(?:[/?#]|$))`)
-	blockMarkRe = regexp.MustCompile("\x00WPBLOCK([0-9]+)\x00")
+	mediaURLRe  = lazyre.MustCompile(`(?i)^\s*(?:(?:` + strings.Join(AllowedProtocols, "|") + `):|[^:/?#]*(?:[/?#]|$))`)
+	blockMarkRe = lazyre.MustCompile("\x00WPBLOCK([0-9]+)\x00")
 	// styleAttrRe finds style attributes in bluemonday output, where attribute values are always
 	// double-quoted and escaped (a literal " never appears inside one, nor in text).
-	styleAttrRe = regexp.MustCompile(`\sstyle="([^"]*)"`)
+	styleAttrRe = lazyre.MustCompile(`\sstyle="([^"]*)"`)
 
 	ksesAdminOnce   sync.Once
 	ksesAdminPolicy *bluemonday.Policy
@@ -96,7 +97,7 @@ func newPostPolicy() *bluemonday.Policy {
 	p.AllowAttrs("datetime").OnElements("time", "del", "ins")
 	p.AllowAttrs("controls", "preload", "loop", "muted", "autoplay", "playsinline").OnElements("audio", "video", "source")
 	p.AllowAttrs("srcset", "sizes", "width", "height", "loading", "decoding").OnElements("img", "source")
-	p.AllowAttrs("src", "poster").Matching(mediaURLRe).OnElements("audio", "video", "source")
+	p.AllowAttrs("src", "poster").Matching(mediaURLRe.Regexp()).OnElements("audio", "video", "source")
 	p.AllowAttrs("target", "rel").OnElements("a")
 	p.AllowAttrs("start").Matching(bluemonday.Integer).OnElements("ol")
 	p.AllowAttrs("reversed").Matching(regexp.MustCompile(`(?i)^(|reversed)$`)).OnElements("ol")
@@ -166,8 +167,8 @@ func KsesData(s string) string {
 }
 
 var (
-	anchorTagRe = regexp.MustCompile(`<a\s[^>]*>`)
-	relAttrRe   = regexp.MustCompile(`\srel="([^"]*)"`)
+	anchorTagRe = lazyre.MustCompile(`<a\s[^>]*>`)
+	relAttrRe   = lazyre.MustCompile(`\srel="([^"]*)"`)
 )
 
 // RelUGC is wp_rel_ugc() for HTML that went through KsesPost or KsesData (attribute values double-

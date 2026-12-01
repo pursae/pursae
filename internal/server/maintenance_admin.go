@@ -8,10 +8,10 @@ import (
 	"io"
 	"net/http"
 	"net/url"
-	"regexp"
 	"strconv"
 	"strings"
 	"time"
+	"wpgo/internal/lazyre"
 
 	"github.com/gin-gonic/gin"
 
@@ -418,7 +418,7 @@ func (s *Server) maintAdminPost(c *gin.Context) {
 	c.Redirect(http.StatusFound, back)
 }
 
-var maintGARe = regexp.MustCompile(`^(G|GT|AW|DC|UA)-[A-Z0-9-]{4,20}$`)
+var maintGARe = lazyre.MustCompile(`^(G|GT|AW|DC|UA)-[A-Z0-9-]{4,20}$`)
 
 // maintMediaURL keeps site-relative and http(s) URLs (media library picks and pasted links).
 func maintMediaURL(v string) string {

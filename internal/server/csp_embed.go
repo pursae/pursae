@@ -10,9 +10,9 @@ package server
 
 import (
 	"net/url"
-	"regexp"
 	"sort"
 	"strings"
+	"wpgo/internal/lazyre"
 
 	"github.com/gin-gonic/gin"
 )
@@ -224,10 +224,10 @@ const (
 )
 
 var (
-	cspYouTubeRe = regexp.MustCompile(`(?i)^(?:https?:)?//(?:[a-z0-9-]+\.)?(?:youtube\.com|youtube-nocookie\.com|youtu\.be)/`)
-	cspVimeoRe   = regexp.MustCompile(`(?i)^(?:https?:)?//(?:[a-z0-9-]+\.)?vimeo\.com/`)
-	cspDailyRe   = regexp.MustCompile(`(?i)^(?:https?:)?//(?:[a-z0-9-]+\.)?(?:dailymotion\.com|dai\.ly)/`)
-	cspVPressRe  = regexp.MustCompile(`(?i)^(?:https?:)?//(?:[a-z0-9-]+\.)?(?:videopress\.com|video\.wordpress\.com)/`)
+	cspYouTubeRe = lazyre.MustCompile(`(?i)^(?:https?:)?//(?:[a-z0-9-]+\.)?(?:youtube\.com|youtube-nocookie\.com|youtu\.be)/`)
+	cspVimeoRe   = lazyre.MustCompile(`(?i)^(?:https?:)?//(?:[a-z0-9-]+\.)?vimeo\.com/`)
+	cspDailyRe   = lazyre.MustCompile(`(?i)^(?:https?:)?//(?:[a-z0-9-]+\.)?(?:dailymotion\.com|dai\.ly)/`)
+	cspVPressRe  = lazyre.MustCompile(`(?i)^(?:https?:)?//(?:[a-z0-9-]+\.)?(?:videopress\.com|video\.wordpress\.com)/`)
 )
 
 // embedNeeds is what a page's embeds load: script-src and frame-src sources.

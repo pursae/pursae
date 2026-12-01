@@ -1,8 +1,8 @@
 package webbuilder
 
 import (
-	"regexp"
 	"strings"
+	"wpgo/internal/lazyre"
 
 	"golang.org/x/net/html"
 )
@@ -22,17 +22,17 @@ import (
 
 // volatileIDRE: an id value that reads as generated (letters, then 8 or more hex digits with
 // digits among them).
-var volatileIDRE = regexp.MustCompile(`\sid="([A-Za-z][A-Za-z_-]{0,40}[_-]?[0-9a-f]{8,40})"`)
+var volatileIDRE = lazyre.MustCompile(`\sid="([A-Za-z][A-Za-z_-]{0,40}[_-]?[0-9a-f]{8,40})"`)
 
 // volatileVerRE: a cache-buster query value.
-var volatileVerRE = regexp.MustCompile(`([?&](?:ver|v|version)=)[^"&'\s<>#\\]+`)
+var volatileVerRE = lazyre.MustCompile(`([?&](?:ver|v|version)=)[^"&'\s<>#\\]+`)
 
 // volatileHexRE: a nonce-like token (8–64 hex digits, digits and letters both).
-var volatileHexRE = regexp.MustCompile(`\b(?:[0-9]+[a-f]|[a-f]+[0-9])[0-9a-f]{6,62}\b`)
+var volatileHexRE = lazyre.MustCompile(`\b(?:[0-9]+[a-f]|[a-f]+[0-9])[0-9a-f]{6,62}\b`)
 
 var (
-	volatileScriptRE = regexp.MustCompile(`(?is)<script\b[^>]*>.*?</script>`)
-	volatileHiddenRE = regexp.MustCompile(`(?i)<input\b[^>]*\btype="hidden"[^>]*>`)
+	volatileScriptRE = lazyre.MustCompile(`(?is)<script\b[^>]*>.*?</script>`)
+	volatileHiddenRE = lazyre.MustCompile(`(?i)<input\b[^>]*\btype="hidden"[^>]*>`)
 )
 
 // volatileIDs are the generated-looking id values of a page that nothing else on it names (the

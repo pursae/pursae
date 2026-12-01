@@ -2,11 +2,11 @@ package webbuilder
 
 import (
 	"encoding/json"
-	"regexp"
 	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
+	"wpgo/internal/lazyre"
 
 	"golang.org/x/net/html"
 	"golang.org/x/net/html/atom"
@@ -40,10 +40,10 @@ const (
 )
 
 var (
-	codePlaceholderRE = regexp.MustCompile(`<(section|div)\b[^>]*\sdata-wb-code="([A-Za-z0-9_-]{1,64})"[^>]*>\s*</(?:section|div)>`)
-	codeIDAttrRE      = regexp.MustCompile(`\sdata-wbc="[^"]*"`)
-	rootOpenRE        = regexp.MustCompile(`^\s*<div\b[^>]*>`)
-	rootPostRE        = regexp.MustCompile(`\sdata-wb-post="(\d{1,20})"`)
+	codePlaceholderRE = lazyre.MustCompile(`<(section|div)\b[^>]*\sdata-wb-code="([A-Za-z0-9_-]{1,64})"[^>]*>\s*</(?:section|div)>`)
+	codeIDAttrRE      = lazyre.MustCompile(`\sdata-wbc="[^"]*"`)
+	rootOpenRE        = lazyre.MustCompile(`^\s*<div\b[^>]*>`)
+	rootPostRE        = lazyre.MustCompile(`\sdata-wb-post="(\d{1,20})"`)
 )
 
 // CodeContent is what FillCode needs of a code section.
@@ -221,8 +221,8 @@ func FillCodeWith(snapshot string, sections []CodeContent, only bool, o CodeFill
 }
 
 var (
-	wrapTagRE  = regexp.MustCompile(`^<([a-zA-Z][a-zA-Z0-9-]{0,30})(?:\s[^<>]*)?>$`)
-	closeTagRE = regexp.MustCompile(`^<([a-zA-Z][a-zA-Z0-9-]{0,30})`)
+	wrapTagRE  = lazyre.MustCompile(`^<([a-zA-Z][a-zA-Z0-9-]{0,30})(?:\s[^<>]*)?>$`)
+	closeTagRE = lazyre.MustCompile(`^<([a-zA-Z][a-zA-Z0-9-]{0,30})`)
 )
 
 // wrapChain is a section's wrappers: well-formed opening tags only (one per line).

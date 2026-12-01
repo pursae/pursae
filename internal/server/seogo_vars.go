@@ -4,12 +4,12 @@ import (
 	"context"
 	"html"
 	"path"
-	"regexp"
 	"sort"
 	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
+	"wpgo/internal/lazyre"
 
 	"wpgo/internal/links"
 	"wpgo/internal/store"
@@ -191,7 +191,7 @@ func plainText(content string) string {
 	return strings.Join(strings.Fields(html.UnescapeString(t)), " ")
 }
 
-var shortcodeRe = regexp.MustCompile(`\[/?[a-zA-Z0-9_-]+[^\]]*\]`)
+var shortcodeRe = lazyre.MustCompile(`\[/?[a-zA-Z0-9_-]+[^\]]*\]`)
 
 // cut shortens text to at most n characters on a word boundary.
 func cut(text string, n int) string {
@@ -417,7 +417,7 @@ func (sc *seogoCtx) variable(name string) (string, bool) {
 	return "", false
 }
 
-var seogoVarRe = regexp.MustCompile(`%([a-zA-Z_]+)%`)
+var seogoVarRe = lazyre.MustCompile(`%([a-zA-Z_]+)%`)
 
 // replace fills the variables of a template and tidies the result like both plugins do: no
 // doubled spaces and no separator left dangling at either end or twice in a row.
@@ -461,7 +461,7 @@ func (sc *seogoCtx) imageText(tpl, src string) string {
 	return strings.TrimSpace(strings.ReplaceAll(sc.replace(strings.ReplaceAll(yoastVars(tpl), "%filename%", "\x00")), "\x00", name))
 }
 
-var scaledSuffixRe = regexp.MustCompile(`(?i)\s+(\d+x\d+|scaled)$`)
+var scaledSuffixRe = lazyre.MustCompile(`(?i)\s+(\d+x\d+|scaled)$`)
 
 // seogoSiteName is the site title in the request language (Pursae Multi Language strings).
 func (s *Server) seogoSiteName(ctx context.Context) string {

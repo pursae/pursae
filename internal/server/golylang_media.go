@@ -13,6 +13,7 @@ import (
 	"sync"
 	"time"
 	"unicode/utf8"
+	"wpgo/internal/lazyre"
 
 	"github.com/gin-gonic/gin"
 
@@ -354,12 +355,12 @@ func (s *Server) pllMediaLangs(ctx context.Context) []*pllLanguage {
 // Static content ---------------------------------------------------------------------------
 
 var (
-	pllImgWBIDRe     = regexp.MustCompile(`(?i)\sdata-wb-media-id=["']?([0-9]+)`)
-	pllImgAltRe      = regexp.MustCompile(`(?is)\salt\s*=\s*("([^"]*)"|'([^']*)')`)
-	pllFigureRe      = regexp.MustCompile(`(?is)<figure\b[^>]*>.*?</figure>`)
-	pllFigcaptionRe  = regexp.MustCompile(`(?is)(<figcaption\b[^>]*>)(.*?)(</figcaption>)`)
-	pllUploadsPathRe = regexp.MustCompile(`/wp-content/uploads/([^"'?#\s]+)`)
-	pllSpaceRe       = regexp.MustCompile(`\s+`)
+	pllImgWBIDRe     = lazyre.MustCompile(`(?i)\sdata-wb-media-id=["']?([0-9]+)`)
+	pllImgAltRe      = lazyre.MustCompile(`(?is)\salt\s*=\s*("([^"]*)"|'([^']*)')`)
+	pllFigureRe      = lazyre.MustCompile(`(?is)<figure\b[^>]*>.*?</figure>`)
+	pllFigcaptionRe  = lazyre.MustCompile(`(?is)(<figcaption\b[^>]*>)(.*?)(</figcaption>)`)
+	pllUploadsPathRe = lazyre.MustCompile(`/wp-content/uploads/([^"'?#\s]+)`)
+	pllSpaceRe       = lazyre.MustCompile(`\s+`)
 )
 
 // pllContentMedia translates the media texts baked into static HTML (post content, Web Builder
@@ -458,7 +459,7 @@ func (s *Server) pllContentMedia(ctx context.Context, content string) string {
 
 // pllImgID is the media id of an <img>: class wp-image-N or data-wb-media-id.
 func pllImgID(img string) int64 {
-	for _, re := range []*regexp.Regexp{imgClassIDRe, pllImgWBIDRe} {
+	for _, re := range []*regexp.Regexp{imgClassIDRe.Regexp(), pllImgWBIDRe.Regexp()} {
 		if m := re.FindStringSubmatch(img); m != nil {
 			if id, _ := strconv.ParseInt(m[1], 10, 64); id > 0 {
 				return id

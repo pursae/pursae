@@ -3,11 +3,11 @@ package server
 import (
 	"fmt"
 	"net/url"
-	"regexp"
 	"sort"
 	"strconv"
 	"strings"
 	"time"
+	"wpgo/internal/lazyre"
 )
 
 // The delivery API's query language: filters (with $and/$or/$not and filtering through
@@ -988,7 +988,7 @@ func (q *hgQuery) typed(kind string, v any) (string, error) {
 }
 
 // hgDecimalRe is a decimal number as a numeric filter value takes it.
-var hgDecimalRe = regexp.MustCompile(`^[+-]?([0-9]+\.?[0-9]*|\.[0-9]+)([eE][+-]?[0-9]{1,4})?$`)
+var hgDecimalRe = lazyre.MustCompile(`^[+-]?([0-9]+\.?[0-9]*|\.[0-9]+)([eE][+-]?[0-9]{1,4})?$`)
 
 func hgParseTime(s string) (time.Time, bool) {
 	for _, layout := range []string{time.RFC3339Nano, "2006-01-02T15:04:05", "2006-01-02T15:04", "2006-01-02"} {

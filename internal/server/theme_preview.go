@@ -21,6 +21,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"wpgo/internal/lazyre"
 
 	"github.com/gin-gonic/gin"
 	"github.com/jackc/pgx/v5"
@@ -927,11 +928,11 @@ type previewRewriter struct {
 }
 
 var (
-	previewAttrRe   = regexp.MustCompile(`(?i)(\s(?:href|src|action|poster|formaction|data-src|data-href|data-url|data-bg|data-background)\s*=\s*["']?)/([^/])`)
-	previewSrcsetRe = regexp.MustCompile(`(?i)(\s(?:srcset|data-srcset)\s*=\s*["'])([^"']*)`)
-	previewSrcItem  = regexp.MustCompile(`(^|,\s*)/([^/])`)
-	previewURLRe    = regexp.MustCompile(`(?i)(url\(\s*["']?)/([^/])`)
-	previewImportRe = regexp.MustCompile(`(?i)(@import\s+["'])/([^/])`)
+	previewAttrRe   = lazyre.MustCompile(`(?i)(\s(?:href|src|action|poster|formaction|data-src|data-href|data-url|data-bg|data-background)\s*=\s*["']?)/([^/])`)
+	previewSrcsetRe = lazyre.MustCompile(`(?i)(\s(?:srcset|data-srcset)\s*=\s*["'])([^"']*)`)
+	previewSrcItem  = lazyre.MustCompile(`(^|,\s*)/([^/])`)
+	previewURLRe    = lazyre.MustCompile(`(?i)(url\(\s*["']?)/([^/])`)
+	previewImportRe = lazyre.MustCompile(`(?i)(@import\s+["'])/([^/])`)
 )
 
 func newPreviewRewriter(host, home, prefix string) *previewRewriter {

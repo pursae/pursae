@@ -15,11 +15,11 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
-	"regexp"
 	"strconv"
 	"strings"
 	"testing"
 	"time"
+	"wpgo/internal/lazyre"
 
 	"wpgo/internal/pay"
 )
@@ -118,7 +118,7 @@ func onHost(raw string, origins []string) bool {
 	return false
 }
 
-var secretName = regexp.MustCompile(`(?i)pass|secret|key|hash|sign|token|salt|pwd`)
+var secretName = lazyre.MustCompile(`(?i)pass|secret|key|hash|sign|token|salt|pwd`)
 
 // Start runs TestSandboxStart for each spec: Start, then checks the shape of the result and logs where a
 // person can pay with the provider's test card.

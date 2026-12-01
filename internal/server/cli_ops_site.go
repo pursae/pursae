@@ -12,6 +12,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"wpgo/internal/lazyre"
 
 	"wpgo/internal/cli"
 	"wpgo/internal/i18n"
@@ -836,7 +837,7 @@ func healthScore(good, rec, crit int) (int, string) {
 	return val, "Should be improved"
 }
 
-var hrefRe = regexp.MustCompile(`(?i)href\s*=\s*"([^"]*)"`)
+var hrefRe = lazyre.MustCompile(`(?i)href\s*=\s*"([^"]*)"`)
 
 // healthActionText turns a check's action HTML into text: the link text with its target.
 func healthActionText(h string) string {

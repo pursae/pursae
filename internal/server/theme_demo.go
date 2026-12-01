@@ -10,11 +10,11 @@ import (
 	"net/url"
 	"os"
 	"path"
-	"regexp"
 	"sort"
 	"strconv"
 	"strings"
 	"time"
+	"wpgo/internal/lazyre"
 
 	"wpgo/internal/store"
 )
@@ -121,9 +121,9 @@ type demoMenuItem struct {
 var demoOptions = map[string]bool{"blogname": true, "blogdescription": true, "posts_per_page": true, "date_format": true}
 
 var (
-	demoTokenRe  = regexp.MustCompile(`\{\{(media|media_id|page|post|category|tag):([A-Za-z0-9_-]+)\}\}`)
+	demoTokenRe  = lazyre.MustCompile(`\{\{(media|media_id|page|post|category|tag):([A-Za-z0-9_-]+)\}\}`)
 	demoImageExt = map[string]bool{".jpg": true, ".jpeg": true, ".png": true, ".webp": true}
-	demoTplRe    = regexp.MustCompile(`^[a-z0-9]+([_-][a-z0-9]+)*(\.html)?$`)
+	demoTplRe    = lazyre.MustCompile(`^[a-z0-9]+([_-][a-z0-9]+)*(\.html)?$`)
 	demoFormats  = map[string]bool{"standard": true}
 )
 

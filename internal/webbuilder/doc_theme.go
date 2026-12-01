@@ -3,10 +3,10 @@ package webbuilder
 import (
 	"fmt"
 	"math"
-	"regexp"
 	"strconv"
 	"strings"
 	"unicode/utf8"
+	"wpgo/internal/lazyre"
 )
 
 // Theme Builder additions to the doc model (contract §11.4): loop sections, dynamic layout
@@ -40,7 +40,7 @@ func IsItemWidget(cell string) bool {
 	return shopWidgetSet[cell] || cell == string(DynLanguageSwitcher)
 }
 
-var shopIDsRE = regexp.MustCompile(ShopIDsPattern)
+var shopIDsRE = lazyre.MustCompile(ShopIDsPattern)
 
 // ParseShopIDs parses a ShopIDsPattern list (nil when empty or invalid; at most max ids).
 func ParseShopIDs(s string, max int) []int64 {

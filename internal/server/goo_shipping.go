@@ -5,11 +5,11 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
-	"regexp"
 	"sort"
 	"strconv"
 	"strings"
 	"unicode"
+	"wpgo/internal/lazyre"
 )
 
 // Shipping (WC_Shipping): zones matched by the destination, their method instances, and the rates
@@ -255,8 +255,8 @@ func gooFreeShipping(s *Server, ctx context.Context, m *gooMethodInstance, pkg *
 	return []*gooShippingRate{{MethodID: m.MethodID, InstanceID: m.InstanceID, Label: m.Title(), Cost: 0}}
 }
 
-var gooFeeRe = regexp.MustCompile(`\[fee([^\]]*)\]`)
-var gooFeeAttrRe = regexp.MustCompile(`(\w+)\s*=\s*"([^"]*)"`)
+var gooFeeRe = lazyre.MustCompile(`\[fee([^\]]*)\]`)
+var gooFeeAttrRe = lazyre.MustCompile(`(\w+)\s*=\s*"([^"]*)"`)
 
 // gooEvalCost evaluates a flat rate cost: numbers, + - * / ( ), [qty], [cost] and [fee …].
 func gooEvalCost(expr string, qty int, cost float64) (float64, bool) {

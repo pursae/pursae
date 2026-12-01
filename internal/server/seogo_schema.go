@@ -6,10 +6,10 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"html"
-	"regexp"
 	"strconv"
 	"strings"
 	"time"
+	"wpgo/internal/lazyre"
 
 	"wpgo/internal/blocks"
 	"wpgo/internal/store"
@@ -428,7 +428,7 @@ func seogoCustomSchema(raw string) []ldNode {
 	return out
 }
 
-var tagRe = regexp.MustCompile(`<[^>]*>`)
+var tagRe = lazyre.MustCompile(`<[^>]*>`)
 
 func textOf(v any) string {
 	switch t := v.(type) {

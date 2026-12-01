@@ -2,8 +2,8 @@ package webbuilder
 
 import (
 	"encoding/json"
-	"regexp"
 	"strings"
+	"wpgo/internal/lazyre"
 )
 
 // Popups (template type "popup"): a template whose snapshot is shown in a modal dialog. The display
@@ -62,7 +62,7 @@ const (
 )
 
 var (
-	popupSelectorRE = regexp.MustCompile(PopupSelectorPattern)
+	popupSelectorRE = lazyre.MustCompile(PopupSelectorPattern)
 	popupTriggers   = []string{PopupTriggerLoad, PopupTriggerScroll, PopupTriggerExit, PopupTriggerClick}
 	popupFreqs      = []string{PopupFreqAlways, PopupFreqSession, PopupFreqOnce, PopupFreqDays}
 	popupPositions  = []string{PopupPosCenter, PopupPosTop, PopupPosBottom}

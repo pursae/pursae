@@ -4,10 +4,10 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
-	"regexp"
 	"sort"
 	"strconv"
 	"strings"
+	"wpgo/internal/lazyre"
 )
 
 // Kit overrides (docs/developer/web-builder-code-sections.md, "Classes and variables"; contract
@@ -51,7 +51,7 @@ const (
 	MaxOverrideBytes = 256 << 10 // the whole override, as JSON
 )
 
-var overrideCtxRE = regexp.MustCompile(`^@(?:media|layer|supports|container)(?:[ \t][^{};<>\\]{0,300})?$`)
+var overrideCtxRE = lazyre.MustCompile(`^@(?:media|layer|supports|container)(?:[ \t][^{};<>\\]{0,300})?$`)
 
 // ErrBadOverride is returned by ParseKitOverride for an override that is not well formed; the
 // message names the first problem.

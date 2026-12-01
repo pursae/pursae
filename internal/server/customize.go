@@ -12,10 +12,10 @@ import (
 	"maps"
 	"net/http"
 	"net/url"
-	"regexp"
 	"strconv"
 	"strings"
 	"time"
+	"wpgo/internal/lazyre"
 
 	"github.com/gin-gonic/gin"
 
@@ -54,7 +54,7 @@ const (
 	czDraftTTL   = 30 * 24 * time.Hour
 )
 
-var czUUIDValid = regexp.MustCompile(`^[0-9a-f]{32}$`)
+var czUUIDValid = lazyre.MustCompile(`^[0-9a-f]{32}$`)
 
 func czKey(uuid string) string { return "customize_changeset:" + uuid }
 
@@ -92,7 +92,7 @@ func newChangesetID() string {
 
 func jsonUnmarshalString(s string, v any) error { return json.Unmarshal([]byte(s), v) }
 
-var czTagRe = regexp.MustCompile(`<[a-zA-Z/!?][^>]*>?`)
+var czTagRe = lazyre.MustCompile(`<[a-zA-Z/!?][^>]*>?`)
 
 // czSanitize validates the submitted values (setting id → raw value) for a theme. It returns the
 // options to write and the theme's complete theme mods after the changes.

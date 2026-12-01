@@ -14,9 +14,9 @@ import (
 	"os"
 	"path"
 	"path/filepath"
-	"regexp"
 	"sort"
 	"strings"
+	"wpgo/internal/lazyre"
 
 	"github.com/gin-gonic/gin"
 	"github.com/jackc/pgx/v5"
@@ -68,7 +68,7 @@ const wbKitTrustMax = 256
 const wbKitTrustCodeMax = 512
 
 // wbTrustHashRE is one inline code hash (lowercase hex SHA-256).
-var wbTrustHashRE = regexp.MustCompile(`^[0-9a-f]{64}$`)
+var wbTrustHashRE = lazyre.MustCompile(`^[0-9a-f]{64}$`)
 
 // wbKitTrustEntry is one kit's trust: the installation and executable content trusted, and the
 // inline code approved with it.

@@ -6,10 +6,10 @@ import (
 	"html"
 	"math/rand/v2"
 	"net/url"
-	"regexp"
 	"strconv"
 	"strings"
 	"time"
+	"wpgo/internal/lazyre"
 
 	"github.com/gin-gonic/gin"
 
@@ -37,7 +37,7 @@ func (s *Server) gontactShortcodes(ctx context.Context, content string) string {
 }
 
 var (
-	gfShortcodeQuotesRe = regexp.MustCompile(`\[contact-form(?:-7)?\s[^\]]*\]`)
+	gfShortcodeQuotesRe = lazyre.MustCompile(`\[contact-form(?:-7)?\s[^\]]*\]`)
 	gfQuoteFix          = strings.NewReplacer("&#8220;", `"`, "&#8221;", `"`, "&#8243;", `"`, "&#8216;", "'", "&#8217;", "'", "“", `"`, "”", `"`, "″", `"`, "‘", "'", "’", "'")
 )
 
@@ -918,9 +918,9 @@ func (s *Server) gontactRecaptchaKeys() string {
 
 // Compiled once (they used to be compiled on every call).
 var (
-	gfNonAlnumLowerRe = regexp.MustCompile(`[^0-9a-z]+`)
-	gfNonIDRe         = regexp.MustCompile(`[^0-9a-zA-Z_-]+`)
-	gfNonClassRe      = regexp.MustCompile(`[^A-Za-z0-9_-]`)
-	gfNonAttrRe       = regexp.MustCompile(`[^A-Za-z0-9:._-]`)
-	gfDigitsRe        = regexp.MustCompile(`^[0-9_]+$`)
+	gfNonAlnumLowerRe = lazyre.MustCompile(`[^0-9a-z]+`)
+	gfNonIDRe         = lazyre.MustCompile(`[^0-9a-zA-Z_-]+`)
+	gfNonClassRe      = lazyre.MustCompile(`[^A-Za-z0-9_-]`)
+	gfNonAttrRe       = lazyre.MustCompile(`[^A-Za-z0-9:._-]`)
+	gfDigitsRe        = lazyre.MustCompile(`^[0-9_]+$`)
 )

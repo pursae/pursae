@@ -8,10 +8,10 @@ import (
 	"html/template"
 	"log"
 	"net/http"
-	"regexp"
 	"strconv"
 	"strings"
 	"time"
+	"wpgo/internal/lazyre"
 )
 
 // The public maintenance page: one self-contained HTML document (inline CSS and JS, no CDN; the
@@ -137,7 +137,7 @@ type maintPageView struct {
 
 type maintSocialLink struct{ URL, Label, Icon string }
 
-var maintColorRe = regexp.MustCompile(`^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$`)
+var maintColorRe = lazyre.MustCompile(`^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$`)
 
 // maintColor keeps only #rgb[a] / #rrggbb[aa] colors: they go into a style sheet.
 func maintColor(v, fallback string) string {

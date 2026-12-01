@@ -21,6 +21,7 @@ import (
 	"sort"
 	"strings"
 	"time"
+	"wpgo/internal/lazyre"
 
 	"github.com/gin-gonic/gin"
 	"github.com/jackc/pgx/v5"
@@ -66,7 +67,7 @@ const (
 )
 
 var (
-	wbWizIDRE           = regexp.MustCompile(`^[0-9a-f]{32}$`)
+	wbWizIDRE           = lazyre.MustCompile(`^[0-9a-f]{32}$`)
 	errWBWizInvalidMeta = errors.New("invalid site import metadata")
 )
 
@@ -692,7 +693,7 @@ func (s *Server) wbWizRead(id string) (html map[string]string, assets map[string
 	return
 }
 
-var wbWizStyleRE = regexp.MustCompile(`(?is)<style[^>]*>(.*?)</style>`)
+var wbWizStyleRE = lazyre.MustCompile(`(?is)<style[^>]*>(.*?)</style>`)
 
 // wbWizAnalyze is the dry run: nothing is written to the site.
 func (s *Server) wbWizAnalyze(c *gin.Context, m *wbWizMeta, kit string, split bool) (*wbWizAnalysis, error) {
@@ -883,7 +884,7 @@ func (s *Server) wbWizAnalyze(c *gin.Context, m *wbWizMeta, kit string, split bo
 		if containsFold(src, "<script") {
 			a.HasScripts = true
 		}
-		for _, re := range []*regexp.Regexp{wbCodeScriptRE, wbCodeLinkRE, wbCodeFrameRE} {
+		for _, re := range []*regexp.Regexp{wbCodeScriptRE.Regexp(), wbCodeLinkRE.Regexp(), wbCodeFrameRE.Regexp()} {
 			for _, mm := range re.FindAllStringSubmatch(src, -1) {
 				if o := wbHTTPSOrigin(html.UnescapeString(mm[1] + mm[2] + mm[3])); o != "" {
 					origins[o] = true

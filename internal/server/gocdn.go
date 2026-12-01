@@ -16,12 +16,12 @@ import (
 	"net/http"
 	"net/url"
 	"path"
-	"regexp"
 	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
+	"wpgo/internal/lazyre"
 
 	"github.com/gin-gonic/gin"
 
@@ -323,9 +323,9 @@ func gocdnSanitize(st gocdnSettings) gocdnSettings {
 }
 
 // gocdnKMSKeyRe: a key ID, alias (alias/name) or ARN.
-var gocdnKMSKeyRe = regexp.MustCompile(`^[A-Za-z0-9:/_+=,.@-]{0,1000}$`)
+var gocdnKMSKeyRe = lazyre.MustCompile(`^[A-Za-z0-9:/_+=,.@-]{0,1000}$`)
 
-var gocdnStorageClassRe = regexp.MustCompile(`^[A-Z_]{0,40}$`)
+var gocdnStorageClassRe = lazyre.MustCompile(`^[A-Z_]{0,40}$`)
 
 // gocdnPutOptions are the headers of every object GoCDN writes for an uploads path.
 func gocdnPutOptions(st gocdnSettings, rel string) gocdn.PutOptions {

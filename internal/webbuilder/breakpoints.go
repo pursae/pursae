@@ -1,9 +1,9 @@
 package webbuilder
 
 import (
-	"regexp"
 	"sort"
 	"strconv"
+	"wpgo/internal/lazyre"
 )
 
 // Breakpoint is a viewport width a design's CSS changes at: the threshold of an @media query's
@@ -15,8 +15,8 @@ type Breakpoint struct {
 }
 
 var (
-	mediaRuleRE = regexp.MustCompile(`(?is)@media\b([^{]*)\{`)
-	mediaCondRE = regexp.MustCompile(`(?i)\(\s*(?:min|max)-width\s*:\s*([0-9]*\.?[0-9]+)\s*(px|em|rem)\s*\)`)
+	mediaRuleRE = lazyre.MustCompile(`(?is)@media\b([^{]*)\{`)
+	mediaCondRE = lazyre.MustCompile(`(?i)\(\s*(?:min|max)-width\s*:\s*([0-9]*\.?[0-9]+)\s*(px|em|rem)\s*\)`)
 )
 
 // SuggestBreakpoints lists the widths the stylesheets' @media queries switch at, most used first
