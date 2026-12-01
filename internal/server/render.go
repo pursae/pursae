@@ -21,50 +21,63 @@ import (
 
 // templates holds the admin and theme template sets. Each page is a uniquely named
 // template ("admin/dashboard", "theme/single"), so one set per area is enough.
+//
+// Sets are parsed on first use, not at start-up: the parsed trees of the admin and of every bundled
+// theme took about 8 MiB of heap, resident for the life of the process although a site shows one theme
+// and most servers answer no admin request for hours. A set that fails to parse is remembered in
+// failed so it is logged once, not parsed again on every request.
 type templates struct {
 	s      *Server
 	mu     sync.Mutex
 	admin  *template.Template
-	themes map[string]*template.Template // by theme slug
+	themes map[string]*template.Template // by theme slug, filled on first use
+	failed map[string]bool               // theme slugs whose templates did not parse
 }
 
 func newTemplates(s *Server) (*templates, error) {
-	t := &templates{s: s}
-	if err := t.load(); err != nil {
-		return nil, err
-	}
-	return t, nil
+	return &templates{s: s, themes: map[string]*template.Template{}, failed: map[string]bool{}}, nil
 }
 
+// load drops every parsed set; the next get/getTheme parses again (with WebDir set the templates are
+// read from disk on each request, so an edit shows without a restart).
 func (t *templates) load() error {
+	t.mu.Lock()
+	t.admin, t.themes, t.failed = nil, map[string]*template.Template{}, map[string]bool{}
+	t.mu.Unlock()
+	return nil
+}
+
+// loadAdmin parses the admin templates (web/admin/templates).
+func (t *templates) loadAdmin() (*template.Template, error) {
 	admin, err := parseTree(t.s.web, "admin/templates", t.adminFuncs())
 	if err != nil {
-		return fmt.Errorf("admin templates: %w", err)
+		return nil, fmt.Errorf("admin templates: %w", err)
 	}
-	sets := map[string]*template.Template{}
+	return admin, nil
+}
+
+// loadTheme parses the templates of the theme with this slug; nil when there is no such theme, it has
+// no template set (custom), or a theme package's templates are broken (logged, never a reason to fail).
+func (t *templates) loadTheme(slug string) (*template.Template, error) {
 	for _, th := range t.s.themeList() {
-		if th.Custom {
+		if th.Slug != slug || th.Custom {
 			continue
 		}
 		if th.Package != nil { // a theme package: a broken one is logged, never a reason to fail
 			set, err := parsePackageTemplates(t.s.web, "themes/"+th.Slug+"/templates", t.funcs())
 			if err != nil {
 				log.Printf("theme package %s templates: %v", th.Slug, err)
-				continue
+				return nil, nil
 			}
-			sets[th.Slug] = set
-			continue
+			return set, nil
 		}
 		set, err := parseTree(t.s.web, "themes/"+th.Slug+"/templates", t.funcs())
 		if err != nil {
-			return fmt.Errorf("theme %s templates: %w", th.Slug, err)
+			return nil, fmt.Errorf("theme %s templates: %w", th.Slug, err)
 		}
-		sets[th.Slug] = set
+		return set, nil
 	}
-	t.mu.Lock()
-	t.admin, t.themes = admin, sets
-	t.mu.Unlock()
-	return nil
+	return nil, nil
 }
 
 func parseTree(fsys fs.FS, dir string, funcs template.FuncMap) (*template.Template, error) {
@@ -91,19 +104,62 @@ func (t *templates) get(theme bool) *template.Template {
 
 func (t *templates) getTheme(theme bool, slug string) *template.Template {
 	if t.s.cfg.WebDir != "" {
-		if err := t.load(); err != nil {
-			log.Printf("template reload: %v", err)
-		}
+		_ = t.load()
+	}
+	if !theme {
+		return t.adminSet()
+	}
+	if set := t.themeSet(slug); set != nil {
+		return set
+	}
+	return t.themeSet(defaultTheme)
+}
+
+// adminSet returns the admin templates, parsing them on first use. Parsing runs outside the lock (it
+// calls back into the server for its function map); if two requests race, the first stored set wins.
+func (t *templates) adminSet() *template.Template {
+	t.mu.Lock()
+	set := t.admin
+	t.mu.Unlock()
+	if set != nil {
+		return set
+	}
+	set, err := t.loadAdmin()
+	if err != nil {
+		log.Printf("template reload: %v", err)
+		return nil
 	}
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	if theme {
-		if set := t.themes[slug]; set != nil {
-			return set
-		}
-		return t.themes[defaultTheme]
+	if t.admin == nil {
+		t.admin = set
 	}
 	return t.admin
+}
+
+// themeSet returns the template set of a theme, parsing it on first use; nil for an unknown theme.
+func (t *templates) themeSet(slug string) *template.Template {
+	t.mu.Lock()
+	set, bad := t.themes[slug], t.failed[slug]
+	t.mu.Unlock()
+	if set != nil || bad {
+		return set
+	}
+	set, err := t.loadTheme(slug)
+	if err != nil {
+		log.Printf("template reload: %v", err)
+	}
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if set == nil {
+		t.failed[slug] = true
+		return nil
+	}
+	if cur := t.themes[slug]; cur != nil {
+		return cur
+	}
+	t.themes[slug] = set
+	return set
 }
 
 func (s *Server) renderAdminTemplate(c *gin.Context, status int, name string, data any) {

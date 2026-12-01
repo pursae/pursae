@@ -338,7 +338,7 @@ func (s *Server) checkThemeDir(dir, slug string) error {
 	return err
 }
 
-// afterThemeChange re-parses the theme templates and drops cached pages after a package was
+// afterThemeChange drops the parsed theme templates (they parse again on next use) and the cached pages after a package was
 // installed, updated or deleted.
 func (s *Server) afterThemeChange(ctx context.Context, slug string) {
 	if err := s.tmpl.load(); err != nil {
