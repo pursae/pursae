@@ -9,7 +9,8 @@ func TestAllCompile(t *testing.T) {
 	if !r.MatchString("abbc") || r.FindStringSubmatch("abbc")[1] != "bb" {
 		t.Fatal("pattern does not behave like regexp")
 	}
-	if r.Regexp() != r.Regexp() {
+	first, second := r.Regexp(), r.Regexp()
+	if first != second {
 		t.Fatal("not compiled once")
 	}
 	for _, re := range All() {

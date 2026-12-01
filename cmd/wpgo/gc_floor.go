@@ -20,6 +20,9 @@ const gcFloorMB = 12
 
 var gcFloor []byte // referenced by this package-level variable, so it stays live
 
+// gcFloorBytes is the size of the allocated floor in bytes (0 when it is off).
+func gcFloorBytes() int { return len(gcFloor) }
+
 // gcFloorSize is the floor in MiB for a PURSAE_GC_FLOOR_MB value; empty or invalid keeps the default.
 func gcFloorSize(env string) int {
 	if n, err := strconv.Atoi(env); err == nil && n >= 0 && n <= 1024 {

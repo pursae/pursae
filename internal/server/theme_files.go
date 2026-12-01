@@ -189,7 +189,7 @@ func (s *Server) saveThemeFile(c *gin.Context, slug, file, content string) error
 		return &themeFileError{"unable_to_write", "Unable to write to file: " + err.Error()}
 	}
 	if strings.HasPrefix(clean, "templates/") {
-		if err := s.tmpl.load(); err != nil {
+		if err := s.tmpl.load(th.Slug); err != nil {
 			restore()
 			_ = s.tmpl.load()
 			return &themeFileError{"template_error", "Your change was not saved because the template does not parse: " + err.Error()}

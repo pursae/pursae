@@ -38,12 +38,43 @@ func newTemplates(s *Server) (*templates, error) {
 	return &templates{s: s, themes: map[string]*template.Template{}, failed: map[string]bool{}}, nil
 }
 
-// load drops every parsed set; the next get/getTheme parses again (with WebDir set the templates are
-// read from disk on each request, so an edit shows without a restart).
-func (t *templates) load() error {
+// load drops every parsed set and parses again the ones that were in use (and the themes named in
+// slugs), so a template that does not parse is reported to the caller, as the theme file editor and
+// the theme installer need. Sets that were never used stay unparsed until their first use. With
+// WebDir set the templates are read from disk on each request, so an edit shows without a restart.
+func (t *templates) load(slugs ...string) error {
 	t.mu.Lock()
+	hadAdmin := t.admin != nil
+	want := map[string]bool{}
+	for slug := range t.themes {
+		want[slug] = true
+	}
 	t.admin, t.themes, t.failed = nil, map[string]*template.Template{}, map[string]bool{}
 	t.mu.Unlock()
+	for _, slug := range slugs {
+		want[slug] = true
+	}
+	if hadAdmin {
+		admin, err := t.loadAdmin()
+		if err != nil {
+			return err
+		}
+		t.mu.Lock()
+		t.admin = admin
+		t.mu.Unlock()
+	}
+	for slug := range want {
+		set, err := t.loadTheme(slug)
+		if err != nil {
+			return err
+		}
+		if set == nil {
+			continue
+		}
+		t.mu.Lock()
+		t.themes[slug] = set
+		t.mu.Unlock()
+	}
 	return nil
 }
 
