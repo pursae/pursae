@@ -10,6 +10,14 @@ under a new `## [x.y.z] - YYYY-MM-DD` heading, which `tools/release.sh` publishe
 
 ## [Unreleased]
 
+### Changed
+
+- Memory at idle is about 21% lower (resident set 62 → 49 MiB with every bundled plugin active; Go heap 19 → 6 MiB):
+  the admin and theme templates are parsed on first use instead of at start-up, and the package-level regular
+  expressions (`internal/lazyre`) compile when first used. Request time is unchanged: `PURSAE_GC_FLOOR_MB`
+  (default 12) keeps the garbage collector's goal where it was, so it runs as often as before. The first admin
+  request after a start takes about 30 ms longer, once.
+
 ### Removed
 
 - **The Pursae Modern admin theme.** The admin is WordPress Classic for everyone; an account that had picked
