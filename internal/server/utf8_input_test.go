@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 	"unicode/utf8"
+
+	"wpgo/internal/db"
 )
 
 // D2: text a visitor sends that PostgreSQL cannot hold (invalid UTF-8, NUL) reaches the database as
@@ -21,10 +23,13 @@ func TestInvalidUTF8SearchAndComments(t *testing.T) {
 	nonce := restNonce(t, srv, c, base)
 	anon := asNewClient()
 
-	// The failure this guards against: the raw bytes fail the statement.
-	var echo string
-	if err := srv.store.Pool.QueryRow(ctx, `SELECT $1::text`, "caf\xe9").Scan(&echo); err == nil {
-		t.Fatal("PostgreSQL accepted invalid UTF-8; the test no longer shows anything")
+	// The failure this guards against on PostgreSQL: the raw bytes fail the statement. SQLite stores
+	// them as they come, so there the guard is what keeps the saved text valid UTF-8 (checked below).
+	if !db.IsSQLite(srv.store.Pool) {
+		var echo string
+		if err := srv.store.Pool.QueryRow(ctx, `SELECT $1::text`, "caf\xe9").Scan(&echo); err == nil {
+			t.Fatal("PostgreSQL accepted invalid UTF-8; the test no longer shows anything")
+		}
 	}
 
 	leaks := func(body string) bool {

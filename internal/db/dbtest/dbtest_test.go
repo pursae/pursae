@@ -51,3 +51,56 @@ func TestFreshSQLite(t *testing.T) {
 		t.Fatalf("second handle: %q, %v", v, err)
 	}
 }
+
+// TestExecSQLiteTrigger: a trigger made past the translator fires on the pool's own statements.
+func TestExecSQLiteTrigger(t *testing.T) {
+	t.Setenv(DialectEnv, "sqlite")
+	d, _ := Fresh(t)
+	ctx := context.Background()
+	ExecSQLite(t, d, `CREATE TRIGGER dbtest_fail BEFORE INSERT ON settings FOR EACH ROW WHEN NEW.key = 'dbtest_bad'
+		BEGIN SELECT RAISE(ABORT, 'refused'); END`)
+	if _, err := d.Exec(ctx, `INSERT INTO settings (key, value) VALUES ('dbtest_bad', '1')`); err == nil || !strings.Contains(err.Error(), "refused") {
+		t.Fatalf("trigger did not fire: %v", err)
+	}
+	if _, err := d.Exec(ctx, `INSERT INTO settings (key, value) VALUES ('dbtest_good', '1')`); err != nil {
+		t.Fatal(err)
+	}
+	ExecSQLite(t, d, `DROP TRIGGER dbtest_fail`)
+	if _, err := d.Exec(ctx, `INSERT INTO settings (key, value) VALUES ('dbtest_bad', '1')`); err != nil {
+		t.Fatalf("after DROP TRIGGER: %v", err)
+	}
+}
+
+// TestWithoutSQLiteTrigger: inside fn the trigger does not fire; afterwards it is back and fires.
+func TestWithoutSQLiteTrigger(t *testing.T) {
+	t.Setenv(DialectEnv, "sqlite")
+	d, _ := Fresh(t)
+	ctx := context.Background()
+	if _, err := d.Exec(ctx, `INSERT INTO posts (type, slug, title, status) VALUES ('post', 'p', 'P', 'publish')`); err != nil {
+		t.Fatal(err)
+	}
+	old := func() bool {
+		var ok bool
+		if err := d.QueryRow(ctx, `SELECT updated_at < now() - interval '300 days' FROM posts WHERE slug = 'p'`).Scan(&ok); err != nil {
+			t.Fatal(err)
+		}
+		return ok
+	}
+	backdate := func() {
+		if _, err := d.Exec(ctx, `UPDATE posts SET updated_at = now() - interval '400 days' WHERE slug = 'p'`); err != nil {
+			t.Fatal(err)
+		}
+	}
+	backdate()
+	if old() {
+		t.Fatal("posts_updated_at did not fire: the test shows nothing")
+	}
+	WithoutSQLiteTrigger(t, d, "posts_updated_at", backdate)
+	if !old() {
+		t.Fatal("the backdated updated_at was overwritten while the trigger was dropped")
+	}
+	backdate()
+	if old() {
+		t.Fatal("posts_updated_at is not back")
+	}
+}

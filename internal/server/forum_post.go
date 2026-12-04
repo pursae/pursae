@@ -466,7 +466,16 @@ func (s *Server) forumThrottle(ctx context.Context, u *store.User, st forumSetti
 // forumPostLock takes the member's posting lock (a transaction-scoped advisory lock held until
 // release): the flood check, the hourly count and the insert of one member run one request at a
 // time, so a double submit or parallel requests cannot all pass the limits. Release after the insert.
+// On SQLite the lock is the in-process one (db.Lock): a transaction held open only for the lock would
+// hold the database's single writer, and the insert, on another connection, would wait for it.
 func (s *Server) forumPostLock(ctx context.Context, userID int64) (release func(), err error) {
+	if _, ok := s.store.Pool.(db.Locker); ok {
+		h, err := db.Lock(ctx, s.store.Pool, db.KeyPair(forumLockPost, int32(userID%2147483647)))
+		if err != nil {
+			return nil, err
+		}
+		return h.Unlock, nil
+	}
 	tx, err := s.store.Pool.Begin(ctx)
 	if err != nil {
 		return nil, err

@@ -11,6 +11,9 @@ import (
 	"time"
 
 	"wpgo/internal/cache"
+	"wpgo/internal/config"
+	"wpgo/internal/db"
+	"wpgo/internal/db/dbtest"
 	"wpgo/internal/store"
 )
 
@@ -129,9 +132,20 @@ func TestPageCachePurgeCoverage(t *testing.T) {
 	pageCacheWarm(t, home)
 	payload := cachePurgePayload("another-instance", cache.Purge{Tags: []string{"home"}})
 	deadline := time.Now().Add(5 * time.Second)
+	notify := func() error {
+		_, err := srv.store.Pool.Exec(ctx, `SELECT pg_notify($1, $2)`, cachePurgeChannel, payload)
+		return err
+	}
+	if db.IsSQLite(srv.store.Pool) {
+		// The other instance is another handle on the same file (as the CLI is): its notification goes
+		// through the database's mailbox and reaches this server's watcher (sqlite.WatchInterval).
+		other := dbtest.Open(t, config.Env("TEST_DB"))
+		notify = func() error { return db.Notify(ctx, other, cachePurgeChannel, payload) }
+		deadline = time.Now().Add(15 * time.Second)
+	}
 	for {
 		// Repeated: the listener may not have subscribed yet when the first notification goes out.
-		if _, err := srv.store.Pool.Exec(ctx, `SELECT pg_notify($1, $2)`, cachePurgeChannel, payload); err != nil {
+		if err := notify(); err != nil {
 			t.Fatal(err)
 		}
 		time.Sleep(50 * time.Millisecond)

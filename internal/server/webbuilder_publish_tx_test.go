@@ -27,11 +27,7 @@ func TestWebBuilderRESTPublishAtomic(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Make the last write of the publish (the web builder revision) fail.
-	if _, err := srv.store.Pool.Exec(ctx, `CREATE FUNCTION wb_test_fail() RETURNS trigger LANGUAGE plpgsql AS $$
-		BEGIN RAISE EXCEPTION 'forced failure'; END $$;
-		CREATE TRIGGER wb_test_fail BEFORE INSERT ON web_builder_revisions FOR EACH ROW EXECUTE FUNCTION wb_test_fail();`); err != nil {
-		t.Fatal(err)
-	}
+	failingTrigger(t, srv.store.Pool, "wb_test_fail", "BEFORE INSERT", "web_builder_revisions", "TRUE")
 	if code, v, _ := admin.do(http.MethodPost, wbrDocPath(page.ID, "/publish"), wbrPublishBody(doc, render, 0, "publish", nil), nil); code != http.StatusInternalServerError {
 		t.Fatalf("publish with a failing revision insert: %d %v, want 500", code, v)
 	}

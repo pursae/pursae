@@ -11,6 +11,8 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/jackc/pgx/v5"
+
+	"wpgo/internal/db"
 )
 
 // Two checkouts of one session (a double submit, a retried request) must not both adopt the order
@@ -188,7 +190,7 @@ func TestGooStoreDraftRefreshAfterPlaced(t *testing.T) {
 	}
 	done := make(chan *gooOrder)
 	go func() { done <- srv.gooStoreDraftOrder(stale) }()
-	gooWaitLockWaiter(t, srv)
+	gooWaitLockWaiter(t, srv, done)
 	if err := tx.Commit(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -218,9 +220,20 @@ func TestGooStoreDraftRefreshAfterPlaced(t *testing.T) {
 	}
 }
 
-// gooWaitLockWaiter waits until a connection is blocked on a row lock.
-func gooWaitLockWaiter(t *testing.T, srv *Server) {
+// gooWaitLockWaiter waits until a connection is blocked on a row lock (PostgreSQL: pg_locks). SQLite
+// has one writer at a time and no lock view: there the refresh, running in its own goroutine, must
+// not have finished while the test's transaction holds the database (it waits for the writer, up to
+// the busy timeout).
+func gooWaitLockWaiter[T any](t *testing.T, srv *Server, done <-chan T) {
 	t.Helper()
+	if db.IsSQLite(srv.store.Pool) {
+		select {
+		case <-done:
+			t.Fatal("the refresh finished while the checkout's transaction held the database")
+		case <-time.After(300 * time.Millisecond):
+		}
+		return
+	}
 	for range 500 {
 		var n int
 		_ = srv.store.Pool.QueryRow(context.Background(), `SELECT count(*) FROM pg_locks WHERE NOT granted`).Scan(&n)

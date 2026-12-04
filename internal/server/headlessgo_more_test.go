@@ -393,14 +393,7 @@ func TestHeadlessGoUpload(t *testing.T) {
 	if after != before {
 		t.Fatalf("a refused upload left %d files", after-before)
 	}
-	if _, err := srv.store.Pool.Exec(ctx, `CREATE FUNCTION reject_upload_cleanup() RETURNS trigger LANGUAGE plpgsql AS $$
-		BEGIN
-			IF OLD.title = 'held-upload' THEN RAISE EXCEPTION 'attachment is referenced'; END IF;
-			RETURN OLD;
-		END $$;
-		CREATE TRIGGER reject_cleanup BEFORE DELETE ON media FOR EACH ROW EXECUTE FUNCTION reject_upload_cleanup()`); err != nil {
-		t.Fatal(err)
-	}
+	failingTrigger(t, srv.store.Pool, "reject_upload_cleanup", "BEFORE DELETE", "media", "OLD.title = 'held-upload'")
 	r = hgUpload(t, base, full, map[string][]byte{"held-upload.txt": []byte("original data")}, map[string]string{"ref": "author", "refId": auth, "field": "avatar"})
 	if r.Code != http.StatusInternalServerError || !strings.Contains(r.Raw, "could not be rolled back") {
 		t.Fatalf("incomplete rollback: %d %s", r.Code, r.Raw)
