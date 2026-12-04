@@ -357,7 +357,7 @@ func (s *Store) DeleteUser(ctx context.Context, id, reassignTo int64) error {
 		// for other members stay without them, merged where the post already has an anonymous event
 		// (forum_anonymize.go); the users foreign keys would otherwise delete the likes and break the
 		// one-event-per-actor index for the second deleted member who liked the same post.
-		for _, q := range []string{ForumAnonymizeLikesSQL, ForumAnonymizeActorSQL} {
+		for _, q := range append([]string{ForumAnonymizeLikesSQL}, ForumAnonymizeActorSQLs...) {
 			if _, err := tx.Exec(ctx, q, id); err != nil {
 				return err
 			}

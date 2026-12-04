@@ -134,3 +134,26 @@ func TestArraySubscript(t *testing.T) {
 		t.Errorf("array subscripts = %v, %v, %v", first, none, err)
 	}
 }
+
+// jsonb_array_elements gives jsonb values, which compare with to_jsonb(…) (privacy_sources.go removes
+// a moderator id from a forum's list this way).
+func TestJSONBElementsCompareAsJSON(t *testing.T) {
+	d := openTest(t)
+	ctx := context.Background()
+	if _, err := d.Exec(ctx, `CREATE TABLE f (id integer PRIMARY KEY, meta jsonb)`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := d.Exec(ctx, `INSERT INTO f VALUES (1, $1)`, []byte(`{"mods":[5,7,"x"]}`)); err != nil {
+		t.Fatal(err)
+	}
+	const q = `UPDATE f SET meta = jsonb_set(meta, '{mods}', (SELECT coalesce(jsonb_agg(e), '[]'::jsonb)
+		FROM jsonb_array_elements(meta->'mods') e WHERE e <> to_jsonb($1::bigint)))
+		WHERE jsonb_typeof(meta->'mods') = 'array' AND meta->'mods' @> jsonb_build_array($1::bigint)`
+	if _, err := d.Exec(ctx, q, 5); err != nil {
+		t.Fatalf("%v\n%s", err, Translate(q))
+	}
+	var got string
+	if err := d.QueryRow(ctx, `SELECT meta->'mods' FROM f`).Scan(&got); err != nil || got != `[7,"x"]` {
+		t.Errorf("mods after removing 5 = %s, %v; want [7,\"x\"]", got, err)
+	}
+}

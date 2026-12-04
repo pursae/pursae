@@ -72,9 +72,8 @@ var dialectAllowed = map[string]map[string]int{
 	"internal/server/webbuilder_sitebind.go":         {"array cast": 1},
 	"internal/server/webbuilder_siteimport_admin.go": {"array cast": 1},
 	"internal/server/wp2p_import.go":                 {"array cast": 2},
-	"internal/store/forum_anonymize.go":              {"DISTINCT ON": 1},
 	"internal/store/media.go":                        {"array cast": 1},
-	"internal/store/terms.go":                        {"DISTINCT ON": 2, "array cast": 1},
+	"internal/store/terms.go":                        {"array cast": 1},
 	"internal/store/users_admin.go":                  {"array cast": 1},
 	// </dialect-allowed>
 }

@@ -682,6 +682,8 @@ var functionNames = map[string]string{
 	"least":                 "pursae_least",
 	"string_agg":            "group_concat",
 	"array_agg":             "json_group_array",
+	"jsonb_agg":             "json_group_array",
+	"json_agg":              "json_group_array",
 	"jsonb_object_agg":      "json_group_object",
 	"jsonb_build_object":    "json_object",
 	"jsonb_build_array":     "json_array",
@@ -1055,6 +1057,9 @@ func tableFunctions(toks []token) []token {
 			from = append(call("json_each", clone(trimSpace(args[0]))), space(), ident("j0"))
 			for k, def := range cols {
 				src := "j0.value"
+				if !strings.HasSuffix(name, "_text") && !strings.HasSuffix(name, "keys") {
+					src = "json_quote(j0.value)" // jsonb, not text
+				}
 				if def == "key" || strings.HasSuffix(name, "keys") {
 					src = "j0.key"
 				}
@@ -1396,9 +1401,13 @@ func directJSONEach(toks []token, i, c int, name string, arg []token) []token {
 	if ordinality {
 		src = append(src, "ordinality")
 	}
-	target := map[string]string{} // column name → its json_each expression
+	jsonValue := !strings.HasSuffix(name, "_text") // jsonb_array_elements / jsonb_each give jsonb, not text
+	target := map[string]string{}                  // column name → its json_each expression
 	for k, sname := range src {
 		expr := alias + "." + sname
+		if sname == "value" && jsonValue {
+			expr = "json_quote(" + expr + ")"
+		}
 		if sname == "ordinality" {
 			expr = "(" + alias + ".key + 1)"
 		}

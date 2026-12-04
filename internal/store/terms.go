@@ -98,7 +98,8 @@ func (s *Store) TermIDsBySlugs(ctx context.Context, taxonomy string, slugs []str
 	}
 	args := []any{taxonomy, slugs}
 	prefer := slugPrefer(ctx, "term", &args)
-	rows, err := s.Pool.Query(ctx, `SELECT DISTINCT ON (slug) slug, id FROM terms WHERE taxonomy = $1 AND slug = ANY($2) ORDER BY slug, `+prefer+`id`, args...)
+	rows, err := s.Pool.Query(ctx, `SELECT slug, id FROM (SELECT slug, id, row_number() OVER (PARTITION BY slug ORDER BY `+prefer+`id) AS rn
+		FROM terms WHERE taxonomy = $1 AND slug = ANY($2)) x WHERE rn = 1 ORDER BY slug`, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -122,7 +123,9 @@ func (s *Store) TermsBySlugs(ctx context.Context, taxonomy string, slugs []strin
 	}
 	args := []any{taxonomy, slugs}
 	prefer := slugPrefer(ctx, "term", &args)
-	rows, err := s.Pool.Query(ctx, `SELECT DISTINCT ON (slug) `+termCols+` FROM terms WHERE taxonomy = $1 AND slug = ANY($2) ORDER BY slug, `+prefer+`id`, args...)
+	rows, err := s.Pool.Query(ctx, `SELECT `+termCols+` FROM terms WHERE id IN (SELECT id FROM (
+			SELECT id, row_number() OVER (PARTITION BY slug ORDER BY `+prefer+`id) AS rn FROM terms WHERE taxonomy = $1 AND slug = ANY($2)) x
+		WHERE rn = 1) ORDER BY slug`, args...)
 	if err != nil {
 		return nil, err
 	}
