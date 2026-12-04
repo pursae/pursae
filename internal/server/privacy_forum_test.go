@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"wpgo/internal/db"
 	"wpgo/internal/store"
 )
 
@@ -176,21 +177,18 @@ func TestPrivacyForumAnonymize(t *testing.T) {
 	}
 
 	// Nothing in any forum table links to Ada.
-	cols, err := srv.store.Pool.Query(ctx, `SELECT table_name, column_name FROM information_schema.columns WHERE table_schema = current_schema()
-		AND (table_name LIKE 'forum\_%' AND column_name IN ('user_id', 'actor_id', 'resolved_by')
-			OR table_name IN ('posts', 'post_revisions') AND column_name = 'author_id')`)
+	// The columns come from the catalog (db.Columns), so the check covers both dialects.
+	all, err := db.Columns(ctx, srv.store.Pool)
 	if err != nil {
 		t.Fatal(err)
 	}
 	var checks [][2]string
-	for cols.Next() {
-		var tbl, col string
-		if err := cols.Scan(&tbl, &col); err != nil {
-			t.Fatal(err)
+	for _, c := range all {
+		forum := strings.HasPrefix(c.Table, "forum_") && (c.Name == "user_id" || c.Name == "actor_id" || c.Name == "resolved_by")
+		if forum || (c.Table == "posts" || c.Table == "post_revisions") && c.Name == "author_id" {
+			checks = append(checks, [2]string{c.Table, c.Name})
 		}
-		checks = append(checks, [2]string{tbl, col})
 	}
-	cols.Close()
 	if len(checks) < 8 {
 		t.Fatalf("forum columns found: %v", checks)
 	}

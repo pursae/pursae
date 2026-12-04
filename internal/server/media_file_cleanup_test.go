@@ -9,6 +9,8 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+
+	"wpgo/internal/db"
 )
 
 func TestSingleMediaDeletionPreservesBytesOnDatabaseRejection(t *testing.T) {
@@ -21,7 +23,13 @@ func TestSingleMediaDeletionPreservesBytesOnDatabaseRejection(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	exec(`SELECT setval(pg_get_serial_sequence('media','id'), greatest((SELECT max(id) FROM posts),(SELECT max(id) FROM media))+10)`)
+	var next int64
+	if err := s.srv.store.Pool.QueryRow(t.Context(), `SELECT greatest(coalesce((SELECT max(id) FROM posts), 0), coalesce((SELECT max(id) FROM media), 0)) + 10`).Scan(&next); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.RaiseSerial(t.Context(), s.srv.store.Pool, "media", "id", next); err != nil {
+		t.Fatal(err)
+	}
 	const contents = "media attached to a reference"
 	uploaded := s.upload("referenced-delete.txt", []byte(contents))
 	id := int64(uploaded["id"].(float64))
@@ -79,24 +87,35 @@ func TestLocalMediaCleanupResumesInterruptedAndBlockedDeletes(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	tx, err := srv.store.Pool.Begin(t.Context())
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer tx.Rollback(t.Context())
-	var held string
-	if err := tx.QueryRow(t.Context(), `SELECT path FROM media_file_deletes WHERE path=$1 FOR UPDATE`, firstPath).Scan(&held); err != nil {
-		t.Fatal(err)
-	}
-	srv.gocdnHousekeepingOnce(t.Context())
-	if _, err := os.Stat(srv.gocdnLocalPath(firstPath)); err != nil {
-		t.Fatalf("already processing: %v", err)
-	}
-	if _, err := os.Stat(srv.gocdnLocalPath(secondPath)); !os.IsNotExist(err) {
-		t.Fatalf("maintenance missed a stopped deletion: %v", err)
-	}
-	if err := tx.Commit(t.Context()); err != nil {
-		t.Fatal(err)
+	// A deletion in progress (its record locked) is skipped while the stopped one is finished. On
+	// SQLite a deletion in progress is a write transaction holding the database's single writer:
+	// maintenance waits for it instead of running beside it, so there is no such state to set up;
+	// the stopped deletion is still finished, and the first one by the retry below.
+	if !db.IsSQLite(srv.store.Pool) {
+		tx, err := srv.store.Pool.Begin(t.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer tx.Rollback(t.Context())
+		var held string
+		if err := tx.QueryRow(t.Context(), `SELECT path FROM media_file_deletes WHERE path=$1 FOR UPDATE`, firstPath).Scan(&held); err != nil {
+			t.Fatal(err)
+		}
+		srv.gocdnHousekeepingOnce(t.Context())
+		if _, err := os.Stat(srv.gocdnLocalPath(firstPath)); err != nil {
+			t.Fatalf("already processing: %v", err)
+		}
+		if _, err := os.Stat(srv.gocdnLocalPath(secondPath)); !os.IsNotExist(err) {
+			t.Fatalf("maintenance missed a stopped deletion: %v", err)
+		}
+		if err := tx.Commit(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+	} else {
+		srv.gocdnHousekeepingOnce(t.Context())
+		if _, err := os.Stat(srv.gocdnLocalPath(secondPath)); !os.IsNotExist(err) {
+			t.Fatalf("maintenance missed a stopped deletion: %v", err)
+		}
 	}
 	blockedID, blockedPath := localFile("blocked-delete.txt")
 	a, err := srv.store.GetAttachment(t.Context(), blockedID)
