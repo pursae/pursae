@@ -44,13 +44,18 @@ func (sc *bmgrSchema) has(t string) bool { _, ok := sc.Columns[t]; return ok }
 
 // bmgrLoadSchema reads tables, columns, foreign keys and sequence columns.
 func bmgrLoadSchema(ctx context.Context, q db.Reader) (*bmgrSchema, error) {
+	return bmgrLoadSchemaExcept(ctx, q, bmgrNever)
+}
+
+// bmgrLoadSchemaExcept is bmgrLoadSchema leaving out the tables in skip instead of bmgrNever.
+func bmgrLoadSchemaExcept(ctx context.Context, q db.Reader, skip map[string]bool) (*bmgrSchema, error) {
 	sc := &bmgrSchema{Columns: map[string][]bmgrColumn{}, Serials: map[string][]string{}}
 	tables, err := db.Tables(ctx, q)
 	if err != nil {
 		return nil, err
 	}
 	for _, t := range tables {
-		if !bmgrNever[t] {
+		if !skip[t] {
 			sc.Tables = append(sc.Tables, t)
 			sc.Columns[t] = nil
 		}
@@ -182,6 +187,9 @@ type bmgrRestoreOpts struct {
 	Progress  func(i, n int, table string)
 	LogWriter func(string)
 	Reseal    *bmgrResealer // re-encrypts sealed secrets from the archive's site secret to this site's (nil: none)
+	// AllSettings replaces every option, this site's own (bmgrKeepSettings) included: a conversion
+	// moves the same site to another database (db_convert.go).
+	AllSettings bool
 }
 
 // bmgrMaxJSONLine is the largest database row a restore will buffer. The reader stops at this
@@ -288,7 +296,7 @@ func bmgrRestoreDB(ctx context.Context, tx pgx.Tx, sc *bmgrSchema, o bmgrRestore
 
 	// Empty the tables, keeping this site's own options.
 	for _, t := range tables {
-		if t == "settings" {
+		if t == "settings" && !o.AllSettings {
 			if _, err := tx.Exec(ctx, `DELETE FROM `+tref(t)+` WHERE key <> ALL($1)`, bmgrKeepSettings); err != nil {
 				return fmt.Errorf("clearing settings: %w", err)
 			}
@@ -318,8 +326,10 @@ func bmgrRestoreDB(ctx context.Context, tx pgx.Tx, sc *bmgrSchema, o bmgrRestore
 		}
 	}
 	keep := map[string]bool{}
-	for _, k := range bmgrKeepSettings {
-		keep[k] = true
+	if !o.AllSettings {
+		for _, k := range bmgrKeepSettings {
+			keep[k] = true
+		}
 	}
 	// An archive made before menu_locations existed (0.1.7 and older) holds each menu's location in a
 	// menus.location column: it is collected while the menus are read and becomes menu_locations below.
@@ -350,7 +360,7 @@ func bmgrRestoreDB(ctx context.Context, tx pgx.Tx, sc *bmgrSchema, o bmgrRestore
 		// reads differently from the database (two objects, duplicate or differently cased keys)
 		// cannot write one of this site's own options.
 		var skipKeys []string
-		if t == "settings" {
+		if t == "settings" && !o.AllSettings {
 			skipKeys = bmgrKeepSettings
 		}
 		sc2 := bufio.NewReaderSize(r, 1<<20)

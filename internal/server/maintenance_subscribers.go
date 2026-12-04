@@ -15,6 +15,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"wpgo/internal/db"
 	wpmail "wpgo/internal/mail"
 	"wpgo/internal/store"
 )
@@ -28,7 +29,12 @@ import (
 // maintEnsureTable creates the subscribers table. It belongs to the plugin, so it is created when
 // the plugin is activated (and on first use), not by a core migration.
 func maintEnsureTable(ctx context.Context, st *store.Store) error {
-	_, err := st.Pool.Exec(ctx, `CREATE TABLE IF NOT EXISTS maintenance_subscribers (
+	return maintEnsureTableOn(ctx, st.Pool)
+}
+
+// maintEnsureTableOn is maintEnsureTable on a database handle (db convert creates it on a target).
+func maintEnsureTableOn(ctx context.Context, q db.Querier) error {
+	_, err := q.Exec(ctx, `CREATE TABLE IF NOT EXISTS maintenance_subscribers (
 		id         bigserial PRIMARY KEY,
 		email      text NOT NULL UNIQUE,
 		consent    boolean NOT NULL DEFAULT false,
@@ -38,7 +44,7 @@ func maintEnsureTable(ctx context.Context, st *store.Store) error {
 		return err
 	}
 	// pending: waiting for the double opt-in link; notified_at: the "site is open" mail went out.
-	_, err = st.Pool.Exec(ctx, `ALTER TABLE maintenance_subscribers
+	_, err = q.Exec(ctx, `ALTER TABLE maintenance_subscribers
 		ADD COLUMN IF NOT EXISTS pending boolean NOT NULL DEFAULT false,
 		ADD COLUMN IF NOT EXISTS notified_at timestamptz`)
 	return err

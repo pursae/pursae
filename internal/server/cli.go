@@ -45,6 +45,7 @@ var cliGroups = []func(r *cli.Registry, e *cliEnv){
 	registerOptionCLI,    // cli_option.go: option, transient, cache, rewrite, maintenance-mode, search-replace
 	registerExtensionCLI, // cli_extension.go: plugin (list/activate/…), theme
 	registerOpsCLI,       // cli_ops.go: cron, db, core, backup, language, mail, site
+	registerDBConvertCLI, // cli_db_convert.go: db convert
 }
 
 // CLIDescription is the text under the usage line of `pursae help`.
