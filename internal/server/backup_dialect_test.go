@@ -300,7 +300,7 @@ func TestBmgrArchiveRoundTripAcrossDialects(t *testing.T) {
 		Scan(&amount, &minimum, &maximum, &free, &expires, &ids); err != nil {
 		t.Fatal(err)
 	}
-	if amount != 19.99 || minimum != 0.0001 || maximum != 99999999999.9999 || !free || !expires.Equal(time.Date(2027, 1, 1, 0, 0, 0, 0, time.UTC)) || ids != "[30,31]" {
+	if amount != 19.99 || minimum != 0.0001 || maximum != 99999999999.9999 || !free || !expires.Equal(time.Date(2027, 1, 1, 0, 0, 0, 0, time.UTC)) || strings.ReplaceAll(ids, " ", "") != "[30,31]" {
 		t.Errorf("coupon in SQLite: %v %v %v %v %v %s", amount, minimum, maximum, free, expires, ids)
 	}
 	var created time.Time
