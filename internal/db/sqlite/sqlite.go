@@ -18,6 +18,7 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"regexp"
 	"strings"
 	"sync"
 
@@ -160,6 +161,9 @@ type querier interface {
 }
 
 func execOn(ctx context.Context, q querier, query string, args []any) (pgconn.CommandTag, error) {
+	if tbl, cols, ok := addColumnsIfNotExists(query); ok {
+		return addMissingColumns(ctx, q, tbl, cols)
+	}
 	a, err := bindArgs(args)
 	if err != nil {
 		return pgconn.CommandTag{}, err
@@ -236,4 +240,54 @@ func firstKeyword(query string) string {
 		return s
 	}
 	return s[:end]
+}
+
+var (
+	alterAddRe = regexp.MustCompile(`(?is)^\s*ALTER\s+TABLE\s+(?:IF\s+EXISTS\s+)?(\w+)\s+(ADD\s+COLUMN\s+IF\s+NOT\s+EXISTS\s.*)$`)
+	addColRe   = regexp.MustCompile(`(?i)^ADD\s+COLUMN\s+IF\s+NOT\s+EXISTS\s+(\w+)\s+(.*)$`)
+)
+
+// addColumnsIfNotExists recognises ALTER TABLE t ADD COLUMN IF NOT EXISTS c type …[, ADD COLUMN IF NOT
+// EXISTS …] (features that own their tables use it): SQLite has no IF NOT EXISTS there and adds one
+// column per statement.
+func addColumnsIfNotExists(query string) (string, [][2]string, bool) {
+	m := alterAddRe.FindStringSubmatch(strings.TrimSuffix(strings.TrimSpace(query), ";"))
+	if m == nil {
+		return "", nil, false
+	}
+	var cols [][2]string
+	for _, part := range splitArgs(lex(m[2])) {
+		cm := addColRe.FindStringSubmatch(strings.TrimSpace(join(part)))
+		if cm == nil {
+			return "", nil, false
+		}
+		cols = append(cols, [2]string{cm[1], cm[2]})
+	}
+	return m[1], cols, true
+}
+
+func addMissingColumns(ctx context.Context, q querier, tbl string, cols [][2]string) (pgconn.CommandTag, error) {
+	rows, err := q.QueryContext(ctx, `SELECT name FROM pragma_table_info(?1)`, tbl)
+	if err != nil {
+		return pgconn.CommandTag{}, mapErr(err)
+	}
+	have := map[string]bool{}
+	for rows.Next() {
+		var n string
+		if err := rows.Scan(&n); err != nil {
+			rows.Close()
+			return pgconn.CommandTag{}, err
+		}
+		have[strings.ToLower(n)] = true
+	}
+	rows.Close()
+	for _, c := range cols {
+		if have[strings.ToLower(c[0])] {
+			continue
+		}
+		if _, err := q.ExecContext(ctx, Translate("ALTER TABLE "+tbl+" ADD COLUMN "+c[0]+" "+c[1])); err != nil {
+			return pgconn.CommandTag{}, mapErr(err)
+		}
+	}
+	return pgconn.NewCommandTag("ALTER TABLE"), nil
 }

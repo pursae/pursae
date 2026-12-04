@@ -438,6 +438,27 @@ func init() {
 		}
 		return nil, nil
 	})
+	det("pursae_array_append", 2, func(a []driver.Value) (driver.Value, error) {
+		var arr []any
+		if a[0] != nil {
+			v, err := decodeJSON(a[0])
+			if err != nil {
+				return nil, err
+			}
+			arr = asArray(v)
+		}
+		var e any
+		switch x := a[1].(type) {
+		case nil:
+		case int64:
+			e = json.Number(strconv.FormatInt(x, 10))
+		case float64:
+			e = json.Number(strconv.FormatFloat(x, 'f', -1, 64))
+		default:
+			e, _ = toString(x)
+		}
+		return encodeJSON(append(arr, e)), nil
+	})
 	det("pursae_array_length", 2, func(a []driver.Value) (driver.Value, error) {
 		if a[0] == nil {
 			return nil, nil

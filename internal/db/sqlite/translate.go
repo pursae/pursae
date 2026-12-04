@@ -160,6 +160,20 @@ func castInto(operand []token, typ string) []token {
 	if i := strings.IndexByte(base, '('); i >= 0 {
 		base = base[:i]
 	}
+	// A literal cast to its own kind is the literal ('x'::text, (0)::integer): PostgreSQL writes them
+	// into index and constraint definitions, and SQLite must see the same expression in an ON CONFLICT
+	// target as in the index.
+	if lit := trimSpace(operand); len(lit) == 1 || (len(lit) == 3 && lit[0].is(tPunct, "(") && lit[2].is(tPunct, ")")) {
+		v := lit[len(lit)/2]
+		switch {
+		case v.kind == tString && (base == "text" || base == "varchar" || base == "character varying" || base == "char" || base == "name"):
+			return []token{v}
+		case v.kind == tNumber && !strings.ContainsAny(v.text, ".eE") && (base == "int" || base == "integer" || base == "bigint" || base == "int4" || base == "int8" || base == "smallint" || base == "int2"):
+			return []token{v}
+		case v.kind == tNumber && (base == "numeric" || base == "float8" || base == "real" || base == "double precision" || base == "decimal"):
+			return []token{v}
+		}
+	}
 	switch {
 	case strings.HasSuffix(typ, "[]"), base == "jsonb", base == "json", base == "boolean", base == "bool":
 		return operand
@@ -335,6 +349,30 @@ func lockingClauses(toks []token) []token {
 func keywords(toks []token) []token {
 	for i := 0; i < len(toks); i++ {
 		switch {
+		case toks[i].kw("ctid"):
+			toks[i] = ident("rowid")
+		case toks[i].kw("COLLATE"):
+			if n := next(toks, i+1); n < len(toks) && (toks[n].text == `"C"` || toks[n].text == `"POSIX"` || toks[n].kw("C")) {
+				toks[n] = ident("BINARY")
+			}
+		case toks[i].kw("position"):
+			o := next(toks, i+1)
+			if o >= len(toks) || !toks[o].is(tPunct, "(") {
+				continue
+			}
+			c := matchClose(toks, o)
+			inner := toks[o+1 : c]
+			depth := 0
+			for j, t := range inner {
+				if t.is(tPunct, "(") {
+					depth++
+				} else if t.is(tPunct, ")") {
+					depth--
+				} else if depth == 0 && t.kw("IN") {
+					toks = replace(toks, i, c, call("instr", clone(trimSpace(inner[j+1:])), clone(trimSpace(inner[:j])))...)
+					break
+				}
+			}
 		case toks[i].kw("CURRENT_TIMESTAMP"):
 			toks = replace(toks, i, i, ident("now"), punct("("), punct(")"))
 		case toks[i].kw("CURRENT_DATE"):
@@ -618,41 +656,48 @@ func anyAll(toks []token) []token {
 
 // functionNames maps PostgreSQL functions onto SQLite or registered ones (same arguments).
 var functionNames = map[string]string{
-	"greatest":           "pursae_greatest",
-	"least":              "pursae_least",
-	"string_agg":         "group_concat",
-	"array_agg":          "json_group_array",
-	"jsonb_object_agg":   "json_group_object",
-	"jsonb_build_object": "json_object",
-	"jsonb_build_array":  "json_array",
-	"json_build_object":  "json_object",
-	"jsonb_typeof":       "pursae_jsonb_typeof",
-	"jsonb_set":          "pursae_jsonb_set",
-	"jsonb_strip_nulls":  "pursae_jsonb_strip_nulls",
-	"to_jsonb":           "pursae_to_jsonb",
-	"jsonb_array_length": "json_array_length",
-	"date_trunc":         "pursae_date_trunc",
-	"to_char":            "pursae_to_char",
-	"char_length":        "length",
-	"character_length":   "length",
-	"strpos":             "instr",
-	"random":             "pursae_random",
-	"md5":                "pursae_md5",
-	"left":               "pursae_left",
-	"right":              "pursae_right",
-	"split_part":         "pursae_split_part",
-	"starts_with":        "pursae_starts_with",
-	"btrim":              "trim",
-	"regexp_replace":     "pursae_regexp_replace",
-	"chr":                "char",
-	"sha256":             "pursae_sha256",
-	"convert_to":         "pursae_convert_to",
-	"encode":             "pursae_encode",
-	"string_to_array":    "pursae_string_to_array",
-	"array_to_string":    "pursae_array_to_string",
-	"array_position":     "pursae_array_position",
-	"cardinality":        "json_array_length",
-	"array_length":       "pursae_array_length",
+	"greatest":              "pursae_greatest",
+	"least":                 "pursae_least",
+	"string_agg":            "group_concat",
+	"array_agg":             "json_group_array",
+	"jsonb_object_agg":      "json_group_object",
+	"jsonb_build_object":    "json_object",
+	"jsonb_build_array":     "json_array",
+	"json_build_object":     "json_object",
+	"jsonb_typeof":          "pursae_jsonb_typeof",
+	"jsonb_set":             "pursae_jsonb_set",
+	"jsonb_strip_nulls":     "pursae_jsonb_strip_nulls",
+	"to_jsonb":              "pursae_to_jsonb",
+	"jsonb_array_length":    "json_array_length",
+	"date_trunc":            "pursae_date_trunc",
+	"to_char":               "pursae_to_char",
+	"char_length":           "length",
+	"character_length":      "length",
+	"strpos":                "instr",
+	"random":                "pursae_random",
+	"md5":                   "pursae_md5",
+	"left":                  "pursae_left",
+	"right":                 "pursae_right",
+	"split_part":            "pursae_split_part",
+	"starts_with":           "pursae_starts_with",
+	"btrim":                 "trim",
+	"regexp_replace":        "pursae_regexp_replace",
+	"chr":                   "char",
+	"sha256":                "pursae_sha256",
+	"convert_to":            "pursae_convert_to",
+	"encode":                "pursae_encode",
+	"string_to_array":       "pursae_string_to_array",
+	"array_to_string":       "pursae_array_to_string",
+	"array_position":        "pursae_array_position",
+	"cardinality":           "json_array_length",
+	"array_length":          "pursae_array_length",
+	"array_append":          "pursae_array_append",
+	"bool_or":               "max",
+	"bool_and":              "min",
+	"every":                 "min",
+	"clock_timestamp":       "now",
+	"statement_timestamp":   "now",
+	"transaction_timestamp": "now",
 }
 
 // functions renames calls and rewrites extract(field FROM x) → pursae_extract('field', x).
@@ -801,8 +846,17 @@ func statements(toks []token) []token {
 			end = next(toks, n+1)
 		}
 		a := next(toks, end+1)
+		alias := ""
 		if a < len(toks) && toks[a].kind == tIdent && !isClauseWord(toks[a].text) {
+			alias = toks[a].text
 			toks = replace(toks, a, a, ident("AS"), space(), toks[a])
+		} else if a < len(toks) && toks[a].kw("AS") {
+			if n := next(toks, a+1); n < len(toks) && toks[n].kind == tIdent {
+				alias = toks[n].text
+			}
+		}
+		if alias != "" {
+			toks = unqualifyReturning(toks, i, alias)
 		}
 		if toks[i].kw("DELETE") {
 			toks = deleteUsing(toks, i)
@@ -880,8 +934,11 @@ func tableFunctions(toks []token) []token {
 			continue
 		}
 		p := prev(toks, i)
+		if p >= 0 && toks[p].kw("LATERAL") {
+			p = prev(toks, p)
+		}
 		inSelectList := p >= 0 && toks[p].kw("SELECT")
-		if p < 0 || !(toks[p].kw("FROM") || toks[p].kw("JOIN") || inSelectList) {
+		if p < 0 || !(toks[p].kw("FROM") || toks[p].kw("JOIN") || inSelectList || (toks[p].is(tPunct, ",") && inFromList(toks, p))) {
 			continue
 		}
 		o := next(toks, i+1)
@@ -893,6 +950,10 @@ func tableFunctions(toks []token) []token {
 			continue
 		}
 		args := splitArgs(toks[o+1 : c])
+		if !inSelectList && name != "unnest" && len(args) == 1 && correlated(args[0]) {
+			toks = directJSONEach(toks, i, c, name, args[0])
+			continue
+		}
 		if inSelectList { // SELECT jsonb_array_elements_text(x) → SELECT value FROM json_each(x)
 			if len(args) != 1 {
 				continue
@@ -1192,6 +1253,182 @@ func ddl(toks []token) []token {
 					toks = replace(toks, n, c, append(append([]token{punct("(")}, expr...), punct(")"))...)
 				}
 			}
+		}
+	}
+	return toks
+}
+
+// inFromList reports whether the comma at i separates items of a FROM list: scanning back at the
+// same depth, FROM comes before any SELECT, WHERE or other clause word.
+func inFromList(toks []token, i int) bool {
+	depth := 0
+	for j := i - 1; j >= 0; j-- {
+		t := toks[j]
+		if t.is(tPunct, ")") {
+			depth++
+			continue
+		}
+		if t.is(tPunct, "(") {
+			if depth == 0 {
+				return false
+			}
+			depth--
+			continue
+		}
+		if depth != 0 || t.kind != tIdent {
+			continue
+		}
+		switch strings.ToUpper(t.text) {
+		case "FROM":
+			return true
+		case "SELECT", "WHERE", "SET", "VALUES", "GROUP", "ORDER", "HAVING", "RETURNING", "ON":
+			return false
+		}
+	}
+	return false
+}
+
+// unqualifyReturning drops "alias." in the top-level RETURNING clause of the statement starting at
+// i: SQLite's RETURNING names the target table's columns without its alias.
+func unqualifyReturning(toks []token, i int, alias string) []token {
+	depth := 0
+	for j := i; j < len(toks); j++ {
+		t := toks[j]
+		if t.is(tPunct, "(") {
+			depth++
+		} else if t.is(tPunct, ")") {
+			if depth == 0 {
+				return toks
+			}
+			depth--
+		}
+		if depth == 0 && t.kw("RETURNING") {
+			for k := j + 1; k+1 < len(toks); k++ {
+				if toks[k].is(tPunct, ")") && depth == 0 {
+					break
+				}
+				if toks[k].kind == tIdent && strings.EqualFold(toks[k].text, alias) && toks[k+1].is(tPunct, ".") &&
+					(k == 0 || !toks[k-1].is(tPunct, ".")) {
+					toks = replace(toks, k, k+1)
+				}
+			}
+			return toks
+		}
+	}
+	return toks
+}
+
+// correlated reports whether an argument refers to a column (a name that is not a function call or
+// keyword): a FROM subquery cannot see the outer row in SQLite, a table-valued function can.
+func correlated(arg []token) bool {
+	for i, t := range arg {
+		if t.kind != tIdent && t.kind != tQuoted {
+			continue
+		}
+		if n := next(arg, i+1); n < len(arg) && arg[n].is(tPunct, "(") {
+			continue // a call
+		}
+		switch strings.ToUpper(t.text) {
+		case "NULL", "TRUE", "FALSE", "AS", "AND", "OR", "NOT", "CASE", "WHEN", "THEN", "ELSE", "END", "IS", "IN":
+			continue
+		}
+		return true
+	}
+	return false
+}
+
+// directJSONEach rewrites a correlated set-returning jsonb function at [i, c] (with its alias) to
+// json_each(arg) AS alias and the alias' columns elsewhere in the statement to json_each's:
+// value / key, ordinality → (key + 1).
+func directJSONEach(toks []token, i, c int, name string, arg []token) []token {
+	end := c
+	ordinality := false
+	if j := next(toks, end+1); j < len(toks) && toks[j].kw("WITH") {
+		if k := next(toks, j+1); k < len(toks) && toks[k].kw("ORDINALITY") {
+			ordinality, end = true, k
+		}
+	}
+	j := next(toks, end+1)
+	if j < len(toks) && toks[j].kw("AS") {
+		j = next(toks, j+1)
+	}
+	alias := "je"
+	var cols []string
+	if j < len(toks) && (toks[j].kind == tIdent || toks[j].kind == tQuoted) && !isClauseWord(toks[j].text) && !toks[j].kw("JOIN") {
+		alias, end = toks[j].text, j
+		if k := next(toks, j+1); k < len(toks) && toks[k].is(tPunct, "(") {
+			kc := matchClose(toks, k)
+			for _, a := range splitArgs(toks[k+1 : kc]) {
+				cols = append(cols, join(trimSpace(a)))
+			}
+			end = kc
+		}
+	}
+	src := []string{"value"}
+	switch {
+	case strings.HasSuffix(name, "keys"):
+		src = []string{"key"}
+	case strings.Contains(name, "each"):
+		src = []string{"key", "value"}
+	}
+	if ordinality {
+		src = append(src, "ordinality")
+	}
+	target := map[string]string{} // column name → its json_each expression
+	for k, sname := range src {
+		expr := alias + "." + sname
+		if sname == "ordinality" {
+			expr = "(" + alias + ".key + 1)"
+		}
+		if k < len(cols) {
+			target[strings.ToLower(cols[k])] = expr
+		} else if len(src) == 1 && len(cols) == 0 {
+			target[strings.ToLower(alias)] = expr // a one-column function: its alias is its column
+		} else {
+			target[sname] = expr
+		}
+	}
+	repl := append(call("json_each", clone(trimSpace(arg))), space(), ident("AS"), space(), ident(alias))
+	toks = replace(toks, i, end, repl...)
+	declEnd := i + len(repl) - 1
+	// the alias is visible in the (sub)query that holds the function: rewrite only there
+	from, to := 0, len(toks)-1
+	depth := 0
+	for k := i - 1; k >= 0; k-- {
+		if toks[k].is(tPunct, ")") {
+			depth++
+		} else if toks[k].is(tPunct, "(") {
+			if depth == 0 {
+				from, to = k, matchClose(toks, k)
+				break
+			}
+			depth--
+		}
+	}
+	for k := from; k <= to && k < len(toks); k++ {
+		if k >= i && k <= declEnd {
+			continue
+		}
+		t := toks[k]
+		if t.kind != tIdent {
+			continue
+		}
+		// alias.col
+		if strings.EqualFold(t.text, alias) && k+2 < len(toks) && toks[k+1].is(tPunct, ".") {
+			if e, ok := target[strings.ToLower(toks[k+2].text)]; ok {
+				toks = replace(toks, k, k+2, ident(e))
+			}
+			continue
+		}
+		// a bare column name (not qualified, not a call)
+		if k > 0 && toks[k-1].is(tPunct, ".") {
+			continue
+		}
+		if n := next(toks, k+1); n < len(toks) && (toks[n].is(tPunct, "(") || toks[n].is(tPunct, ".")) {
+			continue
+		}
+		if e, ok := target[strings.ToLower(t.text)]; ok {
+			toks[k] = ident(e)
 		}
 	}
 	return toks

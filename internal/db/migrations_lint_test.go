@@ -166,3 +166,36 @@ func TestDestructiveStatements(t *testing.T) {
 		}
 	}
 }
+
+// TestSQLiteMigrationTwins: every PostgreSQL migration has a SQLite twin of the same name, and there
+// are no others (plan §8.2 rule 1). A step with no SQLite counterpart is still a file: a comment
+// that says why. Whether a twin really does what its PostgreSQL migration does is checked by
+// internal/db/sqlite TestSQLiteSchemaMatchesPostgres.
+func TestSQLiteMigrationTwins(t *testing.T) {
+	pg, err := fs.Glob(migrationFS, "migrations/*.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	lite, err := fs.Glob(SQLiteMigrationFS, "migrations_sqlite/*.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	have := map[string]bool{}
+	for _, n := range lite {
+		have[strings.TrimPrefix(n, "migrations_sqlite/")] = true
+		b, err := SQLiteMigrationFS.ReadFile(n)
+		if err != nil || strings.TrimSpace(string(b)) == "" {
+			t.Errorf("%s: empty; a twin with nothing to do says why in a comment", n)
+		}
+	}
+	for _, n := range pg {
+		name := strings.TrimPrefix(n, "migrations/")
+		if !have[name] {
+			t.Errorf("%s has no SQLite twin: add internal/db/migrations_sqlite/%s", n, name)
+		}
+		delete(have, name)
+	}
+	for name := range have {
+		t.Errorf("migrations_sqlite/%s has no PostgreSQL migration of that name", name)
+	}
+}
