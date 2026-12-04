@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"html/template"
 	"strings"
+
+	"wpgo/internal/i18n"
 )
 
 // Pursae Multi Language: gettext for themes and plugins. Theme templates call __, _e, _x, _n,
@@ -12,7 +14,8 @@ import (
 // "translate" host import (wpgo.T / wpgo.X). Each string is translated into the request language
 // (the Strings translations table first, then the installed language packs, then the string
 // itself) and recorded in pll_string_sources so it shows on Languages > Translations under its
-// theme or plugin. While the plugin is off every function returns its msgid unchanged.
+// theme or plugin. While the plugin is off (or a request has no language) they follow the site
+// language, as __() follows get_locale() in WordPress: the language packs, then the string itself.
 
 // pllDomainRegistered is the domain of strings registered the Polylang way (pll_register_string,
 // pll__, theme mods): their context column holds the string's name and they are translated by the
@@ -34,12 +37,15 @@ func (s *Server) pllGettext(ctx context.Context, msgid, plural string, n int, co
 	if plural != "" && n != 1 {
 		out = plural
 	}
-	if msgid == "" || !s.golylangOn() {
+	if msgid == "" {
 		return out
+	}
+	if !s.golylangOn() {
+		return s.siteGettext(msgid, plural, n, context)
 	}
 	r := pllFrom(ctx)
 	if r == nil || r.Lang == nil {
-		return out
+		return s.siteGettext(msgid, plural, n, context)
 	}
 	s.pllCaptureString(ctx, msgid, context, domain, source, pllRequestPath(ctx))
 	l := r.Lang
@@ -47,18 +53,10 @@ func (s *Server) pllGettext(ctx context.Context, msgid, plural string, n int, co
 	if plural == "" {
 		tr = s.pllStringMap(ctx, l.Slug)[pllStringKey(msgid, context, domain)]
 	}
-	// The language pack catalog is used for the other languages only: the default language shows
-	// what the theme printed while the plugin was off (unless the Strings table translates it).
-	if tr == "" && !l.IsDefault && s.lang != nil && l.Locale != "" && l.Locale != "en_US" {
-		cat := s.lang.Catalog(l.Locale)
-		switch {
-		case plural != "":
-			tr = cat.N(msgid, plural, n)
-		case context != "":
-			tr = cat.X(msgid, context)
-		default:
-			tr = cat.T(msgid)
-		}
+	// Then the language pack catalog of the request language (the default language too: Polylang's
+	// get_locale() is the current language's, so a Turkish default stays Turkish with the plugin on).
+	if tr == "" && s.lang != nil && l.Locale != "" && l.Locale != "en_US" {
+		tr = catalogGettext(s.lang.Catalog(l.Locale), msgid, plural, n, context)
 	}
 	if tr == "" {
 		tr = out
@@ -71,6 +69,33 @@ func (s *Server) pllGettext(ctx context.Context, msgid, plural string, n int, co
 		pllMarkKnown(ctx, tr, "")
 	}
 	return tr
+}
+
+// siteGettext translates a theme or plugin string into the site language (WPLANG), for requests
+// that Pursae Multi Language does not translate.
+func (s *Server) siteGettext(msgid, plural string, n int, context string) string {
+	if s.lang != nil {
+		if loc := s.siteLocale(); loc != "" && loc != "en_US" {
+			return catalogGettext(s.lang.Catalog(loc), msgid, plural, n, context)
+		}
+	}
+	if plural != "" && n != 1 {
+		return plural
+	}
+	return msgid
+}
+
+// catalogGettext is __(), _x() or _n() against one catalog; an untranslated string comes back as
+// itself (the plural for n != 1).
+func catalogGettext(cat *i18n.Catalog, msgid, plural string, n int, context string) string {
+	switch {
+	case plural != "":
+		return cat.N(msgid, plural, n)
+	case context != "":
+		return cat.X(msgid, context)
+	default:
+		return cat.T(msgid)
+	}
 }
 
 // pllMarkKnown remembers, for this request, text that is already translated (the output of a

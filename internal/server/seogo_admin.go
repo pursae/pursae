@@ -1039,8 +1039,16 @@ func (s *Server) seogoToolsPost(c *gin.Context, o *seogoOptions) (string, error)
 		if !s.seogoCan(u, "seogo_role_manager") {
 			in.Roles = o.clone().Roles
 		}
+		// seogoImportOptions clones o, so the stored options are untouched: a feed text equal to the
+		// stored one is one the import did not change (its key was left out, sent as null, or sent
+		// back unchanged), and only the texts it did change are filtered.
 		if !u.Can("unfiltered_html", nil) { // the RSS tab's rule: feed items carry them as HTML
-			in.RSSBefore, in.RSSAfter = wp.KsesPost(in.RSSBefore), wp.KsesPost(in.RSSAfter)
+			if in.RSSBefore != o.RSSBefore {
+				in.RSSBefore = wp.KsesPost(in.RSSBefore)
+			}
+			if in.RSSAfter != o.RSSAfter {
+				in.RSSAfter = wp.KsesPost(in.RSSAfter)
+			}
 		}
 		if err := s.seogoSave(ctx, in); err != nil {
 			return "", err

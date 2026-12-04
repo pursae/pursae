@@ -104,18 +104,16 @@ func requestBodyLimit(r *http.Request) int64 {
 var anonMaxBody int64 = 32 << 20
 
 // anonBodyExempt lists the anonymous routes that bound the body themselves by their own settings
-// (contact form file fields, product add-on uploads) or carry credentials in it (XML-RPC), and the
-// REST API when the request carries an Authorization header: REST authenticates it before reading
-// the body. Elsewhere an Authorization header is no credential, so it exempts nothing.
+// (contact form file fields) or carry credentials in it (XML-RPC), and the REST API when the request
+// carries an Authorization header: REST authenticates it before reading the body. Elsewhere an
+// Authorization header is no credential, so it exempts nothing. The product add-on upload is not
+// exempt: anonRequestLimit gives it the store's own upload bound (gooUploadBodyLimit).
 func anonBodyExempt(r *http.Request) bool {
 	p := strings.TrimSuffix(r.URL.Path, ".php")
 	if p == "/xmlrpc" {
 		return true
 	}
 	q := r.URL.Query()
-	if q.Get("goo-ajax") == "addon_upload" && (p == "/" || p == "/index") {
-		return true // the upload URL (paoFrontRoute); the store bounds it by its own limit (gooAcceptsPost)
-	}
 	var route string
 	switch {
 	case strings.HasPrefix(p, "/wp-json/"):
@@ -132,18 +130,50 @@ func anonBodyExempt(r *http.Request) bool {
 	return strings.HasPrefix(route, "/contact-form-7/v1/contact-forms/") && strings.HasSuffix(route, "/feedback")
 }
 
-// anonBoundBody applies anonMaxBody to an anonymous request; false when it answered 413.
-func anonBoundBody(c *gin.Context) bool {
+// gooAddonUploadRequest reports the request shape the add-on upload route answers (paoFrontRoute): a
+// POST to the site root carrying the upload action. Other methods and paths keep the visitor limit.
+func gooAddonUploadRequest(r *http.Request) bool {
+	if r.Method != http.MethodPost {
+		return false
+	}
+	switch strings.TrimSuffix(r.URL.Path, ".php") {
+	case "/", "/index":
+		return r.URL.Query().Get("goo-ajax") == "addon_upload"
+	}
+	return false
+}
+
+// anonRequestLimit is the body limit of an anonymous request: the store's own upload bound on an
+// add-on upload POST, and anonMaxBody everywhere else. While the product add-on extension is off
+// its route answers nothing, so a stored upload size must not raise the visitor limit.
+func (s *Server) anonRequestLimit(r *http.Request) int64 {
+	if !gooAddonUploadRequest(r) {
+		return anonMaxBody
+	}
+	if s.gooExtOn(paoKey) { // the store bounds the upload by its own file size setting
+		return gooUploadBodyLimit(s)
+	}
+	limit := gooUploadBodyLimit(s)
+	if _, stored := s.gooOptMap("ext_" + paoKey + "_settings")["max_upload_mb"]; stored {
+		limit = min(limit, anonMaxBody) // a size stored for a switched-off module is capped
+	}
+	return limit
+}
+
+// anonBoundBody applies the body limit of an anonymous request (anonRequestLimit); false when it
+// answered 413.
+func (s *Server) anonBoundBody(c *gin.Context) bool {
 	r := c.Request
 	if r.Body == nil || r.Body == http.NoBody || r.ContentLength == 0 || anonBodyExempt(r) {
 		return true
 	}
-	if r.ContentLength > anonMaxBody {
+	limit := s.anonRequestLimit(r)
+	if r.ContentLength > limit {
 		c.Header("Connection", "close")
 		c.AbortWithStatus(http.StatusRequestEntityTooLarge)
 		return false
 	}
-	r.Body = http.MaxBytesReader(c.Writer, r.Body, anonMaxBody)
+	r.Body = http.MaxBytesReader(c.Writer, r.Body, limit)
 	return true
 }
 

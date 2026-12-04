@@ -17,6 +17,11 @@ import (
 func (s *Server) wbServerRenderInto(c *gin.Context, p *store.Post, res *webbuilder.DocResult, body *wbPublishBody) bool {
 	rr, err := s.wbServerRender(c, p, res)
 	if err != nil {
+		if c.Request.Context().Err() != nil {
+			// The client is gone: no answer reaches it, and the publish stores nothing.
+			restErr(c, wbStatusCancelled, "wb_publish_cancelled", wbCancelledMessage)
+			return false
+		}
 		var re *wbRenderErr
 		if errors.As(err, &re) && re.unavailable {
 			code := "wb_server_render_unavailable"

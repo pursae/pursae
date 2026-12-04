@@ -10,7 +10,41 @@ under a new `## [x.y.z] - YYYY-MM-DD` heading, which `tools/release.sh` publishe
 
 ## [Unreleased]
 
+## [0.6.7] - 2026-12-04
+
 ### Fixed
+
+- **Theme texts follow the site language.** A theme's own strings ("Skip to content", "Page not found",
+  the empty search and archive messages) are translated into the site language, as `__()` follows
+  `get_locale()` in WordPress; before, they stayed English unless Pursae Multi Language was on and showed
+  another language than its default. With Multi Language on, its default language is translated the same
+  way. The Turkish catalog carries these strings, so a Turkish site shows them without the WordPress
+  language pack.
+
+- **Web Builder: a publish whose request ended stores nothing.** The publish checks the request context
+  after sanitizing the snapshot and again immediately before its transaction commits, so a client that went
+  away no longer stores a revision, a snapshot or a publish; it is answered 499 `wb_publish_cancelled`. A
+  page that keeps stored privileged sections and needs a server render for it now stops when the renderer
+  is busy (422 `wb_server_render_failed`, the answer a server-render publish gives for a failed render) or
+  when the request ended while it
+  waited, instead of storing a snapshot without those sections' frames and custom CSS.
+
+- Product add-on uploads are bounded before they are read: an anonymous `POST` to the add-on upload URL is
+  limited to the store's own upload size (`max_upload_mb` plus multipart room, 8 MB at least) from the
+  start of the request. A request that declares a length above the limit is answered `413` without its body
+  being read; a request that declares no length is cut at the limit while it is read. The store's own limit
+  is unchanged for smaller uploads and for signed-in users, and a stored upload size does not raise an
+  anonymous request above the visitor limit while the product add-on extension is off.
+
+- **Pursae SEO settings import keeps feed texts the file does not change.** The import now filters
+  `rss_before`/`rss_after` with KSES only when the settings file changes them (a key left out, sent as
+  `null`, or sent back unchanged keeps the stored text byte for byte), so importing an unrelated file no
+  longer rewrites the feed header and footer for an administrator without `unfiltered_html`. The form,
+  the Role Manager block and the rest of the merge are unchanged.
+
+- **Pursae Custom Fields:** the Add New Term and Add User forms save their fields only when that request
+  created the term or user; a Screen Options save, a refused add and a same-named term under another parent
+  leave existing records alone.
 
 - **Pursae Commerce subscriptions:** a copy of a subscription read before someone else changed its status
   can no longer write the old status back, so the hourly renewal job cannot undo a cancellation and charge
@@ -59,6 +93,12 @@ under a new `## [x.y.z] - YYYY-MM-DD` heading, which `tools/release.sh` publishe
 
 - Product attribute term screens show the attribute's stored name in their title, notices and labels instead
   of its slug, and a `pa_*` name without an attribute row is refused like any other unregistered taxonomy.
+
+- **Web Builder server render follows the lifetime of the MCP builder request.** The builder tools now pass
+  the request's context to the renderer's catalog, section and design calls, so an agent request that ends
+  stops waiting for a shared render runtime instead of holding a queue slot for up to 30 seconds. A catalog
+  answer that was refused or cut short is no longer kept, so the next call asks again instead of repeating
+  the same error until the process restarts.
 
 ## [0.6.6] - 2026-12-02
 
