@@ -19,18 +19,7 @@ func TestGooReduceStockFailureNoted(t *testing.T) {
 	before, _ := gooStockOf(t, srv, p.ID)
 
 	// The trigger fails updates of this product only: other tests may share the database.
-	fn, trg := "goo_test_fail_stock_"+itoa64(p.ID), "goo_test_fail_stock_trg_"+itoa64(p.ID)
-	if _, err := srv.store.Pool.Exec(ctx, `CREATE FUNCTION `+fn+`() RETURNS trigger LANGUAGE plpgsql AS $$
-		BEGIN IF NEW.post_id = `+itoa64(p.ID)+` THEN RAISE EXCEPTION 'test'; END IF; RETURN NEW; END $$`); err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _, _ = srv.store.Pool.Exec(context.Background(), `DROP FUNCTION IF EXISTS `+fn+`() CASCADE`) })
-	if _, err := srv.store.Pool.Exec(ctx, `CREATE TRIGGER `+trg+` BEFORE UPDATE ON goo_products FOR EACH ROW EXECUTE FUNCTION `+fn+`()`); err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() {
-		_, _ = srv.store.Pool.Exec(context.Background(), `DROP TRIGGER IF EXISTS `+trg+` ON goo_products`)
-	})
+	failingTrigger(t, srv.store.Pool, "goo_test_fail_stock_"+itoa64(p.ID), "BEFORE UPDATE", "goo_products", "NEW.post_id = "+itoa64(p.ID))
 
 	if err := srv.gooReduceStock(ctx, o, false); err != nil {
 		t.Fatalf("reduce stock: %v", err)

@@ -11,6 +11,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"wpgo/internal/db"
 )
 
 func TestDateArchiveRange(t *testing.T) {
@@ -214,49 +216,38 @@ func TestPostListOrderAndIndexes(t *testing.T) {
 		t.Errorf("huge page: %d posts, total %d, %v", len(huge), total, err)
 	}
 
-	// The planner may use the list index (sequential scans disabled to make the choice visible).
-	tx, err := s.Pool.Begin(ctx)
-	if err != nil {
-		t.Fatal(err)
+	// The planner may use the list index (on PostgreSQL with sequential scans disabled to make the
+	// choice visible): it walks posts_list_date in order instead of sorting.
+	plan := queryPlan(t, s.Pool, `SELECT id FROM posts WHERE type = 'post' AND status = 'publish' ORDER BY published_at DESC, id DESC LIMIT 10`)
+	sorts := strings.Contains(plan, "Sort")
+	if db.IsSQLite(s.Pool) {
+		sorts = strings.Contains(plan, "TEMP B-TREE")
 	}
-	defer tx.Rollback(ctx)
-	_, _ = tx.Exec(ctx, `SET LOCAL enable_seqscan = off`)
-	var plan strings.Builder
-	rows, err := tx.Query(ctx, `EXPLAIN SELECT id FROM posts WHERE type = 'post' AND status = 'publish' ORDER BY published_at DESC, id DESC LIMIT 10`)
-	if err != nil {
-		t.Fatal(err)
+	if !strings.Contains(plan, "posts_list_date") || sorts {
+		t.Errorf("list query plan:\n%s", plan)
 	}
-	for rows.Next() {
-		var line string
-		_ = rows.Scan(&line)
-		plan.WriteString(line + "\n")
-	}
-	rows.Close()
-	if !strings.Contains(plan.String(), "posts_list_date") || strings.Contains(plan.String(), "Sort") {
-		t.Errorf("list query plan:\n%s", plan.String())
-	}
-	// Search: both branches of "search @@ … OR title ILIKE …" are index scans (GIN tsvector, trigram).
+	// Search: every branch of the match is an index lookup, no scan of posts. PostgreSQL: "search @@ … OR
+	// title ILIKE …" are index scans (GIN tsvector, trigram). SQLite: the FTS5 table posts_fts answers the
+	// match; the folded-title LIKE has no index there, so posts is scanned once (the FTS5 match is the
+	// fast path; a title LIKE alone still needs the scan).
 	var where []any
 	q := PostQuery{Search: "meadow"}
 	cond := q.where(&where)
-	plan.Reset()
-	rows, err = tx.Query(ctx, `EXPLAIN SELECT id FROM posts WHERE `+cond, where...)
-	if err != nil {
-		t.Fatal(err)
+	plan = queryPlan(t, s.Pool, `SELECT id FROM posts WHERE `+cond, where...)
+	if db.IsSQLite(s.Pool) {
+		if !strings.Contains(plan, "posts_fts") {
+			t.Errorf("search plan does not use posts_fts:\n%s", plan)
+		}
+	} else if !strings.Contains(plan, "posts_title_trgm") || !strings.Contains(plan, "posts_search") {
+		t.Errorf("search plan:\n%s", plan)
 	}
-	for rows.Next() {
-		var line string
-		_ = rows.Scan(&line)
-		plan.WriteString(line + "\n")
+	// posts_title_trgm (pg_trgm) has no SQLite counterpart.
+	indexes := []string{"users_lower_email_key", "users_lower_login_key", "comments_parent", "posts_featured_media", "widgets_area", "posts_sticky"}
+	if !db.IsSQLite(s.Pool) {
+		indexes = append(indexes, "posts_title_trgm")
 	}
-	rows.Close()
-	if !strings.Contains(plan.String(), "posts_title_trgm") || !strings.Contains(plan.String(), "posts_search") {
-		t.Errorf("search plan:\n%s", plan.String())
-	}
-	for _, idx := range []string{"users_lower_email_key", "users_lower_login_key", "comments_parent", "posts_featured_media", "widgets_area", "posts_title_trgm", "posts_sticky"} {
-		var ok bool
-		_ = s.Pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM pg_indexes WHERE indexname = $1)`, idx).Scan(&ok)
-		if !ok {
+	for _, idx := range indexes {
+		if !indexExists(t, s.Pool, idx) {
 			t.Errorf("index %s missing", idx)
 		}
 	}
@@ -316,19 +307,8 @@ func TestPublishDuePostsRecountsOwnTerms(t *testing.T) {
 	if n, err := s.PublishDuePosts(ctx); err != nil || n != 0 {
 		t.Errorf("second run = %d, %v", n, err)
 	}
-	var plan strings.Builder
-	if _, err := s.Pool.Exec(ctx, `SET enable_seqscan = off`); err == nil {
-		rows, _ := s.Pool.Query(ctx, `EXPLAIN SELECT id FROM posts WHERE status = 'future' AND published_at <= now()`)
-		for rows.Next() {
-			var l string
-			_ = rows.Scan(&l)
-			plan.WriteString(l + "\n")
-		}
-		rows.Close()
-		_, _ = s.Pool.Exec(ctx, `RESET enable_seqscan`)
-	}
-	if !strings.Contains(plan.String(), "posts_future") {
-		t.Errorf("due posts do not use posts_future:\n%s", plan.String())
+	if plan := queryPlan(t, s.Pool, `SELECT id FROM posts WHERE status = 'future' AND published_at <= now()`); !strings.Contains(plan, "posts_future") {
+		t.Errorf("due posts do not use posts_future:\n%s", plan)
 	}
 }
 

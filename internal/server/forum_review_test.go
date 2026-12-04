@@ -7,6 +7,8 @@ import (
 	"testing"
 	"time"
 
+	"wpgo/internal/db"
+	"wpgo/internal/db/dbtest"
 	"wpgo/internal/i18n"
 	"wpgo/internal/store"
 	"wpgo/internal/wp"
@@ -78,6 +80,14 @@ func TestForumTrashPurgeTakesReplies(t *testing.T) {
 func forumBackdateTrash(t *testing.T, srv *Server, id int64) {
 	t.Helper()
 	ctx := context.Background()
+	if db.IsSQLite(srv.store.Pool) { // no DISABLE TRIGGER: the trigger is dropped and put back
+		dbtest.WithoutSQLiteTrigger(t, srv.store.Pool, "posts_updated_at", func() {
+			if _, err := srv.store.Pool.Exec(ctx, `UPDATE posts SET updated_at = now() - interval '400 days' WHERE id = $1`, id); err != nil {
+				t.Fatal(err)
+			}
+		})
+		return
+	}
 	for _, q := range []string{`ALTER TABLE posts DISABLE TRIGGER posts_updated_at`,
 		`UPDATE posts SET updated_at = now() - interval '400 days' WHERE id = ` + strconv.FormatInt(id, 10),
 		`ALTER TABLE posts ENABLE TRIGGER posts_updated_at`} {

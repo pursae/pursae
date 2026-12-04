@@ -5,6 +5,8 @@ import (
 	"errors"
 	"testing"
 	"time"
+
+	"wpgo/internal/db"
 )
 
 // Publishing a reviewed type puts the approved draft live, never a draft saved while the publish
@@ -34,6 +36,16 @@ func TestT2NHeadlessPublishBindsApprovedDraft(t *testing.T) {
 		done <- err
 	}()
 	waiting := false
+	if db.IsSQLite(srv.store.Pool) {
+		// One writer at a time and no lock view: the publish must still be waiting for the database's
+		// writer (up to the busy timeout) while the save's transaction is open.
+		select {
+		case err := <-done:
+			t.Fatalf("the publish finished while the concurrent save held the database: %v", err)
+		case <-time.After(300 * time.Millisecond):
+			waiting = true
+		}
+	}
 	for i := 0; i < 500 && !waiting; i++ {
 		var n int
 		_ = srv.store.Pool.QueryRow(ctx, `SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'`).Scan(&n)

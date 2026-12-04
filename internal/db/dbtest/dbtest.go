@@ -14,6 +14,7 @@ package dbtest
 
 import (
 	"context"
+	"database/sql"
 	"fmt"
 	"net/url"
 	"os"
@@ -26,6 +27,7 @@ import (
 	"wpgo/internal/config"
 	"wpgo/internal/db"
 	"wpgo/internal/db/dbopen"
+	"wpgo/internal/db/sqlite"
 )
 
 // DialectEnv selects the dialect of the integration tests.
@@ -112,4 +114,54 @@ func Fresh(t testing.TB) (db.DB, string) {
 		t.Fatal(err)
 	}
 	return d, u
+}
+
+// ExecSQLite runs SQLite statements on d's file through a connection of its own, past the PostgreSQL
+// translator: for test fixtures only SQLite can express, such as a trigger (CREATE TRIGGER … BEGIN
+// … END, which the translator does not take). The schema change is seen by d's connections. d must
+// be a SQLite database (dbopen.Of).
+func ExecSQLite(t testing.TB, d db.DB, stmts string) {
+	t.Helper()
+	sd, ok := d.(*sqlite.DB)
+	if !ok {
+		t.Fatalf("dbtest.ExecSQLite: %T is not a SQLite database", d)
+	}
+	raw, err := sql.Open("sqlite", sqlite.DSN(sd.Path()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer raw.Close()
+	if _, err := raw.ExecContext(context.Background(), stmts); err != nil {
+		t.Fatalf("dbtest.ExecSQLite: %v", err)
+	}
+}
+
+// WithoutSQLiteTrigger runs fn with the SQLite trigger name dropped, then puts it back as it was
+// (its CREATE TRIGGER text from sqlite_schema): SQLite has no ALTER TABLE … DISABLE TRIGGER. For
+// fixtures that must write what the trigger would overwrite, such as a backdated updated_at.
+func WithoutSQLiteTrigger(t testing.TB, d db.DB, name string, fn func()) {
+	t.Helper()
+	sd, ok := d.(*sqlite.DB)
+	if !ok {
+		t.Fatalf("dbtest.WithoutSQLiteTrigger: %T is not a SQLite database", d)
+	}
+	raw, err := sql.Open("sqlite", sqlite.DSN(sd.Path()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer raw.Close()
+	ctx := context.Background()
+	var def string
+	if err := raw.QueryRowContext(ctx, `SELECT sql FROM sqlite_schema WHERE type = 'trigger' AND name = ?`, name).Scan(&def); err != nil {
+		t.Fatalf("dbtest.WithoutSQLiteTrigger %s: %v", name, err)
+	}
+	if _, err := raw.ExecContext(ctx, `DROP TRIGGER `+name); err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		if _, err := raw.ExecContext(ctx, def); err != nil {
+			t.Fatalf("dbtest.WithoutSQLiteTrigger: restoring %s: %v", name, err)
+		}
+	}()
+	fn()
 }
