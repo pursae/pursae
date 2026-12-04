@@ -264,7 +264,7 @@ func (s *Server) analyticsOverview(ctx context.Context, d *analyticsData, key st
 // without a view by the same visitor.
 const analyticsVisitsCTE = `WITH pv AS (
 	SELECT visitor, ts, path, engaged_ms,
-		CASE WHEN lag(ts) OVER w IS NULL OR ts - lag(ts) OVER w > interval '30 minutes' THEN 1 ELSE 0 END AS new_visit
+		CASE WHEN lag(ts) OVER w IS NULL OR lag(ts) OVER w < ts - interval '30 minutes' THEN 1 ELSE 0 END AS new_visit
 	FROM analytics_events WHERE name = 'pageview' AND ts >= $1 AND ts < $2
 	WINDOW w AS (PARTITION BY visitor ORDER BY ts)
 ), pvn AS (

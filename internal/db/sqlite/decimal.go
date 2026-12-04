@@ -3,7 +3,9 @@ package sqlite
 import (
 	"database/sql/driver"
 	"fmt"
+	"math"
 	"math/big"
+	"sort"
 	"strconv"
 	"strings"
 
@@ -29,6 +31,16 @@ var numericColumns = map[string]bool{
 }
 
 func init() {
+	for name, disc := range map[string]bool{"pursae_percentile_cont": false, "pursae_percentile_disc": true} {
+		disc := disc
+		sqlite.MustRegisterFunction(name, &sqlite.FunctionImpl{
+			NArgs:         2,
+			Deterministic: true,
+			MakeAggregate: func(sqlite.FunctionContext) (sqlite.AggregateFunction, error) {
+				return &percentile{disc: disc}, nil
+			},
+		})
+	}
 	for name, kind := range map[string]string{"pursae_dec_sum": "sum", "pursae_dec_avg": "avg", "pursae_dec_total": "total"} {
 		kind := kind
 		sqlite.MustRegisterFunction(name, &sqlite.FunctionImpl{
@@ -172,3 +184,49 @@ func decimalAggregates(toks []token) []token {
 	}
 	return toks
 }
+
+// percentile is PostgreSQL's percentile_cont / percentile_disc (fraction from the first row's
+// second argument; NULL values are left out).
+type percentile struct {
+	disc bool
+	frac float64
+	vals []float64
+}
+
+func (p *percentile) Step(_ *sqlite.FunctionContext, args []driver.Value) error {
+	if args[0] == nil {
+		return nil
+	}
+	v, err := toFloat(args[0])
+	if err != nil {
+		return err
+	}
+	if f, err := toFloat(args[1]); err == nil {
+		p.frac = f
+	}
+	p.vals = append(p.vals, v)
+	return nil
+}
+
+func (p *percentile) WindowInverse(*sqlite.FunctionContext, []driver.Value) error {
+	return fmt.Errorf("percentile_cont: not a window function")
+}
+
+func (p *percentile) WindowValue(*sqlite.FunctionContext) (driver.Value, error) {
+	n := len(p.vals)
+	if n == 0 {
+		return nil, nil
+	}
+	v := append([]float64(nil), p.vals...)
+	sort.Float64s(v)
+	if p.disc { // the first value whose position reaches the fraction
+		i := int(math.Ceil(p.frac*float64(n))) - 1
+		return v[max(0, min(i, n-1))], nil
+	}
+	pos := p.frac * float64(n-1)
+	lo := int(math.Floor(pos))
+	hi := min(lo+1, n-1)
+	return v[lo] + (v[hi]-v[lo])*(pos-float64(lo)), nil
+}
+
+func (p *percentile) Final(*sqlite.FunctionContext) {}

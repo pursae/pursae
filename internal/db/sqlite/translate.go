@@ -44,6 +44,8 @@ func translate(toks []token) []token {
 	toks = arrayConstructors(toks)
 	toks = tableFunctions(toks)
 	toks = trimFrom(toks)
+	toks = arraySlices(toks)
+	toks = withinGroup(toks)
 	toks = jsonbConcat(toks)
 	toks = casts(toks)
 	toks = intervals(toks)
@@ -561,7 +563,7 @@ func isJSONB(op []token) bool {
 	if op[0].kind == tIdent {
 		name := strings.ToLower(op[0].text)
 		switch {
-		case strings.HasPrefix(name, "jsonb_build") || name == "to_jsonb" || name == "jsonb_set" || name == "jsonb_strip_nulls":
+		case strings.HasPrefix(name, "jsonb_build") || name == "to_jsonb" || name == "jsonb_set" || name == "jsonb_strip_nulls" || name == "pursae_array_slice":
 			return true
 		case name == "coalesce":
 			n := next(op, 1)
@@ -1432,6 +1434,97 @@ func directJSONEach(toks []token, i, c int, name string, arg []token) []token {
 		if e, ok := target[strings.ToLower(t.text)]; ok {
 			toks[k] = ident(e)
 		}
+	}
+	return toks
+}
+
+// arraySlices: x[a:b], x[a:], x[:b] → pursae_array_slice(x, a[, b]) (1-based, inclusive, as PostgreSQL;
+// arrays are JSON). A NULL bound gives NULL, as in PostgreSQL.
+func arraySlices(toks []token) []token {
+	for i := 0; i < len(toks); i++ {
+		if !toks[i].is(tPunct, "[") {
+			continue
+		}
+		c := matchClose(toks, i)
+		if c < 0 {
+			continue
+		}
+		colon, depth := -1, 0
+		for j := i + 1; j < c; j++ {
+			switch {
+			case toks[j].is(tPunct, "(") || toks[j].is(tPunct, "["):
+				depth++
+			case toks[j].is(tPunct, ")") || toks[j].is(tPunct, "]"):
+				depth--
+			case depth == 0 && toks[j].is(tOp, ":"):
+				colon = j
+			}
+		}
+		e := prev(toks, i)
+		if e < 0 || toks[e].kind == tOp || (toks[e].kind == tIdent && isOperatorKeyword(toks[e].text)) {
+			continue // not a subscript
+		}
+		start := operandBefore(toks, e)
+		if start < 0 {
+			continue
+		}
+		if p := prev(toks, start); p >= 0 && toks[p].is(tOp, "::") {
+			continue // the [] of an array type: x::bigint[]
+		}
+		if colon < 0 { // x[n]: one element, 1-based
+			idx := trimSpace(clone(toks[i+1 : c]))
+			toks = replace(toks, start, c, call("pursae_array_get", clone(toks[start:e+1]), idx)...)
+			i = start
+			continue
+		}
+		lo := trimSpace(clone(toks[i+1 : colon]))
+		hi := trimSpace(clone(toks[colon+1 : c]))
+		if len(lo) == 0 {
+			lo = []token{{tNumber, "1"}}
+		}
+		args := [][]token{clone(toks[start : e+1]), lo}
+		if len(hi) > 0 {
+			args = append(args, hi)
+		}
+		toks = replace(toks, start, c, call("pursae_array_slice", args...)...)
+		i = start
+	}
+	return toks
+}
+
+// withinGroup: percentile_cont(p) WITHIN GROUP (ORDER BY e [ASC|DESC]) → pursae_percentile_cont(e, p)
+// (DESC reads the fraction from the other end).
+func withinGroup(toks []token) []token {
+	for i := 0; i < len(toks); i++ {
+		if !toks[i].kw("percentile_cont") && !toks[i].kw("percentile_disc") {
+			continue
+		}
+		o := next(toks, i+1)
+		if o >= len(toks) || !toks[o].is(tPunct, "(") {
+			continue
+		}
+		c := matchClose(toks, o)
+		w := next(toks, c+1)
+		g := next(toks, w+1)
+		o2 := next(toks, g+1)
+		if w >= len(toks) || !toks[w].kw("WITHIN") || g >= len(toks) || !toks[g].kw("GROUP") || o2 >= len(toks) || !toks[o2].is(tPunct, "(") {
+			continue
+		}
+		c2 := matchClose(toks, o2)
+		inner := trimSpace(toks[o2+1 : c2])
+		if len(inner) < 3 || !inner[0].kw("ORDER") || !inner[next(inner, 1)].kw("BY") {
+			continue
+		}
+		expr := trimSpace(inner[next(inner, 1)+1:])
+		frac := clone(trimSpace(toks[o+1 : c]))
+		if n := len(expr); n > 0 && expr[n-1].kw("DESC") {
+			expr = trimSpace(expr[:n-1])
+			frac = append([]token{{tNumber, "1"}, space(), {tOp, "-"}, space(), punct("(")}, append(frac, punct(")"))...)
+		} else if n > 0 && expr[n-1].kw("ASC") {
+			expr = trimSpace(expr[:n-1])
+		}
+		name := "pursae_" + strings.ToLower(toks[i].text)
+		toks = replace(toks, i, c2, call(name, clone(expr), frac)...)
 	}
 	return toks
 }

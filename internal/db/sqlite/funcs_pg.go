@@ -438,6 +438,62 @@ func init() {
 		}
 		return nil, nil
 	})
+	det("pursae_array_get", 2, func(a []driver.Value) (driver.Value, error) { // x[n], 1-based; NULL out of range
+		if a[0] == nil || a[1] == nil {
+			return nil, nil
+		}
+		v, err := decodeJSON(a[0])
+		if err != nil {
+			return nil, err
+		}
+		arr := asArray(v)
+		n, err := toInt(a[1])
+		if err != nil || n < 1 || n > int64(len(arr)) {
+			return nil, err
+		}
+		switch e := arr[n-1].(type) {
+		case nil:
+			return nil, nil
+		case string:
+			return e, nil
+		case json.Number:
+			if i, err := e.Int64(); err == nil {
+				return i, nil
+			}
+			f, _ := e.Float64()
+			return f, nil
+		case bool:
+			return boolInt(e), nil
+		default:
+			return encodeJSON(e), nil
+		}
+	})
+	det("pursae_array_slice", -1, func(a []driver.Value) (driver.Value, error) { // x[lo:hi], 1-based inclusive
+		if len(a) < 2 || a[0] == nil || a[1] == nil || (len(a) > 2 && a[2] == nil) {
+			return nil, nil
+		}
+		v, err := decodeJSON(a[0])
+		if err != nil {
+			return nil, err
+		}
+		arr := asArray(v)
+		lo, err := toInt(a[1])
+		if err != nil {
+			return nil, err
+		}
+		hi := int64(len(arr))
+		if len(a) > 2 {
+			if hi, err = toInt(a[2]); err != nil {
+				return nil, err
+			}
+		}
+		lo = max(lo, 1)
+		hi = min(hi, int64(len(arr)))
+		if lo > hi {
+			return "[]", nil
+		}
+		return encodeJSON(arr[lo-1 : hi]), nil
+	})
 	det("pursae_array_append", 2, func(a []driver.Value) (driver.Value, error) {
 		var arr []any
 		if a[0] != nil {

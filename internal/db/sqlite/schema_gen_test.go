@@ -231,6 +231,47 @@ func generateSQLiteSchema(t *testing.T, pool *pgxpool.Pool) string {
 		out.WriteString("\n")
 	}
 
+	// numeric(p,s) columns: PostgreSQL rounds every value written to the column's scale; SQLite
+	// stores what it gets (an SQL sum like 0.1 + 0.2 as 0.30000000000000004), so a trigger rounds.
+	nrows, err := pool.Query(ctx, `SELECT c.relname, a.attname, (a.atttypmod - 4) & 65535
+		FROM pg_attribute a JOIN pg_class c ON c.oid = a.attrelid JOIN pg_namespace n ON n.oid = c.relnamespace
+		WHERE n.nspname = 'public' AND c.relkind = 'r' AND a.atttypid = 'numeric'::regtype AND a.atttypmod > 0
+		  AND a.attnum > 0 AND NOT a.attisdropped ORDER BY 1, a.attnum`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	type scaled struct {
+		col   string
+		scale int
+	}
+	byTable := map[string][]scaled{}
+	var order []string
+	for nrows.Next() {
+		var tbl, col string
+		var sc int
+		if err := nrows.Scan(&tbl, &col, &sc); err != nil {
+			t.Fatal(err)
+		}
+		if byTable[tbl] == nil {
+			order = append(order, tbl)
+		}
+		byTable[tbl] = append(byTable[tbl], scaled{col, sc})
+	}
+	nrows.Close()
+	out.WriteString("-- numeric(p,s) values rounded to their scale on every write, as PostgreSQL does\n")
+	for _, tbl := range order {
+		var set, when, cols []string
+		for _, c := range byTable[tbl] {
+			set = append(set, fmt.Sprintf("%s = round(%s, %d)", c.col, c.col, c.scale))
+			when = append(when, fmt.Sprintf("NEW.%s <> round(NEW.%s, %d)", c.col, c.col, c.scale))
+			cols = append(cols, c.col)
+		}
+		body := fmt.Sprintf("WHEN %s BEGIN\n\tUPDATE %s SET %s WHERE rowid = NEW.rowid;\nEND;\n", strings.Join(when, " OR "), tbl, strings.Join(set, ", "))
+		fmt.Fprintf(&out, "CREATE TRIGGER %s_numeric_scale_insert AFTER INSERT ON %s FOR EACH ROW %s", tbl, tbl, body)
+		fmt.Fprintf(&out, "CREATE TRIGGER %s_numeric_scale_update AFTER UPDATE OF %s ON %s FOR EACH ROW %s", tbl, strings.Join(cols, ", "), tbl, body)
+	}
+	out.WriteString("\n")
+
 	// Triggers replacing the PL/pgSQL ones. updated_at: set on every update (recursive triggers are
 	// off, so the trigger's own UPDATE does not fire it again).
 	trows, err := pool.Query(ctx, `SELECT DISTINCT event_object_table FROM information_schema.triggers

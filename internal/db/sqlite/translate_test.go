@@ -83,3 +83,54 @@ func TestTranslatedSemantics(t *testing.T) {
 		t.Errorf("interval parameter: %v %v", older, err)
 	}
 }
+
+func TestArraySliceAndPercentile(t *testing.T) {
+	d := openTest(t)
+	ctx := context.Background()
+	if _, err := d.Exec(ctx, `CREATE TABLE c (code text, used_by jsonb, usage_count integer)`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := d.Exec(ctx, `INSERT INTO c VALUES ('A', $1, 3)`, []string{"x@a", "y@a", "x@a"}); err != nil {
+		t.Fatal(err)
+	}
+	// goo_coupon.go: drop the first use by an address; an unknown address leaves the list
+	const dec = `UPDATE c SET usage_count = greatest(usage_count - 1, 0),
+		used_by = coalesce(used_by[1:array_position(used_by, $2)-1] || used_by[array_position(used_by, $2)+1:], used_by)
+		WHERE lower(code) = lower($1)`
+	for _, step := range []struct {
+		who, want string
+	}{{"x@a", `["y@a","x@a"]`}, {"nobody", `["y@a","x@a"]`}, {"x@a", `["y@a"]`}} {
+		if _, err := d.Exec(ctx, dec, "a", step.who); err != nil {
+			t.Fatal(err)
+		}
+		var got string
+		if err := d.QueryRow(ctx, `SELECT used_by FROM c`).Scan(&got); err != nil || got != step.want {
+			t.Errorf("after removing %s: %s, %v; want %s", step.who, got, err, step.want)
+		}
+	}
+	// oauth.go: keep the 20 newest
+	var kept string
+	if err := d.QueryRow(ctx, `SELECT array_to_string((string_to_array('a,b,c', ','))[1:2], ',')`).Scan(&kept); err != nil || kept != "a,b" {
+		t.Errorf("slice of string_to_array = %q, %v", kept, err)
+	}
+	// percentile_cont, as PostgreSQL: linear interpolation
+	if _, err := d.Exec(ctx, `CREATE TABLE v (x real)`); err != nil {
+		t.Fatal(err)
+	}
+	for _, x := range []float64{1, 2, 3, 4} {
+		_, _ = d.Exec(ctx, `INSERT INTO v VALUES ($1)`, x)
+	}
+	var p75, p50 float64
+	if err := d.QueryRow(ctx, `SELECT percentile_cont(0.75) WITHIN GROUP (ORDER BY x), percentile_cont(0.5) WITHIN GROUP (ORDER BY x) FROM v`).Scan(&p75, &p50); err != nil || p75 != 3.25 || p50 != 2.5 {
+		t.Errorf("percentile_cont = %v, %v, %v; want 3.25, 2.5", p75, p50, err)
+	}
+}
+
+func TestArraySubscript(t *testing.T) {
+	d := openTest(t)
+	ctx := context.Background()
+	var first, none any
+	if err := d.QueryRow(ctx, `SELECT (array_agg(x ORDER BY x DESC))[1], (array_agg(x))[9] FROM (SELECT 1 AS x UNION ALL SELECT 3) t`).Scan(&first, &none); err != nil || first != int64(3) || none != nil {
+		t.Errorf("array subscripts = %v, %v, %v", first, none, err)
+	}
+}

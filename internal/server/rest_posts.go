@@ -10,6 +10,8 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"github.com/jackc/pgx/v5"
+
 	"wpgo/internal/blocks"
 	"wpgo/internal/links"
 	"wpgo/internal/store"
@@ -1053,9 +1055,14 @@ func (s *Server) saveAutosave(c *gin.Context, p *store.Post, u *store.User, titl
 		}
 		return revision{ID: p.ID, PostID: p.ID, AuthorID: u.ID, Title: p.Title, Excerpt: p.Excerpt, Content: p.Content, IsAutosave: true, CreatedAt: p.ModifiedAt}, true, nil
 	}
-	err = s.store.Pool.QueryRow(c, `WITH del AS (DELETE FROM post_revisions WHERE post_id = $1 AND author_id = $2 AND is_autosave)
-		INSERT INTO post_revisions(post_id, author_id, title, excerpt, content, is_autosave) VALUES ($1,$2,$3,$4,$5,true)
-		RETURNING id, created_at`, p.ID, u.ID, title, excerpt, content).Scan(&rv.ID, &rv.CreatedAt)
+	// The author's previous autosave goes and the new one comes in one transaction.
+	err = pgx.BeginFunc(c, s.store.Pool, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(c, `DELETE FROM post_revisions WHERE post_id = $1 AND author_id = $2 AND is_autosave`, p.ID, u.ID); err != nil {
+			return err
+		}
+		return tx.QueryRow(c, `INSERT INTO post_revisions(post_id, author_id, title, excerpt, content, is_autosave) VALUES ($1,$2,$3,$4,$5,true)
+			RETURNING id, created_at`, p.ID, u.ID, title, excerpt, content).Scan(&rv.ID, &rv.CreatedAt)
+	})
 	if err != nil {
 		return rv, false, err
 	}
