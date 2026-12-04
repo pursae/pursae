@@ -47,7 +47,6 @@ var dialectAllowed = map[string]map[string]int{
 	// Grandfathered until their SQLite forms exist (Aşama 3.3).
 	// <dialect-allowed>
 	"internal/server/acfgo_value.go":                 {"array cast": 2},
-	"internal/server/backup_db.go":                   {"array cast": 1},
 	"internal/server/cli_content.go":                 {"array cast": 1},
 	"internal/server/cli_user_access.go":             {"array cast": 1},
 	"internal/server/forum_gamify.go":                {"array cast": 2},

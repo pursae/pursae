@@ -610,7 +610,7 @@ func (c catalog) RowJSON(ctx context.Context, table, alias string) (string, erro
 		case "timestamptz", "timestamp", "timestamp with time zone", "timestamp without time zone":
 			expr = `replace(pursae_ts(` + ref + `), ' ', 'T') || '+00:00'`
 		case "bytea", "blob":
-			expr = `'\x' || lower(hex(` + ref + `))`
+			expr = `CASE WHEN ` + ref + ` IS NULL THEN NULL ELSE '\x' || lower(hex(` + ref + `)) END`
 		default:
 			expr = ref
 		}
@@ -721,4 +721,55 @@ func (c catalog) ForeignKeyViolations(ctx context.Context) ([]string, error) {
 		out = append(out, fmt.Sprintf("%s row %d → %s", t, id, p))
 	}
 	return out, rows.Err()
+}
+
+// updateTriggerRe recognises a trigger that fires on UPDATE.
+var updateTriggerRe = regexp.MustCompile(`(?is)^\s*CREATE\s+(?:TEMP\w*\s+)?TRIGGER\s+(?:IF\s+NOT\s+EXISTS\s+)?\S+\s+(?:BEFORE\s+|AFTER\s+|INSTEAD\s+OF\s+)?UPDATE\b`)
+
+// KeepLinks implements db.Catalog.KeepLinks with the links held as JSON ([[rowid, value], …]).
+func (c catalog) KeepLinks(ctx context.Context, child, col, parent, parentCol string) (func(context.Context) error, error) {
+	child, parent = bareName(child), bareName(parent)
+	qc, qcol := quoteIdent(child), quoteIdent(col)
+	var links string
+	if err := c.scalar(ctx, &links, `SELECT coalesce(json_group_array(json_array(rowid, `+qcol+`)), '[]') FROM `+qc+` WHERE `+qcol+` IS NOT NULL`); err != nil {
+		return nil, err
+	}
+	rows, err := c.q.QueryContext(ctx, `SELECT name, sql FROM sqlite_schema WHERE type = 'trigger' AND tbl_name = ?1 ORDER BY name`, child)
+	if err != nil {
+		return nil, mapErr(err)
+	}
+	var lifted [][2]string
+	for rows.Next() {
+		var name, sql string
+		if err := rows.Scan(&name, &sql); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		if updateTriggerRe.MatchString(sql) {
+			lifted = append(lifted, [2]string{name, sql})
+		}
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	for _, tr := range lifted {
+		if _, err := c.q.ExecContext(ctx, `DROP TRIGGER `+quoteIdent(tr[0])); err != nil {
+			return nil, mapErr(err)
+		}
+	}
+	return func(ctx context.Context) error {
+		if _, err := c.q.ExecContext(ctx, `UPDATE `+qc+` SET `+qcol+` = l.v
+			FROM (SELECT json_extract(value, '$[0]') AS rid, json_extract(value, '$[1]') AS v FROM json_each(?1)) AS l
+			WHERE `+qc+`.rowid = l.rid AND `+qc+`.`+qcol+` IS NOT l.v
+			  AND EXISTS (SELECT 1 FROM `+quoteIdent(parent)+` p WHERE p.`+quoteIdent(parentCol)+` = l.v)`, links); err != nil {
+			return mapErr(err)
+		}
+		for _, tr := range lifted {
+			if _, err := c.q.ExecContext(ctx, tr[1]); err != nil {
+				return mapErr(err)
+			}
+		}
+		return nil
+	}, nil
 }

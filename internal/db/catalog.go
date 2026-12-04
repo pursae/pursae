@@ -57,7 +57,17 @@ type Catalog interface {
 	DeferForeignKeys(ctx context.Context) error
 	// ForeignKeyViolations lists the rows that break a foreign key now ("child.rowid → parent").
 	ForeignKeyViolations(ctx context.Context) ([]string, error)
+	// KeepLinks lets the rows of child keep their col values across a delete and re-insert of
+	// parent in the current transaction, which a foreign key ON DELETE SET NULL / SET DEFAULT would
+	// otherwise reset (PostgreSQL drops such a key for the duration; SQLite cannot). It saves the
+	// links and lifts child's update triggers (an updated_at trigger would stamp every relinked row);
+	// restore puts back each link whose parent row exists again, then the triggers.
+	KeepLinks(ctx context.Context, child, col, parent, parentCol string) (restore func(context.Context) error, err error)
 }
+
+// CatalogOf returns q's Catalog, nil on PostgreSQL. Code with a dialect-specific path (a restore
+// that cannot alter constraints on SQLite) asks it; the helpers below ask it themselves.
+func CatalogOf(q any) Catalog { return catalogOf(q) }
 
 // catalogOf returns q's Catalog when q is not PostgreSQL.
 func catalogOf(q any) Catalog {
