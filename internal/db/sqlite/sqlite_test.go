@@ -306,3 +306,35 @@ func TestJSONColumnKeepsScalarText(t *testing.T) {
 		}
 	}
 }
+
+// A unique violation names its constraint as PostgreSQL would (store.userUniqueErr reads it).
+func TestUniqueViolationNamesConstraint(t *testing.T) {
+	d := openTest(t)
+	ctx := context.Background()
+	if err := Migrate(ctx, d); err != nil {
+		t.Fatal(err)
+	}
+	ins := `INSERT INTO users (login, email, password_hash, nicename, display_name) VALUES ($1, $2, '', $2, $1)`
+	if _, err := d.Exec(ctx, ins, "Ayşe", "ayse@example.test"); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct{ login, email, want string }{
+		{"ayşe", "other@example.test", "users_lower_login_key"}, // an expression index: by its name
+		{"Ayşe", "x@example.test", "users_login_key"},           // the column constraint (checked first) or the index
+		{"zeynep", "AYSE@example.test", "users_lower_email_key"},
+	} {
+		_, err := d.Exec(ctx, ins, c.login, c.email)
+		var pe *pgconn.PgError
+		if !errors.As(err, &pe) || pe.Code != "23505" {
+			t.Fatalf("%s/%s: %v", c.login, c.email, err)
+		}
+		if pe.ConstraintName != c.want && !(c.want == "users_login_key" && pe.ConstraintName == "users_lower_login_key") {
+			t.Errorf("%s/%s: constraint %q, want %q (%s)", c.login, c.email, pe.ConstraintName, c.want, pe.Message)
+		}
+	}
+	var pe *pgconn.PgError
+	_, err := d.Exec(ctx, `INSERT INTO settings (key, value) VALUES ('blogname', '"x"'), ('blogname', '"y"')`)
+	if !errors.As(err, &pe) || pe.ConstraintName != "settings_pkey" {
+		t.Errorf("primary key violation: %v (%q)", err, pe.ConstraintName)
+	}
+}

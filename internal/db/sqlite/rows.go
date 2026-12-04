@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"regexp"
 	"strings"
 
 	"github.com/jackc/pgx/v5"
@@ -286,5 +287,41 @@ func mapErr(err error) error {
 			return err
 		}
 	}
-	return &pgconn.PgError{Severity: "ERROR", Code: code, Message: se.Error()}
+	pe := &pgconn.PgError{Severity: "ERROR", Code: code, Message: se.Error()}
+	if code == "23505" {
+		pe.TableName, pe.ColumnName, pe.ConstraintName = uniqueConstraint(se.Error(), se.Code() == sqlite3.SQLITE_CONSTRAINT_PRIMARYKEY)
+	}
+	return pe
+}
+
+var (
+	uniqueIndexRe = regexp.MustCompile(`constraint failed: index '([^']+)'`)
+	uniqueColsRe  = regexp.MustCompile(`UNIQUE constraint failed: ([\w.]+(?:, [\w.]+)*)`)
+)
+
+// uniqueConstraint reads the constraint a SQLite unique violation names, as PostgreSQL reports it
+// (code reads PgError.ConstraintName, store.userUniqueErr): an expression index by its name
+// ("index 'users_lower_login_key'"); columns ("users.login") by PostgreSQL's default constraint name,
+// which the schema keeps: <table>_<columns>_key, or <table>_pkey for the primary key.
+func uniqueConstraint(msg string, pk bool) (table, column, name string) {
+	if m := uniqueIndexRe.FindStringSubmatch(msg); m != nil {
+		return "", "", m[1]
+	}
+	m := uniqueColsRe.FindStringSubmatch(msg)
+	if m == nil {
+		return "", "", ""
+	}
+	var cols []string
+	for _, tc := range strings.Split(m[1], ", ") {
+		t, c, ok := strings.Cut(tc, ".")
+		if !ok {
+			return "", "", ""
+		}
+		table = t
+		cols = append(cols, c)
+	}
+	if pk {
+		return table, strings.Join(cols, ","), table + "_pkey"
+	}
+	return table, strings.Join(cols, ","), table + "_" + strings.Join(cols, "_") + "_key"
 }
