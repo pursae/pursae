@@ -40,7 +40,8 @@ import (
 //
 // Each previewed theme gets a sandbox: a second, complete site in its own PostgreSQL schema of the
 // same database (wpgo_preview_<slug>, selected through the pool's search_path and migrated with the
-// normal migrations), with its own uploads and themes directory under <data>/preview/<slug>/. It is
+// normal migrations) or, on SQLite, its own database file (<data>/preview/<slug>/preview.db), with
+// its own uploads and themes directory under <data>/preview/<slug>/. It is
 // installed like a fresh site and the theme is installed, activated and given its demo content by
 // the same code as on the site (installThemePackage, switchTheme, importThemeDemo). A sandbox is
 // built on first preview in the background (the iframe shows "Preparing preview…" meanwhile), kept
@@ -170,6 +171,70 @@ func previewSchema(slug string) string {
 		name = name[:50] + "_" + hex.EncodeToString(sum[:6])
 	}
 	return name
+}
+
+// sandboxFile is the database file of a slug's sandbox on SQLite (one file per sandbox, next to its
+// uploads and themes; the preview root is not served).
+func (m *previewManager) sandboxFile(slug string) string {
+	return filepath.Join(m.root(), slug, "preview.db")
+}
+
+// lite reports whether the site (and so every sandbox) runs on SQLite.
+func (m *previewManager) lite() bool { return db.IsSQLite(m.s.store.Pool) }
+
+// sandboxExists reports whether a slug's sandbox database is kept: its schema on PostgreSQL, its
+// file on SQLite.
+func (m *previewManager) sandboxExists(ctx context.Context, slug string) (bool, error) {
+	if m.lite() {
+		_, err := os.Stat(m.sandboxFile(slug))
+		if errors.Is(err, fs.ErrNotExist) {
+			return false, nil
+		}
+		return err == nil, err
+	}
+	return db.SchemaExists(ctx, m.s.store.Pool, previewSchema(slug))
+}
+
+// connectSandbox opens a sandbox's database: a pool on its schema (PostgreSQL), its file (SQLite;
+// created 0600 when create is set).
+func (m *previewManager) connectSandbox(ctx context.Context, b *previewBox, create bool) (db.DB, error) {
+	if m.lite() {
+		path := m.sandboxFile(b.slug)
+		if create {
+			if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+				return nil, err
+			}
+			f, err := os.OpenFile(path, os.O_RDWR|os.O_CREATE|os.O_EXCL, 0o600)
+			if err != nil {
+				return nil, err
+			}
+			f.Close()
+		}
+		return dbopen.Open(ctx, "sqlite://"+filepath.ToSlash(path))
+	}
+	pg := db.PgxPool(m.s.store.Pool)
+	if pg == nil {
+		return nil, db.ErrNotPostgres
+	}
+	if create {
+		if _, err := m.s.store.Pool.Exec(ctx, `CREATE SCHEMA `+pgx.Identifier{b.schema}.Sanitize()); err != nil {
+			return nil, err
+		}
+	}
+	pgPool, err := db.ConnectSchema(ctx, pg.Config(), b.schema, 4)
+	if err != nil {
+		return nil, err
+	}
+	return db.NewPostgres(pgPool), nil
+}
+
+// dropSchema drops a sandbox schema (PostgreSQL; on SQLite the sandbox is a file its directory takes along).
+func (m *previewManager) dropSchema(ctx context.Context, schema string) error {
+	if m.lite() {
+		return nil
+	}
+	_, err := m.s.store.Pool.Exec(ctx, `DROP SCHEMA IF EXISTS `+pgx.Identifier{schema}.Sanitize()+` CASCADE`)
+	return err
 }
 
 func (m *previewManager) root() string {
@@ -346,7 +411,7 @@ func (m *previewManager) newSandboxServer(ctx context.Context, b *previewBox, po
 
 // open reuses a sandbox kept from an earlier build with the same key (after a restart).
 func (m *previewManager) open(ctx context.Context, b *previewBox) (bool, error) {
-	exists, err := db.SchemaExists(ctx, m.s.store.Pool, b.schema)
+	exists, err := m.sandboxExists(ctx, b.slug)
 	if err != nil {
 		return false, err
 	}
@@ -356,15 +421,10 @@ func (m *previewManager) open(ctx context.Context, b *previewBox) (bool, error) 
 	if _, err := os.Stat(filepath.Join(b.dir, "themes", b.slug, "theme.json")); err != nil {
 		return false, nil
 	}
-	pg := db.PgxPool(m.s.store.Pool)
-	if pg == nil {
-		return false, db.ErrNotPostgres
-	}
-	pgPool, err := db.ConnectSchema(ctx, pg.Config(), b.schema, 4)
+	pool, err := m.connectSandbox(ctx, b, false)
 	if err != nil {
 		return false, err
 	}
-	pool := db.NewPostgres(pgPool)
 	var key string
 	_ = pool.QueryRow(ctx, `SELECT value #>> '{}' FROM settings WHERE key = $1`, previewKeyOption).Scan(&key)
 	if key != b.key {
@@ -391,23 +451,15 @@ func (m *previewManager) create(ctx context.Context, b *previewBox, pkg []byte) 
 	if err := m.dropFiles(ctx, b.slug); err != nil {
 		return err
 	}
-	if _, err := m.s.store.Pool.Exec(ctx, `CREATE SCHEMA `+pgx.Identifier{b.schema}.Sanitize()); err != nil {
-		return err
-	}
 	for _, d := range []string{"uploads", "themes"} {
 		if err := os.MkdirAll(filepath.Join(b.dir, d), 0o755); err != nil {
 			return err
 		}
 	}
-	pg := db.PgxPool(m.s.store.Pool)
-	if pg == nil {
-		return db.ErrNotPostgres
-	}
-	pgPool, err := db.ConnectSchema(ctx, pg.Config(), b.schema, 4)
+	pool, err := m.connectSandbox(ctx, b, true)
 	if err != nil {
 		return err
 	}
-	pool := db.NewPostgres(pgPool)
 	ok := false
 	var srv *Server
 	defer func() {
@@ -467,7 +519,7 @@ func (m *previewManager) create(ctx context.Context, b *previewBox, pkg []byte) 
 
 // dropFiles removes a slug's schema and directory (the in-memory sandbox must be closed already).
 func (m *previewManager) dropFiles(ctx context.Context, slug string) error {
-	if _, err := m.s.store.Pool.Exec(ctx, `DROP SCHEMA IF EXISTS `+pgx.Identifier{previewSchema(slug)}.Sanitize()+` CASCADE`); err != nil {
+	if err := m.dropSchema(ctx, previewSchema(slug)); err != nil {
 		return err
 	}
 	return os.RemoveAll(filepath.Join(m.root(), slug))
@@ -523,7 +575,7 @@ func (m *previewManager) evict(ctx context.Context) {
 	for i := 0; len(list)-i > previewCap && i < len(list); i++ {
 		pe := list[i]
 		if pe.slug == "" {
-			_, _ = m.s.store.Pool.Exec(ctx, `DROP SCHEMA IF EXISTS `+pgx.Identifier{pe.schema}.Sanitize()+` CASCADE`)
+			_ = m.dropSchema(ctx, pe.schema)
 			continue
 		}
 		if time.Since(pe.used) < time.Minute {
@@ -556,7 +608,7 @@ func (m *previewManager) clear(ctx context.Context) error {
 		b.close()
 	}
 	for _, pe := range m.list(ctx) {
-		if _, err := m.s.store.Pool.Exec(ctx, `DROP SCHEMA IF EXISTS `+pgx.Identifier{pe.schema}.Sanitize()+` CASCADE`); err != nil {
+		if err := m.dropSchema(ctx, pe.schema); err != nil {
 			return err
 		}
 	}

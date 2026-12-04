@@ -112,7 +112,8 @@ var (
 )
 
 // corpusMaxDynamic is the number of statements the collector cannot evaluate (sqlcorpus.Dyn inside).
-const corpusMaxDynamic = 174
+// 175: db convert counts the rows of every table on the target (the name comes from the catalog).
+const corpusMaxDynamic = 175
 
 // corpusExpected lists statements that fail to prepare on a fresh schema on purpose, each with its
 // reason. An entry that no longer matches a failure fails the test, so the list stays exact.
