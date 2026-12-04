@@ -79,16 +79,21 @@ var gooPostMarkers = []string{"add-to-cart", "goo_module", "goo_review", "woocom
 	"save-account-details-nonce", "woocommerce-pay-nonce", "woocommerce-order-tracking-nonce", "woocommerce-apply-coupon-nonce",
 	"woocommerce-lost-password-nonce", "woocommerce-reset-password-nonce"}
 
+// gooUploadBodyLimit is the body bound of a store form POST: the largest add-on file the store
+// accepts (max_upload_mb) plus room for the multipart fields, 8 MB at least.
+func gooUploadBodyLimit(s *Server) int64 {
+	return max(int64(max(s.gooExtInt(paoKey, "max_upload_mb"), 1))<<20+2<<20, 8<<20)
+}
+
 // gooAcceptsPost reports whether a POST to a site URL is one of the store's forms or AJAX actions.
 func (s *Server) gooAcceptsPost(c *gin.Context) bool {
 	if !s.gooOn() {
 		return false
 	}
 	// The body is bounded by the largest store form first (a product add-on file plus the fields), for
-	// the AJAX actions too: the add-on upload is exempt from the anonymous cap (anonBodyExempt).
+	// the AJAX actions too; an anonymous upload request carries the same bound from anonBoundBody.
 	if c.Request.Body != nil && c.Request.Body != http.NoBody {
-		limit := max(int64(max(s.gooExtInt(paoKey, "max_upload_mb"), 1))<<20+2<<20, 8<<20)
-		c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, limit)
+		c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, gooUploadBodyLimit(s))
 	}
 	if gooAjaxAction(c) != "" || gooWCAPIName(c) != "" { // AJAX, payment provider callbacks (goo_gateway_api.go)
 		return true

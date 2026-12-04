@@ -17,6 +17,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode"
 
 	sqlite "modernc.org/sqlite"
 )
@@ -100,6 +101,52 @@ func init() {
 		sign, _ := toInt(a[2])
 		t = addMonths(t.UTC(), int(sign*iv.months)).AddDate(0, 0, int(sign*iv.days)).Add(time.Duration(sign*iv.micros) * time.Microsecond)
 		return FormatTime(t), nil
+	})
+	det("pursae_date_add", 3, func(a []driver.Value) (driver.Value, error) { // date ± integer days → date
+		if a[0] == nil || a[1] == nil {
+			return nil, nil
+		}
+		d, err := toTime(a[0])
+		if err != nil {
+			return nil, err
+		}
+		n, err := toInt(a[1])
+		if err != nil {
+			return nil, err
+		}
+		sign, _ := toInt(a[2])
+		y, m, dd := d.Date()
+		return time.Date(y, m, dd, 0, 0, 0, 0, time.UTC).AddDate(0, 0, int(sign*n)).Format("2006-01-02"), nil
+	})
+	det("pursae_date_diff", 2, func(a []driver.Value) (driver.Value, error) { // date - date → days
+		if a[0] == nil || a[1] == nil {
+			return nil, nil
+		}
+		x, err := toTime(a[0])
+		if err != nil {
+			return nil, err
+		}
+		y, err := toTime(a[1])
+		if err != nil {
+			return nil, err
+		}
+		dx := time.Date(x.Year(), x.Month(), x.Day(), 0, 0, 0, 0, time.UTC)
+		dy := time.Date(y.Year(), y.Month(), y.Day(), 0, 0, 0, 0, time.UTC)
+		return int64(dx.Sub(dy).Hours() / 24), nil
+	})
+	det("pursae_ts_diff", 2, func(a []driver.Value) (driver.Value, error) { // timestamp - timestamp → interval
+		if a[0] == nil || a[1] == nil {
+			return nil, nil
+		}
+		x, err := toTime(a[0])
+		if err != nil {
+			return nil, err
+		}
+		y, err := toTime(a[1])
+		if err != nil {
+			return nil, err
+		}
+		return interval{micros: x.Sub(y).Microseconds()}.String(), nil
 	})
 	det("pursae_at_tz", 2, func(a []driver.Value) (driver.Value, error) {
 		// timestamptz AT TIME ZONE zone: the wall-clock time in zone, as a timestamp without zone.
@@ -272,6 +319,12 @@ func init() {
 		}
 		x, err1 := decodeJSON(a[0])
 		y, err2 := decodeJSON(a[1])
+		// array || element: PostgreSQL appends a text element to a text[]; here the element is plain text
+		if err1 == nil && err2 != nil {
+			if _, isArr := x.([]any); isArr {
+				y, err2 = mustText(a[1]), nil
+			}
+		}
 		if err1 != nil || err2 != nil {
 			return nil, fmt.Errorf("||: invalid JSON")
 		}
@@ -582,6 +635,106 @@ func init() {
 			s = s[i+1:]
 		}
 		return strings.Trim(s, `"`), nil
+	})
+	det("pursae_jsonb_out", 1, func(a []driver.Value) (driver.Value, error) {
+		var s string
+		switch x := a[0].(type) {
+		case nil:
+			return nil, nil
+		case string:
+			s = x
+		case []byte:
+			s = string(x)
+		default:
+			return a[0], nil // a number or boolean read from a JSON path: its text is the same
+		}
+		return jsonbOut(s)
+	})
+	det("pursae_jbool", 1, func(a []driver.Value) (driver.Value, error) {
+		// a boolean as JSON (to_jsonb(x::boolean), jsonb_build_object('k', x::boolean))
+		if a[0] == nil {
+			return nil, nil
+		}
+		b, err := toBool(a[0])
+		if err != nil {
+			return nil, fmt.Errorf("invalid input syntax for type boolean: %v", a[0])
+		}
+		if b {
+			return "true", nil
+		}
+		return "false", nil
+	})
+	det("pursae_pgarray", 2, func(a []driver.Value) (driver.Value, error) {
+		// $n::type[] bound to PostgreSQL's array text ('{a,b}') instead of a slice (bound as a JSON
+		// array, which passes through): arrays are JSON arrays here.
+		s, ok := a[0].(string)
+		if !ok || !strings.HasPrefix(strings.TrimSpace(s), "{") {
+			return a[0], nil
+		}
+		base, _ := a[1].(string)
+		if j, ok := pgArrayLiteral("'"+strings.ReplaceAll(s, "'", "''")+"'", base); ok {
+			return j, nil
+		}
+		return nil, fmt.Errorf("malformed array literal: %q", s)
+	})
+	det("pursae_bool", 1, func(a []driver.Value) (driver.Value, error) {
+		if a[0] == nil {
+			return nil, nil
+		}
+		b, err := toBool(a[0])
+		if err != nil {
+			return nil, fmt.Errorf("invalid input syntax for type boolean: %v", a[0])
+		}
+		return boolInt(b), nil
+	})
+	vol("pursae_set_config", 3, func(a []driver.Value) (driver.Value, error) {
+		// set_config(name, value, is_local): PostgreSQL session settings (statement_timeout for a CLI
+		// query) have no SQLite counterpart; the value is returned as PostgreSQL does.
+		return a[1], nil
+	})
+	det("pursae_input_is_valid", 2, func(a []driver.Value) (driver.Value, error) { // pg_input_is_valid(text, type)
+		if a[0] == nil {
+			return nil, nil
+		}
+		s, _ := toString(a[0])
+		typ, _ := toString(a[1])
+		switch strings.ToLower(typ) {
+		case "json", "jsonb":
+			return boolInt(json.Valid([]byte(s))), nil
+		case "bigint", "integer", "int", "int8", "int4", "smallint":
+			_, err := strconv.ParseInt(strings.TrimSpace(s), 10, 64)
+			return boolInt(err == nil), nil
+		case "numeric", "float8", "real":
+			_, err := strconv.ParseFloat(strings.TrimSpace(s), 64)
+			return boolInt(err == nil), nil
+		case "timestamptz", "timestamp", "date":
+			_, err := ParseTime(s)
+			return boolInt(err == nil), nil
+		case "boolean", "bool":
+			_, err := toBool(s)
+			return boolInt(err == nil), nil
+		}
+		return nil, fmt.Errorf("pg_input_is_valid: type %q not supported", typ)
+	})
+	det("pursae_initcap", 1, func(a []driver.Value) (driver.Value, error) { // first letter of each word upper, the rest lower
+		if a[0] == nil {
+			return nil, nil
+		}
+		s, _ := toString(a[0])
+		var b strings.Builder
+		start := true
+		for _, r := range strings.ToLower(s) {
+			if unicode.IsLetter(r) || unicode.IsDigit(r) {
+				if start {
+					r = unicode.ToUpper(r)
+				}
+				start = false
+			} else {
+				start = true
+			}
+			b.WriteRune(r)
+		}
+		return b.String(), nil
 	})
 	// comparison, text, misc
 	det("pursae_greatest", -1, func(a []driver.Value) (driver.Value, error) { return pick(a, 1), nil })

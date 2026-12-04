@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 )
@@ -110,5 +111,151 @@ func TestServerRendererHonoursCancellation(t *testing.T) {
 	time.Sleep(100 * time.Millisecond)
 	if _, err := r.RenderContext(context.Background(), []byte(`{}`), ServerRenderOptions{}); !errors.Is(err, ErrServerRenderBusy) {
 		t.Fatalf("queue past its bound: %v", err)
+	}
+}
+
+// testCatalogBundle answers __wbCatalog and renders until interrupted, so a test can hold every
+// pooled runtime and queue callers behind them.
+const testCatalogBundle = `function __wbRender(d, o) { while (true) {} }
+function __wbCatalog() { return "{\"kinds\":[{\"kind\":\"hero\"}]}"; }`
+
+// takeAllRuntimes waits until every pooled runtime is held by a running call.
+func takeAllRuntimes(t *testing.T, r *ServerRenderer) {
+	t.Helper()
+	waitForCondition(t, func() bool { return len(r.pool) == 0 })
+}
+
+func waitForCondition(t *testing.T, cond func() bool) {
+	t.Helper()
+	deadline := time.Now().Add(5 * time.Second)
+	for !cond() {
+		if time.Now().After(deadline) {
+			t.Fatal("the expected state was not reached in time")
+		}
+		time.Sleep(time.Millisecond)
+	}
+}
+
+// A catalog call whose caller has gone waits for no runtime: it returns the context's error at once
+// instead of queueing behind the running renders.
+func TestServerCatalogHonoursCancellation(t *testing.T) {
+	r, err := NewServerRenderer([]byte(testCatalogBundle), 2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.timeout = time.Minute
+	hold, release := context.WithCancel(context.Background())
+	defer release()
+	var wg sync.WaitGroup
+	for i := 0; i < 2; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			_, _ = r.RenderContext(hold, []byte(`{}`), ServerRenderOptions{})
+		}()
+	}
+	takeAllRuntimes(t, r)
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	start := time.Now()
+	if _, err := r.CatalogContext(ctx); !errors.Is(err, context.Canceled) {
+		t.Fatalf("a canceled catalog call answered %v, want the context's error", err)
+	}
+	if d := time.Since(start); d > 500*time.Millisecond {
+		t.Fatalf("a canceled catalog call waited %v for a runtime", d)
+	}
+	release()
+	wg.Wait()
+}
+
+// A catalog call that ends with the caller's context leaves the cache empty, so the next live call
+// fills it.
+func TestServerCatalogRetriesAfterCancelledCall(t *testing.T) {
+	r, err := NewServerRenderer([]byte(testCatalogBundle), 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if _, err := r.CatalogContext(ctx); !errors.Is(err, context.Canceled) {
+		t.Fatalf("a canceled catalog call answered %v, want the context's error", err)
+	}
+	cat, err := r.CatalogContext(context.Background())
+	if err != nil {
+		t.Fatalf("catalog after a canceled call: %v", err)
+	}
+	if !strings.Contains(string(cat), `"kind":"hero"`) {
+		t.Fatalf("catalog after a canceled call: %.200s", cat)
+	}
+}
+
+// A catalog call refused because the queue is full is not remembered: once the queue drains, the
+// same renderer answers the catalog again.
+func TestServerCatalogRetriesAfterBusy(t *testing.T) {
+	r, err := NewServerRenderer([]byte(testCatalogBundle), 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.timeout = time.Minute
+	hold, release := context.WithCancel(context.Background())
+	var wg sync.WaitGroup
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		_, _ = r.RenderContext(hold, []byte(`{}`), ServerRenderOptions{})
+	}()
+	takeAllRuntimes(t, r)
+	for i := 0; i < ssrMaxWaiting; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			_, _ = r.RenderContext(hold, []byte(`{}`), ServerRenderOptions{})
+		}()
+	}
+	waitForCondition(t, func() bool { return r.waiting.Load() == ssrMaxWaiting })
+	if _, err := r.CatalogContext(context.Background()); !errors.Is(err, ErrServerRenderBusy) {
+		t.Fatalf("a catalog call past the queue bound answered %v, want ErrServerRenderBusy", err)
+	}
+	release()
+	wg.Wait()
+	waitForCondition(t, func() bool { return len(r.pool) == cap(r.pool) && r.waiting.Load() == 0 })
+	cat, err := r.CatalogContext(context.Background())
+	if err != nil {
+		t.Fatalf("catalog after a busy answer: %v", err)
+	}
+	if !strings.Contains(string(cat), `"kind":"hero"`) {
+		t.Fatalf("catalog after a busy answer: %.200s", cat)
+	}
+}
+
+// Callers that ask for the catalog at the same time get one rendering of it: the first renders,
+// the others wait for its answer.
+func TestServerCatalogRenderedOnce(t *testing.T) {
+	r, err := NewServerRenderer([]byte(`var n = 0;
+function __wbRender(d, o) { return ""; }
+function __wbCatalog() { n++; return "{\"renders\":" + n + "}"; }`), 1) // one runtime: renders are counted in its n
+	if err != nil {
+		t.Fatal(err)
+	}
+	var wg sync.WaitGroup
+	got := make(chan string, 16)
+	for i := 0; i < 16; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			cat, err := r.CatalogContext(context.Background())
+			if err != nil {
+				t.Error(err)
+				return
+			}
+			got <- string(cat)
+		}()
+	}
+	wg.Wait()
+	close(got)
+	for cat := range got {
+		if cat != `{"renders":1}` {
+			t.Fatalf("a caller got %s: the catalog was rendered more than once", cat)
+		}
 	}
 }

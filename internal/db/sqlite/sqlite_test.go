@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -301,7 +302,11 @@ func TestJSONColumnKeepsScalarText(t *testing.T) {
 		if err := d.QueryRow(ctx, `SELECT value, typeof(value) FROM settings WHERE key = 'k'`).Scan(&raw, &typ); err != nil {
 			t.Fatal(err)
 		}
-		if string(raw) != v || typ != "text" {
+		want := map[string]string{`[1,2]`: `[1, 2]`, `{"a":1}`: `{"a": 1}`}[v] // as PostgreSQL prints jsonb
+		if want == "" {
+			want = v
+		}
+		if string(raw) != want || typ != "text" {
 			t.Errorf("settings value %s came back as %q (%s)", v, raw, typ)
 		}
 	}
@@ -336,5 +341,172 @@ func TestUniqueViolationNamesConstraint(t *testing.T) {
 	_, err := d.Exec(ctx, `INSERT INTO settings (key, value) VALUES ('blogname', '"x"'), ('blogname', '"y"')`)
 	if !errors.As(err, &pe) || pe.ConstraintName != "settings_pkey" {
 		t.Errorf("primary key violation: %v (%q)", err, pe.ConstraintName)
+	}
+}
+
+// A []time.Time parameter (unnest($1::timestamptz[])) carries the times in the stored form, so they
+// compare with timestamptz columns.
+func TestTimeSliceParameter(t *testing.T) {
+	d := openTest(t)
+	ctx := context.Background()
+	if _, err := d.Exec(ctx, `CREATE TABLE o (id integer PRIMARY KEY, at timestamptz)`); err != nil {
+		t.Fatal(err)
+	}
+	day := time.Date(2026, 12, 4, 0, 0, 0, 0, time.UTC)
+	if _, err := d.Exec(ctx, `INSERT INTO o VALUES (1, $1), (2, $2)`, day.Add(3*time.Hour), day.Add(30*time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	rows, err := d.Query(ctx, `SELECT x.idx, count(o.id) FROM unnest($1::timestamptz[], $2::timestamptz[]) WITH ORDINALITY AS x(s, e, idx)
+		LEFT JOIN o ON o.at >= x.s AND o.at < x.e GROUP BY x.idx ORDER BY x.idx`, []time.Time{day, day.AddDate(0, 0, 1)}, []time.Time{day.AddDate(0, 0, 1), day.AddDate(0, 0, 2)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []int
+	for rows.Next() {
+		var idx, n int
+		_ = rows.Scan(&idx, &n)
+		got = append(got, n)
+	}
+	if len(got) != 2 || got[0] != 1 || got[1] != 1 {
+		t.Errorf("per-day counts %v, want [1 1]", got)
+	}
+}
+
+// jsonb_build_object(k, true) holds a JSON true, so a containment test against a role's caps matches.
+func TestJSONBuildObjectBooleans(t *testing.T) {
+	d := openTest(t)
+	ctx := t.Context()
+	var obj string
+	var ok bool
+	if err := d.QueryRow(ctx, `SELECT jsonb_build_object('a', true, 'b', false, 'c', 1)::text,
+		'{"edit_posts":true}'::jsonb @> jsonb_build_object($1::text, true)`, "edit_posts").Scan(&obj, &ok); err != nil {
+		t.Fatal(err)
+	}
+	if obj != `{"a": true, "b": false, "c": 1}` || !ok {
+		t.Fatalf("got %s %v", obj, ok)
+	}
+}
+
+// $n::text[] bound to PostgreSQL's array text reads as the array, as a slice does.
+func TestArrayParameterAsPostgresText(t *testing.T) {
+	d := openTest(t)
+	ctx := t.Context()
+	var a, b string
+	var n int
+	if err := d.QueryRow(ctx, `SELECT $1::text[], $2::text[], (SELECT count(*) FROM (SELECT 1) x WHERE 2 = ANY($3::bigint[]))`,
+		`{users,"a b"}`, []string{"x"}, "{1,2}").Scan(&a, &b, &n); err != nil {
+		t.Fatal(err)
+	}
+	if a != `["users","a b"]` || b != `["x"]` || n != 1 {
+		t.Fatalf("got %s %s %d", a, b, n)
+	}
+}
+
+// A jsonb column cast to text reads as PostgreSQL prints jsonb: spaced, keys shorter first, last
+// duplicate wins, non-ASCII as it is.
+func TestJSONBTextAsPostgres(t *testing.T) {
+	d := openTest(t)
+	ctx := t.Context()
+	if _, err := d.Exec(ctx, `CREATE TABLE jt (id integer PRIMARY KEY, meta jsonb_text)`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := d.Exec(ctx, `INSERT INTO jt VALUES (1, $1)`, `{"kit":"x","a":[1,2.50,{"z":null}],"bb":"ş/\"\u0001","a":"last"}`); err != nil {
+		t.Fatal(err)
+	}
+	var s string
+	var n int
+	if err := d.QueryRow(ctx, `SELECT meta::text, (SELECT count(*) FROM jt WHERE meta::text LIKE '%' || $1 || '%') FROM jt`, `"kit": "x"`).Scan(&s, &n); err != nil {
+		t.Fatal(err)
+	}
+	if want := `{"a": "last", "bb": "ş/\"\u0001", "kit": "x"}`; s != want || n != 1 {
+		t.Fatalf("got %s %d, want %s", s, n, want)
+	}
+}
+
+// A boolean parameter made JSON (goo_order_state.go: jsonb_set(meta, ARRAY[k], to_jsonb($2::boolean)))
+// is JSON true, not the integer SQLite keeps booleans as.
+func TestBooleanToJSONB(t *testing.T) {
+	d := openTest(t)
+	ctx := t.Context()
+	var a, b, c string
+	if err := d.QueryRow(ctx, `SELECT jsonb_set('{"x":1}'::jsonb, ARRAY[$2::text], to_jsonb($1::boolean))::text,
+		jsonb_build_object('k', $1::boolean, 'n', $3::boolean)::text, to_jsonb(false)::text`, true, "_recorded_sales", false).Scan(&a, &b, &c); err != nil {
+		t.Fatal(err)
+	}
+	if a != `{"x": 1, "_recorded_sales": true}` || b != `{"k": true, "n": false}` || c != "false" {
+		t.Fatalf("got %s %s %s", a, b, c)
+	}
+}
+
+// jsonb_each's value keeps a JSON boolean (goo_order.go keeps stored bookkeeping flags this way).
+func TestJSONBEachKeepsBooleans(t *testing.T) {
+	d := openTest(t)
+	ctx := t.Context()
+	var got string
+	if err := d.QueryRow(ctx, `SELECT coalesce((SELECT jsonb_object_agg(e.key, e.value) FROM jsonb_each($1::jsonb) e
+		WHERE e.key = ANY($2::text[])), '{}'::jsonb)::text`, `{"a":true,"b":false,"c":{"x":[1]},"d":"s","e":null,"f":2}`,
+		[]string{"a", "b", "c", "d", "e", "f"}).Scan(&got); err != nil {
+		t.Fatal(err)
+	}
+	if want := `{"a": true, "b": false, "c": {"x": [1]}, "d": "s", "e": null, "f": 2}`; got != want {
+		t.Fatalf("got %s, want %s", got, want)
+	}
+}
+
+// t + (n * interval '1 second') in parentheses is timestamp arithmetic (goo_ext_memberships.go).
+func TestTimestampPlusParenthesisedInterval(t *testing.T) {
+	d := openTest(t)
+	ctx := t.Context()
+	now := time.Date(2026, 12, 4, 10, 0, 0, 0, time.UTC)
+	var in, out bool
+	if err := d.QueryRow(ctx, `SELECT $3 <= $1 + ($2 * interval '1 second'), $4 <= $1 + ($2 * interval '1 second')`,
+		now, int64(7*24*3600), now.Add(3*24*time.Hour), now.Add(8*24*time.Hour)).Scan(&in, &out); err != nil {
+		t.Fatal(err)
+	}
+	if !in || out {
+		t.Fatalf("got %v %v", in, out)
+	}
+}
+
+// A read-only transaction refuses writes as PostgreSQL does (25006), and its connection goes back
+// to the pool writable.
+func TestReadOnlyTransactionRefusesWrites(t *testing.T) {
+	d := openTest(t)
+	ctx := t.Context()
+	if _, err := d.Exec(ctx, `CREATE TABLE ro (x integer)`); err != nil {
+		t.Fatal(err)
+	}
+	for range 10 { // more than the pool's connections: none stays read-only
+		tx, err := d.BeginTx(ctx, pgx.TxOptions{AccessMode: pgx.ReadOnly})
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, err = tx.Exec(ctx, `DELETE FROM ro`)
+		var pe *pgconn.PgError
+		if !errors.As(err, &pe) || pe.Code != "25006" || !strings.Contains(pe.Message, "read-only") {
+			t.Fatalf("write in a read-only transaction: %v", err)
+		}
+		_ = tx.Rollback(ctx)
+	}
+	for range 10 {
+		if _, err := d.Exec(ctx, `INSERT INTO ro VALUES (1)`); err != nil {
+			t.Fatalf("write after read-only transactions: %v", err)
+		}
+	}
+}
+
+// d - n where d names a date of an inner query is date arithmetic (forum_engage.go: posting streaks).
+func TestDateAliasArithmetic(t *testing.T) {
+	d := openTest(t)
+	ctx := t.Context()
+	var n int
+	if err := d.QueryRow(ctx, `SELECT max(c) FROM (SELECT count(*) AS c FROM (
+		SELECT d - (row_number() OVER (ORDER BY d))::int AS grp FROM (
+			SELECT DISTINCT (x AT TIME ZONE 'UTC')::date AS d FROM (SELECT $1::timestamptz AS x UNION ALL SELECT $2 UNION ALL SELECT $3 UNION ALL SELECT $4) t) a) b
+		GROUP BY grp) c`, "2026-11-30 10:00:00", "2026-12-01 09:00:00", "2026-12-02 23:00:00", "2026-12-05 08:00:00").Scan(&n); err != nil {
+		t.Fatal(err)
+	}
+	if n != 3 {
+		t.Fatalf("streak %d, want 3", n)
 	}
 }

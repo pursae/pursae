@@ -290,6 +290,12 @@ func operandBefore(toks []token, end int) int {
 				continue
 			}
 		}
+		// a type after :: — the operand is the whole cast, x::jsonb, $1::numeric(19,4), x::text[]
+		if p >= 1 && toks[p].is(tOp, "::") {
+			if s := operandBefore(toks, prev(toks, p)); s >= 0 {
+				return s
+			}
+		}
 		return i
 	}
 }

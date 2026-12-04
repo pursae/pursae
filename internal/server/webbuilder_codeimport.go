@@ -1,6 +1,7 @@
 package server
 
 import (
+	"context"
 	"fmt"
 	"net/http"
 	"path"
@@ -142,7 +143,7 @@ func mcpWBImportCode(s *Server, c *gin.Context, args map[string]any) (any, error
 			return nil, err
 		}
 		doc.Sections = secs
-		if doc.Site, err = mcpSite(r, doc.Site, nil); err != nil {
+		if doc.Site, err = mcpSite(context.WithoutCancel(c.Request.Context()), r, doc.Site, nil); err != nil {
 			return nil, err
 		}
 		pagePatch := map[string]any{"layout": "canvas"}
@@ -250,7 +251,7 @@ func (s *Server) wbCodeTemplate(c *gin.Context, r *webbuilder.ServerRenderer, ty
 		return id, err
 	}
 	doc.Sections = secs
-	if doc.Site, err = mcpSite(r, doc.Site, nil); err != nil {
+	if doc.Site, err = mcpSite(context.WithoutCancel(c.Request.Context()), r, doc.Site, nil); err != nil {
 		return id, err
 	}
 	_, err = s.mcpSaveDoc(c, id, d, doc, page, nil, "publish", nil)
