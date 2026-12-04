@@ -231,6 +231,47 @@ func generateSQLiteSchema(t *testing.T, pool *pgxpool.Pool) string {
 		out.WriteString("\n")
 	}
 
+	// numeric(p,s) columns: PostgreSQL rounds every value written to the column's scale; SQLite
+	// stores what it gets (an SQL sum like 0.1 + 0.2 as 0.30000000000000004), so a trigger rounds.
+	nrows, err := pool.Query(ctx, `SELECT c.relname, a.attname, (a.atttypmod - 4) & 65535
+		FROM pg_attribute a JOIN pg_class c ON c.oid = a.attrelid JOIN pg_namespace n ON n.oid = c.relnamespace
+		WHERE n.nspname = 'public' AND c.relkind = 'r' AND a.atttypid = 'numeric'::regtype AND a.atttypmod > 0
+		  AND a.attnum > 0 AND NOT a.attisdropped ORDER BY 1, a.attnum`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	type scaled struct {
+		col   string
+		scale int
+	}
+	byTable := map[string][]scaled{}
+	var order []string
+	for nrows.Next() {
+		var tbl, col string
+		var sc int
+		if err := nrows.Scan(&tbl, &col, &sc); err != nil {
+			t.Fatal(err)
+		}
+		if byTable[tbl] == nil {
+			order = append(order, tbl)
+		}
+		byTable[tbl] = append(byTable[tbl], scaled{col, sc})
+	}
+	nrows.Close()
+	out.WriteString("-- numeric(p,s) values rounded to their scale on every write, as PostgreSQL does\n")
+	for _, tbl := range order {
+		var set, when, cols []string
+		for _, c := range byTable[tbl] {
+			set = append(set, fmt.Sprintf("%s = round(%s, %d)", c.col, c.col, c.scale))
+			when = append(when, fmt.Sprintf("NEW.%s <> round(NEW.%s, %d)", c.col, c.col, c.scale))
+			cols = append(cols, c.col)
+		}
+		body := fmt.Sprintf("WHEN %s BEGIN\n\tUPDATE %s SET %s WHERE rowid = NEW.rowid;\nEND;\n", strings.Join(when, " OR "), tbl, strings.Join(set, ", "))
+		fmt.Fprintf(&out, "CREATE TRIGGER %s_numeric_scale_insert AFTER INSERT ON %s FOR EACH ROW %s", tbl, tbl, body)
+		fmt.Fprintf(&out, "CREATE TRIGGER %s_numeric_scale_update AFTER UPDATE OF %s ON %s FOR EACH ROW %s", tbl, strings.Join(cols, ", "), tbl, body)
+	}
+	out.WriteString("\n")
+
 	// Triggers replacing the PL/pgSQL ones. updated_at: set on every update (recursive triggers are
 	// off, so the trigger's own UPDATE does not fire it again).
 	trows, err := pool.Query(ctx, `SELECT DISTINCT event_object_table FROM information_schema.triggers
@@ -255,6 +296,28 @@ END;
 CREATE TRIGGER posts_published_at_default_update AFTER UPDATE ON posts FOR EACH ROW
 WHEN NEW.published_at IS NULL AND NEW.status IN ('publish', 'private', 'future') BEGIN
 	UPDATE posts SET published_at = coalesce(NEW.created_at, now()) WHERE id = NEW.id;
+END;
+
+-- Full-text search (PostgreSQL: posts.search, a generated tsvector): a contentless FTS5 table of the
+-- folded title, excerpt and tag-stripped content, and their words through the configured stemmer (stem),
+-- kept by triggers; internal/db/sqlite SyncSearchStem rebuilds stem when the language changes.
+CREATE VIRTUAL TABLE posts_fts USING fts5(title, excerpt, content, stem, content='', contentless_delete=1,
+	tokenize='unicode61 remove_diacritics 0');
+CREATE TRIGGER posts_fts_insert AFTER INSERT ON posts FOR EACH ROW BEGIN
+	INSERT INTO posts_fts (rowid, title, excerpt, content, stem) SELECT NEW.id, pursae_fold(coalesce(NEW.title, '')),
+		pursae_fold(coalesce(NEW.excerpt, '')), pursae_fold(pursae_regexp_replace(coalesce(NEW.content, ''), '<[^>]*>', ' ', 'g')),
+		pursae_stem(coalesce(NEW.title, '') || ' ' || coalesce(NEW.excerpt, '') || ' ' || pursae_regexp_replace(coalesce(NEW.content, ''), '<[^>]*>', ' ', 'g'),
+			(SELECT cfg FROM search_stem_state));
+END;
+CREATE TRIGGER posts_fts_update AFTER UPDATE OF title, excerpt, content ON posts FOR EACH ROW BEGIN
+	DELETE FROM posts_fts WHERE rowid = OLD.id;
+	INSERT INTO posts_fts (rowid, title, excerpt, content, stem) SELECT NEW.id, pursae_fold(coalesce(NEW.title, '')),
+		pursae_fold(coalesce(NEW.excerpt, '')), pursae_fold(pursae_regexp_replace(coalesce(NEW.content, ''), '<[^>]*>', ' ', 'g')),
+		pursae_stem(coalesce(NEW.title, '') || ' ' || coalesce(NEW.excerpt, '') || ' ' || pursae_regexp_replace(coalesce(NEW.content, ''), '<[^>]*>', ' ', 'g'),
+			(SELECT cfg FROM search_stem_state));
+END;
+CREATE TRIGGER posts_fts_delete AFTER DELETE ON posts FOR EACH ROW BEGIN
+	DELETE FROM posts_fts WHERE rowid = OLD.id;
 END;
 
 -- posts and media share one id space (PostgreSQL: media.id defaults to nextval('posts_id_seq')):
@@ -420,6 +483,9 @@ func TestSQLiteSchemaMatchesPostgres(t *testing.T) {
 		}
 	}
 	for tbl := range liteCols {
+		if strings.HasPrefix(tbl, "posts_fts") {
+			continue // the FTS5 index (and its shadow tables): PostgreSQL's posts.search column
+		}
 		if _, ok := pgCols[tbl]; !ok {
 			t.Errorf("table %s exists only in SQLite", tbl)
 		}

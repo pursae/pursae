@@ -300,6 +300,7 @@ linux/arm64; versions from go.mod):
 
   Module                                     Version                              License        Copyright
   github.com/aymerick/douceur                v0.2.0                               MIT            2015 Aymerick JEHANNE
+  github.com/blevesearch/snowballstem        v0.9.0                               BSD-3-Clause   2001 Dr Martin Porter, 2004-2005 Richard Boulton, 2013 Yoshiki Shibukawa, 2006-2019 Olly Betts (the Snowball project)
   github.com/dlclark/regexp2/v2              v2.11.0                              MIT            Doug Clark
   github.com/dop251/goja                     v0.0.0-20261110204830-f493a2b600d6   MIT            2016 Dmitry Panov
   github.com/ebitengine/purego               v0.10.1                              Apache-2.0     The Ebitengine Authors (includes code from Go, BSD-3-Clause)

@@ -43,6 +43,9 @@ const searchStemLock = 0x77706f5354454d // "wpoSTEM"
 // (the trigger reads search_stem_state).
 func (s *Store) SyncSearchStem(ctx context.Context, locale string) (bool, error) {
 	want := SearchStemConfig(locale)
+	if st, ok := s.Pool.(db.SearchStemSyncer); ok { // SQLite: its full-text index keeps the stems
+		return st.SyncSearchStem(ctx, want)
+	}
 	conn, err := db.TryLock(ctx, s.Pool, db.KeyID(int64(searchStemLock)))
 	if err != nil || conn == nil {
 		return false, err

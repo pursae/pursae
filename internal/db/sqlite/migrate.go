@@ -19,7 +19,15 @@ func Migrate(ctx context.Context, d *DB) error {
 	if len(applied) > 0 {
 		slog.Info("sqlite: applied migrations", "count", len(applied), "first", applied[0], "last", applied[len(applied)-1])
 	}
-	return err
+	if err != nil {
+		return err
+	}
+	// schema_meta as PostgreSQL's Migrate keeps it: the schema guard (db.GuardSchema) and db.Pending
+	// then work on this database unchanged, through the translator.
+	if err := db.RecordMigrationMeta(ctx, d); err != nil {
+		return fmt.Errorf("schema_meta: %w", err)
+	}
+	return nil
 }
 
 func migrateFS(ctx context.Context, d *DB, fsys fs.FS, dir string) ([]string, error) {
