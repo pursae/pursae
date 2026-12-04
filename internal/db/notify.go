@@ -9,8 +9,9 @@ import (
 // Notifications between the processes sharing one database (settings cache, page cache purges).
 // Code outside internal/db sends and receives them through Notify and Listen, never with
 // pg_notify/LISTEN SQL of its own (the dialect lint, plan §8.2 rule 3). On PostgreSQL they are
-// NOTIFY/LISTEN; the SQLite adapter will use an in-process channel (Aşama 3.6), since one process
-// owns a SQLite database.
+// NOTIFY/LISTEN. On SQLite one process serves the database (dbopen.LockServe): notifications are
+// delivered in that process, and the CLI's reach it through a mailbox the server polls
+// (internal/db/sqlite/watch.go).
 //
 // Triggers in migrations that NOTIFY (0047, settings) stay SQL: they are part of the PostgreSQL schema.
 
@@ -23,6 +24,12 @@ type Notifier interface {
 // LocalListener is implemented by a DB whose Listen is in process.
 type LocalListener interface {
 	ListenLocal(channel string) Listener
+}
+
+// ChangeListener is implemented by a DB whose SQL cannot send notifications (no NOTIFY in a
+// trigger: SQLite): ListenChangesLocal also delivers an empty payload whenever the database changed.
+type ChangeListener interface {
+	ListenChangesLocal(channel string) Listener
 }
 
 // Notify sends payload on channel. On a transaction it is delivered when the transaction commits.
@@ -66,6 +73,17 @@ func Listen(ctx context.Context, d DB, channel string) (Listener, error) {
 		return nil, err
 	}
 	return pgListener{conn}, nil
+}
+
+// ListenChanges is Listen for a cache of a table that announces its own changes from SQL (the
+// settings trigger of migration 0047 on PostgreSQL, where this is exactly Listen). On a database
+// without such triggers (SQLite) the listener is also woken, with an empty payload, whenever the
+// database changed, from this process or another (the CLI); the caller re-reads on any payload.
+func ListenChanges(ctx context.Context, d DB, channel string) (Listener, error) {
+	if l, ok := d.(ChangeListener); ok {
+		return l.ListenChangesLocal(channel), nil
+	}
+	return Listen(ctx, d, channel)
 }
 
 type pgListener struct{ conn *pgx.Conn }

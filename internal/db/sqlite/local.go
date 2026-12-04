@@ -74,6 +74,8 @@ func (t *tx) XactLock(context.Context, db.LockKey) error { return nil }
 type broker struct {
 	mu   sync.Mutex
 	subs map[string]map[*listener]struct{}
+	// post hands a notification nobody here listens to to the serving process (DB.post, watch.go).
+	post func(channel, payload string)
 }
 
 // listenerBuffer is how many notifications a slow listener may fall behind before new ones are
@@ -85,6 +87,7 @@ type listener struct {
 	channel string
 	c       chan string
 	once    sync.Once
+	onClose func() // set before the listener is handed out
 }
 
 func (b *broker) listen(channel string) *listener {
@@ -101,7 +104,8 @@ func (b *broker) listen(channel string) *listener {
 	return l
 }
 
-func (b *broker) notify(channel, payload string) {
+// notify delivers payload to this process's listeners on channel and returns how many there are.
+func (b *broker) notify(channel, payload string) int {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	for l := range b.subs[channel] {
@@ -110,6 +114,15 @@ func (b *broker) notify(channel, payload string) {
 		default:
 			slog.Warn("sqlite: a notification listener is behind; dropped one", "channel", channel)
 		}
+	}
+	return len(b.subs[channel])
+}
+
+// send is what Notify does: deliver here, or when nobody here listens on the channel (the CLI),
+// leave it for the serving process.
+func (b *broker) send(channel, payload string) {
+	if b.notify(channel, payload) == 0 && b.post != nil {
+		b.post(channel, payload)
 	}
 }
 
@@ -127,27 +140,41 @@ func (l *listener) Close(context.Context) {
 		l.b.mu.Lock()
 		delete(l.b.subs[l.channel], l)
 		l.b.mu.Unlock()
+		if l.onClose != nil {
+			l.onClose()
+		}
 	})
 }
 
-// NotifyLocal implements db.Notifier on the pool: delivered at once.
-func (d *DB) NotifyLocal(channel, payload string) { d.broker.notify(channel, payload) }
+// NotifyLocal implements db.Notifier on the pool: delivered at once (to another process through
+// the mailbox, watch.go).
+func (d *DB) NotifyLocal(channel, payload string) { d.broker.send(channel, payload) }
 
-// ListenLocal implements db.LocalListener.
-func (d *DB) ListenLocal(channel string) db.Listener { return d.broker.listen(channel) }
+// ListenLocal implements db.LocalListener: this process's notifications, and the ones other
+// processes left in the mailbox (polled every WatchInterval).
+func (d *DB) ListenLocal(channel string) db.Listener {
+	l := d.broker.listen(channel)
+	d.startWatch()
+	return l
+}
+
+// ListenChangesLocal implements db.ChangeListener: ListenLocal plus an empty notification whenever
+// the database changed (PRAGMA data_version), from this process or another.
+func (d *DB) ListenChangesLocal(channel string) db.Listener { return d.listenChanges(channel) }
 
 // NotifyLocal implements db.Notifier on a transaction: delivered when the outermost transaction
 // commits, as PostgreSQL does; dropped on rollback.
 func (t *tx) NotifyLocal(channel, payload string) {
 	b := t.root().broker
-	t.AfterCommit(func() { b.notify(channel, payload) })
+	t.AfterCommit(func() { b.send(channel, payload) })
 }
 
 var (
-	_ db.Locker        = (*DB)(nil)
-	_ db.XactLocker    = (*DB)(nil)
-	_ db.XactLocker    = (*tx)(nil)
-	_ db.Notifier      = (*DB)(nil)
-	_ db.Notifier      = (*tx)(nil)
-	_ db.LocalListener = (*DB)(nil)
+	_ db.Locker         = (*DB)(nil)
+	_ db.XactLocker     = (*DB)(nil)
+	_ db.XactLocker     = (*tx)(nil)
+	_ db.Notifier       = (*DB)(nil)
+	_ db.Notifier       = (*tx)(nil)
+	_ db.LocalListener  = (*DB)(nil)
+	_ db.ChangeListener = (*DB)(nil)
 )

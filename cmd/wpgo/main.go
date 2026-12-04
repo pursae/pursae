@@ -234,6 +234,14 @@ func serve(ctx context.Context, cfg config.Config) error {
 	if err != nil {
 		return err
 	}
+	// SQLite: one serving process per database file (a second serve stops here; the CLI is fine).
+	// The lock goes with the process, also across a core update's exec.
+	unlock, err := dbopen.LockServe(pool)
+	if err != nil {
+		dbopen.Close(pool)
+		return err
+	}
+	defer unlock()
 	applied, err := dbopen.Migrate(ctx, pool)
 	if err != nil {
 		dbopen.Close(pool)
