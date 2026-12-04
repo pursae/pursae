@@ -223,8 +223,10 @@ func TestThemePreviewSandboxForgotten(t *testing.T) {
 	if left := heldBy(sb); len(left) != 0 {
 		t.Fatalf("closed sandbox still held by %v", left)
 	}
-	if db.PgxPool(pool).Stat().TotalConns() != 0 {
+	if pg := db.PgxPool(pool); pg != nil && pg.Stat().TotalConns() != 0 {
 		t.Fatal("the sandbox pool is open")
+	} else if pg == nil && pool.Ping(context.Background()) == nil {
+		t.Fatal("the sandbox database is open")
 	}
 	for _, name := range []string{"fwLimiters", "seogoState", "gooTplCache"} {
 		if !processStateHas[name](srv) {

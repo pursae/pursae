@@ -18,6 +18,7 @@ import (
 	"strings"
 	"testing"
 
+	"wpgo/internal/db"
 	"wpgo/internal/store"
 )
 
@@ -245,14 +246,16 @@ func TestBmgrRoundTrip(t *testing.T) {
 	if probe["link"] != newURL+"/about/" {
 		t.Errorf("the old address was not rewritten: %v", probe)
 	}
-	var seq int64
-	if err := pool.QueryRow(ctx, `SELECT nextval(pg_get_serial_sequence('posts', 'id'))`).Scan(&seq); err != nil {
+	var maxID, seq int64
+	_ = pool.QueryRow(ctx, `SELECT COALESCE(max(id), 0) FROM posts`).Scan(&maxID)
+	if err := pool.QueryRow(ctx, `INSERT INTO posts (type, title) VALUES ('post', 'sequence probe') RETURNING id`).Scan(&seq); err != nil {
 		t.Fatal(err)
 	}
-	var maxID int64
-	_ = pool.QueryRow(ctx, `SELECT COALESCE(max(id), 0) FROM posts`).Scan(&maxID)
+	if _, err := pool.Exec(ctx, `DELETE FROM posts WHERE id = $1`, seq); err != nil {
+		t.Fatal(err)
+	}
 	if seq <= maxID {
-		t.Errorf("the posts sequence (%d) is behind the restored ids (%d)", seq, maxID)
+		t.Errorf("the next post id (%d) is behind the restored ids (%d)", seq, maxID)
 	}
 	var safety int
 	for _, e := range srv.bmgrList() {
@@ -404,8 +407,7 @@ func TestBmgrPartialRestoreKeepsLinks(t *testing.T) {
 		check(cat)
 	}
 	// The lifted keys are back in their original form.
-	var def string
-	if err := pool.QueryRow(ctx, `SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conname = 'media_post_fk'`).Scan(&def); err != nil ||
+	if def, err := db.ConstraintDef(ctx, pool, "media", "media_post_fk"); err != nil ||
 		!strings.Contains(def, "ON DELETE SET NULL") || strings.Contains(def, "DEFERRABLE") {
 		t.Errorf("media_post_fk after the restores: %q %v", def, err)
 	}
