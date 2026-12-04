@@ -1,6 +1,7 @@
 package sqlite
 
 import (
+	"encoding/json"
 	"strconv"
 	"strings"
 	"sync"
@@ -49,6 +50,7 @@ func translate(toks []token) []token {
 	toks = trimFrom(toks)
 	toks = arraySlices(toks)
 	toks = withinGroup(toks)
+	toks = jsonbMinusTyped(toks)
 	toks = jsonbConcat(toks)
 	toks = casts(toks)
 	toks = intervals(toks)
@@ -56,9 +58,11 @@ func translate(toks []token) []token {
 	toks = keywords(toks)
 	toks = binaryRewrites(toks)
 	toks = jsonbMinus(toks)
+	toks = likeEscape(toks)
 	toks = anyAll(toks)
 	toks = offsetWithoutLimit(toks)
 	toks = arraySubqueries(toks)
+	toks = nullsOrder(toks)
 	toks = insertSelectConflict(toks)
 	toks = ddl(toks)
 	toks = decimalAggregates(toks)
@@ -184,13 +188,32 @@ func castInto(operand []token, typ string) []token {
 		}
 	}
 	switch {
-	case strings.HasSuffix(typ, "[]"), base == "jsonb", base == "json", base == "boolean", base == "bool":
+	case base == "jsonb", base == "json":
+		// json(x): the value as JSON (SQLite marks it with the JSON subtype), so json_object, json_array
+		// and json_set embed it as JSON, as PostgreSQL's jsonb does, instead of quoting it as a string.
+		return call("json", operand)
+	case base == "boolean", base == "bool":
+		return call("pursae_bool", operand) // 'true'/'false'/'t'/'f'/1/0 → 1/0, as PostgreSQL reads them
+	case strings.HasSuffix(typ, "[]"):
+		base = strings.TrimSuffix(base, "[]")
+		// a PostgreSQL array literal '{a,b}' → the JSON array '["a","b"]' (arrays are JSON here)
+		if lit := trimSpace(operand); len(lit) == 1 && lit[0].kind == tString {
+			if j, ok := pgArrayLiteral(lit[0].text, base); ok {
+				return []token{str(j)}
+			}
+		}
+		if lit := trimSpace(operand); len(lit) == 1 && lit[0].kind == tParam {
+			return call("pursae_pgarray", operand, []token{str(base)})
+		}
 		return operand
 	case base == "int", base == "integer", base == "bigint", base == "int8", base == "int4", base == "int2", base == "smallint":
 		return castAs(operand, "INTEGER")
 	case base == "float8", base == "float4", base == "float", base == "real", base == "double precision",
 		base == "numeric", base == "decimal":
 		return castAs(operand, "REAL")
+	case base == "text" && (isJSONB(operand) || isCall(operand, "json")):
+		// jsonb::text: PostgreSQL's text of the value ({"k": 1}), which code matches with LIKE
+		return call("pursae_jsonb_out", operand)
 	case base == "text", base == "varchar", base == "character varying", base == "char", base == "character",
 		base == "name", base == "uuid", base == "regclass", base == "regconfig", base == "citext":
 		return castAs(operand, "TEXT")
@@ -200,8 +223,20 @@ func castInto(operand []token, typ string) []token {
 		return call("date", operand)
 	case base == "interval":
 		return call("pursae_interval", operand)
+	case base == "bytea":
+		return castAs(operand, "BLOB")
 	}
 	return nil
+}
+
+// isCall reports whether op is one call of the function name: name(…).
+func isCall(op []token, name string) bool {
+	op = trimSpace(op)
+	if len(op) < 3 || !op[0].kw(name) {
+		return false
+	}
+	n := next(op, 1)
+	return n < len(op) && op[n].is(tPunct, "(") && matchClose(op, n) == len(op)-1
 }
 
 func castAs(operand []token, typ string) []token {
@@ -358,6 +393,21 @@ func lockingClauses(toks []token) []token {
 func keywords(toks []token) []token {
 	for i := 0; i < len(toks); i++ {
 		switch {
+		case toks[i].kw("nextval"):
+			// nextval('seq') → pursae_nextval('seq', seed) (sequence.go)
+			o := next(toks, i+1)
+			if o >= len(toks) || !toks[o].is(tPunct, "(") {
+				continue
+			}
+			c := matchClose(toks, o)
+			arg := trimSpace(toks[o+1 : c])
+			if len(arg) != 1 || arg[0].kind != tString {
+				continue
+			}
+			name := strings.Trim(arg[0].text, "'")
+			if repl, err := nextvalCall(name); err == nil {
+				toks = replace(toks, i, c, repl...)
+			}
 		case toks[i].kw("to_regclass"):
 			// to_regclass('[public.]name') → the name when SQLite has such a table, index or view
 			o := next(toks, i+1)
@@ -573,15 +623,76 @@ func isJSONB(op []token) bool {
 	if len(op) == 0 {
 		return false
 	}
+	// (…) around the whole operand: what is inside
+	if op[0].is(tPunct, "(") && matchClose(op, 0) == len(op)-1 {
+		return isJSONB(op[1 : len(op)-1])
+	}
+	// CASE … THEN a … ELSE b END: jsonb when a branch is
+	if op[0].kw("CASE") && matchEnd(op, 0) == len(op)-1 {
+		depth, from := 0, -1
+		for j := 1; j < len(op)-1; j++ {
+			t := op[j]
+			switch {
+			case t.is(tPunct, "(") || t.kw("CASE"):
+				depth++
+			case t.is(tPunct, ")") || t.kw("END"):
+				depth--
+			case depth == 0 && (t.kw("THEN") || t.kw("ELSE")):
+				from = j + 1
+			case depth == 0 && t.kw("WHEN") && from >= 0:
+				if isJSONB(op[from:j]) {
+					return true
+				}
+				from = -1
+			}
+		}
+		return from >= 0 && isJSONB(op[from:len(op)-1])
+	}
+	// a - b / a || b at the top: the type of the leftmost operand (jsonb minus a key is jsonb)
+	depth := 0
+	for j, t := range op {
+		if t.is(tPunct, "(") || t.kw("CASE") {
+			depth++
+		} else if t.is(tPunct, ")") || t.kw("END") {
+			depth--
+		} else if depth == 0 && j > 0 && (t.is(tOp, "-") || t.is(tOp, "||")) {
+			return isJSONB(op[:j])
+		}
+	}
+	// a column that is jsonb in every table (meta, billing, …): PostgreSQL types meta || '{"k":1}' by it
+	if last := op[len(op)-1]; last.kind == tIdent && jsonColumns[strings.ToLower(last.text)] &&
+		(len(op) == 1 || (len(op) == 3 && op[1].is(tPunct, "."))) {
+		return true
+	}
+	// a literal that is a JSON object or array: PostgreSQL reads '{"k":1}' next to jsonb as jsonb
+	if len(op) == 1 && op[0].kind == tString {
+		lit := strings.ReplaceAll(strings.TrimSuffix(strings.TrimPrefix(op[0].text, "'"), "'"), "''", "'")
+		if (strings.HasPrefix(lit, "{") || strings.HasPrefix(lit, "[")) && json.Valid([]byte(lit)) {
+			return true
+		}
+	}
 	if p := prev(op, len(op)); p >= 0 {
 		if s := prev(op, p); s >= 0 && op[s].is(tOp, "::") && (op[p].kw("jsonb") || op[p].kw("json")) {
 			return true
+		}
+		// …::text[]: an array, which || concatenates as jsonb arrays do here
+		if op[p].is(tPunct, "]") {
+			for k := p; k >= 0; k-- {
+				if op[k].is(tOp, "::") {
+					return true
+				}
+				if op[k].kind == tSpace || op[k].kind == tPunct || op[k].kind == tIdent {
+					continue
+				}
+				break
+			}
 		}
 	}
 	if op[0].kind == tIdent {
 		name := strings.ToLower(op[0].text)
 		switch {
-		case strings.HasPrefix(name, "jsonb_build") || name == "to_jsonb" || name == "jsonb_set" || name == "jsonb_strip_nulls" || name == "pursae_array_slice":
+		case strings.HasPrefix(name, "jsonb_build") || name == "to_jsonb" || name == "jsonb_set" || name == "jsonb_strip_nulls" || name == "pursae_array_slice" ||
+			name == "json" || name == "jsonb_agg" || name == "jsonb_object_agg": // json(x) is a cast to jsonb already rewritten
 			return true
 		case name == "coalesce":
 			n := next(op, 1)
@@ -714,6 +825,9 @@ var functionNames = map[string]string{
 	"array_to_string":       "pursae_array_to_string",
 	"array_position":        "pursae_array_position",
 	"cardinality":           "json_array_length",
+	"set_config":            "pursae_set_config",
+	"pg_input_is_valid":     "pursae_input_is_valid",
+	"initcap":               "pursae_initcap",
 	"array_length":          "pursae_array_length",
 	"array_append":          "pursae_array_append",
 	"bool_or":               "max",
@@ -722,6 +836,46 @@ var functionNames = map[string]string{
 	"clock_timestamp":       "now",
 	"statement_timestamp":   "now",
 	"transaction_timestamp": "now",
+}
+
+// jsonBoolArgs turns a bare true/false argument of the call opening at open into json('true'):
+// SQLite's TRUE is the integer 1, so json_object('k', true) would hold {"k":1} where PostgreSQL's
+// jsonb_build_object holds {"k":true} (and `caps @> jsonb_build_object($1::text, true)` would never match).
+func jsonBoolArgs(toks []token, open int) []token {
+	c := matchClose(toks, open)
+	if c < 0 {
+		return toks
+	}
+	depth := 0
+	for j := c - 1; j > open; j-- {
+		t := toks[j]
+		if t.kind == tPunct && (t.text == ")" || t.text == "]") {
+			depth++
+		} else if t.kind == tPunct && (t.text == "(" || t.text == "[") {
+			depth--
+		}
+		if depth != 0 {
+			continue
+		}
+		end := j
+		if t.kw("pursae_bool") { // x::boolean
+			if o := next(toks, j+1); o < c && toks[o].is(tPunct, "(") {
+				end = matchClose(toks, o)
+			}
+		} else if !(t.kw("true") || t.kw("false")) {
+			continue
+		}
+		p, n := prev(toks, j), next(toks, end+1)
+		if end < 0 || !(toks[p].is(tPunct, "(") || toks[p].is(tPunct, ",")) || !(toks[n].is(tPunct, ")") || toks[n].is(tPunct, ",")) {
+			continue
+		}
+		if end == j {
+			toks = replace(toks, j, j, call("json", []token{str(strings.ToLower(t.text))})...)
+		} else {
+			toks = replace(toks, j, end, call("json", call("pursae_jbool", clone(toks[j:end+1])))...)
+		}
+	}
+	return toks
 }
 
 // functions renames calls and rewrites extract(field FROM x) → pursae_extract('field', x).
@@ -741,6 +895,17 @@ func functions(toks []token) []token {
 		name := strings.ToLower(t.text)
 		if to, ok := functionNames[name]; ok {
 			toks[i] = ident(to)
+			switch to {
+			case "json_object", "json_array":
+				toks = jsonBoolArgs(toks, n)
+			case "pursae_to_jsonb":
+				// to_jsonb(x::boolean) is true/false; SQLite's boolean is the integer 1/0
+				if c := matchClose(toks, n); c > 0 {
+					if arg := trimSpace(toks[n+1 : c]); isCall(arg, "pursae_bool") || (len(arg) == 1 && (arg[0].kw("true") || arg[0].kw("false"))) {
+						toks[i] = ident("pursae_jbool")
+					}
+				}
+			}
 			continue
 		}
 		if name == "extract" || name == "date_part" {
@@ -768,7 +933,7 @@ func functions(toks []token) []token {
 				}
 				field, val = trimSpace(parts[0]), trimSpace(parts[1])
 			}
-			toks = replace(toks, i, c, call("pursae_extract", field, clone(val))...)
+			toks = replace(toks, i, c, call("pursae_extract", field, tsDifference(clone(val)))...)
 		}
 	}
 	return toks
@@ -777,11 +942,48 @@ func functions(toks []token) []token {
 // isInterval reports an operand that is an interval: a pursae_interval / pursae_make_interval call.
 func isInterval(op []token) bool {
 	op = trimSpace(op)
-	return len(op) > 0 && (op[0].kw("pursae_interval") || op[0].kw("pursae_make_interval"))
+	if len(op) == 0 {
+		return false
+	}
+	if op[0].kw("pursae_interval") || op[0].kw("pursae_make_interval") || op[0].kw("pursae_interval_mul") {
+		return true
+	}
+	// (…) around the whole operand: an interval inside, ($2 * interval '1 second') included
+	if op[0].is(tPunct, "(") && matchClose(op, 0) == len(op)-1 {
+		inner := op[1 : len(op)-1]
+		depth := 0
+		for j, t := range inner {
+			if t.is(tPunct, "(") {
+				depth++
+			} else if t.is(tPunct, ")") {
+				depth--
+			} else if depth == 0 && t.is(tOp, "*") {
+				return isInterval(inner[:j]) || isInterval(inner[j+1:])
+			}
+		}
+		return isInterval(inner)
+	}
+	return false
 }
 
 // intervalArithmetic: t + i, t - i (i an interval) → pursae_ts_add(t, i, ±1); i * n → pursae_interval_mul(i, n).
 func intervalArithmetic(toks []token) []token {
+	// names given to a date in the statement (… ::date AS d): d - n is date arithmetic too
+	dateNames := map[string]bool{}
+	for i := range toks {
+		if !toks[i].kw("AS") {
+			continue
+		}
+		n, p := next(toks, i+1), prev(toks, i)
+		if n >= len(toks) || toks[n].kind != tIdent || p < 0 {
+			continue
+		}
+		if s := operandBefore(toks, p); s >= 0 {
+			if op := trimSpace(toks[s : p+1]); len(op) > 2 && op[0].kw("date") && op[1].is(tPunct, "(") && matchClose(op, 1) == len(op)-1 {
+				dateNames[strings.ToLower(toks[n].text)] = true
+			}
+		}
+	}
 	for i := 0; i < len(toks); i++ {
 		t := toks[i]
 		if t.kind != tOp || (t.text != "+" && t.text != "-" && t.text != "*") {
@@ -795,7 +997,30 @@ func intervalArithmetic(toks []token) []token {
 			continue
 		}
 		left, right := clone(toks[ls:l+1]), clone(toks[r:re+1])
+		isDate := func(op []token) bool {
+			op = trimSpace(op)
+			if len(op) == 1 && op[0].kind == tIdent && dateNames[strings.ToLower(op[0].text)] {
+				return true
+			}
+			return len(op) > 0 && op[0].kw("date") && len(op) > 2
+		}
 		switch {
+		case t.text != "*" && isDate(left) && isDate(right) && t.text == "-":
+			toks = replace(toks, ls, re, call("pursae_date_diff", left, right)...) // date - date: days
+			i = ls
+			continue
+		case t.text != "*" && isDate(left) && !isInterval(right):
+			sign := "1"
+			if t.text == "-" {
+				sign = "-1"
+			}
+			toks = replace(toks, ls, re, call("pursae_date_add", left, right, []token{{tNumber, sign}})...) // date ± days
+			i = ls
+			continue
+		case t.text == "+" && isDate(right) && !isInterval(left):
+			toks = replace(toks, ls, re, call("pursae_date_add", right, left, []token{{tNumber, "1"}})...)
+			i = ls
+			continue
 		case t.text == "*" && isInterval(left):
 			toks = replace(toks, ls, re, call("pursae_interval_mul", left, right)...)
 		case t.text == "*" && isInterval(right):
@@ -944,6 +1169,10 @@ func tableFunctions(toks []token) []token {
 		if toks[i].kind != tIdent {
 			continue
 		}
+		if name == "generate_series" {
+			toks = generateSeries(toks, i)
+			continue
+		}
 		var cols []string // default column names
 		switch name {
 		case "unnest":
@@ -960,6 +1189,38 @@ func tableFunctions(toks []token) []token {
 		p := prev(toks, i)
 		if p >= 0 && toks[p].kw("LATERAL") {
 			p = prev(toks, p)
+		}
+		// SELECT (f(x))::type — the set-returning call parenthesised (and cast) as the whole select list
+		if p >= 0 && toks[p].is(tPunct, "(") && cols != nil {
+			if pp := prev(toks, p); pp >= 0 && toks[pp].kw("SELECT") {
+				o := next(toks, i+1)
+				c := -1
+				if o < len(toks) && toks[o].is(tPunct, "(") {
+					c = matchClose(toks, o)
+				}
+				pc := matchClose(toks, p)
+				if c > 0 && next(toks, c+1) == pc {
+					args := splitArgs(toks[o+1 : c])
+					col := "value"
+					if strings.HasSuffix(name, "keys") {
+						col = "key"
+					}
+					if len(args) == 1 && name != "unnest" || name == "unnest" && len(args) == 1 {
+						end := pc
+						if n := next(toks, pc+1); n < len(toks) && toks[n].is(tOp, "::") {
+							if _, e := castType(toks, n+1); e > 0 {
+								end = e
+							}
+						}
+						from := append([]token{space(), ident("FROM"), space()}, call("json_each", clone(trimSpace(args[0])))...)
+						rest := clone(toks[pc : end+1])
+						repl := append([]token{ident(col)}, rest...)
+						repl = append(repl, from...)
+						toks = replace(toks, i, end, repl...)
+						continue
+					}
+				}
+			}
 		}
 		inSelectList := p >= 0 && toks[p].kw("SELECT")
 		if p < 0 || !(toks[p].kw("FROM") || toks[p].kw("JOIN") || inSelectList || (toks[p].is(tPunct, ",") && inFromList(toks, p))) {
@@ -1406,7 +1667,8 @@ func directJSONEach(toks []token, i, c int, name string, arg []token) []token {
 	for k, sname := range src {
 		expr := alias + "." + sname
 		if sname == "value" && jsonValue {
-			expr = "json_quote(" + expr + ")"
+			// json_each's value of a JSON true/false is the integer 1/0: its type keeps the boolean
+			expr = "json(CASE " + alias + ".type WHEN 'true' THEN 'true' WHEN 'false' THEN 'false' ELSE json_quote(" + expr + ") END)"
 		}
 		if sname == "ordinality" {
 			expr = "(" + alias + ".key + 1)"
@@ -1491,6 +1753,14 @@ func arraySlices(toks []token) []token {
 		if e < 0 || toks[e].kind == tOp || (toks[e].kind == tIdent && isOperatorKeyword(toks[e].text)) {
 			continue // not a subscript
 		}
+		if next(toks, i+1) == c {
+			continue // [] of an array type
+		}
+		if toks[e].kind == tIdent {
+			if p := prev(toks, e); p >= 0 && toks[p].is(tOp, "::") {
+				continue // x::bigint[…]: a type, not a subscript
+			}
+		}
 		start := operandBefore(toks, e)
 		if start < 0 {
 			continue
@@ -1554,4 +1824,265 @@ func withinGroup(toks []token) []token {
 		toks = replace(toks, i, c2, call(name, clone(expr), frac)...)
 	}
 	return toks
+}
+
+// jsonbMinusTyped: x - e::text / e::text[] (a key, or an array of keys) → pursae_jremove(x, e). It runs
+// before casts, which hide the type: once $1::text[] is $1, x - $1 reads as arithmetic and SQLite
+// turns the object into 0 (a data loss the jsonbMinus rule after casts cannot see).
+func jsonbMinusTyped(toks []token) []token {
+	for i := 0; i < len(toks); i++ {
+		if !toks[i].is(tOp, "-") {
+			continue
+		}
+		r := next(toks, i+1)
+		re := operandAfter(toks, r)
+		if re < 0 {
+			continue
+		}
+		n := next(toks, re+1)
+		if n >= len(toks) || !toks[n].is(tOp, "::") {
+			continue
+		}
+		typ, end := castType(toks, n+1)
+		base := strings.TrimSuffix(typ, "[]")
+		if end < 0 || !(base == "text" || base == "varchar" || base == "character varying") {
+			continue
+		}
+		l := prev(toks, i)
+		ls := operandBefore(toks, l)
+		if ls < 0 {
+			continue
+		}
+		toks = replace(toks, ls, end, call("pursae_jremove", clone(toks[ls:l+1]), clone(toks[r:re+1]))...)
+		i = ls
+	}
+	return toks
+}
+
+// generateSeries: generate_series(a, b[, step]) [AS] g in FROM → a recursive CTE with the column g
+// (SQLite's generate_series is an extension modernc does not build in). Integers only.
+func generateSeries(toks []token, i int) []token {
+	p := prev(toks, i)
+	if p < 0 || !(toks[p].kw("FROM") || toks[p].kw("JOIN") || (toks[p].is(tPunct, ",") && inFromList(toks, p))) {
+		return toks
+	}
+	o := next(toks, i+1)
+	if o >= len(toks) || !toks[o].is(tPunct, "(") {
+		return toks
+	}
+	c := matchClose(toks, o)
+	args := splitArgs(toks[o+1 : c])
+	if len(args) < 2 || len(args) > 3 {
+		return toks
+	}
+	step := []token{{tNumber, "1"}}
+	if len(args) == 3 {
+		step = clone(trimSpace(args[2]))
+	}
+	end, alias := c, "generate_series"
+	j := next(toks, c+1)
+	if j < len(toks) && toks[j].kw("AS") {
+		j = next(toks, j+1)
+	}
+	if j < len(toks) && toks[j].kind == tIdent && !isClauseWord(toks[j].text) && !toks[j].kw("JOIN") {
+		alias, end = toks[j].text, j
+	}
+	sql := "(WITH RECURSIVE pursae_series(v) AS (SELECT " + join(trimSpace(args[0])) + " UNION ALL SELECT v + (" + join(step) +
+		") FROM pursae_series WHERE v + (" + join(step) + ") <= " + join(trimSpace(args[1])) + ") SELECT v AS " + alias + " FROM pursae_series) AS " + alias
+	return replace(toks, i, end, lex(sql)...)
+}
+
+// nullsOrder writes PostgreSQL's NULL placement into every ORDER BY item that does not name one:
+// PostgreSQL sorts NULLs as the largest value (last ascending, first descending), SQLite as the
+// smallest. A role list ordered by array_position(…) put the unlisted roles first otherwise.
+func nullsOrder(toks []token) []token {
+	for i := 0; i < len(toks); i++ {
+		if !toks[i].kw("ORDER") {
+			continue
+		}
+		b := next(toks, i+1)
+		if b >= len(toks) || !toks[b].kw("BY") {
+			continue
+		}
+		// the items run to a closing parenthesis, a clause word or the end, at this depth
+		start, depth := b+1, 0
+		end := len(toks)
+		for j := start; j < len(toks); j++ {
+			t := toks[j]
+			if t.is(tPunct, "(") || t.is(tPunct, "[") {
+				depth++
+			} else if t.is(tPunct, ")") || t.is(tPunct, "]") {
+				if depth == 0 {
+					end = j
+					break
+				}
+				depth--
+			} else if depth == 0 && (t.is(tPunct, ";") || (t.kind == tIdent && orderStop(t.text))) {
+				end = j
+				break
+			}
+		}
+		var out []token
+		for k, item := range splitArgs(toks[start:end]) {
+			if k > 0 {
+				out = append(out, punct(","))
+			}
+			out = append(out, nullsItem(item)...)
+		}
+		toks = replace(toks, start, end-1, out...)
+		i = start
+	}
+	return toks
+}
+
+func orderStop(w string) bool {
+	switch strings.ToUpper(w) {
+	case "LIMIT", "OFFSET", "FOR", "UNION", "EXCEPT", "INTERSECT", "ROWS", "RANGE", "GROUPS", "FETCH", "RETURNING", "ON":
+		return true
+	}
+	return false
+}
+
+// nullsItem appends NULLS LAST (ascending) or NULLS FIRST (DESC) to one ORDER BY item without NULLS.
+func nullsItem(item []token) []token {
+	trimmed := trimSpace(item)
+	if len(trimmed) == 0 {
+		return item
+	}
+	for _, t := range trimmed {
+		if t.kw("NULLS") {
+			return item
+		}
+	}
+	nulls := "LAST"
+	if trimmed[len(trimmed)-1].kw("DESC") {
+		nulls = "FIRST"
+	}
+	lead := item[:len(item)-len(trimSpaceLeft(item))]
+	tail := item[len(lead)+len(trimmed):]
+	out := append(clone(lead), trimmed...)
+	out = append(out, space(), ident("NULLS"), space(), ident(nulls))
+	return append(out, tail...)
+}
+
+func trimSpaceLeft(toks []token) []token {
+	for len(toks) > 0 && toks[0].kind == tSpace {
+		toks = toks[1:]
+	}
+	return toks
+}
+
+// jsonColumns are the column names that are jsonb in every table of the schema (a name that is
+// jsonb in one table and text in another, like value, is left out). TestJSONColumnsMatchSchema keeps
+// the list true.
+var jsonColumns = map[string]bool{}
+
+func init() {
+	for _, c := range strings.Fields(`attributes availability backup_codes billing blocks capabilities categories children cities conditions
+		cross_sell_ids data default_attributes details doc downloads email_fields email_restrictions events
+		excluded_product_categories excluded_product_ids features fields fonts gallery_ids items labels locations meta
+		missing_permissions notes object_types page payload persons postcodes posted product_categories product_ids
+		profile progress published_data redirect_uris report rules schema scopes session settings start supports taxes
+		to_addrs transports upsell_ids used_by variation_attrs`) {
+		jsonColumns[c] = true
+	}
+}
+
+// tsDifference: a - b of two timestamps (inside extract(epoch FROM a - b)) → pursae_ts_diff(a, b), the
+// interval PostgreSQL gives; SQLite would subtract the texts as numbers. b an interval is left alone
+// (that is timestamp arithmetic, intervalArithmetic).
+func tsDifference(val []token) []token {
+	val = trimSpace(val)
+	if len(val) > 2 && val[0].is(tPunct, "(") && matchClose(val, 0) == len(val)-1 {
+		return tsDifference(val[1 : len(val)-1]) // (a - b)
+	}
+	depth := 0
+	for j, t := range val {
+		if t.is(tPunct, "(") {
+			depth++
+		} else if t.is(tPunct, ")") {
+			depth--
+		}
+		if depth != 0 || !t.is(tOp, "-") || j == 0 {
+			continue
+		}
+		left, right := trimSpace(val[:j]), trimSpace(val[j+1:])
+		if len(left) == 0 || len(right) == 0 || isInterval(right) || right[0].kw("interval") || right[0].kw("make_interval") {
+			return val
+		}
+		return call("pursae_ts_diff", clone(left), clone(right))
+	}
+	return val
+}
+
+// likeEscape adds ESCAPE '\' to every LIKE without one: backslash is PostgreSQL's default LIKE escape
+// (the code escapes % and _ in search terms with it); SQLite has no default.
+func likeEscape(toks []token) []token {
+	for i := 0; i < len(toks); i++ {
+		if !toks[i].kw("LIKE") {
+			continue
+		}
+		r := next(toks, i+1)
+		re := exprAfter(toks, r)
+		if re < 0 {
+			continue
+		}
+		if n := next(toks, re+1); n < len(toks) && toks[n].kw("ESCAPE") {
+			continue
+		}
+		toks = replace(toks, re+1, re, space(), ident("ESCAPE"), space(), token{tString, `'\'`})
+		i = re
+	}
+	return toks
+}
+
+// pgArrayLiteral turns PostgreSQL's array literal text ('{a,"b c",3}', quotes included in lit) into
+// the JSON array of the element type: numbers for integer/numeric arrays, strings otherwise.
+func pgArrayLiteral(lit, base string) (string, bool) {
+	body := strings.ReplaceAll(strings.TrimSuffix(strings.TrimPrefix(lit, "'"), "'"), "''", "'")
+	body = strings.TrimSpace(body)
+	if !strings.HasPrefix(body, "{") || !strings.HasSuffix(body, "}") {
+		return "", false
+	}
+	body = body[1 : len(body)-1]
+	var elems []any
+	numeric := base == "int" || base == "integer" || base == "bigint" || base == "int8" || base == "int4" || base == "smallint" || base == "numeric" || base == "float8"
+	for body != "" {
+		var e string
+		if body[0] == '"' {
+			end := 1
+			var b strings.Builder
+			for end < len(body) && body[end] != '"' {
+				if body[end] == '\\' && end+1 < len(body) {
+					end++
+				}
+				b.WriteByte(body[end])
+				end++
+			}
+			e, body = b.String(), strings.TrimLeft(body[min(end+1, len(body)):], " ")
+		} else {
+			k := strings.IndexByte(body, ',')
+			if k < 0 {
+				k = len(body)
+			}
+			e, body = strings.TrimSpace(body[:k]), body[k:]
+		}
+		body = strings.TrimPrefix(strings.TrimSpace(body), ",")
+		if numeric {
+			if n, err := strconv.ParseFloat(e, 64); err == nil {
+				elems = append(elems, json.Number(strconv.FormatFloat(n, 'f', -1, 64)))
+				continue
+			}
+		}
+		if strings.EqualFold(e, "NULL") {
+			elems = append(elems, nil)
+			continue
+		}
+		elems = append(elems, e)
+	}
+	if elems == nil {
+		elems = []any{}
+	}
+	b, err := json.Marshal(elems)
+	return string(b), err == nil
 }

@@ -57,7 +57,8 @@ func DSN(path string) string {
 		"synchronous(NORMAL)",
 		"foreign_keys(ON)",
 		"temp_store(MEMORY)",
-		"cache_size(-2000)", // about 2 MB of page cache per connection
+		"cache_size(-2000)",       // about 2 MB of page cache per connection
+		"case_sensitive_like(ON)", // LIKE is case sensitive in PostgreSQL; ILIKE folds both sides (Translate)
 	} {
 		q.Add("_pragma", p)
 	}
@@ -138,10 +139,20 @@ func (d *DB) BeginTx(ctx context.Context, opts pgx.TxOptions) (pgx.Tx, error) {
 	}
 	begin := "BEGIN IMMEDIATE"
 	if opts.AccessMode == pgx.ReadOnly {
+		// PRAGMA query_only refuses writes as PostgreSQL's READ ONLY does (db query in the CLI relies
+		// on it); tx.release turns it off before the connection goes back to the pool.
 		begin = "BEGIN DEFERRED"
+		if _, err := conn.ExecContext(ctx, "PRAGMA query_only = ON"); err != nil {
+			conn.Close()
+			return nil, mapErr(err)
+		}
 	}
 	if _, err := conn.ExecContext(ctx, begin); err != nil {
-		conn.Close()
+		if opts.AccessMode == pgx.ReadOnly {
+			(&tx{conn: conn, readOnly: true}).release(ctx)
+		} else {
+			conn.Close()
+		}
 		return nil, mapErr(err)
 	}
 	return &tx{conn: conn, readOnly: opts.AccessMode == pgx.ReadOnly, broker: d.broker}, nil
