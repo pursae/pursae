@@ -573,6 +573,16 @@ func init() {
 		}
 		return nil, fmt.Errorf("encode: format %q not supported", f)
 	})
+	det("pursae_unqualify", 1, func(a []driver.Value) (driver.Value, error) { // 'public.t' / '"public"."t"' → 't'
+		if a[0] == nil {
+			return nil, nil
+		}
+		s, _ := toString(a[0])
+		if i := strings.LastIndexByte(s, '.'); i >= 0 {
+			s = s[i+1:]
+		}
+		return strings.Trim(s, `"`), nil
+	})
 	// comparison, text, misc
 	det("pursae_greatest", -1, func(a []driver.Value) (driver.Value, error) { return pick(a, 1), nil })
 	det("pursae_least", -1, func(a []driver.Value) (driver.Value, error) { return pick(a, -1), nil })

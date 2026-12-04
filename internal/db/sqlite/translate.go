@@ -358,6 +358,19 @@ func lockingClauses(toks []token) []token {
 func keywords(toks []token) []token {
 	for i := 0; i < len(toks); i++ {
 		switch {
+		case toks[i].kw("to_regclass"):
+			// to_regclass('[public.]name') → the name when SQLite has such a table, index or view
+			o := next(toks, i+1)
+			if o >= len(toks) || !toks[o].is(tPunct, "(") {
+				continue
+			}
+			c := matchClose(toks, o)
+			arg := clone(trimSpace(toks[o+1 : c]))
+			repl := []token{punct("("), ident("SELECT"), space(), ident("name"), space(), ident("FROM"), space(), ident("sqlite_schema"),
+				space(), ident("WHERE"), space(), ident("name"), space(), token{tOp, "="}, space()}
+			repl = append(repl, call("pursae_unqualify", arg)...)
+			repl = append(repl, punct(")"))
+			toks = replace(toks, i, c, repl...)
 		case toks[i].kw("ctid"):
 			toks[i] = ident("rowid")
 		case toks[i].kw("COLLATE"):
