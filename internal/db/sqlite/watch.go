@@ -280,5 +280,8 @@ func (d *DB) deliverMailbox(ctx context.Context, after int64) int64 {
 			d.broker.notify(channel, payload)
 		}
 	}
+	if err := rows.Err(); err != nil && ctx.Err() == nil {
+		slog.Warn("sqlite: reading the notification mailbox", "err", err)
+	}
 	return after
 }

@@ -2,7 +2,7 @@ package sqlite
 
 import (
 	"bytes"
-	"crypto/md5"
+	"crypto/md5" //nolint:gosec // SQL md5(), as PostgreSQL's
 	"crypto/sha256"
 	"database/sql/driver"
 	"encoding/base64"
@@ -739,13 +739,13 @@ func init() {
 	// comparison, text, misc
 	det("pursae_greatest", -1, func(a []driver.Value) (driver.Value, error) { return pick(a, 1), nil })
 	det("pursae_least", -1, func(a []driver.Value) (driver.Value, error) { return pick(a, -1), nil })
-	vol("pursae_random", 0, func([]driver.Value) (driver.Value, error) { return rand.Float64(), nil })
+	vol("pursae_random", 0, func([]driver.Value) (driver.Value, error) { return rand.Float64(), nil }) //nolint:gosec // SQL random(), not for secrets
 	det("pursae_md5", 1, func(a []driver.Value) (driver.Value, error) {
 		if a[0] == nil {
 			return nil, nil
 		}
 		s, _ := toString(a[0])
-		sum := md5.Sum([]byte(s))
+		sum := md5.Sum([]byte(s)) //nolint:gosec // SQL md5(), as PostgreSQL's
 		return hex.EncodeToString(sum[:]), nil
 	})
 	det("pursae_left", 2, func(a []driver.Value) (driver.Value, error) { return leftRight(a, true) })
@@ -1166,7 +1166,7 @@ func jsonStep(doc, key driver.Value) (json.RawMessage, bool, error) {
 	case '[':
 		idx, err := toInt(key)
 		if err != nil {
-			return nil, false, nil
+			return nil, false, nil //nolint:nilerr // a non-numeric key of an array is no element, as in PostgreSQL
 		}
 		var arr []json.RawMessage
 		if err := json.Unmarshal(b, &arr); err != nil {

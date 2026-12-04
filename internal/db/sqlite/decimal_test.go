@@ -136,6 +136,7 @@ func TestNumericColumnsMatchSchema(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	defer rows.Close()
 	got := map[string]bool{}
 	for rows.Next() {
 		var n string
@@ -144,7 +145,9 @@ func TestNumericColumnsMatchSchema(t *testing.T) {
 		}
 		got[n] = true
 	}
-	rows.Close()
+	if err := rows.Err(); err != nil {
+		t.Fatal(err)
+	}
 	for n := range got {
 		if !numericColumns[n] {
 			t.Errorf("numeric column %s is missing from numericColumns", n)

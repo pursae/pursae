@@ -2,6 +2,7 @@ package sqlite
 
 import (
 	"context"
+	"database/sql"
 	"database/sql/driver"
 	"strings"
 	"sync"
@@ -112,19 +113,16 @@ func (d *DB) SyncSearchStem(ctx context.Context, cfg string) (bool, error) {
 	last := int64(0)
 	for {
 		var ids []int64
-		rows, err := d.pool.QueryContext(ctx, `SELECT id FROM posts WHERE id > ?1 ORDER BY id LIMIT 500`, last)
-		if err != nil {
-			return false, err
-		}
-		for rows.Next() {
+		if err := eachRow(ctx, d.pool, `SELECT id FROM posts WHERE id > ?1 ORDER BY id LIMIT 500`, []any{last}, func(rows *sql.Rows) error {
 			var id int64
 			if err := rows.Scan(&id); err != nil {
-				rows.Close()
-				return false, err
+				return err
 			}
 			ids = append(ids, id)
+			return nil
+		}); err != nil {
+			return false, err
 		}
-		rows.Close()
 		if len(ids) == 0 {
 			return true, nil
 		}

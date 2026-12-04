@@ -24,8 +24,8 @@ func TestSQLitePath(t *testing.T) {
 		{"sqlite:///C:/pursae/site.db", filepath.Clean("C:/pursae/site.db")},
 	} {
 		got, err := SQLitePath(c.url)
-		if err != nil || got != c.want {
-			t.Errorf("SQLitePath(%q) = %q, %v; want %q", c.url, got, err, c.want)
+		if want := filepath.FromSlash(c.want); err != nil || got != want { // the path in the OS's form (\ on Windows)
+			t.Errorf("SQLitePath(%q) = %q, %v; want %q", c.url, got, err, want)
 		}
 	}
 	for _, bad := range []string{

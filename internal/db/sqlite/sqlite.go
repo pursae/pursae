@@ -177,6 +177,22 @@ type querier interface {
 	QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error)
 }
 
+// eachRow runs query on q and calls scan for every row; the rows are closed and their error is
+// returned.
+func eachRow(ctx context.Context, q querier, query string, args []any, scan func(*sql.Rows) error) error {
+	rows, err := q.QueryContext(ctx, query, args...)
+	if err != nil {
+		return mapErr(err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		if err := scan(rows); err != nil {
+			return err
+		}
+	}
+	return mapErr(rows.Err())
+}
+
 func execOn(ctx context.Context, q querier, query string, args []any) (pgconn.CommandTag, error) {
 	if tbl, cols, ok := addColumnsIfNotExists(query); ok {
 		return addMissingColumns(ctx, q, tbl, cols)
@@ -284,20 +300,17 @@ func addColumnsIfNotExists(query string) (string, [][2]string, bool) {
 }
 
 func addMissingColumns(ctx context.Context, q querier, tbl string, cols [][2]string) (pgconn.CommandTag, error) {
-	rows, err := q.QueryContext(ctx, `SELECT name FROM pragma_table_info(?1)`, tbl)
-	if err != nil {
-		return pgconn.CommandTag{}, mapErr(err)
-	}
 	have := map[string]bool{}
-	for rows.Next() {
+	if err := eachRow(ctx, q, `SELECT name FROM pragma_table_info(?1)`, []any{tbl}, func(rows *sql.Rows) error {
 		var n string
 		if err := rows.Scan(&n); err != nil {
-			rows.Close()
-			return pgconn.CommandTag{}, err
+			return err
 		}
 		have[strings.ToLower(n)] = true
+		return nil
+	}); err != nil {
+		return pgconn.CommandTag{}, err
 	}
-	rows.Close()
 	for _, c := range cols {
 		if have[strings.ToLower(c[0])] {
 			continue

@@ -336,6 +336,9 @@ func TestJSONColumnsMatchSchema(t *testing.T) {
 			t.Errorf("column %s: JSON in every table %v, jsonColumns %v", name, allJSON, jsonColumns[name])
 		}
 	}
+	if err := rows.Err(); err != nil {
+		t.Fatal(err)
+	}
 }
 
 func TestEpochOfTimestampDifference(t *testing.T) {

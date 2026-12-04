@@ -454,6 +454,7 @@ func TestSQLiteSchemaMatchesPostgres(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	defer trows.Close()
 	for trows.Next() {
 		var tbl, col, typ string
 		var pk int
@@ -465,7 +466,9 @@ func TestSQLiteSchemaMatchesPostgres(t *testing.T) {
 		}
 		liteCols[tbl][col] = strings.ToLower(typ)
 	}
-	trows.Close()
+	if err := trows.Err(); err != nil {
+		t.Fatal(err)
+	}
 	for tbl, cols := range pgCols {
 		lc, ok := liteCols[tbl]
 		if !ok {

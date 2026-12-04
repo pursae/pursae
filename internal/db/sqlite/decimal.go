@@ -32,7 +32,6 @@ var numericColumns = map[string]bool{
 
 func init() {
 	for name, disc := range map[string]bool{"pursae_percentile_cont": false, "pursae_percentile_disc": true} {
-		disc := disc
 		sqlite.MustRegisterFunction(name, &sqlite.FunctionImpl{
 			NArgs:         2,
 			Deterministic: true,
@@ -42,7 +41,6 @@ func init() {
 		})
 	}
 	for name, kind := range map[string]string{"pursae_dec_sum": "sum", "pursae_dec_avg": "avg", "pursae_dec_total": "total"} {
-		kind := kind
 		sqlite.MustRegisterFunction(name, &sqlite.FunctionImpl{
 			NArgs:         1,
 			Deterministic: true,

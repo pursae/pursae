@@ -253,7 +253,7 @@ func dbConvert(ctx context.Context, src db.DB, srcURL, dstURL string, servedDirs
 	if err != nil {
 		return nil, err
 	}
-	defer stx.Rollback(ctx)
+	defer stx.Rollback(ctx) //nolint:errcheck // read-only source: nothing to keep
 
 	tables := map[string]bool{}
 	cols := map[string][]string{}
@@ -286,7 +286,7 @@ func dbConvert(ctx context.Context, src db.DB, srcURL, dstURL string, servedDirs
 	if err != nil {
 		return nil, err
 	}
-	defer dtx.Rollback(ctx)
+	defer dtx.Rollback(ctx) //nolint:errcheck // after Commit a no-op; otherwise the error that ended the copy is returned
 	var openErr error
 	err = bmgrRestoreDB(ctx, dtx, dstSc, bmgrRestoreOpts{
 		Tables: tables, Columns: cols, AllSettings: true,

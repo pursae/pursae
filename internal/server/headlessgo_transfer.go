@@ -354,7 +354,7 @@ func (s *Server) hgImportEntries(ctx context.Context, r io.Reader, overwrite boo
 		var existed bool
 		if err := s.store.Pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM hg_entries WHERE type_uid = $1 AND document_id = $2 AND locale = $3)`,
 			t.UID, doc, loc).Scan(&existed); err != nil {
-			return res, fmt.Errorf("Line %d: %v", lineNo, err)
+			return res, fmt.Errorf("Line %d: %w", lineNo, err)
 		}
 		var one int
 		err := s.store.Pool.QueryRow(ctx, `INSERT INTO hg_entries(document_id, type_uid, locale, data, published_data, published_at, created_at, updated_at, created_by, updated_by)

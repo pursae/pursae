@@ -371,7 +371,7 @@ func quoteIdent(s string) string { return `"` + strings.ReplaceAll(s, `"`, `""`)
 func (c catalog) isCounter(ctx context.Context, table, col string) (bool, error) {
 	s, err := c.tableSQL(ctx, table)
 	if err != nil || !autoincrementRe.MatchString(s) {
-		return false, nil
+		return false, nil //nolint:nilerr // a table that is not there has no counter (the PostgreSQL catalog answers the same)
 	}
 	cols, err := c.tableColumns(ctx, table)
 	if err != nil {
@@ -414,15 +414,7 @@ func (c catalog) ResetSerial(ctx context.Context, table, col string) error {
 	var top int64
 	for _, g := range group {
 		var n sql.NullInt64
-		rows, err := c.q.QueryContext(ctx, `SELECT max(`+quoteIdent(g[1])+`) FROM `+quoteIdent(g[0]))
-		if err != nil {
-			return mapErr(err)
-		}
-		if rows.Next() {
-			err = rows.Scan(&n)
-		}
-		rows.Close()
-		if err != nil {
+		if err := c.scalar(ctx, &n, `SELECT max(`+quoteIdent(g[1])+`) FROM `+quoteIdent(g[0])); err != nil {
 			return err
 		}
 		if n.Valid && n.Int64 > top {
@@ -489,15 +481,7 @@ func (c catalog) Server(ctx context.Context) (db.ServerInfo, error) {
 	}
 	i.VersionFull = "SQLite " + i.Version + " (modernc.org/sqlite, pure Go)"
 	var path string
-	rows, err := c.q.QueryContext(ctx, `SELECT file FROM pragma_database_list WHERE name = 'main'`)
-	if err != nil {
-		return i, mapErr(err)
-	}
-	if rows.Next() {
-		err = rows.Scan(&path)
-	}
-	rows.Close()
-	if err != nil {
+	if err := c.scalar(ctx, &path, `SELECT file FROM pragma_database_list WHERE name = 'main'`); err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return i, err
 	}
 	i.Database = filepath.Base(path)
@@ -734,23 +718,17 @@ func (c catalog) KeepLinks(ctx context.Context, child, col, parent, parentCol st
 	if err := c.scalar(ctx, &links, `SELECT coalesce(json_group_array(json_array(rowid, `+qcol+`)), '[]') FROM `+qc+` WHERE `+qcol+` IS NOT NULL`); err != nil {
 		return nil, err
 	}
-	rows, err := c.q.QueryContext(ctx, `SELECT name, sql FROM sqlite_schema WHERE type = 'trigger' AND tbl_name = ?1 ORDER BY name`, child)
-	if err != nil {
-		return nil, mapErr(err)
-	}
 	var lifted [][2]string
-	for rows.Next() {
-		var name, sql string
-		if err := rows.Scan(&name, &sql); err != nil {
-			rows.Close()
-			return nil, err
+	if err := eachRow(ctx, c.q, `SELECT name, sql FROM sqlite_schema WHERE type = 'trigger' AND tbl_name = ?1 ORDER BY name`, []any{child}, func(rows *sql.Rows) error {
+		var name, def string
+		if err := rows.Scan(&name, &def); err != nil {
+			return err
 		}
-		if updateTriggerRe.MatchString(sql) {
-			lifted = append(lifted, [2]string{name, sql})
+		if updateTriggerRe.MatchString(def) {
+			lifted = append(lifted, [2]string{name, def})
 		}
-	}
-	rows.Close()
-	if err := rows.Err(); err != nil {
+		return nil
+	}); err != nil {
 		return nil, err
 	}
 	for _, tr := range lifted {

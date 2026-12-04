@@ -2,6 +2,7 @@ package sqlite
 
 import (
 	"context"
+	"database/sql"
 	"fmt"
 	"io/fs"
 	"log/slog"
@@ -41,19 +42,16 @@ func migrateFS(ctx context.Context, d *DB, fsys fs.FS, dir string) ([]string, er
 	}
 	sort.Strings(names)
 	applied := map[string]bool{}
-	rows, err := d.pool.QueryContext(ctx, `SELECT version FROM schema_migrations`)
-	if err != nil {
-		return nil, err
-	}
-	for rows.Next() {
+	if err := eachRow(ctx, d.pool, `SELECT version FROM schema_migrations`, nil, func(rows *sql.Rows) error {
 		var v string
 		if err := rows.Scan(&v); err != nil {
-			rows.Close()
-			return nil, err
+			return err
 		}
 		applied[v] = true
+		return nil
+	}); err != nil {
+		return nil, err
 	}
-	rows.Close()
 	var done []string
 	for _, n := range names {
 		version := strings.TrimSuffix(n[strings.LastIndexByte(n, '/')+1:], ".sql")
