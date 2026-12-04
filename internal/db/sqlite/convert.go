@@ -133,6 +133,22 @@ func bindArg(a any) (any, error) {
 		if rv.IsNil() {
 			return nil, nil
 		}
+		if rv.Type().Elem() == timeType || rv.Type().Elem() == reflect.PointerTo(timeType) {
+			// times in the stored form, so json_each values compare with the columns (unnest of timestamptz[])
+			out := make([]any, rv.Len())
+			for i := range out {
+				v, err := bindArg(rv.Index(i).Interface())
+				if err != nil {
+					return nil, err
+				}
+				out[i] = v
+			}
+			b, err := json.Marshal(out)
+			if err != nil {
+				return nil, err
+			}
+			return string(b), nil
+		}
 		fallthrough
 	case reflect.Array, reflect.Map, reflect.Struct:
 		if rv.Kind() == reflect.Map && rv.IsNil() {

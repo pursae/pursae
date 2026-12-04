@@ -97,13 +97,13 @@ func TestT2NMiscHeartbeatCheckSkipsMultipart(t *testing.T) {
 
 // The anonymous cap is decided on the route, not on client-supplied metadata: an Authorization header
 // exempts only REST requests (which authenticate it before reading the body), and the add-on upload
-// query only on its own URL.
+// query exempts nothing: on its own URL anonBoundBody applies the store's upload bound instead.
 func TestAnonBodyExemptNotClientControlled(t *testing.T) {
 	cases := map[string]bool{
 		"/wp-login": false,
 		"/wp-comments-post?goo-ajax=addon_upload": false,
 		"/some-page/?goo-ajax=addon_upload":       false,
-		"/?goo-ajax=addon_upload":                 true,
+		"/?goo-ajax=addon_upload":                 false,
 		"/xmlrpc.php":                             true,
 		"/wp-json/wp/v2/media":                    true,
 		"/?rest_route=/wp/v2/media":               true,

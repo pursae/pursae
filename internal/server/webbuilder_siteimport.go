@@ -1,6 +1,7 @@
 package server
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"html"
@@ -405,7 +406,7 @@ func mcpWBImportSite(s *Server, c *gin.Context, args map[string]any) (any, error
 			return finishReport(fmt.Errorf("%s: %w", pg.Path, err))
 		}
 		doc.Sections = secs
-		if doc.Site, err = mcpSite(r, doc.Site, nil); err != nil {
+		if doc.Site, err = mcpSite(context.WithoutCancel(c.Request.Context()), r, doc.Site, nil); err != nil {
 			return finishReport(err)
 		}
 		title := strings.TrimSpace(cr.SEO.Title)
@@ -660,7 +661,7 @@ func (s *Server) wbSiteTemplate(c *gin.Context, r *webbuilder.ServerRenderer, ki
 		return id, err
 	}
 	doc.Sections = secs
-	if doc.Site, err = mcpSite(r, doc.Site, nil); err != nil {
+	if doc.Site, err = mcpSite(context.WithoutCancel(c.Request.Context()), r, doc.Site, nil); err != nil {
 		return id, err
 	}
 	_, err = s.mcpSaveDoc(c, id, d, doc, page, nil, "publish", nil)

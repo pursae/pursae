@@ -3,6 +3,7 @@ package sqlite
 import (
 	"context"
 	"database/sql"
+	"database/sql/driver"
 	"errors"
 	"fmt"
 	"regexp"
@@ -20,6 +21,7 @@ type rows struct {
 	r      *sql.Rows
 	query  string
 	kinds  []colKind
+	jsonb  []bool // jsonb columns: their text as PostgreSQL prints jsonb (jsonbOut)
 	fields []pgconn.FieldDescription
 	vals   []any
 	ptrs   []any
@@ -40,6 +42,12 @@ func newRows(r *sql.Rows, query string) (*rows, error) {
 		vals: make([]any, len(cts)), ptrs: make([]any, len(cts))}
 	for i, ct := range cts {
 		rs.kinds[i] = kindOf(ct.DatabaseTypeName())
+		if t := strings.ToLower(ct.DatabaseTypeName()); t == "jsonb_text" || t == "jsonb" {
+			if rs.jsonb == nil {
+				rs.jsonb = make([]bool, len(cts))
+			}
+			rs.jsonb[i] = true
+		}
 		rs.fields[i] = pgconn.FieldDescription{Name: ct.Name()}
 		rs.ptrs[i] = &rs.vals[i]
 	}
@@ -78,8 +86,35 @@ func (rs *rows) Next() bool {
 		rs.Close()
 		return false
 	}
+	for i, on := range rs.jsonb {
+		if on {
+			rs.vals[i] = jsonbText(rs.vals[i])
+		}
+	}
 	rs.n++
 	return true
+}
+
+// jsonbText is a stored jsonb value as PostgreSQL returns it ({"k": 1}); a value that is not
+// JSON is left as it is.
+func jsonbText(v any) any {
+	var s string
+	switch x := v.(type) {
+	case string:
+		s = x
+	case []byte:
+		s = string(x)
+	default:
+		return v
+	}
+	out, err := jsonbOut(s)
+	if err != nil {
+		return v
+	}
+	if _, ok := v.([]byte); ok {
+		return []byte(out)
+	}
+	return out
 }
 
 func (rs *rows) Scan(dest ...any) error {
@@ -187,7 +222,7 @@ func (t *tx) Commit(ctx context.Context) error {
 		}
 		return mapErr(err)
 	}
-	defer t.conn.Close()
+	defer t.release(ctx)
 	if _, err := t.conn.ExecContext(ctx, "COMMIT"); err != nil {
 		_, _ = t.conn.ExecContext(context.WithoutCancel(ctx), "ROLLBACK")
 		return mapErr(err)
@@ -211,9 +246,20 @@ func (t *tx) Rollback(ctx context.Context) error {
 		}
 		return mapErr(err)
 	}
-	defer t.conn.Close()
+	defer t.release(ctx)
 	_, err := t.conn.ExecContext(ctx, "ROLLBACK")
 	return mapErr(err)
+}
+
+// release hands the connection back to the pool, writable again after a read-only transaction; a
+// connection that cannot be reset is discarded rather than left read-only for the next user.
+func (t *tx) release(ctx context.Context) {
+	if t.readOnly {
+		if _, err := t.conn.ExecContext(context.WithoutCancel(ctx), "PRAGMA query_only = OFF"); err != nil {
+			_ = t.conn.Raw(func(any) error { return driver.ErrBadConn })
+		}
+	}
+	_ = t.conn.Close()
 }
 
 // AfterCommit runs f when the outermost transaction commits (db.Notify inside a transaction).
@@ -283,6 +329,9 @@ func mapErr(err error) error {
 		switch se.Code() & 0xff { // the primary code of an extended one (SQLITE_BUSY_SNAPSHOT, …)
 		case sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED:
 			code = "55P03" // lock_not_available
+		case sqlite3.SQLITE_READONLY:
+			// a write in a read-only transaction (PRAGMA query_only): PostgreSQL's words and code
+			return &pgconn.PgError{Severity: "ERROR", Code: "25006", Message: "cannot execute a write in a read-only transaction (" + se.Error() + ")"}
 		default:
 			return err
 		}

@@ -99,7 +99,6 @@ var sqliteCorpusExpected = []*struct {
 	{file: "internal/store/search_stem.go", contains: "wpgo_search_stem_config()::text", why: "PostgreSQL's search_stem rebuild; on SQLite store.SyncSearchStem hands over to sqlite.DB.SyncSearchStem (db.SearchStemSyncer)"},
 	{file: "internal/store/search_stem.go", contains: "search_stem IS NULL", why: "PostgreSQL's search_stem rebuild (see above)"},
 	{file: "internal/store/search_stem.go", contains: "wpgo_search_stem_vector", why: "PostgreSQL's search_stem rebuild (see above)"},
-	{file: "internal/server/cli_ops.go", contains: "set_config", why: "a PostgreSQL session setting for a read-only CLI query; needs a SQLite path"},
 }
 
 func sqliteExpectedFailure(q sqlcorpus.Query) string {

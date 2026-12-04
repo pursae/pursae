@@ -1,6 +1,7 @@
 package server
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -262,9 +263,13 @@ func (s *Server) mcpLoadDoc(c *gin.Context, id int64, useDraft bool) (*mcpWBDoc,
 }
 
 // mcpSite fills the site settings a doc needs (brand, fontPair, corners) from the catalog defaults.
-func mcpSite(r *webbuilder.ServerRenderer, site map[string]any, patch map[string]any) (map[string]any, error) {
+func mcpSite(ctx context.Context, r *webbuilder.ServerRenderer, site map[string]any, patch map[string]any) (map[string]any, error) {
 	out := map[string]any{}
-	if cat, err := r.Catalog(); err == nil {
+	cat, err := r.CatalogContext(ctx)
+	if err != nil && ctx.Err() != nil {
+		return nil, ctx.Err() // the caller is gone: answer it instead of building on empty defaults
+	}
+	if err == nil {
 		var c struct {
 			Site map[string]any `json:"site"`
 		}
@@ -284,7 +289,7 @@ func mcpSite(r *webbuilder.ServerRenderer, site map[string]any, patch map[string
 }
 
 // mcpCreateSections turns specs (and an html page) into complete sections.
-func mcpCreateSections(r *webbuilder.ServerRenderer, specs []any, htmlSrc string) ([]map[string]any, []string, string, error) {
+func mcpCreateSections(ctx context.Context, r *webbuilder.ServerRenderer, specs []any, htmlSrc string) ([]map[string]any, []string, string, error) {
 	var out []map[string]any
 	var warnings []string
 	brand := ""
@@ -306,7 +311,7 @@ func mcpCreateSections(r *webbuilder.ServerRenderer, specs []any, htmlSrc string
 			return nil, nil, "", mcpErrf("sections[%d] must be an object like {\"kind\": \"hero\", \"design\": \"…\", \"content\": {…}}", i)
 		}
 		b, _ := json.Marshal(spec)
-		sec, err := r.CreateSection(b)
+		sec, err := r.CreateSectionContext(ctx, b)
 		if err != nil {
 			return nil, nil, "", mcpErrf("sections[%d]: %s", i, strings.TrimPrefix(err.Error(), "webbuilder: "))
 		}
@@ -314,7 +319,7 @@ func mcpCreateSections(r *webbuilder.ServerRenderer, specs []any, htmlSrc string
 		if err := json.Unmarshal(sec, &m); err != nil {
 			return nil, nil, "", err
 		}
-		warnings = append(warnings, mcpSampleText(r, spec, m)...)
+		warnings = append(warnings, mcpSampleText(ctx, r, spec, m)...)
 		out = append(out, m)
 	}
 	return out, warnings, brand, nil
@@ -325,12 +330,12 @@ func mcpCreateSections(r *webbuilder.ServerRenderer, specs []any, htmlSrc string
 // publishes it: text fields the design shows and the spec left out are emptied, and the sample
 // items are dropped when the spec gives no items. Pictures and links stay (a sample picture is
 // still a picture). The answer lists what was emptied so the caller can fill it in.
-func mcpSampleText(r *webbuilder.ServerRenderer, spec, sec map[string]any) []string {
+func mcpSampleText(ctx context.Context, r *webbuilder.ServerRenderer, spec, sec map[string]any) []string {
 	kind, _ := sec["kind"].(string)
 	if kind == "custom" || kind == "layout" || kind == "html" || kind == "loop" {
 		return nil
 	}
-	visible := mcpVisibleFields(r, kind, sec)
+	visible := mcpVisibleFields(ctx, r, kind, sec)
 	given, _ := spec["content"].(map[string]any)
 	content, _ := sec["content"].(map[string]any)
 	var left []string
@@ -368,9 +373,9 @@ func mcpSampleText(r *webbuilder.ServerRenderer, spec, sec map[string]any) []str
 }
 
 // mcpVisibleFields are the content keys a section's design shows (from the catalog).
-func mcpVisibleFields(r *webbuilder.ServerRenderer, kind string, sec map[string]any) map[string]bool {
+func mcpVisibleFields(ctx context.Context, r *webbuilder.ServerRenderer, kind string, sec map[string]any) map[string]bool {
 	out := map[string]bool{}
-	raw, err := r.Catalog()
+	raw, err := r.CatalogContext(ctx)
 	if err != nil {
 		return out
 	}
@@ -568,7 +573,7 @@ func mcpWBCatalog(s *Server, c *gin.Context, args map[string]any) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	raw, err := r.Catalog()
+	raw, err := r.CatalogContext(c.Request.Context())
 	if err != nil {
 		return nil, err
 	}
@@ -716,7 +721,7 @@ func mcpWBBuildPage(s *Server, c *gin.Context, args map[string]any) (any, error)
 		return nil, mcpErrf("mode must be replace, append or prepend")
 	}
 	// Build the sections before creating anything, so a bad spec leaves no empty page behind.
-	secs, warnings, brand, err := mcpCreateSections(r, specs, htmlSrc)
+	secs, warnings, brand, err := mcpCreateSections(c.Request.Context(), r, specs, htmlSrc)
 	if err != nil {
 		return nil, err
 	}
@@ -743,7 +748,7 @@ func mcpWBBuildPage(s *Server, c *gin.Context, args map[string]any) (any, error)
 			sitePatch[k] = v
 		}
 	}
-	if doc.Site, err = mcpSite(r, doc.Site, sitePatch); err != nil {
+	if doc.Site, err = mcpSite(c.Request.Context(), r, doc.Site, sitePatch); err != nil {
 		return nil, err
 	}
 	pagePatch := argObj(args, "page")
@@ -812,23 +817,25 @@ func mcpWBEditPage(s *Server, c *gin.Context, args map[string]any) (any, error) 
 		if op == nil {
 			return nil, mcpErrf("ops[%d] must be an object", i)
 		}
-		w, err := mcpApplyOp(r, doc, op)
+		w, err := mcpApplyOp(c.Request.Context(), r, doc, op)
 		if err != nil {
 			return nil, mcpErrf("ops[%d] (%v): %v", i, op["op"], err)
 		}
 		warnings = append(warnings, w...)
 	}
 	if site := argObj(args, "site"); site != nil {
-		if doc.Site, err = mcpSite(r, doc.Site, site); err != nil {
+		if doc.Site, err = mcpSite(c.Request.Context(), r, doc.Site, site); err != nil {
 			return nil, err
 		}
 	} else if doc.Site == nil {
-		doc.Site, _ = mcpSite(r, nil, nil)
+		if doc.Site, err = mcpSite(c.Request.Context(), r, nil, nil); err != nil {
+			return nil, err // the request ended: save nothing rather than a document without site settings
+		}
 	}
 	return s.mcpSaveDoc(c, id, d, doc, page, argObj(args, "page"), status, warnings)
 }
 
-func mcpApplyOp(r *webbuilder.ServerRenderer, doc *wbDocJSON, op map[string]any) ([]string, error) {
+func mcpApplyOp(ctx context.Context, r *webbuilder.ServerRenderer, doc *wbDocJSON, op map[string]any) ([]string, error) {
 	sid := argStr(op, "section_id")
 	find := func() (int, error) {
 		if sid == "" {
@@ -877,7 +884,7 @@ func mcpApplyOp(r *webbuilder.ServerRenderer, doc *wbDocJSON, op map[string]any)
 		}
 		specs = append(specs, argList(op, "sections")...)
 		htmlSrc, _ := op["html"].(string)
-		secs, warnings, _, err := mcpCreateSections(r, specs, htmlSrc)
+		secs, warnings, _, err := mcpCreateSections(ctx, r, specs, htmlSrc)
 		if err != nil {
 			return nil, err
 		}
@@ -898,7 +905,7 @@ func mcpApplyOp(r *webbuilder.ServerRenderer, doc *wbDocJSON, op map[string]any)
 		sec := doc.Sections[i]
 		if d := argStr(op, "design"); d != "" {
 			b, _ := json.Marshal(sec)
-			nb, err := r.ApplyDesign(b, d)
+			nb, err := r.ApplyDesignContext(ctx, b, d)
 			if err != nil {
 				return nil, errors.New(strings.TrimPrefix(err.Error(), "webbuilder: "))
 			}
@@ -935,7 +942,7 @@ func mcpApplyOp(r *webbuilder.ServerRenderer, doc *wbDocJSON, op map[string]any)
 			// a full new item list (ids kept when given); fillIds runs through CreateSection
 			spec := map[string]any{"kind": sec["kind"], "items": items}
 			b, _ := json.Marshal(spec)
-			fresh, err := r.CreateSection(b)
+			fresh, err := r.CreateSectionContext(ctx, b)
 			if err != nil {
 				return nil, errors.New(strings.TrimPrefix(err.Error(), "webbuilder: "))
 			}
@@ -992,7 +999,7 @@ func mcpApplyOp(r *webbuilder.ServerRenderer, doc *wbDocJSON, op map[string]any)
 		cp["id"] = ""
 		mcpClearIDs(cp)
 		nb, _ := json.Marshal(cp)
-		fresh, err := r.CreateSection(nb)
+		fresh, err := r.CreateSectionContext(ctx, nb)
 		if err != nil {
 			return nil, err
 		}

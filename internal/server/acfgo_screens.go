@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/mail"
 	"net/url"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -278,16 +279,39 @@ func (s *Server) acfgoSaveScreen(c *gin.Context, screen string) {
 			return
 		}
 		tax, name, login := c.DefaultPostForm("taxonomy", "post_tag"), strings.TrimSpace(c.PostForm("tag-name")), strings.TrimSpace(c.PostForm("user_login"))
+		// What exists before the core's handler runs. The redirect alone does not prove that this
+		// request created the object: the Screen Options form of edit-tags redirects too, and a
+		// hierarchical taxonomy may hold several terms of one name (under different parents).
+		var known []int64
+		var knownErr error
+		var knownUser int64
+		if screen == "edit-tags" {
+			known, knownErr = s.acfgoTermIDsNamed(ctx, tax, name)
+		} else {
+			_ = s.store.Pool.QueryRow(ctx, `SELECT id FROM users WHERE login = $1`, login).Scan(&knownUser)
+		}
 		c.Next() // the object exists after the core's handler
-		// Only when the core created it (it redirects on success): a refused add ("already exists",
-		// no permission) must not write the fields onto the existing term or user of that name.
+		// Only when the core created it: a refused add ("already exists", no permission) and a
+		// Screen Options save must not write the fields onto the existing term or user of that name.
 		if c.Writer.Status() != http.StatusFound {
 			return
 		}
+		loc := c.Writer.Header().Get("Location")
 		if screen == "edit-tags" {
-			if t, err := s.store.TermByName(ctx, tax, name); err == nil {
+			// The add-tag success redirect (on the list screen, with message=1) is the second sign.
+			if knownErr != nil || !strings.Contains(loc, "message=1") {
+				return
+			}
+			id := s.acfgoTermIDCreated(ctx, tax, name, known)
+			if id == 0 { // this request did not create a term of that name
+				return
+			}
+			if t, err := s.store.GetTerm(ctx, id); err == nil {
 				save(&acfObject{Kind: "term", ID: t.ID, meta: orEmptyMap(t.Meta)}, &acfScreen{Taxonomy: tax})
 			}
+			return
+		}
+		if knownUser != 0 || !strings.Contains(loc, "update=add") { // the login already existed / no user created
 			return
 		}
 		var id int64
@@ -297,6 +321,40 @@ func (s *Server) acfgoSaveScreen(c *gin.Context, screen string) {
 			}
 		}
 	}
+}
+
+// acfgoTermIDsNamed lists the ids of a taxonomy's terms with a name (compared without case, as
+// InsertTerm checks duplicates).
+func (s *Server) acfgoTermIDsNamed(ctx context.Context, tax, name string) ([]int64, error) {
+	rows, err := s.store.Pool.Query(ctx, `SELECT id FROM terms WHERE taxonomy = $1 AND lower(name) = lower($2) ORDER BY id`, tax, name)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	ids := make([]int64, 0, 4)
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		ids = append(ids, id)
+	}
+	return ids, rows.Err()
+}
+
+// acfgoTermIDCreated returns the id of the term of that name that was not there before (0 when the
+// request created none), so a same-named term under another parent is left alone.
+func (s *Server) acfgoTermIDCreated(ctx context.Context, tax, name string, known []int64) int64 {
+	ids, err := s.acfgoTermIDsNamed(ctx, tax, name)
+	if err != nil {
+		return 0
+	}
+	for _, id := range ids {
+		if !slices.Contains(known, id) {
+			return id
+		}
+	}
+	return 0
 }
 
 // acfgoKeepGroupFields keeps the posted top-level field keys that belong to one of groups.

@@ -49,6 +49,8 @@ const (
 	wbFontsDiskCap     = 256 << 20        // no new download once the localized fonts take this much space
 	wbFontsDiskTTL     = 60 * time.Second // how long a measured disk usage is trusted
 	wbPublishLockClass = int32(0x5742)    // db.XactLock(db.KeyPair(class, post id)): one publish per post at a time
+	wbStatusCancelled  = 499              // the client went away before the answer (nginx's 499)
+	wbCancelledMessage = "The request was cancelled."
 	wbFontsCacheMaxAge = "private, max-age=3600"
 )
 
@@ -702,9 +704,10 @@ func (s *Server) wbRESTPublish(c *gin.Context, r *restRequest) {
 	// doc that kept stored privileged parts (res.Kept: an administrator's html or code sections or
 	// custom CSS) is drawn on the server from the parsed doc, never from the request's render: its
 	// privileged parts are the stored ones and everything else is normalized, so the snapshot is
-	// the one its authors would publish. Without the server renderer the request's render is
-	// sanitized as usual (the html sections' frames and the custom CSS are then missing until an
-	// unfiltered_html user publishes; code sections are filled below either way).
+	// the one its authors would publish. Without a free renderer (or with the client gone) the publish
+	// stops; any other render error is logged and the request's render is sanitized as usual (the html
+	// sections' frames and the custom CSS are then missing until an unfiltered_html user publishes; code
+	// sections are filled below either way).
 	trusted := unfiltered
 	switch {
 	case body.ServerRender:
@@ -715,12 +718,29 @@ func (s *Server) wbRESTPublish(c *gin.Context, r *restRequest) {
 	case !unfiltered && res.Kept:
 		if rr, err := s.wbServerRender(c, p, res); err == nil {
 			body.Render, body.UtilityCSS, trusted = *rr, "", true
+		} else if c.Request.Context().Err() != nil {
+			// The client is gone while the page needs a render: nothing is stored.
+			restErr(c, wbStatusCancelled, "wb_publish_cancelled", wbCancelledMessage)
+			return
+		} else if errors.Is(err, webbuilder.ErrServerRenderBusy) {
+			// The stored privileged sections are drawn on the server only: storing the request's render
+			// instead would lose their frames and custom CSS, so the publish waits for a free renderer.
+			// Same answer as wbServerRenderInto gives for a render error.
+			restErr(c, http.StatusUnprocessableEntity, "wb_server_render_failed", "The page could not be rendered: "+err.Error())
+			return
 		} else {
 			log.Printf("web builder: publish %d: server render: %v", p.ID, err)
 		}
 	}
 	snap, ok := s.wbSanitizeRender(c, p, &body, trusted, res.Stripped)
 	if !ok {
+		return
+	}
+	// The rest of the publish stores a revision and a snapshot; a client that is gone stores nothing
+	// (the site engine is gin.New() without ContextWithFallback, so only the request context carries
+	// the client's lifetime).
+	if c.Request.Context().Err() != nil {
+		restErr(c, wbStatusCancelled, "wb_publish_cancelled", wbCancelledMessage)
 		return
 	}
 	// Code sections (privileged): their own markup replaces the placeholders the renderer drew
@@ -880,6 +900,12 @@ func (s *Server) wbRESTPublish(c *gin.Context, r *restRequest) {
 	}
 	if err := wbtx.DeleteDraft(c, p.ID, u.ID); err != nil {
 		restErr(c, http.StatusInternalServerError, "db_error", "Could not publish the page.")
+		return
+	}
+	if c.Request.Context().Err() != nil {
+		// Last check before the commit: a cancelled publish must not store anything.
+		rollback()
+		restErr(c, wbStatusCancelled, "wb_publish_cancelled", wbCancelledMessage)
 		return
 	}
 	if err := tx.Commit(c); err != nil {

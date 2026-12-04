@@ -198,7 +198,7 @@ func TestMVPSwitchInTrialGivesNoCredit(t *testing.T) {
 		t.Fatal(err)
 	}
 	u := gxaCustomer(t, srv, "trial-switch@example.test")
-	next := time.Now().AddDate(0, 0, 20)
+	next := time.Now().AddDate(0, 0, 20).Truncate(time.Microsecond) // PostgreSQL keeps microseconds
 	sub := &gooSubscription{CustomerID: u.ID, Status: "active", Period: "month", Interval: 1, Currency: "USD", Start: time.Now().AddDate(0, 0, -10),
 		TrialEnd: &next, NextPayment: &next, Billing: map[string]string{}, Shipping: map[string]string{},
 		Items: []gsubItem{{Name: "Big plan", Qty: 1, Total: 50}}}
