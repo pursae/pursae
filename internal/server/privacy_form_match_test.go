@@ -19,22 +19,23 @@ import (
 // before the e-mail fields were recorded (email_fields NULL) match on the fallback field names only.
 func TestPrivacyFormEntriesMatchEmailFieldsOnly(t *testing.T) {
 	f := newPrivacyFixture(t)
-	// Contact Form entries; the message text names who the entry is.
+	// Contact Form entries; the message text names who the entry is. email_fields is text[]: the
+	// literals carry ::text[] so they are arrays on SQLite too (a JSON array there).
 	f.exec(`INSERT INTO gontact_entries (form_id, form_title, posted, email_fields, user_id) VALUES
-		(1, 'Contact', '{"contact-address":"ada@example.test","your-message":"ada-own"}', '{contact-address}', NULL),
-		(1, 'Refer', '{"your-email":"bob@example.test","friend-email":"ada@example.test","your-message":"bob-refers-ada"}', '{your-email}', NULL),
-		(1, 'Contact', '{"your-email":"bob@example.test","your-message":"ada@example.test"}', '{your-email}', NULL),
-		(1, 'Contact', '{"your-email":"carol@example.test","your-message":"ada-signed-in"}', '{your-email}', $1),
-		(1, 'Contact', '{"note":"ada@example.test","your-message":"no-email-field"}', '{}', NULL),
+		(1, 'Contact', '{"contact-address":"ada@example.test","your-message":"ada-own"}', '{contact-address}'::text[], NULL),
+		(1, 'Refer', '{"your-email":"bob@example.test","friend-email":"ada@example.test","your-message":"bob-refers-ada"}', '{your-email}'::text[], NULL),
+		(1, 'Contact', '{"your-email":"bob@example.test","your-message":"ada@example.test"}', '{your-email}'::text[], NULL),
+		(1, 'Contact', '{"your-email":"carol@example.test","your-message":"ada-signed-in"}', '{your-email}'::text[], $1),
+		(1, 'Contact', '{"note":"ada@example.test","your-message":"no-email-field"}', '{}'::text[], NULL),
 		(1, 'Old', '{"your-email":"ada@example.test","your-message":"ada-old"}', NULL, NULL),
 		(1, 'Old', '{"friend":"ada@example.test","your-email":"bob@example.test","your-message":"bob-old"}', NULL, NULL),
-		(1, 'Bob', '{"your-email":"bob@example.test","your-message":"bob-signed-in"}', '{your-email}', $2)`, f.ada, f.bob)
+		(1, 'Bob', '{"your-email":"bob@example.test","your-message":"bob-signed-in"}', '{your-email}'::text[], $2)`, f.ada, f.bob)
 	// Web Builder and code form submissions.
 	f.exec(`INSERT INTO web_builder_form_submissions (post_id, section_id, form_title, fields, email_fields, user_id) VALUES
-		(1, 's1', 'Quote', '{"email":"ADA@example.test","name":"ada-own"}', '{email}', NULL),
-		(1, 's1', 'Quote', '{"email":"bob@example.test","message":"ada@example.test","name":"bob-message"}', '{email}', NULL),
-		(1, 's2', 'Code', '{"field_work":"ada@example.test","email":"bob@example.test","name":"bob-code"}', '{email}', NULL),
-		(1, 's2', 'Code', '{"name":"ada-signed-in"}', '{}', $1),
+		(1, 's1', 'Quote', '{"email":"ADA@example.test","name":"ada-own"}', '{email}'::text[], NULL),
+		(1, 's1', 'Quote', '{"email":"bob@example.test","message":"ada@example.test","name":"bob-message"}', '{email}'::text[], NULL),
+		(1, 's2', 'Code', '{"field_work":"ada@example.test","email":"bob@example.test","name":"bob-code"}', '{email}'::text[], NULL),
+		(1, 's2', 'Code', '{"name":"ada-signed-in"}', '{}'::text[], $1),
 		(1, 's1', 'Quote', '{"e-mail":"ada@example.test","name":"ada-old"}', NULL, NULL),
 		(1, 's1', 'Quote', '{"message":"ada@example.test","name":"bob-old"}', NULL, NULL)`, f.ada)
 
