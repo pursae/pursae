@@ -67,7 +67,12 @@ var (
 func sqliteType(pg string) string {
 	switch {
 	case pgArrayType.MatchString(pg):
-		return "jsonb" // arrays are JSON arrays
+		return "jsonb_text" // arrays are JSON arrays
+	case pg == "jsonb", pg == "json":
+		// JSON is text: a declared type with TEXT in it gives the column TEXT affinity. "jsonb" alone
+		// would give NUMERIC affinity, and SQLite would store the JSON number '14' as the integer 14
+		// and '1.50' as 1.5.
+		return pg + "_text"
 	case pg == "timestamp with time zone":
 		return "timestamptz"
 	case pg == "timestamp without time zone":

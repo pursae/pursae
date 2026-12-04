@@ -283,3 +283,26 @@ func TestConcurrentWriters(t *testing.T) {
 		t.Errorf("counter = %d, %v; want %d (lost updates)", n, err, workers)
 	}
 }
+
+// JSON columns keep the JSON text exactly, scalars included: settings stores '14' and reads it back
+// as JSON (a NUMERIC-affinity column would turn it into the integer 14, "1.50" into 1.5).
+func TestJSONColumnKeepsScalarText(t *testing.T) {
+	d := openTest(t)
+	ctx := context.Background()
+	if err := Migrate(ctx, d); err != nil {
+		t.Fatal(err)
+	}
+	for _, v := range []string{`14`, `1.50`, `true`, `"x"`, `null`, `[1,2]`, `{"a":1}`, `12345678901234567890`} {
+		if _, err := d.Exec(ctx, `INSERT INTO settings (key, value) VALUES ($1, $2) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`, "k", []byte(v)); err != nil {
+			t.Fatal(err)
+		}
+		var raw []byte
+		var typ string
+		if err := d.QueryRow(ctx, `SELECT value, typeof(value) FROM settings WHERE key = 'k'`).Scan(&raw, &typ); err != nil {
+			t.Fatal(err)
+		}
+		if string(raw) != v || typ != "text" {
+			t.Errorf("settings value %s came back as %q (%s)", v, raw, typ)
+		}
+	}
+}

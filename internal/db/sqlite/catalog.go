@@ -186,11 +186,7 @@ func (c catalog) TextColumns(ctx context.Context) ([]db.TextColumn, error) {
 			return nil, err
 		}
 		for _, ci := range cols {
-			base := ci.typ
-			if i := strings.IndexByte(base, '('); i >= 0 {
-				base = strings.TrimSpace(base[:i])
-			}
-			name, ok := textTypes[base]
+			name, ok := textTypes[baseType(ci.typ)]
 			if !ok || ci.pk > 0 || ci.hidden != 0 {
 				continue
 			}
@@ -585,7 +581,7 @@ func baseType(t string) string {
 	if i := strings.IndexByte(t, '('); i >= 0 {
 		t = strings.TrimSpace(t[:i])
 	}
-	return t
+	return strings.TrimSuffix(t, "_text") // jsonb_text / json_text: JSON columns (TEXT affinity, convert.go)
 }
 
 // RowJSON renders a row as PostgreSQL's to_jsonb does, column by declared type: boolean as

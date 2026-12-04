@@ -49,7 +49,7 @@ CREATE TABLE adminsec_factors (
 	totp_pending text NOT NULL DEFAULT '',
 	totp_last_step bigint NOT NULL DEFAULT 0,
 	totp_enabled_at timestamptz,
-	backup_codes jsonb NOT NULL DEFAULT '[]',
+	backup_codes jsonb_text NOT NULL DEFAULT '[]',
 	backup_generated_at timestamptz,
 	updated_at timestamptz NOT NULL DEFAULT (now()),
 	CONSTRAINT adminsec_factors_user_id_fkey FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
@@ -100,7 +100,7 @@ CREATE TABLE adminsec_passkey_ceremonies (
 	user_id bigint,
 	parent_id bigint,
 	ip text NOT NULL DEFAULT '',
-	session jsonb NOT NULL,
+	session jsonb_text NOT NULL,
 	created_at timestamptz NOT NULL DEFAULT (now()),
 	expires_at timestamptz NOT NULL,
 	CONSTRAINT adminsec_passkey_ceremonies_user_id_fkey FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
@@ -125,7 +125,7 @@ CREATE TABLE adminsec_passkeys (
 	name text NOT NULL DEFAULT '',
 	attestation_type text NOT NULL DEFAULT '',
 	aaguid bytea,
-	transports jsonb NOT NULL DEFAULT '[]',
+	transports jsonb_text NOT NULL DEFAULT '[]',
 	sign_count bigint NOT NULL DEFAULT 0,
 	clone_warning boolean NOT NULL DEFAULT false,
 	user_verified boolean NOT NULL DEFAULT false,
@@ -181,7 +181,7 @@ CREATE TABLE app_passwords (
 	created_at timestamptz NOT NULL DEFAULT (now()),
 	updated_at timestamptz NOT NULL DEFAULT (now()),
 	app_id text NOT NULL DEFAULT '',
-	scopes jsonb NOT NULL DEFAULT '[]',
+	scopes jsonb_text NOT NULL DEFAULT '[]',
 	CONSTRAINT app_passwords_user_id_fkey FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
 	CONSTRAINT app_passwords_uuid_key UNIQUE (uuid)
 );
@@ -192,7 +192,7 @@ CREATE TABLE audit_log (
 	action text NOT NULL,
 	target_type text NOT NULL DEFAULT '',
 	target_id bigint,
-	details jsonb NOT NULL DEFAULT '{}',
+	details jsonb_text NOT NULL DEFAULT '{}',
 	ip text NOT NULL DEFAULT '',
 	created_at timestamptz NOT NULL DEFAULT (now()),
 	updated_at timestamptz NOT NULL DEFAULT (now()),
@@ -213,7 +213,7 @@ CREATE TABLE comments (
 	content text NOT NULL,
 	type text NOT NULL DEFAULT 'comment',
 	status text NOT NULL DEFAULT 'pending',
-	meta jsonb NOT NULL DEFAULT '{}',
+	meta jsonb_text NOT NULL DEFAULT '{}',
 	deleted_at timestamptz,
 	created_at timestamptz NOT NULL DEFAULT (now()),
 	updated_at timestamptz NOT NULL DEFAULT (now()),
@@ -233,8 +233,8 @@ CREATE TABLE content_types (
 	id INTEGER PRIMARY KEY AUTOINCREMENT,
 	slug text NOT NULL,
 	name text NOT NULL,
-	labels jsonb NOT NULL DEFAULT '{}',
-	supports jsonb NOT NULL DEFAULT '{}',
+	labels jsonb_text NOT NULL DEFAULT '{}',
+	supports jsonb_text NOT NULL DEFAULT '{}',
 	hierarchical boolean NOT NULL DEFAULT false,
 	public boolean NOT NULL DEFAULT true,
 	rest_base text NOT NULL DEFAULT '',
@@ -348,14 +348,14 @@ CREATE TABLE gontact_entries (
 	id INTEGER PRIMARY KEY AUTOINCREMENT,
 	form_id bigint NOT NULL,
 	form_title text NOT NULL DEFAULT '',
-	posted jsonb NOT NULL DEFAULT '{}',
+	posted jsonb_text NOT NULL DEFAULT '{}',
 	ip text NOT NULL DEFAULT '',
 	user_agent text NOT NULL DEFAULT '',
 	page_url text NOT NULL DEFAULT '',
 	status text NOT NULL DEFAULT 'received',
 	mail_status text NOT NULL DEFAULT 'queued',
 	created_at timestamptz NOT NULL DEFAULT (now()),
-	email_fields jsonb,
+	email_fields jsonb_text,
 	user_id bigint,
 	CONSTRAINT gontact_entries_user_id_fkey FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL
 );
@@ -368,8 +368,8 @@ CREATE TABLE goo_addon_groups (
 	name text NOT NULL DEFAULT '',
 	priority integer NOT NULL DEFAULT 10,
 	all_products boolean NOT NULL DEFAULT true,
-	categories jsonb NOT NULL DEFAULT '[]',
-	fields jsonb NOT NULL DEFAULT '[]',
+	categories jsonb_text NOT NULL DEFAULT '[]',
+	fields jsonb_text NOT NULL DEFAULT '[]',
 	date_created timestamptz NOT NULL DEFAULT (now()),
 	date_modified timestamptz NOT NULL DEFAULT (now())
 );
@@ -402,7 +402,7 @@ CREATE TABLE goo_booking_resources (
 	id INTEGER PRIMARY KEY AUTOINCREMENT,
 	name text NOT NULL DEFAULT '',
 	qty integer NOT NULL DEFAULT 1,
-	availability jsonb NOT NULL DEFAULT '[]',
+	availability jsonb_text NOT NULL DEFAULT '[]',
 	menu_order integer NOT NULL DEFAULT 0,
 	date_created timestamptz NOT NULL DEFAULT (now()),
 	date_modified timestamptz NOT NULL DEFAULT (now())
@@ -418,7 +418,7 @@ CREATE TABLE goo_bookings (
 	start_at timestamptz NOT NULL,
 	end_at timestamptz NOT NULL,
 	all_day boolean NOT NULL DEFAULT false,
-	persons jsonb NOT NULL DEFAULT '{}',
+	persons jsonb_text NOT NULL DEFAULT '{}',
 	cost numeric(19,4) NOT NULL DEFAULT 0,
 	resource_id bigint NOT NULL DEFAULT 0,
 	reminder_sent boolean NOT NULL DEFAULT false,
@@ -444,17 +444,17 @@ CREATE TABLE goo_coupons (
 	maximum_amount numeric(19,4),
 	individual_use boolean NOT NULL DEFAULT false,
 	exclude_sale_items boolean NOT NULL DEFAULT false,
-	product_ids jsonb NOT NULL DEFAULT '[]',
-	excluded_product_ids jsonb NOT NULL DEFAULT '[]',
-	product_categories jsonb NOT NULL DEFAULT '[]',
-	excluded_product_categories jsonb NOT NULL DEFAULT '[]',
-	email_restrictions jsonb NOT NULL DEFAULT '[]',
+	product_ids jsonb_text NOT NULL DEFAULT '[]',
+	excluded_product_ids jsonb_text NOT NULL DEFAULT '[]',
+	product_categories jsonb_text NOT NULL DEFAULT '[]',
+	excluded_product_categories jsonb_text NOT NULL DEFAULT '[]',
+	email_restrictions jsonb_text NOT NULL DEFAULT '[]',
 	usage_limit integer,
 	usage_limit_per_user integer,
 	limit_usage_to_x_items integer,
 	usage_count integer NOT NULL DEFAULT 0,
-	used_by jsonb NOT NULL DEFAULT '[]',
-	meta jsonb NOT NULL DEFAULT '{}',
+	used_by jsonb_text NOT NULL DEFAULT '[]',
+	meta jsonb_text NOT NULL DEFAULT '{}',
 	date_created timestamptz NOT NULL DEFAULT (now()),
 	date_modified timestamptz NOT NULL DEFAULT (now())
 );
@@ -530,12 +530,12 @@ CREATE TABLE goo_membership_plans (
 	name text NOT NULL,
 	slug text NOT NULL,
 	access_method text NOT NULL DEFAULT 'manual',
-	product_ids jsonb NOT NULL DEFAULT '[]',
+	product_ids jsonb_text NOT NULL DEFAULT '[]',
 	access_length text NOT NULL DEFAULT 'unlimited',
 	access_amount integer NOT NULL DEFAULT 0,
 	access_period text NOT NULL DEFAULT 'months',
 	access_end timestamptz,
-	rules jsonb NOT NULL DEFAULT '{}',
+	rules jsonb_text NOT NULL DEFAULT '{}',
 	message text NOT NULL DEFAULT '',
 	status text NOT NULL DEFAULT 'publish',
 	date_created timestamptz NOT NULL DEFAULT (now()),
@@ -555,8 +555,8 @@ CREATE TABLE goo_order_items (
 	subtotal_tax numeric(19,4) NOT NULL DEFAULT 0,
 	total numeric(19,4) NOT NULL DEFAULT 0,
 	total_tax numeric(19,4) NOT NULL DEFAULT 0,
-	taxes jsonb NOT NULL DEFAULT '{}',
-	meta jsonb NOT NULL DEFAULT '{}',
+	taxes jsonb_text NOT NULL DEFAULT '{}',
+	meta jsonb_text NOT NULL DEFAULT '{}',
 	position integer NOT NULL DEFAULT 0,
 	CONSTRAINT goo_order_items_order_id_fkey FOREIGN KEY (order_id) REFERENCES goo_orders(id) ON DELETE CASCADE
 );
@@ -582,8 +582,8 @@ CREATE TABLE goo_orders (
 	currency text NOT NULL DEFAULT 'USD',
 	prices_include_tax boolean NOT NULL DEFAULT false,
 	customer_id bigint NOT NULL DEFAULT 0,
-	billing jsonb NOT NULL DEFAULT '{}',
-	shipping jsonb NOT NULL DEFAULT '{}',
+	billing jsonb_text NOT NULL DEFAULT '{}',
+	shipping jsonb_text NOT NULL DEFAULT '{}',
 	billing_email text NOT NULL DEFAULT '',
 	payment_method text NOT NULL DEFAULT '',
 	payment_method_title text NOT NULL DEFAULT '',
@@ -606,7 +606,7 @@ CREATE TABLE goo_orders (
 	stock_reduced boolean NOT NULL DEFAULT false,
 	downloads_granted boolean NOT NULL DEFAULT false,
 	new_order_email_sent boolean NOT NULL DEFAULT false,
-	meta jsonb NOT NULL DEFAULT '{}',
+	meta jsonb_text NOT NULL DEFAULT '{}',
 	date_created timestamptz NOT NULL DEFAULT (now()),
 	date_modified timestamptz NOT NULL DEFAULT (now()),
 	date_paid timestamptz,
@@ -636,7 +636,7 @@ CREATE TABLE goo_payment_attempts (
 	code text NOT NULL DEFAULT '',
 	provider_code text NOT NULL DEFAULT '',
 	provider_message text NOT NULL DEFAULT '',
-	start jsonb,
+	start jsonb_text,
 	created_at timestamptz NOT NULL DEFAULT (now()),
 	updated_at timestamptz NOT NULL DEFAULT (now()),
 	CONSTRAINT goo_payment_attempts_ref_key UNIQUE (ref)
@@ -690,8 +690,8 @@ CREATE TABLE goo_pricing_rules (
 	priority integer NOT NULL DEFAULT 10,
 	date_from timestamptz,
 	date_to timestamptz,
-	conditions jsonb NOT NULL DEFAULT '{}',
-	rules jsonb NOT NULL DEFAULT '{}',
+	conditions jsonb_text NOT NULL DEFAULT '{}',
+	rules jsonb_text NOT NULL DEFAULT '{}',
 	created_at timestamptz NOT NULL DEFAULT (now()),
 	updated_at timestamptz NOT NULL DEFAULT (now())
 );
@@ -723,19 +723,19 @@ CREATE TABLE goo_products (
 	shipping_class_id bigint,
 	virtual boolean NOT NULL DEFAULT false,
 	downloadable boolean NOT NULL DEFAULT false,
-	downloads jsonb NOT NULL DEFAULT '[]',
+	downloads jsonb_text NOT NULL DEFAULT '[]',
 	download_limit integer NOT NULL DEFAULT '-1',
 	download_expiry integer NOT NULL DEFAULT '-1',
 	purchase_note text NOT NULL DEFAULT '',
-	upsell_ids jsonb NOT NULL DEFAULT '[]',
-	cross_sell_ids jsonb NOT NULL DEFAULT '[]',
-	children jsonb NOT NULL DEFAULT '[]',
+	upsell_ids jsonb_text NOT NULL DEFAULT '[]',
+	cross_sell_ids jsonb_text NOT NULL DEFAULT '[]',
+	children jsonb_text NOT NULL DEFAULT '[]',
 	product_url text NOT NULL DEFAULT '',
 	button_text text NOT NULL DEFAULT '',
-	attributes jsonb NOT NULL DEFAULT '[]',
-	default_attributes jsonb NOT NULL DEFAULT '{}',
-	variation_attrs jsonb NOT NULL DEFAULT '{}',
-	gallery_ids jsonb NOT NULL DEFAULT '[]',
+	attributes jsonb_text NOT NULL DEFAULT '[]',
+	default_attributes jsonb_text NOT NULL DEFAULT '{}',
+	variation_attrs jsonb_text NOT NULL DEFAULT '{}',
+	gallery_ids jsonb_text NOT NULL DEFAULT '[]',
 	image_id bigint NOT NULL DEFAULT 0,
 	featured boolean NOT NULL DEFAULT false,
 	catalog_visibility text NOT NULL DEFAULT 'visible',
@@ -743,7 +743,7 @@ CREATE TABLE goo_products (
 	average_rating numeric(3,2) NOT NULL DEFAULT 0,
 	rating_count integer NOT NULL DEFAULT 0,
 	description text NOT NULL DEFAULT '',
-	meta jsonb NOT NULL DEFAULT '{}',
+	meta jsonb_text NOT NULL DEFAULT '{}',
 	updated_at timestamptz NOT NULL DEFAULT (now()),
 	CONSTRAINT goo_products_post_id_fkey FOREIGN KEY (post_id) REFERENCES posts(id) ON DELETE CASCADE,
 	CONSTRAINT goo_products_shipping_class_id_fkey FOREIGN KEY (shipping_class_id) REFERENCES terms(id) ON DELETE SET NULL,
@@ -767,7 +767,7 @@ CREATE INDEX goo_reserved_stock_product ON goo_reserved_stock (product_id, expir
 
 CREATE TABLE goo_sessions (
 	session_key text NOT NULL,
-	data jsonb NOT NULL DEFAULT '{}',
+	data jsonb_text NOT NULL DEFAULT '{}',
 	expires_at timestamptz NOT NULL,
 	CONSTRAINT goo_sessions_pkey PRIMARY KEY (session_key)
 );
@@ -779,7 +779,7 @@ CREATE TABLE goo_shipping_methods (
 	method_id text NOT NULL,
 	position integer NOT NULL DEFAULT 0,
 	enabled boolean NOT NULL DEFAULT true,
-	settings jsonb NOT NULL DEFAULT '{}'
+	settings jsonb_text NOT NULL DEFAULT '{}'
 );
 CREATE INDEX goo_shipping_methods_zone ON goo_shipping_methods (zone_id, "position");
 
@@ -787,7 +787,7 @@ CREATE TABLE goo_shipping_zones (
 	id INTEGER PRIMARY KEY AUTOINCREMENT,
 	name text NOT NULL,
 	position integer NOT NULL DEFAULT 0,
-	locations jsonb NOT NULL DEFAULT '[]'
+	locations jsonb_text NOT NULL DEFAULT '[]'
 );
 
 CREATE TABLE goo_subscriptions (
@@ -797,7 +797,7 @@ CREATE TABLE goo_subscriptions (
 	status text NOT NULL DEFAULT 'pending',
 	billing_period text NOT NULL DEFAULT 'month',
 	billing_interval integer NOT NULL DEFAULT 1,
-	items jsonb NOT NULL DEFAULT '[]',
+	items jsonb_text NOT NULL DEFAULT '[]',
 	currency text NOT NULL DEFAULT '',
 	recurring_total numeric(19,4) NOT NULL DEFAULT 0,
 	recurring_tax numeric(19,4) NOT NULL DEFAULT 0,
@@ -806,11 +806,11 @@ CREATE TABLE goo_subscriptions (
 	next_payment timestamptz,
 	end_date timestamptz,
 	last_order_id bigint NOT NULL DEFAULT 0,
-	billing jsonb NOT NULL DEFAULT '{}',
-	shipping jsonb NOT NULL DEFAULT '{}',
+	billing jsonb_text NOT NULL DEFAULT '{}',
+	shipping jsonb_text NOT NULL DEFAULT '{}',
 	payment_method text NOT NULL DEFAULT '',
 	payment_method_title text NOT NULL DEFAULT '',
-	meta jsonb NOT NULL DEFAULT '{}',
+	meta jsonb_text NOT NULL DEFAULT '{}',
 	date_created timestamptz NOT NULL DEFAULT (now()),
 	date_modified timestamptz NOT NULL DEFAULT (now()),
 	sync_day integer NOT NULL DEFAULT 0
@@ -823,8 +823,8 @@ CREATE TABLE goo_tax_rates (
 	id INTEGER PRIMARY KEY AUTOINCREMENT,
 	country text NOT NULL DEFAULT '',
 	state text NOT NULL DEFAULT '',
-	postcodes jsonb NOT NULL DEFAULT '[]',
-	cities jsonb NOT NULL DEFAULT '[]',
+	postcodes jsonb_text NOT NULL DEFAULT '[]',
+	cities jsonb_text NOT NULL DEFAULT '[]',
 	rate numeric(9,4) NOT NULL DEFAULT 0,
 	name text NOT NULL DEFAULT 'Tax',
 	priority integer NOT NULL DEFAULT 1,
@@ -844,7 +844,7 @@ CREATE TABLE goo_user_memberships (
 	end_date timestamptz,
 	order_id bigint NOT NULL DEFAULT 0,
 	product_id bigint NOT NULL DEFAULT 0,
-	notes jsonb NOT NULL DEFAULT '[]',
+	notes jsonb_text NOT NULL DEFAULT '[]',
 	date_created timestamptz NOT NULL DEFAULT (now())
 );
 CREATE INDEX goo_user_memberships_plan ON goo_user_memberships (plan_id);
@@ -908,7 +908,7 @@ CREATE TABLE gooike_consent_log (
 	id INTEGER PRIMARY KEY AUTOINCREMENT,
 	consent_id text NOT NULL,
 	action text NOT NULL DEFAULT 'custom',
-	categories jsonb NOT NULL DEFAULT '[]',
+	categories jsonb_text NOT NULL DEFAULT '[]',
 	policy_version integer NOT NULL DEFAULT 1,
 	regulation text NOT NULL DEFAULT 'gdpr',
 	ip_anon text NOT NULL DEFAULT '',
@@ -925,7 +925,7 @@ CREATE TABLE hg_api_tokens (
 	name text NOT NULL,
 	description text NOT NULL DEFAULT '',
 	kind text NOT NULL DEFAULT 'read-only',
-	permissions jsonb NOT NULL DEFAULT '{}',
+	permissions jsonb_text NOT NULL DEFAULT '{}',
 	drafts boolean NOT NULL DEFAULT false,
 	token_hash text NOT NULL,
 	token_hint text NOT NULL DEFAULT '',
@@ -941,8 +941,8 @@ CREATE TABLE hg_entries (
 	document_id text NOT NULL,
 	type_uid text NOT NULL,
 	locale text NOT NULL DEFAULT '',
-	data jsonb NOT NULL DEFAULT '{}',
-	published_data jsonb,
+	data jsonb_text NOT NULL DEFAULT '{}',
+	published_data jsonb_text,
 	published_at timestamptz,
 	created_at timestamptz NOT NULL DEFAULT (now()),
 	updated_at timestamptz NOT NULL DEFAULT (now()),
@@ -980,7 +980,7 @@ CREATE TABLE hg_entry_versions (
 	document_id text NOT NULL,
 	locale text NOT NULL DEFAULT '',
 	action text NOT NULL,
-	data jsonb NOT NULL DEFAULT '{}',
+	data jsonb_text NOT NULL DEFAULT '{}',
 	published boolean NOT NULL DEFAULT false,
 	created_by bigint NOT NULL DEFAULT 0,
 	created_at timestamptz NOT NULL DEFAULT (now()),
@@ -992,7 +992,7 @@ CREATE INDEX hg_entry_versions_entry ON hg_entry_versions (entry_id, id DESC);
 CREATE TABLE hg_schemas (
 	uid text NOT NULL,
 	kind text NOT NULL,
-	schema jsonb NOT NULL,
+	schema jsonb_text NOT NULL,
 	created_at timestamptz NOT NULL DEFAULT (now()),
 	updated_at timestamptz NOT NULL DEFAULT (now()),
 	CONSTRAINT hg_schemas_pkey PRIMARY KEY (uid)
@@ -1036,8 +1036,8 @@ CREATE TABLE hg_webhooks (
 	id INTEGER PRIMARY KEY AUTOINCREMENT,
 	name text NOT NULL,
 	url text NOT NULL,
-	events jsonb NOT NULL DEFAULT '[]',
-	headers jsonb NOT NULL DEFAULT '{}',
+	events jsonb_text NOT NULL DEFAULT '[]',
+	headers jsonb_text NOT NULL DEFAULT '{}',
 	secret text NOT NULL DEFAULT '',
 	enabled boolean NOT NULL DEFAULT true,
 	created_at timestamptz NOT NULL DEFAULT (now()),
@@ -1047,7 +1047,7 @@ CREATE TABLE hg_webhooks (
 CREATE TABLE jobs (
 	id INTEGER PRIMARY KEY AUTOINCREMENT,
 	name text NOT NULL,
-	payload jsonb NOT NULL DEFAULT '{}',
+	payload jsonb_text NOT NULL DEFAULT '{}',
 	run_at timestamptz NOT NULL,
 	recurrence text NOT NULL DEFAULT '',
 	status text NOT NULL DEFAULT 'queued',
@@ -1103,7 +1103,7 @@ CREATE TABLE media (
 	title text NOT NULL DEFAULT '',
 	caption text NOT NULL DEFAULT '',
 	description text NOT NULL DEFAULT '',
-	meta jsonb NOT NULL DEFAULT '{}',
+	meta jsonb_text NOT NULL DEFAULT '{}',
 	deleted_at timestamptz,
 	created_at timestamptz NOT NULL DEFAULT (now()),
 	updated_at timestamptz NOT NULL DEFAULT (now()),
@@ -1171,7 +1171,7 @@ CREATE TABLE menu_items (
 	attr_title text NOT NULL DEFAULT '',
 	description text NOT NULL DEFAULT '',
 	xfn text NOT NULL DEFAULT '',
-	meta jsonb NOT NULL DEFAULT '{}',
+	meta jsonb_text NOT NULL DEFAULT '{}',
 	CONSTRAINT menu_items_kind_check CHECK ((kind IN ('post_type', 'taxonomy', 'custom'))),
 	CONSTRAINT menu_items_status_check CHECK ((status IN ('publish', 'draft'))),
 	CONSTRAINT menu_items_menu_id_fkey FOREIGN KEY (menu_id) REFERENCES menus(id) ON DELETE CASCADE,
@@ -1195,14 +1195,14 @@ CREATE TABLE menus (
 	created_at timestamptz NOT NULL DEFAULT (now()),
 	updated_at timestamptz NOT NULL DEFAULT (now()),
 	auto_add boolean NOT NULL DEFAULT false,
-	meta jsonb NOT NULL DEFAULT '{}',
+	meta jsonb_text NOT NULL DEFAULT '{}',
 	CONSTRAINT menus_slug_key UNIQUE (slug)
 );
 
 CREATE TABLE oauth_clients (
 	client_id text NOT NULL,
 	name text NOT NULL,
-	redirect_uris jsonb NOT NULL,
+	redirect_uris jsonb_text NOT NULL,
 	created_at timestamptz NOT NULL DEFAULT (now()),
 	CONSTRAINT oauth_clients_pkey PRIMARY KEY (client_id)
 );
@@ -1212,7 +1212,7 @@ CREATE TABLE oauth_codes (
 	client_id text NOT NULL,
 	user_id bigint NOT NULL,
 	redirect_uri text NOT NULL,
-	scopes jsonb NOT NULL DEFAULT '[]',
+	scopes jsonb_text NOT NULL DEFAULT '[]',
 	challenge text NOT NULL,
 	expires_at timestamptz NOT NULL,
 	resource text NOT NULL DEFAULT '',
@@ -1226,7 +1226,7 @@ CREATE TABLE oauth_tokens (
 	user_id bigint NOT NULL,
 	access_hash text NOT NULL,
 	refresh_hash text NOT NULL,
-	scopes jsonb NOT NULL DEFAULT '[]',
+	scopes jsonb_text NOT NULL DEFAULT '[]',
 	created_at timestamptz NOT NULL DEFAULT (now()),
 	access_expires_at timestamptz NOT NULL,
 	refresh_expires_at timestamptz NOT NULL,
@@ -1341,7 +1341,7 @@ CREATE INDEX pll_term_langs_lang ON pll_term_langs (lang);
 CREATE TABLE plugin_data (
 	plugin_id bigint NOT NULL,
 	key text NOT NULL,
-	value jsonb NOT NULL,
+	value jsonb_text NOT NULL,
 	created_at timestamptz NOT NULL DEFAULT (now()),
 	updated_at timestamptz NOT NULL DEFAULT (now()),
 	CONSTRAINT plugin_data_plugin_id_fkey FOREIGN KEY (plugin_id) REFERENCES plugins(id) ON DELETE CASCADE,
@@ -1353,7 +1353,7 @@ CREATE TABLE plugins (
 	slug text NOT NULL,
 	version text NOT NULL,
 	status text NOT NULL DEFAULT 'inactive',
-	permissions jsonb NOT NULL DEFAULT '{}',
+	permissions jsonb_text NOT NULL DEFAULT '{}',
 	signature text NOT NULL DEFAULT '',
 	installed_at timestamptz NOT NULL DEFAULT (now()),
 	created_at timestamptz NOT NULL DEFAULT (now()),
@@ -1362,7 +1362,7 @@ CREATE TABLE plugins (
 	signer text NOT NULL DEFAULT '',
 	disabled_reason text NOT NULL DEFAULT '',
 	disabled_at timestamptz,
-	missing_permissions jsonb NOT NULL DEFAULT '[]',
+	missing_permissions jsonb_text NOT NULL DEFAULT '[]',
 	CONSTRAINT plugins_source_check CHECK ((source IN ('hub', 'upload'))),
 	CONSTRAINT plugins_status_check CHECK ((status IN ('active', 'inactive'))),
 	CONSTRAINT plugins_slug_key UNIQUE (slug)
@@ -1402,7 +1402,7 @@ CREATE TABLE posts (
 	title text NOT NULL DEFAULT '',
 	excerpt text NOT NULL DEFAULT '',
 	content text NOT NULL DEFAULT '',
-	blocks jsonb,
+	blocks jsonb_text,
 	status text NOT NULL DEFAULT 'draft',
 	trashed_status text,
 	password text NOT NULL DEFAULT '',
@@ -1415,7 +1415,7 @@ CREATE TABLE posts (
 	comment_count integer NOT NULL DEFAULT 0,
 	sticky boolean NOT NULL DEFAULT false,
 	format text NOT NULL DEFAULT 'standard',
-	meta jsonb NOT NULL DEFAULT '{}',
+	meta jsonb_text NOT NULL DEFAULT '{}',
 	deleted_at timestamptz,
 	created_at timestamptz NOT NULL DEFAULT (now()),
 	updated_at timestamptz NOT NULL DEFAULT (now()),
@@ -1447,7 +1447,7 @@ CREATE TABLE privacy_requests (
 	email text NOT NULL,
 	type text NOT NULL,
 	status text NOT NULL,
-	data jsonb NOT NULL DEFAULT '{}',
+	data jsonb_text NOT NULL DEFAULT '{}',
 	created_at timestamptz NOT NULL DEFAULT (now())
 );
 CREATE UNIQUE INDEX privacy_requests_open ON privacy_requests (type, pursae_lower(email)) WHERE (status <> 'request-completed');
@@ -1472,7 +1472,7 @@ CREATE TABLE roles (
 	id INTEGER PRIMARY KEY AUTOINCREMENT,
 	slug text NOT NULL,
 	name text NOT NULL,
-	capabilities jsonb NOT NULL DEFAULT '{}',
+	capabilities jsonb_text NOT NULL DEFAULT '{}',
 	is_system boolean NOT NULL DEFAULT false,
 	created_at timestamptz NOT NULL DEFAULT (now()),
 	updated_at timestamptz NOT NULL DEFAULT (now()),
@@ -1522,7 +1522,7 @@ CREATE INDEX sessions_user ON sessions (user_id);
 
 CREATE TABLE settings (
 	key text NOT NULL,
-	value jsonb NOT NULL,
+	value jsonb_text NOT NULL,
 	grp text NOT NULL DEFAULT 'general',
 	autoload boolean NOT NULL DEFAULT true,
 	created_at timestamptz NOT NULL DEFAULT (now()),
@@ -1542,9 +1542,9 @@ CREATE TABLE taxonomies (
 	id INTEGER PRIMARY KEY AUTOINCREMENT,
 	slug text NOT NULL,
 	name text NOT NULL,
-	labels jsonb NOT NULL DEFAULT '{}',
+	labels jsonb_text NOT NULL DEFAULT '{}',
 	hierarchical boolean NOT NULL DEFAULT false,
-	object_types jsonb NOT NULL DEFAULT '[]',
+	object_types jsonb_text NOT NULL DEFAULT '[]',
 	rest_base text NOT NULL DEFAULT '',
 	public boolean NOT NULL DEFAULT true,
 	is_builtin boolean NOT NULL DEFAULT false,
@@ -1560,7 +1560,7 @@ CREATE TABLE terms (
 	slug text NOT NULL,
 	name text NOT NULL,
 	description text NOT NULL DEFAULT '',
-	meta jsonb NOT NULL DEFAULT '{}',
+	meta jsonb_text NOT NULL DEFAULT '{}',
 	post_count integer NOT NULL DEFAULT 0,
 	created_at timestamptz NOT NULL DEFAULT (now()),
 	updated_at timestamptz NOT NULL DEFAULT (now()),
@@ -1576,7 +1576,7 @@ CREATE TABLE themes (
 	version text NOT NULL,
 	status text NOT NULL DEFAULT 'inactive',
 	parent text,
-	settings jsonb NOT NULL DEFAULT '{}',
+	settings jsonb_text NOT NULL DEFAULT '{}',
 	created_at timestamptz NOT NULL DEFAULT (now()),
 	updated_at timestamptz NOT NULL DEFAULT (now()),
 	CONSTRAINT themes_status_check CHECK ((status IN ('active', 'inactive'))),
@@ -1585,7 +1585,7 @@ CREATE TABLE themes (
 
 CREATE TABLE transients (
 	key text NOT NULL,
-	value jsonb NOT NULL,
+	value jsonb_text NOT NULL,
 	expires_at timestamptz,
 	created_at timestamptz NOT NULL DEFAULT (now()),
 	updated_at timestamptz NOT NULL DEFAULT (now()),
@@ -1621,8 +1621,8 @@ CREATE TABLE users (
 	url text NOT NULL DEFAULT '',
 	status smallint NOT NULL DEFAULT 0,
 	locale text NOT NULL DEFAULT '',
-	profile jsonb NOT NULL DEFAULT '{}',
-	meta jsonb NOT NULL DEFAULT '{}',
+	profile jsonb_text NOT NULL DEFAULT '{}',
+	meta jsonb_text NOT NULL DEFAULT '{}',
 	registered_at timestamptz NOT NULL DEFAULT (now()),
 	last_login_at timestamptz,
 	created_at timestamptz NOT NULL DEFAULT (now()),
@@ -1637,12 +1637,12 @@ CREATE UNIQUE INDEX users_lower_login_key ON users (pursae_lower(login));
 
 CREATE TABLE web_builder_docs (
 	post_id bigint NOT NULL,
-	doc jsonb NOT NULL,
-	page jsonb NOT NULL DEFAULT '{}',
+	doc jsonb_text NOT NULL,
+	page jsonb_text NOT NULL DEFAULT '{}',
 	html text NOT NULL DEFAULT '',
 	css text NOT NULL DEFAULT '',
-	fonts jsonb NOT NULL DEFAULT '[]',
-	features jsonb NOT NULL DEFAULT '[]',
+	fonts jsonb_text NOT NULL DEFAULT '[]',
+	features jsonb_text NOT NULL DEFAULT '[]',
 	renderer integer NOT NULL DEFAULT 0,
 	rev integer NOT NULL DEFAULT 0,
 	content_hash text NOT NULL DEFAULT '',
@@ -1659,8 +1659,8 @@ CREATE TABLE web_builder_docs (
 CREATE TABLE web_builder_drafts (
 	post_id bigint NOT NULL,
 	user_id bigint NOT NULL,
-	doc jsonb NOT NULL,
-	page jsonb NOT NULL DEFAULT '{}',
+	doc jsonb_text NOT NULL,
+	page jsonb_text NOT NULL DEFAULT '{}',
 	base_rev integer NOT NULL DEFAULT 0,
 	updated_at timestamptz NOT NULL DEFAULT (now()),
 	CONSTRAINT web_builder_drafts_post_id_fkey FOREIGN KEY (post_id) REFERENCES posts(id) ON DELETE CASCADE,
@@ -1675,11 +1675,11 @@ CREATE TABLE web_builder_form_submissions (
 	section_id text NOT NULL DEFAULT '',
 	form_title text NOT NULL DEFAULT '',
 	page_url text NOT NULL DEFAULT '',
-	fields jsonb NOT NULL DEFAULT '{}',
+	fields jsonb_text NOT NULL DEFAULT '{}',
 	ip text NOT NULL DEFAULT '',
 	mailed boolean NOT NULL DEFAULT false,
 	created_at timestamptz NOT NULL DEFAULT (now()),
-	email_fields jsonb,
+	email_fields jsonb_text,
 	user_id bigint,
 	CONSTRAINT web_builder_form_submissions_post_id_fkey FOREIGN KEY (post_id) REFERENCES posts(id) ON DELETE CASCADE,
 	CONSTRAINT web_builder_form_submissions_user_id_fkey FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL
@@ -1691,7 +1691,7 @@ CREATE INDEX web_builder_form_submissions_user ON web_builder_form_submissions (
 CREATE TABLE web_builder_library (
 	id INTEGER PRIMARY KEY AUTOINCREMENT,
 	name text NOT NULL,
-	data jsonb NOT NULL,
+	data jsonb_text NOT NULL,
 	author_id bigint,
 	created_at timestamptz NOT NULL DEFAULT (now()),
 	updated_at timestamptz NOT NULL DEFAULT (now()),
@@ -1702,8 +1702,8 @@ CREATE TABLE web_builder_revisions (
 	revision_id bigint NOT NULL,
 	post_id bigint NOT NULL,
 	rev integer NOT NULL,
-	doc jsonb NOT NULL,
-	page jsonb NOT NULL DEFAULT '{}',
+	doc jsonb_text NOT NULL,
+	page jsonb_text NOT NULL DEFAULT '{}',
 	renderer integer NOT NULL DEFAULT 0,
 	created_at timestamptz NOT NULL DEFAULT (now()),
 	CONSTRAINT web_builder_revisions_post_id_fkey FOREIGN KEY (post_id) REFERENCES posts(id) ON DELETE CASCADE,
@@ -1727,7 +1727,7 @@ CREATE TABLE widgets (
 	area_id bigint,
 	type text NOT NULL,
 	sort_order integer NOT NULL DEFAULT 0,
-	settings jsonb NOT NULL DEFAULT '{}',
+	settings jsonb_text NOT NULL DEFAULT '{}',
 	created_at timestamptz NOT NULL DEFAULT (now()),
 	updated_at timestamptz NOT NULL DEFAULT (now()),
 	CONSTRAINT widgets_area_id_fkey FOREIGN KEY (area_id) REFERENCES widget_areas(id) ON DELETE SET NULL
@@ -1752,8 +1752,8 @@ CREATE TABLE wp2p_migrations (
 	size bigint NOT NULL DEFAULT 0,
 	received bigint NOT NULL DEFAULT 0,
 	sha256 text NOT NULL DEFAULT '',
-	progress jsonb NOT NULL DEFAULT '{}',
-	report jsonb NOT NULL DEFAULT '{}',
+	progress jsonb_text NOT NULL DEFAULT '{}',
+	report jsonb_text NOT NULL DEFAULT '{}',
 	error text NOT NULL DEFAULT '',
 	created_at timestamptz NOT NULL DEFAULT (now()),
 	updated_at timestamptz NOT NULL DEFAULT (now()),
@@ -1779,7 +1779,7 @@ CREATE TABLE wpmailsmtp_emails_log (
 	message_id text NOT NULL DEFAULT '',
 	subject text NOT NULL DEFAULT '',
 	from_addr text NOT NULL DEFAULT '',
-	to_addrs jsonb NOT NULL DEFAULT '[]',
+	to_addrs jsonb_text NOT NULL DEFAULT '[]',
 	reply_to text NOT NULL DEFAULT '',
 	headers text NOT NULL DEFAULT '',
 	content_plain text NOT NULL DEFAULT '',
@@ -1996,32 +1996,32 @@ CREATE TRIGGER media_id_shared AFTER INSERT ON media FOR EACH ROW BEGIN
 END;
 
 -- rows the migrations seed
-INSERT INTO content_types (created_at, hierarchical, id, is_builtin, labels, name, public, rest_base, slug, supports, updated_at) VALUES ('2026-12-04 13:48:12.885440', 0, 1, 1, '{"add_new":"Add New Post","add_new_item":"Add New Post","all_items":"All Posts","archives":"Post Archives","edit_item":"Edit Post","menu_name":"Posts","name":"Posts","new_item":"New Post","not_found":"No posts found.","not_found_in_trash":"No posts found in Trash.","search_items":"Search Posts","singular_name":"Post","view_item":"View Post","view_items":"View Posts"}', 'Posts', 1, 'posts', 'post', '{"author":true,"autosave":true,"comments":true,"custom-fields":true,"editor":true,"excerpt":true,"post-formats":true,"revisions":true,"thumbnail":true,"title":true,"trackbacks":true}', '2026-12-04 13:48:12.885440');
-INSERT INTO content_types (created_at, hierarchical, id, is_builtin, labels, name, public, rest_base, slug, supports, updated_at) VALUES ('2026-12-04 13:48:12.885440', 1, 2, 1, '{"add_new":"Add New Page","add_new_item":"Add New Page","all_items":"All Pages","archives":"Page Archives","edit_item":"Edit Page","menu_name":"Pages","name":"Pages","new_item":"New Page","not_found":"No pages found.","not_found_in_trash":"No pages found in Trash.","parent_item_colon":"Parent Page:","search_items":"Search Pages","singular_name":"Page","view_item":"View Page","view_items":"View Pages"}', 'Pages', 1, 'pages', 'page', '{"author":true,"autosave":true,"comments":true,"custom-fields":true,"editor":true,"page-attributes":true,"revisions":true,"thumbnail":true,"title":true}', '2026-12-04 13:48:12.885440');
-INSERT INTO content_types (created_at, hierarchical, id, is_builtin, labels, name, public, rest_base, slug, supports, updated_at) VALUES ('2026-12-04 13:48:12.885440', 0, 3, 1, '{"add_new":"Add Media File","all_items":"Media Library","edit_item":"Edit Media","menu_name":"Media","name":"Media","singular_name":"Media","view_item":"View Attachment Page"}', 'Media', 1, 'media', 'attachment', '{"author":true,"comments":true,"title":true}', '2026-12-04 13:48:12.885440');
-INSERT INTO content_types (created_at, hierarchical, id, is_builtin, labels, name, public, rest_base, slug, supports, updated_at) VALUES ('2026-12-04 13:48:12.885440', 0, 4, 1, '{"name":"Revisions","singular_name":"Revision"}', 'Revisions', 0, 'revisions', 'revision', '{"author":true}', '2026-12-04 13:48:12.885440');
-INSERT INTO content_types (created_at, hierarchical, id, is_builtin, labels, name, public, rest_base, slug, supports, updated_at) VALUES ('2026-12-04 13:48:12.885440', 0, 5, 1, '{"add_new_item":"Add New Pattern","all_items":"All Patterns","edit_item":"Edit Block Pattern","menu_name":"Patterns","name":"Patterns","singular_name":"Pattern"}', 'Patterns', 0, 'blocks', 'wp_block', '{"custom-fields":true,"editor":true,"revisions":true,"title":true}', '2026-12-04 13:48:12.885440');
-INSERT INTO content_types (created_at, hierarchical, id, is_builtin, labels, name, public, rest_base, slug, supports, updated_at) VALUES ('2026-12-04 13:48:12.964334', 0, 6, 0, '{"add_new":"Add New","add_new_item":"Add new product","all_items":"All Products","edit_item":"Edit product","menu_name":"Products","name":"Products","new_item":"New product","not_found":"No products found","not_found_in_trash":"No products found in trash","search_items":"Search products","singular_name":"Product","view_item":"View product","view_items":"View products"}', 'Products', 1, 'product', 'product', '{"comments":true,"custom-fields":true,"editor":true,"excerpt":true,"thumbnail":true,"title":true}', '2026-12-04 13:48:12.964334');
-INSERT INTO content_types (created_at, hierarchical, id, is_builtin, labels, name, public, rest_base, slug, supports, updated_at) VALUES ('2026-12-04 13:48:12.964334', 0, 7, 0, '{"name":"Variations","singular_name":"Variation"}', 'Variations', 0, '', 'product_variation', '{}', '2026-12-04 13:48:12.964334');
-INSERT INTO content_types (created_at, hierarchical, id, is_builtin, labels, name, public, rest_base, slug, supports, updated_at) VALUES ('2026-12-04 13:48:13.141885', 0, 8, 0, '{"add_new":"Add New Template","add_new_item":"Add New Template","all_items":"All Templates","edit_item":"Edit Template","menu_name":"Theme Builder","name":"Templates","new_item":"New Template","not_found":"No templates found.","not_found_in_trash":"No templates found in Trash.","search_items":"Search Templates","singular_name":"Template","view_item":"View Template"}', 'Templates', 0, '', 'wb_template', '{"author":true,"revisions":true,"title":true}', '2026-12-04 13:48:13.141885');
-INSERT INTO content_types (created_at, hierarchical, id, is_builtin, labels, name, public, rest_base, slug, supports, updated_at) VALUES ('2026-12-04 13:48:13.284129', 1, 9, 0, '{"name":"Forums","singular_name":"Forum"}', 'Forums', 0, '', 'forum', '{"editor":true,"page-attributes":true,"title":true}', '2026-12-04 13:48:13.284129');
-INSERT INTO content_types (created_at, hierarchical, id, is_builtin, labels, name, public, rest_base, slug, supports, updated_at) VALUES ('2026-12-04 13:48:13.284129', 0, 10, 0, '{"name":"Topics","singular_name":"Topic"}', 'Topics', 0, '', 'topic', '{"editor":true,"title":true}', '2026-12-04 13:48:13.284129');
-INSERT INTO content_types (created_at, hierarchical, id, is_builtin, labels, name, public, rest_base, slug, supports, updated_at) VALUES ('2026-12-04 13:48:13.284129', 0, 11, 0, '{"name":"Replies","singular_name":"Reply"}', 'Replies', 0, '', 'reply', '{"editor":true}', '2026-12-04 13:48:13.284129');
-INSERT INTO roles (capabilities, created_at, id, is_system, name, slug, updated_at) VALUES ('{"delete_others_pages":true,"delete_others_posts":true,"delete_pages":true,"delete_posts":true,"delete_private_pages":true,"delete_private_posts":true,"delete_published_pages":true,"delete_published_posts":true,"edit_others_pages":true,"edit_others_posts":true,"edit_pages":true,"edit_posts":true,"edit_private_pages":true,"edit_private_posts":true,"edit_published_pages":true,"edit_published_posts":true,"level_0":true,"level_1":true,"level_2":true,"level_3":true,"level_4":true,"level_5":true,"level_6":true,"level_7":true,"manage_categories":true,"manage_links":true,"moderate_comments":true,"publish_pages":true,"publish_posts":true,"read":true,"read_private_pages":true,"read_private_posts":true,"unfiltered_html":true,"upload_files":true}', '2026-12-04 13:48:12.885440', 2, 1, 'Editor', 'editor', '2026-12-04 13:48:12.885440');
-INSERT INTO roles (capabilities, created_at, id, is_system, name, slug, updated_at) VALUES ('{"delete_posts":true,"delete_published_posts":true,"edit_posts":true,"edit_published_posts":true,"level_0":true,"level_1":true,"level_2":true,"publish_posts":true,"read":true,"upload_files":true}', '2026-12-04 13:48:12.885440', 3, 1, 'Author', 'author', '2026-12-04 13:48:12.885440');
-INSERT INTO roles (capabilities, created_at, id, is_system, name, slug, updated_at) VALUES ('{"delete_posts":true,"edit_posts":true,"level_0":true,"level_1":true,"read":true}', '2026-12-04 13:48:12.885440', 4, 1, 'Contributor', 'contributor', '2026-12-04 13:48:12.885440');
-INSERT INTO roles (capabilities, created_at, id, is_system, name, slug, updated_at) VALUES ('{"level_0":true,"read":true}', '2026-12-04 13:48:12.885440', 5, 1, 'Subscriber', 'subscriber', '2026-12-04 13:48:12.885440');
-INSERT INTO roles (capabilities, created_at, id, is_system, name, slug, updated_at) VALUES ('{"delete_others_pages":true,"delete_others_posts":true,"delete_others_products":true,"delete_pages":true,"delete_posts":true,"delete_private_pages":true,"delete_private_posts":true,"delete_private_products":true,"delete_products":true,"delete_published_pages":true,"delete_published_posts":true,"delete_published_products":true,"edit_others_pages":true,"edit_others_posts":true,"edit_others_products":true,"edit_pages":true,"edit_posts":true,"edit_private_pages":true,"edit_private_posts":true,"edit_private_products":true,"edit_products":true,"edit_published_pages":true,"edit_published_posts":true,"edit_published_products":true,"edit_shop_coupons":true,"edit_shop_orders":true,"edit_users":false,"level_0":true,"level_1":true,"level_2":true,"level_3":true,"level_4":true,"level_5":true,"level_6":true,"level_7":true,"list_users":true,"manage_categories":true,"manage_links":true,"manage_product_terms":true,"manage_woocommerce":true,"moderate_comments":true,"publish_pages":true,"publish_posts":true,"publish_products":true,"read":true,"read_private_pages":true,"read_private_posts":true,"read_private_products":true,"unfiltered_html":true,"upload_files":true,"view_woocommerce_reports":true}', '2026-12-04 13:48:12.964334', 6, 0, 'Shop manager', 'shop_manager', '2026-12-04 13:48:12.964334');
-INSERT INTO roles (capabilities, created_at, id, is_system, name, slug, updated_at) VALUES ('{"level_0":true,"read":true}', '2026-12-04 13:48:12.964334', 7, 0, 'Customer', 'customer', '2026-12-04 13:48:12.964334');
-INSERT INTO roles (capabilities, created_at, id, is_system, name, slug, updated_at) VALUES ('{"activate_plugins":true,"create_users":true,"delete_others_pages":true,"delete_others_posts":true,"delete_others_products":true,"delete_pages":true,"delete_plugins":true,"delete_posts":true,"delete_private_pages":true,"delete_private_posts":true,"delete_private_products":true,"delete_products":true,"delete_published_pages":true,"delete_published_posts":true,"delete_published_products":true,"delete_themes":true,"delete_users":true,"edit_dashboard":true,"edit_files":true,"edit_others_pages":true,"edit_others_posts":true,"edit_others_products":true,"edit_pages":true,"edit_plugins":true,"edit_posts":true,"edit_private_pages":true,"edit_private_posts":true,"edit_private_products":true,"edit_products":true,"edit_published_pages":true,"edit_published_posts":true,"edit_published_products":true,"edit_shop_coupons":true,"edit_shop_orders":true,"edit_theme_options":true,"edit_themes":true,"edit_users":true,"export":true,"import":true,"install_plugins":true,"install_themes":true,"level_0":true,"level_1":true,"level_10":true,"level_2":true,"level_3":true,"level_4":true,"level_5":true,"level_6":true,"level_7":true,"level_8":true,"level_9":true,"list_users":true,"manage_categories":true,"manage_links":true,"manage_options":true,"manage_product_terms":true,"manage_woocommerce":true,"moderate_comments":true,"promote_users":true,"publish_pages":true,"publish_posts":true,"publish_products":true,"read":true,"read_private_pages":true,"read_private_posts":true,"read_private_products":true,"remove_users":true,"switch_themes":true,"unfiltered_html":true,"unfiltered_upload":true,"update_core":true,"update_plugins":true,"update_themes":true,"upload_files":true,"view_woocommerce_reports":true}', '2026-12-04 13:48:12.885440', 1, 1, 'Administrator', 'administrator', '2026-12-04 13:48:12.964334');
-INSERT INTO schema_meta (key, updated_at, value) VALUES ('min_binary_version', '2026-12-04 13:48:13.409943', '0.2.4');
+INSERT INTO content_types (created_at, hierarchical, id, is_builtin, labels, name, public, rest_base, slug, supports, updated_at) VALUES ('2026-12-04 17:26:51.709564', 0, 1, 1, '{"add_new":"Add New Post","add_new_item":"Add New Post","all_items":"All Posts","archives":"Post Archives","edit_item":"Edit Post","menu_name":"Posts","name":"Posts","new_item":"New Post","not_found":"No posts found.","not_found_in_trash":"No posts found in Trash.","search_items":"Search Posts","singular_name":"Post","view_item":"View Post","view_items":"View Posts"}', 'Posts', 1, 'posts', 'post', '{"author":true,"autosave":true,"comments":true,"custom-fields":true,"editor":true,"excerpt":true,"post-formats":true,"revisions":true,"thumbnail":true,"title":true,"trackbacks":true}', '2026-12-04 17:26:51.709564');
+INSERT INTO content_types (created_at, hierarchical, id, is_builtin, labels, name, public, rest_base, slug, supports, updated_at) VALUES ('2026-12-04 17:26:51.709564', 1, 2, 1, '{"add_new":"Add New Page","add_new_item":"Add New Page","all_items":"All Pages","archives":"Page Archives","edit_item":"Edit Page","menu_name":"Pages","name":"Pages","new_item":"New Page","not_found":"No pages found.","not_found_in_trash":"No pages found in Trash.","parent_item_colon":"Parent Page:","search_items":"Search Pages","singular_name":"Page","view_item":"View Page","view_items":"View Pages"}', 'Pages', 1, 'pages', 'page', '{"author":true,"autosave":true,"comments":true,"custom-fields":true,"editor":true,"page-attributes":true,"revisions":true,"thumbnail":true,"title":true}', '2026-12-04 17:26:51.709564');
+INSERT INTO content_types (created_at, hierarchical, id, is_builtin, labels, name, public, rest_base, slug, supports, updated_at) VALUES ('2026-12-04 17:26:51.709564', 0, 3, 1, '{"add_new":"Add Media File","all_items":"Media Library","edit_item":"Edit Media","menu_name":"Media","name":"Media","singular_name":"Media","view_item":"View Attachment Page"}', 'Media', 1, 'media', 'attachment', '{"author":true,"comments":true,"title":true}', '2026-12-04 17:26:51.709564');
+INSERT INTO content_types (created_at, hierarchical, id, is_builtin, labels, name, public, rest_base, slug, supports, updated_at) VALUES ('2026-12-04 17:26:51.709564', 0, 4, 1, '{"name":"Revisions","singular_name":"Revision"}', 'Revisions', 0, 'revisions', 'revision', '{"author":true}', '2026-12-04 17:26:51.709564');
+INSERT INTO content_types (created_at, hierarchical, id, is_builtin, labels, name, public, rest_base, slug, supports, updated_at) VALUES ('2026-12-04 17:26:51.709564', 0, 5, 1, '{"add_new_item":"Add New Pattern","all_items":"All Patterns","edit_item":"Edit Block Pattern","menu_name":"Patterns","name":"Patterns","singular_name":"Pattern"}', 'Patterns', 0, 'blocks', 'wp_block', '{"custom-fields":true,"editor":true,"revisions":true,"title":true}', '2026-12-04 17:26:51.709564');
+INSERT INTO content_types (created_at, hierarchical, id, is_builtin, labels, name, public, rest_base, slug, supports, updated_at) VALUES ('2026-12-04 17:26:51.790707', 0, 6, 0, '{"add_new":"Add New","add_new_item":"Add new product","all_items":"All Products","edit_item":"Edit product","menu_name":"Products","name":"Products","new_item":"New product","not_found":"No products found","not_found_in_trash":"No products found in trash","search_items":"Search products","singular_name":"Product","view_item":"View product","view_items":"View products"}', 'Products', 1, 'product', 'product', '{"comments":true,"custom-fields":true,"editor":true,"excerpt":true,"thumbnail":true,"title":true}', '2026-12-04 17:26:51.790707');
+INSERT INTO content_types (created_at, hierarchical, id, is_builtin, labels, name, public, rest_base, slug, supports, updated_at) VALUES ('2026-12-04 17:26:51.790707', 0, 7, 0, '{"name":"Variations","singular_name":"Variation"}', 'Variations', 0, '', 'product_variation', '{}', '2026-12-04 17:26:51.790707');
+INSERT INTO content_types (created_at, hierarchical, id, is_builtin, labels, name, public, rest_base, slug, supports, updated_at) VALUES ('2026-12-04 17:26:51.960355', 0, 8, 0, '{"add_new":"Add New Template","add_new_item":"Add New Template","all_items":"All Templates","edit_item":"Edit Template","menu_name":"Theme Builder","name":"Templates","new_item":"New Template","not_found":"No templates found.","not_found_in_trash":"No templates found in Trash.","search_items":"Search Templates","singular_name":"Template","view_item":"View Template"}', 'Templates', 0, '', 'wb_template', '{"author":true,"revisions":true,"title":true}', '2026-12-04 17:26:51.960355');
+INSERT INTO content_types (created_at, hierarchical, id, is_builtin, labels, name, public, rest_base, slug, supports, updated_at) VALUES ('2026-12-04 17:26:52.309743', 1, 9, 0, '{"name":"Forums","singular_name":"Forum"}', 'Forums', 0, '', 'forum', '{"editor":true,"page-attributes":true,"title":true}', '2026-12-04 17:26:52.309743');
+INSERT INTO content_types (created_at, hierarchical, id, is_builtin, labels, name, public, rest_base, slug, supports, updated_at) VALUES ('2026-12-04 17:26:52.309743', 0, 10, 0, '{"name":"Topics","singular_name":"Topic"}', 'Topics', 0, '', 'topic', '{"editor":true,"title":true}', '2026-12-04 17:26:52.309743');
+INSERT INTO content_types (created_at, hierarchical, id, is_builtin, labels, name, public, rest_base, slug, supports, updated_at) VALUES ('2026-12-04 17:26:52.309743', 0, 11, 0, '{"name":"Replies","singular_name":"Reply"}', 'Replies', 0, '', 'reply', '{"editor":true}', '2026-12-04 17:26:52.309743');
+INSERT INTO roles (capabilities, created_at, id, is_system, name, slug, updated_at) VALUES ('{"delete_others_pages":true,"delete_others_posts":true,"delete_pages":true,"delete_posts":true,"delete_private_pages":true,"delete_private_posts":true,"delete_published_pages":true,"delete_published_posts":true,"edit_others_pages":true,"edit_others_posts":true,"edit_pages":true,"edit_posts":true,"edit_private_pages":true,"edit_private_posts":true,"edit_published_pages":true,"edit_published_posts":true,"level_0":true,"level_1":true,"level_2":true,"level_3":true,"level_4":true,"level_5":true,"level_6":true,"level_7":true,"manage_categories":true,"manage_links":true,"moderate_comments":true,"publish_pages":true,"publish_posts":true,"read":true,"read_private_pages":true,"read_private_posts":true,"unfiltered_html":true,"upload_files":true}', '2026-12-04 17:26:51.709564', 2, 1, 'Editor', 'editor', '2026-12-04 17:26:51.709564');
+INSERT INTO roles (capabilities, created_at, id, is_system, name, slug, updated_at) VALUES ('{"delete_posts":true,"delete_published_posts":true,"edit_posts":true,"edit_published_posts":true,"level_0":true,"level_1":true,"level_2":true,"publish_posts":true,"read":true,"upload_files":true}', '2026-12-04 17:26:51.709564', 3, 1, 'Author', 'author', '2026-12-04 17:26:51.709564');
+INSERT INTO roles (capabilities, created_at, id, is_system, name, slug, updated_at) VALUES ('{"delete_posts":true,"edit_posts":true,"level_0":true,"level_1":true,"read":true}', '2026-12-04 17:26:51.709564', 4, 1, 'Contributor', 'contributor', '2026-12-04 17:26:51.709564');
+INSERT INTO roles (capabilities, created_at, id, is_system, name, slug, updated_at) VALUES ('{"level_0":true,"read":true}', '2026-12-04 17:26:51.709564', 5, 1, 'Subscriber', 'subscriber', '2026-12-04 17:26:51.709564');
+INSERT INTO roles (capabilities, created_at, id, is_system, name, slug, updated_at) VALUES ('{"delete_others_pages":true,"delete_others_posts":true,"delete_others_products":true,"delete_pages":true,"delete_posts":true,"delete_private_pages":true,"delete_private_posts":true,"delete_private_products":true,"delete_products":true,"delete_published_pages":true,"delete_published_posts":true,"delete_published_products":true,"edit_others_pages":true,"edit_others_posts":true,"edit_others_products":true,"edit_pages":true,"edit_posts":true,"edit_private_pages":true,"edit_private_posts":true,"edit_private_products":true,"edit_products":true,"edit_published_pages":true,"edit_published_posts":true,"edit_published_products":true,"edit_shop_coupons":true,"edit_shop_orders":true,"edit_users":false,"level_0":true,"level_1":true,"level_2":true,"level_3":true,"level_4":true,"level_5":true,"level_6":true,"level_7":true,"list_users":true,"manage_categories":true,"manage_links":true,"manage_product_terms":true,"manage_woocommerce":true,"moderate_comments":true,"publish_pages":true,"publish_posts":true,"publish_products":true,"read":true,"read_private_pages":true,"read_private_posts":true,"read_private_products":true,"unfiltered_html":true,"upload_files":true,"view_woocommerce_reports":true}', '2026-12-04 17:26:51.790707', 6, 0, 'Shop manager', 'shop_manager', '2026-12-04 17:26:51.790707');
+INSERT INTO roles (capabilities, created_at, id, is_system, name, slug, updated_at) VALUES ('{"level_0":true,"read":true}', '2026-12-04 17:26:51.790707', 7, 0, 'Customer', 'customer', '2026-12-04 17:26:51.790707');
+INSERT INTO roles (capabilities, created_at, id, is_system, name, slug, updated_at) VALUES ('{"activate_plugins":true,"create_users":true,"delete_others_pages":true,"delete_others_posts":true,"delete_others_products":true,"delete_pages":true,"delete_plugins":true,"delete_posts":true,"delete_private_pages":true,"delete_private_posts":true,"delete_private_products":true,"delete_products":true,"delete_published_pages":true,"delete_published_posts":true,"delete_published_products":true,"delete_themes":true,"delete_users":true,"edit_dashboard":true,"edit_files":true,"edit_others_pages":true,"edit_others_posts":true,"edit_others_products":true,"edit_pages":true,"edit_plugins":true,"edit_posts":true,"edit_private_pages":true,"edit_private_posts":true,"edit_private_products":true,"edit_products":true,"edit_published_pages":true,"edit_published_posts":true,"edit_published_products":true,"edit_shop_coupons":true,"edit_shop_orders":true,"edit_theme_options":true,"edit_themes":true,"edit_users":true,"export":true,"import":true,"install_plugins":true,"install_themes":true,"level_0":true,"level_1":true,"level_10":true,"level_2":true,"level_3":true,"level_4":true,"level_5":true,"level_6":true,"level_7":true,"level_8":true,"level_9":true,"list_users":true,"manage_categories":true,"manage_links":true,"manage_options":true,"manage_product_terms":true,"manage_woocommerce":true,"moderate_comments":true,"promote_users":true,"publish_pages":true,"publish_posts":true,"publish_products":true,"read":true,"read_private_pages":true,"read_private_posts":true,"read_private_products":true,"remove_users":true,"switch_themes":true,"unfiltered_html":true,"unfiltered_upload":true,"update_core":true,"update_plugins":true,"update_themes":true,"upload_files":true,"view_woocommerce_reports":true}', '2026-12-04 17:26:51.709564', 1, 1, 'Administrator', 'administrator', '2026-12-04 17:26:51.790707');
+INSERT INTO schema_meta (key, updated_at, value) VALUES ('min_binary_version', '2026-12-04 17:26:52.633531', '0.2.4');
 INSERT INTO search_stem_state (cfg, id) VALUES ('simple', 1);
-INSERT INTO taxonomies (created_at, hierarchical, id, is_builtin, labels, name, object_types, public, rest_base, slug, updated_at) VALUES ('2026-12-04 13:48:12.885440', 1, 1, 1, '{"add_new_item":"Add New Category","all_items":"All Categories","back_to_items":"&larr; Go to Categories","edit_item":"Edit Category","menu_name":"Categories","name":"Categories","new_item_name":"New Category Name","no_terms":"No categories","not_found":"No categories found.","parent_item":"Parent Category","parent_item_colon":"Parent Category:","search_items":"Search Categories","singular_name":"Category","update_item":"Update Category","view_item":"View Category"}', 'Categories', '["post"]', 1, 'categories', 'category', '2026-12-04 13:48:12.885440');
-INSERT INTO taxonomies (created_at, hierarchical, id, is_builtin, labels, name, object_types, public, rest_base, slug, updated_at) VALUES ('2026-12-04 13:48:12.885440', 0, 2, 1, '{"add_new_item":"Add New Tag","add_or_remove_items":"Add or remove tags","all_items":"All Tags","back_to_items":"&larr; Go to Tags","choose_from_most_used":"Choose from the most used tags","edit_item":"Edit Tag","menu_name":"Tags","name":"Tags","new_item_name":"New Tag Name","no_terms":"No tags","not_found":"No tags found.","popular_items":"Popular Tags","search_items":"Search Tags","separate_items_with_commas":"Separate tags with commas","singular_name":"Tag","update_item":"Update Tag","view_item":"View Tag"}', 'Tags', '["post"]', 1, 'tags', 'post_tag', '2026-12-04 13:48:12.885440');
-INSERT INTO taxonomies (created_at, hierarchical, id, is_builtin, labels, name, object_types, public, rest_base, slug, updated_at) VALUES ('2026-12-04 13:48:12.885440', 0, 3, 1, '{"name":"Formats","singular_name":"Format"}', 'Formats', '["post"]', 1, '', 'post_format', '2026-12-04 13:48:12.885440');
-INSERT INTO taxonomies (created_at, hierarchical, id, is_builtin, labels, name, object_types, public, rest_base, slug, updated_at) VALUES ('2026-12-04 13:48:12.964334', 1, 4, 0, '{"add_new_item":"Add new category","all_items":"All categories","edit_item":"Edit category","menu_name":"Categories","name":"Product categories","new_item_name":"New category name","not_found":"No categories found","parent_item":"Parent category","parent_item_colon":"Parent category:","search_items":"Search categories","singular_name":"Category","update_item":"Update category"}', 'Product categories', '["product"]', 1, 'product_cat', 'product_cat', '2026-12-04 13:48:12.964334');
-INSERT INTO taxonomies (created_at, hierarchical, id, is_builtin, labels, name, object_types, public, rest_base, slug, updated_at) VALUES ('2026-12-04 13:48:12.964334', 0, 5, 0, '{"add_new_item":"Add new tag","add_or_remove_items":"Add or remove tags","all_items":"All tags","choose_from_most_used":"Choose from the most used tags","edit_item":"Edit tag","menu_name":"Tags","name":"Product tags","new_item_name":"New tag name","not_found":"No tags found","popular_items":"Popular tags","search_items":"Search tags","separate_items_with_commas":"Separate tags with commas","singular_name":"Tag","update_item":"Update tag"}', 'Product tags', '["product"]', 1, 'product_tag', 'product_tag', '2026-12-04 13:48:12.964334');
-INSERT INTO taxonomies (created_at, hierarchical, id, is_builtin, labels, name, object_types, public, rest_base, slug, updated_at) VALUES ('2026-12-04 13:48:12.964334', 0, 6, 0, '{"add_new_item":"Add new shipping class","menu_name":"Shipping classes","name":"Shipping classes","not_found":"No shipping classes found.","singular_name":"Shipping class"}', 'Shipping classes', '["product","product_variation"]', 0, '', 'product_shipping_class', '2026-12-04 13:48:12.964334');
-INSERT INTO taxonomies (created_at, hierarchical, id, is_builtin, labels, name, object_types, public, rest_base, slug, updated_at) VALUES ('2026-12-04 13:48:13.365092', 0, 7, 1, '{"add_new_item":"Add New Category","add_or_remove_items":"Add or remove pattern categories","all_items":"All Pattern Categories","back_to_items":"&larr; Go to Pattern Categories","choose_from_most_used":"Choose from the most used pattern categories","edit_item":"Edit Pattern Category","menu_name":"Pattern Categories","name":"Pattern Categories","new_item_name":"New Pattern Category Name","no_terms":"No pattern categories","not_found":"No pattern categories found.","popular_items":"Popular Pattern Categories","search_items":"Search Pattern Categories","separate_items_with_commas":"Separate pattern categories with commas","singular_name":"Pattern Category","update_item":"Update Pattern Category","view_item":"View Pattern Category"}', 'Pattern Categories', '["wp_block"]', 0, 'wp_pattern_category', 'wp_pattern_category', '2026-12-04 13:48:13.365092');
-INSERT INTO terms (created_at, description, id, meta, name, parent_id, post_count, slug, taxonomy, updated_at) VALUES ('2026-12-04 13:48:12.885440', '', 1, '{}', 'Uncategorized', NULL, 0, 'uncategorized', 'category', '2026-12-04 13:48:12.885440');
-INSERT INTO terms (created_at, description, id, meta, name, parent_id, post_count, slug, taxonomy, updated_at) VALUES ('2026-12-04 13:48:12.964334', '', 2, '{}', 'Uncategorized', NULL, 0, 'uncategorized', 'product_cat', '2026-12-04 13:48:12.964334');
+INSERT INTO taxonomies (created_at, hierarchical, id, is_builtin, labels, name, object_types, public, rest_base, slug, updated_at) VALUES ('2026-12-04 17:26:51.709564', 1, 1, 1, '{"add_new_item":"Add New Category","all_items":"All Categories","back_to_items":"&larr; Go to Categories","edit_item":"Edit Category","menu_name":"Categories","name":"Categories","new_item_name":"New Category Name","no_terms":"No categories","not_found":"No categories found.","parent_item":"Parent Category","parent_item_colon":"Parent Category:","search_items":"Search Categories","singular_name":"Category","update_item":"Update Category","view_item":"View Category"}', 'Categories', '["post"]', 1, 'categories', 'category', '2026-12-04 17:26:51.709564');
+INSERT INTO taxonomies (created_at, hierarchical, id, is_builtin, labels, name, object_types, public, rest_base, slug, updated_at) VALUES ('2026-12-04 17:26:51.709564', 0, 2, 1, '{"add_new_item":"Add New Tag","add_or_remove_items":"Add or remove tags","all_items":"All Tags","back_to_items":"&larr; Go to Tags","choose_from_most_used":"Choose from the most used tags","edit_item":"Edit Tag","menu_name":"Tags","name":"Tags","new_item_name":"New Tag Name","no_terms":"No tags","not_found":"No tags found.","popular_items":"Popular Tags","search_items":"Search Tags","separate_items_with_commas":"Separate tags with commas","singular_name":"Tag","update_item":"Update Tag","view_item":"View Tag"}', 'Tags', '["post"]', 1, 'tags', 'post_tag', '2026-12-04 17:26:51.709564');
+INSERT INTO taxonomies (created_at, hierarchical, id, is_builtin, labels, name, object_types, public, rest_base, slug, updated_at) VALUES ('2026-12-04 17:26:51.709564', 0, 3, 1, '{"name":"Formats","singular_name":"Format"}', 'Formats', '["post"]', 1, '', 'post_format', '2026-12-04 17:26:51.709564');
+INSERT INTO taxonomies (created_at, hierarchical, id, is_builtin, labels, name, object_types, public, rest_base, slug, updated_at) VALUES ('2026-12-04 17:26:51.790707', 1, 4, 0, '{"add_new_item":"Add new category","all_items":"All categories","edit_item":"Edit category","menu_name":"Categories","name":"Product categories","new_item_name":"New category name","not_found":"No categories found","parent_item":"Parent category","parent_item_colon":"Parent category:","search_items":"Search categories","singular_name":"Category","update_item":"Update category"}', 'Product categories', '["product"]', 1, 'product_cat', 'product_cat', '2026-12-04 17:26:51.790707');
+INSERT INTO taxonomies (created_at, hierarchical, id, is_builtin, labels, name, object_types, public, rest_base, slug, updated_at) VALUES ('2026-12-04 17:26:51.790707', 0, 5, 0, '{"add_new_item":"Add new tag","add_or_remove_items":"Add or remove tags","all_items":"All tags","choose_from_most_used":"Choose from the most used tags","edit_item":"Edit tag","menu_name":"Tags","name":"Product tags","new_item_name":"New tag name","not_found":"No tags found","popular_items":"Popular tags","search_items":"Search tags","separate_items_with_commas":"Separate tags with commas","singular_name":"Tag","update_item":"Update tag"}', 'Product tags', '["product"]', 1, 'product_tag', 'product_tag', '2026-12-04 17:26:51.790707');
+INSERT INTO taxonomies (created_at, hierarchical, id, is_builtin, labels, name, object_types, public, rest_base, slug, updated_at) VALUES ('2026-12-04 17:26:51.790707', 0, 6, 0, '{"add_new_item":"Add new shipping class","menu_name":"Shipping classes","name":"Shipping classes","not_found":"No shipping classes found.","singular_name":"Shipping class"}', 'Shipping classes', '["product","product_variation"]', 0, '', 'product_shipping_class', '2026-12-04 17:26:51.790707');
+INSERT INTO taxonomies (created_at, hierarchical, id, is_builtin, labels, name, object_types, public, rest_base, slug, updated_at) VALUES ('2026-12-04 17:26:52.583819', 0, 7, 1, '{"add_new_item":"Add New Category","add_or_remove_items":"Add or remove pattern categories","all_items":"All Pattern Categories","back_to_items":"&larr; Go to Pattern Categories","choose_from_most_used":"Choose from the most used pattern categories","edit_item":"Edit Pattern Category","menu_name":"Pattern Categories","name":"Pattern Categories","new_item_name":"New Pattern Category Name","no_terms":"No pattern categories","not_found":"No pattern categories found.","popular_items":"Popular Pattern Categories","search_items":"Search Pattern Categories","separate_items_with_commas":"Separate pattern categories with commas","singular_name":"Pattern Category","update_item":"Update Pattern Category","view_item":"View Pattern Category"}', 'Pattern Categories', '["wp_block"]', 0, 'wp_pattern_category', 'wp_pattern_category', '2026-12-04 17:26:52.583819');
+INSERT INTO terms (created_at, description, id, meta, name, parent_id, post_count, slug, taxonomy, updated_at) VALUES ('2026-12-04 17:26:51.709564', '', 1, '{}', 'Uncategorized', NULL, 0, 'uncategorized', 'category', '2026-12-04 17:26:51.709564');
+INSERT INTO terms (created_at, description, id, meta, name, parent_id, post_count, slug, taxonomy, updated_at) VALUES ('2026-12-04 17:26:51.790707', '', 2, '{}', 'Uncategorized', NULL, 0, 'uncategorized', 'product_cat', '2026-12-04 17:26:51.790707');

@@ -176,7 +176,7 @@ func kindOf(declType string) colKind {
 		return kindBool
 	case strings.HasPrefix(t, "timestamp") || t == "date":
 		return kindTime
-	case t == "json" || t == "jsonb":
+	case strings.HasPrefix(t, "json"): // jsonb_text, json_text (the schema's JSON columns), json, jsonb
 		return kindJSON
 	case strings.HasPrefix(t, "numeric") || strings.HasPrefix(t, "decimal"):
 		return kindNumeric
