@@ -3,8 +3,8 @@ package sqlite
 import (
 	"context"
 	"fmt"
-	"log/slog"
 	"io/fs"
+	"log/slog"
 	"sort"
 	"strings"
 

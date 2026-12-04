@@ -23,6 +23,7 @@ import (
 //   - interval 'n unit', make_interval(u => n, …), x::interval → pursae_interval(…); t ± interval →
 //     pursae_ts_add(t, interval, ±1);
 //   - x AT TIME ZONE z → pursae_at_tz(x, z); a ~ b, ~*, !~ → regexp(b, a) / pursae_regexp_i(a, b) [NOT];
+//   - sum / avg / total over a numeric column → pursae_dec_* (exact decimal aggregates, decimal.go);
 //   - greatest/least → pursae_greatest/pursae_least (NULLs ignored, as in PostgreSQL);
 //     string_agg → group_concat; array_agg → json_group_array; jsonb_object_agg → json_group_object.
 //
@@ -55,6 +56,7 @@ func translate(toks []token) []token {
 	toks = arraySubqueries(toks)
 	toks = insertSelectConflict(toks)
 	toks = ddl(toks)
+	toks = decimalAggregates(toks)
 	toks = functions(toks)
 	toks = intervalArithmetic(toks)
 	for i, t := range toks {

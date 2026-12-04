@@ -10,7 +10,7 @@ func TestTranslate(t *testing.T) {
 	for pg, want := range map[string]string{
 		`SELECT id FROM posts WHERE id = $1 AND type = $2`:                                        `SELECT id FROM posts WHERE id = ?1 AND type = ?2`,
 		`SELECT '$1', "a::b" FROM t -- $2 ::int`:                                                  `SELECT '$1', "a::b" FROM t -- $2 ::int`,
-		`SELECT sum(total)::float8, (meta->>'n')::int, x::text FROM t`:                            `SELECT CAST(sum(total) AS REAL), CAST((pursae_jtext(meta, 'n')) AS INTEGER), CAST(x AS TEXT) FROM t`,
+		`SELECT sum(total)::float8, (meta->>'n')::int, x::text FROM t`:                            `SELECT CAST(pursae_dec_sum(total) AS REAL), CAST((pursae_jtext(meta, 'n')) AS INTEGER), CAST(x AS TEXT) FROM t`,
 		`SELECT p.price::numeric(19,4) FROM p`:                                                    `SELECT CAST(p.price AS REAL) FROM p`,
 		`SELECT * FROM t WHERE id = ANY($1::bigint[])`:                                            `SELECT * FROM t WHERE id IN (SELECT value FROM json_each(?1))`,
 		`SELECT * FROM t WHERE id <> ALL($1)`:                                                     `SELECT * FROM t WHERE id NOT IN (SELECT value FROM json_each(?1))`,
