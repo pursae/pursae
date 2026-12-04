@@ -11,6 +11,8 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
+
+	"wpgo/internal/db"
 )
 
 // Site operations of pursae/v1 for AI tools and hosting automation: delete a theme, health summary,
@@ -58,8 +60,7 @@ func (s *Server) pursaeHealth(c *gin.Context, _ *restRequest) {
 	defer cancel()
 	out := map[string]any{"version": Version, "go": runtime.Version(), "time_gmt": time.Now().UTC().Format("2006-01-02T15:04:05")}
 	dbInfo := map[string]any{"ok": false}
-	var pg string
-	if err := s.store.Pool.QueryRow(ctx, `SHOW server_version`).Scan(&pg); err == nil {
+	if pg, err := db.ServerVersion(ctx, s.store.Pool); err == nil {
 		dbInfo["ok"], dbInfo["version"] = true, pg
 	} else {
 		dbInfo["error"] = err.Error()

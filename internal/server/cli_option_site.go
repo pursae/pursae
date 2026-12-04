@@ -17,6 +17,7 @@ import (
 
 	"wpgo/internal/cache"
 	"wpgo/internal/cli"
+	"wpgo/internal/db"
 	"wpgo/internal/links"
 	"wpgo/internal/store"
 )
@@ -962,34 +963,18 @@ func registerSearchReplaceCLI(r *cli.Registry, e *cliEnv) {
 
 // srColumns lists the text-like columns of the public base tables: no generated columns, no
 // primary key columns, no bmgrNever tables.
-func srColumns(ctx context.Context, q interface {
-	Query(context.Context, string, ...any) (pgx.Rows, error)
-}) ([]srColumn, error) {
-	rows, err := q.Query(ctx, `SELECT c.table_name, c.column_name, c.data_type
-		FROM information_schema.columns c
-		JOIN information_schema.tables t ON t.table_schema = c.table_schema AND t.table_name = c.table_name AND t.table_type = 'BASE TABLE'
-		WHERE c.table_schema = 'public' AND c.is_generated = 'NEVER'
-		  AND c.data_type IN ('text', 'character varying', 'character', 'json', 'jsonb')
-		  AND NOT EXISTS (
-			SELECT 1 FROM pg_index i JOIN pg_attribute a ON a.attrelid = i.indrelid AND a.attnum = ANY(i.indkey)
-			WHERE i.indisprimary AND i.indrelid = (quote_ident(c.table_schema) || '.' || quote_ident(c.table_name))::regclass
-			  AND a.attname = c.column_name)
-		ORDER BY c.table_name, c.ordinal_position`)
+func srColumns(ctx context.Context, q db.Reader) ([]srColumn, error) {
+	cols, err := db.TextColumns(ctx, q)
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
 	var out []srColumn
-	for rows.Next() {
-		var col srColumn
-		if err := rows.Scan(&col.Table, &col.Column, &col.Type); err != nil {
-			return nil, err
-		}
-		if bmgrNever[col.Table] {
+	for _, c := range cols {
+		if bmgrNever[c.Table] {
 			continue
 		}
-		out = append(out, col)
+		out = append(out, srColumn{Table: c.Table, Column: c.Name, Type: c.Type})
 	}
 	sort.SliceStable(out, func(i, j int) bool { return out[i].Table < out[j].Table })
-	return out, rows.Err()
+	return out, nil
 }

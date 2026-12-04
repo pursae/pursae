@@ -11,6 +11,8 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
+
+	"wpgo/internal/db"
 )
 
 // Goocommerce › Status (page=status&tab=status|tools|action-scheduler|logs): the system status report,
@@ -140,20 +142,15 @@ func (s *Server) gooSystemStatus(c *gin.Context) []gooStatusSection {
 		item("CPUs", strconv.Itoa(runtime.NumCPU())), item("Goroutines", strconv.Itoa(runtime.NumGoroutine())),
 	}}
 	var pgVersion, dbSize string
-	_ = s.store.Pool.QueryRow(ctx, `SHOW server_version`).Scan(&pgVersion)
-	_ = s.store.Pool.QueryRow(ctx, `SELECT pg_size_pretty(pg_database_size(current_database()))`).Scan(&dbSize)
-	db := gooStatusSection{Title: "Database", Items: []gooStatusItem{item("Database server", "PostgreSQL "+pgVersion), item("Total database size", dbSize)}}
-	rows, err := s.store.Pool.Query(ctx, `SELECT c.relname, pg_size_pretty(pg_total_relation_size(c.oid)), coalesce(c.reltuples,0)::bigint FROM pg_class c
-		JOIN pg_namespace n ON n.oid = c.relnamespace WHERE c.relkind = 'r' AND c.relname LIKE 'goo\_%' AND n.nspname = current_schema() ORDER BY c.relname`)
-	if err == nil {
-		for rows.Next() {
-			var name, size string
-			var tuples int64
-			if rows.Scan(&name, &size, &tuples) == nil {
-				db.Items = append(db.Items, item(name, "Size: "+size+" | Rows (estimated): "+strconv.FormatInt(max(tuples, 0), 10)))
-			}
+	product := "PostgreSQL"
+	if info, err := db.Server(ctx, s.store.Pool); err == nil {
+		product, pgVersion, dbSize = info.Product, info.Version, db.PrettySize(info.Bytes)
+	}
+	dbs := gooStatusSection{Title: "Database", Items: []gooStatusItem{item("Database server", product+" "+pgVersion), item("Total database size", dbSize)}}
+	if stats, err := db.TableStats(ctx, s.store.Pool, "", "goo_"); err == nil { // the current schema: a theme preview reads its own
+		for _, t := range stats {
+			dbs.Items = append(dbs.Items, item(t.Name, "Size: "+db.PrettySize(t.Bytes)+" | Rows (estimated): "+strconv.FormatInt(max(t.Rows, 0), 10)))
 		}
-		rows.Close()
 	}
 	plugins := gooStatusSection{Title: "Active plugins"}
 	for _, p := range s.installedPlugins(c) {
@@ -213,7 +210,7 @@ func (s *Server) gooSystemStatus(c *gin.Context) []gooStatusSection {
 		theme.Items = append(theme.Items, item("Name", t.Name), item("Version", t.Version), item("Author", t.Author))
 	}
 	theme.Items = append(theme.Items, flag("Pursae Commerce support", true))
-	return []gooStatusSection{env, srv, db, plugins, settings, pages, theme}
+	return []gooStatusSection{env, srv, dbs, plugins, settings, pages, theme}
 }
 
 // gooRunTool runs a Status › Tools entry.

@@ -22,6 +22,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/jackc/pgx/v5"
 
+	"wpgo/internal/db"
 	"wpgo/internal/store"
 	"wpgo/internal/webbuilder"
 )
@@ -47,7 +48,7 @@ const (
 	wbFontsWait        = 20 * time.Second // how long the editor's stylesheet waits for a first download
 	wbFontsDiskCap     = 256 << 20        // no new download once the localized fonts take this much space
 	wbFontsDiskTTL     = 60 * time.Second // how long a measured disk usage is trusted
-	wbPublishLockClass = int32(0x5742)    // pg_advisory_xact_lock(class, post id): one publish per post at a time
+	wbPublishLockClass = int32(0x5742)    // db.XactLock(db.KeyPair(class, post id)): one publish per post at a time
 	wbFontsCacheMaxAge = "private, max-age=3600"
 )
 
@@ -747,7 +748,7 @@ func (s *Server) wbRESTPublish(c *gin.Context, r *restRequest) {
 	// Answers that look up users (lock holder, rev conflict) roll back first for the same reason.
 	rollback := func() { _ = tx.Rollback(context.WithoutCancel(c)) }
 	defer rollback()
-	if _, err := tx.Exec(c, `SELECT pg_advisory_xact_lock($1, $2)`, wbPublishLockClass, int32(p.ID)); err != nil {
+	if err := db.XactLock(c, tx, db.KeyPair(wbPublishLockClass, int32(p.ID))); err != nil {
 		restErr(c, http.StatusInternalServerError, "db_error", "Could not publish the page.")
 		return
 	}

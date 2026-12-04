@@ -12,6 +12,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"wpgo/internal/db"
 	"wpgo/internal/store"
 )
 
@@ -313,18 +314,11 @@ func (s *Server) gptsRedebit(ctx context.Context, o *gooOrder) error {
 	if o.CustomerID == 0 || red <= 0 || o.Meta["_wc_points_redeem_refunded"] == nil {
 		return nil
 	}
-	conn, err := s.store.Pool.Acquire(ctx)
+	h, err := db.Lock(ctx, s.store.Pool, db.KeyText("goo_points:"+itoa64(o.CustomerID)))
 	if err != nil {
 		return err
 	}
-	defer conn.Release()
-	key := "goo_points:" + itoa64(o.CustomerID)
-	if _, err := conn.Exec(ctx, `SELECT pg_advisory_lock(hashtextextended($1, 0))`, key); err != nil {
-		return err
-	}
-	defer func() {
-		_, _ = conn.Exec(context.WithoutCancel(ctx), `SELECT pg_advisory_unlock(hashtextextended($1, 0))`, key)
-	}()
+	defer h.Unlock()
 	if s.gptsBalance(ctx, o.CustomerID) < red {
 		return fmt.Errorf("The customer's %s balance no longer covers the %d %s this order redeemed.", strings.ToLower(s.gptsLabel(2)), red, s.gptsLabel(red))
 	}
@@ -347,18 +341,11 @@ func gptsReserve(s *Server, ctx context.Context, _ *gooCart, o *gooOrder) (func(
 	if !s.gooExtOn(gptsKey) || o.CustomerID == 0 || pts <= 0 {
 		return nil, nil
 	}
-	conn, err := s.store.Pool.Acquire(ctx)
+	h, err := db.Lock(ctx, s.store.Pool, db.KeyText("goo_points:"+itoa64(o.CustomerID)))
 	if err != nil {
 		return nil, err
 	}
-	defer conn.Release()
-	key := "goo_points:" + itoa64(o.CustomerID)
-	if _, err := conn.Exec(ctx, `SELECT pg_advisory_lock(hashtextextended($1, 0))`, key); err != nil {
-		return nil, err
-	}
-	defer func() {
-		_, _ = conn.Exec(context.WithoutCancel(ctx), `SELECT pg_advisory_unlock(hashtextextended($1, 0))`, key)
-	}()
+	defer h.Unlock()
 	if s.gptsBalance(ctx, o.CustomerID) < pts {
 		return nil, fmt.Errorf("You no longer have enough %s for this discount. Please review your order.", strings.ToLower(s.gptsLabel(2)))
 	}

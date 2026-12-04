@@ -20,6 +20,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/jackc/pgx/v5"
 
+	"wpgo/internal/db"
 	"wpgo/internal/plugins"
 	"wpgo/internal/store"
 	"wpgo/internal/wp"
@@ -371,7 +372,7 @@ func (h *pluginHost) ScheduleEvent(ctx context.Context, plugin string, ev plugin
 	}
 	defer tx.Rollback(ctx)
 	// Two instances (or two instantiations) scheduling at once must not both insert.
-	if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtext('plugin-event:' || $1 || ':' || $2))`, plugin, ev.Hook); err != nil {
+	if err := db.XactLock(ctx, tx, db.KeyText32("plugin-event:"+plugin+":"+ev.Hook)); err != nil {
 		return err
 	}
 	if ev.At == 0 && rec != "" {

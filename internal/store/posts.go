@@ -15,6 +15,7 @@ import (
 
 	"wpgo/internal/blocks"
 	"wpgo/internal/config"
+	"wpgo/internal/db"
 	"wpgo/internal/wp"
 )
 
@@ -347,7 +348,7 @@ func (q *PostQuery) where(args *[]any) string {
 		// "-term" excludes posts containing term, as in WordPress (plainto_tsquery would just drop the minus).
 		for _, ex := range exclude {
 			ph := FoldedArgSQL(add(ex))
-			conds = append(conds, "NOT (search @@ "+SimpleTSQuerySQL(ph)+" OR "+FoldedTitleSQL("title")+" LIKE "+FoldedArgSQL(add(likeContains(ex)))+")")
+			conds = append(conds, "NOT ("+db.MatchSQL("search", SimpleTSQuerySQL(ph))+" OR "+FoldedTitleSQL("title")+" LIKE "+FoldedArgSQL(add(likeContains(ex)))+")")
 		}
 	}
 	if q.Search != "" {
@@ -355,7 +356,7 @@ func (q *PostQuery) where(args *[]any) string {
 		// 0105), so "IŞIK" finds "ışık" whatever the database collation lower-cases I to.
 		q.searchArg, q.searchLikeArg = FoldedArgSQL(add(q.Search)), FoldedArgSQL(add(likeContains(q.Search)))
 		// search_stem is the same text through the site language's stemmer (migration 0101, NULL when none).
-		conds = append(conds, "(search @@ "+SimpleTSQuerySQL(q.searchArg)+" OR search_stem @@ "+StemTSQuerySQL(q.searchArg)+
+		conds = append(conds, "("+db.MatchSQL("search", SimpleTSQuerySQL(q.searchArg))+" OR "+db.MatchSQL("search_stem", StemTSQuerySQL(q.searchArg))+
 			" OR "+FoldedTitleSQL("title")+" LIKE "+q.searchLikeArg+")")
 	}
 	if q.ExcludePassworded {
@@ -520,23 +521,21 @@ func localDayBoundary(day time.Time, loc *time.Location) (time.Time, bool) {
 // one). It matches the expression of the posts_title_trgm index (migration 0105) when col is a posts
 // title. Compare it with LIKE against FoldedArgSQL of the term: both sides are folded by the same
 // expression, in the same collation.
-func FoldedTitleSQL(col string) string { return "translate(lower(" + col + "), 'ıİ̇', 'ii')" }
+func FoldedTitleSQL(col string) string { return db.FoldSQL(col) }
 
 // FoldedArgSQL is a text query parameter (a placeholder such as $2) folded the same way as
 // FoldedTitleSQL, for search terms matched against folded text or the folded search vectors.
-func FoldedArgSQL(ph string) string { return "translate(lower(" + ph + "::text), 'ıİ̇', 'ii')" }
+func FoldedArgSQL(ph string) string { return db.FoldArgSQL(ph) }
 
 // SimpleTSQuerySQL is the tsquery of a search term (a folded placeholder, FoldedArgSQL) against the
 // 'simple' search vector. It is a scalar subquery so PostgreSQL builds the tsquery once per statement
 // (an InitPlan) instead of once per row it filters or ranks: with a common word that matches most
 // posts, parsing the query again for every row doubled the cost of a search page.
-func SimpleTSQuerySQL(arg string) string { return "(SELECT plainto_tsquery('simple', " + arg + "))" }
+func SimpleTSQuerySQL(arg string) string { return db.PlainQuerySQL(arg) }
 
 // StemTSQuerySQL is SimpleTSQuerySQL for search_stem, through the site language's stemmer (migration
 // 0101). wpgo_search_stem_config() reads search_stem_state; here it runs once per statement too.
-func StemTSQuerySQL(arg string) string {
-	return "(SELECT plainto_tsquery(wpgo_search_stem_config(), " + arg + "))"
-}
+func StemTSQuerySQL(arg string) string { return db.StemQuerySQL(arg) }
 
 func (q *PostQuery) orderBy() string {
 	dir := "DESC"
@@ -554,7 +553,7 @@ func (q *PostQuery) orderBy() string {
 	}
 	if q.Search != "" && q.OrderBy == "relevance" {
 		// WordPress 6.x puts title matches first; ts_rank uses the A/B/C weights of the search vector.
-		return "(" + FoldedTitleSQL("title") + " LIKE " + q.searchLikeArg + ") DESC, (ts_rank(search, " + SimpleTSQuerySQL(q.searchArg) + ") + coalesce(ts_rank(search_stem, " + StemTSQuerySQL(q.searchArg) + "), 0)) DESC, " + col + " " + dir + ", id " + dir
+		return "(" + FoldedTitleSQL("title") + " LIKE " + q.searchLikeArg + ") DESC, (" + db.RankSQL("search", SimpleTSQuerySQL(q.searchArg)) + " + coalesce(" + db.RankSQL("search_stem", StemTSQuerySQL(q.searchArg)) + ", 0)) DESC, " + col + " " + dir + ", id " + dir
 	}
 	switch q.OrderBy {
 	case "title":
@@ -748,8 +747,7 @@ func nullable(id int64) any {
 // concurrent saves of "hello" would otherwise both find it free. The lock is transaction scoped:
 // q must be the transaction that also writes the row (on a bare pool it is released at once).
 func lockSlug(ctx context.Context, q DBTX, kind, scope, slug string) error {
-	_, err := q.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended($1, 0))`, kind+":"+scope+":"+slug)
-	return err
+	return db.XactLock(ctx, q, db.KeyText(kind+":"+scope+":"+slug))
 }
 
 func prepareIn(ctx context.Context, q DBTX, p *Post) ([]byte, error) {
@@ -1284,7 +1282,7 @@ func (s *Store) DuplicatePost(ctx context.Context, src *Post, authorID int64, ti
 			return err
 		}
 		_, err := tx.Exec(ctx, `INSERT INTO pll_post_langs (post_id, lang, grp)
-			SELECT $2, lang, nextval('pll_translation_groups') FROM pll_post_langs WHERE post_id = $1`, src.ID, p.ID)
+			SELECT $2, lang, `+NextTranslationGroupSQL+` FROM pll_post_langs WHERE post_id = $1`, src.ID, p.ID)
 		return err
 	})
 	if err != nil {
@@ -1332,3 +1330,9 @@ func normalizeSearch(s string) (string, []string) {
 	}
 	return strings.Join(keep, " "), exclude
 }
+
+// TranslationGroupSeq is the sequence of Multi Language translation groups (pll_*_langs.grp).
+const TranslationGroupSeq = "pll_translation_groups"
+
+// NextTranslationGroupSQL draws a new translation group inside a statement (one per row).
+var NextTranslationGroupSQL = db.NextvalSQL(TranslationGroupSeq)

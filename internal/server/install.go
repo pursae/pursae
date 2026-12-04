@@ -16,6 +16,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"wpgo/internal/auth"
+	"wpgo/internal/db"
 	"wpgo/internal/settings"
 	"wpgo/internal/store"
 	"wpgo/internal/wp"
@@ -180,15 +181,11 @@ func (s *Server) install(ctx context.Context, v installView) (err error) {
 	// Two submissions racing (two tabs, or a stranger next to the owner, on one instance or several)
 	// would both pass the Installed() check and each create an administrator: the install runs under a
 	// database-wide lock and checks the database itself, not this process's settings cache.
-	conn, err := s.store.Pool.Acquire(ctx)
+	conn, err := db.Lock(ctx, s.store.Pool, db.KeyID(installLockID))
 	if err != nil {
 		return err
 	}
-	defer conn.Release()
-	if _, err := conn.Exec(ctx, `SELECT pg_advisory_lock($1)`, installLockID); err != nil {
-		return err
-	}
-	defer conn.Exec(context.WithoutCancel(ctx), `SELECT pg_advisory_unlock($1)`, installLockID) //nolint:errcheck
+	defer conn.Unlock()
 	var installed bool
 	if err := conn.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM settings WHERE key = 'siteurl')`).Scan(&installed); err != nil {
 		return err

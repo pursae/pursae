@@ -24,8 +24,6 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/jackc/pgx/v5"
-
 	"wpgo/internal/db"
 )
 
@@ -494,27 +492,17 @@ func (s *Store) Watch(ctx context.Context) {
 
 // listen runs one LISTEN session until it fails or ctx ends.
 func (s *Store) listen(ctx context.Context) error {
-	pool := db.PgxPool(s.pool)
-	if pool == nil {
-		// No LISTEN outside PostgreSQL yet (db.Listen, Aşama 2.2): the periodic reload in Watch
-		// is what keeps the cache in step until ctx ends.
-		<-ctx.Done()
-		return ctx.Err()
-	}
-	conn, err := pgx.ConnectConfig(ctx, pool.Config().ConnConfig.Copy())
+	l, err := db.Listen(ctx, s.pool, NotifyChannel)
 	if err != nil {
 		return err
 	}
-	defer conn.Close(context.WithoutCancel(ctx))
-	if _, err := conn.Exec(ctx, "LISTEN "+NotifyChannel); err != nil {
-		return err
-	}
+	defer l.Close(context.WithoutCancel(ctx))
 	// Changes made while nobody listened are only visible through a reload.
 	if err := s.Load(ctx); err != nil {
 		return err
 	}
 	for {
-		if _, err := conn.WaitForNotification(ctx); err != nil {
+		if _, err := l.Wait(ctx); err != nil {
 			return err
 		}
 		if err := s.Load(ctx); err != nil {

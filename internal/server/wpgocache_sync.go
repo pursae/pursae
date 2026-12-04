@@ -7,8 +7,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/jackc/pgx/v5"
-
 	"wpgo/internal/auth"
 	"wpgo/internal/cache"
 	"wpgo/internal/db"
@@ -57,7 +55,12 @@ func (s *Server) announcePurge(p cache.Purge) {
 	if s.store == nil || s.store.Pool == nil {
 		return
 	}
-	s.asyncExec(`SELECT pg_notify($1, $2)`, cachePurgeChannel, cachePurgePayload(cacheOrigin(), p))
+	payload := cachePurgePayload(cacheOrigin(), p)
+	s.rt.writes.submit(func(ctx context.Context) { // fire and forget, like asyncExec
+		if err := db.Notify(ctx, s.store.Pool, cachePurgeChannel, payload); err != nil && ctx.Err() == nil {
+			slog.Warn("background write", "err", err)
+		}
+	})
 }
 
 // applyRemotePurge applies a purge announced on the channel; its own announcements are skipped.
@@ -107,19 +110,11 @@ func (s *Server) WatchCachePurges(ctx context.Context) {
 
 // listenCachePurges runs one LISTEN session until it fails or ctx ends.
 func (s *Server) listenCachePurges(ctx context.Context, missed bool) error {
-	pg := db.PgxPool(s.store.Pool)
-	if pg == nil {
-		<-ctx.Done() // no LISTEN outside PostgreSQL yet (db.Listen, Aşama 2.2)
-		return ctx.Err()
-	}
-	conn, err := pgx.ConnectConfig(ctx, pg.Config().ConnConfig.Copy())
+	l, err := db.Listen(ctx, s.store.Pool, cachePurgeChannel)
 	if err != nil {
 		return err
 	}
-	defer conn.Close(context.WithoutCancel(ctx))
-	if _, err := conn.Exec(ctx, "LISTEN "+cachePurgeChannel); err != nil {
-		return err
-	}
+	defer l.Close(context.WithoutCancel(ctx))
 	if missed { // purges announced while nobody listened are lost
 		_ = s.loadMediaIndex(ctx)
 		if c := s.currentCache(); c != nil {
@@ -127,10 +122,10 @@ func (s *Server) listenCachePurges(ctx context.Context, missed bool) error {
 		}
 	}
 	for {
-		n, err := conn.WaitForNotification(ctx)
+		payload, err := l.Wait(ctx)
 		if err != nil {
 			return err
 		}
-		s.applyRemotePurge(n.Payload)
+		s.applyRemotePurge(payload)
 	}
 }

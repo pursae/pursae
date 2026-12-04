@@ -12,6 +12,8 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+
+	"wpgo/internal/db"
 )
 
 // WooCommerce data of a WP to Pursae package into Pursae Commerce: tax rates, coupons, orders (with
@@ -618,14 +620,8 @@ func (r *wp2pRun) orderNumbers(ctx context.Context) error {
 	if top == 0 {
 		return nil
 	}
-	var seq string
-	if err := pool.QueryRow(ctx, `SELECT coalesce(pg_get_serial_sequence('goo_orders', 'id'), '')`).Scan(&seq); err != nil {
+	if err := db.RaiseSerial(ctx, pool, "goo_orders", "id", top); err != nil {
 		return err
-	}
-	if seq != "" {
-		if _, err := pool.Exec(ctx, `SELECT setval($1::regclass, $2) WHERE $2 > (SELECT last_value FROM `+seq+`)`, seq, top); err != nil {
-			return err
-		}
 	}
 	var clash int
 	if err := pool.QueryRow(ctx, `SELECT count(*) FROM goo_orders o WHERE o.type = 'shop_order' AND NOT (o.meta ? '_wp2p_order_id')

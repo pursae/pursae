@@ -11,6 +11,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"wpgo/internal/db"
 	"wpgo/internal/store"
 	"wpgo/internal/wp"
 )
@@ -74,8 +75,7 @@ func (s *Server) privacyDate(t time.Time) string {
 
 // privacyTableExists reports whether a table a plugin creates on activation is there.
 func privacyTableExists(ctx context.Context, s *Server, table string) bool {
-	var ok bool
-	_ = s.store.Pool.QueryRow(ctx, `SELECT to_regclass($1) IS NOT NULL`, table).Scan(&ok)
+	ok, _ := db.RelationExists(ctx, s.store.Pool, table)
 	return ok
 }
 

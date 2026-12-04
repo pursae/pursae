@@ -348,8 +348,8 @@ func (m *previewManager) newSandboxServer(ctx context.Context, b *previewBox, po
 
 // open reuses a sandbox kept from an earlier build with the same key (after a restart).
 func (m *previewManager) open(ctx context.Context, b *previewBox) (bool, error) {
-	var exists bool
-	if err := m.s.store.Pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM pg_namespace WHERE nspname = $1)`, b.schema).Scan(&exists); err != nil {
+	exists, err := db.SchemaExists(ctx, m.s.store.Pool, b.schema)
+	if err != nil {
 		return false, err
 	}
 	if !exists {
@@ -505,15 +505,12 @@ func (m *previewManager) list(ctx context.Context) []previewEntry {
 		seen[pe.schema] = true
 		out = append(out, pe)
 	}
-	rows, err := m.s.store.Pool.Query(ctx, `SELECT nspname FROM pg_namespace WHERE starts_with(nspname, $1)`, previewSchemaBase)
-	if err == nil {
-		for rows.Next() {
-			var name string
-			if rows.Scan(&name) == nil && !seen[name] {
+	if names, err := db.SchemasWithPrefix(ctx, m.s.store.Pool, previewSchemaBase); err == nil {
+		for _, name := range names {
+			if !seen[name] {
 				out = append(out, previewEntry{schema: name})
 			}
 		}
-		rows.Close()
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].used.Before(out[j].used) })
 	return out

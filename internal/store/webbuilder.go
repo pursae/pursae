@@ -484,7 +484,7 @@ func (w WebBuilderDB) AddLibraryItem(ctx context.Context, it *WebBuilderLibraryI
 	}
 	return pgx.BeginFunc(ctx, w.q, func(tx pgx.Tx) error {
 		if max > 0 {
-			if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock($1)`, int64(wbLibraryLock)); err != nil {
+			if err := db.XactLock(ctx, tx, db.KeyID(int64(wbLibraryLock))); err != nil {
 				return err
 			}
 			var n int

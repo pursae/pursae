@@ -14,6 +14,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/jackc/pgx/v5"
 
+	"wpgo/internal/db"
 	"wpgo/internal/store"
 	"wpgo/internal/wp"
 )
@@ -539,8 +540,8 @@ func (s *Server) forumSimilarTopics(ctx context.Context, title string, tags []st
 	}
 	query := strings.Join(terms, " | ")
 	folded := store.FoldedArgSQL("$1") // folded like posts.search (migration 0105)
-	match := `((` + "$1::text <> '' AND p.search @@ to_tsquery('simple', " + folded + ")) OR p.meta->'" + forumMetaTags + `' ?| $2::text[])`
-	rank := `(CASE WHEN $1::text <> '' THEN ts_rank(p.search, to_tsquery('simple', ` + folded + `)) ELSE 0 END)`
+	match := `((` + "$1::text <> '' AND " + db.MatchSQL("p.search", db.OrQuerySQL(folded)) + ") OR p.meta->'" + forumMetaTags + `' ?| $2::text[])`
+	rank := `(CASE WHEN $1::text <> '' THEN ` + db.RankSQL("p.search", db.OrQuerySQL(folded)) + ` ELSE 0 END)`
 	rows, err := s.store.Pool.Query(ctx, `SELECT `+forumPrefixed("p")+` FROM posts p WHERE p.type = 'topic' AND p.status = 'publish'
 		AND `+forumNotSpam("p")+` AND `+forumPublishedForumsSQL("p")+` AND p.id <> $3 AND `+match+`
 		ORDER BY `+rank+` + 0.2 * (SELECT count(*) FROM jsonb_array_elements_text(CASE WHEN jsonb_typeof(p.meta->'`+forumMetaTags+`') = 'array'

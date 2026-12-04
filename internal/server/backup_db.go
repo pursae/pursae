@@ -11,6 +11,8 @@ import (
 	"strings"
 
 	"github.com/jackc/pgx/v5"
+
+	"wpgo/internal/db"
 )
 
 // The database half of Backup Manager: schema discovery, the cascade closure of a table set, the
@@ -41,81 +43,40 @@ type bmgrSchema struct {
 func (sc *bmgrSchema) has(t string) bool { _, ok := sc.Columns[t]; return ok }
 
 // bmgrLoadSchema reads tables, columns, foreign keys and sequence columns.
-func bmgrLoadSchema(ctx context.Context, q interface {
-	Query(context.Context, string, ...any) (pgx.Rows, error)
-}) (*bmgrSchema, error) {
+func bmgrLoadSchema(ctx context.Context, q db.Reader) (*bmgrSchema, error) {
 	sc := &bmgrSchema{Columns: map[string][]bmgrColumn{}, Serials: map[string][]string{}}
-	rows, err := q.Query(ctx, `SELECT c.relname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
-		WHERE n.nspname = 'public' AND c.relkind = 'r' ORDER BY 1`)
+	tables, err := db.Tables(ctx, q)
 	if err != nil {
 		return nil, err
 	}
-	for rows.Next() {
-		var t string
-		if err := rows.Scan(&t); err != nil {
-			rows.Close()
-			return nil, err
-		}
+	for _, t := range tables {
 		if !bmgrNever[t] {
 			sc.Tables = append(sc.Tables, t)
 			sc.Columns[t] = nil
 		}
 	}
-	rows.Close()
-	if rows.Err() != nil {
-		return nil, rows.Err()
-	}
-
-	rows, err = q.Query(ctx, `SELECT table_name, column_name, is_generated, COALESCE(identity_generation, ''),
-		COALESCE(column_default, ''), is_identity FROM information_schema.columns WHERE table_schema = 'public'
-		ORDER BY table_name, ordinal_position`)
+	cols, err := db.Columns(ctx, q)
 	if err != nil {
 		return nil, err
 	}
-	for rows.Next() {
-		var t, col, gen, idgen, def, isid string
-		if err := rows.Scan(&t, &col, &gen, &idgen, &def, &isid); err != nil {
-			rows.Close()
-			return nil, err
-		}
-		if _, ok := sc.Columns[t]; !ok {
+	for _, c := range cols {
+		if _, ok := sc.Columns[c.Table]; !ok {
 			continue
 		}
-		sc.Columns[t] = append(sc.Columns[t], bmgrColumn{Name: col, Gen: gen == "ALWAYS" || idgen == "ALWAYS"})
-		if strings.HasPrefix(def, "nextval(") || isid == "YES" {
-			sc.Serials[t] = append(sc.Serials[t], col)
+		sc.Columns[c.Table] = append(sc.Columns[c.Table], bmgrColumn{Name: c.Name, Gen: c.Generated})
+		if c.Serial {
+			sc.Serials[c.Table] = append(sc.Serials[c.Table], c.Name)
 		}
 	}
-	rows.Close()
-	if rows.Err() != nil {
-		return nil, rows.Err()
-	}
-
-	rows, err = q.Query(ctx, `SELECT con.conname, cl.relname, a.attname, pcl.relname, pa.attname, con.confdeltype::text,
-			NOT a.attnotnull, array_length(con.conkey, 1) > 1
-		FROM pg_constraint con
-		JOIN pg_class cl ON cl.oid = con.conrelid JOIN pg_namespace n ON n.oid = cl.relnamespace
-		JOIN pg_class pcl ON pcl.oid = con.confrelid
-		JOIN pg_attribute a ON a.attrelid = con.conrelid AND a.attnum = con.conkey[1]
-		JOIN pg_attribute pa ON pa.attrelid = con.confrelid AND pa.attnum = con.confkey[1]
-		WHERE con.contype = 'f' AND n.nspname = 'public' ORDER BY 2, 1`)
+	fks, err := db.ForeignKeys(ctx, q)
 	if err != nil {
 		return nil, err
 	}
-	for rows.Next() {
-		var fk bmgrFK
-		var rule string
-		if err := rows.Scan(&fk.Name, &fk.Child, &fk.Col, &fk.Parent, &fk.ParentCol, &rule, &fk.Nullable, &fk.Composite); err != nil {
-			rows.Close()
-			return nil, err
-		}
-		if rule != "" {
-			fk.Rule = rule[0]
-		}
-		sc.FKs = append(sc.FKs, fk)
+	for _, f := range fks {
+		sc.FKs = append(sc.FKs, bmgrFK{Name: f.Name, Child: f.Child, Col: f.Col, Parent: f.Parent, ParentCol: f.ParentCol,
+			Rule: f.OnDelete, Nullable: f.Nullable, Composite: f.Composite})
 	}
-	rows.Close()
-	return sc, rows.Err()
+	return sc, nil
 }
 
 // bmgrClosure adds every table that depends on one of the set through ON DELETE CASCADE, transitively:
@@ -267,9 +228,8 @@ func bmgrRestoreDB(ctx context.Context, tx pgx.Tx, sc *bmgrSchema, o bmgrRestore
 		if !o.Tables[fk.Parent] || o.Tables[fk.Child] || (fk.Rule != 'n' && fk.Rule != 'd') || fk.Composite || !sc.has(fk.Child) {
 			continue
 		}
-		var def string
-		if err := tx.QueryRow(ctx, `SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conname = $1 AND conrelid = $2::regclass`,
-			fk.Name, bmgrQ(fk.Child)).Scan(&def); err != nil {
+		def, err := db.ConstraintDef(ctx, tx, fk.Child, fk.Name)
+		if err != nil {
 			return fmt.Errorf("reading %s: %w", fk.Name, err)
 		}
 		if _, err := tx.Exec(ctx, `ALTER TABLE `+bmgrQ(fk.Child)+` DROP CONSTRAINT `+pgx.Identifier{fk.Name}.Sanitize()); err != nil {
@@ -474,8 +434,7 @@ func bmgrRestoreDB(ctx context.Context, tx pgx.Tx, sc *bmgrSchema, o bmgrRestore
 	// The next generated id must clear the restored ones.
 	for _, t := range tables {
 		for _, col := range sc.Serials[t] {
-			qc := pgx.Identifier{col}.Sanitize()
-			if _, err := tx.Exec(ctx, `SELECT setval(pg_get_serial_sequence($1, $2), GREATEST(COALESCE((SELECT MAX(`+qc+`) FROM `+bmgrQ(t)+`), 0), 1), (SELECT MAX(`+qc+`) FROM `+bmgrQ(t)+`) IS NOT NULL)`, bmgrQ(t), col); err != nil {
+			if err := db.ResetSerial(ctx, tx, t, col); err != nil {
 				return fmt.Errorf("resetting the %s.%s sequence: %w", t, col, err)
 			}
 		}
@@ -542,8 +501,8 @@ var bmgrUserCIColumns = []struct{ Col, Unique, Plain string }{
 func bmgrLiftUserCIIndexes(ctx context.Context, tx pgx.Tx) ([]string, error) {
 	var cols []string
 	for _, ci := range bmgrUserCIColumns {
-		var exists bool
-		if err := tx.QueryRow(ctx, `SELECT to_regclass($1) IS NOT NULL`, "public."+ci.Unique).Scan(&exists); err != nil {
+		exists, err := db.RelationExists(ctx, tx, "public."+ci.Unique)
+		if err != nil {
 			return nil, err
 		}
 		if exists {

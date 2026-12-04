@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -549,31 +550,20 @@ func registerOpsDBCLI(r *cli.Registry, e *cliEnv) {
 			}
 			unit := c.Flag("size_format")
 			if !c.Bool("tables") {
-				var name string
-				var bytes int64
-				if err := pool.QueryRow(c.Context, `SELECT current_database(), pg_database_size(current_database())`).Scan(&name, &bytes); err != nil {
+				info, err := db.Server(c.Context, pool)
+				if err != nil {
 					return err
 				}
-				return c.Print([]cli.Row{{"Name": name, "Size": formatDBSize(bytes, unit), "Bytes": bytes}}, cli.View{Fields: []string{"Name", "Size"}, ID: "Name"})
+				return c.Print([]cli.Row{{"Name": info.Database, "Size": formatDBSize(info.Bytes, unit), "Bytes": info.Bytes}}, cli.View{Fields: []string{"Name", "Size"}, ID: "Name"})
 			}
-			rows, err := pool.Query(c.Context, `SELECT c.relname, pg_total_relation_size(c.oid), greatest(c.reltuples, 0)::bigint
-				FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
-				WHERE n.nspname = 'public' AND c.relkind = 'r' ORDER BY 2 DESC, 1`)
+			stats, err := db.TableStats(c.Context, pool, "public", "")
 			if err != nil {
 				return err
 			}
-			defer rows.Close()
+			sort.SliceStable(stats, func(i, j int) bool { return stats[i].Bytes > stats[j].Bytes }) // largest first, then by name
 			var out []cli.Row
-			for rows.Next() {
-				var name string
-				var bytes, est int64
-				if err := rows.Scan(&name, &bytes, &est); err != nil {
-					return err
-				}
-				out = append(out, cli.Row{"Name": name, "Size": formatDBSize(bytes, unit), "Bytes": bytes, "Rows": est, "Category": bmgrCategoryOf(name)})
-			}
-			if err := rows.Err(); err != nil {
-				return err
+			for _, t := range stats {
+				out = append(out, cli.Row{"Name": t.Name, "Size": formatDBSize(t.Bytes, unit), "Bytes": t.Bytes, "Rows": t.Rows, "Category": bmgrCategoryOf(t.Name)})
 			}
 			return c.Print(out, cli.View{Fields: []string{"Name", "Size", "Rows", "Category"}, ID: "Name"})
 		},
@@ -633,10 +623,12 @@ func registerOpsDBCLI(r *cli.Registry, e *cliEnv) {
 			if err := pool.Ping(c.Context); err != nil {
 				return cli.Errorf("database: %v", err)
 			}
-			var name, version, latest string
-			if err := pool.QueryRow(c.Context, `SELECT current_database(), current_setting('server_version')`).Scan(&name, &version); err != nil {
+			var latest string
+			info, err := db.Server(c.Context, pool)
+			if err != nil {
 				return err
 			}
+			name, version := info.Database, info.Version
 			// A database that was never migrated has no schema_migrations: latest stays empty.
 			if err := pool.QueryRow(c.Context, `SELECT COALESCE(max(version), '') FROM schema_migrations`).Scan(&latest); err != nil && !db.IsUndefinedTable(err) {
 				return err

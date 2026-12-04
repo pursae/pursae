@@ -238,7 +238,7 @@ func (e *cliEnv) Server(ctx context.Context) (*Server, error) {
 //   - cfg, store, settings, auth (secret from PURSAE_SECRET or the stored auth_secret), web overlay
 //     FS, theme library dir, the media index;
 //   - a purge-only page cache: every purge helper (purgePost, purgeTerm, purgeAttachment,
-//     purgeTags, purgeAll, onPostSaved) ends in a synchronous pg_notify on wpgo_cache_purge that
+//     purgeTags, purgeAll, onPostSaved) ends in a synchronous db.Notify on wpgo_cache_purge that
 //     running servers apply, plus a synchronous forward to the front proxy when one is set;
 //   - gocdnOffloadInline, so Pursae CDN bucket copies finish before the process exits.
 //
@@ -280,7 +280,7 @@ func (e *cliEnv) cliServer(ctx context.Context, st *store.Store, set *settings.S
 }
 
 // Purge tells running servers to drop pages: cache.Purge{All: true}, {Tags: …} or {URL: …}. It is
-// synchronous (pg_notify on wpgo_cache_purge, then the front proxy when configured). Servers that
+// synchronous (db.Notify on wpgo_cache_purge, then the front proxy when configured). Servers that
 // are not running miss it; persisted disk cache files (<uploads>/../wpgo-cache) survive.
 func (e *cliEnv) Purge(ctx context.Context, p cache.Purge) error {
 	s, err := e.Server(ctx)
@@ -305,8 +305,7 @@ func (e *cliEnv) announce(ctx context.Context, s *Server, p cache.Purge) error {
 }
 
 func (s *Server) notifyCachePurge(ctx context.Context, p cache.Purge) error {
-	_, err := s.store.Pool.Exec(ctx, `SELECT pg_notify($1, $2)`, cachePurgeChannel, cachePurgePayload(cacheOrigin(), p))
-	return err
+	return db.Notify(ctx, s.store.Pool, cachePurgeChannel, cachePurgePayload(cacheOrigin(), p))
 }
 
 func (s *Server) purgeCLIProxy(ctx context.Context, p cache.Purge) error {

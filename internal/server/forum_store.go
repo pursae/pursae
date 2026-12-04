@@ -17,6 +17,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/microcosm-cc/bluemonday"
 
+	"wpgo/internal/db"
 	"wpgo/internal/store"
 	"wpgo/internal/wp"
 )
@@ -391,7 +392,7 @@ func (s *Server) forumTopics(ctx context.Context, q forumTopicQuery) ([]*forumTo
 		where = append(where, "p.author_id = "+arg(q.AuthorID))
 	}
 	if term := strings.TrimSpace(q.Search); term != "" {
-		where = append(where, "p.search @@ websearch_to_tsquery('simple', "+store.FoldedArgSQL(arg(term))+")") // folded like posts.search (0105)
+		where = append(where, db.MatchSQL("p.search", db.WebQuerySQL(store.FoldedArgSQL(arg(term))))) // folded like posts.search (0105)
 	}
 	if q.Tag != "" {
 		where = append(where, "p.meta->'"+forumMetaTags+"' ? "+arg(q.Tag))
@@ -542,7 +543,7 @@ func (s *Server) forumReplies(ctx context.Context, q forumReplyQuery) ([]*forumR
 		where = append(where, "p.author_id = "+arg(q.AuthorID))
 	}
 	if term := strings.TrimSpace(q.Search); term != "" {
-		where = append(where, "p.search @@ websearch_to_tsquery('simple', "+store.FoldedArgSQL(arg(term))+")") // folded like posts.search (0105)
+		where = append(where, db.MatchSQL("p.search", db.WebQuerySQL(store.FoldedArgSQL(arg(term))))) // folded like posts.search (0105)
 	}
 	cond := strings.Join(where, " AND ")
 	var total int
@@ -997,7 +998,7 @@ func (s *Server) forumRecount(ctx context.Context, topicID, forumID int64) error
 	})
 }
 
-// The advisory lock namespaces (pg_advisory_xact_lock(ns, id)) of the forum.
+// The advisory lock namespaces (db.KeyPair(ns, id)) of the forum.
 const (
 	forumLockTopic int32 = 0x50460001 // a topic's recount
 	forumLockForum int32 = 0x50460002 // a forum's recount
@@ -1007,8 +1008,7 @@ const (
 // forumXactLock takes the transaction-scoped advisory lock ns/id (ids wrap into int4; a collision
 // only serializes two unrelated writers).
 func forumXactLock(ctx context.Context, tx pgx.Tx, ns int32, id int64) error {
-	_, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock($1::int, ($2::bigint % 2147483647)::int)`, ns, id)
-	return err
+	return db.XactLock(ctx, tx, db.KeyPair(ns, int32(id%2147483647))) // Go's % truncates like PostgreSQL's
 }
 
 func (s *Server) forumRecountTx(ctx context.Context, tx pgx.Tx, topicID, forumID int64) error {

@@ -519,17 +519,17 @@ func (s *Server) pllDeleteLanguageWith(ctx context.Context, l *pllLanguage, mode
 			_, err = tx.Exec(ctx, `UPDATE posts SET status = 'draft' WHERE status NOT IN ('trash','auto-draft')
 				AND id IN (SELECT post_id FROM pll_post_langs WHERE lang = $1)`, l.Slug)
 		case "default":
-			_, err = tx.Exec(ctx, `UPDATE pll_post_langs SET lang = $2, grp = nextval('pll_translation_groups') WHERE lang = $1`, l.Slug, target)
+			_, err = tx.Exec(ctx, `UPDATE pll_post_langs SET lang = $2, grp = `+store.NextTranslationGroupSQL+` WHERE lang = $1`, l.Slug, target)
 		}
 		if err != nil {
 			return err
 		}
-		if _, err = tx.Exec(ctx, `UPDATE pll_term_langs SET lang = $2, grp = nextval('pll_translation_groups') WHERE lang = $1`, l.Slug, target); err != nil {
+		if _, err = tx.Exec(ctx, `UPDATE pll_term_langs SET lang = $2, grp = `+store.NextTranslationGroupSQL+` WHERE lang = $1`, l.Slug, target); err != nil {
 			return err
 		}
 		if mode != "default" {
 			// the posts stay in the database; detach them from the deleted language as default-language items
-			if _, err = tx.Exec(ctx, `UPDATE pll_post_langs SET lang = $2, grp = nextval('pll_translation_groups') WHERE lang = $1`, l.Slug, target); err != nil {
+			if _, err = tx.Exec(ctx, `UPDATE pll_post_langs SET lang = $2, grp = `+store.NextTranslationGroupSQL+` WHERE lang = $1`, l.Slug, target); err != nil {
 				return err
 			}
 		}

@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 	"path/filepath"
+
+	"wpgo/internal/db"
 )
 
 // bmgrCheckSpace refuses a backup that cannot fit in the backups directory. The estimate is the size of
@@ -18,9 +20,8 @@ func (s *Server) bmgrCheckSpace(ctx context.Context, dir string, sc *bmgrSchema,
 	for t := range set {
 		tables = append(tables, t)
 	}
-	var db int64
-	_ = s.store.Pool.QueryRow(ctx, `SELECT COALESCE(sum(pg_total_relation_size(quote_ident(t)::regclass)), 0)::bigint FROM unnest($1::text[]) t`, tables).Scan(&db)
-	need += db / 2
+	dbBytes, _ := db.TablesSize(ctx, s.store.Pool, tables)
+	need += dbBytes / 2
 	free, ok := bmgrFreeBytes(dir)
 	if ok && need > free {
 		return fmt.Errorf("not enough free disk space for this backup: about %s needed, %s free in %s", bmgrHuman(need), bmgrHuman(free), filepath.Clean(dir))
