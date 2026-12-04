@@ -14,6 +14,7 @@ import (
 	"wpgo/internal/backupcrypt"
 	"wpgo/internal/config"
 	"wpgo/internal/db"
+	"wpgo/internal/db/dbtest"
 )
 
 // pgTool finds pg_dump / pg_restore: in PURSAE_TEST_PG_BIN when set (CI points it at wrappers that
@@ -51,6 +52,7 @@ func pgMajor(s string) int {
 // stdout as in the Docker variant, also after a round trip through backup encryption (a dump
 // stored off the server the same way as Backup Manager archives).
 func TestBackupPgDumpRoundTrip(t *testing.T) {
+	dbtest.RequirePostgres(t) // pg_dump / pg_restore
 	ts, c, srv := testServerBuilderOff(t)
 	installAndLogin(t, ts, c)
 	ctx := context.Background()

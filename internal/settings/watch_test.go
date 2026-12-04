@@ -2,9 +2,7 @@ package settings
 
 import (
 	"context"
-	"net/url"
 	"strconv"
-	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -12,51 +10,53 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"wpgo/internal/config"
 	"wpgo/internal/db"
+	"wpgo/internal/db/dbtest"
 )
 
-// testPool recreates PURSAE_TEST_DB and migrates it; skipped without the test databases.
-func testPool(t *testing.T) *pgxpool.Pool {
+// testPool is a fresh, migrated test database (internal/db/dbtest: PostgreSQL or SQLite, by
+// PURSAE_TEST_DIALECT); skipped without the PostgreSQL test databases.
+func testPool(t *testing.T) db.DB {
 	t.Helper()
-	adminURL, testURL := config.Env("TEST_ADMIN_DB"), config.Env("TEST_DB")
-	if adminURL == "" || testURL == "" {
-		t.Skip("PURSAE_TEST_ADMIN_DB / PURSAE_TEST_DB not set")
-	}
-	ctx := context.Background()
-	u, err := url.Parse(testURL)
-	if err != nil {
-		t.Fatal(err)
-	}
-	name := pgx.Identifier{strings.TrimPrefix(u.Path, "/")}.Sanitize()
-	admin, err := pgx.Connect(ctx, adminURL)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, q := range []string{`DROP DATABASE IF EXISTS ` + name + ` WITH (FORCE)`, `CREATE DATABASE ` + name} {
-		if _, err := admin.Exec(ctx, q); err != nil {
-			admin.Close(ctx)
+	d, _ := dbtest.Fresh(t)
+	return d
+}
+
+// TestWatchSeesOtherProcess: a value the CLI saves, through its own connection to the database (a
+// second pool, as a separate process has; on SQLite a second handle on the file), reaches the
+// serving process's Store without a restart.
+func TestWatchSeesOtherProcess(t *testing.T) {
+	server, url := dbtest.Fresh(t)
+	cliDB := dbtest.Open(t, url)
+	ctx, cancel := context.WithCancel(context.Background())
+	srv, cli := New(server), New(cliDB)
+	for _, s := range []*Store{srv, cli} {
+		if err := s.Load(ctx); err != nil {
 			t.Fatal(err)
 		}
 	}
-	admin.Close(ctx)
-	pool, err := db.Connect(ctx, testURL)
-	if err != nil {
+	done := make(chan struct{})
+	go func() { defer close(done); srv.Watch(ctx) }()
+	t.Cleanup(func() { cancel(); <-done })
+	time.Sleep(200 * time.Millisecond) // Watch subscribes and reloads first
+	if err := cli.Set(ctx, map[string]any{"blogname": "From the CLI"}); err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(pool.Close)
-	if _, err := db.Migrate(ctx, pool); err != nil {
-		t.Fatal(err)
+	deadline := time.Now().Add(10 * time.Second)
+	for srv.String("blogname") != "From the CLI" {
+		if time.Now().After(deadline) {
+			t.Fatalf("the server still has %q", srv.String("blogname"))
+		}
+		time.Sleep(20 * time.Millisecond)
 	}
-	return pool
 }
 
 // TestWatchSeesOtherInstance: a value saved through one Store reaches another Store on the same
-// database through LISTEN/NOTIFY, without a restart.
+// database through LISTEN/NOTIFY (on SQLite: the change watcher, sqlite.WatchInterval), without a restart.
 func TestWatchSeesOtherInstance(t *testing.T) {
 	pool := testPool(t)
 	ctx, cancel := context.WithCancel(context.Background())
-	a, b := New(db.NewPostgres(pool)), New(db.NewPostgres(pool))
+	a, b := New(pool), New(pool)
 	for _, s := range []*Store{a, b} {
 		if err := s.Load(ctx); err != nil {
 			t.Fatal(err)
@@ -93,7 +93,7 @@ func TestWatchSeesOtherInstance(t *testing.T) {
 func TestConcurrentSetsDoNotDeadlock(t *testing.T) {
 	pool := testPool(t)
 	ctx := context.Background()
-	s := New(db.NewPostgres(pool))
+	s := New(pool)
 	if err := s.Load(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -139,7 +139,7 @@ func (v *changingJSONValue) MarshalJSON() ([]byte, error) {
 func TestSetCachesTheCommittedJSON(t *testing.T) {
 	pool := testPool(t)
 	ctx := context.Background()
-	s := New(db.NewPostgres(pool))
+	s := New(pool)
 	value := changingJSONValue(0)
 	if err := s.Set(ctx, map[string]any{"custom": &value}); err != nil {
 		t.Fatal(err)
@@ -158,7 +158,7 @@ func TestSetCachesTheCommittedJSON(t *testing.T) {
 func TestRevisionFollowsEveryChange(t *testing.T) {
 	pool := testPool(t)
 	ctx := context.Background()
-	s := New(db.NewPostgres(pool))
+	s := New(pool)
 	r0 := s.Revision()
 	if err := s.Load(ctx); err != nil {
 		t.Fatal(err)
@@ -178,7 +178,7 @@ func TestRevisionFollowsEveryChange(t *testing.T) {
 func TestSetRespectsAutoload(t *testing.T) {
 	pool := testPool(t)
 	ctx := context.Background()
-	s := New(db.NewPostgres(pool))
+	s := New(pool)
 	if err := s.Set(ctx, map[string]any{"cache_probe": "cached"}); err != nil {
 		t.Fatal(err)
 	}
@@ -225,11 +225,12 @@ func (g settingsReloadGate) TraceQueryEnd(ctx context.Context, _ *pgx.Conn, _ pg
 	}
 }
 func TestLoadPreservesConcurrentCommit(t *testing.T) {
+	dbtest.RequirePostgres(t) // the gate is a pgx tracer
 	base := testPool(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
 	gate := settingsReloadGate{make(chan struct{}, 1), make(chan struct{})}
-	poolCfg := base.Config()
+	poolCfg := db.PgxPool(base).Config()
 	poolCfg.ConnConfig.Tracer = gate
 	poolCfg.MaxConns = 2
 	pool, err := pgxpool.NewWithConfig(ctx, poolCfg)

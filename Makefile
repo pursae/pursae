@@ -2,7 +2,7 @@ COMPOSE = docker compose -f docker/compose.yaml
 # Production: the development file plus compose.prod.yaml, settings from docker/.env (see docker/.env.example).
 PROD = docker compose $(if $(wildcard docker/.env),--env-file docker/.env) -f docker/compose.yaml -f docker/compose.prod.yaml
 
-.PHONY: bench dev db test upgrade-test wp2p-test docker-up docker-down prod-up prod-down prod-logs docker-test build publish-themes builder builder-watch builder-test builder-parity builder-fidelity builder-bump release lint e2e e2e-run smoke
+.PHONY: bench dev db test test-pg test-sqlite upgrade-test wp2p-test docker-up docker-down prod-up prod-down prod-logs docker-test build publish-themes builder builder-watch builder-test builder-parity builder-fidelity builder-bump release lint e2e e2e-run smoke
 
 ## dev: run Postgres in Docker and the app locally, reading templates from ./web
 dev: db
@@ -24,14 +24,24 @@ build:
 	CGO_ENABLED=0 go build -buildmode=exe -tags nodynamic -o bin/pursae ./cmd/wpgo
 	cp bin/pursae bin/wpgo
 
-## test: unit tests plus the Postgres integration tests against the compose database. -p 1: the packages
+## test: the whole suite on both databases, PostgreSQL first (test-pg, then test-sqlite).
+test: test-pg test-sqlite
+
+## test-pg: unit tests plus the integration tests on PostgreSQL (the compose database). -p 1: the packages
 ## with integration tests (server, store, settings) each drop and recreate PURSAE_TEST_DB, so they must not
 ## run at the same time; the internal/server suite alone takes about ten minutes, past go test's default
 ## timeout. TEST_DB names the database (default wpgo_test): give parallel checkouts their own.
 TEST_DB ?= wpgo_test
-test: db
+test-pg: db
+	PURSAE_TEST_DIALECT=postgres \
 	PURSAE_TEST_ADMIN_DB=postgres://wpgo:wpgo@localhost:$${PURSAE_DB_PORT:-$${WPGO_DB_PORT:-5432}}/wpgo?sslmode=disable \
 	PURSAE_TEST_DB=postgres://wpgo:wpgo@localhost:$${PURSAE_DB_PORT:-$${WPGO_DB_PORT:-5432}}/$(TEST_DB)?sslmode=disable \
+	go test ./... -p 1 -count=1 -timeout 55m
+
+## test-sqlite: the same suite on SQLite: every integration test opens a new database file (internal/db/dbtest),
+## no Docker. The PostgreSQL-only tests skip: the PostgreSQL test variables are cleared, legacy names included.
+test-sqlite:
+	PURSAE_TEST_DIALECT=sqlite PURSAE_TEST_DB= PURSAE_TEST_ADMIN_DB= WPGO_TEST_DB= WPGO_TEST_ADMIN_DB= \
 	go test ./... -p 1 -count=1 -timeout 55m
 
 ## upgrade-test: sites created by older releases (v0.2.0 and the three newest tags) keep their data when

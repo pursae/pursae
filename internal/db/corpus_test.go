@@ -34,8 +34,10 @@ func TestSQLCorpusPreparesOnPostgres(t *testing.T) {
 	qs, err := sqlcorpus.Collect("../..", sqlcorpus.Options{
 		// Local-only folders of a checkout (the project map, release output, the benchmark stacks).
 		// internal/db/sqlite is SQLite SQL (BEGIN IMMEDIATE, savepoints): it is checked by its own tests.
+		// internal/db/dbtest is the test helper (DROP/CREATE DATABASE of the test database), linked only
+		// into tests.
 		Skip: func(rel string) bool {
-			return rel == "maps" || rel == "dist" || rel == "bench" || rel == "internal/db/sqlite"
+			return rel == "maps" || rel == "dist" || rel == "bench" || rel == "internal/db/sqlite" || rel == "internal/db/dbtest"
 		},
 	})
 	if err != nil {
