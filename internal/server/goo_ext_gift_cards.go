@@ -274,13 +274,19 @@ func (s *Server) gcUsable(g *gcCard) error {
 func (s *Server) gcAdjust(ctx context.Context, g *gcCard, delta float64, typ string, orderID, userID int64, note string) error {
 	dp := s.gooDecimals()
 	delta = gooRound(delta, dp)
-	// The row is locked and its previous balance read in the same statement, so the log can show what
-	// really changed when a debit is clamped at zero.
+	// The row is locked and its previous balance read in the same transaction, so the log can show
+	// what really changed when a debit is clamped at zero. (Two statements rather than UPDATE … FROM
+	// … RETURNING the old value: SQLite's RETURNING sees only the updated row.)
 	var before float64
-	if err := s.store.Pool.QueryRow(ctx, `UPDATE goo_gift_cards AS t SET balance = greatest(o.balance + $2::numeric, 0),
-		status = CASE WHEN $3::bool THEN 'disabled' WHEN o.balance + $2::numeric <= 0 THEN 'redeemed' ELSE 'active' END
-		FROM (SELECT id, balance FROM goo_gift_cards WHERE id = $1 FOR UPDATE) o
-		WHERE t.id = o.id RETURNING t.balance::float8, t.status, o.balance::float8`, g.ID, delta, g.Status == "disabled").Scan(&g.Balance, &g.Status, &before); err != nil {
+	err := pgx.BeginFunc(ctx, s.store.Pool, func(tx pgx.Tx) error {
+		if err := tx.QueryRow(ctx, `SELECT balance::float8 FROM goo_gift_cards WHERE id = $1 FOR UPDATE`, g.ID).Scan(&before); err != nil {
+			return err
+		}
+		return tx.QueryRow(ctx, `UPDATE goo_gift_cards SET balance = greatest(balance + $2::numeric, 0),
+			status = CASE WHEN $3::bool THEN 'disabled' WHEN balance + $2::numeric <= 0 THEN 'redeemed' ELSE 'active' END
+			WHERE id = $1 RETURNING balance::float8, status`, g.ID, delta, g.Status == "disabled").Scan(&g.Balance, &g.Status)
+	})
+	if err != nil {
 		return err
 	}
 	amount := g.Balance - before

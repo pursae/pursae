@@ -199,6 +199,13 @@ type execer interface {
 	Exec(ctx context.Context, sql string, args ...any) (pgconn.CommandTag, error)
 }
 
+// RecordMigrationMeta records what Migrate records after applying the migrations: this binary's
+// version and the compatibility floor (min_binary_version), never lowering either. The SQLite
+// migration runner calls it too.
+func RecordMigrationMeta(ctx context.Context, q execer) error {
+	return recordSchemaMeta(ctx, q, migrationFloor, BinaryVersion)
+}
+
 // recordSchemaMeta raises min_binary_version to floor and migrated_by to binary; neither is ever
 // lowered, so an older (still compatible) binary that migrates does not undo a newer one's floor.
 // Without the schema_meta table (a migration fixture) it does nothing.

@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -263,6 +264,9 @@ func mapErr(err error) error {
 	var se *sqlite.Error
 	if !errors.As(err, &se) {
 		return err
+	}
+	if msg := se.Error(); strings.Contains(msg, "no such table") {
+		return &pgconn.PgError{Severity: "ERROR", Code: "42P01", Message: msg} // undefined_table (db.IsUndefinedTable)
 	}
 	code := ""
 	switch se.Code() {

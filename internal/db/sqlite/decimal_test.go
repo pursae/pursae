@@ -227,3 +227,29 @@ func TestDecimalAggregatesMatchPostgres(t *testing.T) {
 		}
 	}
 }
+
+// A numeric(19,4) column keeps 4 decimals whatever SQL arithmetic writes into it, as PostgreSQL does
+// (the *_numeric_scale triggers of the schema).
+func TestNumericScaleOnWrite(t *testing.T) {
+	d := openTest(t)
+	ctx := context.Background()
+	if err := Migrate(ctx, d); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := d.Exec(ctx, `INSERT INTO goo_gift_cards (code, balance, initial) VALUES ('GC-1', 0.1, 0.1)`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := d.Exec(ctx, `UPDATE goo_gift_cards SET balance = greatest(balance + $1::numeric, 0) WHERE code = 'GC-1'`, 0.2); err != nil {
+		t.Fatal(err)
+	}
+	var b float64
+	if err := d.QueryRow(ctx, `SELECT balance FROM goo_gift_cards WHERE code = 'GC-1'`).Scan(&b); err != nil || b != 0.3 {
+		t.Errorf("0.1 + 0.2 stored as %v, %v; want 0.3", b, err)
+	}
+	if _, err := d.Exec(ctx, `UPDATE goo_gift_cards SET balance = 12.345678 WHERE code = 'GC-1'`); err != nil {
+		t.Fatal(err)
+	}
+	if err := d.QueryRow(ctx, `SELECT balance FROM goo_gift_cards WHERE code = 'GC-1'`).Scan(&b); err != nil || b != 12.3457 {
+		t.Errorf("12.345678 stored as %v, %v; want 12.3457", b, err)
+	}
+}

@@ -1371,12 +1371,15 @@ func (s *Server) wbWizAddCollectionRows(c *gin.Context, res *wbWizResult, paths 
 	if len(paths) == 0 {
 		return
 	}
-	rows, err := s.store.Pool.Query(c, `SELECT DISTINCT ON (p.meta->>$2)
-		p.id, p.type, coalesce(p.parent_id, 0), p.slug, p.status, p.meta->>$2
-		FROM posts p WHERE p.type IN ('page', 'post') AND p.meta->>$1 = $3 AND p.meta->>$2 = ANY($4)
-		AND ($5::bigint[] IS NULL OR (p.id = ANY($5) AND p.content <> '')) AND p.status NOT IN ('trash', 'auto-draft')
-		AND NOT EXISTS (SELECT 1 FROM web_builder_docs d WHERE d.post_id = p.id)
-		ORDER BY p.meta->>$2, p.id DESC`, wbSiteMetaKit, wbSiteMetaKey, res.Kit, paths, allowed)
+	// The newest post per member path (a window, not DISTINCT ON: the same SQL runs on SQLite).
+	rows, err := s.store.Pool.Query(c, `SELECT id, type, parent, slug, status, member FROM (
+			SELECT p.id, p.type, coalesce(p.parent_id, 0) AS parent, p.slug, p.status, p.meta->>$2 AS member,
+				row_number() OVER (PARTITION BY p.meta->>$2 ORDER BY p.id DESC) AS rn
+			FROM posts p WHERE p.type IN ('page', 'post') AND p.meta->>$1 = $3 AND p.meta->>$2 = ANY($4)
+			AND ($5::bigint[] IS NULL OR (p.id = ANY($5) AND p.content <> '')) AND p.status NOT IN ('trash', 'auto-draft')
+			AND NOT EXISTS (SELECT 1 FROM web_builder_docs d WHERE d.post_id = p.id)) x
+		WHERE rn = 1
+		ORDER BY member`, wbSiteMetaKit, wbSiteMetaKey, res.Kit, paths, allowed)
 	if err != nil {
 		res.Warnings = append(res.Warnings, "Could not load the imported collection members.")
 		return

@@ -8,6 +8,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/jackc/pgx/v5"
+
 	"wpgo/internal/mail"
 )
 
@@ -96,10 +98,19 @@ func pluginLoadFailedReason(err string) string {
 // when the plugin had no such reason yet (once per failure, not once per retry or per instance).
 func (s *Server) recordPluginLoadFailed(ctx context.Context, slug, reason string) {
 	var old string
-	err := s.store.Pool.QueryRow(ctx, `WITH old AS (SELECT slug, disabled_reason FROM plugins WHERE slug = $1 AND status = 'active' FOR UPDATE)
-		UPDATE plugins p SET disabled_reason = $2, disabled_at = now() FROM old WHERE p.slug = old.slug AND p.disabled_reason <> $2
-		RETURNING old.disabled_reason`, slug, reason).Scan(&old)
-	if err != nil || old != "" {
+	changed := false
+	err := pgx.BeginFunc(ctx, s.store.Pool, func(tx pgx.Tx) error {
+		if err := tx.QueryRow(ctx, `SELECT disabled_reason FROM plugins WHERE slug = $1 AND status = 'active' FOR UPDATE`, slug).Scan(&old); err != nil {
+			return err
+		}
+		if old == reason {
+			return nil
+		}
+		changed = true
+		_, err := tx.Exec(ctx, `UPDATE plugins SET disabled_reason = $2, disabled_at = now() WHERE slug = $1`, slug, reason)
+		return err
+	})
+	if err != nil || !changed || old != "" {
 		return // unchanged, no longer active, or already reported
 	}
 	to := strings.TrimSpace(s.settings.String("admin_email"))

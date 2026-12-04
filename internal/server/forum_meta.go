@@ -352,10 +352,13 @@ func (s *Server) forumEnrichTopics(ctx context.Context, out []*forumTopic, metas
 		}
 		rows.Close()
 	}
+	// Each author's latest reply per topic (a window, not DISTINCT ON: the same SQL runs on SQLite).
 	rows, err = s.store.Pool.Query(ctx, `SELECT parent_id, author_id FROM (
-			SELECT DISTINCT ON (r.parent_id, r.author_id) r.parent_id, r.author_id, r.published_at FROM posts r
-			WHERE r.type = 'reply' AND r.parent_id = ANY($1) AND r.status = 'publish' AND `+forumNotSpam("r")+` AND r.author_id IS NOT NULL
-			ORDER BY r.parent_id, r.author_id, r.published_at DESC) x
+			SELECT r.parent_id, r.author_id, r.published_at,
+				row_number() OVER (PARTITION BY r.parent_id, r.author_id ORDER BY r.published_at DESC) AS rn
+			FROM posts r
+			WHERE r.type = 'reply' AND r.parent_id = ANY($1) AND r.status = 'publish' AND `+forumNotSpam("r")+` AND r.author_id IS NOT NULL) x
+		WHERE rn = 1
 		ORDER BY parent_id, published_at DESC`, ids)
 	if err == nil {
 		for rows.Next() {

@@ -93,9 +93,13 @@ func (s *Server) gooCustomers(ctx context.Context) []*gooCustomerRow {
 		rows.Close()
 	}
 	// Guests: every e-mail of a guest order (even unpaid), with the latest billing address.
-	rows, err = s.store.Pool.Query(ctx, `SELECT DISTINCT ON (billing_email) billing_email, billing, date_created FROM goo_orders
-		WHERE type = 'shop_order' AND customer_id = 0 AND billing_email <> '' AND status NOT IN ('trash','checkout-draft')
-		ORDER BY billing_email, date_created DESC`)
+	rows, err = s.store.Pool.Query(ctx, `SELECT billing_email, billing, date_created FROM (
+			SELECT billing_email, billing, date_created,
+				row_number() OVER (PARTITION BY billing_email ORDER BY date_created DESC) AS rn
+			FROM goo_orders
+			WHERE type = 'shop_order' AND customer_id = 0 AND billing_email <> '' AND status NOT IN ('trash','checkout-draft')) x
+		WHERE rn = 1
+		ORDER BY billing_email`)
 	if err == nil {
 		for rows.Next() {
 			var email string
