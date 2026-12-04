@@ -24,11 +24,11 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgxpool"
 
 	"wpgo/internal/auth"
 	"wpgo/internal/config"
 	"wpgo/internal/db"
+	"wpgo/internal/db/dbopen"
 	"wpgo/internal/plugins"
 	"wpgo/internal/store"
 	"wpgo/web"
@@ -151,7 +151,7 @@ type previewBox struct {
 
 	mu      sync.RWMutex // read-held while a request is served; Lock to close
 	srv     *Server
-	pool    *pgxpool.Pool
+	pool    db.DB // the sandbox's own pool (PostgreSQL: search_path = schema)
 	handler http.Handler
 	err     error
 	closed  bool
@@ -319,7 +319,7 @@ const previewCloseLimit = 10 * time.Second
 // drains its queued writes (they need the pool, so it is closed last), then the Server is removed
 // from the process-wide maps (server_forget.go), once now and once more after processStateResweep
 // for timers that ran meanwhile. Nothing it releases is shared with the site's Server.
-func shutdownSandbox(srv *Server, pool *pgxpool.Pool) {
+func shutdownSandbox(srv *Server, pool db.DB) {
 	if srv != nil {
 		ctx, cancel := context.WithTimeout(context.Background(), previewCloseLimit)
 		srv.Close(ctx)
@@ -327,9 +327,7 @@ func shutdownSandbox(srv *Server, pool *pgxpool.Pool) {
 		srv.forgetProcessState()
 		safeAfterFunc("theme preview resweep", processStateResweep, srv.forgetProcessState)
 	}
-	if pool != nil {
-		pool.Close()
-	}
+	dbopen.Close(pool)
 }
 
 func (m *previewManager) sandboxConfig(b *previewBox) config.Config {
@@ -342,7 +340,7 @@ func (m *previewManager) sandboxConfig(b *previewBox) config.Config {
 	}
 }
 
-func (m *previewManager) newSandboxServer(ctx context.Context, b *previewBox, pool *pgxpool.Pool) (*Server, error) {
+func (m *previewManager) newSandboxServer(ctx context.Context, b *previewBox, pool db.DB) (*Server, error) {
 	return newServer(ctx, m.sandboxConfig(b), pool, &sandboxInfo{themesDir: filepath.Join(b.dir, "themes")})
 }
 
@@ -362,14 +360,15 @@ func (m *previewManager) open(ctx context.Context, b *previewBox) (bool, error) 
 	if pg == nil {
 		return false, db.ErrNotPostgres
 	}
-	pool, err := db.ConnectSchema(ctx, pg.Config(), b.schema, 4)
+	pgPool, err := db.ConnectSchema(ctx, pg.Config(), b.schema, 4)
 	if err != nil {
 		return false, err
 	}
+	pool := db.NewPostgres(pgPool)
 	var key string
 	_ = pool.QueryRow(ctx, `SELECT value #>> '{}' FROM settings WHERE key = $1`, previewKeyOption).Scan(&key)
 	if key != b.key {
-		pool.Close()
+		dbopen.Close(pool)
 		return false, nil
 	}
 	srv, err := m.newSandboxServer(ctx, b, pool)
@@ -381,7 +380,7 @@ func (m *previewManager) open(ctx context.Context, b *previewBox) (bool, error) 
 	return true, nil
 }
 
-func (b *previewBox) ready(srv *Server, pool *pgxpool.Pool) {
+func (b *previewBox) ready(srv *Server, pool db.DB) {
 	b.mu.Lock()
 	b.srv, b.pool, b.handler = srv, pool, srv.appHandler()
 	b.mu.Unlock()
@@ -404,10 +403,11 @@ func (m *previewManager) create(ctx context.Context, b *previewBox, pkg []byte) 
 	if pg == nil {
 		return db.ErrNotPostgres
 	}
-	pool, err := db.ConnectSchema(ctx, pg.Config(), b.schema, 4)
+	pgPool, err := db.ConnectSchema(ctx, pg.Config(), b.schema, 4)
 	if err != nil {
 		return err
 	}
+	pool := db.NewPostgres(pgPool)
 	ok := false
 	var srv *Server
 	defer func() {
@@ -415,7 +415,7 @@ func (m *previewManager) create(ctx context.Context, b *previewBox, pkg []byte) 
 			shutdownSandbox(srv, pool) // a Server built before the failure goes too
 		}
 	}()
-	if _, err := db.Migrate(ctx, pool); err != nil {
+	if _, err := dbopen.Migrate(ctx, pool); err != nil {
 		return err
 	}
 	if srv, err = m.newSandboxServer(ctx, b, pool); err != nil {

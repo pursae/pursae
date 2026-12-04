@@ -21,8 +21,6 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/go-webauthn/webauthn/protocol/webauthncbor"
 	"github.com/go-webauthn/webauthn/protocol/webauthncose"
-
-	"wpgo/internal/db"
 )
 
 // --- a software authenticator ------------------------------------------------------------------
@@ -610,7 +608,7 @@ func TestAdminSecPasskeySecondStepAndSettings(t *testing.T) {
 	asToggle(t, c, lbase, "activate")
 
 	// Admin reset and the CLI remove passkeys.
-	if _, err := AdminSecCLI(ctx, db.PgxPool(srv.store.Pool), []string{"reset-user", "admin"}); err != nil {
+	if _, err := AdminSecCLI(ctx, srv.store.Pool, []string{"reset-user", "admin"}); err != nil {
 		t.Fatal(err)
 	}
 	if n := asCount(t, `SELECT count(*) FROM adminsec_passkeys WHERE user_id = 1`); n != 0 {

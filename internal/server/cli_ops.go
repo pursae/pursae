@@ -19,6 +19,7 @@ import (
 	"wpgo/internal/cli"
 	"wpgo/internal/coreupdate"
 	"wpgo/internal/db"
+	"wpgo/internal/db/dbopen"
 	"wpgo/internal/wp"
 )
 
@@ -491,7 +492,7 @@ func registerOpsDBCLI(r *cli.Registry, e *cliEnv) {
 				return err
 			}
 			if !c.Bool("status") {
-				applied, err := db.Migrate(c.Context, pool)
+				applied, err := dbopen.Migrate(c.Context, pool)
 				if err != nil {
 					return err
 				}

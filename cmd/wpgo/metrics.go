@@ -9,8 +9,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/jackc/pgx/v5/pgxpool"
-
 	"wpgo/internal/config"
 	"wpgo/internal/db"
 	"wpgo/internal/metrics"
@@ -42,11 +40,13 @@ func setupMetrics(cfg config.Config) *metrics.Metrics {
 
 // serveMetrics starts the separate metrics listener when PURSAE_METRICS_ADDR is set; the bearer
 // token, when also set, is required there too. It stops with ctx.
-func serveMetrics(ctx context.Context, cfg config.Config, mx *metrics.Metrics, pool *pgxpool.Pool) {
+func serveMetrics(ctx context.Context, cfg config.Config, mx *metrics.Metrics, d db.DB) {
 	if mx == nil {
 		return
 	}
-	mx.SetPool(pool.Stat)
+	if pool := db.PgxPool(d); pool != nil { // pool gauges are pgx's; a SQLite site has none
+		mx.SetPool(pool.Stat)
+	}
 	if cfg.MetricsAddr == "" {
 		return
 	}

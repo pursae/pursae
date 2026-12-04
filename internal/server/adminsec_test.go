@@ -792,7 +792,7 @@ func TestAdminSecHideLogin(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer pool.Close()
-	if _, err := AdminSecCLI(context.Background(), pool, []string{"disable-hide-login"}); err != nil {
+	if _, err := AdminSecCLI(context.Background(), db.NewPostgres(pool), []string{"disable-hide-login"}); err != nil {
 		t.Fatal(err)
 	}
 	if asCount(t, `SELECT count(*) FROM settings WHERE key = 'adminsecgo_settings' AND value->>'hide_login' = 'false'`) != 1 {

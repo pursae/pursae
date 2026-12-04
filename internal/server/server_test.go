@@ -89,7 +89,7 @@ func newTestServerSetup(t *testing.T, builder bool, setupToken string) (*httptes
 	cfg := config.Config{SiteURL: "http://example.test", UploadsDir: t.TempDir(), WebDir: "../../web", ThemeLibraryDir: "../../library/themes", SetupToken: setupToken}
 	ts := httptest.NewUnstartedServer(nil)
 	cfg.SiteURL = "http://" + ts.Listener.Addr().String()
-	srv, err := New(ctx, cfg, pool)
+	srv, err := New(ctx, cfg, db.NewPostgres(pool))
 	if err != nil {
 		t.Fatal(err)
 	}

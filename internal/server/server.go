@@ -19,7 +19,6 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
-	"github.com/jackc/pgx/v5/pgxpool"
 
 	"wpgo/internal/auth"
 	"wpgo/internal/config"
@@ -98,14 +97,14 @@ type Server struct {
 }
 
 // New builds the server of the site.
-func New(ctx context.Context, cfg config.Config, pool *pgxpool.Pool) (*Server, error) {
-	return newServer(ctx, cfg, pool, nil)
+// The caller owns d: it opened it (internal/db/dbopen) and closes it after Close.
+func New(ctx context.Context, cfg config.Config, d db.DB) (*Server, error) {
+	return newServer(ctx, cfg, d, nil)
 }
 
 // newServer builds the site's server, or with sb a theme-preview sandbox: no page cache, plugin
 // runtime or ACF-Go start-up, and nothing written to the process-wide registries.
-func newServer(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, sb *sandboxInfo) (*Server, error) {
-	d := db.NewPostgres(pool)
+func newServer(ctx context.Context, cfg config.Config, d db.DB, sb *sandboxInfo) (*Server, error) {
 	st := settings.New(d)
 	if err := st.Load(ctx); err != nil {
 		return nil, err

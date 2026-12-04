@@ -19,11 +19,10 @@ import (
 	"time"
 	_ "time/tzdata" // site time zones work on minimal images
 
-	"github.com/jackc/pgx/v5/pgxpool"
-
 	"wpgo/internal/config"
 	"wpgo/internal/coreupdate"
 	"wpgo/internal/db"
+	"wpgo/internal/db/dbopen"
 	"wpgo/internal/plugins/pkgtool"
 	"wpgo/internal/server"
 )
@@ -71,12 +70,12 @@ func main() {
 			log.Fatal(err)
 		}
 	case "migrate":
-		pool, err := db.Connect(ctx, cfg.DatabaseURL)
+		pool, err := dbopen.Open(ctx, cfg.DatabaseURL)
 		if err != nil {
 			log.Fatal(err)
 		}
-		defer pool.Close()
-		applied, err := db.Migrate(ctx, pool)
+		defer dbopen.Close(pool)
+		applied, err := dbopen.Migrate(ctx, pool)
 		if err != nil {
 			log.Fatal(err)
 		}
@@ -118,7 +117,7 @@ func main() {
 		if err != nil {
 			log.Fatal(err)
 		}
-		defer pool.Close()
+		defer dbopen.Close(pool)
 		out, err := server.AdminSecCLI(ctx, pool, os.Args[2:])
 		if err != nil {
 			log.Fatal(err)
@@ -134,7 +133,7 @@ func main() {
 		if err != nil {
 			log.Fatal(err)
 		}
-		defer pool.Close()
+		defer dbopen.Close(pool)
 		if err := server.HeadlessCLI(ctx, pool, os.Args[2:], os.Stdin, os.Stdout); err != nil {
 			fmt.Fprintln(os.Stderr, prog+" headless:", renameUsage(err.Error(), prog))
 			os.Exit(1)
@@ -213,14 +212,14 @@ func renameUsage(s, prog string) string {
 // connectGuarded connects for a command that does not migrate and applies the schema guard
 // (internal/db/schema_guard.go) that Migrate applies for serve and migrate: a binary below the
 // floor a newer release recorded in the database stops here with the version it needs.
-func connectGuarded(ctx context.Context, cfg config.Config) (*pgxpool.Pool, error) {
-	pool, err := db.Connect(ctx, cfg.DatabaseURL)
+func connectGuarded(ctx context.Context, cfg config.Config) (db.DB, error) {
+	pool, err := dbopen.Open(ctx, cfg.DatabaseURL)
 	if err != nil {
 		return nil, err
 	}
 	st, err := db.GuardSchema(ctx, pool, server.Version)
 	if err != nil {
-		pool.Close()
+		dbopen.Close(pool)
 		return nil, err
 	}
 	if w := st.Warning(); w != "" {
@@ -231,25 +230,25 @@ func connectGuarded(ctx context.Context, cfg config.Config) (*pgxpool.Pool, erro
 
 func serve(ctx context.Context, cfg config.Config) error {
 	mx := setupMetrics(cfg)
-	pool, err := db.Connect(ctx, cfg.DatabaseURL)
+	pool, err := dbopen.Open(ctx, cfg.DatabaseURL)
 	if err != nil {
 		return err
 	}
-	applied, err := db.Migrate(ctx, pool)
+	applied, err := dbopen.Migrate(ctx, pool)
 	if err != nil {
-		pool.Close()
+		dbopen.Close(pool)
 		return err
 	}
 	if len(applied) > 0 {
 		log.Printf("applied migrations %v", applied)
 	}
 	if err := os.MkdirAll(cfg.UploadsDir, 0o755); err != nil {
-		pool.Close()
+		dbopen.Close(pool)
 		return err
 	}
 	srv, err := server.New(ctx, cfg, pool)
 	if err != nil {
-		pool.Close()
+		dbopen.Close(pool)
 		return err
 	}
 	announceSetupToken(ctx, cfg, srv)
@@ -328,12 +327,12 @@ func newHTTPServer(addr string, h http.Handler) *http.Server {
 	}
 }
 
-// closePool closes the pool, giving up after d: pgxpool.Close waits for every acquired
+// closePool closes the database, giving up after d: pgxpool.Close waits for every acquired
 // connection, and a handler that outlived the shutdown timeout may still hold one.
-func closePool(pool interface{ Close() }, d time.Duration) {
+func closePool(pool db.DB, d time.Duration) {
 	done := make(chan struct{})
 	go func() {
-		pool.Close()
+		dbopen.Close(pool)
 		close(done)
 	}()
 	select {
@@ -355,7 +354,7 @@ func executable() (string, error) {
 // the floor this database records (internal/db/schema_guard.go) is above it. Under expand/contract
 // a release never raises the floor above the release before it, so this only happens when that rule
 // was broken; the site then stays on the new binary rather than restoring one that refuses to start.
-func rollbackBlocked(ctx context.Context, pool *pgxpool.Pool, from string) string {
+func rollbackBlocked(ctx context.Context, pool db.DB, from string) string {
 	if pool == nil || from == "" {
 		return ""
 	}
@@ -394,7 +393,7 @@ func prunePrevBinary(ctx context.Context) {
 // database is reachable, every migration of this binary is applied and the schema guard lets it run
 // (internal/coreupdate). /readyz is unauthenticated and answered before maintenance mode, Pursae
 // Security and the page cache, so neither a hidden login page nor a plugin decides the outcome.
-func confirmUpdate(ctx context.Context, addr string, pool *pgxpool.Pool) {
+func confirmUpdate(ctx context.Context, addr string, pool db.DB) {
 	exe, err := executable()
 	if err != nil {
 		return
@@ -423,7 +422,7 @@ const updateConfirmWindow = 2 * time.Minute
 // version. When it never does, it puts the previous binary back (coreupdate.Rollback) and reports
 // true: the caller then restarts into it. It does not roll back when ctx ends first (shutting down
 // is not a failed update) or when the database no longer lets the previous binary run.
-func awaitReady(ctx context.Context, exe, readyURL, version string, pool *pgxpool.Pool, window time.Duration) bool {
+func awaitReady(ctx context.Context, exe, readyURL, version string, pool db.DB, window time.Duration) bool {
 	wctx, cancel := context.WithTimeout(ctx, window)
 	defer cancel()
 	if coreupdate.WaitHealthy(wctx, readyURL) {

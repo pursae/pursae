@@ -130,7 +130,7 @@ func newCountingTestServer(t *testing.T) (*httptest.Server, *http.Client, *Serve
 	}
 	ts := httptest.NewUnstartedServer(nil)
 	srv, err := New(ctx, config.Config{SiteURL: "http://" + ts.Listener.Addr().String(), UploadsDir: t.TempDir(), WebDir: "../../web",
-		ThemeLibraryDir: "../../library/themes", SetupToken: testSetupToken}, pool)
+		ThemeLibraryDir: "../../library/themes", SetupToken: testSetupToken}, db.NewPostgres(pool))
 	if err != nil {
 		t.Fatal(err)
 	}

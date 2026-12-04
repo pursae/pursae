@@ -10,6 +10,7 @@ import (
 	"sync"
 	"testing"
 	"time"
+	"wpgo/internal/db"
 	"wpgo/internal/i18n"
 	"wpgo/web"
 )
@@ -222,7 +223,7 @@ func TestThemePreviewSandboxForgotten(t *testing.T) {
 	if left := heldBy(sb); len(left) != 0 {
 		t.Fatalf("closed sandbox still held by %v", left)
 	}
-	if pool.Stat().TotalConns() != 0 {
+	if db.PgxPool(pool).Stat().TotalConns() != 0 {
 		t.Fatal("the sandbox pool is open")
 	}
 	for _, name := range []string{"fwLimiters", "seogoState", "gooTplCache"} {

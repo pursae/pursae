@@ -7,7 +7,7 @@ import (
 	"log"
 
 	"wpgo/internal/config"
-	"wpgo/internal/db"
+	"wpgo/internal/db/dbopen"
 	"wpgo/internal/server"
 )
 
@@ -37,12 +37,12 @@ func setupToken(ctx context.Context, cfg config.Config, out io.Writer) error {
 		_, err := fmt.Fprintln(out, server.SetupURL(cfg.SiteURL, cfg.SetupToken))
 		return err
 	}
-	pool, err := db.Connect(ctx, cfg.DatabaseURL)
+	pool, err := dbopen.Open(ctx, cfg.DatabaseURL)
 	if err != nil {
 		return err
 	}
-	defer pool.Close()
-	if _, err := db.Migrate(ctx, pool); err != nil {
+	defer dbopen.Close(pool)
+	if _, err := dbopen.Migrate(ctx, pool); err != nil {
 		return err
 	}
 	token, err := server.IssueSetupToken(ctx, pool)
