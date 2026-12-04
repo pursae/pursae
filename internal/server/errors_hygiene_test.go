@@ -12,6 +12,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"wpgo/internal/db"
 	"wpgo/internal/store"
 )
 
@@ -26,7 +27,7 @@ func deadPoolServer(t *testing.T) (*Server, context.Context) {
 	t.Cleanup(pool.Close)
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	return &Server{store: store.New(pool)}, ctx
+	return &Server{store: store.New(db.NewPostgres(pool))}, ctx
 }
 
 // A failed count must not make GoCDN forget the bucket (and credentials) files still live in.

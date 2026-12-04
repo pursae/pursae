@@ -470,7 +470,7 @@ func Versions() ([]string, error) {
 
 // Pending counts the embedded migrations the database has not applied yet (readiness checks).
 // A database that was never migrated (no schema_migrations table) has all of them pending.
-func Pending(ctx context.Context, pool *pgxpool.Pool) (int, error) {
+func Pending(ctx context.Context, pool Querier) (int, error) {
 	want, err := Versions()
 	if err != nil {
 		return 0, err

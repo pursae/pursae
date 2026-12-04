@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"wpgo/internal/auth"
+	"wpgo/internal/db"
 	"wpgo/internal/plugins"
 	"wpgo/internal/store"
 )
@@ -196,11 +197,11 @@ func TestHeadlessGoEntryExportImport(t *testing.T) {
 	}
 	// The CLI goes through the same code.
 	var cli bytes.Buffer
-	if err := HeadlessCLI(ctx, srv.store.Pool, []string{"export", "--type", "tag"}, nil, &cli); err != nil || !strings.Contains(cli.String(), `"label":"t1"`) {
+	if err := HeadlessCLI(ctx, db.PgxPool(srv.store.Pool), []string{"export", "--type", "tag"}, nil, &cli); err != nil || !strings.Contains(cli.String(), `"label":"t1"`) {
 		t.Errorf("cli export: %v %s", err, cli.String())
 	}
 	var cliOut bytes.Buffer
-	if err := HeadlessCLI(ctx, srv.store.Pool, []string{"import"}, strings.NewReader(cli.String()), &cliOut); err != nil || !strings.Contains(cliOut.String(), "1 skipped") {
+	if err := HeadlessCLI(ctx, db.PgxPool(srv.store.Pool), []string{"import"}, strings.NewReader(cli.String()), &cliOut); err != nil || !strings.Contains(cliOut.String(), "1 skipped") {
 		t.Errorf("cli import: %v %s", err, cliOut.String())
 	}
 }

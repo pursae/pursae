@@ -25,7 +25,8 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgxpool"
+
+	"wpgo/internal/db"
 )
 
 // NotifyChannel is the channel the settings trigger notifies (migration 0047).
@@ -162,7 +163,7 @@ var Defaults = map[string]any{
 }
 
 type Store struct {
-	pool          *pgxpool.Pool
+	pool          db.DB
 	mu            sync.RWMutex
 	cache         map[string]any
 	cacheRevision uint64
@@ -171,7 +172,7 @@ type Store struct {
 	writeMu sync.Mutex
 }
 
-func New(pool *pgxpool.Pool) *Store {
+func New(pool db.DB) *Store {
 	return &Store{pool: pool}
 }
 
@@ -493,7 +494,14 @@ func (s *Store) Watch(ctx context.Context) {
 
 // listen runs one LISTEN session until it fails or ctx ends.
 func (s *Store) listen(ctx context.Context) error {
-	conn, err := pgx.ConnectConfig(ctx, s.pool.Config().ConnConfig.Copy())
+	pool := db.PgxPool(s.pool)
+	if pool == nil {
+		// No LISTEN outside PostgreSQL yet (db.Listen, Aşama 2.2): the periodic reload in Watch
+		// is what keeps the cache in step until ctx ends.
+		<-ctx.Done()
+		return ctx.Err()
+	}
+	conn, err := pgx.ConnectConfig(ctx, pool.Config().ConnConfig.Copy())
 	if err != nil {
 		return err
 	}

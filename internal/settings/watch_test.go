@@ -56,7 +56,7 @@ func testPool(t *testing.T) *pgxpool.Pool {
 func TestWatchSeesOtherInstance(t *testing.T) {
 	pool := testPool(t)
 	ctx, cancel := context.WithCancel(context.Background())
-	a, b := New(pool), New(pool)
+	a, b := New(db.NewPostgres(pool)), New(db.NewPostgres(pool))
 	for _, s := range []*Store{a, b} {
 		if err := s.Load(ctx); err != nil {
 			t.Fatal(err)
@@ -93,7 +93,7 @@ func TestWatchSeesOtherInstance(t *testing.T) {
 func TestConcurrentSetsDoNotDeadlock(t *testing.T) {
 	pool := testPool(t)
 	ctx := context.Background()
-	s := New(pool)
+	s := New(db.NewPostgres(pool))
 	if err := s.Load(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -139,7 +139,7 @@ func (v *changingJSONValue) MarshalJSON() ([]byte, error) {
 func TestSetCachesTheCommittedJSON(t *testing.T) {
 	pool := testPool(t)
 	ctx := context.Background()
-	s := New(pool)
+	s := New(db.NewPostgres(pool))
 	value := changingJSONValue(0)
 	if err := s.Set(ctx, map[string]any{"custom": &value}); err != nil {
 		t.Fatal(err)
@@ -158,7 +158,7 @@ func TestSetCachesTheCommittedJSON(t *testing.T) {
 func TestRevisionFollowsEveryChange(t *testing.T) {
 	pool := testPool(t)
 	ctx := context.Background()
-	s := New(pool)
+	s := New(db.NewPostgres(pool))
 	r0 := s.Revision()
 	if err := s.Load(ctx); err != nil {
 		t.Fatal(err)
@@ -178,7 +178,7 @@ func TestRevisionFollowsEveryChange(t *testing.T) {
 func TestSetRespectsAutoload(t *testing.T) {
 	pool := testPool(t)
 	ctx := context.Background()
-	s := New(pool)
+	s := New(db.NewPostgres(pool))
 	if err := s.Set(ctx, map[string]any{"cache_probe": "cached"}); err != nil {
 		t.Fatal(err)
 	}
@@ -237,7 +237,7 @@ func TestLoadPreservesConcurrentCommit(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(pool.Close)
-	s := New(pool)
+	s := New(db.NewPostgres(pool))
 	if err := s.Set(ctx, map[string]any{"audit_reload": "old"}); err != nil {
 		t.Fatal(err)
 	}

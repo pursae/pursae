@@ -70,7 +70,7 @@ func wbTestStore(t *testing.T) (*Store, int64, int64, int64) {
 	if _, err := db.Migrate(ctx, pool); err != nil {
 		t.Fatal(err)
 	}
-	s := New(pool)
+	s := New(db.NewPostgres(pool))
 	u1, err := s.CreateUser(ctx, NewUser{Login: "wb-one", Email: "one@example.test", Role: "administrator"})
 	if err != nil {
 		t.Fatal(err)

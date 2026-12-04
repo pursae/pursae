@@ -11,6 +11,7 @@ import (
 
 	"wpgo/internal/auth"
 	"wpgo/internal/cache"
+	"wpgo/internal/db"
 )
 
 // Pursae Cache keeps pages in the memory of each wpgo process. With several instances on one
@@ -106,7 +107,12 @@ func (s *Server) WatchCachePurges(ctx context.Context) {
 
 // listenCachePurges runs one LISTEN session until it fails or ctx ends.
 func (s *Server) listenCachePurges(ctx context.Context, missed bool) error {
-	conn, err := pgx.ConnectConfig(ctx, s.store.Pool.Config().ConnConfig.Copy())
+	pg := db.PgxPool(s.store.Pool)
+	if pg == nil {
+		<-ctx.Done() // no LISTEN outside PostgreSQL yet (db.Listen, Aşama 2.2)
+		return ctx.Err()
+	}
+	conn, err := pgx.ConnectConfig(ctx, pg.Config().ConnConfig.Copy())
 	if err != nil {
 		return err
 	}

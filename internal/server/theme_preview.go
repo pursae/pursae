@@ -358,7 +358,11 @@ func (m *previewManager) open(ctx context.Context, b *previewBox) (bool, error) 
 	if _, err := os.Stat(filepath.Join(b.dir, "themes", b.slug, "theme.json")); err != nil {
 		return false, nil
 	}
-	pool, err := db.ConnectSchema(ctx, m.s.store.Pool.Config(), b.schema, 4)
+	pg := db.PgxPool(m.s.store.Pool)
+	if pg == nil {
+		return false, db.ErrNotPostgres
+	}
+	pool, err := db.ConnectSchema(ctx, pg.Config(), b.schema, 4)
 	if err != nil {
 		return false, err
 	}
@@ -396,7 +400,11 @@ func (m *previewManager) create(ctx context.Context, b *previewBox, pkg []byte) 
 			return err
 		}
 	}
-	pool, err := db.ConnectSchema(ctx, m.s.store.Pool.Config(), b.schema, 4)
+	pg := db.PgxPool(m.s.store.Pool)
+	if pg == nil {
+		return db.ErrNotPostgres
+	}
+	pool, err := db.ConnectSchema(ctx, pg.Config(), b.schema, 4)
 	if err != nil {
 		return err
 	}

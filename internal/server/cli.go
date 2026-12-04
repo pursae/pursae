@@ -191,7 +191,7 @@ func (e *cliEnv) Store(ctx context.Context) (*store.Store, error) {
 	if err != nil {
 		return nil, err
 	}
-	e.st = store.New(pool)
+	e.st = store.New(db.NewPostgres(pool))
 	return e.st, nil
 }
 
@@ -205,7 +205,7 @@ func (e *cliEnv) Settings(ctx context.Context) (*settings.Store, error) {
 	if err != nil {
 		return nil, err
 	}
-	st := settings.New(pool)
+	st := settings.New(db.NewPostgres(pool))
 	if err := st.Load(ctx); err != nil {
 		return nil, err
 	}

@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 	"wpgo/internal/config"
+	"wpgo/internal/db"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -72,7 +73,7 @@ func TestWebBuilderRESTPublishOneConnection(t *testing.T) {
 		t.Fatal(err)
 	}
 	old := srv.store.Pool
-	srv.store.Pool = tiny
+	srv.store.Pool = db.NewPostgres(tiny)
 	t.Cleanup(func() { srv.store.Pool = old; tiny.Close() })
 
 	hc := *admin.c

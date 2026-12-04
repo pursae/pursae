@@ -23,6 +23,7 @@ import (
 
 	"wpgo/internal/auth"
 	"wpgo/internal/config"
+	"wpgo/internal/db"
 	"wpgo/internal/i18n"
 	"wpgo/internal/links"
 	"wpgo/internal/metrics"
@@ -104,7 +105,8 @@ func New(ctx context.Context, cfg config.Config, pool *pgxpool.Pool) (*Server, e
 // newServer builds the site's server, or with sb a theme-preview sandbox: no page cache, plugin
 // runtime or ACF-Go start-up, and nothing written to the process-wide registries.
 func newServer(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, sb *sandboxInfo) (*Server, error) {
-	st := settings.New(pool)
+	d := db.NewPostgres(pool)
+	st := settings.New(d)
 	if err := st.Load(ctx); err != nil {
 		return nil, err
 	}
@@ -122,9 +124,9 @@ func newServer(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, sb *s
 	wbRemoveOldBuilderUploads(cfg.UploadsDir) // the old builder's generated files (webbuilder_cleanup.go)
 	s := &Server{
 		cfg:      cfg,
-		store:    store.New(pool),
+		store:    store.New(d),
 		settings: st,
-		auth:     auth.NewManager(pool, secret),
+		auth:     auth.NewManager(d, secret),
 		web:      overlayFS{base: web.FS(cfg.WebDir), dir: themeOverrideDir(cfg.UploadsDir)},
 		sandbox:  sb,
 	}

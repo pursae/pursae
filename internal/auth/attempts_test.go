@@ -27,7 +27,7 @@ func attemptsManager(t *testing.T) *Manager {
 	if _, err := db.Migrate(ctx, pool); err != nil {
 		t.Fatal(err)
 	}
-	return NewManager(pool, "test-secret")
+	return NewManager(db.NewPostgres(pool), "test-secret")
 }
 
 // tempDatabase creates an empty database next to the admin database (PURSAE_TEST_ADMIN_DB, an existing database

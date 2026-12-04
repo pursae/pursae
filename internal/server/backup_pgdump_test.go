@@ -13,6 +13,7 @@ import (
 
 	"wpgo/internal/backupcrypt"
 	"wpgo/internal/config"
+	"wpgo/internal/db"
 )
 
 // pgTool finds pg_dump / pg_restore: in PURSAE_TEST_PG_BIN when set (CI points it at wrappers that
@@ -120,7 +121,7 @@ func TestBackupPgDumpRoundTrip(t *testing.T) {
 	if _, err := srv.store.Pool.Exec(ctx, `CREATE TABLE pgdump_test_extra(id int)`); err != nil {
 		t.Fatal(err)
 	}
-	srv.store.Pool.Reset() // pg_restore --clean drops objects the pool's prepared statements refer to
+	db.PgxPool(srv.store.Pool).Reset() // pg_restore --clean drops objects the pool's prepared statements refer to
 	stderr.Reset()
 	cmd = exec.Command(restore, "--clean", "--if-exists", "--no-owner", "-d", dsn)
 	cmd.Stdin, cmd.Stderr = bytes.NewReader(dec.Bytes()), &stderr
