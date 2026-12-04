@@ -13,7 +13,6 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgxpool"
 
 	"wpgo/internal/config"
 	"wpgo/internal/db"
@@ -380,8 +379,7 @@ func (s *Server) hgImportEntries(ctx context.Context, r io.Reader, overwrite boo
 //
 //	wpgo headless export [--type uid]... > entries.ndjson
 //	wpgo headless import [--overwrite] < entries.ndjson
-func HeadlessCLI(ctx context.Context, pool *pgxpool.Pool, args []string, in io.Reader, out io.Writer) error {
-	d := db.NewPostgres(pool)
+func HeadlessCLI(ctx context.Context, d db.DB, args []string, in io.Reader, out io.Writer) error {
 	st := settings.New(d)
 	if err := st.Load(ctx); err != nil {
 		return err

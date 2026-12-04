@@ -490,9 +490,10 @@ func (s *Store) Watch(ctx context.Context) {
 	}
 }
 
-// listen runs one LISTEN session until it fails or ctx ends.
+// listen runs one LISTEN session until it fails or ctx ends. On SQLite (no NOTIFY trigger) the
+// listener also wakes when the database changed, at most every sqlite.WatchInterval (db.ListenChanges).
 func (s *Store) listen(ctx context.Context) error {
-	l, err := db.Listen(ctx, s.pool, NotifyChannel)
+	l, err := db.ListenChanges(ctx, s.pool, NotifyChannel)
 	if err != nil {
 		return err
 	}

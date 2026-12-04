@@ -17,9 +17,9 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
-	"github.com/jackc/pgx/v5/pgxpool"
 
 	"wpgo/internal/config"
+	"wpgo/internal/db"
 	"wpgo/internal/settings"
 	"wpgo/internal/store"
 )
@@ -671,7 +671,7 @@ func (s *Server) blockEnumeration() bool {
 
 // AdminSecCLI runs `wpgo adminsec <command>`: disable-hide-login, reset-user <login>, unlock-all,
 // deactivate. It works on the database directly, for an administrator locked out of the site.
-func AdminSecCLI(ctx context.Context, pool *pgxpool.Pool, args []string) (string, error) {
+func AdminSecCLI(ctx context.Context, pool db.DB, args []string) (string, error) {
 	if len(args) == 0 {
 		return "usage: wpgo adminsec disable-hide-login | reset-user <login> | unlock-all | deactivate", nil
 	}

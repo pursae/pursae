@@ -41,6 +41,7 @@ type DB struct {
 	path   string
 	locks  locks
 	broker *broker
+	watch  watcher // what other processes changed (watch.go)
 
 	closeOnce sync.Once
 }
@@ -87,7 +88,9 @@ func Open(ctx context.Context, path string) (*DB, error) {
 		pool.Close()
 		return nil, fmt.Errorf("sqlite: %s is not in WAL mode (%s)", path, mode)
 	}
-	return &DB{pool: pool, path: path, broker: &broker{}}, nil
+	d := &DB{pool: pool, path: path, broker: &broker{}}
+	d.broker.post = d.post
+	return d, nil
 }
 
 // Path is the database file.
@@ -96,7 +99,10 @@ func (d *DB) Path() string { return d.path }
 // Close closes the pool.
 func (d *DB) Close() error {
 	var err error
-	d.closeOnce.Do(func() { err = d.pool.Close() })
+	d.closeOnce.Do(func() {
+		d.stopWatch()
+		err = d.pool.Close()
+	})
 	return err
 }
 
