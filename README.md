@@ -65,9 +65,25 @@ All tables, every config and how to run it yourself (`make bench`, `bench/charts
 
 ## Quick start
 
-You need Docker (with Compose v2), git and make.
+Pursae is one binary. It needs a **PostgreSQL 16 or 17** database; Docker is optional.
 
-**On a server** (production build, updates from hub.pursae.com, behind your TLS proxy):
+**With the binary** (Linux, macOS or Windows, amd64 or arm64): download the archive for your platform
+from the [latest release](https://github.com/pursae/pursae/releases/latest), check it against
+`SHA256SUMS`, then point it at an empty database you own:
+
+```sh
+tar -xzf pursae-linux-amd64.tar.gz    # .zip on Windows; pursae.exe inside
+export DATABASE_URL='postgres://pursae:DB_PASSWORD@localhost:5432/pursae?sslmode=disable'
+export PURSAE_SITE_URL='http://localhost:8080'
+./pursae-linux-amd64/pursae serve     # creates the tables, then listens on :8080
+```
+
+The installer is locked with a setup token: open the install link the server prints on its first start
+(a line like `http://localhost:8080/wp-admin/install?token=…`). Lost it? `pursae setup-token` prints a new
+one. For a server (systemd unit, a user that owns the binary so **Dashboard › Updates** can replace it,
+reverse proxy) follow **[install the binary](docs/developer/getting-started/install-binary.md)**.
+
+**With Docker** (Compose v2, git and make; PostgreSQL comes in the compose file):
 
 ```sh
 git clone https://github.com/pursae/pursae.git && cd pursae
@@ -75,17 +91,11 @@ cp .env.example .env                  # set PURSAE_DB_PASSWORD, PURSAE_SITE_URL 
 docker compose up -d --build          # → 127.0.0.1:8088; point Caddy or nginx at it
 ```
 
-The installer is locked with a setup token: open the install link the server prints on its first start
-(`docker compose logs pursae`, a line like `https://example.com/wp-admin/install?token=…`), or set your own
-`PURSAE_SETUP_TOKEN` in `.env`. Lost the link? `docker compose exec pursae pursae setup-token` prints a new one.
-Updates arrive in **Dashboard › Updates** (one click); data lives in Docker volumes. Every setting is listed
-in [`.env.example`](.env.example).
-
-**On your machine** (development build to try it out; it does not talk to hub.pursae.com):
-
-```sh
-make docker-up                        # → http://localhost:8088
-```
+The install link is in `docker compose logs pursae`, or set your own `PURSAE_SETUP_TOKEN` in `.env`;
+`docker compose exec pursae pursae setup-token` prints a new one. Updates arrive in **Dashboard › Updates**
+(one click); data lives in Docker volumes. Every setting is listed in [`.env.example`](.env.example).
+To try it on your machine instead (development build; it does not talk to hub.pursae.com):
+`make docker-up` → http://localhost:8088.
 
 Ports, env vars, proxies, backups: **[docs/GUIDE.md](docs/GUIDE.md)**.
 
@@ -560,7 +570,7 @@ lets Claude, Cursor and other MCP clients run the site:
 
 ## Installation & migration
 
-- **Docker** ([Quick start](#quick-start)) or **one binary** against your own PostgreSQL — [install the binary](docs/developer/getting-started/install-binary.md).
+- **One binary** against your own PostgreSQL ([Quick start](#quick-start), then [install the binary](docs/developer/getting-started/install-binary.md) for a server), or **Docker** with PostgreSQL in the compose file.
 - **Can I move my site?** Yes. Install the **WP to Pursae** plugin on the WordPress site and click *Move to Pursae*. Users (they keep their passwords), content, media, menus, settings and the whole WooCommerce store (products, orders with refunds, customers, coupons) move in one go — [migrate from WordPress](docs/developer/operations/migrate-from-wordpress.md).
 - **Content only**: export with Tools › Export (WXR), import with Tools › Import here — posts, pages, terms, comments, menus, media fetched from their public URLs, and WooCommerce products into Pursae Commerce; no passwords, settings or orders — [content export and import](docs/developer/operations/backups.md#content-export). WooCommerce's product CSV works too.
 - PHP plugins and themes never move: Pursae does not run PHP.

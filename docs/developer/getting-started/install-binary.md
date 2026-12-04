@@ -8,7 +8,7 @@ section: getting-started
 Pursae is one static binary with the admin, the editors and the bundled themes embedded. You need
 a **PostgreSQL 16 or 17** database that the configured user can create tables in (CI tests both;
 the compose file uses 17). Releases are built for Linux (amd64, arm64), macOS (Apple silicon,
-Intel) and Windows (amd64).
+Intel) and Windows (amd64, arm64).
 
 ## Install a release
 

@@ -42,7 +42,7 @@ make release VERSION=0.2.0 DRY_RUN=1   # only build and check, into dist/release
 
 1. refuses uncommitted changes or untracked files (they would be compiled or embedded), or a tag `v0.2.0` that points to another commit;
 2. runs the release gate (below) and refuses a release that fails it;
-3. builds `linux-amd64`, `linux-arm64`, `darwin-arm64`, `darwin-amd64` and `windows-amd64` with
+3. builds `linux-amd64`, `linux-arm64`, `darwin-arm64`, `darwin-amd64`, `windows-amd64` and `windows-arm64` with
    `CGO_ENABLED=0 go build -trimpath -buildmode=exe -tags nodynamic -ldflags "-s -w -X wpgo/internal/server.Version=0.2.0"`,
    checks that the Linux binaries are static and that the binary for your machine reports the version;
 4. packs each binary into an archive for manual installs, `pursae-<os>-<arch>.tar.gz` (`.zip` on
