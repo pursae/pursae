@@ -4,15 +4,12 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"net/url"
-	"strings"
 	"sync"
 	"testing"
 
 	"github.com/jackc/pgx/v5"
 
-	"wpgo/internal/config"
-	"wpgo/internal/db"
+	"wpgo/internal/db/dbtest"
 )
 
 func TestWebBuilderContentHash(t *testing.T) {
@@ -36,41 +33,13 @@ func TestRevConflictErrorIs(t *testing.T) {
 	}
 }
 
-// wbTestStore recreates the PURSAE_TEST_DB database, migrates it and returns a store on it, a post
-// and two users. Skipped without PURSAE_TEST_ADMIN_DB / PURSAE_TEST_DB.
+// wbTestStore returns a store on a fresh, migrated test database (internal/db/dbtest: PostgreSQL or
+// SQLite by PURSAE_TEST_DIALECT), a post and two users. Skipped without the PostgreSQL test databases.
 func wbTestStore(t *testing.T) (*Store, int64, int64, int64) {
 	t.Helper()
-	adminURL, testURL := config.Env("TEST_ADMIN_DB"), config.Env("TEST_DB")
-	if adminURL == "" || testURL == "" {
-		t.Skip("PURSAE_TEST_ADMIN_DB / PURSAE_TEST_DB not set")
-	}
 	ctx := context.Background()
-	u, err := url.Parse(testURL)
-	if err != nil {
-		t.Fatal(err)
-	}
-	name := strings.TrimPrefix(u.Path, "/")
-	admin, err := pgx.Connect(ctx, adminURL)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, q := range []string{`DROP DATABASE IF EXISTS ` + pgx.Identifier{name}.Sanitize() + ` WITH (FORCE)`,
-		`CREATE DATABASE ` + pgx.Identifier{name}.Sanitize()} {
-		if _, err := admin.Exec(ctx, q); err != nil {
-			admin.Close(ctx)
-			t.Fatal(err)
-		}
-	}
-	admin.Close(ctx)
-	pool, err := db.Connect(ctx, testURL)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(pool.Close)
-	if _, err := db.Migrate(ctx, pool); err != nil {
-		t.Fatal(err)
-	}
-	s := New(db.NewPostgres(pool))
+	pool, _ := dbtest.Fresh(t)
+	s := New(pool)
 	u1, err := s.CreateUser(ctx, NewUser{Login: "wb-one", Email: "one@example.test", Role: "administrator"})
 	if err != nil {
 		t.Fatal(err)

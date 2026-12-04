@@ -98,9 +98,10 @@ func TestOpenMigrateSQLite(t *testing.T) {
 }
 
 func TestOpenPostgres(t *testing.T) {
-	url := config.Env("TEST_DB")
+	// The admin database always exists; PURSAE_TEST_DB is created by the tests that use it.
+	url := config.Env("TEST_ADMIN_DB")
 	if url == "" {
-		t.Skip("PURSAE_TEST_DB not set")
+		t.Skip("PURSAE_TEST_ADMIN_DB not set")
 	}
 	ctx := context.Background()
 	d, err := Open(ctx, url)

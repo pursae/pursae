@@ -7,6 +7,7 @@ import (
 	"time"
 	"wpgo/internal/config"
 	"wpgo/internal/db"
+	"wpgo/internal/db/dbtest"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -59,6 +60,7 @@ func TestWebBuilderRESTPublishAtomic(t *testing.T) {
 // Publish holds one pooled connection for its transaction and must not wait for a second one:
 // on a one-connection pool it used to block forever in GetPost / UpdatePost.
 func TestWebBuilderRESTPublishOneConnection(t *testing.T) {
+	dbtest.RequirePostgres(t) // a one-connection pgx pool
 	srv, _, admin := wbrStart(t)
 	page := wbrPost(t, srv, "page", "Tiny Pool", "draft", 1)
 	doc, render := wbrFixture(t, "initial")

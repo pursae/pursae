@@ -15,17 +15,17 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jackc/pgx/v5"
-
 	"wpgo/internal/config"
 	"wpgo/internal/db"
+	"wpgo/internal/db/dbtest"
 	"wpgo/internal/webbuilder"
 )
 
-// testServer starts the app against a freshly created database. It needs
-// PURSAE_TEST_ADMIN_DB (a connection to an existing database used to recreate the
-// test database) and PURSAE_TEST_DB (the test database URL); docker compose's test
-// profile sets both. Without them the integration tests are skipped.
+// testServer starts the app against a freshly created database (internal/db/dbtest). On
+// PostgreSQL (the default) it needs PURSAE_TEST_ADMIN_DB (a connection to an existing database
+// used to recreate the test database) and PURSAE_TEST_DB (the test database URL); without them
+// the integration tests are skipped. With PURSAE_TEST_DIALECT=sqlite each test gets a new
+// SQLite file and needs nothing else.
 func testServer(t *testing.T) (*httptest.Server, *http.Client) {
 	t.Helper()
 	ts, c, _ := newTestServer(t, true)
@@ -55,41 +55,15 @@ const testSetupToken = "test-setup-token-0123456789"
 // test calls EnsureSetupToken, and the client holds no setup cookie.
 func newTestServerSetup(t *testing.T, builder bool, setupToken string) (*httptest.Server, *http.Client, *Server) {
 	t.Helper()
-	adminURL, testURL := config.Env("TEST_ADMIN_DB"), config.Env("TEST_DB")
-	if adminURL == "" || testURL == "" {
-		t.Skip("PURSAE_TEST_ADMIN_DB / PURSAE_TEST_DB not set")
-	}
 	ctx := context.Background()
-	u, err := url.Parse(testURL)
-	if err != nil {
-		t.Fatal(err)
-	}
-	name := strings.TrimPrefix(u.Path, "/")
-	admin, err := pgx.Connect(ctx, adminURL)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := admin.Exec(ctx, `DROP DATABASE IF EXISTS `+pgx.Identifier{name}.Sanitize()+` WITH (FORCE)`); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := admin.Exec(ctx, `CREATE DATABASE `+pgx.Identifier{name}.Sanitize()); err != nil {
-		t.Fatal(err)
-	}
-	admin.Close(ctx)
-
-	pool, err := db.Connect(ctx, testURL)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(pool.Close)
-	if _, err := db.Migrate(ctx, pool); err != nil {
-		t.Fatal(err)
-	}
+	// A fresh, migrated database on the dialect of PURSAE_TEST_DIALECT (internal/db/dbtest); on SQLite
+	// PURSAE_TEST_DB names its file for the test, so the CLI tests reach the same database.
+	pool, _ := dbtest.Fresh(t)
 	// The theme library is read from the repository (library/themes), not from Pursae Manager.
 	cfg := config.Config{SiteURL: "http://example.test", UploadsDir: t.TempDir(), WebDir: "../../web", ThemeLibraryDir: "../../library/themes", SetupToken: setupToken}
 	ts := httptest.NewUnstartedServer(nil)
 	cfg.SiteURL = "http://" + ts.Listener.Addr().String()
-	srv, err := New(ctx, cfg, db.NewPostgres(pool))
+	srv, err := New(ctx, cfg, pool)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -390,14 +364,11 @@ func TestInstallLoginPublishAndView(t *testing.T) {
 	}
 }
 
-func getPool(t *testing.T) *pgx.Conn {
+// getPool opens the test database (PURSAE_TEST_DB, which on SQLite names the current test's file)
+// on its own connection, as a separate process or a direct SQL check would; closed when the test ends.
+func getPool(t *testing.T) db.DB {
 	t.Helper()
-	conn, err := pgx.Connect(context.Background(), config.Env("TEST_DB"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { conn.Close(context.Background()) })
-	return conn
+	return dbtest.Open(t, config.Env("TEST_DB"))
 }
 
 // installAndLogin installs the site on a test server and logs the admin in.
