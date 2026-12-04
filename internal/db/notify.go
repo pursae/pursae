@@ -14,8 +14,23 @@ import (
 //
 // Triggers in migrations that NOTIFY (0047, settings) stay SQL: they are part of the PostgreSQL schema.
 
+// Notifier is implemented by a DB (and its transactions) that delivers notifications itself, in
+// process (SQLite: one process owns the database file). A transaction delivers at commit.
+type Notifier interface {
+	NotifyLocal(channel, payload string)
+}
+
+// LocalListener is implemented by a DB whose Listen is in process.
+type LocalListener interface {
+	ListenLocal(channel string) Listener
+}
+
 // Notify sends payload on channel. On a transaction it is delivered when the transaction commits.
 func Notify(ctx context.Context, q Querier, channel, payload string) error {
+	if n, ok := q.(Notifier); ok {
+		n.NotifyLocal(channel, payload)
+		return nil
+	}
 	_, err := q.Exec(ctx, `SELECT pg_notify($1, $2)`, channel, payload)
 	return err
 }
@@ -32,8 +47,12 @@ type Listener interface {
 
 // Listen starts listening on channel. Notifications sent before Listen returns are not delivered:
 // callers reload what they cache after Listen succeeds. On a database without notifications Wait
-// only returns when ctx ends, so a caller's periodic reload is what keeps it in step.
+// only returns when ctx ends, so a caller's periodic reload is what keeps it in step. A DB that
+// implements LocalListener (SQLite) delivers what Notify sends in this process.
 func Listen(ctx context.Context, d DB, channel string) (Listener, error) {
+	if l, ok := d.(LocalListener); ok {
+		return l.ListenLocal(channel), nil
+	}
 	pool := PgxPool(d)
 	if pool == nil {
 		return idleListener{}, nil

@@ -33,7 +33,10 @@ func TestSQLCorpusPreparesOnPostgres(t *testing.T) {
 	}
 	qs, err := sqlcorpus.Collect("../..", sqlcorpus.Options{
 		// Local-only folders of a checkout (the project map, release output, the benchmark stacks).
-		Skip: func(rel string) bool { return rel == "maps" || rel == "dist" || rel == "bench" },
+		// internal/db/sqlite is SQLite SQL (BEGIN IMMEDIATE, savepoints): it is checked by its own tests.
+		Skip: func(rel string) bool {
+			return rel == "maps" || rel == "dist" || rel == "bench" || rel == "internal/db/sqlite"
+		},
 	})
 	if err != nil {
 		t.Fatal(err)
