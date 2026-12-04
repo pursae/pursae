@@ -38,7 +38,7 @@ const opChars = "+-*/<>=~!@#%^&|`?"
 
 // knownOps are the multi-character operators PostgreSQL code here uses; a longer run of operator
 // characters is split into them (and single characters) from the left.
-var knownOps = []string{"->>", "#>>", "#-", "::", "->", "#>", "||", "<>", "!=", ">=", "<=", "@>", "<@", "?|", "?&", "!~*", "!~", "~*", "=>", "&&"}
+var knownOps = []string{"->>", "#>>", "#-", "@@", "::", "->", "#>", "||", "<>", "!=", ">=", "<=", "@>", "<@", "?|", "?&", "!~*", "!~", "~*", "=>", "&&"}
 
 func lex(s string) []token {
 	var out []token

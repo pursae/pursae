@@ -298,6 +298,28 @@ WHEN NEW.published_at IS NULL AND NEW.status IN ('publish', 'private', 'future')
 	UPDATE posts SET published_at = coalesce(NEW.created_at, now()) WHERE id = NEW.id;
 END;
 
+-- Full-text search (PostgreSQL: posts.search, a generated tsvector): a contentless FTS5 table of the
+-- folded title, excerpt and tag-stripped content, and their words through the configured stemmer (stem),
+-- kept by triggers; internal/db/sqlite SyncSearchStem rebuilds stem when the language changes.
+CREATE VIRTUAL TABLE posts_fts USING fts5(title, excerpt, content, stem, content='', contentless_delete=1,
+	tokenize='unicode61 remove_diacritics 0');
+CREATE TRIGGER posts_fts_insert AFTER INSERT ON posts FOR EACH ROW BEGIN
+	INSERT INTO posts_fts (rowid, title, excerpt, content, stem) SELECT NEW.id, pursae_fold(coalesce(NEW.title, '')),
+		pursae_fold(coalesce(NEW.excerpt, '')), pursae_fold(pursae_regexp_replace(coalesce(NEW.content, ''), '<[^>]*>', ' ', 'g')),
+		pursae_stem(coalesce(NEW.title, '') || ' ' || coalesce(NEW.excerpt, '') || ' ' || pursae_regexp_replace(coalesce(NEW.content, ''), '<[^>]*>', ' ', 'g'),
+			(SELECT cfg FROM search_stem_state));
+END;
+CREATE TRIGGER posts_fts_update AFTER UPDATE OF title, excerpt, content ON posts FOR EACH ROW BEGIN
+	DELETE FROM posts_fts WHERE rowid = OLD.id;
+	INSERT INTO posts_fts (rowid, title, excerpt, content, stem) SELECT NEW.id, pursae_fold(coalesce(NEW.title, '')),
+		pursae_fold(coalesce(NEW.excerpt, '')), pursae_fold(pursae_regexp_replace(coalesce(NEW.content, ''), '<[^>]*>', ' ', 'g')),
+		pursae_stem(coalesce(NEW.title, '') || ' ' || coalesce(NEW.excerpt, '') || ' ' || pursae_regexp_replace(coalesce(NEW.content, ''), '<[^>]*>', ' ', 'g'),
+			(SELECT cfg FROM search_stem_state));
+END;
+CREATE TRIGGER posts_fts_delete AFTER DELETE ON posts FOR EACH ROW BEGIN
+	DELETE FROM posts_fts WHERE rowid = OLD.id;
+END;
+
 -- posts and media share one id space (PostgreSQL: media.id defaults to nextval('posts_id_seq')):
 -- each insert moves the other table's AUTOINCREMENT counter past the new id.
 INSERT INTO sqlite_sequence (name, seq) SELECT 'posts', 0 WHERE NOT EXISTS (SELECT 1 FROM sqlite_sequence WHERE name = 'posts');
@@ -461,6 +483,9 @@ func TestSQLiteSchemaMatchesPostgres(t *testing.T) {
 		}
 	}
 	for tbl := range liteCols {
+		if strings.HasPrefix(tbl, "posts_fts") {
+			continue // the FTS5 index (and its shadow tables): PostgreSQL's posts.search column
+		}
 		if _, ok := pgCols[tbl]; !ok {
 			t.Errorf("table %s exists only in SQLite", tbl)
 		}

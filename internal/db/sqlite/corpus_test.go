@@ -96,9 +96,9 @@ var sqliteCorpusExpected = []*struct {
 	seen                bool
 }{
 	{file: "internal/server/webbuilder_upgrade.go", contains: "AND custom)", why: "themes.custom exists only on sites that had the old builder (fails on PostgreSQL too, on purpose)"},
-	{file: "internal/store/search_stem.go", contains: "wpgo_search_stem_config()::text", why: "stemmed search is PostgreSQL's (search_stem); SQLite search is FTS5, Aşama 3.5"},
-	{file: "internal/store/search_stem.go", contains: "search_stem IS NULL", why: "stemmed search is PostgreSQL's; Aşama 3.5"},
-	{file: "internal/store/search_stem.go", contains: "wpgo_search_stem_vector", why: "stemmed search is PostgreSQL's; Aşama 3.5"},
+	{file: "internal/store/search_stem.go", contains: "wpgo_search_stem_config()::text", why: "PostgreSQL's search_stem rebuild; on SQLite store.SyncSearchStem hands over to sqlite.DB.SyncSearchStem (db.SearchStemSyncer)"},
+	{file: "internal/store/search_stem.go", contains: "search_stem IS NULL", why: "PostgreSQL's search_stem rebuild (see above)"},
+	{file: "internal/store/search_stem.go", contains: "wpgo_search_stem_vector", why: "PostgreSQL's search_stem rebuild (see above)"},
 	{file: "internal/server/cli_ops.go", contains: "set_config", why: "a PostgreSQL session setting for a read-only CLI query; needs a SQLite path"},
 }
 
