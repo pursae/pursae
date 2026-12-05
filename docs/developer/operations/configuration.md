@@ -21,7 +21,7 @@ Values are never logged. The old names are removed no earlier than 1.0; the full
 
 | Variable | Default | Purpose |
 |----------|---------|---------|
-| `DATABASE_URL` | `postgres://wpgo:wpgo@localhost:5432/wpgo?sslmode=disable` | PostgreSQL connection string (pgx URL format); PostgreSQL 16 or 17 |
+| `DATABASE_URL` | `postgres://wpgo:wpgo@localhost:5432/wpgo?sslmode=disable` | PostgreSQL connection string (pgx URL format; PostgreSQL 16 or 17), or a SQLite file (beta): `sqlite:///abs/path/site.db`, `sqlite://./relative/site.db`. SQLite runs one `pursae serve` per file; the CLI may run next to it. See [SQLite](#sqlite-beta) |
 | `PURSAE_ADDR` | `:8080` | address the HTTP server listens on |
 | `PURSAE_SITE_URL` | `http://localhost:8080` | public URL without a trailing slash; written to the `siteurl` and `home` options by the installer |
 | `PURSAE_SETUP_TOKEN` | generated on the first start of an uninstalled site | the token the installer (`/wp-admin/install`) asks for, so nobody but the operator can install a fresh instance and become its administrator. When empty, the first process to start on an uninstalled site generates a random token, stores only its SHA-256 in the database (every instance and restart checks the same one) and prints the install link `<PURSAE_SITE_URL>/wp-admin/install?token=…` in its log. `pursae setup-token` prints the link: with this variable set, with its value; otherwise with a newly issued token that replaces the stored one. Entered once, the token is remembered for 12 hours by a signed cookie; installing the site deletes it, so the token and the cookie stop working |
@@ -86,6 +86,26 @@ supported**:
 Instead of a pooler, size `pool_max_conns` per instance against `max_connections`. Each instance
 also keeps up to two long-lived listening connections (settings and cache purges) on top of
 `pool_max_conns`; count them too.
+
+## SQLite (beta)
+
+`DATABASE_URL=sqlite:///var/lib/pursae/site.db` keeps the whole site in one SQLite file (WAL mode;
+the `-wal` and `-shm` files next to it belong to it). Everything Pursae does runs on it, the store
+and its payments included; the CI runs the full test suite on both databases.
+
+- **One server process per file.** A second `pursae serve` on the same file refuses to start. CLI
+  commands may run while it serves; the server picks up their setting and cache changes within a
+  few seconds. Several instances behind a load balancer need PostgreSQL.
+- **Writes take turns.** SQLite has one writer at a time; reads run in parallel. Fine for a blog, a
+  company site or a small store; a store with many simultaneous orders belongs on PostgreSQL.
+- **Backups**: the Backup Manager works the same, and its archives restore on either database. A
+  copy of the file is a backup only while no server writes to it.
+- **Moving to PostgreSQL**: `pursae db convert --to='postgres://…'`
+  ([converting](database-convert.md)).
+- **Known differences**: search stems words for the languages with a Go Snowball stemmer and
+  matches only exact words for the others (Armenian, Basque, Catalan, Greek, Hindi, Indonesian,
+  Lithuanian, Nepali, Serbian, Yiddish); stop words are not removed; money columns sum exactly, but
+  a single amount halfway between two cents may round differently from PostgreSQL.
 
 ## Mail
 
@@ -180,6 +200,7 @@ which is not shipped (its upstream modules are stubbed); setting them has no eff
 |----------|---------|
 | `PURSAE_TEST_ADMIN_DB` | a connection used to drop and recreate the test database |
 | `PURSAE_TEST_DB` | the test database URL; both unset skips the integration tests |
+| `PURSAE_TEST_DIALECT` | `sqlite` runs the integration tests on SQLite files (no database server; `make test-sqlite`); unset or `postgres` uses `PURSAE_TEST_DB` |
 | `PURSAE_I18N_MISSES` | development: append every UI string that has no translation to this file (JSON lines); `PURSAE_I18N_MISSES_*` are read by the i18n coverage tests only |
 
 ## Options worth knowing

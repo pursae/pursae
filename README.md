@@ -65,7 +65,8 @@ All tables, every config and how to run it yourself (`make bench`, `bench/charts
 
 ## Quick start
 
-Pursae is one binary. It needs a **PostgreSQL 16 or 17** database; Docker is optional.
+Pursae is one binary. It stores the site in **PostgreSQL 16 or 17**, or in a single **SQLite** file (beta);
+Docker is optional.
 
 **With the binary** (Linux, macOS or Windows, amd64 or arm64): download the archive for your platform
 from the [latest release](https://github.com/pursae/pursae/releases/latest), check it against
@@ -77,6 +78,11 @@ export DATABASE_URL='postgres://pursae:DB_PASSWORD@localhost:5432/pursae?sslmode
 export PURSAE_SITE_URL='http://localhost:8080'
 ./pursae-linux-amd64/pursae serve     # creates the tables, then listens on :8080
 ```
+
+**Without a database server** (SQLite, beta): set `DATABASE_URL='sqlite:///var/lib/pursae/site.db'` (or
+`sqlite://./data/site.db`) instead; the file is created on the first start. One `pursae serve` process
+per file. A site that grows (a busy store, several servers) moves to PostgreSQL with
+`pursae db convert --to='postgres://…'` ([converting](docs/developer/operations/database-convert.md)).
 
 The installer is locked with a setup token: open the install link the server prints on its first start
 (a line like `http://localhost:8080/wp-admin/install?token=…`). Lost it? `pursae setup-token` prints a new
