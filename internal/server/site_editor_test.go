@@ -126,6 +126,9 @@ func TestTT5ColorSchemeBecomesUserStyles(t *testing.T) {
 	if !strings.Contains(body, "--wp--preset--color--base: #1B1B1B") {
 		t.Errorf("front page lacks the Evening palette")
 	}
+	if strings.Contains(body, "twentytwentyfive-color-scheme-inline-css") {
+		t.Errorf("block templates print the Go port's color scheme stylesheet")
+	}
 	if p, _ := srv.userGlobalStylesPost(ctx, "twentytwentyfive", false); p != nil {
 		t.Fatal("user global styles created by a front page view")
 	}

@@ -83,7 +83,13 @@ func init() {
 			u := v.ThemeURI
 			out := `<link rel="preload" href="` + u + `/fonts/manrope/Manrope-VariableFont_wght.woff2" as="font" type="font/woff2" crossorigin>` + "\n" +
 				"<link rel='stylesheet' id='twentytwentyfive-style-css' href='" + u + "/style.min.css?ver=" + tt5Version + "' media='all' />\n"
-			if css := s.tt5SchemeCSS(v.ThemeMods); css != "" {
+			if s.useBlockTemplates(v.Theme) {
+				// Block templates: the color scheme is in the user's global styles (themeModUserStyles), which
+				// the Site Editor may have changed since; the user's Font Library fonts print here.
+				if css := s.userFontFacesCSS(v.Theme); css != "" {
+					out += "<style class='wp-fonts-local'>\n" + css + "\n</style>\n"
+				}
+			} else if css := s.tt5SchemeCSS(v.ThemeMods); css != "" {
 				out += "<style id='twentytwentyfive-color-scheme-inline-css'>\n" + css + "\n</style>\n"
 			}
 			if v.Data["HasNavScript"] == true {
