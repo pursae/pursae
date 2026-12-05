@@ -41,6 +41,8 @@ func TestBlockOnlyThemes(t *testing.T) {
 					"/wp-content/themes/" + slug + "/fonts/",
 					"id='" + slug + "-style-css' href='/wp-content/themes/" + slug + "/style.css",
 					"Block theme note",
+					"<style id='wp-block-library-inline-css'>", "<style id='wp-block-styles-inline-css'>",
+					`id="wpgo-navigation-js" defer></script>`, // the header's overlay menu (withNavigationScript)
 				} {
 					if !strings.Contains(body, want) {
 						t.Errorf("%s: missing %q", u, want)

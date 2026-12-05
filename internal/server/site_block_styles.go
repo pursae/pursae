@@ -121,7 +121,7 @@ func isLowerAlnum(c byte) bool { return c >= 'a' && c <= 'z' || c >= '0' && c <=
 // blockStylesFor replaces the marker with the styles of the blocks the page uses.
 func (s *Server) blockStylesFor(data any, page []byte) []byte {
 	skip := map[string]bool{}
-	if v, ok := data.(*siteView); ok && v.Theme != nil {
+	if v, ok := data.(*siteView); ok && v.Theme != nil && !s.useBlockTemplates(v.Theme) { // block templates: no stylesheet bundles them
 		for _, n := range v.Theme.BlockStyles {
 			skip[n] = true
 		}

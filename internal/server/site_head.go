@@ -61,7 +61,12 @@ func (s *Server) wpHead(c *gin.Context, q *siteQuery, lb *links.Builder, adminBa
 		sb.WriteString("<link rel='stylesheet' id='wpgo-brand-css' href='/wp-includes/css/wpgo-brand.css?ver=" + Version + "' media='all' />\n")
 		sb.WriteString("<style id='admin-bar-inline-css'>\n@media screen { html { margin-top: 32px !important; } }\n@media screen and ( max-width: 782px ) { html { margin-top: 46px !important; } }\n</style>\n")
 	}
-	if v.Theme.BlockStyles != nil {
+	if s.useBlockTemplates(v.Theme) {
+		// A block template page, like a block theme in WordPress (should_load_separate_core_block_assets):
+		// the styles of the blocks the page uses, then the block library's common rules inline.
+		sb.WriteString(blockStylesMarker)
+		sb.WriteString("<style id='wp-block-library-inline-css'>\n" + s.webFile("wp-includes/css/dist/block-library/common.min.css") + "\n</style>\n")
+	} else if v.Theme.BlockStyles != nil {
 		sb.WriteString(blockStylesMarker) // the styles of the blocks the page uses (blockStylesFor)
 	} else {
 		if v.Theme.Slug == wbHelloSlug {

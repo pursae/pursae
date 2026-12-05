@@ -1,6 +1,7 @@
 package server
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -1295,4 +1296,16 @@ func navInnerFromContent(content string) []navInner {
 func pageListFallbackBlock() *blocks.Block {
 	name := "core/page-list"
 	return &blocks.Block{BlockName: &name, Attrs: map[string]any{}}
+}
+
+// withNavigationScript adds, to a block template page with an overlay or submenu navigation, the script
+// that opens and closes them. WordPress drives these with the Interactivity API (the navigation block's
+// view script module); Pursae's front end loads no script modules, so /wp-includes/js/wpgo-navigation.js
+// does the same in plain JavaScript on the same markup (Twenty Twenty-Five's Go templates use it too).
+func withNavigationScript(page []byte) []byte {
+	if !bytes.Contains(page, []byte("wp-block-navigation__responsive-container-open")) && !bytes.Contains(page, []byte("wp-block-navigation-submenu__toggle")) {
+		return page
+	}
+	tag := []byte("<script" + cspNonceAttr() + " src=\"/wp-includes/js/wpgo-navigation.js?ver=" + Version + "\" id=\"wpgo-navigation-js\" defer></script>\n</head>")
+	return bytes.Replace(page, []byte("</head>"), tag, 1)
 }

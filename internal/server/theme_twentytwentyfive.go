@@ -47,6 +47,9 @@ var tt5Schemes = [][2]string{{"default", "Default"}, {"evening", "Evening"}, {"n
 var tt5BundledBlocks = []string{"site-title", "site-tagline", "navigation", "navigation-link", "page-list", "group", "columns", "spacer",
 	"paragraph", "heading", "post-title", "post-date", "post-content", "post-template", "post-featured-image", "query-pagination"}
 
+// tt5BlockHead is Twenty Twenty-Five's head on block templates (block_theme_head.go).
+var tt5BlockHead = blockThemeHead(nil)
+
 func init() {
 	registerTheme(&Theme{
 		Slug: "twentytwentyfive", Name: "Twenty Twenty-Five", Version: tt5Version,
@@ -80,16 +83,15 @@ func init() {
 		Settings:           tt5ThemeSettings(),
 		EditorGlobalStyles: "css/editor-global.min.css",
 		Head: func(s *Server, c *gin.Context, v *siteView) string {
+			if s.useBlockTemplates(v.Theme) {
+				// Block templates: what WordPress prints for the theme (font faces with the user's fonts, the
+				// theme's style.css, its block style variations); global and block styles come from the page.
+				return tt5BlockHead(s, c, v)
+			}
 			u := v.ThemeURI
 			out := `<link rel="preload" href="` + u + `/fonts/manrope/Manrope-VariableFont_wght.woff2" as="font" type="font/woff2" crossorigin>` + "\n" +
 				"<link rel='stylesheet' id='twentytwentyfive-style-css' href='" + u + "/style.min.css?ver=" + tt5Version + "' media='all' />\n"
-			if s.useBlockTemplates(v.Theme) {
-				// Block templates: the color scheme is in the user's global styles (themeModUserStyles), which
-				// the Site Editor may have changed since; the user's Font Library fonts print here.
-				if css := s.userFontFacesCSS(v.Theme); css != "" {
-					out += "<style class='wp-fonts-local'>\n" + css + "\n</style>\n"
-				}
-			} else if css := s.tt5SchemeCSS(v.ThemeMods); css != "" {
+			if css := s.tt5SchemeCSS(v.ThemeMods); css != "" {
 				out += "<style id='twentytwentyfive-color-scheme-inline-css'>\n" + css + "\n</style>\n"
 			}
 			if v.Data["HasNavScript"] == true {

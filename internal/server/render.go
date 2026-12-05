@@ -133,6 +133,9 @@ func (s *Server) renderTemplateFiltered(c *gin.Context, status int, set *templat
 			rc = renderFrom(v.ctx)
 		}
 		out = bytes.Replace(out, []byte(blockSupportsMarker), []byte(blockSupportsStyles(rc)), 1)
+		if rc != nil && rc.blockTemplates {
+			out = withNavigationScript(out)
+		}
 	}
 	if !front && strings.HasPrefix(name, "admin/login") && !strings.HasPrefix(name, "admin/login-adminsec") {
 		out = s.withLoginLanguageSwitcher(c, out) // wp-login's language dropdown (i18n.go)
