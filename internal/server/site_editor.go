@@ -104,6 +104,11 @@ func (s *Server) siteEditor(c *gin.Context) {
 		return
 	}
 	theme := s.activeTheme()
+	if s.wbOn() {
+		// Pursae Web Builder designs the site while it is active (its Theme Builder): the Site Editor rests.
+		c.Redirect(http.StatusFound, s.customizeURL())
+		return
+	}
 	if !s.useBlockTemplates(theme) {
 		// No block templates: the classic Appearance screens (WordPress shows no Editor for classic themes).
 		c.Redirect(http.StatusFound, "/wp-admin/themes")
@@ -273,7 +278,7 @@ func (s *Server) customCSS(theme *Theme) string {
 // adjustBlockThemeMenu is the Appearance menu of a block theme (WordPress' _add_themes_utility_last /
 // block theme menu): Editor after Themes, no Customize, Widgets or Menus.
 func (s *Server) adjustBlockThemeMenu(menu []*menuTop, screen string) []*menuTop {
-	if !s.useBlockTemplates(s.activeTheme()) {
+	if s.wbOn() || !s.useBlockTemplates(s.activeTheme()) { // the Web Builder's Theme Builder takes over while it is on
 		return menu
 	}
 	for _, top := range menu {

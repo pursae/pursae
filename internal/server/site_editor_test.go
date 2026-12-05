@@ -7,6 +7,8 @@ import (
 	"net/url"
 	"strings"
 	"testing"
+
+	"wpgo/internal/webbuilder"
 )
 
 func TestSiteEditorScreen(t *testing.T) {
@@ -163,5 +165,31 @@ func TestTT5ColorSchemeBecomesUserStyles(t *testing.T) {
 	_, body, _ = get(t, anon, ts.URL+"/")
 	if strings.Contains(body, "--wp--preset--color--base: #1B1B1B") {
 		t.Errorf("the Evening palette outlives the user's styles")
+	}
+}
+
+// While Pursae Web Builder is active it designs the site: the Site Editor rests (screen, menu, toolbar)
+// even on a theme that renders from block templates.
+func TestSiteEditorRestsWithWebBuilder(t *testing.T) {
+	ts, c, srv := testServerBuilderOff(t)
+	installAndLogin(t, ts, c)
+	ctx := context.Background()
+	if err := srv.switchTheme(ctx, "twentytwentyfour"); err != nil {
+		t.Fatal(err)
+	}
+	if code, _, _ := get(t, c, ts.URL+"/wp-admin/site-editor?p=%2F"); code != http.StatusOK {
+		t.Fatalf("site editor without the builder: %d", code)
+	}
+	if err := srv.settings.Set(ctx, map[string]any{webbuilder.PluginOption: true}); err != nil {
+		t.Fatal(err)
+	}
+	if code, _, loc := get(t, c, ts.URL+"/wp-admin/site-editor?p=%2F"); code != http.StatusFound || strings.Contains(loc, "site-editor") {
+		t.Errorf("site editor with the builder: %d %s", code, loc)
+	}
+	if _, dash, _ := get(t, c, ts.URL+"/wp-admin/"); strings.Contains(dash, `href="/wp-admin/site-editor"`) {
+		t.Errorf("the admin links the Site Editor while the builder is on")
+	}
+	if _, front, _ := get(t, c, ts.URL+"/"); strings.Contains(front, "wp-admin-bar-site-editor") {
+		t.Errorf("the toolbar links the Site Editor while the builder is on")
 	}
 }
