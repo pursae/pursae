@@ -123,18 +123,14 @@ type blockTemplate struct {
 	custom  bool   // the user's copy
 }
 
-// userBlockTemplate returns the user's copy of a template or part of the theme (a wp_template /
-// wp_template_part post whose "theme" meta is the theme).
+// userBlockTemplate returns the user's copy of a template or part of the theme (a published
+// wp_template / wp_template_part post whose "theme" meta is the theme; rest_templates.go templatePosts).
 func (s *Server) userBlockTemplate(ctx context.Context, typ, theme, slug string) (*blockTemplate, bool) {
-	p, err := s.store.PostBySlug(ctx, typ, slug)
-	if err != nil || p == nil || p.Status != "publish" {
-		return nil, false
+	for _, p := range s.templatePosts(ctx, typ, slug, theme, []string{"publish"}) {
+		area, _ := p.Meta["area"].(string)
+		return &blockTemplate{slug: slug, content: p.Content, area: area, custom: true}, true
 	}
-	if th, _ := p.Meta["theme"].(string); th != "" && th != theme {
-		return nil, false
-	}
-	area, _ := p.Meta["area"].(string)
-	return &blockTemplate{slug: slug, content: p.Content, area: area, custom: true}, true
+	return nil, false
 }
 
 // themeBlockTemplate returns a theme file template or part.
