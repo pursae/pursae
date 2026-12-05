@@ -406,7 +406,7 @@ func (api *restAPI) themes(c *gin.Context, r *restRequest) {
 			"theme_uri":              map[string]string{"raw": th.ThemeURI, "rendered": th.ThemeURI},
 			"default_template_types": templateTypes, "default_template_part_areas": partAreas,
 			"theme_supports": supports,
-			"_links": links,
+			"_links":         links,
 		}
 	}
 	if slug := r.Params["stylesheet"]; slug != "" {
