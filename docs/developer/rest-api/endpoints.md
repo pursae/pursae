@@ -95,6 +95,7 @@ language, of the same type, that the user may edit; an entry for the saved objec
 | `/global-styles/{id}` | GET, POST | the user's global styles of a theme (`edit_theme_options`); POST saves `settings` and `styles` (insecure values removed without `unfiltered_html`) |
 | `/global-styles/themes/{stylesheet}`, `/global-styles/themes/{stylesheet}/variations` | GET | the active theme's theme.json and style variations |
 | `/global-styles/{parent}/revisions` | GET | revisions of the user's global styles |
+| `/view-config` | GET | the default DataViews configuration of an entity's list (`kind`, `name`), as the Site Editor's Pages, Templates, Template Parts and Patterns screens read it (WordPress 7.1) |
 
 ## Site management (`pursae/v1`)
 
