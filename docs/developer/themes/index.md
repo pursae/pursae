@@ -18,8 +18,9 @@ and the styles and scripts it loads. There are two kinds:
 | Code | yes (Go, reviewed with the core) | no Go code, but templates, CSS, images **and JavaScript that runs on the site**. Not signed; verified by SHA-256 |
 
 This section is about **theme packages**: what you write to make a theme for Pursae.
-Everything a package can express is also what the bundled Twenty Twenty-Five theme uses, so its templates in
-`web/themes/twentytwentyfive/templates` are the reference implementation.
+The bundled themes (Twenty Twenty-Five, Twenty Twenty-Four, Twenty Twenty-Three) are block themes that render
+from their block templates (`web/themes/<slug>/block-templates`); `examples/themes/starter` is the reference for a
+package theme written with Go templates.
 
 ## What a theme controls
 

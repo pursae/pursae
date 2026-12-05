@@ -307,6 +307,32 @@ func (s *Server) cacheTags(c *gin.Context, q *siteQuery) {
 	c.Header(cache.HeaderTags, strings.Join(tags, ","))
 }
 
+// addRenderedCacheDeps adds the dependencies recorded while the page body rendered after cacheTags ran
+// (block templates render their navigation, page lists and queries only then) to the page's tags.
+// A response without tags (an uncached page) is left alone.
+func (s *Server) addRenderedCacheDeps(c *gin.Context) {
+	cur := c.Writer.Header().Get(cache.HeaderTags)
+	if cur == "" {
+		return
+	}
+	widgets, deps := s.pageCacheDeps(c.Request.Context())
+	have := map[string]bool{}
+	tags := strings.Split(cur, ",")
+	for _, t := range tags {
+		have[t] = true
+	}
+	if widgets {
+		deps = append(deps, "widgets")
+	}
+	for _, t := range deps {
+		if !have[t] {
+			have[t] = true
+			tags = append(tags, t)
+		}
+	}
+	c.Header(cache.HeaderTags, strings.Join(tags, ","))
+}
+
 // Purging ----------------------------------------------------------------------
 
 // purgePost drops the pages a post change can affect: the post, every listing it appears on and,

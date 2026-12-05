@@ -546,6 +546,12 @@ func (s *Server) theExcerpt(p *store.Post, lb *links.Builder) string {
 func (s *Server) postView(ctx context.Context, c *gin.Context, p *store.Post, singular bool, lb *links.Builder, u *store.User) *postView {
 	pv := &postView{ID: p.ID, Type: p.Type, Title: template.HTML(s.pluginTitle(ctx, s.pllUC(ctx, theTitle(p), 0), p)), Permalink: lb.Permalink(p), Sticky: p.Sticky}
 	pv.Content = template.HTML(s.pllUC(ctx, s.theContent(ctx, c, p, singular, lb), p.ID)) // Multi Language user content (golylang_uc.go)
+	if rc := renderFrom(ctx); rc != nil && singular && rc.q != nil && rc.q.Post != nil && rc.q.Post.ID == p.ID {
+		if rc.mainContent == nil {
+			rc.mainContent = map[int64]string{}
+		}
+		rc.mainContent[p.ID] = string(pv.Content)
+	}
 	pv.ShowExcerpt = p.Excerpt != "" || (renderFrom(ctx) != nil && renderFrom(ctx).search != "")
 	if pv.ShowExcerpt {
 		pv.Excerpt = template.HTML(s.pllUC(ctx, s.theExcerpt(p, lb), 0))

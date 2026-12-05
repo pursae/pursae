@@ -14,6 +14,7 @@ import (
 func TestFrontToolbarCustomize(t *testing.T) {
 	ts, c, _ := testServerBuilderOff(t) // with the Web Builder on its site settings replace the Customizer
 	installAndLogin(t, ts, c)
+	installLibraryTheme(t, c, ts.URL, "byte-notes", true) // a block theme has the Site Editor instead
 	_, body, _ := get(t, c, ts.URL+"/")
 	for _, want := range []string{`id='wp-admin-bar-customize'`, `href='/wp-admin/customize'`, `' customize-support'`, "no-customize-support"} {
 		if !strings.Contains(body, want) {

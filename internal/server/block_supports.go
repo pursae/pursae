@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"encoding/json"
+	"html"
 	"io/fs"
 	"log"
 	"regexp"
@@ -281,6 +282,24 @@ func (rc *renderCtx) wrapperAttributes(b *blocks.Block, extra ...blocksupports.A
 
 // wrapperAttrs is get_block_wrapper_attributes( array( 'class' => $extra ) ) for a block rendering
 // (the block supports' classes and styles); outside a render, the block's own classes.
+// wrapperAttrsStyle is wrapperAttrs with an inline style the block adds (get_block_wrapper_attributes(
+// array( 'style' => ... ) )): it joins the block supports' own style.
+func wrapperAttrsStyle(ctx context.Context, b *blocks.Block, extra, style string) string {
+	if style == "" {
+		return wrapperAttrs(ctx, b, extra)
+	}
+	if rc := renderFrom(ctx); ctx != nil && rc != nil && rc.s != nil {
+		attrs := []blocksupports.Attr{{Name: "style", Value: style}}
+		if extra != "" {
+			attrs = append([]blocksupports.Attr{{Name: "class", Value: extra}}, attrs...)
+		}
+		if out := rc.wrapperAttributes(b, attrs...); out != "" {
+			return out
+		}
+	}
+	return wrapperClass(b, extra) + ` style="` + html.EscapeString(style) + `"`
+}
+
 func wrapperAttrs(ctx context.Context, b *blocks.Block, extra string) string {
 	if ctx == nil {
 		return wrapperClass(b, extra)

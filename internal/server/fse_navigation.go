@@ -342,7 +342,7 @@ func renderNavigationBlock(ctx context.Context, b *blocks.Block, _ string) strin
 	if useFallback {
 		// block_core_navigation_get_fallback_blocks(): the most recently published navigation menu
 		// (without creating one on a page view), else the classic menu, else the page list below.
-		cacheDep(ctx, "archive:wp_navigation")
+		cacheDep(ctx, "archive:wp_navigation", "archive:page") // the fallback is a navigation menu, a classic menu (its pages' titles and links) or the page list
 		if p := rc.s.latestNavigation(ctx); p != nil {
 			inner = navInnerFromContent(p.Content)
 		}
@@ -1104,6 +1104,7 @@ func renderPageListBlock(ctx context.Context, b *blocks.Block, _ string) string 
 		return ""
 	}
 	nc := navContext(ctx)
+	cacheDep(ctx, "archive:page") // the list follows every published page
 	// Memberships "hide completely": restricted pages are left out for non-members (with their subpages).
 	pages, _, err := rc.s.store.QueryPosts(ctx, store.PostQuery{Types: []string{"page"}, Statuses: []string{"publish"}, OrderBy: "menu_order", Order: "asc", PerPage: -1, NoContent: true, NoTotal: true,
 		ExcludeID: rc.s.gooListingExclude(ctx, "post")})

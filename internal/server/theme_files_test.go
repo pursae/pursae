@@ -61,27 +61,27 @@ func TestThemeFileEditor(t *testing.T) {
 		}
 		return body
 	}
-	orig, err := os.ReadFile("../../web/themes/twentytwentyfive/templates/header.html")
+	orig, err := os.ReadFile("../../web/themes/twentytwentyfive/templates/canvas.html")
 	if err != nil {
 		t.Fatal(err)
 	}
 	header := string(orig)
 
 	// The editor is editable and offers Update File.
-	nonce, body := editor("templates/header.html")
+	nonce, body := editor("templates/canvas.html")
 	if !strings.Contains(body, `value="Update File"`) || !strings.Contains(body, `"readOnly":false`) {
 		t.Fatal("editor is not editable")
 	}
 
 	// A template edit applies at once, without a rebuild.
-	edited := strings.Replace(header, "Skip to content", "Skip to the edited content", 1)
-	if ok, code := save("templates/header.html", nonce, edited); !ok {
+	edited := strings.Replace(header, "{{.DocumentTitle}}</title>", `{{.DocumentTitle}}</title><meta name="wpgo-edited" content="Skip to the edited content" />`, 1)
+	if ok, code := save("templates/canvas.html", nonce, edited); !ok {
 		t.Fatalf("save header: %s", code)
 	}
 	if !strings.Contains(front(), "Skip to the edited content") {
 		t.Fatal("edited template not rendered")
 	}
-	if _, err := os.Stat(filepath.Join(dir, "twentytwentyfive", "templates", "header.html")); err != nil {
+	if _, err := os.Stat(filepath.Join(dir, "twentytwentyfive", "templates", "canvas.html")); err != nil {
 		t.Fatalf("edited copy not stored: %v", err)
 	}
 
@@ -90,7 +90,7 @@ func TestThemeFileEditor(t *testing.T) {
 		"template_error": strings.Replace(header, "{{.DocumentTitle}}", "{{if .DocumentTitle}}", 1),
 		"render_error":   strings.Replace(header, "{{.DocumentTitle}}", `{{template "wpgo-no-such-template"}}`, 1),
 	} {
-		if ok, got := save("templates/header.html", nonce, broken); ok || got != code {
+		if ok, got := save("templates/canvas.html", nonce, broken); ok || got != code {
 			t.Fatalf("broken template: success=%v code=%q, want %q", ok, got, code)
 		}
 		if !strings.Contains(front(), "Skip to the edited content") {
@@ -114,7 +114,7 @@ func TestThemeFileEditor(t *testing.T) {
 	}
 
 	// Restore original drops the edited copy.
-	_, body = editor("templates/header.html")
+	_, body = editor("templates/canvas.html")
 	m := regexp.MustCompile(`href="(/wp-admin/theme-editor\?action=restore[^"]+)"`).FindStringSubmatch(body)
 	if m == nil {
 		t.Fatal("no Restore original link")
@@ -125,7 +125,7 @@ func TestThemeFileEditor(t *testing.T) {
 	if strings.Contains(front(), "Skip to the edited content") {
 		t.Fatal("restored template still edited")
 	}
-	if _, err := os.Stat(filepath.Join(dir, "twentytwentyfive", "templates", "header.html")); !os.IsNotExist(err) {
+	if _, err := os.Stat(filepath.Join(dir, "twentytwentyfive", "templates", "canvas.html")); !os.IsNotExist(err) {
 		t.Fatalf("edited copy still stored: %v", err)
 	}
 }

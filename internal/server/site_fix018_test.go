@@ -290,7 +290,7 @@ func TestFrontRelease018(t *testing.T) {
 	srv.purgeAll(ctx)
 	code, body, _ = get(t, anon, srv.links(ctx).Permalink(blog))
 	if code != http.StatusOK || strings.Contains(body, "&amp;#8217;") || strings.Contains(body, "&amp;amp;") ||
-		!strings.Contains(body, ">Ben&#8217;s Blog &amp; News</h1>") {
+		!strings.Contains(body, "Blog &amp; News &#8211; ") { // the document title (Twenty Twenty-Five's heading says "Blog", as in WordPress)
 		t.Errorf("blog heading double-escaped or missing: %d", code)
 	}
 }

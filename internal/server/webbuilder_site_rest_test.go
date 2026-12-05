@@ -102,6 +102,7 @@ func TestWebBuilderHidesCustomizer(t *testing.T) {
 	if err := srv.settings.Set(context.Background(), map[string]any{webbuilder.PluginOption: false}); err != nil {
 		t.Fatal(err)
 	}
+	installLibraryTheme(t, admin.c, base, "byte-notes", true) // a block theme has the Site Editor instead
 	if code, _, _ := page("/wp-admin/customize"); code != http.StatusOK {
 		t.Errorf("customize with the builder off: %d", code)
 	}

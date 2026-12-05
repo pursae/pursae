@@ -15,11 +15,12 @@ func TestSiteEditorScreen(t *testing.T) {
 	ts, c, srv := testServerBuilderOff(t)
 	installFrontSite(t, ts.URL, c, srv)
 	ctx := context.Background()
-	// Without block templates the theme has no Editor: Appearance › Themes.
+	// A classic theme has no Editor: Appearance › Themes.
+	installLibraryTheme(t, c, ts.URL, "byte-notes", true)
 	if code, _, loc := get(t, c, ts.URL+"/wp-admin/site-editor"); code != http.StatusFound || !strings.HasSuffix(loc, "/wp-admin/themes") {
-		t.Fatalf("site editor without block templates: %d %s", code, loc)
+		t.Fatalf("site editor with a classic theme: %d %s", code, loc)
 	}
-	if err := srv.settings.Set(ctx, map[string]any{blockTemplatesOption: true}); err != nil {
+	if err := srv.switchTheme(ctx, "twentytwentyfive"); err != nil {
 		t.Fatal(err)
 	}
 	// Old query forms redirect to ?p=.

@@ -1007,6 +1007,7 @@ func (s *Server) renderSiteTemplate(c *gin.Context, v *siteView, status int) {
 		if out, ok := s.renderBlockTemplatePage(v.ctx, v); ok { // block_templates.go
 			v.Data["BlockTemplate"] = out
 			name = "theme/canvas"
+			s.addRenderedCacheDeps(c) // its navigation and lists recorded their cache tags just now
 		}
 	}
 	if v.Theme.Package != nil {

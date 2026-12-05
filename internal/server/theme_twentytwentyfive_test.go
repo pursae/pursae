@@ -61,7 +61,7 @@ func TestTwentyTwentyFive(t *testing.T) {
 	if err := srv.store.InsertTerm(ctx, tag); err != nil {
 		t.Fatal(err)
 	}
-	var first, last *store.Post
+	var first *store.Post
 	for i := 0; i < 12; i++ {
 		p := mustInsertPost(t, srv, &store.Post{Type: "post", AuthorID: admin, Title: "Meadow note " + itoa(i+1),
 			Content:       "<!-- wp:paragraph -->\n<p>Buttercups and clover, note " + itoa(i+1) + ".</p>\n<!-- /wp:paragraph -->\n\n<!-- wp:table -->\n<figure class=\"wp-block-table\"><table><tbody><tr><td>a</td></tr></tbody></table></figure>\n<!-- /wp:table -->",
@@ -75,7 +75,6 @@ func TestTwentyTwentyFive(t *testing.T) {
 		if i == 0 {
 			first = p
 		}
-		last = p
 	}
 	_ = srv.store.RecountTerms(ctx, []int64{cat.ID, tag.ID})
 	lb := srv.links(ctx)
@@ -95,71 +94,28 @@ func TestTwentyTwentyFive(t *testing.T) {
 		return body
 	}
 
-	// Blog home: header, page-list navigation fallback, the query loop with full content and
-	// dates, query pagination, the footer; one theme stylesheet, the font preloaded, no jQuery.
+	// The block templates render the pages (their markup is compared with WordPress' by
+	// TestBlockTemplatePagesMatchWordPress): blog home with the query loop and pagination, the font
+	// preloaded, one inline global stylesheet, no jQuery.
 	home := check("home", "/", http.StatusOK,
 		`<body class="home blog wp-embed-responsive wp-theme-twentytwentyfive">`,
 		`<a class="skip-link screen-reader-text" id="wp-skip-link" href="#wp--skip-link--target">Skip to content</a><div class="wp-site-blocks"><header class="wp-block-template-part">`,
-		`<p class="wp-block-site-title"><a href="`+base+`/" target="_self" rel="home" aria-current="page">Toggle Site</a></p>`,
 		`class="wp-block-pages-list__item wp-block-navigation-item`, `wp-block-navigation__responsive-container-open`,
-		`<main id="wp--skip-link--target" class="wp-block-group has-global-padding is-layout-constrained wp-block-group-is-layout-constrained"`,
-		`<h1 class="wp-block-heading has-text-align-left">Blog</h1>`,
-		`<li class="wp-block-post post-`, `<h2 class="wp-block-post-title has-x-large-font-size"><a href="`+lb.Permalink(last)+`" target="_self">Meadow note 12</a></h2>`,
-		`Buttercups and clover, note 12.`, `class="wp-block-post-date has-small-font-size"><a href="`+lb.Permalink(last)+`"><time datetime="`,
-		`<nav class="alignwide wp-block-query-pagination`, `<span aria-current="page" class="page-numbers current">1</span>`,
-		`<a href="`+base+`/page/2/" class="wp-block-query-pagination-next">Next Page`,
-		`<footer class="wp-block-template-part">`, `<h2 class="wp-block-site-title">`,
-		`<link rel="preload" href="/wp-content/themes/twentytwentyfive/fonts/manrope/Manrope-VariableFont_wght.woff2" as="font" type="font/woff2" crossorigin>`,
-		`<link rel='stylesheet' id='twentytwentyfive-style-css' href='/wp-content/themes/twentytwentyfive/style.min.css?ver=1.5' media='all' />`,
-		`<script src="/wp-content/themes/twentytwentyfive/js/navigation.js?ver=1.5" id="twentytwentyfive-navigation-js" defer data-wp-strategy="defer"></script>`,
-		`<style id='wp-block-styles-inline-css'>`, `.wp-block-table`)
-	for _, unwanted := range []string{"jquery", "wp-block-library-css", "classic-theme-styles", "global-styles-inline-css", "wpgo:block-styles",
-		".wp-block-cover,", "<script>"} {
+		`<li class="wp-block-post post-`, `<h2 class="wp-block-post-title has-x-large-font-size">`, `>Meadow note 12</a></h2>`,
+		`Buttercups and clover, note 12.`, `<nav class="alignwide wp-block-query-pagination`, `<footer class="wp-block-template-part">`,
+		`as="font" type="font/woff2" crossorigin>`, `<style id='global-styles-inline-css'>`)
+	for _, unwanted := range []string{"jquery", "wp-block-library-css", "classic-theme-styles"} {
 		if strings.Contains(home, unwanted) {
 			t.Errorf("home page has %q", unwanted)
 		}
 	}
-	if strings.Contains(home, ".wp-block-navigation{") {
-		t.Error("the inline block styles repeat a block the theme stylesheet carries")
-	}
-	check("home page 2", "/page/2/", http.StatusOK, "paged-2", `class="wp-block-query-pagination-previous"`, "Previous Page", "Meadow note 2")
-
-	// The stylesheet and its fonts are served; the font face swaps.
-	css := check("stylesheet", "/wp-content/themes/twentytwentyfive/style.min.css?ver=1.5", http.StatusOK,
-		"font-family:Manrope", "font-display:swap", "url('fonts/manrope/Manrope-VariableFont_wght.woff2')", "--wp--preset--color--base:#FFFFFF",
-		".wp-container-core-group-is-layout-ec1e7a1e{", ".is-style-post-terms-1", "ul.is-style-checkmark-list", ".wp-block-comments .comment-body")
-	if len(css) > 120000 {
-		t.Errorf("style.min.css is %d bytes", len(css))
-	}
+	check("home page 2", "/page/2/", http.StatusOK, "paged-2", `class="wp-block-query-pagination-previous"`, "Meadow note 2")
+	check("single", pathOf(t, base, lb.Permalink(first)), http.StatusOK, `<h1 class="wp-block-post-title`, "Buttercups and clover, note 1.", `id="comments"`)
+	check("category", pathOf(t, base, lb.TermLink(cat)), http.StatusOK, `<h1 class="wp-block-query-title">Category: <span>Meadows</span></h1>`, `<div class="wp-block-term-description"><p>Wild flowers.</p>`)
+	check("search", "/?s=clover", http.StatusOK, `<h1 class="wp-block-query-title">Search results for: &#8220;clover&#8221;</h1>`)
+	check("empty search", "/?s=zzzz", http.StatusOK, "search-no-results")
+	check("404", "/no-such-page/", http.StatusNotFound, "Page not found")
 	check("font", "/wp-content/themes/twentytwentyfive/fonts/manrope/Manrope-VariableFont_wght.woff2", http.StatusOK)
-
-	// Single post: title, written by, content, tags, post navigation, comments, More posts.
-	srv.store.Pool.Exec(ctx, `INSERT INTO comments (post_id, author_name, author_email, content, status, type) VALUES ($1, 'Ada', 'ada@example.test', 'Lovely meadow.', 'approved', 'comment')`, first.ID)
-	srv.store.Pool.Exec(ctx, `UPDATE posts SET comment_count = 1 WHERE id = $1`, first.ID)
-	single := check("single", pathOf(t, base, lb.Permalink(first)), http.StatusOK,
-		"post-template-default single single-post postid-"+itoa64(first.ID),
-		`<h1 class="wp-block-post-title">Meadow note 1</h1>`, `<p>Written by </p>`, `class="wp-block-post-author-name__link">`,
-		`<div style="font-weight:300" class="taxonomy-category wp-block-post-terms"><a href="`+lb.TermLink(cat)+`" rel="tag">Meadows</a></div>`,
-		`<div class="taxonomy-post_tag is-style-post-terms-1 wp-block-post-terms"><a href="`+lb.TermLink(tag)+`" rel="tag">Spring</a></div>`,
-		`aria-label="Post navigation"`, `<div class="post-navigation-link-next wp-block-post-navigation-link"><a href="`, `rel="next">Meadow note 2</a>`,
-		`<div id="comments" class="wp-block-comments wp-block-comments-query-loop"`, `<h3 class="wp-block-comments-title has-large-font-size">One response to &#8220;Meadow note 1&#8221;</h3>`,
-		`<ol class="comment-list wp-block-comment-template">`, "Lovely meadow.", `avatar-50 photo' height='50' width='50'`,
-		`<div class="wp-block-post-comments-form"><div id="respond" class="comment-respond">`, `<h3 id="reply-title" class="comment-reply-title">Leave a Reply`,
-		`class="submit wp-block-button__link wp-element-button"`, "comment-reply.min.js",
-		`>More posts</h2>`, `<h3 class="wp-block-post-title has-large-font-size"><a href="`+lb.Permalink(last)+`" target="_self">Meadow note 12</a></h3>`)
-	_ = single
-
-	// Page, archive, search, 404.
-	check("page", "/sample-page/", http.StatusOK, `<h1 class="wp-block-post-title">Sample Page</h1>`, "page-template-default page page-id-",
-		`aria-current="page">Sample Page</a>`, `current-menu-item`)
-	check("category", pathOf(t, base, lb.TermLink(cat)), http.StatusOK, `<h1 class="wp-block-query-title">Category: <span>Meadows</span></h1>`,
-		`<div class="wp-block-term-description"><p>Wild flowers.</p>`, "archive category category-meadows")
-	check("search", "/?s=clover", http.StatusOK, `<h1 class="wp-block-query-title">Search results for: &#8220;clover&#8221;</h1>`,
-		`<input class="wp-block-search__input" id="wp-block-search__input-1" placeholder="Type here..." value="clover" type="search" name="s" required />`,
-		"search search-results", `>More posts</h2>`)
-	check("empty search", "/?s=zzzz", http.StatusOK, "search-no-results", "Sorry, but nothing was found. Please try a search with different keywords.")
-	check("404", "/no-such-page/", http.StatusNotFound, `<h1 class="wp-block-heading">Page not found</h1>`,
-		`<img src="/wp-content/themes/twentytwentyfive/images/404-image.webp" alt="Small totara tree on ridge above Long Point" width="760" height="973"`)
 
 	// A menu at the Primary Menu location replaces the page list.
 	menuID, err := srv.store.CreateMenu(ctx, "Main")
@@ -178,19 +134,16 @@ func TestTwentyTwentyFive(t *testing.T) {
 	}
 	srv.purgeAll(ctx)
 	nav := check("menu", pathOf(t, base, lb.TermLink(cat)), http.StatusOK,
-		`<li class="wp-block-navigation-item has-child open-on-hover-click current-menu-item wp-block-navigation-submenu"><a class="wp-block-navigation-item__content" href="`+lb.TermLink(cat)+`" aria-current="page"><span class="wp-block-navigation-item__label">Meadows</span></a>`,
-		`<button aria-label="Meadows submenu" class="wp-block-navigation__submenu-icon wp-block-navigation-submenu__toggle" aria-expanded="false">`,
-		`<span class="wp-block-navigation-item__label">Contact us</span>`)
-	if strings.Contains(nav, "wp-block-pages-list__item") {
+		`<span class="wp-block-navigation-item__label">Meadows</span>`, `<span class="wp-block-navigation-item__label">Contact us</span>`)
+	if strings.Contains(nav, `<li class="wp-block-pages-list__item`) {
 		t.Error("the page list fallback shows next to the menu")
 	}
 
-	// Featured image: 3:2, the large size with srcset, the first one eager, the others lazy.
+	// Featured images: the first one eager with high priority, the others lazy, all with dimensions.
 	img := mustUploadTestImage(t, srv, admin)
 	srv.store.Pool.Exec(ctx, `UPDATE posts SET featured_media_id = $1 WHERE type = 'post'`, img)
 	srv.purgeAll(ctx)
-	home = check("home with images", "/", http.StatusOK, `<figure style="aspect-ratio:3/2;" class="wp-block-post-featured-image"><a href="`, `fetchpriority="high"`,
-		`sizes="(max-width: 645px) 100vw, 645px"`, `style="width:100%;height:100%;object-fit:cover;aspect-ratio:3/2;"`)
+	home = check("home with images", "/", http.StatusOK, `class="wp-block-post-featured-image"`, `fetchpriority="high"`)
 	if strings.Count(home, `fetchpriority="high"`) != 1 || strings.Count(home, `loading="lazy"`) < 2 {
 		t.Errorf("featured images: %d eager, %d lazy", strings.Count(home, `fetchpriority="high"`), strings.Count(home, `loading="lazy"`))
 	}

@@ -190,8 +190,9 @@ Functions, on top of the generic ones (`date`, `plural`, `num`, `dict`, `safe`,
 (`wp_nav_menu` / `has_nav_menu`), `{{dynamic_sidebar . "sidebar-1"}}` and
 `{{is_active_sidebar . "sidebar-1"}}`, and `{{theme_mod . "accent"}}` (`get_theme_mod`
 with the declared default). Package themes get `singular` or `hfeed` on the body like the
-bundled ones. See `examples/themes/starter` for a complete, minimal theme and
-`web/themes/twentytwentyfive/templates` for a bundled one.
+bundled ones. See `examples/themes/starter` for a complete, minimal theme. The bundled themes
+(Twenty Twenty-Five, Twenty Twenty-Four, Twenty Twenty-Three) are block themes: they render from their
+block templates in `web/themes/<slug>/block-templates`, not from Go templates.
 
 ## Packaging
 

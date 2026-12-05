@@ -5,7 +5,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
-	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -428,23 +427,15 @@ func TestFrontCommentPagingFloodAndClosing(t *testing.T) {
 	if !strings.Contains(body, "Third comment") || !strings.Contains(body, "Fourth comment") || strings.Contains(body, "Second comment") {
 		t.Errorf("newest comment page wrong: %s", body)
 	}
-	nav := `<nav class="navigation comments-navigation" aria-label="Comments">
-		<h2 class="screen-reader-text">Comments navigation</h2>
-		<div class="nav-links"><div class="nav-previous"><a href="` + base + helloPath + `comment-page-1/#comments" >Older comments</a></div></div>
-	</nav>`
-	// "Minify HTML" collapses the whitespace between tags.
-	collapse := regexp.MustCompile(`>\s+<`)
-	if !strings.Contains(collapse.ReplaceAllString(body, "> <"), collapse.ReplaceAllString(nav, "> <")) {
+	// The Comments block's pagination (Twenty Twenty-Five renders from its block templates).
+	if !strings.Contains(body, `<a href="`+base+helloPath+`comment-page-1/#comments" class="wp-block-comments-pagination-previous">Older Comments`) {
 		t.Errorf("comments navigation missing: %s", body)
-	}
-	if strings.Count(body, "comments-navigation") != 2 {
-		t.Errorf("the_comments_navigation printed %d times", strings.Count(body, "comments-navigation"))
 	}
 	if !strings.Contains(body, `<a href="`+base+helloPath+`comment-page-2/#comment-`) {
 		t.Error("comment permalinks should carry comment-page-2")
 	}
 	_, body, _ = get(t, anon, base+helloPath+"comment-page-1/")
-	if !strings.Contains(body, "Second comment") || strings.Contains(body, "Third comment") || !strings.Contains(body, `<div class="nav-next"><a href="`+base+helloPath+`#comments" >Newer comments</a></div>`) || strings.Contains(body, "nav-previous") {
+	if !strings.Contains(body, "Second comment") || strings.Contains(body, "Third comment") || !strings.Contains(body, `class="wp-block-comments-pagination-next">Newer Comments`) || strings.Contains(body, `class="wp-block-comments-pagination-previous"`) {
 		t.Errorf("comment page 1 wrong: %s", body)
 	}
 	if code, _, loc := get(t, anon, base+"/?p="+itoa64(hello.ID)+"&cpage=1"); code != http.StatusMovedPermanently || loc != base+helloPath+"comment-page-1/" {
@@ -459,7 +450,7 @@ func TestFrontCommentPagingFloodAndClosing(t *testing.T) {
 	if !strings.Contains(body, "Second comment") || strings.Contains(body, "Third comment") || strings.Index(body, "Second comment") > strings.Index(body, "A Pursae Commenter") {
 		t.Errorf("oldest/desc page wrong: %s", body)
 	}
-	if !strings.Contains(body, `<div class="nav-next"><a href="`+base+helloPath+`comment-page-2/#comments" >Newer comments</a></div>`) {
+	if !strings.Contains(body, `<a href="`+base+helloPath+`comment-page-2/#comments" class="wp-block-comments-pagination-next">Newer Comments`) {
 		t.Error("oldest-first navigation wrong")
 	}
 
@@ -505,7 +496,8 @@ func TestFrontCommentPagingFloodAndClosing(t *testing.T) {
 		t.Fatal(err)
 	}
 	srv.purgeTags("post:" + itoa64(sample.ID))
-	if _, body, _ := get(t, anon, base+pathOf(t, base, lb.Permalink(sample))); !strings.Contains(body, `id="commentform"`) {
-		t.Error("old page lost its comment form")
+	// (Twenty Twenty-Five's page template has no comments, as in WordPress: post the comment.)
+	if code, body, _ := post(t, c, base+"/wp-comments-post", url.Values{"comment_post_ID": {itoa64(sample.ID)}, "comment": {"On an old page"}}); code != http.StatusFound {
+		t.Errorf("old page refused a comment: %d %s", code, body)
 	}
 }

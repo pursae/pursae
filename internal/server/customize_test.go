@@ -95,8 +95,10 @@ func TestCustomize(t *testing.T) {
 	if cc := resp.Header.Get("Cache-Control"); !strings.Contains(cc, "no-store") {
 		t.Errorf("preview is cacheable: %q", cc)
 	}
+	// The Color scheme of a block theme is part of its global styles: the preview does not carry it, the
+	// published value does (below).
 	_, body, _ = get(t, c, base+"/?"+czParam+"="+uuid[1])
-	for _, want := range []string{"Preview Title", "twentytwentyfive-color-scheme-inline-css", `<style id="wp-custom-css">`, "body { outline: 1px solid; }", `id="wpgo-customize-preview"`} {
+	for _, want := range []string{"Preview Title", `<style id="wp-custom-css">`, "body { outline: 1px solid; }", `id="wpgo-customize-preview"`} {
 		if !strings.Contains(body, want) {
 			t.Errorf("preview misses %q", want)
 		}
@@ -105,7 +107,7 @@ func TestCustomize(t *testing.T) {
 		t.Error("preview shows the toolbar")
 	}
 	_, body, _ = get(t, c, base+"/")
-	if strings.Contains(body, "Preview Title") || strings.Contains(body, "twentytwentyfive-color-scheme-inline-css") || strings.Contains(body, "wp-custom-css") {
+	if strings.Contains(body, "Preview Title") || strings.Contains(body, "--wp--preset--color--base: #1B1B1B") || strings.Contains(body, "wp-custom-css") {
 		t.Error("preview values leaked to the live site")
 	}
 	jar, _ := cookiejar.New(nil)
@@ -150,7 +152,7 @@ func TestCustomize(t *testing.T) {
 	}
 	_, body, _ = get(t, anon, base+"/")
 	for _, want := range []string{">Published Title</a>", "Just another site", "<title>Published Title &#8211; Just another site</title>",
-		"<style id='twentytwentyfive-color-scheme-inline-css'>", "--wp--preset--color--base:#1B1B1B",
+		"<style id='global-styles-inline-css'>", "--wp--preset--color--base: #1B1B1B",
 		"<style id=\"wp-custom-css\">\n\t\t\tbody { color: red; }\t\t</style>",
 		`<link rel="icon" href="` + base + `/wp-content/uploads/2026/10/icon.png" sizes="32x32" />`, `<link rel="apple-touch-icon"`} {
 		if !strings.Contains(body, want) {

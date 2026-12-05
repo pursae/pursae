@@ -39,6 +39,16 @@ under a new `## [x.y.z] - YYYY-MM-DD` heading, which `tools/release.sh` publishe
 
 ### Changed
 
+- **Twenty Twenty-Five renders from its block templates.** The default theme is now a block theme like
+  Twenty Twenty-Four and Twenty Twenty-Three: its pages come from `web/themes/twentytwentyfive/block-templates`
+  (or your copies from the Site Editor), the Go-template version and the `pursae_block_templates` setting are
+  gone, and the Site Editor edits what the visitor sees. Markup is compared with WordPress' own for the home,
+  single and page templates. The theme's text follows the site language, pages without a post of their own
+  (cart, checkout, payment) still render inside the theme, the first images of the main query are not
+  lazy-loaded, and the Query Title and Term Description blocks are supported. The Customizer's Color scheme is
+  the style variation of the same name; its live preview in the Customizer is gone (the published value
+  applies).
+
 - **A container started as root runs the server as `wpgo`.** Platforms such as Render and Railway mount
   their volumes owned by root, where the image's `wpgo` user could not write. Such a container now starts
   as root, either from an image built with `--build-arg PURSAE_USER=root` or with the platform's own switch

@@ -95,7 +95,7 @@ func registerQueryBlocks(s *Server) {
 		if lv, ok := b.Attrs["level"].(float64); ok {
 			tag = headingTag(int(lv))
 		}
-		out := wp.Texturize(wp.EscText(title))
+		out := rc.s.pllUC(ctx, wp.Texturize(wp.EscText(title)), 0) // Multi Language: user content, never translated as page text
 		if attrBool(b, "isLink", false) {
 			rel := ""
 			if r := attrStr(b, "rel", ""); r != "" {
@@ -150,12 +150,49 @@ func registerQueryBlocks(s *Server) {
 		if v := a.Variant(size); v != nil {
 			src, w, h = rc.s.uploadURL(ctx, v.FilePath), v.Width, v.Height
 		}
-		img := fmt.Sprintf(`<img src="%s" alt="%s" width="%d" height="%d" class="attachment-%s size-%s" loading="lazy" decoding="async" />`,
-			html.EscapeString(src), html.EscapeString(a.Alt), w, h, html.EscapeString(size), html.EscapeString(size))
-		if attrBool(b, "isLink", false) {
-			img = `<a href="` + html.EscapeString(rc.lb.Permalink(p)) + `">` + img + `</a>`
+		// render_block_core_post_featured_image(): the image's inline style from the block's height,
+		// aspect ratio and scale, wp_get_attachment_image's attributes, then the loading optimisation.
+		aspect := attrStr(b, "aspectRatio", "")
+		extra := ""
+		switch {
+		case aspect != "":
+			extra += "width:100%;height:100%;"
+		case attrStr(b, "height", "") != "":
+			extra += "height:" + attrStr(b, "height", "") + ";"
 		}
-		return `<figure ` + wrapperAttrs(ctx, b, "") + `>` + img + `</figure>`
+		if sc := attrStr(b, "scale", ""); sc != "" {
+			extra += "object-fit:" + sc + ";"
+		}
+		if aspect != "" {
+			extra += "aspect-ratio:" + aspect + ";"
+		}
+		style := ""
+		if extra != "" {
+			style = ` style="` + html.EscapeString(extra) + `"`
+		}
+		img := fmt.Sprintf(`<img width="%d" height="%d" src="%s" class="attachment-%s size-%s wp-post-image" alt="%s"%s decoding="async" />`,
+			w, h, html.EscapeString(src), html.EscapeString(size), html.EscapeString(size), html.EscapeString(a.Alt), style)
+		img = rc.s.imgAddSrcsetSizes(ctx, img, a)
+		img = imgAddLoadingAttrs(rc, img)
+		img = imgAddAutoSizes(img)
+		if attrBool(b, "isLink", false) {
+			rel := ""
+			if r := attrStr(b, "rel", ""); r != "" {
+				rel = ` rel="` + html.EscapeString(r) + `"`
+			}
+			img = `<a href="` + html.EscapeString(rc.lb.Permalink(p)) + `" target="` + html.EscapeString(attrStr(b, "linkTarget", "_self")) + `"` + rel + `>` + img + `</a>`
+		}
+		fig := ""
+		if aspect != "" {
+			fig += "aspect-ratio:" + aspect + ";"
+		}
+		if w := attrStr(b, "width", ""); w != "" {
+			fig += "width:" + w + ";"
+		}
+		if h := attrStr(b, "height", ""); h != "" {
+			fig += "height:" + h + ";"
+		}
+		return `<figure ` + wrapperAttrsStyle(ctx, b, "", fig) + `>` + img + `</figure>`
 	})
 	blocks.RegisterDynamic("core/post-content", func(ctx context.Context, b *blocks.Block, _ string) string {
 		rc, p := loopPost(ctx)
@@ -165,7 +202,11 @@ func registerQueryBlocks(s *Server) {
 			return ""
 		}
 		if p.Password != "" && (rc.c == nil || rc.s.passwordRequired(rc.c, p)) {
-			return ""
+			if rc.c == nil || rc.lb == nil {
+				return ""
+			}
+			// get_the_content() of a protected post is the password form, not the content.
+			return `<div ` + wrapperAttrs(ctx, b, "entry-content") + `>` + rc.s.theContent(ctx, rc.c, p, false, rc.lb) + `</div>`
 		}
 		// Memberships: the inner post's own plans apply, as on its page (its the_content is bypassed).
 		if msg, hidden := rc.s.gmemNestedRestricted(ctx, rc.user, p.ID, false); hidden {
@@ -183,6 +224,16 @@ func registerQueryBlocks(s *Server) {
 			rc.depth--
 			delete(rc.seenPosts, p.ID)
 		}()
+		if rc.c != nil && rc.lb != nil {
+			// the_content: the shortcodes of the plugins, the content filters and Multi Language's user
+			// content markers, as on the Go-template pages (theContent), so a page without a post of its
+			// own (the shop's cart, checkout and payment pages) renders its markup in the block template.
+			singular := rc.q != nil && rc.q.Post != nil && rc.q.Post.ID == p.ID && (rc.q.Kind == "single" || rc.q.Kind == "page" || rc.q.Kind == "front-page")
+			if body, ok := rc.mainContent[p.ID]; ok && singular {
+				return `<div ` + wrapperAttrs(ctx, b, "entry-content") + `>` + body + `</div>`
+			}
+			return `<div ` + wrapperAttrs(ctx, b, "entry-content") + `>` + rc.s.pllUC(ctx, rc.s.theContent(ctx, rc.c, p, singular, rc.lb), p.ID) + `</div>`
+		}
 		return `<div ` + wrapperAttrs(ctx, b, "entry-content") + `>` + blocks.Render(ctx, rc.s.gmemNestedShortcodes(ctx, rc.user, rc.s.cspTrustPostContent(ctx, p))) + `</div>`
 	})
 	blocks.RegisterDynamic("core/read-more", func(ctx context.Context, b *blocks.Block, _ string) string {
@@ -193,8 +244,10 @@ func registerQueryBlocks(s *Server) {
 		text := attrStr(b, "content", "Read more")
 		return `<a ` + wrapperAttrs(ctx, b, "") + ` href="` + html.EscapeString(rc.lb.Permalink(p)) + `" target="` + html.EscapeString(attrStr(b, "linkTarget", "_self")) + `">` + wp.KsesPost(text) + `</a>`
 	})
-	blocks.RegisterDynamic("core/site-title", renderSiteTitle)     // fse_blocks.go
-	blocks.RegisterDynamic("core/site-tagline", renderSiteTagline) // fse_blocks.go
+	blocks.RegisterDynamic("core/query-title", renderQueryTitle)           // below
+	blocks.RegisterDynamic("core/term-description", renderTermDescription) // below
+	blocks.RegisterDynamic("core/site-title", renderSiteTitle)             // fse_blocks.go
+	blocks.RegisterDynamic("core/site-tagline", renderSiteTagline)         // fse_blocks.go
 }
 
 // loopPost is the post a post-* block renders: the current Query Loop item, else the post whose
@@ -227,6 +280,11 @@ func queryPageURL(rc *renderCtx, q *queryState, n int) string {
 	}
 	u := *rc.c.Request.URL
 	if q.inherit {
+		// get_pagenum_link(): the main query's archive URL, its query arguments kept (?post_type=book
+		// under plain permalinks).
+		if rc.q != nil {
+			return rc.lb.Paged(rc.s.archiveBase(rc.q, rc.lb), n)
+		}
 		return rc.lb.Paged(rc.lb.HomeURL(u.Path), n)
 	}
 	v := u.Query()
@@ -351,8 +409,9 @@ func renderPostTemplateBlock(ctx context.Context, b *blocks.Block, _ string) str
 	if err != nil || len(posts) == 0 {
 		return ""
 	}
-	prev := rc.postID
-	defer func() { rc.postID = prev }()
+	prev, prevLoop := rc.postID, rc.mainLoop
+	defer func() { rc.postID, rc.mainLoop = prev, prevLoop }()
+	rc.mainLoop = rc.mainLoop || st.inherit // the main query's loop: in_the_loop() && is_main_query(), its first images are not lazy
 	rc.depth++
 	defer func() { rc.depth-- }()
 	var sb strings.Builder
@@ -402,4 +461,75 @@ func attrIntMap(m map[string]any, key string) int {
 		return int(v)
 	}
 	return 0
+}
+
+// renderQueryTitle is render_block_core_query_title(): the archive title ("Category: <span>Name</span>",
+// the name alone without the prefix) or the search results heading of the main query; "" on any other page.
+func renderQueryTitle(ctx context.Context, b *blocks.Block, _ string) string {
+	rc := renderFrom(ctx)
+	if rc == nil || rc.q == nil {
+		return ""
+	}
+	q := rc.q
+	title := ""
+	switch attrStr(b, "type", "") {
+	case "archive":
+		switch q.Kind {
+		case "category", "tag", "taxonomy", "author", "date", "post-type-archive":
+		default:
+			return ""
+		}
+		full, plain := q.archiveTitle()
+		title = full
+		if !attrBool(b, "showPrefix", true) {
+			title = plain
+		}
+	case "search":
+		if q.Kind != "search" {
+			return ""
+		}
+		title = "Search results"
+		if attrBool(b, "showSearchTerm", true) {
+			title = "Search results for: &#8220;" + html.EscapeString(q.Search) + "&#8221;"
+		}
+		if q.Paged > 1 {
+			title += " &#8211; Page " + strconv.Itoa(q.Paged)
+		}
+	default:
+		return ""
+	}
+	tag := "h1"
+	if lv := attrInt(b, "level", 1); lv >= 1 && lv <= 6 {
+		tag = "h" + strconv.Itoa(lv)
+	} else if lv == 0 {
+		tag = "p"
+	}
+	cls := ""
+	if ta := attrStr(b, "textAlign", ""); ta != "" {
+		cls = "has-text-align-" + ta
+	}
+	return "<" + tag + " " + wrapperAttrs(ctx, b, cls) + ">" + title + "</" + tag + ">"
+}
+
+// renderTermDescription is render_block_core_term_description(): the description of the queried
+// category, tag or taxonomy term; "" without one.
+func renderTermDescription(ctx context.Context, b *blocks.Block, _ string) string {
+	rc := renderFrom(ctx)
+	if rc == nil || rc.q == nil || rc.q.Term == nil {
+		return ""
+	}
+	switch rc.q.Kind {
+	case "category", "tag", "taxonomy":
+	default:
+		return ""
+	}
+	desc := wp.Autop(html.EscapeString(rc.q.Term.Description))
+	if strings.TrimSpace(desc) == "" {
+		return ""
+	}
+	cls := ""
+	if ta := attrStr(b, "textAlign", ""); ta != "" {
+		cls = "has-text-align-" + ta
+	}
+	return "<div " + wrapperAttrs(ctx, b, cls) + ">" + desc + "</div>"
 }

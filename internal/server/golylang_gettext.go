@@ -71,6 +71,29 @@ func (s *Server) pllGettext(ctx context.Context, msgid, plural string, n int, co
 	return tr
 }
 
+// packGettext is msgid in the language of ctx from the language pack alone: the site language
+// (WPLANG) when Pursae Multi Language is off, the request language's catalog when it is on. It records
+// nothing and leaves the string to Multi Language's page string pass, which captures it as page text and
+// applies the site's own string translations (block theme markup, translateThemeMarkup).
+func (s *Server) packGettext(ctx context.Context, msgid string) string {
+	if msgid == "" {
+		return msgid
+	}
+	if !s.golylangOn() {
+		return s.siteGettext(msgid, "", 0, "")
+	}
+	r := pllFrom(ctx)
+	if r == nil || r.Lang == nil {
+		return s.siteGettext(msgid, "", 0, "")
+	}
+	if s.lang != nil && r.Lang.Locale != "" && r.Lang.Locale != "en_US" {
+		if tr := catalogGettext(s.lang.Catalog(r.Lang.Locale), msgid, "", 0, ""); tr != "" {
+			return tr
+		}
+	}
+	return msgid
+}
+
 // siteGettext translates a theme or plugin string into the site language (WPLANG), for requests
 // that Pursae Multi Language does not translate.
 func (s *Server) siteGettext(msgid, plural string, n int, context string) string {

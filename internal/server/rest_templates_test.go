@@ -19,9 +19,6 @@ func restTemplatesSite(t *testing.T) (*httptest.Server, *http.Client, *Server) {
 	if err := srv.switchTheme(ctx, "twentytwentyfive"); err != nil {
 		t.Fatal(err)
 	}
-	if err := srv.settings.Set(ctx, map[string]any{blockTemplatesOption: true}); err != nil {
-		t.Fatal(err)
-	}
 	return ts, c, srv
 }
 

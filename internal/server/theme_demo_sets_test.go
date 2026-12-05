@@ -56,8 +56,8 @@ func TestTwentyTwentyFiveDemoSets(t *testing.T) {
 		t.Fatalf("reading settings after botanica: %s %d", srv.settings.String("show_on_front"), front)
 	}
 	_, home, _ := get(t, anon, base+"/")
-	for _, want := range []string{"Flowers grown, cut and arranged by hand", `class="wp-block-cover alignfull`, "twentytwentyfive-color-scheme-inline-css",
-		"--wp--preset--color--base:#DAE7BD", `<span class="wp-block-navigation-item__label">Workshops</span>`, "twentytwentyfive-botanica-hibiscus-wide",
+	for _, want := range []string{"Flowers grown, cut and arranged by hand", `class="wp-block-cover alignfull`, "global-styles-inline-css",
+		"--wp--preset--color--base: #DAE7BD", `<span class="wp-block-navigation-item__label">Workshops</span>`, "twentytwentyfive-botanica-hibiscus-wide",
 		`fetchpriority="high"`, ".wp-block-cover,.wp-block-cover-image{", "From the garden diary"} {
 		if !strings.Contains(home, want) {
 			t.Errorf("botanica home misses %q", want)
@@ -90,7 +90,7 @@ func TestTwentyTwentyFiveDemoSets(t *testing.T) {
 	}
 	_, home, _ = get(t, anon, base+"/")
 	if !strings.Contains(home, "Unhurried days, well spent") || strings.Contains(home, "Flowers grown") || strings.Contains(home, "Workshops") ||
-		!strings.Contains(home, "--wp--preset--color--base:#DFDCD7") {
+		!strings.Contains(home, "--wp--preset--color--base: #DFDCD7") {
 		t.Error("the homepage is not Slow Seasons' after switching sets")
 	}
 	if _, stories, _ := get(t, anon, base+"/stories/"); !strings.Contains(stories, "Letters, not notifications") || strings.Contains(stories, "Hello world!") {

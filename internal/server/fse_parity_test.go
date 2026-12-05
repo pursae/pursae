@@ -113,7 +113,7 @@ func setupFixtureSite(t *testing.T, srv *Server, fc *fseref.Case) {
 	opts := map[string]any{
 		"blogname": "Site", "blogdescription": "", "permalink_structure": "/%postname%/", "show_on_front": "posts",
 		"posts_per_page": "10", "date_format": "F j, Y", "time_format": "g:i a", "timezone_string": "UTC", "gmt_offset": "0",
-		"template": theme, "stylesheet": theme, blockTemplatesOption: true,
+		"template": theme, "stylesheet": theme,
 		// The page cache's image optimization (loading/fetchpriority on every <img>, cache/optimize.go)
 		// is Pursae's own pass over the finished page, not WordPress' render: off here.
 		"wpgo_opt_lazy": false,
