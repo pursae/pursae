@@ -259,6 +259,9 @@ func (s *Server) renderBlockEditor(c *gin.Context, p *store.Post, isNew bool) {
 	for _, href := range canvas {
 		resolved += `<link rel="stylesheet" href="` + lb.HomeURL(href) + `" media="all" />` + "\n"
 	}
+	if theme.BlockTemplatesOnly { // a block theme without a Go port: its fonts and block styles, like the Site Editor
+		resolved = s.blockThemeCanvasStyles(c, theme)
+	}
 
 	patterns := []map[string]any{}
 	for _, pt := range corePatterns() {

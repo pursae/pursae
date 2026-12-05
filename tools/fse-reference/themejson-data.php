@@ -138,8 +138,8 @@ write_json( $dir . '/block-styles.json', $styles );
 // get_default_block_template_types() and get_allowed_block_template_part_areas(), as the Site Editor's
 // settings carry them (defaultTemplateTypes, defaultTemplatePartAreas).
 $types = array();
-foreach ( get_default_block_template_types() as $slug => $type ) {
-	$type['slug'] = (string) $slug;
+foreach ( get_default_block_template_types() as $type_slug => $type ) {
+	$type['slug'] = (string) $type_slug;
 	$types[]      = $type;
 }
 write_json( $repo . '/internal/server/defaults/block-template-types.json', array( 'templateTypes' => $types, 'templatePartAreas' => get_allowed_block_template_part_areas() ) );
@@ -167,7 +167,8 @@ function theme_uri( $s, $what ) {
 	global $slug;
 	$s = str_replace( 'http://example.test/wp-content/themes/' . $slug . '/assets/', '{{theme_uri}}/', $s );
 	if ( false !== strpos( $s, 'example.test' ) ) {
-		fwrite( STDERR, "$what: unexpected URL\n" );
+		preg_match( '#\S*example\.test\S*#', $s, $m );
+		fwrite( STDERR, "$what: unexpected URL " . $m[0] . "\n" );
 		exit( 1 );
 	}
 	return $s;

@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"regexp"
 	"strconv"
+	"strings"
 
 	"github.com/gin-gonic/gin"
 
@@ -195,6 +196,13 @@ func (s *Server) siteEditorSettings(c *gin.Context, theme *Theme, d *themeJSONDa
 	add(tree.Stylesheet([]string{"styles"}, origins, themejson.StylesheetOptions{}), "theme", true)
 	styles = append(styles, map[string]any{"css": s.customCSS(theme), "__unstableType": "user", "isGlobalStyles": false})
 	styles = append(styles, map[string]any{"css": tree.Stylesheet([]string{"custom-css"}, origins, themejson.StylesheetOptions{}), "__unstableType": "user", "isGlobalStyles": true})
+	// get_block_editor_theme_styles(): the theme's add_editor_style() files.
+	for _, f := range theme.EditorStyles {
+		if strings.HasSuffix(f, ".css") {
+			styles = append(styles, map[string]any{"css": s.webFile("themes/" + theme.Slug + "/assets/" + f),
+				"baseURL": lb.HomeURL(theme.URI() + "/" + f), "__unstableType": "theme", "isGlobalStyles": false})
+		}
+	}
 
 	features := tree.Settings()
 	out := map[string]any{
@@ -205,6 +213,8 @@ func (s *Server) siteEditorSettings(c *gin.Context, theme *Theme, d *themeJSONDa
 		"supportsLayout":              true,
 		"supportsTemplatePartsMode":   false,
 		"styles":                      styles,
+		"defaultEditorStyles":         []map[string]any{{"css": s.webFile("wp-includes/css/dist/block-editor/default-editor-styles.min.css")}},
+		"__unstableResolvedAssets":    map[string]string{"styles": s.blockThemeCanvasStyles(c, theme), "scripts": ""},
 		"__experimentalFeatures":      features,
 		"__unstableIsBlockBasedTheme": true,
 		"localAutosaveInterval":       15,
@@ -288,4 +298,31 @@ func (s *Server) adjustBlockThemeMenu(menu []*menuTop, screen string) []*menuTop
 		top.Sub = subs
 	}
 	return menu
+}
+
+// blockThemeCanvasStyles is _wp_get_iframed_editor_assets()'s styles for a block theme: the block
+// library's styles, the theme's font faces (wp_print_font_faces()), the inline styles of the block
+// style variations its functions.php registers and its wp_enqueue_block_style() sheets
+// (Theme.EditorBlockStyles). The Site Editor and the post editor load them into the canvas iframe.
+func (s *Server) blockThemeCanvasStyles(c *gin.Context, theme *Theme) string {
+	lb := s.links(c)
+	var b strings.Builder
+	for _, href := range []string{
+		"/wp-includes/css/dist/block-library/style.min.css", "/wp-includes/css/dist/block-library/editor.min.css",
+		"/wp-includes/css/dist/block-library/editor-elements.min.css", "/wp-includes/css/dist/block-editor/content.min.css",
+		"/wp-includes/css/dist/block-library/common.min.css",
+	} {
+		b.WriteString(`<link rel="stylesheet" href="` + lb.HomeURL(href) + `" media="all" />` + "\n")
+	}
+	themeURI := lb.HomeURL(theme.URI())
+	if css := strings.TrimSpace(s.webFile("themes/" + theme.Slug + "/theme-json/font-faces.css")); css != "" {
+		b.WriteString("<style class='wp-fonts-local'>\n" + strings.ReplaceAll(css, "{{theme_uri}}", themeURI) + "\n</style>\n")
+	}
+	if css := strings.TrimSpace(s.webFile("themes/" + theme.Slug + "/theme-json/block-style-variations.css")); css != "" {
+		b.WriteString("<style id='" + theme.Slug + "-block-style-variations-inline-css'>\n" + strings.ReplaceAll(css, "{{theme_uri}}", themeURI) + "\n</style>\n")
+	}
+	for _, f := range theme.EditorBlockStyles {
+		b.WriteString(`<link rel="stylesheet" href="` + lb.HomeURL(theme.URI()+"/"+f) + `" media="all" />` + "\n")
+	}
+	return b.String()
 }

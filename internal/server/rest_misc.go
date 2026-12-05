@@ -124,6 +124,28 @@ func (api *restAPI) types(c *gin.Context, r *restRequest) {
 		"attachment": typeObject(home, "attachment", "Media", "Media", "media", false, map[string]bool{"title": true, "author": true, "comments": true}, []string{}, typeLabelsFull("Media", "Media"), edit),
 		"wp_block":   typeObject(home, "wp_block", "Patterns", "Pattern", "blocks", false, map[string]bool{"title": true, "editor": true, "revisions": true, "custom-fields": true}, []string{"wp_pattern_category"}, typeLabelsFull("Pattern", "Patterns"), edit),
 	}
+	if api.s.useBlockTemplates(api.s.activeTheme()) {
+		// The Site Editor's post types (create_initial_post_types(); site_editor.go): not viewable, edited
+		// with edit_theme_options.
+		siteType := func(slug, name, singular, base string, supports map[string]bool) map[string]any {
+			o := typeObject(home, slug, name, singular, base, false, supports, []string{}, typeLabelsFull(singular, name), edit)
+			if edit {
+				o["viewable"] = false
+				caps := map[string]string{}
+				for _, k := range []string{"edit_post", "read_post", "delete_post", "edit_posts", "edit_others_posts", "publish_posts",
+					"read_private_posts", "create_posts", "delete_posts", "read"} {
+					caps[k] = "edit_theme_options"
+				}
+				o["capabilities"] = caps
+			}
+			return o
+		}
+		tplSupports := map[string]bool{"title": true, "slug": true, "excerpt": true, "editor": true, "revisions": true, "author": true}
+		all["wp_template"] = siteType("wp_template", "Templates", "Template", "templates", tplSupports)
+		all["wp_template_part"] = siteType("wp_template_part", "Template Parts", "Template Part", "template-parts", tplSupports)
+		all["wp_navigation"] = siteType("wp_navigation", "Navigation Menus", "Navigation Menu", "navigation", map[string]bool{"title": true, "editor": true, "revisions": true})
+		all["wp_global_styles"] = siteType("wp_global_styles", "Global Styles", "Global Styles", "global-styles", map[string]bool{"title": true, "editor": true, "revisions": true})
+	}
 	api.acfgoRESTTypeObjects(home, edit, all) // Custom Fields post types with Show in REST
 	if t := r.Params["type"]; t != "" {
 		o, ok := all[t]
@@ -356,20 +378,35 @@ func (api *restAPI) themes(c *gin.Context, r *restRequest) {
 		if th.Package != nil {
 			category, style, hasDemo = th.Package.Manifest.Category, th.Package.Manifest.Style, th.Package.Manifest.Demo != ""
 		}
+		// A theme rendered from block templates is a block theme (wp_is_block_theme()): the Site Editor
+		// reads is_block_theme, the template types and the user global styles link (site_editor.go).
+		blockTheme := api.s.useBlockTemplates(th)
+		links := map[string]any{"self": []map[string]string{{"href": home + "/wp-json/wp/v2/themes/" + th.Slug}},
+			"collection": []map[string]string{{"href": home + "/wp-json/wp/v2/themes"}}}
+		var templateTypes, partAreas any = []any{}, []any{}
+		if blockTheme {
+			supports["block-templates"] = true
+			types := blockTemplateTypes()
+			templateTypes, partAreas = types.TemplateTypes, types.TemplatePartAreas
+			if th.Slug == active.Slug && u.Can("edit_theme_options", nil) {
+				if gs, err := api.s.userGlobalStylesPost(c.Request.Context(), th.Slug, true); err == nil && gs != nil {
+					links["wp:user-global-styles"] = []map[string]string{{"href": home + "/wp-json/wp/v2/global-styles/" + itoa64(gs.ID)}}
+				}
+			}
+		}
 		return map[string]any{
 			"category": category, "style": style, "has_demo": hasDemo,
 			"stylesheet": th.Slug, "template": th.Slug,
 			"author":         map[string]string{"raw": th.Author, "rendered": `<a href="` + th.AuthorURI + `">` + th.Author + `</a>`},
 			"author_uri":     map[string]string{"raw": th.AuthorURI, "rendered": th.AuthorURI},
 			"description":    map[string]string{"raw": th.Description, "rendered": th.Description},
-			"is_block_theme": false, "name": map[string]string{"raw": th.Name, "rendered": th.Name}, "requires_php": "", "requires_wp": "",
+			"is_block_theme": blockTheme, "name": map[string]string{"raw": th.Name, "rendered": th.Name}, "requires_php": "", "requires_wp": "",
 			"screenshot": absURL(home, th.ScreenshotSrc()), "status": status, "version": th.Version, "textdomain": th.Slug,
 			"tags":                   map[string]any{"raw": th.Tags, "rendered": strings.Join(th.Tags, ", ")},
 			"theme_uri":              map[string]string{"raw": th.ThemeURI, "rendered": th.ThemeURI},
-			"default_template_types": []any{}, "default_template_part_areas": []any{},
+			"default_template_types": templateTypes, "default_template_part_areas": partAreas,
 			"theme_supports": supports,
-			"_links": map[string]any{"self": []map[string]string{{"href": home + "/wp-json/wp/v2/themes/" + th.Slug}},
-				"collection": []map[string]string{{"href": home + "/wp-json/wp/v2/themes"}}},
+			"_links": links,
 		}
 	}
 	if slug := r.Params["stylesheet"]; slug != "" {

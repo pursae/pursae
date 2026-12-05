@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"io"
 	"net/http"
 	"net/url"
 	"strings"
@@ -29,7 +30,10 @@ func TestSiteEditorScreen(t *testing.T) {
 		t.Fatalf("site editor: %d", code)
 	}
 	for _, want := range []string{`id="site-editor"`, `wp.editSite.initializeEditor( "site-editor"`, `edit-site/style.min.css`,
-		`createPreloadingMiddleware`, `"defaultTemplateTypes"`, `"__unstableIsBlockBasedTheme":true`, `href="/wp-admin/site-editor"`} {
+		`createPreloadingMiddleware`, `"defaultTemplateTypes"`, `"__unstableIsBlockBasedTheme":true`, `href="/wp-admin/site-editor"`,
+		// the canvas iframe's assets: block library CSS, the theme's font faces, its editor style
+		`"__unstableResolvedAssets":{"scripts":"","styles":"`, `block-library/style.min.css`, `wp-fonts-local`, `Manrope-VariableFont_wght.woff2`,
+		`"defaultEditorStyles"`, `text-underline-offset`} {
 		if !strings.Contains(body, want) {
 			t.Errorf("missing %q", want)
 		}
@@ -54,5 +58,48 @@ func TestSiteEditorScreen(t *testing.T) {
 	anon := &http.Client{CheckRedirect: c.CheckRedirect}
 	if code, _, _ := get(t, anon, ts.URL+"/wp-admin/site-editor?"+url.Values{"p": {"/"}}.Encode()); code == http.StatusOK {
 		t.Errorf("anonymous got the site editor")
+	}
+}
+
+// TestSiteEditorREST covers what @wordpress/edit-site and core-data read besides the templates
+// routes: the active theme's block theme fields, the Site Editor post types, and the Allow header of a
+// single item GET (core-data stores it as the record's canUser() permissions; the template part block
+// draws nothing when "read" is missing).
+func TestSiteEditorREST(t *testing.T) {
+	ts, c, srv := restTemplatesSite(t)
+	code, body := restGet(t, c, ts.URL, "/wp-json/wp/v2/themes?context=edit&status=active")
+	if code != http.StatusOK {
+		t.Fatalf("themes: %d %s", code, body)
+	}
+	themes := decodeJSON[[]map[string]any](t, body)
+	if len(themes) != 1 || themes[0]["is_block_theme"] != true {
+		t.Fatalf("active theme: %s", body)
+	}
+	if areas, _ := themes[0]["default_template_part_areas"].([]any); len(areas) == 0 {
+		t.Errorf("default_template_part_areas: %v", themes[0]["default_template_part_areas"])
+	}
+	if links, _ := themes[0]["_links"].(map[string]any); links["wp:user-global-styles"] == nil {
+		t.Errorf("no wp:user-global-styles link: %v", themes[0]["_links"])
+	}
+	code, body = restGet(t, c, ts.URL, "/wp-json/wp/v2/types/wp_template?context=edit")
+	if tp := decodeJSON[map[string]any](t, body); code != http.StatusOK || tp["rest_base"] != "templates" || tp["slug"] != "wp_template" {
+		t.Errorf("types/wp_template: %d %s", code, body)
+	}
+	code, body = restGet(t, c, ts.URL, "/wp-json/wp/v2/types?context=view")
+	for _, slug := range []string{"wp_template", "wp_template_part", "wp_navigation", "wp_global_styles"} {
+		if !strings.Contains(body, `"`+slug+`"`) {
+			t.Errorf("types (%d) misses %s", code, slug)
+		}
+	}
+	req, _ := http.NewRequest(http.MethodGet, ts.URL+"/wp-json/wp/v2/template-parts/twentytwentyfive//header?context=edit", nil)
+	req.Header.Set("X-WP-Nonce", restNonce(t, srv, c, ts.URL))
+	resp, err := c.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, _ = io.Copy(io.Discard, resp.Body)
+	resp.Body.Close()
+	if allow := resp.Header.Get("Allow"); resp.StatusCode != http.StatusOK || !strings.Contains(allow, "GET") || !strings.Contains(allow, "POST") {
+		t.Errorf("template part GET: %d Allow=%q", resp.StatusCode, allow)
 	}
 }

@@ -25,6 +25,7 @@ func init() {
 		Patterns:           "patterns.json",
 		BlockStyles:        []string{}, // per-block core styles, none bundled
 		BlockTemplatesOnly: true,
+		EditorBlockStyles:  []string{"css/button-outline.css"},
 		Head: blockThemeHead(func(s *Server, v *siteView) string {
 			return "<link rel='stylesheet' id='twentytwentyfour-button-style-outline-css' href='" + v.ThemeURI + "/css/button-outline.css?ver=" + tt4Version + "' media='all' />\n"
 		}),

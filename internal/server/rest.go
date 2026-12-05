@@ -449,6 +449,7 @@ func (api *restAPI) serve(c *gin.Context, route string) {
 			req.Body = map[string]any{}
 		}
 		s.golylangRESTParams(c, r, req) // Golylang: lang and translations sent in the body
+		c.Header("Allow", strings.Join(api.allowedMethods(c, r), ", "))
 		h(c, req)
 		return
 	}
@@ -591,8 +592,10 @@ func jsonValuesWithin(b []byte, max int) bool {
 	return true
 }
 
-// options answers OPTIONS with the Allow header the editor's canUser() checks.
-func (api *restAPI) options(c *gin.Context, r *restRoute) {
+// allowedMethods is the Allow header value of route r for the current user (rest_send_allow_header():
+// the methods whose permission check passes). The editors' canUser() reads it from OPTIONS and from
+// every single-item GET (core-data's getEntityRecord stores it as the record's permissions).
+func (api *restAPI) allowedMethods(c *gin.Context, r *restRoute) []string {
 	u := restCurrent(c)
 	var methods []string
 	for m := range r.Methods {
@@ -608,6 +611,12 @@ func (api *restAPI) options(c *gin.Context, r *restRoute) {
 	if len(methods) == 0 {
 		methods = []string{http.MethodGet}
 	}
+	return methods
+}
+
+// options answers OPTIONS with the Allow header the editor's canUser() checks.
+func (api *restAPI) options(c *gin.Context, r *restRoute) {
+	methods := api.allowedMethods(c, r)
 	c.Header("Allow", strings.Join(methods, ", "))
 	var endpoints []map[string]any
 	for m := range r.Methods {
@@ -631,8 +640,9 @@ func (api *restAPI) canWrite(u *store.User, pattern string) bool {
 		return u.Can("manage_options", nil) || u.Can("edit_theme_options", nil)
 	case strings.HasPrefix(pattern, "/wp/v2/categories"), strings.HasPrefix(pattern, "/wp/v2/tags"):
 		return u.Can("manage_categories", nil) || u.Can("edit_posts", nil)
-	case strings.HasPrefix(pattern, "/wp/v2/templates"):
-		return false
+	case strings.HasPrefix(pattern, "/wp/v2/templates"), strings.HasPrefix(pattern, "/wp/v2/template-parts"),
+		strings.HasPrefix(pattern, "/wp/v2/navigation"), strings.HasPrefix(pattern, "/wp/v2/font-"):
+		return u.Can("edit_theme_options", nil)
 	case strings.HasPrefix(pattern, "/wp/v2/users"):
 		return u.Can("create_users", nil) || u.Can("edit_users", nil)
 	case strings.HasPrefix(pattern, "/wp/v2/comments"):
