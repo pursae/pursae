@@ -217,7 +217,7 @@ func TestInstallLoginPublishAndView(t *testing.T) {
 	// all in Twenty Twenty-Five.
 	code, body, _ = get(t, c, base+"/")
 	for _, want := range []string{"Hello world!", `class="wp-block-site-title"`, "wp-theme-twentytwentyfive", `class="wp-block-pages-list__item`, "Sample Page",
-		`Designed with <a href="https://wordpress.org" rel="nofollow">WordPress</a>`} {
+		`Designed with <a href="https://pursae.com" rel="nofollow">Pursae</a>`} {
 		if !strings.Contains(body, want) {
 			t.Errorf("home page misses %q", want)
 		}

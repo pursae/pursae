@@ -38,6 +38,7 @@ func TestBlockTemplatePagesMatchWordPress(t *testing.T) {
 			_, body, _ := getPage(t, anon, ts.URL+path)
 			// The fixture site's URL is http://example.test (WordPress' reference run).
 			got := strings.ReplaceAll(siteBlocksHTML(t, body), ts.URL, "http://example.test")
+			got = strings.ReplaceAll(got, pursaeFooterLink, wpFooterLink) // the footer credit names Pursae (theme_patterns.go)
 			// The page's global styles (theme + user Styles + the rendered blocks' styles) are WordPress'.
 			if m := globalStylesRe.FindStringSubmatch(body); m == nil {
 				t.Errorf("no global-styles inline style")

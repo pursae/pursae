@@ -30,6 +30,13 @@ type themePatternSet struct {
 var themePatternCache sync.Map // web path -> *themePatternSet
 
 // themePatterns reads a theme's patterns file once; nil when the theme has none.
+// wpFooterLink is the "Designed with WordPress" / "Proudly powered by WordPress" link of the default
+// block themes' footers; on Pursae it names Pursae (pursaeFooterLink). The parity test maps it back.
+const (
+	wpFooterLink     = `<a href="https://wordpress.org" rel="nofollow">WordPress</a>`
+	pursaeFooterLink = `<a href="https://pursae.com" rel="nofollow">Pursae</a>`
+)
+
 func (s *Server) themePatterns(t *Theme) *themePatternSet {
 	if t == nil || t.Patterns == "" {
 		return nil
@@ -47,8 +54,14 @@ func (s *Server) themePatterns(t *Theme) *themePatternSet {
 		return nil
 	}
 	for _, p := range set.Patterns {
-		if content, _ := p["content"].(string); content != "" && !patternRendersInContent(content) {
-			p["inserter"] = false
+		if content, _ := p["content"].(string); content != "" {
+			if strings.Contains(content, wpFooterLink) { // the bundled block themes' footer credit names the CMS
+				content = strings.ReplaceAll(content, wpFooterLink, pursaeFooterLink)
+				p["content"] = content
+			}
+			if !patternRendersInContent(content) {
+				p["inserter"] = false
+			}
 		}
 	}
 	themePatternCache.Store(name, set)
