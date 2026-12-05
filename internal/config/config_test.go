@@ -2,6 +2,7 @@ package config
 
 import (
 	"os"
+	"runtime"
 	"testing"
 	"time"
 )
@@ -79,7 +80,7 @@ func TestDatabaseURLSources(t *testing.T) {
 	if err := WriteDatabaseURLFile(uploads, "sqlite:///srv/site.db"); err != nil {
 		t.Fatal(err)
 	}
-	if fi, err := os.Stat(DatabaseURLFile(uploads)); err != nil || fi.Mode().Perm() != 0o600 {
+	if fi, err := os.Stat(DatabaseURLFile(uploads)); err != nil || (runtime.GOOS != "windows" && fi.Mode().Perm() != 0o600) {
 		t.Fatalf("database.url mode %v, %v", fi, err)
 	}
 	if c := Load(); c.DatabaseURL != "sqlite:///srv/site.db" || c.DatabaseURLDefault {

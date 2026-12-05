@@ -15,7 +15,7 @@ const DefaultHubURL = "https://hub.pursae.com"
 
 // DefaultDatabaseURL is the database a site uses when neither DATABASE_URL nor the database file of the
 // data directory (DatabaseURLFile) names one: a local PostgreSQL, as in the development compose file.
-const DefaultDatabaseURL = "postgres://wpgo:wpgo@localhost:5432/wpgo?sslmode=disable"
+const DefaultDatabaseURL = "postgres://wpgo:wpgo@localhost:5432/wpgo?sslmode=disable" //nolint:gosec // G101: the development compose file's local credentials, not a secret
 
 type Config struct {
 	Addr        string // listen address, e.g. ":8080"
