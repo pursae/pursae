@@ -1,0 +1,35 @@
+# Render Blueprint: Pursae on SQLite with a persistent disk.
+# Deploy: https://render.com/deploy?repo=https://github.com/pursae/pursae
+# Guide: docs/developer/getting-started/deploy.md#render
+#
+# - One web service built from docker/Dockerfile; the database is a SQLite file on the disk at /data,
+#   next to the uploads, plugins, themes and backups. A disk needs a paid instance type, and a service
+#   with a disk runs as a single instance (what SQLite needs).
+# - PURSAE_SETUP_TOKEN is generated: copy it from the service's Environment tab and open
+#   https://<your-service>.onrender.com/wp-admin/install. The installer keeps that address as the site's
+#   address; after adding a custom domain, change it under Settings › General.
+services:
+  - type: web
+    name: pursae
+    runtime: docker
+    dockerfilePath: ./docker/Dockerfile
+    dockerContext: .
+    plan: 0.5c-512mb
+    healthCheckPath: /healthz
+    autoDeployTrigger: off
+    disk:
+      name: pursae-data
+      mountPath: /data
+      sizeGB: 5
+    envVars:
+      - key: DATABASE_URL
+        value: sqlite:///data/site.db
+      - key: PURSAE_UPLOADS_DIR
+        value: /data/uploads
+      # Render passes service variables to `docker build` as build arguments. Render disks are mounted
+      # owned by root, so the container starts as root and `pursae launch` hands /data to the image's
+      # wpgo user and drops to it before the server starts.
+      - key: PURSAE_USER
+        value: root
+      - key: PURSAE_SETUP_TOKEN
+        generateValue: true

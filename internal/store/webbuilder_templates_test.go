@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"testing"
 
+	"wpgo/internal/db"
 	"wpgo/internal/webbuilder"
 )
 
@@ -58,17 +59,19 @@ func TestWebBuilderTemplates(t *testing.T) {
 	if err := s.Pool.QueryRow(ctx, `SELECT public FROM content_types WHERE slug = 'wb_template'`).Scan(&public); err != nil || public {
 		t.Fatalf("content type: public=%v err=%v", public, err)
 	}
-	var idx int
-	if err := s.Pool.QueryRow(ctx, `SELECT count(*) FROM pg_indexes WHERE indexname = 'posts_wb_templates'`).Scan(&idx); err != nil || idx != 1 {
-		t.Fatalf("index: %d %v", idx, err)
+	if !indexExists(t, s.Pool, "posts_wb_templates") {
+		t.Fatal("index posts_wb_templates missing")
 	}
-	// Idempotent: running the migration again changes nothing and does not fail.
-	sql, err := os.ReadFile("../db/migrations/0029_web_builder_templates.sql")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := s.Pool.Exec(ctx, string(sql)); err != nil {
-		t.Fatalf("second run: %v", err)
+	// Idempotent: running the migration again changes nothing and does not fail. (PostgreSQL migration
+	// file; SQLite's schema is one baseline, migrations_sqlite, applied once by its runner.)
+	if !db.IsSQLite(s.Pool) {
+		sql, err := os.ReadFile("../db/migrations/0029_web_builder_templates.sql")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := s.Pool.Exec(ctx, string(sql)); err != nil {
+			t.Fatalf("second run: %v", err)
+		}
 	}
 
 	// Create: defaults for title, conditions, starter; meta stored as WordPress-style strings.
@@ -168,7 +171,10 @@ func TestWebBuilderTemplates(t *testing.T) {
 	if _, err := s.Pool.Exec(ctx, `UPDATE posts SET meta = meta || '{"_wb_conditions":["include/404"],"_wb_priority":9}' WHERE id = $1`, ftr.ID); err != nil {
 		t.Fatal(err)
 	}
-	got, _ = wb.Template(ctx, ftr.ID)
+	got, err = wb.Template(ctx, ftr.ID)
+	if err != nil {
+		t.Fatalf("native meta: %v", err)
+	}
 	if !slices.Equal(got.Conditions, []string{"include/404"}) || got.Priority != 9 {
 		t.Fatalf("native meta: %+v", got)
 	}

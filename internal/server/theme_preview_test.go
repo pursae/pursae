@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"wpgo/internal/auth"
+	"wpgo/internal/db"
 	"wpgo/internal/store"
 )
 
@@ -92,6 +93,13 @@ func TestThemePreviewSandbox(t *testing.T) {
 		t.Fatalf("login: %d", code)
 	}
 	ctx := context.Background()
+	publicTables := func() int {
+		names, err := db.Tables(ctx, srv.store.Pool)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return len(names)
+	}
 	count := func(q string, args ...any) int {
 		t.Helper()
 		var n int
@@ -120,7 +128,7 @@ func TestThemePreviewSandbox(t *testing.T) {
 		return siteState{
 			Posts: count(`SELECT count(*) FROM posts`), Media: count(`SELECT count(*) FROM media`), Terms: count(`SELECT count(*) FROM terms`),
 			Menus: count(`SELECT count(*) FROM menus`), Widgets: count(`SELECT count(*) FROM widgets`), Users: count(`SELECT count(*) FROM users`),
-			Schemas:  count(`SELECT count(*) FROM pg_tables WHERE schemaname = 'public'`),
+			Schemas:  publicTables(),
 			Blogname: srv.settings.String("blogname"), Stylesheet: srv.settings.String("stylesheet"), Home: srv.settings.String("home"),
 			Uploads: strings.Join(files(srv.cfg.UploadsDir), ","), Themes: strings.Join(files(themesDir), ","),
 		}
@@ -266,8 +274,8 @@ func TestThemePreviewSandbox(t *testing.T) {
 	if _, body, _ := get(t, c, base+"/wp-admin/themes"); strings.Contains(body, `"id":"wpgo-fixture"`) {
 		t.Fatal("the previewed theme is listed as installed")
 	}
-	if count(`SELECT count(*) FROM pg_namespace WHERE nspname = 'wpgo_preview_wpgo_fixture'`) != 1 {
-		t.Fatal("no sandbox schema")
+	if ok, err := srv.previews.sandboxExists(ctx, "wpgo-fixture"); err != nil || !ok {
+		t.Fatalf("no sandbox database: %v", err)
 	}
 
 	// Others: not for non-administrators.
@@ -316,8 +324,9 @@ func TestThemePreviewSandbox(t *testing.T) {
 		t.Fatal("preview after close")
 	}
 	waitReady(t, c, base, "wpgo-fixture")
-	if count(`SELECT count(*) FROM wpgo_preview_wpgo_fixture.posts WHERE meta->>'_wpgo_demo' = 'wpgo-fixture'`) != 7 {
-		t.Fatal("the reopened sandbox lost its demo content")
+	var demo int
+	if err := srv.previews.get("wpgo-fixture").pool.QueryRow(ctx, `SELECT count(*) FROM posts WHERE meta->>'_wpgo_demo' = 'wpgo-fixture'`).Scan(&demo); err != nil || demo != 7 {
+		t.Fatalf("the reopened sandbox lost its demo content: %d, %v", demo, err)
 	}
 
 	// A theme without demo content previews on a fresh site.
@@ -340,8 +349,8 @@ func TestThemePreviewSandbox(t *testing.T) {
 	if code != http.StatusFound || loc != "/wp-admin/theme-install?previews=cleared" {
 		t.Fatalf("clear: %d %s", code, loc)
 	}
-	if n := count(`SELECT count(*) FROM pg_namespace WHERE nspname LIKE 'wpgo\_preview\_%'`); n != 0 {
-		t.Fatalf("%d sandbox schemas left", n)
+	if names, err := db.SchemasWithPrefix(ctx, srv.store.Pool, previewSchemaBase); err != nil || len(names) != 0 {
+		t.Fatalf("sandbox schemas left: %v, %v", names, err)
 	}
 	if _, err := os.Stat(srv.previews.root()); !os.IsNotExist(err) {
 		t.Fatalf("preview directory left: %v", err)

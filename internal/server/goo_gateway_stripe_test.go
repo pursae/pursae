@@ -81,6 +81,7 @@ func TestGooStripeAmount(t *testing.T) {
 // gooFakeStripe is an httptest Stripe: it keeps PaymentIntents in memory and records every request.
 type gooFakeStripe struct {
 	mu       sync.Mutex
+	t        *testing.T
 	srv      *httptest.Server
 	intents  map[string]map[string]any
 	sessions map[string]map[string]any
@@ -131,7 +132,7 @@ var gooFakeCard = map[string]any{"id": "pm_card", "object": "payment_method", "c
 	"card": map[string]any{"brand": "visa", "last4": "4242", "exp_month": float64(4), "exp_year": float64(2030)}}
 
 func newGooFakeStripe(t *testing.T) *gooFakeStripe {
-	f := &gooFakeStripe{intents: map[string]map[string]any{}, sessions: map[string]map[string]any{}}
+	f := &gooFakeStripe{t: t, intents: map[string]map[string]any{}, sessions: map[string]map[string]any{}}
 	idem := map[string]map[string]any{}
 	f.srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		f.mu.Lock()
@@ -250,6 +251,9 @@ func (f *gooFakeStripe) succeed(pid string, saveCard bool) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	pi := f.intents[pid]
+	if pi == nil {
+		f.t.Fatalf("fake Stripe: no payment intent %q (the order never created one)", pid)
+	}
 	pi["status"], pi["amount_received"] = "succeeded", pi["amount"]
 	if saveCard {
 		pi["payment_method"] = "pm_card"

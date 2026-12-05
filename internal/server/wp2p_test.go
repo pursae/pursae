@@ -25,6 +25,7 @@ import (
 	"time"
 
 	"wpgo/internal/auth"
+	"wpgo/internal/db/dbtest"
 
 	"wpgo/internal/store"
 )
@@ -497,12 +498,28 @@ func TestWP2PImportSite(t *testing.T) {
 	blue, _ := srv.store.PostBySlug(ctx, "product_variation", "hoodie-blue")
 
 	// Tax rate, coupon, orders.
-	var rateID int64
-	if err := srv.store.Pool.QueryRow(ctx, `SELECT id FROM goo_tax_rates WHERE country = 'DE' AND name = 'MwSt' AND postcodes = '{}'`).Scan(&rateID); err != nil {
+	// The rates are read through the store's own reader, so the postcode lists compare as Go slices
+	// on both databases (a '{…}' array literal is PostgreSQL's text form only).
+	rates, err := srv.gooTaxRates(ctx, "*")
+	if err != nil {
 		t.Fatal(err)
 	}
+	var rateID int64
 	var islandRate int
-	_ = srv.store.Pool.QueryRow(ctx, `SELECT count(*) FROM goo_tax_rates WHERE country = 'DE' AND postcodes = '{27498}'`).Scan(&islandRate)
+	for _, r := range rates {
+		if r.Country != "DE" {
+			continue
+		}
+		if rateID == 0 && r.Name == "MwSt" && len(r.Postcodes) == 0 {
+			rateID = r.ID
+		}
+		if slices.Equal(r.Postcodes, []string{"27498"}) {
+			islandRate++
+		}
+	}
+	if rateID == 0 {
+		t.Fatal("the DE MwSt rate without postcodes was not imported")
+	}
 	if islandRate != 1 {
 		t.Errorf("the rate that differs by postcode: %d", islandRate)
 	}
@@ -537,8 +554,14 @@ func TestWP2PImportSite(t *testing.T) {
 	if found, _, err := srv.gooQueryOrders(ctx, gooOrderQuery{Search: "#50"}); err != nil || len(found) != 1 || found[0].ID != o.ID {
 		t.Errorf("searching #50: %v %v", found, err)
 	}
+	// The next id the table hands out: PostgreSQL's sequence, SQLite's AUTOINCREMENT counter (which the
+	// import raises through db.RaiseSerial).
+	nextIDSQL := `SELECT nextval(pg_get_serial_sequence('goo_orders', 'id'))`
+	if dbtest.SQLite() {
+		nextIDSQL = `SELECT coalesce((SELECT seq FROM sqlite_sequence WHERE name = 'goo_orders'), 0) + 1`
+	}
 	var nextID int64
-	_ = srv.store.Pool.QueryRow(ctx, `SELECT nextval(pg_get_serial_sequence('goo_orders', 'id'))`).Scan(&nextID)
+	_ = srv.store.Pool.QueryRow(ctx, nextIDSQL).Scan(&nextID)
 	if nextID <= 54 {
 		t.Errorf("the next order id %d is not after the imported numbers", nextID)
 	}

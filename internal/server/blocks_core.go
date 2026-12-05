@@ -46,6 +46,14 @@ type renderCtx struct {
 	mainLoop     bool // in_the_loop() && is_main_query()
 	mediaCount   int
 	priorityDone bool
+
+	theme    *Theme      // the theme rendering (block supports read its theme.json); nil: the active theme
+	supports *rcSupports // block supports state (block_supports.go), created on first use
+	uniqueN  int         // wp_unique_id()'s counter (one for every prefix)
+
+	blockTemplates bool            // the page renders from block templates (block_templates.go)
+	seenParts      map[string]bool // template parts being rendered (render_block_core_template_part's $seen_ids)
+	seenPatterns   map[string]bool // patterns being rendered (render_block_core_pattern's $seen_refs)
 }
 
 type renderKey struct{}
@@ -66,12 +74,22 @@ func (rc *renderCtx) enterNested() bool {
 }
 
 func withRender(ctx context.Context, rc *renderCtx) context.Context {
-	return context.WithValue(ctx, renderKey{}, rc)
+	ctx = context.WithValue(ctx, renderKey{}, rc)
+	if rc != nil && rc.s != nil {
+		ctx = blocks.WithSupports(ctx, lazySupports{rc})
+	}
+	return ctx
 }
 
 func renderFrom(ctx context.Context) *renderCtx {
 	rc, _ := ctx.Value(renderKey{}).(*renderCtx)
 	return rc
+}
+
+// uniqueIDGlobal is wp_unique_id(): one counter for every prefix.
+func (rc *renderCtx) uniqueIDGlobal(prefix string) string {
+	rc.uniqueN++
+	return prefix + strconv.Itoa(rc.uniqueN)
 }
 
 // uniqueID is wp_unique_id().
@@ -121,72 +139,16 @@ func wrapperClass(b *blocks.Block, extra string) string {
 	return `class="` + html.EscapeString(strings.Join(classes, " ")) + `"`
 }
 
-// rootPaddingAware is theme.json's settings.useRootPaddingAwareAlignments of the active theme: constrained
-// layouts then get has-global-padding (wp_render_layout_support_flag).
-func (s *Server) rootPaddingAware() bool {
-	if s == nil || s.settings == nil {
-		return false
-	}
-	t := s.activeTheme()
-	if t == nil || t.Settings == nil {
-		return false
-	}
-	v, _ := t.Settings["useRootPaddingAwareAlignments"].(bool)
-	return v
-}
-
-// blockLayoutType is the layout type of a block's layout attribute (wp_render_layout_support_flag()):
-// flow, constrained, flex or grid. "default", a missing type and any unknown value are flow, so the
-// attribute can never put arbitrary text into the class names; with inherit, the legacy "inherit
-// default layout" toggle means constrained.
-func blockLayoutType(b *blocks.Block, inherit bool) string {
-	l, ok := b.Attrs["layout"].(map[string]any)
-	if !ok {
-		return "flow"
-	}
-	t, _ := l["type"].(string)
-	switch t {
-	case "flow", "constrained", "flex", "grid":
-		return t
-	}
-	if inherit && (t == "" || t == "default") {
-		if v, ok := l["inherit"].(bool); ok && v {
-			return "constrained"
-		}
-	}
-	return "flow"
-}
-
 func registerCoreBlocks(s *Server) {
+	blocks.SetDefaultSupports(s.defaultBlockSupports) // block_supports.go
 	registerGooBlocks(s)
 	registerGooCartBlocks(s) // woocommerce/cart, woocommerce/checkout (goo_blocks_cart.go)
 	blocks.RegisterDynamic("core/heading", func(_ context.Context, _ *blocks.Block, content string) string {
 		return blocks.AddClass(content, "wp-block-heading", "h1", "h2", "h3", "h4", "h5", "h6")
 	})
 
-	// Layout support (wp_render_layout_support_flag) for the flow and flex layouts used by
-	// classic themes; constrained layouts get their class names.
-	layout := func(name string) blocks.RenderFunc {
-		return func(_ context.Context, b *blocks.Block, content string) string {
-			typ := blockLayoutType(b, true)
-			if name == "columns" || name == "buttons" || name == "social-links" || name == "gallery" {
-				typ = "flex"
-			}
-			cls := "is-layout-" + typ + " wp-block-" + name + "-is-layout-" + typ
-			if typ == "constrained" && s.rootPaddingAware() {
-				cls = "has-global-padding " + cls // theme.json's useRootPaddingAwareAlignments
-			}
-			return blocks.AddClass(content, cls)
-		}
-	}
-	for _, n := range []string{"group", "columns", "column", "buttons", "social-links", "quote", "details", "gallery"} {
-		blocks.RegisterDynamic("core/"+n, layout(n))
-	}
-	// The cover block's layout applies to its inner container.
-	blocks.RegisterDynamic("core/cover", func(_ context.Context, b *blocks.Block, content string) string {
-		typ := blockLayoutType(b, false)
-		return strings.Replace(content, `class="wp-block-cover__inner-container`, `class="wp-block-cover__inner-container is-layout-`+typ+` wp-block-cover-is-layout-`+typ, 1)
-	})
+	// Layout support (is-layout-*, wp-container-* and their rules) runs for every block through the
+	// render's block supports (block_supports.go, internal/blocksupports).
 
 	blocks.RegisterDynamic("core/search", renderSearchBlock)
 	blocks.RegisterDynamic("core/latest-posts", renderLatestPosts)
@@ -204,9 +166,12 @@ func registerCoreBlocks(s *Server) {
 	blocks.RegisterDynamic("core/nextpage", func(_ context.Context, _ *blocks.Block, content string) string {
 		return content
 	})
+	blocks.RegisterDynamic("core/template-part", s.renderTemplatePart) // block_templates.go
+	blocks.RegisterDynamic("core/pattern", s.renderPatternBlock)
 	registerSiteBlocks(s)
 	registerQueryBlocks(s)
 	registerMoreQueryBlocks(s)
+	registerFSEBlocks(s) // fse_blocks.go: 1:1 ports, registered last
 }
 
 func renderSearchBlock(ctx context.Context, b *blocks.Block, _ string) string {
@@ -223,7 +188,7 @@ func renderSearchBlock(ctx context.Context, b *blocks.Block, _ string) string {
 	useIcon := attrBool(b, "buttonUseIcon", false)
 	showLabel := attrBool(b, "showLabel", true)
 	placeholder := attrStr(b, "placeholder", "")
-	id := rc.uniqueID("wp-block-search__input-")
+	id := rc.uniqueIDGlobal("wp-block-search__input-") // wp_unique_id(): one counter for every prefix
 
 	var classes []string
 	switch position {
@@ -250,7 +215,7 @@ func renderSearchBlock(ctx context.Context, b *blocks.Block, _ string) string {
 	var sb strings.Builder
 	action, hidden := searchFormAction(rc.lb) // the language home; ?lang= as a hidden input in query mode
 	fmt.Fprintf(&sb, `<form role="search" method="get" action="%s" %s><label class="%s" for="%s">%s</label><div class="wp-block-search__inside-wrapper">`,
-		html.EscapeString(action), wrapperClass(b, strings.Join(classes, " ")), labelClass, id, html.EscapeString(label))
+		html.EscapeString(action), wrapperAttrs(ctx, b, strings.Join(classes, " ")), labelClass, id, html.EscapeString(label))
 	fmt.Fprintf(&sb, `<input class="wp-block-search__input" id="%s" placeholder="%s" value="%s" type="search" name="s" required />`,
 		id, html.EscapeString(placeholder), html.EscapeString(rc.search))
 	if position != "no-button" {
@@ -365,7 +330,7 @@ func renderLatestPosts(ctx context.Context, b *blocks.Block, _ string) string {
 	if attrBool(b, "displayAuthor", false) {
 		classes = append(classes, "has-author")
 	}
-	return fmt.Sprintf(`<ul %s>%s</ul>`, wrapperClass(b, strings.Join(classes, " ")), items.String())
+	return fmt.Sprintf(`<ul %s>%s</ul>`, wrapperAttrs(ctx, b, strings.Join(classes, " ")), items.String())
 }
 
 func renderLatestComments(ctx context.Context, b *blocks.Block, _ string) string {
@@ -484,9 +449,9 @@ func renderLatestComments(ctx context.Context, b *blocks.Block, _ string) string
 	}
 	if len(comments) == 0 {
 		classes = append(classes, "no-comments")
-		return fmt.Sprintf(`<div %s>No comments to show.</div>`, wrapperClass(b, strings.Join(classes, " ")))
+		return fmt.Sprintf(`<div %s>No comments to show.</div>`, wrapperAttrs(ctx, b, strings.Join(classes, " ")))
 	}
-	return fmt.Sprintf(`<ol %s>%s</ol>`, wrapperClass(b, strings.Join(classes, " ")), items.String())
+	return fmt.Sprintf(`<ol %s>%s</ol>`, wrapperAttrs(ctx, b, strings.Join(classes, " ")), items.String())
 }
 
 func renderArchives(ctx context.Context, b *blocks.Block, _ string) string {
@@ -515,10 +480,10 @@ func renderArchives(ctx context.Context, b *blocks.Block, _ string) string {
 		}
 		return fmt.Sprintf(`<div %s><label for="%s" class="%s">Archives</label>
 		<select id="%s" name="archive-dropdown">
-		<option value="">Select Month</option>%s</select><script%s>(function(){var d=document.getElementById(%s);if(d){d.addEventListener("change",function(){var v=this.options[this.selectedIndex].value;if(v){document.location.href=v;}});}})();</script></div>`, wrapperClass(b, "wp-block-archives-dropdown"), id, labelClass, id, opts.String(), cspNonceAttr(), strconvQuote(id))
+		<option value="">Select Month</option>%s</select><script%s>(function(){var d=document.getElementById(%s);if(d){d.addEventListener("change",function(){var v=this.options[this.selectedIndex].value;if(v){document.location.href=v;}});}})();</script></div>`, wrapperAttrs(ctx, b, "wp-block-archives-dropdown"), id, labelClass, id, opts.String(), cspNonceAttr(), strconvQuote(id))
 	}
 	if len(months) == 0 {
-		return fmt.Sprintf(`<div %s>No archives to show.</div>`, wrapperClass(b, "wp-block-archives-list"))
+		return fmt.Sprintf(`<div %s>No archives to show.</div>`, wrapperAttrs(ctx, b, "wp-block-archives-list"))
 	}
 	var items strings.Builder
 	for _, m := range months {
@@ -529,7 +494,7 @@ func renderArchives(ctx context.Context, b *blocks.Block, _ string) string {
 		}
 		items.WriteString("</li>\n")
 	}
-	return fmt.Sprintf(`<ul %s>%s</ul>`, wrapperClass(b, "wp-block-archives-list"), items.String())
+	return fmt.Sprintf(`<ul %s>%s</ul>`, wrapperAttrs(ctx, b, "wp-block-archives-list"), items.String())
 }
 
 func renderCategories(ctx context.Context, b *blocks.Block, _ string) string {
@@ -583,7 +548,7 @@ func renderCategories(ctx context.Context, b *blocks.Block, _ string) string {
 			fmt.Fprintf(&opts, `<option class="level-%d" value="%s">%s%s</option>`, t.Depth, html.EscapeString(t.Slug), strings.Repeat("&nbsp;&nbsp;&nbsp;", t.Depth*boolInt(hier)), text)
 		}
 		return fmt.Sprintf(`<div %s><label class="wp-block-categories__label" for="%s">Categories</label><select name='category_name' id='%s' class='postform'>%s</select></div>`,
-			wrapperClass(b, "wp-block-categories-dropdown wp-block-categories-taxonomy-"+tax), id, id, opts.String())
+			wrapperAttrs(ctx, b, "wp-block-categories-dropdown wp-block-categories-taxonomy-"+tax), id, id, opts.String())
 	}
 	var items strings.Builder
 	if len(terms) == 0 {
@@ -631,7 +596,7 @@ func renderCategories(ctx context.Context, b *blocks.Block, _ string) string {
 	} else {
 		write(0, terms)
 	}
-	return fmt.Sprintf(`<ul %s>%s</ul>`, wrapperClass(b, "wp-block-categories-list wp-block-categories-taxonomy-"+tax), items.String())
+	return fmt.Sprintf(`<ul %s>%s</ul>`, wrapperAttrs(ctx, b, "wp-block-categories-list wp-block-categories-taxonomy-"+tax), items.String())
 }
 
 // renderSyncedPattern renders a reusable block (wp_block post) with recursion guards.

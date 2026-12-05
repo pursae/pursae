@@ -31,10 +31,10 @@ func TestHeadlessWebhookSecretsSealed(t *testing.T) {
 
 	// A legacy plain row reads as it is, then start-up seals it.
 	var legacy int64
-	if err := srv.store.Pool.QueryRow(ctx, `INSERT INTO hg_webhooks(name, url, events, headers, secret) VALUES ('Old', 'https://hooks.example/old', '{entry.create}', '{"Authorization":"Bearer old-token"}', 'old-secret') RETURNING id`).Scan(&legacy); err != nil {
+	if err := srv.store.Pool.QueryRow(ctx, `INSERT INTO hg_webhooks(name, url, events, headers, secret) VALUES ('Old', 'https://hooks.example/old', $1, '{"Authorization":"Bearer old-token"}', 'old-secret') RETURNING id`, []string{"entry.create"}).Scan(&legacy); err != nil {
 		t.Fatal(err)
 	}
-	if o := srv.hgWebhookByID(ctx, legacy); o.Secret != "old-secret" || o.Headers["Authorization"] != "Bearer old-token" {
+	if o := srv.hgWebhookByID(ctx, legacy); o == nil || o.Secret != "old-secret" || o.Headers["Authorization"] != "Bearer old-token" {
 		t.Fatalf("legacy row: %+v", o)
 	}
 	srv.sealStoredSecrets(ctx)
@@ -42,7 +42,7 @@ func TestHeadlessWebhookSecretsSealed(t *testing.T) {
 	if strings.Contains(secret, "old-secret") || strings.Contains(headers, "old-token") {
 		t.Fatalf("legacy row not sealed: %q %s", secret, headers)
 	}
-	if o := srv.hgWebhookByID(ctx, legacy); o.Secret != "old-secret" || o.Headers["Authorization"] != "Bearer old-token" {
+	if o := srv.hgWebhookByID(ctx, legacy); o == nil || o.Secret != "old-secret" || o.Headers["Authorization"] != "Bearer old-token" {
 		t.Fatalf("legacy row after sealing: %+v", o)
 	}
 }

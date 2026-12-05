@@ -1,0 +1,31 @@
+{
+  "description": "User global styles that reach most of the stylesheet code: custom properties, user fonts and sizes, a root background image, custom CSS, element and block pseudo states, responsive (@tablet/@mobile) block styles, a block style variation, block elements, block custom CSS, duotone and the separator color rule.",
+  "kind": "blocks",
+  "user_styles": {
+    "settings": {
+      "custom": {"lineHeight": {"tight": "1.1"}, "fontWeight/bold": "700"},
+      "typography": {
+        "fontFamilies": [{"slug": "inter", "name": "Inter", "fontFamily": "Inter, sans-serif"}],
+        "fontSizes": [{"slug": "huge", "name": "Huge", "size": "4rem"}, {"slug": "tiny", "name": "Tiny", "size": "12px", "fluid": false}]
+      },
+      "color": {"gradients": [{"slug": "sunset", "name": "Sunset", "gradient": "linear-gradient(90deg,#f00 0%,#ff0 100%)"}]}
+    },
+    "styles": {
+      "background": {"backgroundImage": {"url": "https://example.test/bg.jpg"}, "backgroundSize": "cover"},
+      "css": "body{outline:0}",
+      "spacing": {"padding": {"top": "1rem", "bottom": "1rem", "left": "2rem", "right": "2rem"}},
+      "elements": {
+        "button": {":hover": {"color": {"background": "#000000"}}},
+        "link": {":focus": {"typography": {"textDecoration": "underline dotted"}}}
+      },
+      "blocks": {
+        "core/button": {":hover": {"color": {"text": "#ffffff"}}, "@tablet": {"typography": {"fontSize": "1rem"}}},
+        "core/group": {"variations": {"section-2": {"color": {"background": "#eeeeee"}}}, "elements": {"link": {"color": {"text": "#ff0000"}}}, "css": "& p{margin:0}"},
+        "core/image": {"filter": {"duotone": "var:preset|duotone|dark-grayscale"}, "border": {"radius": "8px"}},
+        "core/heading": {"typography": {"textTransform": "uppercase"}, "@mobile": {"typography": {"fontSize": "2rem"}}},
+        "core/separator": {"color": {"background": "#333333"}}
+      }
+    }
+  },
+  "markup": "<!-- wp:group {\"className\":\"is-style-section-2\",\"layout\":{\"type\":\"constrained\"}} -->\n<div class=\"wp-block-group is-style-section-2\"><!-- wp:heading -->\n<h2 class=\"wp-block-heading\">Hi <a href=\"/a\">there</a></h2>\n<!-- /wp:heading -->\n\n<!-- wp:buttons -->\n<div class=\"wp-block-buttons\"><!-- wp:button -->\n<div class=\"wp-block-button\"><a class=\"wp-block-button__link wp-element-button\">Go</a></div>\n<!-- /wp:button --></div>\n<!-- /wp:buttons -->\n\n<!-- wp:image -->\n<figure class=\"wp-block-image\"><img src=\"https://example.test/a.jpg\" alt=\"\"/></figure>\n<!-- /wp:image -->\n\n<!-- wp:separator -->\n<hr class=\"wp-block-separator has-alpha-channel-opacity\"/>\n<!-- /wp:separator --></div>\n<!-- /wp:group -->"
+}

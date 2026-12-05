@@ -314,7 +314,9 @@ func TestGolylangRESTTranslationsKeepUneditablePartner(t *testing.T) {
 	adminEN, _ := pllCreatePost(t, c, base, "?lang=en", "Admin English")
 	pllR2Link(t, c, base, adminEN, map[string]int64{"fr": frID})
 	ownEN, _ := pllCreatePost(t, ac, base, "?lang=en", "Writer English")
-	pllREST(t, ac, base, http.MethodPost, "/wp-json/wp/v2/posts/"+itoa64(frID), map[string]any{"translations": map[string]int64{"en": ownEN}})
+	if code, obj, _ := pllREST(t, ac, base, http.MethodPost, "/wp-json/wp/v2/posts/"+itoa64(frID), map[string]any{"translations": map[string]int64{"en": ownEN}}); code != http.StatusForbidden || obj["code"] != "rest_forbidden" {
+		t.Fatalf("author translations replacing the administrator's partner: %d %v", code, obj)
+	}
 	if got := srv.pllTranslations(ctx, pllPost, adminEN); got["fr"] != frID {
 		t.Fatalf("the administrator's post was pushed out of its group: %v", got)
 	}

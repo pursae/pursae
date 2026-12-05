@@ -1003,6 +1003,12 @@ func parsePackageTemplates(fsys fs.FS, dir string, funcs template.FuncMap) (*tem
 func (s *Server) renderSiteTemplate(c *gin.Context, v *siteView, status int) {
 	set := s.tmpl.getTheme(true, v.Theme.Slug)
 	name := "theme/" + v.Template
+	if v.Theme.Package == nil && s.useBlockTemplates(v.Theme) && set.Lookup("theme/canvas") != nil {
+		if out, ok := s.renderBlockTemplatePage(v.ctx, v); ok { // block_templates.go
+			v.Data["BlockTemplate"] = out
+			name = "theme/canvas"
+		}
+	}
 	if v.Theme.Package != nil {
 		name = "index"
 		for _, cand := range themeTemplateCandidates(v.Q) {

@@ -42,12 +42,18 @@ const wxrBlockThemeFixture = `<?xml version="1.0" encoding="UTF-8"?>
 <wp:post_id>20</wp:post_id><wp:post_date>2024-01-02 10:00:00</wp:post_date><wp:post_name>header-navigation</wp:post_name><wp:status>publish</wp:status><wp:post_type>wp_navigation</wp:post_type></item>
 <item><title>Draft navigation</title><content:encoded><![CDATA[<!-- wp:navigation-link {"label":"X","url":"https://old.test/x/","kind":"custom"} /-->]]></content:encoded>
 <wp:post_id>21</wp:post_id><wp:post_date>2024-01-02 10:00:00</wp:post_date><wp:post_name>draft-navigation</wp:post_name><wp:status>draft</wp:status><wp:post_type>wp_navigation</wp:post_type></item>
-<item><title>Single Posts</title><content:encoded><![CDATA[<!-- wp:template-part {"slug":"header"} /-->]]></content:encoded>
-<wp:post_id>30</wp:post_id><wp:post_date>2024-01-02 10:00:00</wp:post_date><wp:post_name>single</wp:post_name><wp:status>publish</wp:status><wp:post_type>wp_template</wp:post_type></item>
+<item><title>Single Posts</title><content:encoded><![CDATA[<!-- wp:template-part {"slug":"header"} /-->
+<!-- wp:navigation {"ref":20,"overlayMenu":"never"} /-->]]></content:encoded>
+<wp:post_id>30</wp:post_id><wp:post_date>2024-01-02 10:00:00</wp:post_date><wp:post_name>single</wp:post_name><wp:status>publish</wp:status><wp:post_type>wp_template</wp:post_type>
+<category domain="wp_theme" nicename="twentytwentyfive"><![CDATA[twentytwentyfive]]></category></item>
 <item><title>Header</title><content:encoded><![CDATA[<!-- wp:site-title /-->]]></content:encoded>
-<wp:post_id>31</wp:post_id><wp:post_date>2024-01-02 10:00:00</wp:post_date><wp:post_name>header</wp:post_name><wp:status>publish</wp:status><wp:post_type>wp_template_part</wp:post_type></item>
-<item><title>Custom Styles</title><content:encoded><![CDATA[{"version":3,"isGlobalStylesUserThemeJSON":true}]]></content:encoded>
-<wp:post_id>32</wp:post_id><wp:post_date>2024-01-02 10:00:00</wp:post_date><wp:post_name>wp-global-styles-twentytwentyfive</wp:post_name><wp:status>publish</wp:status><wp:post_type>wp_global_styles</wp:post_type></item>
+<wp:post_id>31</wp:post_id><wp:post_date>2024-01-02 10:00:00</wp:post_date><wp:post_name>header</wp:post_name><wp:status>publish</wp:status><wp:post_type>wp_template_part</wp:post_type>
+<category domain="wp_theme" nicename="twentytwentyfive"><![CDATA[twentytwentyfive]]></category><category domain="wp_template_part_area" nicename="header"><![CDATA[header]]></category></item>
+<item><title>Custom Styles</title><content:encoded><![CDATA[{"version":3,"isGlobalStylesUserThemeJSON":true,"styles":{"color":{"background":"#123456","text":"red;}body{display:none"}}}]]></content:encoded>
+<wp:post_id>32</wp:post_id><wp:post_date>2024-01-02 10:00:00</wp:post_date><wp:post_name>wp-global-styles-twentytwentyfive</wp:post_name><wp:status>publish</wp:status><wp:post_type>wp_global_styles</wp:post_type>
+<category domain="wp_theme" nicename="twentytwentyfive"><![CDATA[twentytwentyfive]]></category></item>
+<item><title>Inter</title><content:encoded><![CDATA[{"fontFamily":"Inter"}]]></content:encoded>
+<wp:post_id>33</wp:post_id><wp:post_date>2024-01-02 10:00:00</wp:post_date><wp:post_name>inter</wp:post_name><wp:status>publish</wp:status><wp:post_type>wp_font_family</wp:post_type></item>
 </channel></rss>`
 
 func TestWXRImportBlockTheme(t *testing.T) {
@@ -59,12 +65,28 @@ func TestWXRImportBlockTheme(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if rep.Navigations != 1 || rep.SkippedSiteEditor != 3 || rep.MenuItems != 3 {
+	// Imported: both navigation menus, the template, the part and the global styles; the font is not.
+	if rep.Navigations != 1 || rep.SiteEditor != 5 || rep.SkippedSiteEditor != 1 || rep.MenuItems != 3 {
 		t.Errorf("report: %+v", rep)
 	}
 	log := strings.Join(rep.Log, "\n")
-	if strings.Contains(log, "Invalid post type") || !strings.Contains(log, "Skipped 3 Site Editor items") || !strings.Contains(log, "Primary Menu") {
+	if strings.Contains(log, "Invalid post type") || !strings.Contains(log, "Skipped 1 Font Library items") || !strings.Contains(log, "Primary Menu") {
 		t.Errorf("log:\n%s", log)
+	}
+	nav, err := srv.store.PostBySlug(ctx, "wp_navigation", "header-navigation")
+	if err != nil || nav == nil || nav.Status != "publish" || !strings.Contains(nav.Content, `"label":"About"`) {
+		t.Fatalf("wp_navigation: %+v %v", nav, err)
+	}
+	single, err := srv.store.PostBySlug(ctx, wpTemplateType, "single")
+	if err != nil || single.Meta["theme"] != "twentytwentyfive" || !strings.Contains(single.Content, `{"ref":`+itoa64(nav.ID)+`,"overlayMenu":"never"}`) {
+		t.Errorf("template: %+v %v", single, err)
+	}
+	if part, err := srv.store.PostBySlug(ctx, wpTemplatePartType, "header"); err != nil || part.Meta["theme"] != "twentytwentyfive" || part.Meta["area"] != "header" {
+		t.Errorf("template part: %+v %v", part, err)
+	}
+	gs, err := srv.userGlobalStylesPost(ctx, "twentytwentyfive", false)
+	if err != nil || gs == nil || !strings.Contains(gs.Content, "#123456") || strings.Contains(gs.Content, "display:none") {
+		t.Errorf("global styles: %+v %v", gs, err)
 	}
 	menus, err := srv.store.Menus(ctx)
 	if err != nil || len(menus) != 1 || menus[0].Name != "Header navigation" || !menus[0].HasLocation("primary") {
@@ -114,6 +136,11 @@ func TestWXRImportBlockTheme(t *testing.T) {
 	}
 	if menus, _ := srv.store.Menus(ctx); len(menus) != 1 {
 		t.Errorf("re-import menus: %d", len(menus))
+	}
+	var n int
+	_ = srv.store.Pool.QueryRow(ctx, `SELECT count(*) FROM posts WHERE type IN ('wp_template', 'wp_template_part', 'wp_navigation', 'wp_global_styles')`).Scan(&n)
+	if n != 5 {
+		t.Errorf("re-import: %d Site Editor posts, want 5", n)
 	}
 }
 

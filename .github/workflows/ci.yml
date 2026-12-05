@@ -79,22 +79,42 @@ jobs:
       - name: test
         run: go test ./... -p 1 -count=1 -timeout 55m
 
-  # The branch protection on main requires a check called `test`; the matrix legs report as test (pg16) and
-  # test (pg17). This job keeps the `test` context and fails unless every leg succeeded (a failed, cancelled
-  # or skipped leg fails it).
+  # The same suite on SQLite (plan for #285, §8.2 rule 4): PURSAE_TEST_DIALECT=sqlite, no database service.
+  # Integration tests open a fresh database file each (internal/db/dbtest); the PostgreSQL-only ones skip.
+  # One of test-result's needs: the required `test` check covers both databases.
+  test-sqlite:
+    name: test (sqlite)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      CGO_ENABLED: "0"
+      PURSAE_TEST_DIALECT: sqlite
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: test
+        run: go test ./... -p 1 -count=1 -timeout 55m
+
+  # The branch protection on main requires a check called `test`; the legs report as test (pg16),
+  # test (pg17) and test (sqlite). This job keeps the `test` context and fails unless every leg succeeded
+  # (a failed, cancelled or skipped leg fails it).
   test-result:
     name: test
-    needs: test
+    needs: [test, test-sqlite]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: every PostgreSQL leg passed
+      - name: every PostgreSQL and SQLite leg passed
         env:
-          RESULT: ${{ needs.test.result }}
+          PG: ${{ needs.test.result }}
+          SQLITE: ${{ needs.test-sqlite.result }}
         run: |
-          echo "test matrix: $RESULT"
-          test "$RESULT" = success
+          echo "test (pg16/pg17): $PG, test (sqlite): $SQLITE"
+          test "$PG" = success
+          test "$SQLITE" = success
 
   # Upgrade path: v0.2.0 and the three newest releases each install and fill a site, then this commit
   # migrates and serves it and checks that every user, post, page, term, comment, menu, media file,
@@ -318,6 +338,10 @@ jobs:
         env:
           DATABASE_URL: postgres://wpgo:wpgo@localhost:5432/wpgo?sslmode=disable
         run: tools/smoke-test.sh ./pursae
+      - name: smoke test (SQLite)
+        env:
+          DATABASE_URL: sqlite:///tmp/pursae-smoke-sqlite.db
+        run: tools/smoke-test.sh ./pursae
 
   # macos-latest is arm64 (the release's darwin-arm64 binary). PostgreSQL 17 from Homebrew, initialised
   # and started for the job.
@@ -346,9 +370,14 @@ jobs:
         env:
           DATABASE_URL: postgres://wpgo@127.0.0.1:5432/wpgo?sslmode=disable
         run: tools/smoke-test.sh ./pursae
+      - name: smoke test (SQLite)
+        env:
+          DATABASE_URL: sqlite:///tmp/pursae-smoke-sqlite.db
+        run: tools/smoke-test.sh ./pursae
 
-  # The container image (docker/Dockerfile, not pushed): it builds, starts against PostgreSQL, passes its
-  # own HEALTHCHECK command and /healthz, runs as the unprivileged user and locks the installer.
+  # The container image (docker/Dockerfile; not pushed here, image.yml publishes release tags): it builds,
+  # starts against PostgreSQL, passes its own HEALTHCHECK command and /healthz, runs as the unprivileged
+  # user and locks the installer.
   docker:
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -436,5 +465,38 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: e2e-results
+          path: builder/.work/e2e/
+          retention-days: 7
+
+  # The same browser tests on a SQLite file (#285): the admin and editor flows on both databases.
+  e2e-sqlite:
+    name: e2e (sqlite)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      CGO_ENABLED: "0"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: builder/.nvmrc
+          cache: npm
+          cache-dependency-path: builder/package-lock.json
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: npm ci
+        run: cd builder && npm ci --ignore-scripts --no-audit --no-fund
+      - name: Playwright Chromium
+        run: cd builder && npx playwright install --with-deps chromium
+      - name: build (release flags)
+        run: go build -trimpath -buildmode=exe -tags nodynamic -ldflags "-s -w" -o bin/pursae ./cmd/wpgo
+      - name: make e2e-run
+        run: make e2e-run E2E_DATABASE_URL='sqlite:///tmp/pursae-e2e.db'
+      - name: upload the server log and traces
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-sqlite-results
           path: builder/.work/e2e/
           retention-days: 7

@@ -11,7 +11,8 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgxpool"
+
+	"wpgo/internal/db"
 )
 
 const (
@@ -40,13 +41,13 @@ type Session struct {
 }
 
 type Manager struct {
-	pool   *pgxpool.Pool
+	pool   db.DB
 	secret []byte
 	// Idle, when set, returns the idle timeout: a session unused for longer ends (0: never).
 	Idle func() time.Duration
 }
 
-func NewManager(pool *pgxpool.Pool, secret string) *Manager {
+func NewManager(pool db.DB, secret string) *Manager {
 	return &Manager{pool: pool, secret: []byte(secret)}
 }
 

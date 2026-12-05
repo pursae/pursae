@@ -74,6 +74,20 @@ func IssueSetupToken(ctx context.Context, q querier) (string, error) {
 	return token, nil
 }
 
+// UseSetupToken makes token the setup token of an uninstalled site, replacing a stored one: the
+// database setup screen (cmd/wpgo) printed it before there was a database, and the installer must
+// accept the same link. Like any stored token, `pursae setup-token` can replace it. Nothing happens
+// on an installed site.
+func UseSetupToken(ctx context.Context, q querier, token string) error {
+	installed, err := siteInstalled(ctx, q)
+	if err != nil || installed {
+		return err
+	}
+	_, err = q.Exec(ctx, `INSERT INTO setup_token (id, token_hash, created_at) VALUES (1, $1, now())
+		ON CONFLICT (id) DO UPDATE SET token_hash = EXCLUDED.token_hash, created_at = EXCLUDED.created_at`, hashSetupToken(token))
+	return err
+}
+
 // EnsureSetupToken runs at start-up. On an uninstalled site without PURSAE_SETUP_TOKEN it generates the
 // setup token unless another process (or an earlier run) already did, and returns it so it can be
 // printed; "" means there is nothing to print (installed, token from the environment, or already issued).

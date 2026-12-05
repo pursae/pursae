@@ -2,7 +2,7 @@ COMPOSE = docker compose -f docker/compose.yaml
 # Production: the development file plus compose.prod.yaml, settings from docker/.env (see docker/.env.example).
 PROD = docker compose $(if $(wildcard docker/.env),--env-file docker/.env) -f docker/compose.yaml -f docker/compose.prod.yaml
 
-.PHONY: bench dev db test upgrade-test wp2p-test docker-up docker-down prod-up prod-down prod-logs docker-test build publish-themes builder builder-watch builder-test builder-parity builder-fidelity builder-bump release lint e2e e2e-run smoke
+.PHONY: bench dev db test test-pg test-sqlite upgrade-test wp2p-test docker-up docker-down prod-up prod-down prod-logs docker-test build publish-themes builder builder-watch builder-test builder-parity builder-fidelity builder-bump release lint e2e e2e-run smoke fse-reference
 
 ## dev: run Postgres in Docker and the app locally, reading templates from ./web
 dev: db
@@ -24,14 +24,24 @@ build:
 	CGO_ENABLED=0 go build -buildmode=exe -tags nodynamic -o bin/pursae ./cmd/wpgo
 	cp bin/pursae bin/wpgo
 
-## test: unit tests plus the Postgres integration tests against the compose database. -p 1: the packages
+## test: the whole suite on both databases, PostgreSQL first (test-pg, then test-sqlite).
+test: test-pg test-sqlite
+
+## test-pg: unit tests plus the integration tests on PostgreSQL (the compose database). -p 1: the packages
 ## with integration tests (server, store, settings) each drop and recreate PURSAE_TEST_DB, so they must not
 ## run at the same time; the internal/server suite alone takes about ten minutes, past go test's default
 ## timeout. TEST_DB names the database (default wpgo_test): give parallel checkouts their own.
 TEST_DB ?= wpgo_test
-test: db
+test-pg: db
+	PURSAE_TEST_DIALECT=postgres \
 	PURSAE_TEST_ADMIN_DB=postgres://wpgo:wpgo@localhost:$${PURSAE_DB_PORT:-$${WPGO_DB_PORT:-5432}}/wpgo?sslmode=disable \
 	PURSAE_TEST_DB=postgres://wpgo:wpgo@localhost:$${PURSAE_DB_PORT:-$${WPGO_DB_PORT:-5432}}/$(TEST_DB)?sslmode=disable \
+	go test ./... -p 1 -count=1 -timeout 55m
+
+## test-sqlite: the same suite on SQLite: every integration test opens a new database file (internal/db/dbtest),
+## no Docker. The PostgreSQL-only tests skip: the PostgreSQL test variables are cleared, legacy names included.
+test-sqlite:
+	PURSAE_TEST_DIALECT=sqlite PURSAE_TEST_DB= PURSAE_TEST_ADMIN_DB= WPGO_TEST_DB= WPGO_TEST_ADMIN_DB= \
 	go test ./... -p 1 -count=1 -timeout 55m
 
 ## upgrade-test: sites created by older releases (v0.2.0 and the three newest tags) keep their data when
@@ -100,6 +110,18 @@ lint:
 ## docker-test: run the whole test suite inside a Go container next to Postgres
 docker-test:
 	$(COMPOSE) --profile test run --rm test
+
+## fse-reference: regenerate, from a WordPress 7.1 tree and Twenty Twenty-Five 1.5 (needs PHP 8), the Site
+## Editor port's WordPress data: theme.json inputs (internal/themejson/data, web/themes/twentytwentyfive/theme-json)
+## and the parity cases (internal/fseref/cases). THEMES (block theme dirs, e.g. twentytwentyfour 1.6 and
+## twentytwentythree 1.7) also regenerates the block-templates-only themes' theme-json/ and patterns.json, and
+## renders the parity cases whose fixture names them ("theme").
+comma := ,
+fse-reference:
+	@test -n "$(WP)" -a -n "$(TT5)" || { echo "usage: make fse-reference WP=<wordpress 7.1 dir> TT5=<twentytwentyfive 1.5 dir> [THEMES=\"<theme dir> ...\"]"; exit 1; }
+	php tools/fse-reference/themejson-data.php "$(WP)" "$(TT5)" .
+	@for t in $(THEMES); do php tools/fse-reference/themejson-data.php "$(WP)" "$$t" . --assets || exit 1; done
+	php tools/fse-reference/reference.php "$(WP)" "$(subst $(eval) ,$(comma),$(strip $(TT5) $(THEMES)))" internal/fseref/cases
 
 ## publish-themes: import library/themes into Pursae Manager (tools/publish-themes.sh). Needs
 ## PURSAE_MANAGER_DIR (a pursae-manager checkout with its environment) or PURSAE_MANAGER (its binary);

@@ -60,10 +60,10 @@ func TestBlockThemeBlocksRender(t *testing.T) {
 	res.Body.Close()
 	html := string(body)
 	for _, want := range []string{
-		`<nav class="wp-block-navigation"`,
-		`wp-block-navigation-link"><a class="wp-block-navigation-item__content" href="/docs/"`,
-		`wp-block-navigation-submenu"><a`,
-		`<ul class="wp-block-navigation__submenu-container wp-block-navigation-submenu"><li`,
+		`<nav class="wp-block-navigation `,
+		`wp-block-navigation-link"><a class="wp-block-navigation-item__content"  href="/docs/"`,
+		`wp-block-navigation-submenu" data-wp-interactive="core/navigation"`,
+		`<ul class="wp-block-navigation__submenu-container wp-block-navigation-submenu" data-wp-on--focus="actions.openMenuOnFocus"><li`,
 		`class="wp-block-post-author-name__link"`,
 		`class="taxonomy-category wp-block-post-terms"`,
 		`One response to`,
@@ -97,7 +97,9 @@ func TestSearchStemming(t *testing.T) {
 				t.Fatal(err)
 			}
 			var cur string
-			if err := srv.store.Pool.QueryRow(ctx, `SELECT wpgo_search_stem_config()::text`).Scan(&cur); err != nil {
+			// search_stem_state holds the configuration on both databases (PostgreSQL's
+			// wpgo_search_stem_config() reads the same row; SQLite has no such function).
+			if err := srv.store.Pool.QueryRow(ctx, `SELECT coalesce((SELECT cfg::text FROM search_stem_state), 'simple')`).Scan(&cur); err != nil {
 				t.Fatal(err)
 			}
 			var stale bool

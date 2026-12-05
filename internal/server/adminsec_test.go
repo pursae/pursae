@@ -19,7 +19,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"wpgo/internal/auth"
 	"wpgo/internal/config"
-	"wpgo/internal/db"
+	"wpgo/internal/db/dbopen"
 	"wpgo/internal/store"
 )
 
@@ -787,11 +787,11 @@ func TestAdminSecHideLogin(t *testing.T) {
 		t.Error("hidden again without the variable")
 	}
 	// ... and the CLI switches the setting off in the database.
-	pool, err := db.Connect(context.Background(), config.Env("TEST_DB"))
+	pool, err := dbopen.Open(context.Background(), config.Env("TEST_DB")) // the CLI's own connection
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer pool.Close()
+	defer dbopen.Close(pool)
 	if _, err := AdminSecCLI(context.Background(), pool, []string{"disable-hide-login"}); err != nil {
 		t.Fatal(err)
 	}

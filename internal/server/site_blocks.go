@@ -33,7 +33,6 @@ func registerSiteBlocks(s *Server) {
 	blocks.RegisterDynamic("core/calendar", renderCalendarBlock)
 	blocks.RegisterDynamic("core/tag-cloud", renderTagCloudBlock)
 	blocks.RegisterDynamic("core/rss", renderRSSBlock)
-	blocks.RegisterDynamic("core/page-list", renderPageListBlock)
 	blocks.RegisterDynamic("core/loginout", renderLoginoutBlock)
 	blocks.RegisterDynamic("core/social-links", renderSocialLinksBlock)
 	blocks.RegisterDynamic("core/social-link", func(ctx context.Context, b *blocks.Block, _ string) string {
@@ -78,7 +77,7 @@ func renderCalendarBlock(ctx context.Context, b *blocks.Block, _ string) string 
 			}
 		}
 	}
-	return fmt.Sprintf(`<div %s>%s</div>`, wrapperClass(b, ""), rc.s.getCalendar(ctx, rc, year, month))
+	return fmt.Sprintf(`<div %s>%s</div>`, wrapperAttrs(ctx, b, ""), rc.s.getCalendar(ctx, rc, year, month))
 }
 
 // getCalendar is get_calendar( initial => true ): the month table with links to day archives and the
@@ -251,7 +250,7 @@ func renderTagCloudBlock(ctx context.Context, b *blocks.Block, _ string) string 
 		out = append(out, fmt.Sprintf(`<a href="%s" class="%s" style="font-size: %s;"%s>%s%s</a>`,
 			html.EscapeString(rc.lb.TermLink(t.term)), class, phpFloat(size)+unit, aria, html.EscapeString(t.term.Name), cnt))
 	}
-	return fmt.Sprintf(`<p %s>%s</p>`, wrapperClass(b, ""), strings.Join(out, "\n"))
+	return fmt.Sprintf(`<p %s>%s</p>`, wrapperAttrs(ctx, b, ""), strings.Join(out, "\n"))
 }
 
 // RSS ----------------------------------------------------------------------------------------------
@@ -322,7 +321,7 @@ func renderRSSBlock(ctx context.Context, b *blocks.Block, _ string) string {
 	if showExcerpt {
 		classes = append(classes, "has-excerpts")
 	}
-	return fmt.Sprintf(`<ul %s>%s</ul>`, wrapperClass(b, strings.Join(classes, " ")), sb.String())
+	return fmt.Sprintf(`<ul %s>%s</ul>`, wrapperAttrs(ctx, b, strings.Join(classes, " ")), sb.String())
 }
 
 // escURL is esc_url() for the schemes the RSS block links: http, https, mailto and relative URLs.
@@ -465,132 +464,6 @@ func safeFetch(ctx context.Context, rawURL string) (body []byte, contentType str
 	return body, resp.Header.Get("Content-Type"), resp.StatusCode, nil
 }
 
-// Page list ----------------------------------------------------------------------------------------
-
-type pageListItem struct {
-	page     *store.Post
-	active   bool
-	children []*pageListItem
-}
-
-// renderPageListBlock is render_block_core_page_list(): every published page nested under its parent,
-// sorted by menu order then title (get_pages()).
-func renderPageListBlock(ctx context.Context, b *blocks.Block, _ string) string {
-	rc := renderFrom(ctx)
-	if rc == nil {
-		return ""
-	}
-	// Memberships "hide completely": restricted pages are left out for non-members (with their subpages).
-	pages, _, err := rc.s.store.QueryPosts(ctx, store.PostQuery{Types: []string{"page"}, Statuses: []string{"publish"}, OrderBy: "menu_order", Order: "asc", PerPage: -1, NoContent: true, NoTotal: true,
-		ExcludeID: rc.s.gooListingExclude(ctx, "post")})
-	if err != nil || len(pages) == 0 {
-		return ""
-	}
-	rc.s.pllPrimePosts(ctx, pages) // Golylang: every page link's language in one query
-	sort.SliceStable(pages, func(i, j int) bool {
-		if pages[i].MenuOrder != pages[j].MenuOrder {
-			return pages[i].MenuOrder < pages[j].MenuOrder
-		}
-		return strings.ToLower(pages[i].Title) < strings.ToLower(pages[j].Title)
-	})
-	var queried int64
-	if rc.q != nil && rc.q.Post != nil {
-		queried = rc.q.Post.ID
-	}
-	items := map[int64]*pageListItem{}
-	for _, p := range pages {
-		items[p.ID] = &pageListItem{page: p, active: p.ID == queried}
-	}
-	// The parent chain of every listed page is in items: walk it in memory instead of one GetPost per
-	// level and page (links.Builder.Ancestors → store.Ancestors). A parent that is not published falls
-	// back to the store.
-	lb := *rc.lb
-	lb.Ancestors = func(p *store.Post) []*store.Post {
-		var chain []*store.Post
-		cur := p
-		for i := 0; cur.ParentID != 0 && i < 20; i++ {
-			par, ok := items[cur.ParentID]
-			if !ok {
-				if rc.lb.Ancestors != nil {
-					return rc.lb.Ancestors(p)
-				}
-				return nil
-			}
-			chain = append([]*store.Post{par.page}, chain...)
-			cur = par.page
-		}
-		return chain
-	}
-	var top []*pageListItem
-	withChildren := map[int64][]*pageListItem{}
-	ancestors := map[int64]bool{}
-	for _, p := range pages {
-		it := items[p.ID]
-		if it.active {
-			for _, a := range lb.Ancestors(p) {
-				ancestors[a.ID] = true
-			}
-		}
-		if p.ParentID != 0 {
-			withChildren[p.ParentID] = append(withChildren[p.ParentID], it)
-		} else {
-			top = append(top, it)
-		}
-	}
-	var nest func(list []*pageListItem) []*pageListItem
-	nest = func(list []*pageListItem) []*pageListItem {
-		for _, it := range list {
-			if kids := withChildren[it.page.ID]; len(kids) > 0 {
-				it.children = nest(kids)
-			}
-		}
-		return list
-	}
-	nested := nest(top)
-	if parent := int64(attrInt(b, "parentPageID", 0)); parent != 0 {
-		kids, ok := withChildren[parent]
-		if !ok {
-			return ""
-		}
-		nested = nest(kids)
-	}
-	frontID := int64(rc.s.settings.Int("page_on_front"))
-	var render func(list []*pageListItem, depth int) string
-	render = func(list []*pageListItem, depth int) string {
-		var sb strings.Builder
-		for _, it := range list {
-			class, aria := "", ""
-			if it.active {
-				class += " current-menu-item"
-				aria = ` aria-current="page"`
-			}
-			if ancestors[it.page.ID] {
-				class += " current-menu-ancestor"
-			}
-			if len(it.children) > 0 {
-				class += " has-child"
-			}
-			if it.page.ID == frontID {
-				class += " menu-item-home"
-			}
-			// A page title is text inside the link. KsesPost keeps <a> and <img>, which break out of it.
-			title := html.EscapeString(it.page.Title)
-			fmt.Fprintf(&sb, `<li class="wp-block-pages-list__item%s"><a class="wp-block-pages-list__item__link" href="%s"%s>%s</a>`,
-				html.EscapeString(class), html.EscapeString(lb.Permalink(it.page)), aria, title)
-			if len(it.children) > 0 {
-				sb.WriteString(`<ul class="wp-block-navigation__submenu-container">` + render(it.children, depth+1) + `</ul>`)
-			}
-			sb.WriteString("</li>")
-		}
-		return sb.String()
-	}
-	markup := render(nested, 1)
-	if attrBool(b, "isNested", false) {
-		return markup
-	}
-	return fmt.Sprintf(`<ul %s>%s</ul>`, wrapperClass(b, ""), markup)
-}
-
 // Login / logout -----------------------------------------------------------------------------------
 
 // renderLoginoutBlock is render_block_core_loginout(): wp_loginout() or wp_login_form().
@@ -632,7 +505,7 @@ func renderLoginoutBlock(ctx context.Context, b *blocks.Block, _ string) string 
 		}
 		contents = `<a href="` + esc(login) + `">Log in</a>`
 	}
-	return `<div ` + wrapperClass(b, classes) + `>` + contents + `</div>`
+	return `<div ` + wrapperAttrs(ctx, b, classes) + `>` + contents + `</div>`
 }
 
 // Social links -------------------------------------------------------------------------------------
@@ -686,7 +559,7 @@ var emailRe = regexp.MustCompile(`^[^@\s]+@[^@\s]+\.[^@\s]+$`)
 
 // renderSocialLink is render_block_core_social_link(); openInNewTab and showLabels are the parent
 // social-links block's context.
-func renderSocialLink(_ context.Context, b *blocks.Block, openInNewTab, showLabels bool) string {
+func renderSocialLink(ctx context.Context, b *blocks.Block, openInNewTab, showLabels bool) string {
 	rawURL := strings.TrimSpace(attrStr(b, "url", ""))
 	if rawURL == "" {
 		return ""
@@ -718,7 +591,7 @@ func renderSocialLink(_ context.Context, b *blocks.Block, openInNewTab, showLabe
 	if !showLabels {
 		labelClass += " screen-reader-text"
 	}
-	return `<li ` + wrapperClass(b, "wp-social-link wp-social-link-"+service) + `><a href="` + wp.EscURL(rawURL) + `" class="wp-block-social-link-anchor"` + relAttr + target + `>` +
+	return `<li ` + wrapperAttrs(ctx, b, "wp-social-link wp-social-link-"+service) + `><a href="` + wp.EscURL(rawURL) + `" class="wp-block-social-link-anchor"` + relAttr + target + `>` +
 		socialLinkIcon(service) + `<span class="` + labelClass + `">` + html.EscapeString(label) + `</span></a></li>`
 }
 
@@ -784,7 +657,7 @@ func renderAvatarBlock(ctx context.Context, b *blocks.Block, _ string) string {
 		}
 		img = fmt.Sprintf(`<a href="%s" target="%s" %s class="wp-block-avatar__link">%s</a>`, html.EscapeString(rc.lb.AuthorLink(u.ID, u.Nicename)), html.EscapeString(target), label, img)
 	}
-	return `<div ` + wrapperClass(b, "") + `>` + img + `</div>`
+	return `<div ` + wrapperAttrs(ctx, b, "") + `>` + img + `</div>`
 }
 
 // Footnotes ----------------------------------------------------------------------------------------
@@ -820,7 +693,7 @@ func renderFootnotesBlock(ctx context.Context, b *blocks.Block, _ string) string
 	for i, n := range notes {
 		fmt.Fprintf(&sb, `<li id="%s">%s <a href="#%s-link" aria-label="Jump to footnote reference %d">↩︎</a></li>`, html.EscapeString(n.ID), wp.KsesPost(n.Content), html.EscapeString(n.ID), i+1)
 	}
-	return `<ol ` + wrapperClass(b, "") + `>` + sb.String() + `</ol>`
+	return `<ol ` + wrapperAttrs(ctx, b, "") + `>` + sb.String() + `</ol>`
 }
 
 // filterFootnotesMeta is _wp_filter_post_meta_footnotes(), the sanitize_post_meta_footnotes filter for

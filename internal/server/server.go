@@ -19,10 +19,10 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
-	"github.com/jackc/pgx/v5/pgxpool"
 
 	"wpgo/internal/auth"
 	"wpgo/internal/config"
+	"wpgo/internal/db"
 	"wpgo/internal/i18n"
 	"wpgo/internal/links"
 	"wpgo/internal/metrics"
@@ -97,14 +97,15 @@ type Server struct {
 }
 
 // New builds the server of the site.
-func New(ctx context.Context, cfg config.Config, pool *pgxpool.Pool) (*Server, error) {
-	return newServer(ctx, cfg, pool, nil)
+// The caller owns d: it opened it (internal/db/dbopen) and closes it after Close.
+func New(ctx context.Context, cfg config.Config, d db.DB) (*Server, error) {
+	return newServer(ctx, cfg, d, nil)
 }
 
 // newServer builds the site's server, or with sb a theme-preview sandbox: no page cache, plugin
 // runtime or ACF-Go start-up, and nothing written to the process-wide registries.
-func newServer(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, sb *sandboxInfo) (*Server, error) {
-	st := settings.New(pool)
+func newServer(ctx context.Context, cfg config.Config, d db.DB, sb *sandboxInfo) (*Server, error) {
+	st := settings.New(d)
 	if err := st.Load(ctx); err != nil {
 		return nil, err
 	}
@@ -122,9 +123,9 @@ func newServer(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, sb *s
 	wbRemoveOldBuilderUploads(cfg.UploadsDir) // the old builder's generated files (webbuilder_cleanup.go)
 	s := &Server{
 		cfg:      cfg,
-		store:    store.New(pool),
+		store:    store.New(d),
 		settings: st,
-		auth:     auth.NewManager(pool, secret),
+		auth:     auth.NewManager(d, secret),
 		web:      overlayFS{base: web.FS(cfg.WebDir), dir: themeOverrideDir(cfg.UploadsDir)},
 		sandbox:  sb,
 	}
@@ -421,16 +422,17 @@ func (s *Server) routes() *gin.Engine {
 	admin.POST("/plugin-keys", s.pluginKeys)
 	admin.GET("/admin", s.pluginAdmin)
 	admin.POST("/admin", s.pluginAdmin)
-	s.acfgoRegisterRoutes(admin)    // ACF-Go screens (acfgo.go)
-	s.registerSEOGoAdmin(admin)     // Pursae SEO screens (seogo_admin.go)
-	s.registerFlipbook(r)           // Pursae Flipbook: assets (the /flipbook/N page is flipbookRoute in NoRoute)
-	s.registerGooike(r, admin)      // Gooike: assets and screens (gooike.go)
-	s.registerPixel(r, admin)       // Pursae Pixel: assets, screens, product feed (pixelgo.go)
-	s.registerAnalytics(r, admin)   // Pursae Analytics: collector and screen (analytics.go)
-	s.registerForum(r, admin)       // Pursae Forum: assets, Google sign-in, admin screen (forum.go)
-	s.registerGoocommerce(r, admin) // Goocommerce: assets and screens (goocommerce.go)
-	s.registerGoCDN(admin)          // GoCDN screens (gocdn.go)
-	s.registerHeadlessGo(admin)     // HeadlessGo screens (headlessgo.go)
+	s.acfgoRegisterRoutes(admin)            // ACF-Go screens (acfgo.go)
+	s.registerSEOGoAdmin(admin)             // Pursae SEO screens (seogo_admin.go)
+	s.registerFlipbook(r)                   // Pursae Flipbook: assets (the /flipbook/N page is flipbookRoute in NoRoute)
+	s.registerGooike(r, admin)              // Gooike: assets and screens (gooike.go)
+	s.registerPixel(r, admin)               // Pursae Pixel: assets, screens, product feed (pixelgo.go)
+	s.registerAnalytics(r, admin)           // Pursae Analytics: collector and screen (analytics.go)
+	s.registerForum(r, admin)               // Pursae Forum: assets, Google sign-in, admin screen (forum.go)
+	s.registerGoocommerce(r, admin)         // Goocommerce: assets and screens (goocommerce.go)
+	s.registerGoCDN(admin)                  // GoCDN screens (gocdn.go)
+	s.registerHeadlessGo(admin)             // HeadlessGo screens (headlessgo.go)
+	admin.GET("/site-editor", s.siteEditor) // site_editor.go
 	admin.GET("/customize", s.customizeScreen)
 	admin.POST("/customize", s.customizeSave)
 	admin.GET("/:screen", s.notYet)
@@ -473,6 +475,19 @@ func (s *Server) static(r *gin.Engine, prefix, dir string, guards ...gin.Handler
 	s.staticRoots = append(s.staticRoots, staticRoot{prefix, dir})
 	h := http.StripPrefix(prefix, http.FileServer(http.FS(sub)))
 	handler := func(c *gin.Context) {
+		// A bundled theme serves its assets/ directory as the theme root; the upstream URLs keep the
+		// assets/ segment (WordPress' block patterns and templates): /assets/… maps to the same files.
+		if strings.HasPrefix(dir, "themes/") && strings.HasPrefix(c.Param("filepath"), "/assets/") {
+			if _, err := fs.Stat(sub, strings.TrimPrefix(c.Param("filepath"), "/")); err != nil {
+				fp := strings.TrimPrefix(c.Param("filepath"), "/assets")
+				for i := range c.Params {
+					if c.Params[i].Key == "filepath" {
+						c.Params[i].Value = fp
+					}
+				}
+				c.Request.URL.Path = prefix + fp
+			}
+		}
 		if strings.HasSuffix(c.Param("filepath"), "/") || strings.HasSuffix(c.Param("filepath"), ".php") {
 			c.Status(http.StatusNotFound)
 			return

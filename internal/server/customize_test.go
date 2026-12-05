@@ -161,7 +161,8 @@ func TestCustomize(t *testing.T) {
 		t.Error("custom CSS is not in the head")
 	}
 	var mods []byte
-	if err := db.QueryRow(ctx, `SELECT value FROM settings WHERE key = 'theme_mods_twentytwentyfive'`).Scan(&mods); err != nil || !strings.Contains(string(mods), `"color_scheme": "evening"`) {
+	var stored map[string]any // decoded: the JSON's spacing is the database's (jsonb vs SQLite text)
+	if err := db.QueryRow(ctx, `SELECT value FROM settings WHERE key = 'theme_mods_twentytwentyfive'`).Scan(&mods); err != nil || json.Unmarshal(mods, &stored) != nil || stored["color_scheme"] != "evening" {
 		t.Errorf("theme mods not stored: %s %v", mods, err)
 	}
 

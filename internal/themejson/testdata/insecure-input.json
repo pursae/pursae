@@ -1,0 +1,33 @@
+{
+  "version": 3,
+  "settings": {
+    "appearanceTools": true,
+    "layout": {"contentSize": "800px", "wideSize": "expression(alert(1))"},
+    "lightbox": {"enabled": true, "allowEditing": "yes"},
+    "custom": {"x": "1px"},
+    "color": {
+      "palette": [
+        {"slug": "ok", "name": "OK", "color": "#123456"},
+        {"slug": "bad name", "name": "Bad", "color": "#fff"},
+        {"slug": "xss", "name": "<script>x</script>", "color": "#fff"},
+        {"slug": "evil", "name": "Evil", "color": "red;}body{display:none"}
+      ]
+    },
+    "typography": {"fontSizes": [{"slug": "big", "name": "Big", "size": "3rem"}, {"slug": "inj", "name": "Inj", "size": "1px}</style>"}]},
+    "blocks": {"core/group": {"color": {"palette": [{"slug": "g", "name": "G", "color": "url(javascript:alert(1))"}]}}}
+  },
+  "styles": {
+    "color": {"background": "#fff", "text": "red;}body{x:y"},
+    "css": "body{background:red}",
+    "spacing": {"blockGap": "1rem", "padding": {"top": "1px", "bottom": "url(javascript:x)"}},
+    "background": {"backgroundImage": {"url": "javascript:alert(1)"}},
+    "elements": {
+      "link": {"color": {"text": "#00f"}, ":hover": {"color": {"text": "expression(1)"}}, "@tablet": {"typography": {"fontSize": "2rem"}}},
+      "button": {"border": {"radius": "4px", "width": "1px;}"}}
+    },
+    "blocks": {
+      "core/button": {":hover": {"color": {"background": "#000"}}, "@mobile": {"color": {"text": "#111"}, ":hover": {"color": {"text": "#222"}}}, "css": "& a{color:red}"},
+      "core/group": {"variations": {"section-1": {"color": {"background": "#eee", "text": "</style><script>"}, "elements": {"link": {"color": {"text": "#abc"}}}}}, "typography": {"fontFamily": "Inter, sans-serif"}}
+    }
+  }
+}

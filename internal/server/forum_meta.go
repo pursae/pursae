@@ -14,6 +14,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/jackc/pgx/v5"
 
+	"wpgo/internal/db"
 	"wpgo/internal/store"
 	"wpgo/internal/wp"
 )
@@ -351,10 +352,13 @@ func (s *Server) forumEnrichTopics(ctx context.Context, out []*forumTopic, metas
 		}
 		rows.Close()
 	}
+	// Each author's latest reply per topic (a window, not DISTINCT ON: the same SQL runs on SQLite).
 	rows, err = s.store.Pool.Query(ctx, `SELECT parent_id, author_id FROM (
-			SELECT DISTINCT ON (r.parent_id, r.author_id) r.parent_id, r.author_id, r.published_at FROM posts r
-			WHERE r.type = 'reply' AND r.parent_id = ANY($1) AND r.status = 'publish' AND `+forumNotSpam("r")+` AND r.author_id IS NOT NULL
-			ORDER BY r.parent_id, r.author_id, r.published_at DESC) x
+			SELECT r.parent_id, r.author_id, r.published_at,
+				row_number() OVER (PARTITION BY r.parent_id, r.author_id ORDER BY r.published_at DESC) AS rn
+			FROM posts r
+			WHERE r.type = 'reply' AND r.parent_id = ANY($1) AND r.status = 'publish' AND `+forumNotSpam("r")+` AND r.author_id IS NOT NULL) x
+		WHERE rn = 1
 		ORDER BY parent_id, published_at DESC`, ids)
 	if err == nil {
 		for rows.Next() {
@@ -539,8 +543,8 @@ func (s *Server) forumSimilarTopics(ctx context.Context, title string, tags []st
 	}
 	query := strings.Join(terms, " | ")
 	folded := store.FoldedArgSQL("$1") // folded like posts.search (migration 0105)
-	match := `((` + "$1::text <> '' AND p.search @@ to_tsquery('simple', " + folded + ")) OR p.meta->'" + forumMetaTags + `' ?| $2::text[])`
-	rank := `(CASE WHEN $1::text <> '' THEN ts_rank(p.search, to_tsquery('simple', ` + folded + `)) ELSE 0 END)`
+	match := `((` + "$1::text <> '' AND " + db.MatchSQL("p.search", db.OrQuerySQL(folded)) + ") OR p.meta->'" + forumMetaTags + `' ?| $2::text[])`
+	rank := `(CASE WHEN $1::text <> '' THEN ` + db.RankSQL("p.search", db.OrQuerySQL(folded)) + ` ELSE 0 END)`
 	rows, err := s.store.Pool.Query(ctx, `SELECT `+forumPrefixed("p")+` FROM posts p WHERE p.type = 'topic' AND p.status = 'publish'
 		AND `+forumNotSpam("p")+` AND `+forumPublishedForumsSQL("p")+` AND p.id <> $3 AND `+match+`
 		ORDER BY `+rank+` + 0.2 * (SELECT count(*) FROM jsonb_array_elements_text(CASE WHEN jsonb_typeof(p.meta->'`+forumMetaTags+`') = 'array'

@@ -39,23 +39,10 @@ func (api *restAPI) registerMisc() {
 	api.register("wp/v2", "/wp/v2/block-patterns/categories", g(api.blockPatternCategories), nil)
 	api.register("wp/v2", "/wp/v2/pattern-directory/patterns", g(func(c *gin.Context, r *restRequest) { restJSON(c, http.StatusOK, []any{}) }), nil)
 	api.register("wp/v2", "/wp/v2/block-directory/search", g(func(c *gin.Context, r *restRequest) { restJSON(c, http.StatusOK, []any{}) }), nil)
-	api.register("wp/v2", "/wp/v2/templates", g(func(c *gin.Context, r *restRequest) { restJSON(c, http.StatusOK, []any{}) }), nil)
-	// The editor looks up the front-page template on every post-new. With no block template to fall
-	// back on (classic themes: block-templates is false), WordPress answers an empty object, not a
-	// 404 (WP_REST_Templates_Controller::get_template_fallback), so neither do we.
-	api.register("wp/v2", "/wp/v2/templates/lookup", g(func(c *gin.Context, r *restRequest) {
-		restJSON(c, http.StatusOK, map[string]any{})
-	}), nil)
-	api.register("wp/v2", "/wp/v2/template-parts", g(func(c *gin.Context, r *restRequest) { restJSON(c, http.StatusOK, []any{}) }), nil)
-	api.register("wp/v2", `/wp/v2/global-styles/themes/(?P<stylesheet>[\w-]+)`, g(func(c *gin.Context, r *restRequest) {
-		restJSON(c, http.StatusOK, map[string]any{"settings": map[string]any{}, "styles": map[string]any{}})
-	}), nil)
-	api.register("wp/v2", `/wp/v2/global-styles/themes/(?P<stylesheet>[\w-]+)/variations`, g(func(c *gin.Context, r *restRequest) { restJSON(c, http.StatusOK, []any{}) }), nil)
-	api.register("wp/v2", `/wp/v2/global-styles/(?P<id>[\d]+)`, map[string]restHandler{
-		http.MethodGet: func(c *gin.Context, r *restRequest) {
-			restJSON(c, http.StatusOK, map[string]any{"id": r.ID(), "title": map[string]any{"raw": "Custom Styles", "rendered": "Custom Styles"}, "settings": map[string]any{}, "styles": map[string]any{}})
-		},
-	}, nil)
+	api.registerTemplates()                                                // rest_templates.go
+	api.registerGlobalStyles()                                             // rest_global_styles.go
+	api.registerFontLibrary()                                              // font_library.go, font_collections.go
+	api.register("wp/v2", "/wp/v2/view-config", g(api.viewConfigGet), nil) // rest_view_config.go
 	// Server-registered (dynamic) blocks; blocks the editor registers in JS only are not known here.
 	api.register("wp/v2", "/wp/v2/block-types", g(func(c *gin.Context, r *restRequest) {
 		ns := c.Query("namespace")
@@ -69,7 +56,8 @@ func (api *restAPI) registerMisc() {
 		restJSON(c, http.StatusOK, out)
 	}), nil)
 	api.register("oembed/1.0", "/oembed/1.0/proxy", g(api.oembedProxy), nil)
-	api.register("wp-block-editor/v1", "/wp-block-editor/v1/url-details", g(api.urlDetails), nil) // rest_url_details.go
+	api.register("wp-block-editor/v1", "/wp-block-editor/v1/url-details", g(api.urlDetails), nil)                      // rest_url_details.go
+	api.register("wp-block-editor/v1", "/wp-block-editor/v1/navigation-fallback", g(api.navigationFallbackRoute), nil) // rest_navigation.go
 }
 
 func typeObject(home, slug, name, singular, base string, hierarchical bool, supports map[string]bool, taxonomies []string, labels map[string]string, edit bool) map[string]any {
@@ -138,6 +126,31 @@ func (api *restAPI) types(c *gin.Context, r *restRequest) {
 			"page-attributes": true, "custom-fields": true, "comments": true, "revisions": true, "autosave": true}, []string{}, typeLabelsFull("Page", "Pages"), edit),
 		"attachment": typeObject(home, "attachment", "Media", "Media", "media", false, map[string]bool{"title": true, "author": true, "comments": true}, []string{}, typeLabelsFull("Media", "Media"), edit),
 		"wp_block":   typeObject(home, "wp_block", "Patterns", "Pattern", "blocks", false, map[string]bool{"title": true, "editor": true, "revisions": true, "custom-fields": true}, []string{"wp_pattern_category"}, typeLabelsFull("Pattern", "Patterns"), edit),
+	}
+	if api.s.useBlockTemplates(api.s.activeTheme()) {
+		// The Site Editor's post types (create_initial_post_types(); site_editor.go): not viewable, edited
+		// with edit_theme_options.
+		siteType := func(slug, name, singular, base string, supports map[string]bool) map[string]any {
+			o := typeObject(home, slug, name, singular, base, false, supports, []string{}, typeLabelsFull(singular, name), edit)
+			if edit {
+				o["viewable"] = false
+				caps := map[string]string{}
+				for _, k := range []string{"edit_post", "read_post", "delete_post", "edit_posts", "edit_others_posts", "publish_posts",
+					"read_private_posts", "create_posts", "delete_posts", "read"} {
+					caps[k] = "edit_theme_options"
+				}
+				o["capabilities"] = caps
+			}
+			return o
+		}
+		tplSupports := map[string]bool{"title": true, "slug": true, "excerpt": true, "editor": true, "revisions": true, "author": true}
+		all["wp_template"] = siteType("wp_template", "Templates", "Template", "templates", tplSupports)
+		all["wp_template_part"] = siteType("wp_template_part", "Template Parts", "Template Part", "template-parts", tplSupports)
+		all["wp_navigation"] = siteType("wp_navigation", "Navigation Menus", "Navigation Menu", "navigation", map[string]bool{"title": true, "editor": true, "revisions": true})
+		all["wp_global_styles"] = siteType("wp_global_styles", "Global Styles", "Global Styles", "global-styles", map[string]bool{"title": true, "editor": true, "revisions": true})
+		// The Font Library's (font_library.go): rest bases as WordPress registers them.
+		all["wp_font_family"] = siteType("wp_font_family", "Font Families", "Font Family", "font-families", map[string]bool{"title": true})
+		all["wp_font_face"] = siteType("wp_font_face", "Font Faces", "Font Face", `font-families/(?P<font_family_id>[\d]+)/font-faces`, map[string]bool{"title": true})
 	}
 	api.acfgoRESTTypeObjects(home, edit, all) // Custom Fields post types with Show in REST
 	if t := r.Params["type"]; t != "" {
@@ -263,6 +276,11 @@ func (api *restAPI) settingsObject() map[string]any {
 	if out["language"] == "" {
 		out["language"] = "en_US"
 	}
+	if t := s.activeTheme(); t != nil { // the logo the site shows: the active theme's custom_logo mod first
+		if id := modInt(s.themeMods(t.Slug), "custom_logo", 0); id > 0 {
+			out["site_logo"] = id
+		}
+	}
 	if out["site_logo"] == nil {
 		out["site_logo"] = 0
 	}
@@ -319,6 +337,20 @@ func (api *restAPI) saveSettings(c *gin.Context, r *restRequest) {
 			return
 		}
 	}
+	if logo, ok := values["site_logo"].(int); ok {
+		// WordPress keeps the site_logo option and the active theme's custom_logo mod equal
+		// (_sync_custom_logo_to_site_logo, _override_custom_logo_theme_mod): the Site Editor's Site Logo
+		// block saves here, the logo renders from the mod.
+		if t := api.s.activeTheme(); t != nil {
+			mods := api.s.themeMods(t.Slug)
+			if logo > 0 {
+				mods["custom_logo"] = logo
+			} else {
+				delete(mods, "custom_logo")
+			}
+			values["theme_mods_"+t.Slug] = mods
+		}
+	}
 	if len(values) > 0 {
 		if err := api.s.settings.Set(c, values); err != nil {
 			restErr(c, http.StatusInternalServerError, "rest_settings_error", err.Error())
@@ -371,20 +403,35 @@ func (api *restAPI) themes(c *gin.Context, r *restRequest) {
 		if th.Package != nil {
 			category, style, hasDemo = th.Package.Manifest.Category, th.Package.Manifest.Style, th.Package.Manifest.Demo != ""
 		}
+		// A theme rendered from block templates is a block theme (wp_is_block_theme()): the Site Editor
+		// reads is_block_theme, the template types and the user global styles link (site_editor.go).
+		blockTheme := api.s.useBlockTemplates(th)
+		links := map[string]any{"self": []map[string]string{{"href": home + "/wp-json/wp/v2/themes/" + th.Slug}},
+			"collection": []map[string]string{{"href": home + "/wp-json/wp/v2/themes"}}}
+		var templateTypes, partAreas any = []any{}, []any{}
+		if blockTheme {
+			supports["block-templates"] = true
+			types := blockTemplateTypes()
+			templateTypes, partAreas = types.TemplateTypes, types.TemplatePartAreas
+			if th.Slug == active.Slug && u.Can("edit_theme_options", nil) {
+				if gs, err := api.s.userGlobalStylesPost(c.Request.Context(), th.Slug, true); err == nil && gs != nil {
+					links["wp:user-global-styles"] = []map[string]string{{"href": home + "/wp-json/wp/v2/global-styles/" + itoa64(gs.ID)}}
+				}
+			}
+		}
 		return map[string]any{
 			"category": category, "style": style, "has_demo": hasDemo,
 			"stylesheet": th.Slug, "template": th.Slug,
 			"author":         map[string]string{"raw": th.Author, "rendered": `<a href="` + th.AuthorURI + `">` + th.Author + `</a>`},
 			"author_uri":     map[string]string{"raw": th.AuthorURI, "rendered": th.AuthorURI},
 			"description":    map[string]string{"raw": th.Description, "rendered": th.Description},
-			"is_block_theme": false, "name": map[string]string{"raw": th.Name, "rendered": th.Name}, "requires_php": "", "requires_wp": "",
+			"is_block_theme": blockTheme, "name": map[string]string{"raw": th.Name, "rendered": th.Name}, "requires_php": "", "requires_wp": "",
 			"screenshot": absURL(home, th.ScreenshotSrc()), "status": status, "version": th.Version, "textdomain": th.Slug,
 			"tags":                   map[string]any{"raw": th.Tags, "rendered": strings.Join(th.Tags, ", ")},
 			"theme_uri":              map[string]string{"raw": th.ThemeURI, "rendered": th.ThemeURI},
-			"default_template_types": []any{}, "default_template_part_areas": []any{},
+			"default_template_types": templateTypes, "default_template_part_areas": partAreas,
 			"theme_supports": supports,
-			"_links": map[string]any{"self": []map[string]string{{"href": home + "/wp-json/wp/v2/themes/" + th.Slug}},
-				"collection": []map[string]string{{"href": home + "/wp-json/wp/v2/themes"}}},
+			"_links":         links,
 		}
 	}
 	if slug := r.Params["stylesheet"]; slug != "" {

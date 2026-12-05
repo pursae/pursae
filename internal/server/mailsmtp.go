@@ -21,6 +21,7 @@ import (
 	"strings"
 	"time"
 
+	"wpgo/internal/db"
 	gomail "wpgo/internal/mail"
 	"wpgo/internal/netguard"
 )
@@ -832,7 +833,7 @@ func (s *Server) msReserveRate(ctx context.Context, o *msOptions) (slot, next ti
 		return
 	}
 	defer tx.Rollback(context.WithoutCancel(ctx))
-	if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock($1)`, int64(msRateLock)); err != nil {
+	if err := db.XactLock(ctx, tx, db.KeyID(int64(msRateLock))); err != nil {
 		return
 	}
 	for _, w := range windows {

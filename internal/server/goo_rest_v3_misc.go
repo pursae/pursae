@@ -13,6 +13,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"wpgo/internal/db"
 	"wpgo/internal/store"
 )
 
@@ -1382,7 +1383,7 @@ func (s *Server) gooV3SystemStatus(c *gin.Context, req *restRequest) {
 	ctx := c.Request.Context()
 	lb := s.links(ctx)
 	var dbVersion string
-	_ = s.store.Pool.QueryRow(ctx, `SHOW server_version`).Scan(&dbVersion)
+	dbVersion, _ = db.ServerVersion(ctx, s.store.Pool)
 	pages := []any{}
 	for _, p := range []struct{ Key, Name, Short string }{{"shop", "Shop base", ""}, {"cart", "Cart", "[goocommerce_cart]"},
 		{"checkout", "Checkout", "[goocommerce_checkout]"}, {"myaccount", "My account", "[goocommerce_my_account]"}, {"terms", "Terms and conditions", ""}} {

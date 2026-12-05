@@ -6,6 +6,7 @@ import (
 	"html"
 	"html/template"
 	"io/fs"
+	"net/url"
 	"strings"
 	"sync"
 
@@ -60,7 +61,12 @@ func (s *Server) wpHead(c *gin.Context, q *siteQuery, lb *links.Builder, adminBa
 		sb.WriteString("<link rel='stylesheet' id='wpgo-brand-css' href='/wp-includes/css/wpgo-brand.css?ver=" + Version + "' media='all' />\n")
 		sb.WriteString("<style id='admin-bar-inline-css'>\n@media screen { html { margin-top: 32px !important; } }\n@media screen and ( max-width: 782px ) { html { margin-top: 46px !important; } }\n</style>\n")
 	}
-	if v.Theme.BlockStyles != nil {
+	if s.useBlockTemplates(v.Theme) {
+		// A block template page, like a block theme in WordPress (should_load_separate_core_block_assets):
+		// the styles of the blocks the page uses, then the block library's common rules inline.
+		sb.WriteString(blockStylesMarker)
+		sb.WriteString("<style id='wp-block-library-inline-css'>\n" + s.webFile("wp-includes/css/dist/block-library/common.min.css") + "\n</style>\n")
+	} else if v.Theme.BlockStyles != nil {
 		sb.WriteString(blockStylesMarker) // the styles of the blocks the page uses (blockStylesFor)
 	} else {
 		if v.Theme.Slug == wbHelloSlug {
@@ -76,6 +82,7 @@ func (s *Server) wpHead(c *gin.Context, q *siteQuery, lb *links.Builder, adminBa
 		sb.WriteString("<style id='classic-theme-styles-inline-css'>\n" + s.webFile("wp-includes/css/classic-themes.min.css") + "\n</style>\n")
 		sb.WriteString("<style id='global-styles-inline-css'>\n" + s.webFile("wp-includes/css/global-styles-classic.css") + "\n</style>\n")
 	}
+	sb.WriteString(blockSupportsMarker) // block supports CSS of the page's blocks (block_supports.go)
 	if v.Theme.Head != nil {
 		sb.WriteString(v.Theme.Head(s, c, v))
 	}
@@ -210,11 +217,26 @@ func (s *Server) frontAdminBar(c *gin.Context, q *siteQuery, lb *links.Builder, 
 		sb.WriteString(`<li role='group' id='wp-admin-bar-dashboard'><a class='ab-item' role="menuitem" href='/wp-admin/'>Dashboard</a></li>`)
 	}
 	sb.WriteString(`</ul>`)
+	// A block theme rendered from block templates has no widgets, classic menus or Customizer; the
+	// toolbar links the Site Editor at the page's template instead (wp_admin_bar_edit_site_menu()).
+	theme := s.activeTheme()
+	blockTheme := !s.wbOn() && s.useBlockTemplates(theme)
 	if u.Can("switch_themes", nil) {
-		sb.WriteString(`<ul role='menu' id='wp-admin-bar-appearance' class="ab-submenu"><li role='group' id='wp-admin-bar-themes'><a class='ab-item' role="menuitem" href='/wp-admin/themes'>Themes</a></li><li role='group' id='wp-admin-bar-widgets'><a class='ab-item' role="menuitem" href='/wp-admin/widgets'>Widgets</a></li><li role='group' id='wp-admin-bar-menus'><a class='ab-item' role="menuitem" href='/wp-admin/nav-menus'>Menus</a></li></ul>`)
+		sb.WriteString(`<ul role='menu' id='wp-admin-bar-appearance' class="ab-submenu"><li role='group' id='wp-admin-bar-themes'><a class='ab-item' role="menuitem" href='/wp-admin/themes'>Themes</a></li>`)
+		if !blockTheme {
+			sb.WriteString(`<li role='group' id='wp-admin-bar-widgets'><a class='ab-item' role="menuitem" href='/wp-admin/widgets'>Widgets</a></li><li role='group' id='wp-admin-bar-menus'><a class='ab-item' role="menuitem" href='/wp-admin/nav-menus'>Menus</a></li>`)
+		}
+		sb.WriteString(`</ul>`)
 	}
 	sb.WriteString(`</div></li>`)
-	if u.Can("edit_theme_options", nil) && !s.wbOn() { // the builder's site settings replace the Customizer
+	switch {
+	case blockTheme && u.Can("edit_theme_options", nil):
+		href := "/wp-admin/site-editor?postType=wp_template&canvas=edit"
+		if bt, ok := s.blockTemplateFor(c.Request.Context(), theme, q); ok {
+			href = "/wp-admin/site-editor?postType=wp_template&postId=" + url.QueryEscape(theme.Slug+"//"+bt.slug) + "&canvas=edit"
+		}
+		sb.WriteString(`<li role='group' id='wp-admin-bar-site-editor'><a class='ab-item' role="menuitem" href='` + esc(href) + `'>Edit Site</a></li>`)
+	case u.Can("edit_theme_options", nil) && !s.wbOn(): // the builder's site settings replace the Customizer
 		sb.WriteString(`<li role='group' id='wp-admin-bar-customize' class="hide-if-no-customize"><a class='ab-item' role="menuitem" href='/wp-admin/customize'>Customize</a></li>`)
 	}
 	if u.Can("moderate_comments", nil) {

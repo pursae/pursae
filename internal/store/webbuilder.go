@@ -11,7 +11,8 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgconn"
+
+	"wpgo/internal/db"
 )
 
 // Pursae Web Builder storage (docs/developer/web-builder-contract.md §6): the page doc and its
@@ -40,14 +41,9 @@ func (e *RevConflictError) Error() string {
 
 func (e *RevConflictError) Is(target error) bool { return target == ErrRevConflict }
 
-// DBTX is what both *pgxpool.Pool and pgx.Tx offer, so the web builder store runs alone or inside
-// the caller's transaction (publish updates the post, its revision and the doc together).
-type DBTX interface {
-	Exec(ctx context.Context, sql string, args ...any) (pgconn.CommandTag, error)
-	Query(ctx context.Context, sql string, args ...any) (pgx.Rows, error)
-	QueryRow(ctx context.Context, sql string, args ...any) pgx.Row
-	Begin(ctx context.Context) (pgx.Tx, error)
-}
+// DBTX is what both the database (db.DB) and pgx.Tx offer, so the web builder store runs alone or
+// inside the caller's transaction (publish updates the post, its revision and the doc together).
+type DBTX = db.Querier
 
 // WebBuilderDB is the web builder store on one connection, pool or transaction.
 type WebBuilderDB struct{ q DBTX }
@@ -488,7 +484,7 @@ func (w WebBuilderDB) AddLibraryItem(ctx context.Context, it *WebBuilderLibraryI
 	}
 	return pgx.BeginFunc(ctx, w.q, func(tx pgx.Tx) error {
 		if max > 0 {
-			if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock($1)`, int64(wbLibraryLock)); err != nil {
+			if err := db.XactLock(ctx, tx, db.KeyID(int64(wbLibraryLock))); err != nil {
 				return err
 			}
 			var n int

@@ -12,13 +12,13 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgxpool"
 
 	"wpgo/internal/auth"
 	"wpgo/internal/cache"
 	"wpgo/internal/cli"
 	"wpgo/internal/config"
 	"wpgo/internal/db"
+	"wpgo/internal/db/dbopen"
 	"wpgo/internal/plugins/pkgtool"
 	"wpgo/internal/settings"
 	"wpgo/internal/store"
@@ -45,6 +45,7 @@ var cliGroups = []func(r *cli.Registry, e *cliEnv){
 	registerOptionCLI,    // cli_option.go: option, transient, cache, rewrite, maintenance-mode, search-replace
 	registerExtensionCLI, // cli_extension.go: plugin (list/activate/…), theme
 	registerOpsCLI,       // cli_ops.go: cron, db, core, backup, language, mail, site
+	registerDBConvertCLI, // cli_db_convert.go: db convert
 }
 
 // CLIDescription is the text under the usage line of `pursae help`.
@@ -124,7 +125,7 @@ type cliEnv struct {
 	prog   string
 	stderr io.Writer // warnings that are not tied to a command's Ctx
 
-	pool *pgxpool.Pool
+	pool db.DB
 	st   *store.Store
 	set  *settings.Store
 	srv  *Server
@@ -135,18 +136,18 @@ func (e *cliEnv) Config() config.Config { return e.cfg }
 
 // Pool connects to the database on first use. It warns (stderr through slog) when migrations
 // are pending: the CLI never migrates by itself (`<prog> migrate` does).
-func (e *cliEnv) Pool(ctx context.Context) (*pgxpool.Pool, error) {
+func (e *cliEnv) Pool(ctx context.Context) (db.DB, error) {
 	if e.pool != nil {
 		return e.pool, nil
 	}
-	pool, err := db.Connect(ctx, e.cfg.DatabaseURL)
+	pool, err := dbopen.Open(ctx, e.cfg.DatabaseURL)
 	if err != nil {
 		return nil, fmt.Errorf("database: %w (check DATABASE_URL)", err)
 	}
 	// The schema guard (internal/db/schema_guard.go): a binary below the floor a newer release
 	// recorded does not touch the database; a newer but compatible schema is only a warning.
 	if st, err := db.GuardSchema(ctx, pool, Version); err != nil {
-		pool.Close()
+		dbopen.Close(pool)
 		return nil, err
 	} else if st.TooOld() {
 		fmt.Fprintf(e.stderr, "Warning: %s is set: %v\n", db.AllowOlderBinaryEnv, &db.BinaryTooOldError{Status: st})
@@ -238,7 +239,7 @@ func (e *cliEnv) Server(ctx context.Context) (*Server, error) {
 //   - cfg, store, settings, auth (secret from PURSAE_SECRET or the stored auth_secret), web overlay
 //     FS, theme library dir, the media index;
 //   - a purge-only page cache: every purge helper (purgePost, purgeTerm, purgeAttachment,
-//     purgeTags, purgeAll, onPostSaved) ends in a synchronous pg_notify on wpgo_cache_purge that
+//     purgeTags, purgeAll, onPostSaved) ends in a synchronous db.Notify on wpgo_cache_purge that
 //     running servers apply, plus a synchronous forward to the front proxy when one is set;
 //   - gocdnOffloadInline, so Pursae CDN bucket copies finish before the process exits.
 //
@@ -280,7 +281,7 @@ func (e *cliEnv) cliServer(ctx context.Context, st *store.Store, set *settings.S
 }
 
 // Purge tells running servers to drop pages: cache.Purge{All: true}, {Tags: …} or {URL: …}. It is
-// synchronous (pg_notify on wpgo_cache_purge, then the front proxy when configured). Servers that
+// synchronous (db.Notify on wpgo_cache_purge, then the front proxy when configured). Servers that
 // are not running miss it; persisted disk cache files (<uploads>/../wpgo-cache) survive.
 func (e *cliEnv) Purge(ctx context.Context, p cache.Purge) error {
 	s, err := e.Server(ctx)
@@ -305,8 +306,7 @@ func (e *cliEnv) announce(ctx context.Context, s *Server, p cache.Purge) error {
 }
 
 func (s *Server) notifyCachePurge(ctx context.Context, p cache.Purge) error {
-	_, err := s.store.Pool.Exec(ctx, `SELECT pg_notify($1, $2)`, cachePurgeChannel, cachePurgePayload(cacheOrigin(), p))
-	return err
+	return db.Notify(ctx, s.store.Pool, cachePurgeChannel, cachePurgePayload(cacheOrigin(), p))
 }
 
 func (s *Server) purgeCLIProxy(ctx context.Context, p cache.Purge) error {
@@ -374,9 +374,7 @@ func (e *cliEnv) close() {
 		e.srv.Close(ctx)
 		cancel()
 	}
-	if e.pool != nil {
-		e.pool.Close()
-	}
+	dbopen.Close(e.pool)
 }
 
 // --- core commands -------------------------------------------------------------------

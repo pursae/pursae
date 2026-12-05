@@ -14,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	"wpgo/internal/db"
 	"wpgo/internal/store"
 	"wpgo/internal/webbuilder"
 )
@@ -84,6 +85,15 @@ func wbPublishRequest(t *testing.T, c *http.Client, ctx context.Context, base st
 func wbHoldPublishLock(t *testing.T, srv *Server, id int64) func() {
 	t.Helper()
 	ctx := context.Background()
+	if db.IsSQLite(srv.store.Pool) {
+		// SQLite serialises the publish by its write transaction (db.XactLock is a no-op there):
+		// holding the writer stops the publish at the same place, before its transaction starts.
+		tx, err := srv.store.Pool.Begin(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return func() { _ = tx.Rollback(context.Background()) }
+	}
 	conn, err := srv.store.Pool.Acquire(ctx)
 	if err != nil {
 		t.Fatal(err)
@@ -108,6 +118,10 @@ func wbHoldPublishLock(t *testing.T, srv *Server, id int64) func() {
 // publish advisory lock.
 func wbWaitAdvisoryWaiter(t *testing.T, srv *Server, id int64) {
 	t.Helper()
+	if db.IsSQLite(srv.store.Pool) {
+		time.Sleep(300 * time.Millisecond) // no lock view: give the publish time to reach the writer
+		return
+	}
 	deadline := time.Now().Add(20 * time.Second)
 	for {
 		var n int

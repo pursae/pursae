@@ -23,8 +23,12 @@ import (
 //go:embed migrations/*.sql
 var migrationFS embed.FS
 
-// Connect opens a pool and waits for the database to accept connections.
+// Connect opens a PostgreSQL pool and waits for the database to accept connections. A sqlite: URL is
+// refused here: the database owners open either dialect through internal/db/dbopen.
 func Connect(ctx context.Context, url string) (*pgxpool.Pool, error) {
+	if len(url) >= 7 && strings.EqualFold(url[:7], "sqlite:") {
+		return nil, errors.New("db.Connect: DATABASE_URL names a SQLite database; open it with dbopen.Open")
+	}
 	cfg, err := PoolConfig(url)
 	if err != nil {
 		return nil, err
@@ -470,7 +474,7 @@ func Versions() ([]string, error) {
 
 // Pending counts the embedded migrations the database has not applied yet (readiness checks).
 // A database that was never migrated (no schema_migrations table) has all of them pending.
-func Pending(ctx context.Context, pool *pgxpool.Pool) (int, error) {
+func Pending(ctx context.Context, pool Querier) (int, error) {
 	want, err := Versions()
 	if err != nil {
 		return 0, err

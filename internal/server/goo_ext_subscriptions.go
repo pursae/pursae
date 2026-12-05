@@ -13,6 +13,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/jackc/pgx/v5"
 
+	"wpgo/internal/db"
 	"wpgo/internal/store"
 )
 
@@ -964,13 +965,8 @@ func (s *Server) gsubCreateFromOrder(ctx context.Context, o *gooOrder) []*gooSub
 	// payment_complete and the status hook (a gateway callback and the customer's return) can both
 	// arrive at once: a per-order advisory lock makes the "already created?" check and the inserts one step.
 	lockKey := "goo_subscription_parent:" + itoa64(o.ID)
-	if conn, err := s.store.Pool.Acquire(ctx); err == nil {
-		defer conn.Release()
-		if _, err := conn.Exec(ctx, `SELECT pg_advisory_lock(hashtextextended($1, 0))`, lockKey); err == nil {
-			defer func() {
-				_, _ = conn.Exec(context.WithoutCancel(ctx), `SELECT pg_advisory_unlock(hashtextextended($1, 0))`, lockKey)
-			}()
-		}
+	if h, err := db.Lock(ctx, s.store.Pool, db.KeyText(lockKey)); err == nil {
+		defer h.Unlock()
 	}
 	var exists bool
 	_ = s.store.Pool.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM goo_subscriptions WHERE parent_order_id = $1)`, o.ID).Scan(&exists)

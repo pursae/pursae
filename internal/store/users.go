@@ -12,19 +12,20 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
-	"github.com/jackc/pgx/v5/pgxpool"
 
 	"wpgo/internal/caps"
+	"wpgo/internal/db"
 	"wpgo/internal/wp"
 )
 
 var ErrNotFound = errors.New("not found")
 
 type Store struct {
-	Pool *pgxpool.Pool
+	// Pool is the database (a pgx pool today, through db.DB); handlers use it for ad-hoc SQL.
+	Pool db.DB
 }
 
-func New(pool *pgxpool.Pool) *Store { return &Store{Pool: pool} }
+func New(d db.DB) *Store { return &Store{Pool: d} }
 
 type User struct {
 	ID           int64

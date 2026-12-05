@@ -1,0 +1,14 @@
+{
+  "description": "The blog home with a user-edited header part and user global styles: what the Site Editor saves.",
+  "kind": "template",
+  "templates": {
+    "parts/header": "<!-- wp:group {\"align\":\"full\",\"style\":{\"spacing\":{\"padding\":{\"top\":\"var:preset|spacing|30\",\"bottom\":\"var:preset|spacing|30\"}}},\"backgroundColor\":\"accent-1\",\"layout\":{\"type\":\"flex\",\"justifyContent\":\"center\"}} -->\n<div class=\"wp-block-group alignfull has-accent-1-background-color has-background\" style=\"padding-top:var(--wp--preset--spacing--30);padding-bottom:var(--wp--preset--spacing--30)\"><!-- wp:site-title {\"level\":0} /-->\n\n<!-- wp:site-tagline /--></div>\n<!-- /wp:group -->"
+  },
+  "user_styles": {"styles": {"color": {"background": "#fafaf5"}}},
+  "options": {"blogname": "Pursae Test", "blogdescription": "Just another site"},
+  "posts": [
+    {"ID": 1, "post_title": "Hello world!", "post_name": "hello-world", "post_date": "2026-12-05 10:00:00", "post_content": "<!-- wp:paragraph -->\n<p>Welcome to the site. This is the first post.</p>\n<!-- /wp:paragraph -->"},
+    {"ID": 2, "post_title": "Second post", "post_name": "second-post", "post_date": "2026-12-04 09:00:00", "post_excerpt": "A short excerpt.", "post_content": "<!-- wp:heading -->\n<h2 class=\"wp-block-heading\">Inside</h2>\n<!-- /wp:heading -->\n\n<!-- wp:paragraph -->\n<p>Body text.</p>\n<!-- /wp:paragraph -->"},
+    {"ID": 3, "post_type": "page", "post_title": "Sample Page", "post_name": "sample-page", "post_date": "2026-12-01 08:00:00", "post_content": "<!-- wp:paragraph -->\n<p>This is an example page.</p>\n<!-- /wp:paragraph -->"}
+  ]
+}

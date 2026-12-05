@@ -1,6 +1,6 @@
 # Pursae — official Docker Compose file (production build).
 #
-#   cp .env.example .env      # set PURSAE_DB_PASSWORD and PURSAE_SITE_URL at least
+#   cp .env.example .env      # set PURSAE_DB_PASSWORD at least (and PURSAE_SITE_URL, recommended)
 #   docker compose up -d --build
 #   docker compose logs pursae | grep install     # the install link with the setup token
 #
@@ -13,6 +13,7 @@
 # - Every setting comes from .env (template: .env.example; reference: docs/developer/operations/configuration.md).
 # - All state lives in named volumes: `docker compose down` keeps it, `docker compose down -v` deletes it.
 #
+# SQLite instead of PostgreSQL, in one container: docker-compose.sqlite.yml.
 # Development (devhub build, local Pursae Manager, demo keys) stays in docker/compose.yaml (`make docker-up`).
 
 name: pursae
@@ -52,7 +53,8 @@ services:
         condition: service_healthy
     environment:
       DATABASE_URL: postgres://${PURSAE_DB_USER:-${WPGO_DB_USER:-wpgo}}:${PURSAE_DB_PASSWORD:-${WPGO_DB_PASSWORD:?set PURSAE_DB_PASSWORD in .env}}@db:5432/${PURSAE_DB_NAME:-${WPGO_DB_NAME:-wpgo}}?sslmode=disable
-      PURSAE_SITE_URL: ${PURSAE_SITE_URL:-${WPGO_SITE_URL:?set PURSAE_SITE_URL in .env (the public address, e.g. https://example.com)}}
+      # Optional: without it the installer keeps the address it is opened at (the proxy must pass Host).
+      PURSAE_SITE_URL: ${PURSAE_SITE_URL:-${WPGO_SITE_URL:-}}
       PURSAE_UPLOADS_DIR: /data/uploads
 
       # Installer lock (/wp-admin/install). Empty: generated on first start and printed in the log.

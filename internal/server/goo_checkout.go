@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"html"
+	"math"
 	"net/mail"
 	"regexp"
 	"strconv"
@@ -629,18 +630,27 @@ func (s *Server) gooCreateOrderFromCart(c *gin.Context, cart *gooCart, d *gooChe
 var errGooInvalidCartLine = errors.New("Sorry, an item in your cart is not valid. Please review your cart and try again.")
 
 // gooCheckOrderLines is the last check before a calculated cart becomes an order: every line has a
-// quantity within 1…gooMaxLineQty and a subtotal and total that are not negative. Calculate already
-// drops such lines; an order is never placed with one (a negative line lowers the total, down to a
-// free order that skips payment).
+// quantity within 1…gooMaxLineQty and a subtotal and total that are finite and not negative, and
+// the cart total is finite and not negative. Calculate already drops such lines; an order is never
+// placed with one (a negative line lowers the total, down to a free order that skips payment, and a
+// NaN or infinite amount would reach the gateway or the free-order branch as a number no one charged).
 func (s *Server) gooCheckOrderLines(cart *gooCart) error {
 	dp := s.gooDecimals()
 	for _, it := range cart.Items {
 		if it.product == nil || it.Quantity < 1 || it.Quantity > gooMaxLineQty ||
-			!(gooRound(it.LineSubtotal, dp) >= 0) || !(gooRound(it.LineTotal, dp) >= 0) {
+			!gooFiniteNonNeg(gooRound(it.LineSubtotal, dp)) || !gooFiniteNonNeg(gooRound(it.LineTotal, dp)) {
 			return errGooInvalidCartLine
 		}
 	}
+	if !gooFiniteNonNeg(cart.Total) {
+		return errGooInvalidCartLine
+	}
 	return nil
+}
+
+// gooFiniteNonNeg reports whether v is a usable money amount: not NaN, not ±Inf, not negative.
+func gooFiniteNonNeg(v float64) bool {
+	return v >= 0 && !math.IsInf(v, 1)
 }
 
 // gooOrderItemsFromCart turns the calculated cart into order items.

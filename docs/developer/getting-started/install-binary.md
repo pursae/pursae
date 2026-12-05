@@ -8,7 +8,7 @@ section: getting-started
 Pursae is one static binary with the admin, the editors and the bundled themes embedded. You need
 a **PostgreSQL 16 or 17** database that the configured user can create tables in (CI tests both;
 the compose file uses 17). Releases are built for Linux (amd64, arm64), macOS (Apple silicon,
-Intel) and Windows (amd64).
+Intel) and Windows (amd64, arm64).
 
 ## Install a release
 
@@ -19,6 +19,9 @@ binary `pursae-<os>-<arch>` (`.exe` on Windows; the file sites update from), an 
 
 The steps below set up a Linux server with systemd; on another system run the binary the same way
 under your own supervisor.
+[`deploy/install.sh`](https://github.com/pursae/pursae/blob/main/deploy/install.sh) runs them all in one
+command, with SQLite by default and optional HTTPS through Caddy: see
+[deploy to a server](deploy.md#linux-server-vps).
 
 ### 1. Download and verify
 

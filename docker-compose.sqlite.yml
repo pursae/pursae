@@ -1,0 +1,54 @@
+# Pursae with SQLite (beta): one container, no database server.
+#
+#   docker compose -f docker-compose.sqlite.yml up -d --build
+#   docker compose -f docker-compose.sqlite.yml logs pursae | grep install    # the install link with the setup token
+#
+# What you get:
+# - The production binary (talks to https://hub.pursae.com for core updates, marketplace and licenses), the
+#   same as docker-compose.yml, but the database is a SQLite file: /data/site.db.
+# - Everything the site keeps (the database, uploads, plugins, themes, backups, the updated binary …) is in
+#   one volume, `data`, mounted at /data: `docker compose down` keeps it, `down -v` deletes it. Back it up as
+#   a whole (or use Tools › Backups).
+# - PURSAE_SITE_URL is optional: without it the installer keeps the address you open it at. Behind a TLS
+#   proxy, the proxy must pass the Host header and X-Forwarded-Proto (docs: operations/reverse-proxy-and-tls).
+# - Other settings come from .env when it exists (template: .env.example; the PURSAE_DB_* ones are not used).
+# - SQLite runs one `pursae serve` per database file: run one container of this service, never several.
+#
+# PostgreSQL: docker-compose.yml. Development: docker/compose.yaml (`make docker-up`).
+
+name: pursae-sqlite
+
+services:
+  pursae:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+      args:
+        VERSION: ${PURSAE_VERSION:-}
+        # Production binary: no devhub tag, so PURSAE_DEV_HUB_URL / PURSAE_TRUST_HUB_KEYS are ignored.
+        GO_TAGS: ""
+    image: ${PURSAE_IMAGE:-pursae:local}
+    restart: unless-stopped
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      DATABASE_URL: sqlite:///data/site.db
+      PURSAE_UPLOADS_DIR: /data/uploads
+      # Never trust the demo plugin signing key in production (devhub builds only read it anyway).
+      PURSAE_TRUST_DEV_KEY: "0"
+    ports:
+      - "${PURSAE_BIND:-127.0.0.1}:${PURSAE_PORT:-8088}:8080"
+    # On SIGTERM the server drains requests, jobs, background writes and the database (~30 s in all).
+    stop_grace_period: 35s
+    healthcheck:
+      test: ["CMD", "/usr/local/lib/pursae/wpgo", "healthcheck"]
+      interval: 30s
+      timeout: 5s
+      start_period: 60s
+      retries: 3
+    volumes:
+      - data:/data
+
+volumes:
+  data:

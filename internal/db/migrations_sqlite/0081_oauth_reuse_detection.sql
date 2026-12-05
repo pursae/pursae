@@ -1,0 +1,2 @@
+-- SQLite twin of migrations/0081_oauth_reuse_detection.sql: folded into 0001_init.sql, which is the whole schema as of the
+-- first SQLite release (generated from the PostgreSQL schema). Nothing to do here.

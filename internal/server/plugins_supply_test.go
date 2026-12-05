@@ -17,6 +17,7 @@ import (
 	"strings"
 	"testing"
 
+	"wpgo/internal/db/dbtest"
 	"wpgo/internal/plugins"
 	"wpgo/internal/store"
 )
@@ -238,6 +239,9 @@ func TestSavePostFiresPluginHooks(t *testing.T) {
 // Migration 0035 copies existing plugin options into the plugin namespace and leaves the core's
 // and the built-in plugins' options where they are.
 func TestPluginOptionNamespaceMigration(t *testing.T) {
+	// The test replays PostgreSQL migration 0035 on existing rows. SQLite's schema starts after it
+	// (migrations_sqlite/0035 is folded into 0001), so there is nothing of it to run there.
+	dbtest.RequirePostgres(t)
 	_, _, srv := testServerBuilderOff(t)
 	ctx := context.Background()
 	sql, err := os.ReadFile("../db/migrations/0035_plugin_option_namespace.sql")

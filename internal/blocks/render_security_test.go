@@ -90,7 +90,7 @@ func TestRenderBlockCapsNestingDepth(t *testing.T) {
 		if i%2 == 0 {
 			name = "test/deep-container"
 		}
-		b := newBlock(name, nil)
+		b := newBlock(name, nil, "")
 		open, closeTag := "<div>", "</div>"
 		b.InnerBlocks = []*Block{cur}
 		b.InnerHTML = open + closeTag

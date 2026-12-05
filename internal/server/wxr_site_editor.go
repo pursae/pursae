@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 	"html"
+	"regexp"
+	"strconv"
 	"strings"
 
 	"wpgo/internal/blocks"
@@ -11,17 +13,83 @@ import (
 	"wpgo/internal/wp"
 )
 
-// A WordPress site with a block theme keeps its Site Editor work as posts of its own types. Pursae
-// has no Site Editor (site-wide design is done in Pursae Web Builder's Theme Builder), so the
-// importer counts these items instead of logging each one as an invalid post type, and the report
-// points at the Theme Builder. Block theme navigation menus (wp_navigation) are the exception:
-// they hold the site's links, which become ordinary menus that the Theme Builder's Menu widget and
-// Hello Pursae's header use.
+// A WordPress site with a block theme keeps its Site Editor work as posts of its own types. They are
+// imported as they are, for the Site Editor here: templates and template parts (their theme and area
+// come from the wp_theme and wp_template_part_area terms), the user's global styles (cleaned like a
+// save through the REST API) and navigation menus (wp_navigation; the navigation blocks of imported
+// templates and parts are pointed at the new ids). Navigation menus also become ordinary menus, which
+// classic themes, the Theme Builder's Menu widget and Hello Pursae's header use. Font Library items
+// are counted, not imported.
 
 // wxrSiteEditorTypes are the Site Editor post types that are counted, not imported.
-var wxrSiteEditorTypes = map[string]bool{
-	"wp_template": true, "wp_template_part": true, "wp_global_styles": true,
-	"wp_font_family": true, "wp_font_face": true,
+var wxrSiteEditorTypes = map[string]bool{"wp_font_family": true, "wp_font_face": true}
+
+// wxrImportGlobalStyles imports a theme's user global styles (wp_global_styles): they replace the
+// styles the theme has here, cleaned like a REST save by u.
+func (s *Server) wxrImportGlobalStyles(ctx context.Context, u *store.User, it *wxrItem, rep *importReport) {
+	theme := ""
+	for _, cat := range it.Categories {
+		if cat.Domain == "wp_theme" {
+			theme = sanitizeKey(defaultStr(cat.Nicename, cat.Name))
+		}
+	}
+	if theme == "" {
+		theme = sanitizeKey(strings.TrimPrefix(it.Name, "wp-global-styles-"))
+	}
+	data := userGlobalStylesData(&store.Post{Content: it.Content})
+	t := s.themeFor(theme)
+	if data == nil || t == nil || it.Status == "trash" || it.Status == "auto-draft" {
+		rep.Skipped++
+		return
+	}
+	content, ok := s.cleanUserGlobalStyles(u, data, t)
+	if !ok {
+		rep.Skipped++
+		return
+	}
+	p, err := s.userGlobalStylesPost(ctx, theme, true)
+	if err != nil || p == nil {
+		rep.Log = append(rep.Log, fmt.Sprintf("Failed to import the global styles of %s: %v", t.Name, err))
+		rep.Skipped++
+		return
+	}
+	p.Content = content
+	if err := s.store.UpdatePost(ctx, p, u.ID); err != nil {
+		rep.Log = append(rep.Log, fmt.Sprintf("Failed to import the global styles of %s: %v", t.Name, err))
+		rep.Skipped++
+		return
+	}
+	s.globalStylesChanged(theme)
+	rep.SiteEditor++
+}
+
+// wxrNavRefRe finds a navigation block's comment delimiter; wxrRefAttrRe its "ref" attribute.
+var (
+	wxrNavRefRe  = regexp.MustCompile(`<!--\s+wp:(?:core/)?navigation\s+\{.*?\}\s*/?-->`)
+	wxrRefAttrRe = regexp.MustCompile(`"ref"\s*:\s*(\d+)`)
+)
+
+// wxrRemapNavigationRefs points the navigation blocks of the imported templates and parts at the
+// imported wp_navigation posts (the file's ids are the other site's).
+func (s *Server) wxrRemapNavigationRefs(ctx context.Context, ids []int64, idMap map[int64]int64) {
+	for _, id := range ids {
+		p, err := s.store.GetPost(ctx, id)
+		if err != nil || p == nil || !strings.Contains(p.Content, `"ref"`) {
+			continue
+		}
+		content := wxrNavRefRe.ReplaceAllStringFunc(p.Content, func(c string) string {
+			return wxrRefAttrRe.ReplaceAllStringFunc(c, func(a string) string {
+				old, _ := strconv.ParseInt(wxrRefAttrRe.FindStringSubmatch(a)[1], 10, 64)
+				if nid, ok := idMap[old]; ok {
+					return `"ref":` + strconv.FormatInt(nid, 10)
+				}
+				return a
+			})
+		})
+		if content != p.Content {
+			_, _ = s.store.Pool.Exec(ctx, `UPDATE posts SET content = $2 WHERE id = $1`, id, content)
+		}
+	}
 }
 
 // wxrNavLink is one link of a block navigation menu.
@@ -165,10 +233,11 @@ func (s *Server) wxrImportNavigations(ctx context.Context, navs []*wxrItem, idMa
 	return made
 }
 
-// wxrSiteEditorLog is the report line for the Site Editor items of the file, or "" when it had none.
+// wxrSiteEditorLog is the report line for the Site Editor items of the file that were not imported
+// (the Font Library's), or "" when it had none.
 func wxrSiteEditorLog(n int) string {
 	if n == 0 {
 		return ""
 	}
-	return fmt.Sprintf("Skipped %d Site Editor items (block theme templates, template parts, global styles and fonts): design the header, footer and templates in the Theme Builder of Pursae Web Builder.", n)
+	return fmt.Sprintf("Skipped %d Font Library items (installed fonts): install the fonts again from the Site Editor's Styles › Typography.", n)
 }

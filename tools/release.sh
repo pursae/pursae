@@ -18,7 +18,7 @@
 # Environment:
 #   RELEASE_REPO     GitHub repository of the release and of the CI runs (default pursae/pursae; must be public)
 #   RELEASE_REMOTES  git remotes the tag is pushed to (default: public, i.e. github.com/pursae/pursae)
-#   TARGETS          platforms (default: linux-amd64 linux-arm64 darwin-arm64 darwin-amd64 windows-amd64)
+#   TARGETS          platforms (default: linux-amd64 linux-arm64 darwin-arm64 darwin-amd64 windows-amd64 windows-arm64)
 #   NOTES_FILE       release notes (markdown); default: the version's CHANGELOG.md section
 #   RELEASE_SKIP_CI_CHECK=1  publish without a green CI run (emergencies only; prints a warning)
 #   YES=1            do not ask before publishing
@@ -49,7 +49,7 @@ if [[ "$VERSION" == *-* && $BETA == 0 ]]; then
 fi
 TAG="v$VERSION"
 REPO="${RELEASE_REPO:-pursae/pursae}"
-TARGETS="${TARGETS:-linux-amd64 linux-arm64 darwin-arm64 darwin-amd64 windows-amd64}"
+TARGETS="${TARGETS:-linux-amd64 linux-arm64 darwin-arm64 darwin-amd64 windows-amd64 windows-arm64}"
 
 cd "$(git rev-parse --show-toplevel)"
 [[ -d cmd/wpgo ]] || { echo "release: run this inside the Pursae repository" >&2; exit 1; }

@@ -107,6 +107,7 @@ func Render(ctx context.Context, content string) string {
 	if !HasBlocks(content) && (!strings.Contains(content, "<!--") || !strings.Contains(content, "wp:")) {
 		return content
 	}
+	ctx = withDefaultSupports(ctx)
 	var sb strings.Builder
 	depth := depthFrom(ctx)
 	for _, b := range Parse(content) {
@@ -117,7 +118,7 @@ func Render(ctx context.Context, content string) string {
 
 // RenderBlock is render_block() for a single parsed block.
 func RenderBlock(ctx context.Context, b *Block) string {
-	return renderBlock(ctx, b, depthFrom(ctx))
+	return renderBlock(withDefaultSupports(ctx), b, depthFrom(ctx))
 }
 
 // renderBlock renders b at nesting depth depth (0 for a top-level block). A tree deeper than
@@ -127,6 +128,15 @@ func renderBlock(ctx context.Context, b *Block, depth int) string {
 	if depth >= MaxDepth {
 		return b.InnerHTML
 	}
+	sup, _ := ctx.Value(supportsKey{}).(Supports)
+	if sup == nil || b.BlockName == nil {
+		return renderBlockInner(ctx, b, depth)
+	}
+	b = sup.Prepare(ctx, b)
+	return sup.Finish(ctx, b, renderBlockInner(ctx, b, depth))
+}
+
+func renderBlockInner(ctx context.Context, b *Block, depth int) string {
 	if b.BlockName != nil {
 		mu.RLock()
 		rf := raw[*b.BlockName]
@@ -154,6 +164,49 @@ func renderBlock(ctx context.Context, b *Block, depth int) string {
 		}
 	}
 	return content
+}
+
+// Supports are the block supports of a render: WordPress' render_block_data and render_block filters
+// that every block passes through (layout, elements, block style variations, …).
+type Supports interface {
+	// Prepare runs before the block renders (render_block_data). It returns the block to render, a
+	// copy when it changes the attributes (parsed trees may be shared).
+	Prepare(ctx context.Context, b *Block) *Block
+	// Finish runs on the rendered HTML (render_block).
+	Finish(ctx context.Context, b *Block, html string) string
+}
+
+type supportsKey struct{}
+
+var defaultSupports func() Supports
+
+// SetDefaultSupports installs the block supports of renders that bring none (a render outside a page:
+// WordPress applies block supports to every do_blocks()); f returns fresh state per render.
+func SetDefaultSupports(f func() Supports) {
+	mu.Lock()
+	defaultSupports = f
+	mu.Unlock()
+}
+
+func withDefaultSupports(ctx context.Context) context.Context {
+	if ctx.Value(supportsKey{}) != nil {
+		return ctx
+	}
+	mu.RLock()
+	f := defaultSupports
+	mu.RUnlock()
+	if f == nil {
+		return ctx
+	}
+	if s := f(); s != nil {
+		return context.WithValue(ctx, supportsKey{}, s)
+	}
+	return ctx
+}
+
+// WithSupports returns a context whose block renders pass through s.
+func WithSupports(ctx context.Context, s Supports) context.Context {
+	return context.WithValue(ctx, supportsKey{}, s)
 }
 
 // Serialize writes blocks back to the delimited format (serialize_blocks()).

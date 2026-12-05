@@ -351,7 +351,8 @@ func TestFrontDynamicBlocks(t *testing.T) {
 		// tag cloud
 		`<p class="wp-block-tag-cloud"><a href="` + lb.TermLink(tag) + `" class="tag-cloud-link tag-link-` + itoa64(tag.ID) + ` tag-link-position-1" style="font-size: 8pt;" aria-label="golang (1 item)">golang<span class="tag-link-count"> (1)</span></a></p>`,
 		// page list
-		`<ul class="wp-block-page-list"><li class="wp-block-pages-list__item has-child"><a class="wp-block-pages-list__item__link" href="` + lb.Permalink(sample) + `">Sample Page</a><ul class="wp-block-navigation__submenu-container"><li class="wp-block-pages-list__item"><a class="wp-block-pages-list__item__link" href="` + lb.Permalink(child) + `">Child Page</a></li></ul></li></ul>`,
+		// WordPress appends the (empty) overlay color classes to nested items: the trailing space is its output.
+		`<ul class="wp-block-page-list"><li class="wp-block-pages-list__item has-child"><a class="wp-block-pages-list__item__link" href="` + lb.Permalink(sample) + `">Sample Page</a><ul class="wp-block-navigation__submenu-container"><li class="wp-block-pages-list__item "><a class="wp-block-pages-list__item__link" href="` + lb.Permalink(child) + `">Child Page</a></li></ul></li></ul>`,
 		// loginout
 		`<div class="logged-out wp-block-loginout"><a href="/wp-login?redirect_to=` + url.QueryEscape(base+postPath) + `">Log in</a></div>`,
 		// social links

@@ -1,0 +1,4 @@
+@font-face{font-family:Inter;font-style:normal;font-weight:300 900;font-display:fallback;src:url('{{theme_uri}}/fonts/inter/Inter-VariableFont_slnt,wght.woff2') format('woff2');font-stretch:normal;}
+@font-face{font-family:Cardo;font-style:normal;font-weight:400;font-display:fallback;src:url('{{theme_uri}}/fonts/cardo/cardo_normal_400.woff2') format('woff2');}
+@font-face{font-family:Cardo;font-style:italic;font-weight:400;font-display:fallback;src:url('{{theme_uri}}/fonts/cardo/cardo_italic_400.woff2') format('woff2');}
+@font-face{font-family:Cardo;font-style:normal;font-weight:700;font-display:fallback;src:url('{{theme_uri}}/fonts/cardo/cardo_normal_700.woff2') format('woff2');}

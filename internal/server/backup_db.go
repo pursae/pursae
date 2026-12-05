@@ -11,6 +11,8 @@ import (
 	"strings"
 
 	"github.com/jackc/pgx/v5"
+
+	"wpgo/internal/db"
 )
 
 // The database half of Backup Manager: schema discovery, the cascade closure of a table set, the
@@ -41,81 +43,45 @@ type bmgrSchema struct {
 func (sc *bmgrSchema) has(t string) bool { _, ok := sc.Columns[t]; return ok }
 
 // bmgrLoadSchema reads tables, columns, foreign keys and sequence columns.
-func bmgrLoadSchema(ctx context.Context, q interface {
-	Query(context.Context, string, ...any) (pgx.Rows, error)
-}) (*bmgrSchema, error) {
+func bmgrLoadSchema(ctx context.Context, q db.Reader) (*bmgrSchema, error) {
+	return bmgrLoadSchemaExcept(ctx, q, bmgrNever)
+}
+
+// bmgrLoadSchemaExcept is bmgrLoadSchema leaving out the tables in skip instead of bmgrNever.
+func bmgrLoadSchemaExcept(ctx context.Context, q db.Reader, skip map[string]bool) (*bmgrSchema, error) {
 	sc := &bmgrSchema{Columns: map[string][]bmgrColumn{}, Serials: map[string][]string{}}
-	rows, err := q.Query(ctx, `SELECT c.relname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
-		WHERE n.nspname = 'public' AND c.relkind = 'r' ORDER BY 1`)
+	tables, err := db.Tables(ctx, q)
 	if err != nil {
 		return nil, err
 	}
-	for rows.Next() {
-		var t string
-		if err := rows.Scan(&t); err != nil {
-			rows.Close()
-			return nil, err
-		}
-		if !bmgrNever[t] {
+	for _, t := range tables {
+		if !skip[t] {
 			sc.Tables = append(sc.Tables, t)
 			sc.Columns[t] = nil
 		}
 	}
-	rows.Close()
-	if rows.Err() != nil {
-		return nil, rows.Err()
-	}
-
-	rows, err = q.Query(ctx, `SELECT table_name, column_name, is_generated, COALESCE(identity_generation, ''),
-		COALESCE(column_default, ''), is_identity FROM information_schema.columns WHERE table_schema = 'public'
-		ORDER BY table_name, ordinal_position`)
+	cols, err := db.Columns(ctx, q)
 	if err != nil {
 		return nil, err
 	}
-	for rows.Next() {
-		var t, col, gen, idgen, def, isid string
-		if err := rows.Scan(&t, &col, &gen, &idgen, &def, &isid); err != nil {
-			rows.Close()
-			return nil, err
-		}
-		if _, ok := sc.Columns[t]; !ok {
+	for _, c := range cols {
+		if _, ok := sc.Columns[c.Table]; !ok {
 			continue
 		}
-		sc.Columns[t] = append(sc.Columns[t], bmgrColumn{Name: col, Gen: gen == "ALWAYS" || idgen == "ALWAYS"})
-		if strings.HasPrefix(def, "nextval(") || isid == "YES" {
-			sc.Serials[t] = append(sc.Serials[t], col)
+		sc.Columns[c.Table] = append(sc.Columns[c.Table], bmgrColumn{Name: c.Name, Gen: c.Generated})
+		if c.Serial {
+			sc.Serials[c.Table] = append(sc.Serials[c.Table], c.Name)
 		}
 	}
-	rows.Close()
-	if rows.Err() != nil {
-		return nil, rows.Err()
-	}
-
-	rows, err = q.Query(ctx, `SELECT con.conname, cl.relname, a.attname, pcl.relname, pa.attname, con.confdeltype::text,
-			NOT a.attnotnull, array_length(con.conkey, 1) > 1
-		FROM pg_constraint con
-		JOIN pg_class cl ON cl.oid = con.conrelid JOIN pg_namespace n ON n.oid = cl.relnamespace
-		JOIN pg_class pcl ON pcl.oid = con.confrelid
-		JOIN pg_attribute a ON a.attrelid = con.conrelid AND a.attnum = con.conkey[1]
-		JOIN pg_attribute pa ON pa.attrelid = con.confrelid AND pa.attnum = con.confkey[1]
-		WHERE con.contype = 'f' AND n.nspname = 'public' ORDER BY 2, 1`)
+	fks, err := db.ForeignKeys(ctx, q)
 	if err != nil {
 		return nil, err
 	}
-	for rows.Next() {
-		var fk bmgrFK
-		var rule string
-		if err := rows.Scan(&fk.Name, &fk.Child, &fk.Col, &fk.Parent, &fk.ParentCol, &rule, &fk.Nullable, &fk.Composite); err != nil {
-			rows.Close()
-			return nil, err
-		}
-		if rule != "" {
-			fk.Rule = rule[0]
-		}
-		sc.FKs = append(sc.FKs, fk)
+	for _, f := range fks {
+		sc.FKs = append(sc.FKs, bmgrFK{Name: f.Name, Child: f.Child, Col: f.Col, Parent: f.Parent, ParentCol: f.ParentCol,
+			Rule: f.OnDelete, Nullable: f.Nullable, Composite: f.Composite})
 	}
-	rows.Close()
-	return sc, rows.Err()
+	return sc, nil
 }
 
 // bmgrClosure adds every table that depends on one of the set through ON DELETE CASCADE, transitively:
@@ -139,6 +105,15 @@ func (sc *bmgrSchema) closure(set map[string]bool) map[string]bool {
 
 func bmgrQ(t string) string { return pgx.Identifier{"public", t}.Sanitize() }
 
+// bmgrTableRef is table as the statements on q name it: schema-qualified on PostgreSQL (a theme
+// preview sandbox moves the search path), bare on SQLite, which has one schema.
+func bmgrTableRef(q any, t string) string {
+	if db.IsSQLite(q) {
+		return pgx.Identifier{t}.Sanitize()
+	}
+	return bmgrQ(t)
+}
+
 // bmgrUserFilters are the per-table WHERE clauses that keep only the chosen users' rows. users itself
 // is filtered by id, and every table in the set that cascades from users by its user column.
 func (sc *bmgrSchema) userFilters(set map[string]bool) map[string]string {
@@ -159,7 +134,11 @@ func (sc *bmgrSchema) userFilters(set map[string]bool) map[string]string {
 // bmgrExportTable streams one table as JSON lines into w and returns the row count. where, when
 // non-empty, takes the user ids as $1.
 func bmgrExportTable(ctx context.Context, tx pgx.Tx, table, where string, ids []int64, noSettings []string, w io.Writer) (int64, error) {
-	q := `SELECT to_jsonb(t)::text FROM ` + bmgrQ(table) + ` t`
+	row, err := db.RowJSONSQL(ctx, tx, table, "t")
+	if err != nil {
+		return 0, err
+	}
+	q := `SELECT ` + row + ` FROM ` + bmgrTableRef(tx, table) + ` t`
 	var args []any
 	if where != "" {
 		q += ` WHERE ` + where
@@ -208,6 +187,9 @@ type bmgrRestoreOpts struct {
 	Progress  func(i, n int, table string)
 	LogWriter func(string)
 	Reseal    *bmgrResealer // re-encrypts sealed secrets from the archive's site secret to this site's (nil: none)
+	// AllSettings replaces every option, this site's own (bmgrKeepSettings) included: a conversion
+	// moves the same site to another database (db_convert.go).
+	AllSettings bool
 }
 
 // bmgrMaxJSONLine is the largest database row a restore will buffer. The reader stops at this
@@ -237,7 +219,15 @@ func bmgrReadLine(r *bufio.Reader, max int) (string, error) {
 // bmgrRestoreDB replaces the chosen tables from the archive inside one transaction. Foreign keys are
 // made deferrable for its duration (and back afterwards); orphans left by a partial restore are
 // repaired by the key's own ON DELETE rule before the constraints are checked.
+//
+// On SQLite (lite) the same steps take its forms: the foreign key checks are deferred for the
+// transaction (defer_foreign_keys), the SET NULL / SET DEFAULT keys a PostgreSQL restore drops keep
+// their links through db.Catalog.KeepLinks instead, and the final check reads foreign_key_check.
+// Rows are read and written in one JSON form on both (db.RowJSONSQL, db.InsertJSONRows), so an
+// archive restores on either database whichever one made it.
 func bmgrRestoreDB(ctx context.Context, tx pgx.Tx, sc *bmgrSchema, o bmgrRestoreOpts) error {
+	lite := db.CatalogOf(tx)
+	tref := func(t string) string { return bmgrTableRef(tx, t) }
 	var tables []string
 	for t := range o.Tables {
 		if sc.has(t) {
@@ -262,14 +252,23 @@ func bmgrRestoreDB(ctx context.Context, tx pgx.Tx, sc *bmgrSchema, o bmgrRestore
 		def string
 	}
 	var bridges []bridge
+	var relinks []func(context.Context) error // SQLite: the links KeepLinks saved, put back in reverse order
 	bridged := map[string]bool{}
 	for _, fk := range touched {
 		if !o.Tables[fk.Parent] || o.Tables[fk.Child] || (fk.Rule != 'n' && fk.Rule != 'd') || fk.Composite || !sc.has(fk.Child) {
 			continue
 		}
-		var def string
-		if err := tx.QueryRow(ctx, `SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conname = $1 AND conrelid = $2::regclass`,
-			fk.Name, bmgrQ(fk.Child)).Scan(&def); err != nil {
+		if lite != nil {
+			restore, err := lite.KeepLinks(ctx, fk.Child, fk.Col, fk.Parent, fk.ParentCol)
+			if err != nil {
+				return fmt.Errorf("lifting %s: %w", fk.Name, err)
+			}
+			relinks = append(relinks, restore)
+			bridged[fk.Child+"\x00"+fk.Name] = true
+			continue
+		}
+		def, err := db.ConstraintDef(ctx, tx, fk.Child, fk.Name)
+		if err != nil {
 			return fmt.Errorf("reading %s: %w", fk.Name, err)
 		}
 		if _, err := tx.Exec(ctx, `ALTER TABLE `+bmgrQ(fk.Child)+` DROP CONSTRAINT `+pgx.Identifier{fk.Name}.Sanitize()); err != nil {
@@ -279,6 +278,9 @@ func bmgrRestoreDB(ctx context.Context, tx pgx.Tx, sc *bmgrSchema, o bmgrRestore
 		bridged[fk.Child+"\x00"+fk.Name] = true
 	}
 	for _, fk := range touched {
+		if lite != nil {
+			break
+		}
 		if fk.Rule == 'r' || bridged[fk.Child+"\x00"+fk.Name] {
 			continue
 		}
@@ -286,16 +288,21 @@ func bmgrRestoreDB(ctx context.Context, tx pgx.Tx, sc *bmgrSchema, o bmgrRestore
 			return fmt.Errorf("deferring %s: %w", fk.Name, err)
 		}
 	}
+	if lite != nil {
+		if err := lite.DeferForeignKeys(ctx); err != nil {
+			return fmt.Errorf("deferring the foreign keys: %w", err)
+		}
+	}
 
 	// Empty the tables, keeping this site's own options.
 	for _, t := range tables {
-		if t == "settings" {
-			if _, err := tx.Exec(ctx, `DELETE FROM `+bmgrQ(t)+` WHERE key <> ALL($1)`, bmgrKeepSettings); err != nil {
+		if t == "settings" && !o.AllSettings {
+			if _, err := tx.Exec(ctx, `DELETE FROM `+tref(t)+` WHERE key <> ALL($1)`, bmgrKeepSettings); err != nil {
 				return fmt.Errorf("clearing settings: %w", err)
 			}
 			continue
 		}
-		if _, err := tx.Exec(ctx, `DELETE FROM `+bmgrQ(t)); err != nil {
+		if _, err := tx.Exec(ctx, `DELETE FROM `+tref(t)); err != nil {
 			return fmt.Errorf("clearing %s: %w", t, err)
 		}
 	}
@@ -319,8 +326,10 @@ func bmgrRestoreDB(ctx context.Context, tx pgx.Tx, sc *bmgrSchema, o bmgrRestore
 		}
 	}
 	keep := map[string]bool{}
-	for _, k := range bmgrKeepSettings {
-		keep[k] = true
+	if !o.AllSettings {
+		for _, k := range bmgrKeepSettings {
+			keep[k] = true
+		}
 	}
 	// An archive made before menu_locations existed (0.1.7 and older) holds each menu's location in a
 	// menus.location column: it is collected while the menus are read and becomes menu_locations below.
@@ -347,19 +356,12 @@ func bmgrRestoreDB(ctx context.Context, tx pgx.Tx, sc *bmgrSchema, o bmgrRestore
 		if len(cols) == 0 {
 			continue
 		}
-		list := make([]string, len(cols))
-		for j, c := range cols {
-			list[j] = pgx.Identifier{c}.Sanitize()
-		}
-		stmt := `INSERT INTO ` + bmgrQ(t) + ` (` + strings.Join(list, ",") + `) SELECT ` + strings.Join(list, ",") +
-			` FROM jsonb_populate_recordset(NULL::` + bmgrQ(t) + `, $1::jsonb) r`
-		args := []any{nil}
-		if t == "settings" {
-			// The keep-list is applied by the same parser that inserts, so a line that Go reads
-			// differently from PostgreSQL (two objects, duplicate or differently cased keys) cannot
-			// write one of this site's own options.
-			stmt += ` WHERE r.key <> ALL($2::text[])`
-			args = append(args, bmgrKeepSettings)
+		// The keep-list of settings is applied by the same parser that inserts, so a line that Go
+		// reads differently from the database (two objects, duplicate or differently cased keys)
+		// cannot write one of this site's own options.
+		var skipKeys []string
+		if t == "settings" && !o.AllSettings {
+			skipKeys = bmgrKeepSettings
 		}
 		sc2 := bufio.NewReaderSize(r, 1<<20)
 		batch := make([]string, 0, 500)
@@ -368,8 +370,7 @@ func bmgrRestoreDB(ctx context.Context, tx pgx.Tx, sc *bmgrSchema, o bmgrRestore
 			if len(batch) == 0 {
 				return nil
 			}
-			args[0] = "[" + strings.Join(batch, ",") + "]"
-			_, err := tx.Exec(ctx, stmt, args...)
+			_, err := db.InsertJSONRows(ctx, tx, t, cols, "["+strings.Join(batch, ",")+"]", skipKeys)
 			batch, size = batch[:0], 0
 			if err != nil {
 				return fmt.Errorf("restoring %s: %w", t, err)
@@ -449,21 +450,28 @@ func bmgrRestoreDB(ctx context.Context, tx pgx.Tx, sc *bmgrSchema, o bmgrRestore
 		if fk.Composite || !sc.has(fk.Child) {
 			continue
 		}
-		orphan := ` FROM ` + bmgrQ(fk.Child) + ` c WHERE c.` + pgx.Identifier{fk.Col}.Sanitize() + ` IS NOT NULL AND NOT EXISTS (SELECT 1 FROM ` +
-			bmgrQ(fk.Parent) + ` p WHERE p.` + pgx.Identifier{fk.ParentCol}.Sanitize() + ` = c.` + pgx.Identifier{fk.Col}.Sanitize() + `)`
+		orphan := ` FROM ` + tref(fk.Child) + ` c WHERE c.` + pgx.Identifier{fk.Col}.Sanitize() + ` IS NOT NULL AND NOT EXISTS (SELECT 1 FROM ` +
+			tref(fk.Parent) + ` p WHERE p.` + pgx.Identifier{fk.ParentCol}.Sanitize() + ` = c.` + pgx.Identifier{fk.Col}.Sanitize() + `)`
 		switch {
 		case fk.Rule == 'n' || (fk.Rule != 'c' && fk.Nullable):
-			_, err := tx.Exec(ctx, `UPDATE `+bmgrQ(fk.Child)+` SET `+pgx.Identifier{fk.Col}.Sanitize()+` = NULL WHERE ctid IN (SELECT c.ctid`+orphan+`)`)
+			_, err := tx.Exec(ctx, `UPDATE `+tref(fk.Child)+` SET `+pgx.Identifier{fk.Col}.Sanitize()+` = NULL WHERE ctid IN (SELECT c.ctid`+orphan+`)`)
 			if err != nil {
 				return fmt.Errorf("repairing %s.%s: %w", fk.Child, fk.Col, err)
 			}
 		case fk.Rule == 'c':
-			if _, err := tx.Exec(ctx, `DELETE FROM `+bmgrQ(fk.Child)+` WHERE ctid IN (SELECT c.ctid`+orphan+`)`); err != nil {
+			if _, err := tx.Exec(ctx, `DELETE FROM `+tref(fk.Child)+` WHERE ctid IN (SELECT c.ctid`+orphan+`)`); err != nil {
 				return fmt.Errorf("repairing %s.%s: %w", fk.Child, fk.Col, err)
 			}
 		}
 	}
 
+	// SQLite: the links kept across the restore come back where their parent did (the others stay
+	// as the key's rule left them), then the lifted triggers.
+	for i := len(relinks) - 1; i >= 0; i-- {
+		if err := relinks[i](ctx); err != nil {
+			return fmt.Errorf("restoring links: %w", err)
+		}
+	}
 	// The keys lifted for the restore come back in their original form (validated: orphans were just repaired).
 	for _, b := range bridges {
 		if _, err := tx.Exec(ctx, `ALTER TABLE `+bmgrQ(b.fk.Child)+` ADD CONSTRAINT `+pgx.Identifier{b.fk.Name}.Sanitize()+` `+b.def); err != nil {
@@ -474,13 +482,23 @@ func bmgrRestoreDB(ctx context.Context, tx pgx.Tx, sc *bmgrSchema, o bmgrRestore
 	// The next generated id must clear the restored ones.
 	for _, t := range tables {
 		for _, col := range sc.Serials[t] {
-			qc := pgx.Identifier{col}.Sanitize()
-			if _, err := tx.Exec(ctx, `SELECT setval(pg_get_serial_sequence($1, $2), GREATEST(COALESCE((SELECT MAX(`+qc+`) FROM `+bmgrQ(t)+`), 0), 1), (SELECT MAX(`+qc+`) FROM `+bmgrQ(t)+`) IS NOT NULL)`, bmgrQ(t), col); err != nil {
+			if err := db.ResetSerial(ctx, tx, t, col); err != nil {
 				return fmt.Errorf("resetting the %s.%s sequence: %w", t, col, err)
 			}
 		}
 	}
 
+	if lite != nil {
+		// The deferred checks run at COMMIT; asking now names the rows instead.
+		bad, err := lite.ForeignKeyViolations(ctx)
+		if err != nil {
+			return err
+		}
+		if len(bad) > 0 {
+			return fmt.Errorf("the restored data breaks a relation: %s", strings.Join(bad, "; "))
+		}
+		return nil
+	}
 	if _, err := tx.Exec(ctx, `SET CONSTRAINTS ALL IMMEDIATE`); err != nil {
 		return fmt.Errorf("the restored data breaks a relation: %w", err)
 	}
@@ -529,6 +547,14 @@ func bmgrRestoreLegacyMenuLocations(ctx context.Context, tx pgx.Tx, locs []bmgrL
 	return nil
 }
 
+// bmgrIndexRef names an index of the public schema (bare on SQLite).
+func bmgrIndexRef(q any, name string) string {
+	if db.IsSQLite(q) {
+		return pgx.Identifier{name}.Sanitize()
+	}
+	return pgx.Identifier{"public", name}.Sanitize()
+}
+
 // bmgrUserCIColumns are the users columns migration 0048 indexes case-insensitively: the unique index
 // and the plain lookup index (0032) a site with case duplicates keeps instead.
 var bmgrUserCIColumns = []struct{ Col, Unique, Plain string }{
@@ -542,12 +568,12 @@ var bmgrUserCIColumns = []struct{ Col, Unique, Plain string }{
 func bmgrLiftUserCIIndexes(ctx context.Context, tx pgx.Tx) ([]string, error) {
 	var cols []string
 	for _, ci := range bmgrUserCIColumns {
-		var exists bool
-		if err := tx.QueryRow(ctx, `SELECT to_regclass($1) IS NOT NULL`, "public."+ci.Unique).Scan(&exists); err != nil {
+		exists, err := db.RelationExists(ctx, tx, "public."+ci.Unique)
+		if err != nil {
 			return nil, err
 		}
 		if exists {
-			if _, err := tx.Exec(ctx, `DROP INDEX `+pgx.Identifier{"public", ci.Unique}.Sanitize()); err != nil {
+			if _, err := tx.Exec(ctx, `DROP INDEX `+bmgrIndexRef(tx, ci.Unique)); err != nil {
 				return nil, fmt.Errorf("lifting %s: %w", ci.Unique, err)
 			}
 		}
@@ -581,7 +607,7 @@ func bmgrRestoreUserCIIndexes(ctx context.Context, tx pgx.Tx, cols []string, log
 		if _, err := tx.Exec(ctx, `CREATE UNIQUE INDEX `+pgx.Identifier{ci.Unique}.Sanitize()+` ON users (lower(`+col+`))`); err != nil {
 			return fmt.Errorf("restoring %s: %w", ci.Unique, err)
 		}
-		if _, err := tx.Exec(ctx, `DROP INDEX IF EXISTS `+pgx.Identifier{"public", ci.Plain}.Sanitize()); err != nil {
+		if _, err := tx.Exec(ctx, `DROP INDEX IF EXISTS `+bmgrIndexRef(tx, ci.Plain)); err != nil {
 			return err
 		}
 	}

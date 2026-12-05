@@ -19,6 +19,7 @@ import (
 
 	"wpgo/internal/coreupdate"
 
+	"wpgo/internal/db"
 	"wpgo/internal/media"
 	"wpgo/internal/store"
 	"wpgo/internal/wp"
@@ -311,7 +312,9 @@ func (s *Server) siteHealth(c *gin.Context) {
 
 func (s *Server) healthInfo(ctx context.Context) []healthSection {
 	var dbSize, pgVersion string
-	_ = s.store.Pool.QueryRow(ctx, `SELECT pg_size_pretty(pg_database_size(current_database())), version()`).Scan(&dbSize, &pgVersion)
+	if info, err := db.Server(ctx, s.store.Pool); err == nil {
+		dbSize, pgVersion = db.PrettySize(info.Bytes), info.VersionFull
+	}
 	var posts, users, comments, attachments int
 	_ = s.store.Pool.QueryRow(ctx, `SELECT (SELECT count(*) FROM posts), (SELECT count(*) FROM users), (SELECT count(*) FROM comments), (SELECT count(*) FROM media)`).Scan(&posts, &users, &comments, &attachments)
 	var uploadBytes int64

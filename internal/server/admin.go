@@ -297,7 +297,7 @@ func (s *Server) adminPage(c *gin.Context, screen, title, bodyClass, tmpl string
 		Title:     title,
 		BodyClass: bodyClass,
 		Screen:    screen,
-		Menu:      buildMenu(u, screen, counts["pending"], s.settings.Bool("wpgo_cache_enabled")),
+		Menu:      s.adjustBlockThemeMenu(buildMenu(u, screen, counts["pending"], s.settings.Bool("wpgo_cache_enabled")), screen),
 		User:      u,
 		Avatar26:  s.avatarURL(c, u.Email, 26),
 		Avatar64:  s.avatarURL(c, u.Email, 64),

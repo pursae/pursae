@@ -12,6 +12,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"wpgo/internal/db"
 )
 
 // Store admin tests (Home, Orders, Customers, Coupons, Marketing, Settings, Reports, Analytics, Status).
@@ -475,6 +477,9 @@ func TestGooStoreOrderEditor(t *testing.T) {
 	f.Set("goo_do", "add_shipping")
 	post(t, c, page, f)
 	o, _ = srv.gooGetOrder(ctx, id)
+	if len(o.ItemsOf("shipping")) == 0 {
+		t.Fatalf("add shipping: no shipping line: %+v", o.Items)
+	}
 	ship := o.ItemsOf("shipping")[0]
 	body = gooStoreGet(t, c, page)
 	f = gooOrderForm(t, body)
@@ -817,7 +822,11 @@ func TestGooStoreStatusTools(t *testing.T) {
 	base, c, srv := gooSite(t)
 	ctx := context.Background()
 	body := gooStoreGet(t, c, base+"/wp-admin/goocommerce?page=status")
-	for _, want := range []string{"### Pursae Commerce System Status Report ###", "goo_orders", "[goocommerce_cart] &#10004;", "PostgreSQL"} {
+	product := "PostgreSQL" // the "Database server" line names the database the site runs on
+	if db.IsSQLite(srv.store.Pool) {
+		product = "SQLite"
+	}
+	for _, want := range []string{"### Pursae Commerce System Status Report ###", "goo_orders", "[goocommerce_cart] &#10004;", product} {
 		if !strings.Contains(body, want) {
 			t.Errorf("status lacks %s", want)
 		}

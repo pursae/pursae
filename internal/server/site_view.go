@@ -132,6 +132,7 @@ func (s *Server) buildSiteView(c *gin.Context, q *siteQuery) (*siteView, error) 
 	if v.Theme == nil {
 		v.Theme = s.activeTheme()
 	}
+	rc.theme = v.Theme
 	v.ThemeURI = v.Theme.URI()
 	v.IsFront = q.Paged <= 1 && (q.Kind == "front-page" || (q.Kind == "home" && q.PostsPage == nil))
 	v.TitleIsH1 = q.Kind == "home" && q.PostsPage == nil

@@ -7,6 +7,8 @@ import (
 	"runtime"
 	"strconv"
 	"strings"
+
+	"wpgo/internal/db"
 )
 
 // Labels of the checks that describe the running server process itself: a command-line process
@@ -34,7 +36,7 @@ func (s *Server) healthTests(ctx context.Context) []healthTest {
 	add(healthTest{Label: "Your site is running on " + runtime.Version(), Status: "good", Badge: "Performance",
 		Description: "The Go runtime is compiled into the binary. There is no interpreter to keep up to date."})
 	var pgVersion string
-	_ = s.store.Pool.QueryRow(ctx, `SHOW server_version`).Scan(&pgVersion)
+	pgVersion, _ = db.ServerVersion(ctx, s.store.Pool)
 	pgMajor, _ := strconv.Atoi(strings.SplitN(pgVersion, ".", 2)[0])
 	if pgMajor >= 15 {
 		add(healthTest{Label: "PostgreSQL " + pgVersion + " is supported", Status: "good", Badge: "Performance", Description: "The database server is a recent, supported release."})

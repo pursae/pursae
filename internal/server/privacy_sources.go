@@ -11,6 +11,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"wpgo/internal/db"
 	"wpgo/internal/store"
 	"wpgo/internal/wp"
 )
@@ -74,8 +75,7 @@ func (s *Server) privacyDate(t time.Time) string {
 
 // privacyTableExists reports whether a table a plugin creates on activation is there.
 func privacyTableExists(ctx context.Context, s *Server, table string) bool {
-	var ok bool
-	_ = s.store.Pool.QueryRow(ctx, `SELECT to_regclass($1) IS NOT NULL`, table).Scan(&ok)
+	ok, _ := db.RelationExists(ctx, s.store.Pool, table)
 	return ok
 }
 
@@ -427,7 +427,7 @@ var forumPrivacyEraseSteps = []string{
 	// Ledger rows they caused for other members (a like, a manual adjustment they made) stay without
 	// them. An event is recorded once per (kind, post, actor), so their like of a post that already
 	// has an anonymous like ledger row is merged into that row: the author's points stay the same.
-	store.ForumAnonymizeActorSQL,
+	store.ForumAnonymizeActorSQLs[0], store.ForumAnonymizeActorSQLs[1], store.ForumAnonymizeActorSQLs[2],
 	`DELETE FROM forum_subscriptions WHERE user_id = $1`,
 	// A report stays in the moderation queue, without its reporter or the reporter's note.
 	`UPDATE forum_reports SET user_id = NULL, note = '' WHERE user_id = $1`,

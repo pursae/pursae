@@ -1,0 +1,2 @@
+-- SQLite twin of migrations/0101_search_stemming.sql: folded into 0001_init.sql, which is the whole schema as of the
+-- first SQLite release (generated from the PostgreSQL schema). Nothing to do here.

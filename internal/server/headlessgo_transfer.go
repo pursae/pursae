@@ -13,9 +13,9 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgxpool"
 
 	"wpgo/internal/config"
+	"wpgo/internal/db"
 	"wpgo/internal/settings"
 	"wpgo/internal/store"
 )
@@ -349,11 +349,19 @@ func (s *Server) hgImportEntries(ctx context.Context, r io.Reader, overwrite boo
 			conflict = `DO UPDATE SET data = EXCLUDED.data, published_data = EXCLUDED.published_data, published_at = EXCLUDED.published_at,
 				updated_at = EXCLUDED.updated_at, updated_by = EXCLUDED.updated_by, publish_at = NULL, unpublish_at = NULL, schedule_error = ''`
 		}
-		var inserted bool
+		// Whether the row is new decides only the counts; read before the upsert (portable, where
+		// PostgreSQL alone could answer RETURNING (xmax = 0)).
+		var existed bool
+		if err := s.store.Pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM hg_entries WHERE type_uid = $1 AND document_id = $2 AND locale = $3)`,
+			t.UID, doc, loc).Scan(&existed); err != nil {
+			return res, fmt.Errorf("Line %d: %w", lineNo, err)
+		}
+		var one int
 		err := s.store.Pool.QueryRow(ctx, `INSERT INTO hg_entries(document_id, type_uid, locale, data, published_data, published_at, created_at, updated_at, created_by, updated_by)
 			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $9)
-			ON CONFLICT (type_uid, document_id, locale) `+conflict+` RETURNING (xmax = 0)`,
-			doc, t.UID, loc, dj, pj, pubAt, created, updated, userID).Scan(&inserted)
+			ON CONFLICT (type_uid, document_id, locale) `+conflict+` RETURNING 1`,
+			doc, t.UID, loc, dj, pj, pubAt, created, updated, userID).Scan(&one)
+		inserted := !existed
 		switch {
 		case err != nil && errors.Is(err, pgx.ErrNoRows):
 			res.Skipped++
@@ -379,12 +387,12 @@ func (s *Server) hgImportEntries(ctx context.Context, r io.Reader, overwrite boo
 //
 //	wpgo headless export [--type uid]... > entries.ndjson
 //	wpgo headless import [--overwrite] < entries.ndjson
-func HeadlessCLI(ctx context.Context, pool *pgxpool.Pool, args []string, in io.Reader, out io.Writer) error {
-	st := settings.New(pool)
+func HeadlessCLI(ctx context.Context, d db.DB, args []string, in io.Reader, out io.Writer) error {
+	st := settings.New(d)
 	if err := st.Load(ctx); err != nil {
 		return err
 	}
-	s := &Server{cfg: config.Config{}, store: store.New(pool), settings: st}
+	s := &Server{cfg: config.Config{}, store: store.New(d), settings: st}
 	if len(args) == 0 {
 		return errors.New("usage: wpgo headless export [--type uid]... | import [--overwrite]")
 	}

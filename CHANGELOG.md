@@ -10,6 +10,51 @@ under a new `## [x.y.z] - YYYY-MM-DD` heading, which `tools/release.sh` publishe
 
 ## [Unreleased]
 
+### Added
+
+- **One-container Docker setup on SQLite (beta).** `docker compose -f docker-compose.sqlite.yml up -d --build`
+  runs the production binary with its database in a SQLite file, `/data/site.db`, and keeps everything the
+  site stores in one volume mounted at `/data`. No database server, no password and no `.env` are needed
+  first. [Install with Docker](docs/developer/getting-started/install-docker.md) also shows the same with
+  plain `docker run`.
+
+- **Deploy to a server or a platform.** `deploy/install.sh` installs Pursae on a Linux server with systemd
+  in one command (`curl … | sudo bash -s -- --domain example.com`). It downloads the release, checks it
+  against `SHA256SUMS`, uses SQLite unless `--database-url` names PostgreSQL, sets up the hardened unit
+  and, with `--domain`, Caddy for HTTPS, then prints the install link. Running it again upgrades the binary
+  and keeps the settings. Ready-made configurations: `render.yaml` (a Deploy to Render button, SQLite on a
+  disk), `fly.toml` (`fly launch --from …`, SQLite on a volume) and an experimental Vercel button
+  (`Dockerfile.vercel`, `vercel.json`: the published image on Neon PostgreSQL, with media going to S3/R2
+  through Pursae CDN). Guides for these and for Railway and DigitalOcean are in
+  [Deploy](docs/developer/getting-started/deploy.md); the README links them.
+- **Neon's direct connection and the platform's `PORT` are picked up.** Without `PURSAE_ADDR`, Pursae listens
+  on `:$PORT` when the platform sets `PORT`. `DATABASE_URL_UNPOOLED` (Neon's direct connection, which its
+  Vercel integration sets) wins over `DATABASE_URL` (Neon's pool), which cannot carry `LISTEN`, session
+  locks or prepared statements.
+- **Container image on GitHub Container Registry.** Every release is also published as
+  `ghcr.io/pursae/pursae` for linux/amd64 and linux/arm64, tagged with the version (`0.6.8`), its minor
+  line (`0.6`) and `latest` (a beta gets only its own tag), so a server can `docker pull` the
+  production build instead of compiling it. The image is built from `docker/Dockerfile` by
+  `.github/workflows/image.yml` when the release tag is pushed, and checked before it is pushed.
+
+### Changed
+
+- **A container started as root runs the server as `wpgo`.** Platforms such as Render and Railway mount
+  their volumes owned by root, where the image's `wpgo` user could not write. Such a container now starts
+  as root, either from an image built with `--build-arg PURSAE_USER=root` or with the platform's own switch
+  (Railway's `RAILWAY_RUN_UID=0`). `pursae launch` gives the data directory to `wpgo` without following
+  symbolic links, then switches to `wpgo` before the server starts. Every other command in the container
+  (`docker exec … pursae …`, the healthcheck) switches too. Before, the default image started with
+  `--user root` ran the server as root.
+
+- **The installer takes the site address from the browser when `PURSAE_SITE_URL` is not set.** Without the
+  variable the site used to be installed on `http://localhost:8080`, so a server or hosting platform started
+  without it got links to localhost. The installer now stores the address it is opened at: the scheme and
+  `Host` of the install request, `https` when the request came over TLS or from a trusted proxy sending
+  `X-Forwarded-Proto: https`. A set `PURSAE_SITE_URL` still wins. The request has already passed the setup
+  token, so only the owner picks it, and a `Host` that is not a plain host and port is ignored. Because of
+  this, `PURSAE_SITE_URL` is now optional in `docker-compose.yml` (`docker/compose.prod.yaml` still requires it).
+
 ### Fixed
 
 - **Webhook deliveries follow the account that created the webhook.** Every attempt now checks that the
@@ -19,6 +64,11 @@ under a new `## [x.y.z] - YYYY-MM-DD` heading, which `tools/release.sh` publishe
   reason in the delivery log and sets the webhook to `disabled` without counting a failure; the reason
   appears in the Result column of the webhook edit screen and as `success` false with `error` in
   `GET /wc/v3/webhooks/{id}/deliveries`, and a test delivery answers with it as well.
+- **Translation links respect the editor's permissions:** a wp/v2 post save whose `translations` map
+  would move a post the caller cannot edit into or out of a translation group is refused with 403 and
+  writes nothing, for updates and for creates. Entries that name no post of that language are still
+  skipped, a map written back unchanged (as a read returns it) is accepted, and users who may edit every
+  post the map moves see no change.
 
 ## [0.6.7] - 2026-12-04
 

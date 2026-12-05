@@ -13,6 +13,8 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
+
+	"wpgo/internal/db"
 )
 
 // The Backup Manager screen (wp-admin/admin?page=backup-manager). Administrators only, plugin active.
@@ -405,15 +407,10 @@ func (s *Server) bmgrCatViews(ctx context.Context) []bmgrCatView {
 		return nil
 	}
 	est := map[string]int64{}
-	if rows, err := s.store.Pool.Query(ctx, `SELECT relname, GREATEST(reltuples, 0)::bigint FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'public' AND relkind = 'r'`); err == nil {
-		for rows.Next() {
-			var t string
-			var n int64
-			if rows.Scan(&t, &n) == nil {
-				est[t] = n
-			}
+	if stats, err := db.TableStats(ctx, s.store.Pool, "public", ""); err == nil {
+		for _, t := range stats {
+			est[t.Name] = t.Rows
 		}
-		rows.Close()
 	}
 	roots := s.bmgrFileRoots()
 	var out []bmgrCatView

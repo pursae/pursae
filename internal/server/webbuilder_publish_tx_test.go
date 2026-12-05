@@ -6,6 +6,8 @@ import (
 	"testing"
 	"time"
 	"wpgo/internal/config"
+	"wpgo/internal/db"
+	"wpgo/internal/db/dbtest"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -25,11 +27,7 @@ func TestWebBuilderRESTPublishAtomic(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Make the last write of the publish (the web builder revision) fail.
-	if _, err := srv.store.Pool.Exec(ctx, `CREATE FUNCTION wb_test_fail() RETURNS trigger LANGUAGE plpgsql AS $$
-		BEGIN RAISE EXCEPTION 'forced failure'; END $$;
-		CREATE TRIGGER wb_test_fail BEFORE INSERT ON web_builder_revisions FOR EACH ROW EXECUTE FUNCTION wb_test_fail();`); err != nil {
-		t.Fatal(err)
-	}
+	failingTrigger(t, srv.store.Pool, "wb_test_fail", "BEFORE INSERT", "web_builder_revisions", "TRUE")
 	if code, v, _ := admin.do(http.MethodPost, wbrDocPath(page.ID, "/publish"), wbrPublishBody(doc, render, 0, "publish", nil), nil); code != http.StatusInternalServerError {
 		t.Fatalf("publish with a failing revision insert: %d %v, want 500", code, v)
 	}
@@ -58,6 +56,7 @@ func TestWebBuilderRESTPublishAtomic(t *testing.T) {
 // Publish holds one pooled connection for its transaction and must not wait for a second one:
 // on a one-connection pool it used to block forever in GetPost / UpdatePost.
 func TestWebBuilderRESTPublishOneConnection(t *testing.T) {
+	dbtest.RequirePostgres(t) // a one-connection pgx pool
 	srv, _, admin := wbrStart(t)
 	page := wbrPost(t, srv, "page", "Tiny Pool", "draft", 1)
 	doc, render := wbrFixture(t, "initial")
@@ -72,7 +71,7 @@ func TestWebBuilderRESTPublishOneConnection(t *testing.T) {
 		t.Fatal(err)
 	}
 	old := srv.store.Pool
-	srv.store.Pool = tiny
+	srv.store.Pool = db.NewPostgres(tiny)
 	t.Cleanup(func() { srv.store.Pool = old; tiny.Close() })
 
 	hc := *admin.c

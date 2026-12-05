@@ -18,6 +18,7 @@ The admin you already know, on one binary and PostgreSQL, with 18 plugins built 
 <p align="center">
   <a href="#benchmarks">Benchmarks</a> ·
   <a href="#quick-start">Quick start</a> ·
+  <a href="#deploy">Deploy</a> ·
   <a href="#why-pursae">Why Pursae</a> ·
   <a href="#tour">Tour</a> ·
   <a href="#built-in-plugins">Plugins</a> ·
@@ -65,9 +66,33 @@ All tables, every config and how to run it yourself (`make bench`, `bench/charts
 
 ## Quick start
 
-You need Docker (with Compose v2), git and make.
+Pursae is one binary. It stores the site in **PostgreSQL 16 or 17**, or in a single **SQLite** file (beta);
+Docker is optional.
 
-**On a server** (production build, updates from hub.pursae.com, behind your TLS proxy):
+**With the binary** (Linux, macOS or Windows, amd64 or arm64): download the archive for your platform
+from the [latest release](https://github.com/pursae/pursae/releases/latest), check it against
+`SHA256SUMS`, then point it at an empty database you own:
+
+```sh
+tar -xzf pursae-linux-amd64.tar.gz    # .zip on Windows; pursae.exe inside
+export DATABASE_URL='postgres://pursae:DB_PASSWORD@localhost:5432/pursae?sslmode=disable'
+export PURSAE_SITE_URL='http://localhost:8080'
+./pursae-linux-amd64/pursae serve     # creates the tables, then listens on :8080
+```
+
+**Without a database server** (SQLite, beta): run `./pursae serve` without `DATABASE_URL` and open the link
+it prints. After the language, the installer asks for the database: keep SQLite (a file in `./data`) or enter a PostgreSQL
+address; the choice is saved in `data/database.url`. Or set `DATABASE_URL='sqlite:///var/lib/pursae/site.db'`
+yourself; the file is created on the first start. One `pursae serve` process
+per file. A site that grows (a busy store, several servers) moves to PostgreSQL with
+`pursae db convert --to='postgres://…'` ([converting](docs/developer/operations/database-convert.md)).
+
+The installer is locked with a setup token: open the install link the server prints on its first start
+(a line like `http://localhost:8080/wp-admin/install?token=…`). Lost it? `pursae setup-token` prints a new
+one. For a server (systemd unit, a user that owns the binary so **Dashboard › Updates** can replace it,
+reverse proxy) follow **[install the binary](docs/developer/getting-started/install-binary.md)**.
+
+**With Docker** (Compose v2, git and make; PostgreSQL comes in the compose file):
 
 ```sh
 git clone https://github.com/pursae/pursae.git && cd pursae
@@ -75,19 +100,38 @@ cp .env.example .env                  # set PURSAE_DB_PASSWORD, PURSAE_SITE_URL 
 docker compose up -d --build          # → 127.0.0.1:8088; point Caddy or nginx at it
 ```
 
-The installer is locked with a setup token: open the install link the server prints on its first start
-(`docker compose logs pursae`, a line like `https://example.com/wp-admin/install?token=…`), or set your own
-`PURSAE_SETUP_TOKEN` in `.env`. Lost the link? `docker compose exec pursae pursae setup-token` prints a new one.
-Updates arrive in **Dashboard › Updates** (one click); data lives in Docker volumes. Every setting is listed
-in [`.env.example`](.env.example).
-
-**On your machine** (development build to try it out; it does not talk to hub.pursae.com):
-
-```sh
-make docker-up                        # → http://localhost:8088
-```
+The install link is in `docker compose logs pursae`, or set your own `PURSAE_SETUP_TOKEN` in `.env`;
+`docker compose exec pursae pursae setup-token` prints a new one. Updates arrive in **Dashboard › Updates**
+(one click); data lives in Docker volumes. Every setting is listed in [`.env.example`](.env.example).
+To try it on your machine instead (development build; it does not talk to hub.pursae.com):
+`make docker-up` → http://localhost:8088.
 
 Ports, env vars, proxies, backups: **[docs/GUIDE.md](docs/GUIDE.md)**.
+
+## Deploy
+
+**A Linux server** (any VPS with systemd; SQLite, HTTPS through Caddy, the install link at the end):
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/pursae/pursae/main/deploy/install.sh | sudo bash -s -- --domain example.com
+```
+
+**One container, no database server** (SQLite, beta): `docker compose -f docker-compose.sqlite.yml up -d --build`.
+
+**A platform:**
+
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/pursae/pursae)
+[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fpursae%2Fpursae&project-name=pursae&repository-name=pursae&env=PORT%2CPURSAE_SETUP_TOKEN&envDefaults=%7B%22PORT%22%3A%228080%22%7D&envDescription=PORT%3A%20keep%208080.%20PURSAE_SETUP_TOKEN%3A%20a%20long%20random%20value%20you%20choose%3B%20the%20installer%20asks%20for%20it.&envLink=https%3A%2F%2Fgithub.com%2Fpursae%2Fpursae%2Fblob%2Fmain%2Fdocs%2Fdeveloper%2Fgetting-started%2Fdeploy.md%23vercel-experimental&stores=%5B%7B%22type%22%3A%22integration%22%2C%22integrationSlug%22%3A%22neon%22%2C%22productSlug%22%3A%22neon%22%2C%22protocol%22%3A%22storage%22%7D%5D)
+
+| Platform | How | Database |
+|---|---|---|
+| [Render](docs/developer/getting-started/deploy.md#render) | the button ([`render.yaml`](render.yaml)) | SQLite on a disk (paid instance type) |
+| [Fly.io](docs/developer/getting-started/deploy.md#flyio) | `fly launch --from https://github.com/pursae/pursae` ([`fly.toml`](fly.toml)) | SQLite on a volume |
+| [Railway](docs/developer/getting-started/deploy.md#railway) | Deploy from GitHub repo + a volume | SQLite on a volume |
+| [DigitalOcean](docs/developer/getting-started/deploy.md#digitalocean) | a Droplet running the server script | SQLite or Managed PostgreSQL |
+| [Vercel](docs/developer/getting-started/deploy.md#vercel-experimental) | the button (**experimental**: no disk, media go to S3/R2 through Pursae CDN) | Neon PostgreSQL |
+
+Step-by-step guides for each, with domains, updates and backups: **[deploy](docs/developer/getting-started/deploy.md)**.
 
 ## Why Pursae
 
@@ -560,7 +604,7 @@ lets Claude, Cursor and other MCP clients run the site:
 
 ## Installation & migration
 
-- **Docker** ([Quick start](#quick-start)) or **one binary** against your own PostgreSQL — [install the binary](docs/developer/getting-started/install-binary.md).
+- **One binary** against your own PostgreSQL ([Quick start](#quick-start), then [install the binary](docs/developer/getting-started/install-binary.md) for a server), or **Docker** with PostgreSQL in the compose file.
 - **Can I move my site?** Yes. Install the **WP to Pursae** plugin on the WordPress site and click *Move to Pursae*. Users (they keep their passwords), content, media, menus, settings and the whole WooCommerce store (products, orders with refunds, customers, coupons) move in one go — [migrate from WordPress](docs/developer/operations/migrate-from-wordpress.md).
 - **Content only**: export with Tools › Export (WXR), import with Tools › Import here — posts, pages, terms, comments, menus, media fetched from their public URLs, and WooCommerce products into Pursae Commerce; no passwords, settings or orders — [content export and import](docs/developer/operations/backups.md#content-export). WooCommerce's product CSV works too.
 - PHP plugins and themes never move: Pursae does not run PHP.

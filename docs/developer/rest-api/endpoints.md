@@ -29,6 +29,8 @@ ones; `HEAD` works wherever `GET` does and `PUT`/`PATCH` wherever `POST` does.
 | `/posts/{parent}/autosaves/{id}`, `/pages/{parent}/autosaves/{id}`, `/blocks/{parent}/autosaves/{id}` | GET | one autosave of the parent (404 `rest_post_invalid_id` when it is not one) |
 | `/posts/{id}/revisions`, `/pages/{id}/revisions`, `/blocks/{id}/revisions` | GET | |
 | `/posts/{parent}/revisions/{id}`, `/pages/{parent}/revisions/{id}`, `/blocks/{parent}/revisions/{id}` | GET, DELETE | one revision; `DELETE` needs `?force=true` |
+| `/navigation`, `/navigation/{id}` | GET, POST, DELETE | block theme navigation menus (`wp_navigation`; `content` is block markup such as `<!-- wp:navigation-link {…} /-->` or `<!-- wp:page-list /-->`). Published menus are readable by anyone; listing other statuses, `context=edit`, creating, editing and deleting need `edit_theme_options`. Fields: `title`, `content`, `slug`, `status`, `password`, `date` |
+| `/navigation/{id}/autosaves`, `/navigation/{parent}/autosaves/{id}`, `/navigation/{id}/revisions`, `/navigation/{parent}/revisions/{id}` | GET, POST (autosaves), DELETE (revision) | as for posts |
 
 With Pursae Multi Language on, posts, pages, categories and tags (and the translated custom types and
 taxonomies) carry `lang` and `translations` (`{"en": 12, "fr": 15}`). Collections take `?lang=fr` (that
@@ -87,8 +89,18 @@ language, of the same type, that the user may edit; an entry for the saved objec
 | `/block-patterns/patterns`, `/block-patterns/categories` | GET | core's patterns and the active theme's (Twenty Twenty-Five); users who can edit posts |
 | `/block-types` | GET | the blocks registered on the server (dynamic blocks; `namespace` filters). Blocks the editor registers only in JavaScript are not listed |
 | `/block-directory/search`, `/pattern-directory/patterns` | GET | empty lists |
-| `/templates`, `/templates/lookup`, `/template-parts` | GET | stubs: empty (there is no Site Editor; templates are Web Builder's, [coming from the Site Editor](../web-builder-site-editor.md)) |
-| `/global-styles/{id}`, `/global-styles/themes/{stylesheet}`, `/global-styles/themes/{stylesheet}/variations` | GET | stubs: empty settings and styles; read only |
+| `/templates`, `/template-parts` | GET, POST | the active block theme's templates and parts as WordPress returns them (`wp_id`, `area`, `post_type` filters); POST creates a custom template (`edit_theme_options`; content is kses'd without `unfiltered_html`) |
+| `/templates/lookup` | GET | `get_template_fallback()`: the template the hierarchy resolves `slug` to (`is_custom`, `template_prefix`); `{}` when there is none |
+| `/templates/{id}`, `/template-parts/{id}` | GET, POST, DELETE | id is `theme//slug`. Saving a theme file template stores the user's copy; `{"source":"theme"}` reverts to the file; DELETE trashes a custom template (`?force=true` deletes it), theme templates answer 400 |
+| `/templates/{parent}/revisions`, `/templates/{parent}/revisions/{id}`, `/template-parts/{parent}/revisions`, `/template-parts/{parent}/revisions/{id}` | GET, DELETE | revisions of the user's copy (`edit_theme_options`); DELETE needs `?force=true` |
+| `/templates/{parent}/autosaves`, `/templates/{parent}/autosaves/{id}`, `/template-parts/{parent}/autosaves`, `/template-parts/{parent}/autosaves/{id}` | GET, POST | autosave revisions of the user's copy |
+| `/global-styles/{id}` | GET, POST | the user's global styles of a theme (`edit_theme_options`); POST saves `settings` and `styles` (insecure values removed without `unfiltered_html`) |
+| `/global-styles/themes/{stylesheet}`, `/global-styles/themes/{stylesheet}/variations` | GET | the active theme's theme.json and style variations |
+| `/global-styles/{parent}/revisions` | GET | revisions of the user's global styles |
+| `/view-config` | GET | the default DataViews configuration of an entity's list (`kind`, `name`), as the Site Editor's Pages, Templates, Template Parts and Patterns screens read it (WordPress 7.1) |
+| `/font-families`, `/font-families/{id}` | GET, POST, PUT, PATCH, DELETE | the Font Library's installed font families (`edit_theme_options`). POST takes `font_family_settings` as a JSON string (`name`, `slug`, `fontFamily`, `preview`); the slug cannot change; DELETE needs `?force=true` and deletes the family's faces and their files. `_embed` embeds the faces |
+| `/font-families/{font_family_id}/font-faces`, `/font-families/{font_family_id}/font-faces/{id}` | GET, POST, DELETE | a family's font faces. POST (multipart) takes `font_face_settings` as a JSON string whose `src` is URLs or the names of uploaded file fields; files must be woff2, woff, ttf or otf and are stored in `uploads/fonts/`. DELETE needs `?force=true` and deletes the face's files |
+| `/font-collections`, `/font-collections/{slug}` | GET | font collections (Google Fonts); the collection's font list is fetched from WordPress.org on request and cached for a day (`edit_theme_options`) |
 
 ## Site management (`pursae/v1`)
 
@@ -184,6 +196,7 @@ null for a deleted account. Dates are RFC 3339 UTC. A page past the last one is 
 | `/batch/v1` | POST | up to 25 requests in one call; a sub-request cannot be another batch |
 | `/oembed/1.0/embed` | GET | Pursae as an oEmbed provider: `url=` (a post or page of this site), `format=json\|xml`, `maxwidth` (200–600); 404 `oembed_invalid_url` otherwise. Public |
 | `/oembed/1.0/proxy` | GET | `url=` — fetches the provider's oEmbed for the editor (`edit_posts`) |
+| `/wp-block-editor/v1/navigation-fallback` | GET | the navigation block's fallback menu (needs `edit_theme_options` and `edit_posts`): the most recently published `wp_navigation` post; without one, it creates one from the classic menu (the `primary` location's, else the menu with the slug `primary`, else the newest), else a page list menu titled "Navigation". Answers `{id}`; `?_embed` adds the post under `_embedded.self` |
 | `/wp-block-editor/v1/url-details` | GET | `url=` — title, icon, description of a link (public addresses only; cached for an hour) |
 | `/pll/v1/languages`, `/pll/v1/languages/{id or code}`, `/pll/v1/settings` | GET, POST, DELETE | Pursae Multi Language (Polylang's routes); only while the plugin is on. Settings are checked like the URL modifications form: `domains` are http(s) URLs, `force_lang` 2 and 3 need pretty permalinks, 3 a domain for every language (else 400 `rest_invalid_param`) |
 | `/pll/v1/media/{id}/i18n` | GET, POST | per-language `alt_text`, `title`, `caption`, `description` of a media item: `{"fr":{"alt_text":"…"}}`, null or blank falls back to the item; `upload_files` plus own item or `edit_others_posts`; 404 while the Media module is off |

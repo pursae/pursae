@@ -872,7 +872,7 @@ func (s *Server) gooPllDemoImported(ctx context.Context) {
 	_ = s.pllAssignDefault(ctx)
 	// Variations take their product's language.
 	_, _ = s.store.Pool.Exec(ctx, `INSERT INTO pll_post_langs (post_id, lang, grp)
-		SELECT v.id, pl.lang, nextval('pll_translation_groups') FROM posts v JOIN pll_post_langs pl ON pl.post_id = v.parent_id
+		SELECT v.id, pl.lang, `+store.NextTranslationGroupSQL+` FROM posts v JOIN pll_post_langs pl ON pl.post_id = v.parent_id
 		WHERE v.type = 'product_variation' ON CONFLICT (post_id) DO NOTHING`)
 	s.pllFlush()
 }

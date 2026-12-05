@@ -1,6 +1,9 @@
 # Base images are pinned by digest (the multi-platform index of the tag) so a build is reproducible;
 # Dependabot (.github/dependabot.yml) proposes new digests weekly.
-FROM golang:1.27-alpine@sha256:70bd7ddea8b6cbe5d6943cde279d6b67feb10cc924fb9100d1d8757c1575b280 AS build
+# The build stage runs on the builder's own platform and cross-compiles for the target (TARGETOS/TARGETARCH,
+# set by BuildKit), so a multi-platform build (`docker buildx build --platform linux/amd64,linux/arm64`,
+# .github/workflows/image.yml) compiles natively instead of under emulation.
+FROM --platform=$BUILDPLATFORM golang:1.27-alpine@sha256:70bd7ddea8b6cbe5d6943cde279d6b67feb10cc924fb9100d1d8757c1575b280 AS build
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
@@ -29,8 +32,9 @@ ARG GO_TAGS=
 # with its embedded WebAssembly build instead of a system libavif).
 # "paydemo" (the development-only demo bank of Pursae Commerce, which accepts http on loopback) must
 # never be in an image.
+ARG TARGETOS TARGETARCH
 RUN case " $GO_TAGS " in *paydemo*) echo "GO_TAGS must not contain paydemo: it is for local development only" >&2; exit 1;; esac; \
-	CGO_ENABLED=0 go build -trimpath -buildmode=exe -tags "nodynamic $GO_TAGS" -ldflags="-s -w${VERSION:+ -X wpgo/internal/server.Version=$VERSION}${ROOT_KEYS:+ -X wpgo/internal/server.rootKeysLinked=$ROOT_KEYS}" -o /out/wpgo ./cmd/wpgo
+	CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -buildmode=exe -tags "nodynamic $GO_TAGS" -ldflags="-s -w${VERSION:+ -X wpgo/internal/server.Version=$VERSION}${ROOT_KEYS:+ -X wpgo/internal/server.rootKeysLinked=$ROOT_KEYS}" -o /out/wpgo ./cmd/wpgo
 
 FROM alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf
 RUN apk add --no-cache ca-certificates tzdata && adduser -D -u 10001 wpgo \
@@ -48,7 +52,13 @@ COPY LICENSE NOTICE /usr/share/doc/pursae/
 COPY LICENSES/ /usr/share/doc/pursae/LICENSES/
 # Demo marketplace: example plugin packages built by tools/build-plugins.sh (if present).
 COPY examples/plugins/dis[t]/*.zip examples/plugins/dis[t]/dev-key.pub /usr/share/wpgo/plugins/
-USER wpgo
+# The user the container starts as. wpgo (the default) is what Docker and compose use. A platform that
+# mounts its volume owned by root (Render disks, Railway volumes) builds with --build-arg PURSAE_USER=root:
+# `pursae launch` then gives the data directory to wpgo and drops to wpgo before the server starts
+# (cmd/wpgo/launch_root_linux.go), so the server still never runs as root.
+ARG PURSAE_USER=wpgo
+RUN case "$PURSAE_USER" in wpgo|root) ;; *) echo "PURSAE_USER must be wpgo or root" >&2; exit 1;; esac
+USER ${PURSAE_USER}
 # WPGO_BIN_DIR is the name releases before 0.5.0 read: a core update rollback may run one of them from
 # /data/bin. The same value under both names is not reported as a deprecated setting.
 ENV PURSAE_BIN_DIR=/data/bin WPGO_BIN_DIR=/data/bin

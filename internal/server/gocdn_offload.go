@@ -19,6 +19,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 
+	"wpgo/internal/db"
 	"wpgo/internal/gocdn"
 	"wpgo/internal/media"
 	"wpgo/internal/store"
@@ -395,6 +396,9 @@ func (s *Server) gocdnDeleteItems(ctx context.Context, items []*gocdnItem) {
 // gocdnDeleteDetachedItem locks the cleanup record while deleting the object. An interrupted
 // operation leaves the record available for the next pass and storage deletion is idempotent.
 func (s *Server) gocdnDeleteDetachedItem(ctx context.Context, st gocdnSettings, id int64) (string, error) {
+	if _, ok := s.store.Pool.(db.Locker); ok {
+		return s.gocdnDeleteDetachedItemLocal(ctx, st, id)
+	}
 	var delivery string
 	err := pgx.BeginFunc(ctx, s.store.Pool, func(tx pgx.Tx) error {
 		rows, err := tx.Query(ctx, `SELECT `+gocdnItemCols+` FROM gocdn_items
@@ -419,6 +423,46 @@ func (s *Server) gocdnDeleteDetachedItem(ctx context.Context, st gocdnSettings, 
 		return err
 	})
 	return delivery, err
+}
+
+// gocdnItemLockKey is the in-process lock of a detached item's deletion (SQLite, see
+// gocdnDeleteDetachedItemLocal).
+func gocdnItemLockKey(id int64) db.LockKey {
+	return db.KeyText("gocdn_item_delete:" + strconv.FormatInt(id, 10))
+}
+
+// gocdnDeleteDetachedItemLocal is gocdnDeleteDetachedItem on SQLite. A transaction held across the
+// storage call would hold the database's single writer for as long as the network takes, and every
+// other write would wait (and fail after the busy timeout). The record is reserved with the item's
+// in-process lock instead (one process owns a SQLite database, so it stands for FOR UPDATE SKIP
+// LOCKED: a deletion already running is skipped), the object is deleted outside any transaction,
+// and the record goes in a short statement that still requires the item to be detached.
+func (s *Server) gocdnDeleteDetachedItemLocal(ctx context.Context, st gocdnSettings, id int64) (string, error) {
+	h, err := db.TryLock(ctx, s.store.Pool, gocdnItemLockKey(id))
+	if err != nil || h == nil {
+		return "", err
+	}
+	defer h.Unlock()
+	rows, err := s.store.Pool.Query(ctx, `SELECT `+gocdnItemCols+` FROM gocdn_items WHERE id = $1 AND media_id IS NULL`, id)
+	if err != nil {
+		return "", err
+	}
+	items, err := scanGocdnItems(rows)
+	if err != nil || len(items) == 0 {
+		return "", err
+	}
+	it := items[0]
+	cl, err := s.gocdnItemClient(st, it)
+	if err != nil {
+		return "", err
+	}
+	if err := cl.Delete(ctx, it.Key); err != nil {
+		return "", err
+	}
+	if _, err := s.store.Pool.Exec(ctx, `DELETE FROM gocdn_items WHERE id = $1 AND media_id IS NULL`, it.ID); err != nil {
+		return "", err
+	}
+	return gocdnItemURL(st, it), nil
 }
 
 // gocdnItemClient is the client for the bucket an item lives in: the configured one, or the

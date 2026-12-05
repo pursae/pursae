@@ -1,0 +1,39 @@
+{
+    "core/column": [
+        "section-1",
+        "section-2",
+        "section-3",
+        "section-4",
+        "section-5"
+    ],
+    "core/columns": [
+        "section-1",
+        "section-2",
+        "section-3",
+        "section-4",
+        "section-5"
+    ],
+    "core/group": [
+        "section-1",
+        "section-2",
+        "section-3",
+        "section-4",
+        "section-5"
+    ],
+    "core/heading": [
+        "text-display",
+        "text-subtitle",
+        "text-annotation"
+    ],
+    "core/list": [
+        "checkmark-list"
+    ],
+    "core/paragraph": [
+        "text-display",
+        "text-subtitle",
+        "text-annotation"
+    ],
+    "core/post-terms": [
+        "post-terms-1"
+    ]
+}

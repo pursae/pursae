@@ -1,0 +1,2 @@
+-- SQLite twin of migrations/0003_media.sql: folded into 0001_init.sql, which is the whole schema as of the
+-- first SQLite release (generated from the PostgreSQL schema). Nothing to do here.

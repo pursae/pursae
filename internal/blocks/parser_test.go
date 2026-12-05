@@ -123,3 +123,16 @@ func TestSerializeAttrsEscapes(t *testing.T) {
 		t.Errorf("got %s want %s", got, want)
 	}
 }
+
+func TestParseKeepsRawAttrs(t *testing.T) {
+	list := Parse(`<!-- wp:group {"z":1,"a":{"y":2,"b":3}} --><div></div><!-- /wp:group --><!-- wp:spacer /-->`)
+	if len(list) != 2 {
+		t.Fatalf("blocks: %d", len(list))
+	}
+	if got := list[0].RawAttrs; got != `{"z":1,"a":{"y":2,"b":3}}` {
+		t.Errorf("RawAttrs = %q", got)
+	}
+	if list[1].RawAttrs != "" {
+		t.Errorf("a block without attributes has RawAttrs %q", list[1].RawAttrs)
+	}
+}

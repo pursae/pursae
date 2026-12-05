@@ -13,11 +13,16 @@ import (
 
 	"wpgo/internal/config"
 	"wpgo/internal/db"
+	"wpgo/internal/db/dbtest"
 )
 
 // attemptsManager returns a Manager on a fresh, migrated database that is dropped after the test.
 func attemptsManager(t *testing.T) *Manager {
 	t.Helper()
+	if dbtest.SQLite() {
+		d, _ := dbtest.Fresh(t)
+		return NewManager(d, "test-secret")
+	}
 	ctx := context.Background()
 	pool, err := db.Connect(ctx, tempDatabase(t, "wpgo_authtest"))
 	if err != nil {
@@ -27,7 +32,7 @@ func attemptsManager(t *testing.T) *Manager {
 	if _, err := db.Migrate(ctx, pool); err != nil {
 		t.Fatal(err)
 	}
-	return NewManager(pool, "test-secret")
+	return NewManager(db.NewPostgres(pool), "test-secret")
 }
 
 // tempDatabase creates an empty database next to the admin database (PURSAE_TEST_ADMIN_DB, an existing database

@@ -10,6 +10,8 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"github.com/jackc/pgx/v5"
+
 	"wpgo/internal/blocks"
 	"wpgo/internal/links"
 	"wpgo/internal/store"
@@ -23,6 +25,8 @@ func restTypeFor(base string) string {
 		return "page"
 	case "blocks":
 		return "wp_block"
+	case "navigation":
+		return "wp_navigation"
 	}
 	if typ := acfgoRESTTypeFor(base); typ != "" {
 		return typ
@@ -36,6 +40,8 @@ func restBaseFor(typ string) string {
 		return "pages"
 	case "wp_block":
 		return "blocks"
+	case "wp_navigation":
+		return "navigation"
 	}
 	if base := acfgoRESTBaseFor(typ); base != "" {
 		return base
@@ -49,6 +55,8 @@ func restCapPlural(typ string) string {
 	switch typ {
 	case "wp_block":
 		return "posts"
+	case "wp_navigation":
+		return "navigations" // every primitive maps to edit_theme_options (rest_navigation.go)
 	case "post", "page":
 		return restBaseFor(typ)
 	}
@@ -216,8 +224,11 @@ func (s *Server) restPost(c *gin.Context, p *store.Post, ctxName string) map[str
 	}
 	if ctxName == "edit" && u != nil {
 		plural := "posts"
-		if p.Type == "page" {
+		switch p.Type {
+		case "page":
 			plural = "pages"
+		case "wp_navigation":
+			plural = restCapPlural(p.Type)
 		}
 		if u.Can("publish_"+plural, nil) {
 			extra["wp:action-publish"] = []map[string]any{{"href": self}}
@@ -246,6 +257,9 @@ func (s *Server) restPost(c *gin.Context, p *store.Post, ctxName string) map[str
 				extra["wp:action-assign-tags"] = []map[string]any{{"href": self}}
 			}
 		}
+	}
+	if p.Type == "wp_navigation" {
+		restNavigationFields(out, extra)
 	}
 	s.acfgoRESTPost(c, p, out) // ACF-Go: the "acf" field
 	if hideFields {
@@ -280,7 +294,7 @@ func termIDs(ts []*store.Term) []int64 {
 }
 
 func (api *restAPI) registerPosts() {
-	for _, base := range []string{"posts", "pages", "blocks"} {
+	for _, base := range []string{"posts", "pages", "blocks", "navigation"} {
 		typ := restTypeFor(base)
 		api.register("wp/v2", "/wp/v2/"+base, map[string]restHandler{
 			http.MethodGet:  func(c *gin.Context, r *restRequest) { api.listPosts(c, r, typ) },
@@ -757,6 +771,12 @@ func (api *restAPI) savePost(c *gin.Context, r *restRequest, typ string, id int6
 	if !s.acfgoRESTValidate(c, r.Body, p) { // ACF-Go: the "acf" object
 		return
 	}
+	// A translations entry must not change the group of a post the caller cannot edit: a refused map
+	// writes nothing, neither for an update nor for a create (the check runs before the insert).
+	if err := s.pllRESTTranslationsCheck(c, p); err != nil {
+		restErr(c, http.StatusForbidden, "rest_forbidden", "Sorry, you are not allowed to do that.")
+		return
+	}
 	var err error
 	if isNew {
 		err = s.store.InsertPost(c, p)
@@ -1053,9 +1073,14 @@ func (s *Server) saveAutosave(c *gin.Context, p *store.Post, u *store.User, titl
 		}
 		return revision{ID: p.ID, PostID: p.ID, AuthorID: u.ID, Title: p.Title, Excerpt: p.Excerpt, Content: p.Content, IsAutosave: true, CreatedAt: p.ModifiedAt}, true, nil
 	}
-	err = s.store.Pool.QueryRow(c, `WITH del AS (DELETE FROM post_revisions WHERE post_id = $1 AND author_id = $2 AND is_autosave)
-		INSERT INTO post_revisions(post_id, author_id, title, excerpt, content, is_autosave) VALUES ($1,$2,$3,$4,$5,true)
-		RETURNING id, created_at`, p.ID, u.ID, title, excerpt, content).Scan(&rv.ID, &rv.CreatedAt)
+	// The author's previous autosave goes and the new one comes in one transaction.
+	err = pgx.BeginFunc(c, s.store.Pool, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(c, `DELETE FROM post_revisions WHERE post_id = $1 AND author_id = $2 AND is_autosave`, p.ID, u.ID); err != nil {
+			return err
+		}
+		return tx.QueryRow(c, `INSERT INTO post_revisions(post_id, author_id, title, excerpt, content, is_autosave) VALUES ($1,$2,$3,$4,$5,true)
+			RETURNING id, created_at`, p.ID, u.ID, title, excerpt, content).Scan(&rv.ID, &rv.CreatedAt)
+	})
 	if err != nil {
 		return rv, false, err
 	}

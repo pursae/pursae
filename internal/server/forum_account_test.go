@@ -167,7 +167,9 @@ func TestForumAccountEmail(t *testing.T) {
 		t.Fatalf("no link in mail: %s", mailBody)
 	}
 	key := m[2]
-	if strings.Contains(mailBody, forumMetaStr(alice.Meta[forumUMetaVerify].(map[string]any), "hash")) {
+	if vm, ok := alice.Meta[forumUMetaVerify].(map[string]any); !ok {
+		t.Fatalf("no verify meta: %v", alice.Meta)
+	} else if strings.Contains(mailBody, forumMetaStr(vm, "hash")) {
 		t.Error("the mail carries the stored hash")
 	}
 	if code, _, _ := get(t, anon, base+"/forums/account/"); code != http.StatusFound {

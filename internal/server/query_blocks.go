@@ -6,7 +6,6 @@ import (
 	"html"
 	"strconv"
 	"strings"
-	"time"
 
 	"wpgo/internal/blocks"
 	"wpgo/internal/store"
@@ -21,6 +20,7 @@ import (
 type queryState struct {
 	id         int
 	attrs      map[string]any
+	display    map[string]any // the query block's displayLayout (block context, the legacy column setting)
 	inherit    bool
 	page       int
 	totalPages int
@@ -48,7 +48,7 @@ func registerQueryBlocks(s *Server) {
 		if q := queryFrom(ctx); q == nil || q.totalPages < 2 {
 			return ""
 		}
-		return `<nav ` + wrapperClass(b, "") + ` aria-label="Pagination">` + content + `</nav>`
+		return `<nav ` + wrapperAttrs(ctx, b, "") + ` aria-label="Pagination">` + content + `</nav>`
 	})
 	blocks.RegisterDynamic("core/query-pagination-next", func(ctx context.Context, b *blocks.Block, _ string) string {
 		q, rc := queryFrom(ctx), renderFrom(ctx)
@@ -56,7 +56,7 @@ func registerQueryBlocks(s *Server) {
 			return ""
 		}
 		label := attrStr(b, "label", "Next Page")
-		return `<a href="` + html.EscapeString(queryPageURL(rc, q, q.page+1)) + `" ` + wrapperClass(b, "") + `>` + html.EscapeString(label) + ` <span class="wp-block-query-pagination-next-arrow is-arrow-arrow" aria-hidden="true">&rarr;</span></a>`
+		return `<a href="` + html.EscapeString(queryPageURL(rc, q, q.page+1)) + `" ` + wrapperAttrs(ctx, b, "") + `>` + html.EscapeString(label) + ` <span class="wp-block-query-pagination-next-arrow is-arrow-arrow" aria-hidden="true">&rarr;</span></a>`
 	})
 	blocks.RegisterDynamic("core/query-pagination-previous", func(ctx context.Context, b *blocks.Block, _ string) string {
 		q, rc := queryFrom(ctx), renderFrom(ctx)
@@ -64,7 +64,7 @@ func registerQueryBlocks(s *Server) {
 			return ""
 		}
 		label := attrStr(b, "label", "Previous Page")
-		return `<a href="` + html.EscapeString(queryPageURL(rc, q, q.page-1)) + `" ` + wrapperClass(b, "") + `><span class="wp-block-query-pagination-previous-arrow is-arrow-arrow" aria-hidden="true">&larr;</span> ` + html.EscapeString(label) + `</a>`
+		return `<a href="` + html.EscapeString(queryPageURL(rc, q, q.page-1)) + `" ` + wrapperAttrs(ctx, b, "") + `><span class="wp-block-query-pagination-previous-arrow is-arrow-arrow" aria-hidden="true">&larr;</span> ` + html.EscapeString(label) + `</a>`
 	})
 	blocks.RegisterDynamic("core/query-pagination-numbers", func(ctx context.Context, b *blocks.Block, _ string) string {
 		q, rc := queryFrom(ctx), renderFrom(ctx)
@@ -79,7 +79,7 @@ func registerQueryBlocks(s *Server) {
 				fmt.Fprintf(&sb, `<a class="page-numbers" href="%s">%d</a>`, html.EscapeString(queryPageURL(rc, q, i)), i)
 			}
 		}
-		return `<div ` + wrapperClass(b, "") + `>` + sb.String() + `</div>`
+		return `<div ` + wrapperAttrs(ctx, b, "") + `>` + sb.String() + `</div>`
 	})
 
 	blocks.RegisterDynamic("core/post-title", func(ctx context.Context, b *blocks.Block, _ string) string {
@@ -91,26 +91,26 @@ func registerQueryBlocks(s *Server) {
 		if title == "" {
 			return ""
 		}
-		level := attrInt(b, "level", 2)
-		tag := "h" + strconv.Itoa(level)
-		if level == 0 {
-			tag = "p"
-		} else if level < 1 || level > 6 {
-			tag = "h2"
+		tag := "h2"
+		if lv, ok := b.Attrs["level"].(float64); ok {
+			tag = headingTag(int(lv))
 		}
 		out := wp.Texturize(wp.EscText(title))
 		if attrBool(b, "isLink", false) {
 			rel := ""
 			if r := attrStr(b, "rel", ""); r != "" {
-				rel = ` rel="` + html.EscapeString(r) + `"`
+				rel = `rel="` + html.EscapeString(r) + `"`
 			}
-			target := ""
-			if attrStr(b, "linkTarget", "_self") == "_blank" {
-				target = ` target="_blank"`
-			}
-			out = `<a href="` + html.EscapeString(rc.lb.Permalink(p)) + `"` + target + rel + `>` + out + `</a>`
+			out = `<a href="` + html.EscapeString(rc.lb.Permalink(p)) + `" target="` + html.EscapeString(attrStr(b, "linkTarget", "_self")) + `" ` + rel + `>` + out + `</a>`
 		}
-		return `<` + tag + ` ` + wrapperClass(b, "") + `>` + out + `</` + tag + `>`
+		var classes []string
+		if ta := attrStr(b, "textAlign", ""); ta != "" {
+			classes = append(classes, "has-text-align-"+ta)
+		}
+		if hasLinkColor(b) {
+			classes = append(classes, "has-link-color")
+		}
+		return `<` + tag + ` ` + wrapperAttrs(ctx, b, strings.Join(classes, " ")) + `>` + out + `</` + tag + `>`
 	})
 	blocks.RegisterDynamic("core/post-excerpt", func(ctx context.Context, b *blocks.Block, _ string) string {
 		rc, p := loopPost(ctx)
@@ -134,26 +134,7 @@ func registerQueryBlocks(s *Server) {
 		} else {
 			out += `</p>`
 		}
-		return `<div ` + wrapperClass(b, "") + `>` + out + `</div>`
-	})
-	blocks.RegisterDynamic("core/post-date", func(ctx context.Context, b *blocks.Block, _ string) string {
-		rc, p := loopPost(ctx)
-		if p == nil {
-			return ""
-		}
-		var t time.Time = p.Date().In(rc.s.loc())
-		if attrStr(b, "displayType", "date") == "modified" {
-			t = p.ModifiedAt.In(rc.s.loc())
-		}
-		format := attrStr(b, "format", "")
-		if format == "" {
-			format = rc.s.settings.String("date_format")
-		}
-		out := `<time datetime="` + t.Format(time.RFC3339) + `">` + html.EscapeString(wp.FormatDate(t, format)) + `</time>`
-		if attrBool(b, "isLink", false) {
-			out = `<a href="` + html.EscapeString(rc.lb.Permalink(p)) + `">` + out + `</a>`
-		}
-		return `<div ` + wrapperClass(b, "") + `>` + out + `</div>`
+		return `<div ` + wrapperAttrs(ctx, b, "") + `>` + out + `</div>`
 	})
 	blocks.RegisterDynamic("core/post-featured-image", func(ctx context.Context, b *blocks.Block, _ string) string {
 		rc, p := loopPost(ctx)
@@ -174,7 +155,7 @@ func registerQueryBlocks(s *Server) {
 		if attrBool(b, "isLink", false) {
 			img = `<a href="` + html.EscapeString(rc.lb.Permalink(p)) + `">` + img + `</a>`
 		}
-		return `<figure ` + wrapperClass(b, "") + `>` + img + `</figure>`
+		return `<figure ` + wrapperAttrs(ctx, b, "") + `>` + img + `</figure>`
 	})
 	blocks.RegisterDynamic("core/post-content", func(ctx context.Context, b *blocks.Block, _ string) string {
 		rc, p := loopPost(ctx)
@@ -188,7 +169,7 @@ func registerQueryBlocks(s *Server) {
 		}
 		// Memberships: the inner post's own plans apply, as on its page (its the_content is bypassed).
 		if msg, hidden := rc.s.gmemNestedRestricted(ctx, rc.user, p.ID, false); hidden {
-			return `<div ` + wrapperClass(b, "entry-content") + `>` + msg + `</div>`
+			return `<div ` + wrapperAttrs(ctx, b, "entry-content") + `>` + msg + `</div>`
 		}
 		if !rc.enterNested() {
 			return ""
@@ -202,7 +183,7 @@ func registerQueryBlocks(s *Server) {
 			rc.depth--
 			delete(rc.seenPosts, p.ID)
 		}()
-		return `<div ` + wrapperClass(b, "entry-content") + `>` + blocks.Render(ctx, rc.s.gmemNestedShortcodes(ctx, rc.user, rc.s.cspTrustPostContent(ctx, p))) + `</div>`
+		return `<div ` + wrapperAttrs(ctx, b, "entry-content") + `>` + blocks.Render(ctx, rc.s.gmemNestedShortcodes(ctx, rc.user, rc.s.cspTrustPostContent(ctx, p))) + `</div>`
 	})
 	blocks.RegisterDynamic("core/read-more", func(ctx context.Context, b *blocks.Block, _ string) string {
 		rc, p := loopPost(ctx)
@@ -210,45 +191,10 @@ func registerQueryBlocks(s *Server) {
 			return ""
 		}
 		text := attrStr(b, "content", "Read more")
-		return `<a ` + wrapperClass(b, "") + ` href="` + html.EscapeString(rc.lb.Permalink(p)) + `" target="` + html.EscapeString(attrStr(b, "linkTarget", "_self")) + `">` + wp.KsesPost(text) + `</a>`
+		return `<a ` + wrapperAttrs(ctx, b, "") + ` href="` + html.EscapeString(rc.lb.Permalink(p)) + `" target="` + html.EscapeString(attrStr(b, "linkTarget", "_self")) + `">` + wp.KsesPost(text) + `</a>`
 	})
-	blocks.RegisterDynamic("core/site-title", func(ctx context.Context, b *blocks.Block, _ string) string {
-		rc := renderFrom(ctx)
-		if rc == nil {
-			return ""
-		}
-		name := rc.s.settings.String("blogname")
-		if name == "" {
-			return ""
-		}
-		level := attrInt(b, "level", 1)
-		tag := "h" + strconv.Itoa(level)
-		if level == 0 {
-			tag = "p"
-		} else if level < 1 || level > 6 {
-			tag = "h1"
-		}
-		out := html.EscapeString(name)
-		if attrBool(b, "isLink", true) {
-			target := ""
-			if attrStr(b, "linkTarget", "_self") == "_blank" {
-				target = ` target="_blank" rel="noopener noreferrer"`
-			}
-			out = `<a href="` + html.EscapeString(rc.lb.Front()) + `" rel="home"` + target + `>` + out + `</a>`
-		}
-		return `<` + tag + ` ` + wrapperClass(b, "") + `>` + out + `</` + tag + `>`
-	})
-	blocks.RegisterDynamic("core/site-tagline", func(ctx context.Context, b *blocks.Block, _ string) string {
-		rc := renderFrom(ctx)
-		if rc == nil {
-			return ""
-		}
-		tag := rc.s.settings.String("blogdescription")
-		if tag == "" {
-			return ""
-		}
-		return `<p ` + wrapperClass(b, "") + `>` + html.EscapeString(tag) + `</p>`
-	})
+	blocks.RegisterDynamic("core/site-title", renderSiteTitle)     // fse_blocks.go
+	blocks.RegisterDynamic("core/site-tagline", renderSiteTagline) // fse_blocks.go
 }
 
 // loopPost is the post a post-* block renders: the current Query Loop item, else the post whose
@@ -304,6 +250,7 @@ func renderQueryBlock(ctx context.Context, b *blocks.Block, _ string) string {
 		attrs = map[string]any{}
 	}
 	st := &queryState{id: attrInt(b, "queryId", 0), attrs: attrs, page: 1}
+	st.display, _ = b.Attrs["displayLayout"].(map[string]any)
 	st.inherit, _ = attrs["inherit"].(bool)
 	if st.inherit && rc.q != nil {
 		st.page = max(rc.q.Paged, 1)
@@ -312,14 +259,8 @@ func renderQueryBlock(ctx context.Context, b *blocks.Block, _ string) string {
 			st.page = n
 		}
 	}
-	inner := blocks.RenderInner(context.WithValue(ctx, queryStateKey{}, st), b)
-	tag := attrStr(b, "tagName", "div")
-	switch tag {
-	case "div", "main", "section", "aside", "article":
-	default:
-		tag = "div"
-	}
-	return `<` + tag + ` ` + wrapperClass(b, "") + `>` + inner + `</` + tag + `>`
+	// render_block_core_query: the saved markup (its wrapper included) with the inner blocks rendered.
+	return blocks.RenderInner(context.WithValue(ctx, queryStateKey{}, st), b)
 }
 
 func qInts(v any) []int64 {
@@ -418,9 +359,42 @@ func renderPostTemplateBlock(ctx context.Context, b *blocks.Block, _ string) str
 	for _, p := range posts {
 		rc.postID = p.ID
 		inner := blocks.RenderInner(ctx, b)
-		sb.WriteString(`<li class="wp-block-post post-` + strconv.FormatInt(p.ID, 10) + ` ` + html.EscapeString(p.Type) + ` type-` + html.EscapeString(p.Type) + ` status-publish">` + inner + `</li>`)
+		sb.WriteString(`<li class="` + html.EscapeString(strings.Join(rc.s.postClass(ctx, rc, p, "wp-block-post"), " ")) + `">` + inner + `</li>`)
 	}
-	return `<ul ` + wrapperClass(b, "") + `>` + sb.String() + `</ul>`
+	return `<ul ` + wrapperAttrs(ctx, b, postTemplateClasses(st, b)) + `>` + sb.String() + `</ul>`
+}
+
+// postTemplateClasses are the classes render_block_core_post_template adds to the wrapper: the legacy
+// flex columns of the query's displayLayout, has-link-color, and the grid layout's column count.
+func postTemplateClasses(st *queryState, b *blocks.Block) string {
+	var cls string
+	if t, _ := st.display["type"].(string); t == "flex" {
+		cols := st.display["columns"]
+		if f, ok := cols.(float64); ok {
+			cols = strconv.FormatFloat(f, 'f', -1, 64)
+		}
+		cls = fmt.Sprintf("is-flex-container columns-%v", cols)
+	}
+	style, _ := b.Attrs["style"].(map[string]any)
+	if el, _ := style["elements"].(map[string]any); el != nil {
+		if link, _ := el["link"].(map[string]any); link != nil {
+			if c, _ := link["color"].(map[string]any); c != nil && c["text"] != nil {
+				cls += " has-link-color"
+			}
+		}
+	}
+	if layout, _ := b.Attrs["layout"].(map[string]any); layout != nil && layout["type"] == "grid" {
+		if n := layout["columnCount"]; n != nil && n != float64(0) && n != "" {
+			if f, ok := n.(float64); ok {
+				n = strconv.FormatFloat(f, 'f', -1, 64)
+			}
+			cls += " " + wp.SanitizeTitle(fmt.Sprintf("columns-%v", n))
+			if m := layout["minimumColumnWidth"]; m != nil && m != "" {
+				cls += " has-native-responsive-grid"
+			}
+		}
+	}
+	return strings.TrimSpace(cls)
 }
 
 func attrIntMap(m map[string]any, key string) int {

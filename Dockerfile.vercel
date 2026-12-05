@@ -1,0 +1,18 @@
+# Vercel (experimental): the published Pursae image with Vercel's limits taken into account.
+# Guide and limits: docs/developer/getting-started/deploy.md#vercel-experimental
+#
+# Vercel runs containers without a persistent disk, several at a time, and stops them when idle:
+# - the database is PostgreSQL (the Neon integration of the Deploy button; Pursae prefers Neon's
+#   direct connection, DATABASE_URL_UNPOOLED, over its pool);
+# - only /tmp is writable and it is lost when an instance stops: uploads, installed plugins and themes do
+#   not persist there. Media need Pursae CDN offloading to S3-compatible storage (Cloudflare R2, AWS S3 …)
+#   with "remove local file" on, set through PURSAE_CDN_SETTINGS or Plugins › Pursae CDN;
+# - the binary runs straight from the image (no PURSAE_BIN_DIR: /tmp may not allow executing files, and a
+#   core update could not outlive the instance anyway); a new release arrives with a redeploy;
+# - the container is reached only through Vercel's proxy, so its X-Forwarded-* headers are trusted.
+FROM ghcr.io/pursae/pursae:latest
+
+ENV PURSAE_UPLOADS_DIR=/tmp/pursae/uploads \
+	PURSAE_BIN_DIR= \
+	WPGO_BIN_DIR= \
+	PURSAE_TRUSTED_PROXIES=0.0.0.0/0,::/0

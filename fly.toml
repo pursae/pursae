@@ -1,0 +1,47 @@
+# Fly.io: Pursae on SQLite with a volume. Guide: docs/developer/getting-started/deploy.md#flyio
+#
+#   fly launch --from https://github.com/pursae/pursae --copy-config --ha=false --no-deploy
+#   fly volumes create pursae_data --size 1        # in the region fly launch chose
+#   fly deploy
+#   fly logs | grep wp-admin/install                # the install link
+#
+# One Machine with one volume: SQLite runs one server per database file (--ha=false keeps it at one).
+app = "pursae"
+primary_region = "fra"
+
+[build]
+  dockerfile = "docker/Dockerfile"
+
+  [build.args]
+    # The container starts as root, `pursae launch` hands /data to the image's wpgo user and drops to it
+    # before the server starts (whoever owns the freshly mounted volume).
+    PURSAE_USER = "root"
+
+[env]
+  DATABASE_URL = "sqlite:///data/site.db"
+  PURSAE_UPLOADS_DIR = "/data/uploads"
+  PURSAE_ADDR = ":8080"
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  # Keep the Machine running: the server runs scheduled jobs (publishing, mail, cleanup) itself.
+  auto_stop_machines = "off"
+  auto_start_machines = true
+  min_machines_running = 1
+
+  [[http_service.checks]]
+    grace_period = "60s"
+    interval = "30s"
+    method = "GET"
+    path = "/healthz"
+    timeout = "5s"
+
+[[mounts]]
+  source = "pursae_data"
+  destination = "/data"
+  initial_size = "1GB"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "512MB"

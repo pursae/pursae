@@ -9,6 +9,7 @@ import (
 	"sort"
 	"strings"
 	"time"
+	"wpgo/internal/db"
 	"wpgo/internal/mail"
 
 	"github.com/gin-gonic/gin"
@@ -1061,25 +1062,15 @@ func (s *Server) bkLock(ctx context.Context, p *gooProduct, c *bkConf) (context.
 	}
 	sort.Strings(keys)
 	keys = slices.Compact(keys)
-	conn, err := s.store.Pool.Acquire(ctx)
+	lk := make([]db.LockKey, len(keys))
+	for i, k := range keys {
+		lk[i] = db.KeyText(k)
+	}
+	h, err := db.Lock(ctx, s.store.Pool, lk...)
 	if err != nil {
 		return ctx, nil, err
 	}
-	var held []string
-	unlock := func() {
-		for i := len(held) - 1; i >= 0; i-- {
-			_, _ = conn.Exec(context.WithoutCancel(ctx), `SELECT pg_advisory_unlock(hashtextextended($1, 0))`, held[i])
-		}
-		conn.Release()
-	}
-	for _, k := range keys {
-		if _, err := conn.Exec(ctx, `SELECT pg_advisory_lock(hashtextextended($1, 0))`, k); err != nil {
-			unlock()
-			return ctx, nil, err
-		}
-		held = append(held, k)
-	}
-	return context.WithValue(ctx, bkLockHeld{}, true), unlock, nil
+	return context.WithValue(ctx, bkLockHeld{}, true), h.Unlock, nil
 }
 
 type bkLockHeld struct{}

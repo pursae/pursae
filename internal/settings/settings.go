@@ -24,8 +24,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgxpool"
+	"wpgo/internal/db"
 )
 
 // NotifyChannel is the channel the settings trigger notifies (migration 0047).
@@ -162,7 +161,7 @@ var Defaults = map[string]any{
 }
 
 type Store struct {
-	pool          *pgxpool.Pool
+	pool          db.DB
 	mu            sync.RWMutex
 	cache         map[string]any
 	cacheRevision uint64
@@ -171,7 +170,7 @@ type Store struct {
 	writeMu sync.Mutex
 }
 
-func New(pool *pgxpool.Pool) *Store {
+func New(pool db.DB) *Store {
 	return &Store{pool: pool}
 }
 
@@ -491,22 +490,20 @@ func (s *Store) Watch(ctx context.Context) {
 	}
 }
 
-// listen runs one LISTEN session until it fails or ctx ends.
+// listen runs one LISTEN session until it fails or ctx ends. On SQLite (no NOTIFY trigger) the
+// listener also wakes when the database changed, at most every sqlite.WatchInterval (db.ListenChanges).
 func (s *Store) listen(ctx context.Context) error {
-	conn, err := pgx.ConnectConfig(ctx, s.pool.Config().ConnConfig.Copy())
+	l, err := db.ListenChanges(ctx, s.pool, NotifyChannel)
 	if err != nil {
 		return err
 	}
-	defer conn.Close(context.WithoutCancel(ctx))
-	if _, err := conn.Exec(ctx, "LISTEN "+NotifyChannel); err != nil {
-		return err
-	}
+	defer l.Close(context.WithoutCancel(ctx))
 	// Changes made while nobody listened are only visible through a reload.
 	if err := s.Load(ctx); err != nil {
 		return err
 	}
 	for {
-		if _, err := conn.WaitForNotification(ctx); err != nil {
+		if _, err := l.Wait(ctx); err != nil {
 			return err
 		}
 		if err := s.Load(ctx); err != nil {

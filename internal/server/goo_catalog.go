@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 
+	"wpgo/internal/db"
 	"wpgo/internal/store"
 )
 
@@ -94,7 +95,7 @@ func (s *Server) gooQueryProducts(ctx context.Context, q gooProductQuery) ([]*go
 		// Folded like posts.search (migration 0105): "ışık" finds "IŞIK" in titles and SKUs.
 		ph := store.FoldedArgSQL(add(q.Search))
 		like := store.FoldedArgSQL(add("%" + q.Search + "%"))
-		conds = append(conds, "(po.search @@ "+store.SimpleTSQuerySQL(ph)+" OR "+store.FoldedTitleSQL("po.title")+" LIKE "+like+" OR "+store.FoldedTitleSQL("p.sku")+" LIKE "+like+
+		conds = append(conds, "("+db.MatchSQL("po.search", store.SimpleTSQuerySQL(ph))+" OR "+store.FoldedTitleSQL("po.title")+" LIKE "+like+" OR "+store.FoldedTitleSQL("p.sku")+" LIKE "+like+
 			" OR po.id IN (SELECT parent_id FROM posts v JOIN goo_products vp ON vp.post_id = v.id WHERE v.type = 'product_variation' AND "+store.FoldedTitleSQL("vp.sku")+" LIKE "+like+"))")
 	}
 	if q.SKU != "" {

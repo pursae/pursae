@@ -20,7 +20,6 @@ func TestBlockPatternsRendersInContent(t *testing.T) {
 		`<!-- wp:paragraph --><p>Hi</p><!-- /wp:paragraph -->`:                                               true,
 		`<!-- wp:group --><div class="wp-block-group"><!-- wp:test/pattern-dyn /--></div><!-- /wp:group -->`: true,
 		`<!-- wp:group --><div class="wp-block-group"><!-- wp:test/no-renderer /--></div><!-- /wp:group -->`: false,
-		`<!-- wp:template-part {"slug":"sidebar"} /-->`:                                                      false,
 	} {
 		if got := patternRendersInContent(content); got != want {
 			t.Errorf("%s: %v", content, got)

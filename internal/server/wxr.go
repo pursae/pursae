@@ -894,7 +894,8 @@ type importReport struct {
 	Posts, Pages, Blocks, Templates, Skipped, Terms, Comments, Attachments, MenuItems int // Templates: Theme Builder (wb_template)
 	Products, Variations                                                              int // WooCommerce products into Pursae Commerce (wxr_products.go)
 	SkippedOrders, SkippedCoupons                                                     int // WooCommerce records that are counted, not imported
-	Navigations, SkippedSiteEditor                                                    int // block theme menus made into menus; other Site Editor items (wxr_site_editor.go)
+	Navigations, SkippedSiteEditor                                                    int // block theme menus made into menus; Site Editor items not imported (fonts)
+	SiteEditor                                                                        int // templates, template parts, global styles and navigation menus imported (wxr_site_editor.go)
 	Log                                                                               []string
 }
 
@@ -1135,6 +1136,7 @@ func (s *Server) importWXRStream(ctx context.Context, u *store.User, open func()
 	var menuItems []menuItemRef
 	var products []*wxrItem        // imported once the media and posts are in (wxr_products.go)
 	var navs []*wxrItem            // block theme navigation menus, made into menus at the end (wxr_site_editor.go)
+	var siteTemplates []int64      // imported templates and parts: their navigation refs are remapped at the end
 	wooSkipped := map[string]int{} // WooCommerce orders, coupons, ... counted by kind
 	for it := range items {
 		if err := stop(); err != nil {
@@ -1161,10 +1163,11 @@ func (s *Server) importWXRStream(ctx context.Context, u *store.User, open func()
 			rep.SkippedSiteEditor++
 			continue
 		}
-		if kind == "wp_navigation" {
-			if it.Status == "publish" {
-				navs = append(navs, it)
-			}
+		if kind == "wp_navigation" && it.Status == "publish" {
+			navs = append(navs, it) // also made into a menu for classic themes and the Web Builder
+		}
+		if kind == wpGlobalStylesType {
+			s.wxrImportGlobalStyles(ctx, u, it, rep)
 			continue
 		}
 		if what, ok := wxrWooSkippedTypes[kind]; ok {
@@ -1175,7 +1178,7 @@ func (s *Server) importWXRStream(ctx context.Context, u *store.User, open func()
 			continue
 		}
 		switch kind {
-		case "post", "page", "wp_block", "wb_template", "custom":
+		case "post", "page", "wp_block", "wb_template", "custom", wpTemplateType, wpTemplatePartType, "wp_navigation":
 		case "product", "product_variation":
 			if it.Status == "auto-draft" || it.Status == "trash" {
 				rep.Skipped++
@@ -1319,6 +1322,10 @@ func (s *Server) importWXRStream(ctx context.Context, u *store.User, open func()
 				tagIDs = append(tagIDs, ensureTerm("post_tag", cat.Nicename, cat.Name, 0))
 			case "post_format":
 				p.Format = store.CanonicalPostFormat(strings.TrimPrefix(cat.Nicename, "post-format-"))
+			case "wp_theme": // the theme a template or part belongs to (rest_templates.go keeps it in meta)
+				p.Meta["theme"] = sanitizeKey(defaultStr(cat.Nicename, cat.Name))
+			case "wp_template_part_area":
+				p.Meta["area"] = filterTemplatePartArea(defaultStr(cat.Nicename, cat.Name))
 			default:
 				if wxrIsCustomTaxonomy(cat.Domain) {
 					if id := ensureTerm(cat.Domain, cat.Nicename, cat.Name, 0); id != 0 {
@@ -1367,6 +1374,11 @@ func (s *Server) importWXRStream(ctx context.Context, u *store.User, open func()
 			rep.Pages++
 		case "wb_template":
 			rep.Templates++
+		case wpTemplateType, wpTemplatePartType, "wp_navigation":
+			rep.SiteEditor++
+			if kind != "wp_navigation" {
+				siteTemplates = append(siteTemplates, p.ID)
+			}
 		case "custom":
 			rep.Posts++
 		default:
@@ -1509,6 +1521,7 @@ func (s *Server) importWXRStream(ctx context.Context, u *store.User, open func()
 		}
 	}
 	rep.Navigations = s.wxrImportNavigations(ctx, navs, idMap, oldTerms, rep)
+	s.wxrRemapNavigationRefs(ctx, siteTemplates, idMap)
 	if line := wxrSiteEditorLog(rep.SkippedSiteEditor); line != "" {
 		rep.Log = append(rep.Log, line)
 	}

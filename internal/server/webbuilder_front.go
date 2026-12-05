@@ -266,6 +266,7 @@ func (s *Server) wbCanvas(c *gin.Context, v *siteView, fp *wbFrontPage, body str
 	bare.Theme = &Theme{Slug: v.Theme.Slug, Name: v.Theme.Name, BlockStyles: []string{}}
 	bare.CustomCSS = ""
 	head := strings.Replace(string(s.wpHead(c, v.Q, lb, adminBar, &bare)), blockStylesMarker, "", 1)
+	head = strings.Replace(head, blockSupportsMarker, blockSupportsStyles(renderFrom(v.ctx)), 1)
 	if codePage {
 		head = wbBlockCSSRE.ReplaceAllString(head, "")
 	}

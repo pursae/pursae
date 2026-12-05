@@ -55,6 +55,9 @@ docker run --rm -v wpgo_uploads:/data/uploads -v wpgo_plugins:/data/plugins -v w
 3. Restore the dump, then update the URL under Settings › General if the address changed. The
    site URL is stored in the database, not in the environment, once installed.
 
+To move a site between PostgreSQL and SQLite (on the same host or not), use
+[`pursae db convert`](database-convert.md).
+
 ## Backup Manager
 
 The built-in **Backup Manager** plugin (off by default) makes the same backup from the admin screen as

@@ -3,6 +3,8 @@ package store
 import (
 	"context"
 	"strings"
+
+	"wpgo/internal/db"
 )
 
 // searchStemConfigs maps a WordPress locale's language to the PostgreSQL text search configuration
@@ -41,16 +43,14 @@ const searchStemLock = 0x77706f5354454d // "wpoSTEM"
 // (the trigger reads search_stem_state).
 func (s *Store) SyncSearchStem(ctx context.Context, locale string) (bool, error) {
 	want := SearchStemConfig(locale)
-	conn, err := s.Pool.Acquire(ctx)
-	if err != nil {
+	if st, ok := s.Pool.(db.SearchStemSyncer); ok { // SQLite: its full-text index keeps the stems
+		return st.SyncSearchStem(ctx, want)
+	}
+	conn, err := db.TryLock(ctx, s.Pool, db.KeyID(int64(searchStemLock)))
+	if err != nil || conn == nil {
 		return false, err
 	}
-	defer conn.Release()
-	var locked bool
-	if err := conn.QueryRow(ctx, `SELECT pg_try_advisory_lock($1)`, int64(searchStemLock)).Scan(&locked); err != nil || !locked {
-		return false, err
-	}
-	defer conn.Exec(context.Background(), `SELECT pg_advisory_unlock($1)`, int64(searchStemLock))
+	defer conn.Unlock()
 	var cur string
 	if err := conn.QueryRow(ctx, `SELECT wpgo_search_stem_config()::text`).Scan(&cur); err != nil {
 		return false, err

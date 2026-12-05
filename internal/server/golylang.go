@@ -19,6 +19,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"wpgo/internal/cache"
+	"wpgo/internal/db"
 	"wpgo/internal/settings"
 	"wpgo/internal/store"
 )
@@ -428,7 +429,7 @@ func (s *Server) pllCopyLang(ctx context.Context, k pllKind, from, to int64) {
 	if s.store.Pool.QueryRow(ctx, `SELECT lang FROM `+tbl+` WHERE `+col+` = $1`, from).Scan(&lang) != nil || lang == "" {
 		return
 	}
-	if _, err := s.store.Pool.Exec(ctx, `INSERT INTO `+tbl+` (`+col+`, lang, grp) VALUES ($1, $2, nextval('pll_translation_groups'))
+	if _, err := s.store.Pool.Exec(ctx, `INSERT INTO `+tbl+` (`+col+`, lang, grp) VALUES ($1, $2, `+store.NextTranslationGroupSQL+`)
 		ON CONFLICT (`+col+`) DO UPDATE SET lang = EXCLUDED.lang, grp = EXCLUDED.grp`, to, lang); err != nil {
 		log.Printf("golylang: copy the language of %d to %d: %v", from, to, err)
 	}
@@ -444,7 +445,7 @@ func (s *Server) pllSetLang(ctx context.Context, k pllKind, id int64, lang strin
 		return errors.New("invalid language")
 	}
 	tbl, col := k.table()
-	_, err := s.store.Pool.Exec(ctx, `INSERT INTO `+tbl+` (`+col+`, lang, grp) VALUES ($1, $2, nextval('pll_translation_groups'))
+	_, err := s.store.Pool.Exec(ctx, `INSERT INTO `+tbl+` (`+col+`, lang, grp) VALUES ($1, $2, `+store.NextTranslationGroupSQL+`)
 		ON CONFLICT (`+col+`) DO UPDATE SET lang = EXCLUDED.lang,
 		grp = CASE WHEN EXISTS (SELECT 1 FROM `+tbl+` o WHERE o.grp = `+tbl+`.grp AND o.lang = EXCLUDED.lang AND o.`+col+` <> $1)
 			THEN EXCLUDED.grp ELSE `+tbl+`.grp END`, id, lang)
@@ -472,8 +473,52 @@ func pllForget(ctx context.Context, k pllKind, ids ...int64) {
 	})
 }
 
+// pllUnlistedPartnersWhere is the WHERE of the rows of a kind that leave their group when the given ids
+// become one group: the members of the groups of those ids that are not listed themselves. Its one
+// parameter is the list of ids; pllSaveTranslations moves exactly these rows.
+func pllUnlistedPartnersWhere(k pllKind) string {
+	tbl, col := k.table()
+	return `grp IN (SELECT grp FROM ` + tbl + ` WHERE ` + col + ` = ANY($1)) AND NOT (` + col + ` = ANY($1))`
+}
+
+// pllFormerPartners lists the objects pllSaveTranslations would take out of their group for the map m
+// (language => id): the unlisted members of the groups of the mapped objects. A query, scan or
+// rows.Err() error is returned instead of a partial list, so a caller that has to decide whether the
+// save may run refuses the map rather than letting the save move rows it could not check.
+func (s *Server) pllFormerPartners(ctx context.Context, k pllKind, m map[string]int64) ([]int64, error) {
+	var ids []int64
+	for _, id := range m {
+		if id > 0 {
+			ids = append(ids, id)
+		}
+	}
+	if len(ids) == 0 {
+		return nil, nil
+	}
+	tbl, col := k.table()
+	rows, err := s.store.Pool.Query(ctx, `SELECT `+col+` FROM `+tbl+` WHERE `+pllUnlistedPartnersWhere(k), ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []int64
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		out = append(out, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // pllSaveTranslations is pll_save_post_translations(): the given objects (language => id) become one group.
-// Objects that were in the group of one of them but are not listed leave it.
+// Objects that were in the group of one of them but are not listed leave it. A wp/v2 write acting for a
+// user checks the rule of pllRESTTranslationsCheck first: an entry may not move a post the user cannot
+// edit.
 func (s *Server) pllSaveTranslations(ctx context.Context, k pllKind, m map[string]int64) error {
 	tbl, col := k.table()
 	tx, err := s.store.Pool.Begin(ctx)
@@ -481,8 +526,8 @@ func (s *Server) pllSaveTranslations(ctx context.Context, k pllKind, m map[strin
 		return err
 	}
 	defer tx.Rollback(ctx)
-	var grp int64
-	if err := tx.QueryRow(ctx, `SELECT nextval('pll_translation_groups')`).Scan(&grp); err != nil {
+	grp, err := db.NextID(ctx, tx, store.TranslationGroupSeq)
+	if err != nil {
 		return err
 	}
 	var ids []int64
@@ -492,8 +537,7 @@ func (s *Server) pllSaveTranslations(ctx context.Context, k pllKind, m map[strin
 		}
 	}
 	// Former partners not listed get a group of their own.
-	if _, err := tx.Exec(ctx, `UPDATE `+tbl+` SET grp = nextval('pll_translation_groups')
-		WHERE grp IN (SELECT grp FROM `+tbl+` WHERE `+col+` = ANY($1)) AND NOT (`+col+` = ANY($1))`, ids); err != nil {
+	if _, err := tx.Exec(ctx, `UPDATE `+tbl+` SET grp = `+store.NextTranslationGroupSQL+` WHERE `+pllUnlistedPartnersWhere(k), ids); err != nil {
 		return err
 	}
 	for lang, id := range m {
@@ -515,7 +559,7 @@ func (s *Server) pllSaveTranslations(ctx context.Context, k pllKind, m map[strin
 // pllUnlink takes an object out of its translation group.
 func (s *Server) pllUnlink(ctx context.Context, k pllKind, id int64) error {
 	tbl, col := k.table()
-	_, err := s.store.Pool.Exec(ctx, `UPDATE `+tbl+` SET grp = nextval('pll_translation_groups') WHERE `+col+` = $1`, id)
+	_, err := s.store.Pool.Exec(ctx, `UPDATE `+tbl+` SET grp = `+store.NextTranslationGroupSQL+` WHERE `+col+` = $1`, id)
 	pllForget(ctx, k, id)
 	return err
 }
@@ -528,18 +572,18 @@ func (s *Server) pllAssignDefault(ctx context.Context) error {
 		return errors.New("no language")
 	}
 	if _, err := s.store.Pool.Exec(ctx, `INSERT INTO pll_post_langs (post_id, lang, grp)
-		SELECT id, $1, nextval('pll_translation_groups') FROM posts WHERE type = ANY($2) AND status <> 'auto-draft'
+		SELECT id, $1, `+store.NextTranslationGroupSQL+` FROM posts WHERE type = ANY($2) AND status <> 'auto-draft'
 		ON CONFLICT (post_id) DO NOTHING`, d.Slug, s.pllPostTypes()); err != nil {
 		return err
 	}
 	if _, err := s.store.Pool.Exec(ctx, `INSERT INTO pll_term_langs (term_id, lang, grp)
-		SELECT id, $1, nextval('pll_translation_groups') FROM terms WHERE taxonomy = ANY($2)
+		SELECT id, $1, `+store.NextTranslationGroupSQL+` FROM terms WHERE taxonomy = ANY($2)
 		ON CONFLICT (term_id) DO NOTHING`, d.Slug, s.pllTaxonomies()); err != nil {
 		return err
 	}
 	if s.pllOpts().MediaSupport {
 		if _, err := s.store.Pool.Exec(ctx, `INSERT INTO pll_media_langs (media_id, lang, grp)
-			SELECT id, $1, nextval('pll_translation_groups') FROM media WHERE deleted_at IS NULL
+			SELECT id, $1, `+store.NextTranslationGroupSQL+` FROM media WHERE deleted_at IS NULL
 			ON CONFLICT (media_id) DO NOTHING`, d.Slug); err != nil {
 			return err
 		}

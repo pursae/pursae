@@ -43,5 +43,7 @@ Alpine and runs as an unprivileged user.
 
 1. [Install with Docker](install-docker.md) — the fastest way to a running site.
 2. [Install the binary](install-binary.md) — build from source and run against your own PostgreSQL.
-3. [Your first site](first-site.md) — the installer, logging in, the first post.
-4. [Upgrading](upgrading.md) — how updates and migrations work.
+3. [Deploy to a server or platform](deploy.md) — one command on a Linux server, or Render, Railway,
+   Fly.io, DigitalOcean and Vercel.
+4. [Your first site](first-site.md) — the installer, logging in, the first post.
+5. [Upgrading](upgrading.md) — how updates and migrations work.
