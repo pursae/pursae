@@ -87,8 +87,14 @@ language, of the same type, that the user may edit; an entry for the saved objec
 | `/block-patterns/patterns`, `/block-patterns/categories` | GET | core's patterns and the active theme's (Twenty Twenty-Five); users who can edit posts |
 | `/block-types` | GET | the blocks registered on the server (dynamic blocks; `namespace` filters). Blocks the editor registers only in JavaScript are not listed |
 | `/block-directory/search`, `/pattern-directory/patterns` | GET | empty lists |
-| `/templates`, `/templates/lookup`, `/template-parts` | GET | stubs: empty (there is no Site Editor; templates are Web Builder's, [coming from the Site Editor](../web-builder-site-editor.md)) |
-| `/global-styles/{id}`, `/global-styles/themes/{stylesheet}`, `/global-styles/themes/{stylesheet}/variations` | GET | stubs: empty settings and styles; read only |
+| `/templates`, `/template-parts` | GET, POST | the active block theme's templates and parts as WordPress returns them (`wp_id`, `area`, `post_type` filters); POST creates a custom template (`edit_theme_options`; content is kses'd without `unfiltered_html`) |
+| `/templates/lookup` | GET | `get_template_fallback()`: the template the hierarchy resolves `slug` to (`is_custom`, `template_prefix`); `{}` when there is none |
+| `/templates/{id}`, `/template-parts/{id}` | GET, POST, DELETE | id is `theme//slug`. Saving a theme file template stores the user's copy; `{"source":"theme"}` reverts to the file; DELETE trashes a custom template (`?force=true` deletes it), theme templates answer 400 |
+| `/templates/{parent}/revisions`, `/templates/{parent}/revisions/{id}`, `/template-parts/{parent}/revisions`, `/template-parts/{parent}/revisions/{id}` | GET, DELETE | revisions of the user's copy (`edit_theme_options`); DELETE needs `?force=true` |
+| `/templates/{parent}/autosaves`, `/templates/{parent}/autosaves/{id}`, `/template-parts/{parent}/autosaves`, `/template-parts/{parent}/autosaves/{id}` | GET, POST | autosave revisions of the user's copy |
+| `/global-styles/{id}` | GET, POST | the user's global styles of a theme (`edit_theme_options`); POST saves `settings` and `styles` (insecure values removed without `unfiltered_html`) |
+| `/global-styles/themes/{stylesheet}`, `/global-styles/themes/{stylesheet}/variations` | GET | the active theme's theme.json and style variations |
+| `/global-styles/{parent}/revisions` | GET | revisions of the user's global styles |
 
 ## Site management (`pursae/v1`)
 

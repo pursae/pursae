@@ -39,14 +39,7 @@ func (api *restAPI) registerMisc() {
 	api.register("wp/v2", "/wp/v2/block-patterns/categories", g(api.blockPatternCategories), nil)
 	api.register("wp/v2", "/wp/v2/pattern-directory/patterns", g(func(c *gin.Context, r *restRequest) { restJSON(c, http.StatusOK, []any{}) }), nil)
 	api.register("wp/v2", "/wp/v2/block-directory/search", g(func(c *gin.Context, r *restRequest) { restJSON(c, http.StatusOK, []any{}) }), nil)
-	api.register("wp/v2", "/wp/v2/templates", g(func(c *gin.Context, r *restRequest) { restJSON(c, http.StatusOK, []any{}) }), nil)
-	// The editor looks up the front-page template on every post-new. With no block template to fall
-	// back on (classic themes: block-templates is false), WordPress answers an empty object, not a
-	// 404 (WP_REST_Templates_Controller::get_template_fallback), so neither do we.
-	api.register("wp/v2", "/wp/v2/templates/lookup", g(func(c *gin.Context, r *restRequest) {
-		restJSON(c, http.StatusOK, map[string]any{})
-	}), nil)
-	api.register("wp/v2", "/wp/v2/template-parts", g(func(c *gin.Context, r *restRequest) { restJSON(c, http.StatusOK, []any{}) }), nil)
+	api.registerTemplates()    // rest_templates.go
 	api.registerGlobalStyles() // rest_global_styles.go
 	// Server-registered (dynamic) blocks; blocks the editor registers in JS only are not known here.
 	api.register("wp/v2", "/wp/v2/block-types", g(func(c *gin.Context, r *restRequest) {
