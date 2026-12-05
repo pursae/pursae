@@ -307,11 +307,15 @@ func (s *Server) adjustBlockThemeMenu(menu []*menuTop, screen string) []*menuTop
 func (s *Server) blockThemeCanvasStyles(c *gin.Context, theme *Theme) string {
 	lb := s.links(c)
 	var b strings.Builder
-	for _, href := range []string{
-		"/wp-includes/css/dist/block-library/style.min.css", "/wp-includes/css/dist/block-library/editor.min.css",
-		"/wp-includes/css/dist/block-library/editor-elements.min.css", "/wp-includes/css/dist/block-editor/content.min.css",
-		"/wp-includes/css/dist/block-library/common.min.css",
-	} {
+	// wp-edit-blocks and its dependencies, in WordPress' order (wp-reset-editor-styles is skipped for a
+	// theme.json theme); the opinionated block styles when the theme supports them and has no editor style.
+	sheets := []string{"/wp-includes/css/dist/theme/design-tokens.min.css", "/wp-includes/css/dist/base-styles/admin-schemes.min.css",
+		"/wp-includes/css/dist/components/style.min.css", "/wp-includes/css/dist/block-library/style.min.css"}
+	if on, _ := theme.Supports["wp-block-styles"].(bool); on && len(theme.EditorStyles) == 0 {
+		sheets = append(sheets, "/wp-includes/css/dist/block-library/theme.min.css")
+	}
+	sheets = append(sheets, "/wp-includes/css/dist/block-editor/content.min.css", "/wp-includes/css/dist/block-library/editor.min.css")
+	for _, href := range sheets {
 		b.WriteString(`<link rel="stylesheet" href="` + lb.HomeURL(href) + `" media="all" />` + "\n")
 	}
 	themeURI := lb.HomeURL(theme.URI())
