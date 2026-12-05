@@ -1,5 +1,5 @@
 // Package fseref holds the WordPress reference output of the Site Editor (FSE) port: cases that pin what
-// WordPress itself renders for Twenty Twenty-Five (global styles, block supports, block templates), and the
+// WordPress itself renders for the default block themes (global styles, block supports, block templates), and the
 // normalizers that compare Pursae's output with it 1:1.
 //
 // A case is a directory under cases/ with a fixture.json (the site: options, posts, user global styles,
@@ -34,6 +34,7 @@ const (
 type Fixture struct {
 	Description string            `json:"description"`
 	Kind        string            `json:"kind"`
+	Theme       string            `json:"theme,omitempty"` // the active theme's directory; default twentytwentyfive
 	Options     map[string]any    `json:"options,omitempty"`
 	ThemeMods   map[string]any    `json:"theme_mods,omitempty"`
 	UserStyles  json.RawMessage   `json:"user_styles,omitempty"` // theme.json user origin (settings, styles)

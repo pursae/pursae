@@ -203,10 +203,21 @@ func (r *rcSupports) Finish(_ context.Context, b *blocks.Block, out string) stri
 	if f := blockNameFilters[b.Name()]; f != nil { // render_block_{name}, after render_block
 		out = f(out)
 	}
-	if out != "" { // WP_Block::render() enqueues a block's styles only when it prints something
+	if out != "" && blockHasStyleHandle(b) { // WP_Block::render() enqueues a block's styles only when it prints something
 		r.rendered[b.Name()] = true
 	}
 	return out
+}
+
+// blockHasStyleHandle reports whether rendering the block enqueues its wp-block-{name} style handle (what
+// wp_add_global_styles_for_blocks checks). core/query has one only when it is interactive
+// (render_block_core_query adds wp-block-query to the block type's style handles for enhanced pagination).
+func blockHasStyleHandle(b *blocks.Block) bool {
+	if b.Name() == "core/query" {
+		_, hasID := b.Attrs["queryId"]
+		return b.Attrs["enhancedPagination"] == true && hasID
+	}
+	return true
 }
 
 // blockSupportsStyles returns the <style> tags of the CSS block supports wrote during a render.

@@ -4,7 +4,11 @@
  * itself renders for a block theme, so the Go port (global styles, block supports, block templates) can be
  * compared with it 1:1.
  *
- *   php tools/fse-reference/reference.php <wordpress dir> <twentytwentyfive dir> <cases dir> [case]
+ *   php tools/fse-reference/reference.php <wordpress dir> <theme dir>[,<theme dir>…] <cases dir> [case]
+ *
+ * The theme dirs are block themes by directory name (twentytwentyfive 1.5, twentytwentyfour 1.6,
+ * twentytwentythree 1.7, …); a case renders with the theme its fixture names ("theme", default
+ * twentytwentyfive), which must be one of them.
  *
  * Every case is a directory with a fixture.json (see internal/fseref/README.md). Each case runs in its own
  * PHP process (wp_unique_id counters, static caches and enqueued styles start over), with a database stub:
@@ -28,19 +32,24 @@ error_reporting( E_ALL & ~E_DEPRECATED & ~E_NOTICE & ~E_WARNING );
 // post) go to stderr, never into the reference output.
 ini_set( 'display_errors', 'stderr' );
 if ( $argc < 4 ) {
-	fwrite( STDERR, "usage: php reference.php <wordpress dir> <twentytwentyfive dir> <cases dir> [case]\n" );
+	fwrite( STDERR, "usage: php reference.php <wordpress dir> <theme dir>[,<theme dir>...] <cases dir> [case]\n" );
 	exit( 1 );
 }
-list( , $wp_dir, $theme_dir, $cases_dir ) = $argv;
-$case = $argc >= 5 ? $argv[4] : '';
-foreach ( array( $wp_dir, $theme_dir, $cases_dir ) as $dir ) {
+list( , $wp_dir, $theme_arg, $cases_dir ) = $argv;
+$case       = $argc >= 5 ? $argv[4] : '';
+$theme_dirs = array_values( array_filter( explode( ',', $theme_arg ), 'strlen' ) );
+foreach ( array_merge( array( $wp_dir, $cases_dir ), $theme_dirs ) as $dir ) {
 	if ( ! is_dir( $dir ) ) {
 		fwrite( STDERR, "not a directory: $dir\n" );
 		exit( 1 );
 	}
 }
 $wp_dir    = rtrim( realpath( $wp_dir ), '/' ) . '/';
-$theme_dir = rtrim( realpath( $theme_dir ), '/' );
+$themes    = array(); // directory name => path
+foreach ( $theme_dirs as $dir ) {
+	$dir                       = rtrim( realpath( $dir ), '/' );
+	$themes[ basename( $dir ) ] = $dir;
+}
 $cases_dir = rtrim( realpath( $cases_dir ), '/' );
 
 if ( '' === $case ) {
@@ -49,7 +58,7 @@ if ( '' === $case ) {
 	foreach ( glob( $cases_dir . '/*/fixture.json' ) as $fixture ) {
 		$name = basename( dirname( $fixture ) );
 		$cmd  = escapeshellarg( PHP_BINARY ) . ' ' . escapeshellarg( __FILE__ ) . ' ' . escapeshellarg( $wp_dir ) . ' '
-			. escapeshellarg( $theme_dir ) . ' ' . escapeshellarg( $cases_dir ) . ' ' . escapeshellarg( $name ) . ' 2>&1';
+			. escapeshellarg( implode( ',', $themes ) ) . ' ' . escapeshellarg( $cases_dir ) . ' ' . escapeshellarg( $name ) . ' 2>&1';
 		exec( $cmd, $out, $code );
 		echo $name, ': ', 0 === $code ? 'ok' : 'FAILED', "\n";
 		if ( 0 !== $code ) {
@@ -72,14 +81,25 @@ if ( ! in_array( $kind, array( 'stylesheet', 'blocks', 'template' ), true ) ) {
 	fwrite( STDERR, "$case: kind must be stylesheet, blocks or template\n" );
 	exit( 1 );
 }
+if ( empty( $fixture['theme'] ) ) {
+	$fixture['theme'] = 'twentytwentyfive';
+}
+if ( ! isset( $themes[ $fixture['theme'] ] ) ) {
+	fwrite( STDERR, "$case: theme {$fixture['theme']} is not among the theme dirs\n" );
+	exit( 1 );
+}
 $GLOBALS['fseref_fixture'] = $fixture;
 
-// A wp-content directory in the temp dir: the theme (symlinked), the database stub and the fixture plugin.
+// A wp-content directory in the temp dir: the themes (symlinked), the database stub and the fixture plugin.
 $content = sys_get_temp_dir() . '/pursae-fse-reference';
 @mkdir( $content . '/themes', 0777, true );
 @mkdir( $content . '/mu-plugins', 0777, true );
-@unlink( $content . '/themes/twentytwentyfive' );
-symlink( $theme_dir, $content . '/themes/twentytwentyfive' );
+foreach ( glob( $content . '/themes/*' ) as $link ) {
+	@unlink( $link );
+}
+foreach ( $themes as $name => $dir ) {
+	symlink( $dir, $content . '/themes/' . $name );
+}
 copy( dirname( __DIR__ ) . '/twentytwentyfive/stub-db.php', $content . '/db.php' );
 copy( __DIR__ . '/fixture-plugin.php', $content . '/mu-plugins/fixture.php' );
 
