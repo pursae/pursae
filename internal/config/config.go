@@ -4,6 +4,7 @@ package config
 import (
 	"math"
 	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
@@ -12,12 +13,19 @@ import (
 // DefaultHubURL is the Pursae Manager every Pursae install talks to.
 const DefaultHubURL = "https://hub.pursae.com"
 
+// DefaultDatabaseURL is the database a site uses when neither DATABASE_URL nor the database file of the
+// data directory (DatabaseURLFile) names one: a local PostgreSQL, as in the development compose file.
+const DefaultDatabaseURL = "postgres://wpgo:wpgo@localhost:5432/wpgo?sslmode=disable"
+
 type Config struct {
 	Addr        string // listen address, e.g. ":8080"
 	DatabaseURL string
-	SiteURL     string // public base URL without trailing slash, used on first install
-	UploadsDir  string
-	Secret      string // optional; generated and stored in settings when empty
+	// DatabaseURLDefault reports that DatabaseURL is DefaultDatabaseURL because nothing named a
+	// database: `pursae serve` then opens the database setup screen when no local PostgreSQL answers.
+	DatabaseURLDefault bool
+	SiteURL            string // public base URL without trailing slash, used on first install
+	UploadsDir         string
+	Secret             string // optional; generated and stored in settings when empty
 	// SetupToken (PURSAE_SETUP_TOKEN) guards /wp-admin/install until the site is installed. Empty: the
 	// server generates one on an uninstalled site and prints the install URL (`pursae setup-token` issues a new one).
 	SetupToken string
@@ -70,7 +78,7 @@ type Config struct {
 func Load() Config {
 	c := Config{
 		Addr:                 env("PURSAE_ADDR", ":8080"),
-		DatabaseURL:          env("DATABASE_URL", "postgres://wpgo:wpgo@localhost:5432/wpgo?sslmode=disable"),
+		DatabaseURL:          strings.TrimSpace(os.Getenv("DATABASE_URL")),
 		SiteURL:              strings.TrimRight(env("PURSAE_SITE_URL", "http://localhost:8080"), "/"),
 		UploadsDir:           env("PURSAE_UPLOADS_DIR", "./data/uploads"),
 		Secret:               Env("SECRET"),
@@ -100,7 +108,42 @@ func Load() Config {
 	if c.HubOff {
 		c.HubURL = "off" // hubBase() treats it as no Manager
 	}
+	if c.DatabaseURL == "" {
+		c.DatabaseURL = ReadDatabaseURLFile(c.UploadsDir)
+	}
+	if c.DatabaseURL == "" {
+		c.DatabaseURL, c.DatabaseURLDefault = DefaultDatabaseURL, true
+	}
 	return c
+}
+
+// DatabaseURLFile is where the database setup screen keeps the chosen DATABASE_URL: database.url in
+// the data directory (the parent of the uploads directory, ./data by default), readable by the
+// site's user only. DATABASE_URL in the environment wins over it.
+func DatabaseURLFile(uploadsDir string) string {
+	return filepath.Join(filepath.Dir(filepath.Clean(uploadsDir)), "database.url")
+}
+
+// ReadDatabaseURLFile returns the URL in DatabaseURLFile, "" when there is none.
+func ReadDatabaseURLFile(uploadsDir string) string {
+	b, err := os.ReadFile(DatabaseURLFile(uploadsDir))
+	if err != nil {
+		return ""
+	}
+	return strings.TrimSpace(string(b))
+}
+
+// WriteDatabaseURLFile stores url in DatabaseURLFile (0600, the directory 0700 when it is created).
+func WriteDatabaseURLFile(uploadsDir, url string) error {
+	path := DatabaseURLFile(uploadsDir)
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		return err
+	}
+	tmp := path + ".tmp"
+	if err := os.WriteFile(tmp, []byte(strings.TrimSpace(url)+"\n"), 0o600); err != nil {
+		return err
+	}
+	return os.Rename(tmp, path)
 }
 
 // env is the variable key (a PURSAE_ name through Env, so its WPGO_ name still works) or def when it

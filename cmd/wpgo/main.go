@@ -230,6 +230,20 @@ func connectGuarded(ctx context.Context, cfg config.Config) (db.DB, error) {
 
 func serve(ctx context.Context, cfg config.Config) error {
 	mx := setupMetrics(cfg)
+	// Nothing names a database and no PostgreSQL answers at the default address: ask in the browser
+	// (dbsetup.go) instead of failing, then go on with the chosen database and its setup token.
+	tokenFromSetup := false
+	if cfg.DatabaseURLDefault && !postgresAnswers(ctx, cfg.DatabaseURL, 3*time.Second) {
+		dbURL, token, err := runDatabaseSetup(ctx, cfg)
+		if err != nil {
+			return err
+		}
+		cfg.DatabaseURL, cfg.DatabaseURLDefault = dbURL, false
+		if cfg.SetupToken == "" {
+			cfg.SetupToken, tokenFromSetup = token, true
+		}
+		log.Printf("database chosen in the setup screen (%s); continuing", dbopen.DialectOf(dbURL))
+	}
 	pool, err := dbopen.Open(ctx, cfg.DatabaseURL)
 	if err != nil {
 		return err
@@ -259,7 +273,11 @@ func serve(ctx context.Context, cfg config.Config) error {
 		dbopen.Close(pool)
 		return err
 	}
-	announceSetupToken(ctx, cfg, srv)
+	if tokenFromSetup {
+		log.Printf("Continue the installation in the browser: %s", server.SetupURL(cfg.SiteURL, cfg.SetupToken))
+	} else {
+		announceSetupToken(ctx, cfg, srv)
+	}
 	srv.UseMetrics(mx)
 	serveMetrics(ctx, cfg, mx, pool)
 	httpSrv := newHTTPServer(cfg.Addr, srv.Handler())

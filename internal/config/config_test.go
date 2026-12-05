@@ -1,6 +1,7 @@
 package config
 
 import (
+	"os"
 	"testing"
 	"time"
 )
@@ -62,5 +63,30 @@ func TestParseSlowQuery(t *testing.T) {
 		if got := parseSlowQuery(in); got != want {
 			t.Errorf("parseSlowQuery(%q) = %v, want %v", in, got, want)
 		}
+	}
+}
+
+// DATABASE_URL wins; without it the data directory's database.url (written by the setup screen);
+// without that the local default, flagged so `pursae serve` can offer the setup screen.
+func TestDatabaseURLSources(t *testing.T) {
+	dir := t.TempDir()
+	uploads := dir + "/data/uploads"
+	t.Setenv("PURSAE_UPLOADS_DIR", uploads)
+	t.Setenv("DATABASE_URL", "")
+	if c := Load(); c.DatabaseURL != DefaultDatabaseURL || !c.DatabaseURLDefault {
+		t.Fatalf("nothing set: %q default=%v", c.DatabaseURL, c.DatabaseURLDefault)
+	}
+	if err := WriteDatabaseURLFile(uploads, "sqlite:///srv/site.db"); err != nil {
+		t.Fatal(err)
+	}
+	if fi, err := os.Stat(DatabaseURLFile(uploads)); err != nil || fi.Mode().Perm() != 0o600 {
+		t.Fatalf("database.url mode %v, %v", fi, err)
+	}
+	if c := Load(); c.DatabaseURL != "sqlite:///srv/site.db" || c.DatabaseURLDefault {
+		t.Fatalf("from the file: %q default=%v", c.DatabaseURL, c.DatabaseURLDefault)
+	}
+	t.Setenv("DATABASE_URL", "postgres://u@h/db")
+	if c := Load(); c.DatabaseURL != "postgres://u@h/db" || c.DatabaseURLDefault {
+		t.Fatalf("from the environment: %q default=%v", c.DatabaseURL, c.DatabaseURLDefault)
 	}
 }

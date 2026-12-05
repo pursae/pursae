@@ -79,8 +79,10 @@ export PURSAE_SITE_URL='http://localhost:8080'
 ./pursae-linux-amd64/pursae serve     # creates the tables, then listens on :8080
 ```
 
-**Without a database server** (SQLite, beta): set `DATABASE_URL='sqlite:///var/lib/pursae/site.db'` (or
-`sqlite://./data/site.db`) instead; the file is created on the first start. One `pursae serve` process
+**Without a database server** (SQLite, beta): run `./pursae serve` without `DATABASE_URL` and open the link
+it prints. The first screen asks for the database: keep SQLite (a file in `./data`) or enter a PostgreSQL
+address; the choice is saved in `data/database.url`. Or set `DATABASE_URL='sqlite:///var/lib/pursae/site.db'`
+yourself; the file is created on the first start. One `pursae serve` process
 per file. A site that grows (a busy store, several servers) moves to PostgreSQL with
 `pursae db convert --to='postgres://…'` ([converting](docs/developer/operations/database-convert.md)).
 
