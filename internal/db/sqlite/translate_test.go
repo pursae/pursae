@@ -302,7 +302,7 @@ func TestIDColumnsNotNull(t *testing.T) {
 	}
 	rows, err := d.pool.QueryContext(ctx, `SELECT m.name FROM sqlite_schema m, pragma_table_info(m.name) p
 		WHERE m.type = 'table' AND m.name NOT LIKE 'sqlite_%' AND m.name NOT LIKE 'posts_fts%' AND p.name = 'id'
-		AND p.notnull = 0 AND NOT (p.pk = 1 AND upper(p.type) = 'INTEGER')`)
+		AND p."notnull" = 0 AND NOT (p.pk = 1 AND upper(p.type) = 'INTEGER')`) // NOTNULL is an SQLite keyword
 	if err != nil {
 		t.Fatal(err)
 	}
