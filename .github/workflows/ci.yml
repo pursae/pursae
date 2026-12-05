@@ -81,8 +81,7 @@ jobs:
 
   # The same suite on SQLite (plan for #285, §8.2 rule 4): PURSAE_TEST_DIALECT=sqlite, no database service.
   # Integration tests open a fresh database file each (internal/db/dbtest); the PostgreSQL-only ones skip.
-  # Not yet one of test-result's needs: the SQLite legs are not green yet (other/notlar, B log). Once they
-  # are, add it there so the `test` check covers it.
+  # One of test-result's needs: the required `test` check covers both databases.
   test-sqlite:
     name: test (sqlite)
     runs-on: ubuntu-latest
@@ -98,22 +97,24 @@ jobs:
       - name: test
         run: go test ./... -p 1 -count=1 -timeout 55m
 
-  # The branch protection on main requires a check called `test`; the matrix legs report as test (pg16) and
-  # test (pg17). This job keeps the `test` context and fails unless every leg succeeded (a failed, cancelled
-  # or skipped leg fails it).
+  # The branch protection on main requires a check called `test`; the legs report as test (pg16),
+  # test (pg17) and test (sqlite). This job keeps the `test` context and fails unless every leg succeeded
+  # (a failed, cancelled or skipped leg fails it).
   test-result:
     name: test
-    needs: test
+    needs: [test, test-sqlite]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: every PostgreSQL leg passed
+      - name: every PostgreSQL and SQLite leg passed
         env:
-          RESULT: ${{ needs.test.result }}
+          PG: ${{ needs.test.result }}
+          SQLITE: ${{ needs.test-sqlite.result }}
         run: |
-          echo "test matrix: $RESULT"
-          test "$RESULT" = success
+          echo "test (pg16/pg17): $PG, test (sqlite): $SQLITE"
+          test "$PG" = success
+          test "$SQLITE" = success
 
   # Upgrade path: v0.2.0 and the three newest releases each install and fill a site, then this commit
   # migrates and serves it and checks that every user, post, page, term, comment, menu, media file,

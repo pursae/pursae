@@ -253,6 +253,15 @@ For contributors: how a migration keeps the previous release working, so an upda
   in the CHANGELOG and the release notes, with its expected duration. Index builds on large
   tables use `CREATE INDEX CONCURRENTLY` in their own `-- wpgo:no-transaction` file
   (`internal/db/db.go`).
+- **Both databases.** Pursae runs on PostgreSQL and on SQLite, and every schema or SQL change
+  is written for both. A new `internal/db/migrations/NNNN_name.sql` gets a twin of the same name
+  in `internal/db/migrations_sqlite/` (`TestSQLiteMigrationTwins`). PostgreSQL-only constructs
+  (advisory locks, `LISTEN`/`NOTIFY`, `nextval`, catalog queries, full-text search) go through
+  the helpers in `internal/db` (`db.Lock`, `db.Notify`, `db.NextID`, `db.Catalog`, the search
+  fragments), not raw SQL (`TestDialectLint`); every static statement must also translate for
+  SQLite (`TestSQLCorpusCompilesOnSQLite`). Run the suite on both: `make test-pg` and
+  `make test-sqlite` (`make test` runs both); CI's `test` check requires `test (pg16)`,
+  `test (pg17)` and `test (sqlite)`.
 - **The upgrade test.** `make upgrade-test` (the `upgrade` CI job, on every pull request) builds
   v0.2.0 and the three newest release tags, lets each install and fill a site through its own
   installer, login and REST API (users, terms, media, posts, pages, a custom field, comments, a
