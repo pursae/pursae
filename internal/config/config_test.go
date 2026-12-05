@@ -15,8 +15,8 @@ func TestLoadDefaults(t *testing.T) {
 	if c.Addr != ":8080" || c.UploadsDir != "./data/uploads" || c.SMTPPort != "587" {
 		t.Errorf("defaults changed: %+v", c)
 	}
-	if c.SiteURL != "http://localhost:8080" {
-		t.Errorf("SiteURL = %q", c.SiteURL)
+	if c.SiteURL != "http://localhost:8080" || !c.SiteURLFromRequest {
+		t.Errorf("SiteURL = %q, from request %v (want the local default, taken from the install request)", c.SiteURL, c.SiteURLFromRequest)
 	}
 	if c.Secret != "" || c.WebDir != "" {
 		t.Errorf("Secret and WebDir must stay empty unless set: %+v", c)
@@ -29,8 +29,8 @@ func TestLoadDefaults(t *testing.T) {
 func TestLoadTrimsTrailingSlashes(t *testing.T) {
 	t.Setenv("PURSAE_SITE_URL", "https://example.com///")
 	c := Load()
-	if c.SiteURL != "https://example.com" {
-		t.Errorf("SiteURL = %q", c.SiteURL)
+	if c.SiteURL != "https://example.com" || c.SiteURLFromRequest {
+		t.Errorf("SiteURL = %q, from request %v (a set PURSAE_SITE_URL is the site's address)", c.SiteURL, c.SiteURLFromRequest)
 	}
 }
 

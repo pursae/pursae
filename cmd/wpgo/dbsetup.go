@@ -112,6 +112,7 @@ func runDatabaseSetup(ctx context.Context, cfg config.Config) (dbURL, token stri
 		log.Printf("To choose the site's database (a SQLite file or a PostgreSQL server) and install Pursae, open:")
 		log.Printf("    %s", server.SetupURL(cfg.SiteURL, token))
 	}
+	logSiteURLHint(cfg)
 	select {
 	case dbURL = <-s.done:
 	case <-ctx.Done():

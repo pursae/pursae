@@ -22,11 +22,22 @@ func announceSetupToken(ctx context.Context, cfg config.Config, srv *server.Serv
 	case token != "":
 		log.Printf("Pursae is not installed yet. To install it, open this URL in your browser:")
 		log.Printf("    %s", server.SetupURL(cfg.SiteURL, token))
+		logSiteURLHint(cfg)
 		log.Printf("The setup token stops working once the site is installed. Run `pursae setup-token` for a new one.")
 	case cfg.SetupToken != "" && !srv.Installed():
 		log.Printf("Pursae is not installed yet. Open %s/wp-admin/install and enter PURSAE_SETUP_TOKEN.", cfg.SiteURL)
+		logSiteURLHint(cfg)
 	case !srv.Installed():
 		log.Printf("Pursae is not installed yet. A setup token was already issued; run `pursae setup-token` to print a new install URL.")
+	}
+}
+
+// logSiteURLHint follows an install link printed with the local default address (no PURSAE_SITE_URL):
+// on a server the owner opens the same path on the site's own address, and the installer stores that
+// address as the site URL (installSiteURL in internal/server/install.go).
+func logSiteURLHint(cfg config.Config) {
+	if cfg.SiteURLFromRequest {
+		log.Printf("PURSAE_SITE_URL is not set: on a server, open the same /wp-admin/install link on the site's own address; the installer keeps the address it is opened at as the site URL.")
 	}
 }
 

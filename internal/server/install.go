@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/mail"
+	"net/url"
 	"regexp"
 	"strings"
 	"time"
@@ -46,6 +47,9 @@ type installView struct {
 	// ErrorField is the id of the input the error is about, so the template marks it
 	// aria-invalid and focuses it (WCAG 3.3.1); empty when no single field is at fault.
 	ErrorField string
+	// SiteURL is the address install stores as siteurl and home; empty means cfg.SiteURL (see
+	// installSiteURL). Not shown on the form.
+	SiteURL string
 }
 
 var validUsername = regexp.MustCompile(`^[A-Za-z0-9 _.\-@]+$`)
@@ -151,6 +155,7 @@ func (s *Server) installSubmit(c *gin.Context) {
 	if v.SiteTitle == "" {
 		v.SiteTitle = "My Pursae Site"
 	}
+	v.SiteURL = s.installSiteURL(c.Request)
 	if err := s.install(c, v); err != nil {
 		if errors.Is(err, errAlreadyInstalled) { // another request (or instance) installed the site first
 			c.Redirect(http.StatusFound, "/wp-login")
@@ -168,6 +173,54 @@ func (s *Server) installSubmit(c *gin.Context) {
 	s.queueHubCheck(c)        // the site's address is known now: tell the Manager right away (hub.go)
 	v.Done = true
 	s.renderAdminTemplate(c, http.StatusOK, "admin/install", v)
+}
+
+// installSiteURL is the site address the installer stores. PURSAE_SITE_URL wins when it is set. Without
+// it (cfg.SiteURLFromRequest) the site takes the address the owner opened the installer at, as
+// WordPress does: scheme and Host of the install request, https when the request came over TLS or from
+// a trusted proxy saying X-Forwarded-Proto: https (requestHTTPS). A site started on a hosting platform
+// without the variable then gets its own address instead of http://localhost:8080. The request already
+// passed the setup-token gate, so only the owner picks the Host. A Host that is not a plain host[:port]
+// falls back to cfg.SiteURL.
+func (s *Server) installSiteURL(r *http.Request) string {
+	if !s.cfg.SiteURLFromRequest || r == nil {
+		return s.cfg.SiteURL
+	}
+	host := strings.ToLower(r.Host)
+	if !validSiteHost(host) {
+		return s.cfg.SiteURL
+	}
+	scheme := "http"
+	if s.requestHTTPS(r) {
+		scheme = "https"
+	}
+	u, err := url.Parse(scheme + "://" + host)
+	if err != nil || u.Host != host || u.Hostname() == "" || u.User != nil || u.Path != "" {
+		return s.cfg.SiteURL
+	}
+	if p := u.Port(); (scheme == "http" && p == "80") || (scheme == "https" && p == "443") {
+		host = u.Hostname()
+		if strings.Contains(host, ":") { // IPv6 literal
+			host = "[" + host + "]"
+		}
+	}
+	return scheme + "://" + host
+}
+
+// validSiteHost reports whether host is only a host name or IP literal with an optional port: letters,
+// digits, dots, hyphens, underscores, and the colons and brackets of a port or an IPv6 address.
+func validSiteHost(host string) bool {
+	if host == "" || len(host) > 255 {
+		return false
+	}
+	for _, c := range host {
+		switch {
+		case c >= 'a' && c <= 'z', c >= '0' && c <= '9', c == '.', c == '-', c == '_', c == ':', c == '[', c == ']':
+		default:
+			return false
+		}
+	}
+	return true
 }
 
 // install is wp_install() + wp_install_defaults(): settings, the admin user,
@@ -217,7 +270,10 @@ func (s *Server) install(ctx context.Context, v installView) (err error) {
 		return err
 	}
 
-	site := s.cfg.SiteURL
+	site := v.SiteURL
+	if site == "" {
+		site = s.cfg.SiteURL
+	}
 	now := time.Now()
 	pool := s.store.Pool
 	var privacyID int64

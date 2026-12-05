@@ -278,6 +278,7 @@ func serve(ctx context.Context, cfg config.Config) error {
 			log.Printf("setup token: %v", err)
 		}
 		log.Printf("Continue the installation in the browser: %s", server.SetupURL(cfg.SiteURL, setupToken))
+		logSiteURLHint(cfg)
 	} else {
 		announceSetupToken(ctx, cfg, srv)
 	}

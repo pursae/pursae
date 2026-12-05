@@ -10,6 +10,24 @@ under a new `## [x.y.z] - YYYY-MM-DD` heading, which `tools/release.sh` publishe
 
 ## [Unreleased]
 
+### Added
+
+- **One-container Docker setup on SQLite (beta).** `docker compose -f docker-compose.sqlite.yml up -d --build`
+  runs the production binary with its database in a SQLite file, `/data/site.db`, and keeps everything the
+  site stores in one volume mounted at `/data`. No database server, no password and no `.env` are needed
+  first. [Install with Docker](docs/developer/getting-started/install-docker.md) also shows the same with
+  plain `docker run`.
+
+### Changed
+
+- **The installer takes the site address from the browser when `PURSAE_SITE_URL` is not set.** Without the
+  variable the site used to be installed on `http://localhost:8080`, so a server or hosting platform started
+  without it got links to localhost. The installer now stores the address it is opened at: the scheme and
+  `Host` of the install request, `https` when the request came over TLS or from a trusted proxy sending
+  `X-Forwarded-Proto: https`. A set `PURSAE_SITE_URL` still wins. The request has already passed the setup
+  token, so only the owner picks it, and a `Host` that is not a plain host and port is ignored. Because of
+  this, `PURSAE_SITE_URL` is now optional in `docker-compose.yml` (`docker/compose.prod.yaml` still requires it).
+
 ## [0.6.7] - 2026-12-04
 
 ### Fixed

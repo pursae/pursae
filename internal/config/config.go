@@ -24,6 +24,10 @@ type Config struct {
 	// database: `pursae serve` then opens the database setup screen when no local PostgreSQL answers.
 	DatabaseURLDefault bool
 	SiteURL            string // public base URL without trailing slash, used on first install
+	// SiteURLFromRequest reports that PURSAE_SITE_URL is not set and SiteURL is only the local default:
+	// the installer then stores the address it is opened at (scheme and Host of the install request), so
+	// a site deployed without the variable does not end up with http://localhost:8080 links.
+	SiteURLFromRequest bool
 	UploadsDir         string
 	Secret             string // optional; generated and stored in settings when empty
 	// SetupToken (PURSAE_SETUP_TOKEN) guards /wp-admin/install until the site is installed. Empty: the
@@ -108,6 +112,7 @@ func Load() Config {
 	if c.HubOff {
 		c.HubURL = "off" // hubBase() treats it as no Manager
 	}
+	c.SiteURLFromRequest = strings.TrimSpace(Env("SITE_URL")) == ""
 	if c.DatabaseURL == "" {
 		c.DatabaseURL = ReadDatabaseURLFile(c.UploadsDir)
 	}
