@@ -72,7 +72,14 @@
 					<div class="px-col__links"><a href="/wp-admin/post-new?post_type=page">Add a new page</a><button type="button" data-ptour-start="1">Show me</button></div>
 				</div>
 			</div>
-			{{if customizerOn}}<div class="px-col">
+			{{if siteEditorOn}}<div class="px-col">
+				<span class="px-ico px-ico--peach"><span class="dashicons dashicons-admin-appearance" aria-hidden="true"></span></span>
+				<div>
+					<h3>Make it yours</h3>
+					<p>Design your templates, header, footer, styles and navigation with blocks in the Site Editor, or pick another theme.</p>
+					<div class="px-col__links"><a href="/wp-admin/site-editor">Open the Site Editor</a><button type="button" data-ptour-start="4">Show me</button></div>
+				</div>
+			</div>{{else if customizerOn}}<div class="px-col">
 				<span class="px-ico px-ico--peach"><span class="dashicons dashicons-admin-appearance" aria-hidden="true"></span></span>
 				<div>
 					<h3>Make it yours</h3>

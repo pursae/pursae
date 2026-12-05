@@ -177,6 +177,14 @@ func (s *Server) themeTemplatePartArea(t *Theme, slug string) string {
 
 // resolveBlockTemplate is resolve_block_template(): the first slug of the hierarchy with a template,
 // the user's copy before the theme's file.
+// blockTemplateFor is the template a front request resolves to (nil q: none).
+func (s *Server) blockTemplateFor(ctx context.Context, t *Theme, q *siteQuery) (*blockTemplate, bool) {
+	if q == nil || t == nil {
+		return nil, false
+	}
+	return s.resolveBlockTemplate(ctx, t, templateHierarchy(q))
+}
+
 func (s *Server) resolveBlockTemplate(ctx context.Context, t *Theme, hierarchy []string) (*blockTemplate, bool) {
 	for _, slug := range hierarchy {
 		if bt, ok := s.userBlockTemplate(ctx, wpTemplateType, t.Slug, slug); ok {

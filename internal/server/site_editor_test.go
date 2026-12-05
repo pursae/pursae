@@ -40,6 +40,10 @@ func TestSiteEditorScreen(t *testing.T) {
 	}
 	// Appearance: Editor, no Customize / Widgets / Menus.
 	_, dash, _ := get(t, c, ts.URL+"/wp-admin/")
+	// The welcome panel offers the Site Editor, not the Customizer.
+	if !strings.Contains(dash, `<a href="/wp-admin/site-editor">Open the Site Editor</a>`) || strings.Contains(dash, "Open the Customizer") {
+		t.Errorf("welcome panel does not link the Site Editor")
+	}
 	if i := strings.Index(dash, `id="menu-appearance"`); i >= 0 {
 		dash = dash[i:]
 		if j := strings.Index(dash, "</ul>"); j >= 0 {

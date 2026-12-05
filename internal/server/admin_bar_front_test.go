@@ -22,6 +22,23 @@ func TestFrontToolbarCustomize(t *testing.T) {
 	}
 }
 
+// With a block theme rendered from block templates the toolbar links the Site Editor at the page's
+// template ("Edit Site", wp_admin_bar_edit_site_menu()) instead of the Customizer, and Appearance has no
+// Widgets or Menus.
+func TestFrontToolbarEditSite(t *testing.T) {
+	ts, c, _ := restTemplatesSite(t)
+	_, body, _ := get(t, c, ts.URL+"/")
+	if !strings.Contains(body, `id='wp-admin-bar-site-editor'`) ||
+		!strings.Contains(body, `href='/wp-admin/site-editor?postType=wp_template&amp;postId=twentytwentyfive%2F%2Fhome&amp;canvas=edit'>Edit Site</a>`) {
+		t.Errorf("no Edit Site link at the home template")
+	}
+	for _, bad := range []string{`id='wp-admin-bar-customize'`, `id='wp-admin-bar-widgets'`, `id='wp-admin-bar-menus'`} {
+		if strings.Contains(body, bad) {
+			t.Errorf("block theme toolbar has %s", bad)
+		}
+	}
+}
+
 // The site's toolbar offers "Edit with Pursae Web Builder" on a page built with it (a builder
 // document), not on other pages or listings, and nothing while the plugin is off. The old
 // builder's node (Theme Builder) is gone.

@@ -6,6 +6,7 @@ import (
 	"html"
 	"html/template"
 	"io/fs"
+	"net/url"
 	"strings"
 	"sync"
 
@@ -211,11 +212,26 @@ func (s *Server) frontAdminBar(c *gin.Context, q *siteQuery, lb *links.Builder, 
 		sb.WriteString(`<li role='group' id='wp-admin-bar-dashboard'><a class='ab-item' role="menuitem" href='/wp-admin/'>Dashboard</a></li>`)
 	}
 	sb.WriteString(`</ul>`)
+	// A block theme rendered from block templates has no widgets, classic menus or Customizer; the
+	// toolbar links the Site Editor at the page's template instead (wp_admin_bar_edit_site_menu()).
+	theme := s.activeTheme()
+	blockTheme := !s.wbOn() && s.useBlockTemplates(theme)
 	if u.Can("switch_themes", nil) {
-		sb.WriteString(`<ul role='menu' id='wp-admin-bar-appearance' class="ab-submenu"><li role='group' id='wp-admin-bar-themes'><a class='ab-item' role="menuitem" href='/wp-admin/themes'>Themes</a></li><li role='group' id='wp-admin-bar-widgets'><a class='ab-item' role="menuitem" href='/wp-admin/widgets'>Widgets</a></li><li role='group' id='wp-admin-bar-menus'><a class='ab-item' role="menuitem" href='/wp-admin/nav-menus'>Menus</a></li></ul>`)
+		sb.WriteString(`<ul role='menu' id='wp-admin-bar-appearance' class="ab-submenu"><li role='group' id='wp-admin-bar-themes'><a class='ab-item' role="menuitem" href='/wp-admin/themes'>Themes</a></li>`)
+		if !blockTheme {
+			sb.WriteString(`<li role='group' id='wp-admin-bar-widgets'><a class='ab-item' role="menuitem" href='/wp-admin/widgets'>Widgets</a></li><li role='group' id='wp-admin-bar-menus'><a class='ab-item' role="menuitem" href='/wp-admin/nav-menus'>Menus</a></li>`)
+		}
+		sb.WriteString(`</ul>`)
 	}
 	sb.WriteString(`</div></li>`)
-	if u.Can("edit_theme_options", nil) && !s.wbOn() { // the builder's site settings replace the Customizer
+	switch {
+	case blockTheme && u.Can("edit_theme_options", nil):
+		href := "/wp-admin/site-editor?postType=wp_template&canvas=edit"
+		if bt, ok := s.blockTemplateFor(c.Request.Context(), theme, q); ok {
+			href = "/wp-admin/site-editor?postType=wp_template&postId=" + url.QueryEscape(theme.Slug+"//"+bt.slug) + "&canvas=edit"
+		}
+		sb.WriteString(`<li role='group' id='wp-admin-bar-site-editor'><a class='ab-item' role="menuitem" href='` + esc(href) + `'>Edit Site</a></li>`)
+	case u.Can("edit_theme_options", nil) && !s.wbOn(): // the builder's site settings replace the Customizer
 		sb.WriteString(`<li role='group' id='wp-admin-bar-customize' class="hide-if-no-customize"><a class='ab-item' role="menuitem" href='/wp-admin/customize'>Customize</a></li>`)
 	}
 	if u.Can("moderate_comments", nil) {
