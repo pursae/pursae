@@ -7,7 +7,6 @@ import (
 	"io/fs"
 	"os"
 	"os/user"
-	"path/filepath"
 	"strconv"
 	"syscall"
 )
@@ -89,11 +88,17 @@ func lookupImageUser() (uid, gid int, ok bool) {
 	return uid, gid, true
 }
 
-// chownTree gives every entry under root not owned by uid:gid to uid:gid. Symbolic links are changed
-// themselves (Lchown) and never followed, so a link in the volume cannot point the walk elsewhere.
-// Entries already owned correctly are only stat'ed, so a restart costs one walk of the volume.
-func chownTree(root string, uid, gid int) error {
-	return filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
+// chownTree gives every entry under dir not owned by uid:gid to uid:gid. The walk and the changes go
+// through an os.Root of dir, so no path can leave it: symbolic links are changed themselves (Lchown) and
+// never followed, and a link or rename swapped in during the walk cannot point a change outside the
+// volume. Entries already owned correctly are only stat'ed, so a restart costs one walk of the volume.
+func chownTree(dir string, uid, gid int) error {
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return err
+	}
+	defer root.Close()
+	return fs.WalkDir(root.FS(), ".", func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
@@ -104,6 +109,6 @@ func chownTree(root string, uid, gid int) error {
 		if st, ok := info.Sys().(*syscall.Stat_t); ok && int(st.Uid) == uid && int(st.Gid) == gid {
 			return nil
 		}
-		return os.Lchown(path, uid, gid)
+		return root.Lchown(path, uid, gid)
 	})
 }

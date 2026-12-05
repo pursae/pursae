@@ -31,6 +31,11 @@ under a new `## [x.y.z] - YYYY-MM-DD` heading, which `tools/release.sh` publishe
   on `:$PORT` when the platform sets `PORT`. `DATABASE_URL_UNPOOLED` (Neon's direct connection, which its
   Vercel integration sets) wins over `DATABASE_URL` (Neon's pool), which cannot carry `LISTEN`, session
   locks or prepared statements.
+- **Container image on GitHub Container Registry.** Every release is also published as
+  `ghcr.io/pursae/pursae` for linux/amd64 and linux/arm64, tagged with the version (`0.6.8`), its minor
+  line (`0.6`) and `latest` (a beta gets only its own tag), so a server can `docker pull` the
+  production build instead of compiling it. The image is built from `docker/Dockerfile` by
+  `.github/workflows/image.yml` when the release tag is pushed, and checked before it is pushed.
 
 ### Changed
 
@@ -49,6 +54,14 @@ under a new `## [x.y.z] - YYYY-MM-DD` heading, which `tools/release.sh` publishe
   `X-Forwarded-Proto: https`. A set `PURSAE_SITE_URL` still wins. The request has already passed the setup
   token, so only the owner picks it, and a `Host` that is not a plain host and port is ignored. Because of
   this, `PURSAE_SITE_URL` is now optional in `docker-compose.yml` (`docker/compose.prod.yaml` still requires it).
+
+### Fixed
+
+- **Translation links respect the editor's permissions:** a wp/v2 post save whose `translations` map
+  would move a post the caller cannot edit into or out of a translation group is refused with 403 and
+  writes nothing, for updates and for creates. Entries that name no post of that language are still
+  skipped, a map written back unchanged (as a read returns it) is accepted, and users who may edit every
+  post the map moves see no change.
 
 ## [0.6.7] - 2026-12-04
 
