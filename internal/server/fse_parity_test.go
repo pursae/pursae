@@ -53,17 +53,16 @@ func TestBlockTemplatePagesMatchWordPress(t *testing.T) {
 				_ = os.WriteFile(filepath.Join(dir, fc.Name+".want.html"), []byte(w), 0o644)
 				_ = os.WriteFile(filepath.Join(dir, fc.Name+".got.html"), []byte(g), 0o644)
 			}
-			if os.Getenv("PURSAE_FSE_PARITY") == "strict" {
-				fseref.CompareHTML(t, fc.Name, fc.WantHTML, got)
+			// PURSAE_FSE_PARITY=report logs the differences instead of failing (while porting).
+			if os.Getenv("PURSAE_FSE_PARITY") == "report" {
+				w, _ := fseref.NormalizeHTML(fc.WantHTML)
+				g, _ := fseref.NormalizeHTML(got)
+				if d := fseref.Diff(w, g, 40); d != "" {
+					t.Logf("%s differs from WordPress (- WordPress, + Pursae):\n%s", fc.Name, d)
+				}
 				return
 			}
-			// Until the port is complete the differences are reported, not failed (PURSAE_FSE_PARITY=strict
-			// fails them).
-			w, _ := fseref.NormalizeHTML(fc.WantHTML)
-			g, _ := fseref.NormalizeHTML(got)
-			if d := fseref.Diff(w, g, 40); d != "" {
-				t.Logf("%s differs from WordPress (- WordPress, + Pursae):\n%s", fc.Name, d)
-			}
+			fseref.CompareHTML(t, fc.Name, fc.WantHTML, got)
 		})
 	}
 }

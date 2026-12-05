@@ -150,41 +150,6 @@ func registerMoreQueryBlocks(s *Server) {
 		return `<div ` + wrapperAttrs(ctx, b, "taxonomy-"+tax) + `>` + out + `</div>`
 	})
 
-	blocks.RegisterDynamic("core/post-navigation-link", func(ctx context.Context, b *blocks.Block, _ string) string {
-		rc, p := loopPost(ctx)
-		if p == nil {
-			return ""
-		}
-		prev := attrStr(b, "type", "next") == "previous"
-		adj, err := rc.s.gooAdjacent(ctx, p, prev) // Memberships "hide completely": hidden posts are skipped
-		if err != nil || adj == nil {
-			return ""
-		}
-		label := attrStr(b, "label", "")
-		if label == "" {
-			label = "Next"
-			if prev {
-				label = "Previous"
-			}
-		}
-		text := wp.KsesPost(label)
-		if attrBool(b, "showTitle", false) {
-			if attrBool(b, "linkLabel", false) {
-				text += `: ` + html.EscapeString(adj.Title)
-			} else {
-				text = html.EscapeString(adj.Title)
-				if attrStr(b, "label", "") != "" {
-					text = wp.KsesPost(label) + `: ` + text
-				}
-			}
-		}
-		rel, kind := "next", "next"
-		if prev {
-			rel, kind = "prev", "previous"
-		}
-		return `<div ` + wrapperAttrs(ctx, b, "post-navigation-link-"+kind) + `><a href="` + html.EscapeString(rc.lb.Permalink(adj)) + `" rel="` + rel + `">` + text + `</a></div>`
-	})
-
 	// Comments -------------------------------------------------------------------------------------
 	blocks.RegisterContainer("core/comments", func(ctx context.Context, b *blocks.Block, _ string) string {
 		rc, p := loopPost(ctx)
