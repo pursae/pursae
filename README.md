@@ -18,6 +18,7 @@ The admin you already know, on one binary and PostgreSQL, with 18 plugins built 
 <p align="center">
   <a href="#benchmarks">Benchmarks</a> ·
   <a href="#quick-start">Quick start</a> ·
+  <a href="#deploy">Deploy</a> ·
   <a href="#why-pursae">Why Pursae</a> ·
   <a href="#tour">Tour</a> ·
   <a href="#built-in-plugins">Plugins</a> ·
@@ -106,6 +107,31 @@ To try it on your machine instead (development build; it does not talk to hub.pu
 `make docker-up` → http://localhost:8088.
 
 Ports, env vars, proxies, backups: **[docs/GUIDE.md](docs/GUIDE.md)**.
+
+## Deploy
+
+**A Linux server** (any VPS with systemd; SQLite, HTTPS through Caddy, the install link at the end):
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/pursae/pursae/main/deploy/install.sh | sudo bash -s -- --domain example.com
+```
+
+**One container, no database server** (SQLite, beta): `docker compose -f docker-compose.sqlite.yml up -d --build`.
+
+**A platform:**
+
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/pursae/pursae)
+[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fpursae%2Fpursae&project-name=pursae&repository-name=pursae&env=PORT%2CPURSAE_SETUP_TOKEN&envDefaults=%7B%22PORT%22%3A%228080%22%7D&envDescription=PORT%3A%20keep%208080.%20PURSAE_SETUP_TOKEN%3A%20a%20long%20random%20value%20you%20choose%3B%20the%20installer%20asks%20for%20it.&envLink=https%3A%2F%2Fgithub.com%2Fpursae%2Fpursae%2Fblob%2Fmain%2Fdocs%2Fdeveloper%2Fgetting-started%2Fdeploy.md%23vercel-experimental&stores=%5B%7B%22type%22%3A%22integration%22%2C%22integrationSlug%22%3A%22neon%22%2C%22productSlug%22%3A%22neon%22%2C%22protocol%22%3A%22storage%22%7D%5D)
+
+| Platform | How | Database |
+|---|---|---|
+| [Render](docs/developer/getting-started/deploy.md#render) | the button ([`render.yaml`](render.yaml)) | SQLite on a disk (paid instance type) |
+| [Fly.io](docs/developer/getting-started/deploy.md#flyio) | `fly launch --from https://github.com/pursae/pursae` ([`fly.toml`](fly.toml)) | SQLite on a volume |
+| [Railway](docs/developer/getting-started/deploy.md#railway) | Deploy from GitHub repo + a volume | SQLite on a volume |
+| [DigitalOcean](docs/developer/getting-started/deploy.md#digitalocean) | a Droplet running the server script | SQLite or Managed PostgreSQL |
+| [Vercel](docs/developer/getting-started/deploy.md#vercel-experimental) | the button (**experimental**: no disk, media go to S3/R2 through Pursae CDN) | Neon PostgreSQL |
+
+Step-by-step guides for each, with domains, updates and backups: **[deploy](docs/developer/getting-started/deploy.md)**.
 
 ## Why Pursae
 

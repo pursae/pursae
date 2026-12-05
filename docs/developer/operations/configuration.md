@@ -21,8 +21,8 @@ Values are never logged. The old names are removed no earlier than 1.0; the full
 
 | Variable | Default | Purpose |
 |----------|---------|---------|
-| `DATABASE_URL` | `postgres://wpgo:wpgo@localhost:5432/wpgo?sslmode=disable` | PostgreSQL connection string (pgx URL format; PostgreSQL 16 or 17), or a SQLite file (beta): `sqlite:///abs/path/site.db`, `sqlite://./relative/site.db`. SQLite runs one `pursae serve` per file; the CLI may run next to it. Unset: the URL saved in `database.url` next to the uploads directory (written by the database setup screen); without that file, the default above, and when no PostgreSQL answers there `pursae serve` opens the database setup screen instead. See [SQLite](#sqlite-beta) |
-| `PURSAE_ADDR` | `:8080` | address the HTTP server listens on |
+| `DATABASE_URL` | `postgres://wpgo:wpgo@localhost:5432/wpgo?sslmode=disable` | PostgreSQL connection string (pgx URL format; PostgreSQL 16 or 17), or a SQLite file (beta): `sqlite:///abs/path/site.db`, `sqlite://./relative/site.db`. SQLite runs one `pursae serve` per file; the CLI may run next to it. `DATABASE_URL_UNPOOLED`, when set, wins: Neon (and its Vercel integration) puts its connection pool in `DATABASE_URL` and the direct connection there, and Pursae needs a direct one (`LISTEN`, session advisory locks, prepared statements do not pass a transaction pool). Unset: the URL saved in `database.url` next to the uploads directory (written by the database setup screen); without that file, the default above, and when no PostgreSQL answers there `pursae serve` opens the database setup screen instead. See [SQLite](#sqlite-beta) |
+| `PURSAE_ADDR` | `:8080`, or `:$PORT` | address the HTTP server listens on. Unset: `:$PORT` when the platform sets `PORT` (Render, Railway, Vercel and other Heroku-style hosts route traffic to it), else `:8080` |
 | `PURSAE_SITE_URL` | the address the installer is opened at | public URL without a trailing slash; written to the `siteurl` and `home` options by the installer. Unset: the installer stores the scheme and `Host` of the request it is opened at (`https` when the request came over TLS, or from a trusted proxy sending `X-Forwarded-Proto: https`), so the proxy must pass the `Host` header; log lines printed before the install use `http://localhost:8080`. Change it later under Settings › General |
 | `PURSAE_SETUP_TOKEN` | generated on the first start of an uninstalled site | the token the installer (`/wp-admin/install`) asks for, so nobody but the operator can install a fresh instance and become its administrator. When empty, the first process to start on an uninstalled site generates a random token, stores only its SHA-256 in the database (every instance and restart checks the same one) and prints the install link `<PURSAE_SITE_URL>/wp-admin/install?token=…` in its log. `pursae setup-token` prints the link: with this variable set, with its value; otherwise with a newly issued token that replaces the stored one. Entered once, the token is remembered for 12 hours by a signed cookie; installing the site deletes it, so the token and the cookie stop working |
 | `PURSAE_UPLOADS_DIR` | `./data/uploads` | media library files. The directories next to it hold plugins (`../plugins`), the compiled-plugin cache (`../plugin-cache`), themes (`../themes`) and development mail (`../mail`) |
@@ -196,6 +196,14 @@ which is not shipped (its upstream modules are stubbed); setting them has no eff
 | `PURSAE_BIND` | `127.0.0.1` | host address the compose files publish the site on. `0.0.0.0` opens it to the network: then set `PURSAE_TRUSTED_PROXIES`, since the default trusts the private ranges and a client there could choose its own address |
 | `PURSAE_DB_PORT` | `5432` | host port for PostgreSQL, published on `127.0.0.1` by the development file only; `compose.prod.yaml` does not publish PostgreSQL |
 | `PURSAE_DB_PASSWORD` | — (required) | database password, with `compose.prod.yaml` only (the development file uses `wpgo`); applied when the `pgdata` volume is created |
+
+The image's build argument `PURSAE_USER` (`docker build --build-arg PURSAE_USER=root`) chooses the user the
+container starts as: `wpgo` (uid 10001, the default) or `root`, for platforms that mount their volume owned
+by root (Render, Railway; [deploy](../getting-started/deploy.md)). Started as root, `pursae launch` gives the
+data directory (the parent of `PURSAE_UPLOADS_DIR`, `/data`) to `wpgo` and switches to it before the server
+starts, and every other command in the container (`docker exec … pursae …`, the healthcheck) switches to
+`wpgo` too, so nothing runs or writes as root. Railway's `RAILWAY_RUN_UID=0` starts the default image as root
+with the same effect.
 
 ## Test suite
 

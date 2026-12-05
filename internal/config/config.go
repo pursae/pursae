@@ -81,8 +81,8 @@ type Config struct {
 
 func Load() Config {
 	c := Config{
-		Addr:                 env("PURSAE_ADDR", ":8080"),
-		DatabaseURL:          strings.TrimSpace(os.Getenv("DATABASE_URL")),
+		Addr:                 listenAddr(),
+		DatabaseURL:          databaseURLFromEnv(),
 		SiteURL:              strings.TrimRight(env("PURSAE_SITE_URL", "http://localhost:8080"), "/"),
 		UploadsDir:           env("PURSAE_UPLOADS_DIR", "./data/uploads"),
 		Secret:               Env("SECRET"),
@@ -153,6 +153,32 @@ func WriteDatabaseURLFile(uploadsDir, url string) error {
 
 // env is the variable key (a PURSAE_ name through Env, so its WPGO_ name still works) or def when it
 // is unset or empty.
+// listenAddr is PURSAE_ADDR; without it ":$PORT" when the platform sets PORT (Render, Railway, Vercel,
+// Heroku-style hosts route to the port they put there), else ":8080".
+func listenAddr() string {
+	if a := strings.TrimSpace(Env("ADDR")); a != "" {
+		return a
+	}
+	if p := strings.TrimSpace(os.Getenv("PORT")); p != "" {
+		if n, err := strconv.Atoi(p); err == nil && n > 0 && n < 65536 {
+			return ":" + p
+		}
+	}
+	return ":8080"
+}
+
+// databaseURLFromEnv is DATABASE_URL, or DATABASE_URL_UNPOOLED when that is set. Neon (and its Vercel
+// integration) puts its PgBouncer pool in DATABASE_URL and the direct connection in
+// DATABASE_URL_UNPOOLED; Pursae needs a direct one, since a transaction pool drops LISTEN (settings
+// changes reaching every instance), session advisory locks (migrations, the installer) and prepared
+// statements.
+func databaseURLFromEnv() string {
+	if u := strings.TrimSpace(os.Getenv("DATABASE_URL_UNPOOLED")); u != "" {
+		return u
+	}
+	return strings.TrimSpace(os.Getenv("DATABASE_URL"))
+}
+
 func env(key, def string) string {
 	v := os.Getenv(key)
 	if strings.HasPrefix(key, EnvPrefix) {

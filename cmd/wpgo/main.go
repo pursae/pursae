@@ -40,6 +40,16 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
+	// A container started as root (an image built with PURSAE_USER=root, for platforms whose volumes are
+	// mounted owned by root): `launch` hands the data directory to the image's wpgo user and drops to it
+	// (dropRoot); every other command (`docker exec … pursae <command>`, the HEALTHCHECK) only drops, so
+	// nothing in /data is written as root.
+	if cmd != "launch" && config.Env("BIN_DIR") != "" {
+		if err := dropPrivileges(); err != nil {
+			log.Fatal(err)
+		}
+	}
+
 	// In a container the server runs the binary Launch installed in PURSAE_BIN_DIR, which a core
 	// update replaces; `docker exec … pursae <command>` starts the image's (possibly older) binary.
 	// Commands that touch the site run the installed one when it is newer, so the CLI never
@@ -86,6 +96,9 @@ func main() {
 			log.Fatal(err)
 		}
 		dir := config.Env("BIN_DIR")
+		if err := dropRoot(launchDataDir()); err != nil {
+			log.Fatal(err)
+		}
 		args := os.Args[2:]
 		if len(args) == 0 {
 			args = []string{"serve"}

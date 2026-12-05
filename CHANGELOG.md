@@ -18,7 +18,29 @@ under a new `## [x.y.z] - YYYY-MM-DD` heading, which `tools/release.sh` publishe
   first. [Install with Docker](docs/developer/getting-started/install-docker.md) also shows the same with
   plain `docker run`.
 
+- **Deploy to a server or a platform.** `deploy/install.sh` installs Pursae on a Linux server with systemd
+  in one command (`curl … | sudo bash -s -- --domain example.com`). It downloads the release, checks it
+  against `SHA256SUMS`, uses SQLite unless `--database-url` names PostgreSQL, sets up the hardened unit
+  and, with `--domain`, Caddy for HTTPS, then prints the install link. Running it again upgrades the binary
+  and keeps the settings. Ready-made configurations: `render.yaml` (a Deploy to Render button, SQLite on a
+  disk), `fly.toml` (`fly launch --from …`, SQLite on a volume) and an experimental Vercel button
+  (`Dockerfile.vercel`, `vercel.json`: the published image on Neon PostgreSQL, with media going to S3/R2
+  through Pursae CDN). Guides for these and for Railway and DigitalOcean are in
+  [Deploy](docs/developer/getting-started/deploy.md); the README links them.
+- **Neon's direct connection and the platform's `PORT` are picked up.** Without `PURSAE_ADDR`, Pursae listens
+  on `:$PORT` when the platform sets `PORT`. `DATABASE_URL_UNPOOLED` (Neon's direct connection, which its
+  Vercel integration sets) wins over `DATABASE_URL` (Neon's pool), which cannot carry `LISTEN`, session
+  locks or prepared statements.
+
 ### Changed
+
+- **A container started as root runs the server as `wpgo`.** Platforms such as Render and Railway mount
+  their volumes owned by root, where the image's `wpgo` user could not write. Such a container now starts
+  as root, either from an image built with `--build-arg PURSAE_USER=root` or with the platform's own switch
+  (Railway's `RAILWAY_RUN_UID=0`). `pursae launch` gives the data directory to `wpgo` without following
+  symbolic links, then switches to `wpgo` before the server starts. Every other command in the container
+  (`docker exec … pursae …`, the healthcheck) switches too. Before, the default image started with
+  `--user root` ran the server as root.
 
 - **The installer takes the site address from the browser when `PURSAE_SITE_URL` is not set.** Without the
   variable the site used to be installed on `http://localhost:8080`, so a server or hosting platform started

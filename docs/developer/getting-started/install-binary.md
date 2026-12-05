@@ -19,6 +19,9 @@ binary `pursae-<os>-<arch>` (`.exe` on Windows; the file sites update from), an 
 
 The steps below set up a Linux server with systemd; on another system run the binary the same way
 under your own supervisor.
+[`deploy/install.sh`](https://github.com/pursae/pursae/blob/main/deploy/install.sh) runs them all in one
+command, with SQLite by default and optional HTTPS through Caddy: see
+[deploy to a server](deploy.md#linux-server-vps).
 
 ### 1. Download and verify
 

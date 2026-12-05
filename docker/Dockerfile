@@ -48,7 +48,13 @@ COPY LICENSE NOTICE /usr/share/doc/pursae/
 COPY LICENSES/ /usr/share/doc/pursae/LICENSES/
 # Demo marketplace: example plugin packages built by tools/build-plugins.sh (if present).
 COPY examples/plugins/dis[t]/*.zip examples/plugins/dis[t]/dev-key.pub /usr/share/wpgo/plugins/
-USER wpgo
+# The user the container starts as. wpgo (the default) is what Docker and compose use. A platform that
+# mounts its volume owned by root (Render disks, Railway volumes) builds with --build-arg PURSAE_USER=root:
+# `pursae launch` then gives the data directory to wpgo and drops to wpgo before the server starts
+# (cmd/wpgo/launch_root_linux.go), so the server still never runs as root.
+ARG PURSAE_USER=wpgo
+RUN case "$PURSAE_USER" in wpgo|root) ;; *) echo "PURSAE_USER must be wpgo or root" >&2; exit 1;; esac
+USER ${PURSAE_USER}
 # WPGO_BIN_DIR is the name releases before 0.5.0 read: a core update rollback may run one of them from
 # /data/bin. The same value under both names is not reported as a deprecated setting.
 ENV PURSAE_BIN_DIR=/data/bin WPGO_BIN_DIR=/data/bin
