@@ -25,6 +25,7 @@ import (
 	"time"
 
 	"wpgo/internal/auth"
+	"wpgo/internal/db/dbtest"
 
 	"wpgo/internal/store"
 )
@@ -553,8 +554,14 @@ func TestWP2PImportSite(t *testing.T) {
 	if found, _, err := srv.gooQueryOrders(ctx, gooOrderQuery{Search: "#50"}); err != nil || len(found) != 1 || found[0].ID != o.ID {
 		t.Errorf("searching #50: %v %v", found, err)
 	}
+	// The next id the table hands out: PostgreSQL's sequence, SQLite's AUTOINCREMENT counter (which the
+	// import raises through db.RaiseSerial).
+	nextIDSQL := `SELECT nextval(pg_get_serial_sequence('goo_orders', 'id'))`
+	if dbtest.SQLite() {
+		nextIDSQL = `SELECT coalesce((SELECT seq FROM sqlite_sequence WHERE name = 'goo_orders'), 0) + 1`
+	}
 	var nextID int64
-	_ = srv.store.Pool.QueryRow(ctx, `SELECT nextval(pg_get_serial_sequence('goo_orders', 'id'))`).Scan(&nextID)
+	_ = srv.store.Pool.QueryRow(ctx, nextIDSQL).Scan(&nextID)
 	if nextID <= 54 {
 		t.Errorf("the next order id %d is not after the imported numbers", nextID)
 	}
