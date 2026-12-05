@@ -112,6 +112,13 @@ git pull && make prod-up  # rebuilds the image; migrations run on start
 
 A development stack is updated the same way with `git pull && make docker-up`.
 
+With the published image (`ghcr.io/pursae/pursae`, see [Docker](../operations/docker.md#published-images)),
+pull the new tag and recreate the container; `launch` installs the newer binary on start:
+
+```bash
+docker pull ghcr.io/pursae/pursae:0.6 && docker rm -f pursae && docker run … ghcr.io/pursae/pursae:0.6
+```
+
 ## Binary
 
 ```bash
