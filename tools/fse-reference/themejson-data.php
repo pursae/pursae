@@ -69,21 +69,12 @@ function blocks_metadata() {
 	$m = new ReflectionMethod( 'WP_Theme_JSON', 'get_blocks_metadata' );
 	$m->setAccessible( true );
 	$data = $m->invoke( null );
-	// The block supports the stylesheet reads (get_layout_styles: layout support and the fallback
-	// block gap), under a "supports" key of their own.
+	// The block's supports (block.json), under a "supports" key of their own: global styles read the
+	// layout support and the fallback block gap, block supports read the rest.
 	foreach ( $data as $name => &$meta ) {
-		$type     = WP_Block_Type_Registry::get_instance()->get_registered( $name );
-		$supports = array();
-		foreach ( array( 'layout', '__experimentalLayout' ) as $key ) {
-			if ( isset( $type->supports[ $key ] ) ) {
-				$supports[ $key ] = $type->supports[ $key ];
-			}
-		}
-		if ( isset( $type->supports['spacing']['blockGap'] ) ) {
-			$supports['spacing'] = array( 'blockGap' => $type->supports['spacing']['blockGap'] );
-		}
-		if ( $supports ) {
-			$meta['supports'] = $supports;
+		$type = WP_Block_Type_Registry::get_instance()->get_registered( $name );
+		if ( ! empty( $type->supports ) ) {
+			$meta['supports'] = $type->supports;
 		}
 	}
 	unset( $meta );

@@ -344,3 +344,21 @@ func asObj(v any) *Obj {
 	o, _ := v.(*Obj)
 	return o
 }
+
+// KebabCase is WordPress' _wp_to_kebab_case (lodash kebabCase) for the slugs and keys of theme.json.
+func KebabCase(s string) string { return kebabCase(s) }
+
+// SafecssFilterAttr is WordPress' safecss_filter_attr: the declarations of css that are safe to print.
+func SafecssFilterAttr(css string) string { return safecssFilterAttr(css) }
+
+// IsEmpty is PHP's empty() for a tree value.
+func IsEmpty(v any) bool { return isEmpty(v) }
+
+// ToString is PHP's (string) cast of a scalar tree value.
+func ToString(v any) string { return toString(v) }
+
+// AsObj returns v as an object, nil when it is not one.
+func AsObj(v any) *Obj { return asObj(v) }
+
+// CloneValue deep-copies a tree value.
+func CloneValue(v any) any { return cloneValue(v) }

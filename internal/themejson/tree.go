@@ -303,6 +303,8 @@ type StylesheetOptions struct {
 	BaseLayoutStyles bool
 	// SkipRootLayoutStyles skips get_root_layout_rules.
 	SkipRootLayoutStyles bool
+	// Scope prefixes every node selector (scope_selector / scope_style_node_selectors).
+	Scope string
 }
 
 // Stylesheet is get_stylesheet( $types, $origins, $options ). types: "variables", "styles", "presets",
@@ -313,12 +315,24 @@ func (t *Tree) Stylesheet(types []string, origins []string, opts StylesheetOptio
 	}
 	styleNs := styleNodes(t.data, t.blocks, opts.IncludeBlockStyleVariations, opts.SkipBlockNodes)
 	settingNs := settingNodes(t.data, t.blocks)
+	rootStyle := -1
+	if len(styleNs) > 0 && styleNs[0].selector == rootBlockSelector {
+		rootStyle = 0
+	}
+	if opts.Scope != "" {
+		for i := range settingNs {
+			settingNs[i].selector = scopeSelector(opts.Scope, settingNs[i].selector)
+		}
+		for i := range styleNs {
+			styleNs[i] = scopeStyleNodeSelectors(opts.Scope, styleNs[i])
+		}
+	}
 	var b strings.Builder
 	if slices.Contains(types, "variables") {
 		b.WriteString(t.cssVariables(settingNs, origins))
 	}
 	if slices.Contains(types, "styles") {
-		if len(styleNs) > 0 && styleNs[0].selector == rootBlockSelector && !opts.SkipRootLayoutStyles {
+		if rootStyle >= 0 && !opts.SkipRootLayoutStyles {
 			b.WriteString(t.rootLayoutRules(styleNs[0].selector, styleNs[0], layoutOptions{baseLayoutStyles: opts.BaseLayoutStyles}))
 		}
 		for _, n := range styleNs {
@@ -637,4 +651,29 @@ func parseFloatPrefix(s string) float64 {
 	}
 	v, _ := strconv.ParseFloat(s[:end], 64)
 	return v
+}
+
+// scopeStyleNodeSelectors is scope_style_node_selectors.
+func scopeStyleNodeSelectors(scope string, n node) node {
+	n.selector = scopeSelector(scope, n.selector)
+	if n.selectors.Len() == 0 {
+		return n
+	}
+	scoped := NewObj()
+	for _, f := range n.selectors.Keys() {
+		switch v := n.selectors.Value(f).(type) {
+		case string:
+			scoped.Set(f, scopeSelector(scope, v))
+		case *Obj:
+			sub := NewObj()
+			for _, k := range v.Keys() {
+				sub.Set(k, scopeSelector(scope, toString(v.Value(k))))
+			}
+			scoped.Set(f, sub)
+		default:
+			scoped.Set(f, v)
+		}
+	}
+	n.selectors = scoped
+	return n
 }

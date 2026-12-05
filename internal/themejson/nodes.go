@@ -345,3 +345,15 @@ func blockStyleVariationFeatureSelector(v variationNode, featureSelector string)
 	}
 	return blockStyleVariationSelector(name, strings.Join(parts, ", "))
 }
+
+// MediaQuery is one responsive style state and its media query.
+type MediaQuery struct{ State, Query string }
+
+// ViewportMediaQueries is WP_Theme_JSON::get_viewport_media_queries( $viewport ) ("@mobile", "@tablet").
+func ViewportMediaQueries(viewport any) []MediaQuery {
+	var out []MediaQuery
+	for _, m := range viewportMediaQueries(viewport) {
+		out = append(out, MediaQuery{m.state, m.query})
+	}
+	return out
+}

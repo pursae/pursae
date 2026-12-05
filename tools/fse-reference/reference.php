@@ -138,6 +138,8 @@ switch ( $kind ) {
 	case 'blocks':
 		$GLOBALS['fseref_html'] = do_blocks( $fixture['markup'] );
 		wp_enqueue_global_styles();
+		// A page enqueues the section styles at wp_enqueue_scripts; there is none here.
+		wp_enqueue_block_style_variation_styles();
 		break;
 
 	case 'template':

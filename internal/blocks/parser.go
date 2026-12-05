@@ -20,6 +20,10 @@ type Block struct {
 	InnerBlocks  []*Block       `json:"innerBlocks"`
 	InnerHTML    string         `json:"innerHTML"`
 	InnerContent []*string      `json:"innerContent"`
+	// RawAttrs is the attributes' JSON as written in the block comment ("" when there are none):
+	// Attrs is a Go map and loses the key order, which code hashing attributes the way WordPress does
+	// (wp_unique_id_from_values) needs.
+	RawAttrs string `json:"-"`
 }
 
 // Name returns the block name or "" for freeform content.
@@ -30,12 +34,12 @@ func (b *Block) Name() string {
 	return *b.BlockName
 }
 
-func newBlock(name string, attrs map[string]any) *Block {
+func newBlock(name string, attrs map[string]any, raw string) *Block {
 	if attrs == nil {
 		attrs = map[string]any{}
 	}
 	n := name
-	return &Block{BlockName: &n, Attrs: attrs, InnerBlocks: []*Block{}, InnerContent: []*string{}}
+	return &Block{BlockName: &n, Attrs: attrs, InnerBlocks: []*Block{}, InnerContent: []*string{}, RawAttrs: raw}
 }
 
 func freeform(html string) *Block {
@@ -99,7 +103,7 @@ func Parse(doc string) []*Block {
 
 func (p *parser) proceed() bool {
 	depth := len(p.stack)
-	typ, name, attrs, start, length := p.nextToken()
+	typ, name, attrs, raw, start, length := p.nextToken()
 	// Past MaxDepth, delimiters are kept as HTML of the deepest open block: openers and void blocks
 	// are not added, and each closer first closes one skipped opener.
 	if depth >= MaxDepth {
@@ -139,17 +143,17 @@ func (p *parser) proceed() bool {
 			if leading != -1 {
 				p.output = append(p.output, freeform(p.doc[leading:start]))
 			}
-			p.output = append(p.output, newBlock(name, attrs))
+			p.output = append(p.output, newBlock(name, attrs, raw))
 			p.offset = start + length
 			return true
 		}
-		p.addInnerBlock(newBlock(name, attrs), start, length, -1)
+		p.addInnerBlock(newBlock(name, attrs, raw), start, length, -1)
 		p.offset = start + length
 		return true
 
 	case blockOpener:
 		p.stack = append(p.stack, &frame{
-			block:            newBlock(name, attrs),
+			block:            newBlock(name, attrs, raw),
 			tokenStart:       start,
 			tokenLength:      length,
 			prevOffset:       start + length,
@@ -227,22 +231,22 @@ func (p *parser) addBlockFromStack(endOffset int) {
 // reference tokenizer regex without lookaheads:
 //
 //	<!--\s+(\/)?wp:([a-z][a-z0-9_-]*\/)?([a-z][a-z0-9_-]*)\s+({…}\s+)?(\/)?-->
-func (p *parser) nextToken() (tokenType, string, map[string]any, int, int) {
+func (p *parser) nextToken() (tokenType, string, map[string]any, string, int, int) {
 	doc := p.doc
 	for {
 		i := strings.Index(doc[p.scan:], "<!--")
 		if i < 0 {
 			p.scan = len(doc)
-			return noMoreTokens, "", nil, 0, 0
+			return noMoreTokens, "", nil, "", 0, 0
 		}
 		start := p.scan + i
-		typ, name, attrs, end, ok := matchDelimiter(doc, start)
+		typ, name, attrs, raw, end, ok := matchDelimiter(doc, start)
 		if !ok {
 			p.scan = start + 4
 			continue
 		}
 		p.scan = end
-		return typ, name, attrs, start, end - start
+		return typ, name, attrs, raw, start, end - start
 	}
 }
 
@@ -266,14 +270,14 @@ func readName(doc string, i int) (string, int) {
 	return doc[i:j], j
 }
 
-func matchDelimiter(doc string, start int) (tokenType, string, map[string]any, int, bool) {
+func matchDelimiter(doc string, start int) (tokenType, string, map[string]any, string, int, bool) {
 	i := start + 4
 	ws := i
 	for i < len(doc) && isSpace(doc[i]) {
 		i++
 	}
 	if i == ws {
-		return 0, "", nil, 0, false
+		return 0, "", nil, "", 0, false
 	}
 	closer := false
 	if i < len(doc) && doc[i] == '/' {
@@ -281,19 +285,19 @@ func matchDelimiter(doc string, start int) (tokenType, string, map[string]any, i
 		i++
 	}
 	if !strings.HasPrefix(doc[i:], "wp:") {
-		return 0, "", nil, 0, false
+		return 0, "", nil, "", 0, false
 	}
 	i += 3
 
 	first, j := readName(doc, i)
 	if first == "" {
-		return 0, "", nil, 0, false
+		return 0, "", nil, "", 0, false
 	}
 	namespace, name := "core/", first
 	if j < len(doc) && doc[j] == '/' {
 		second, k := readName(doc, j+1)
 		if second == "" {
-			return 0, "", nil, 0, false
+			return 0, "", nil, "", 0, false
 		}
 		namespace, name, j = first+"/", second, k
 	}
@@ -304,7 +308,7 @@ func matchDelimiter(doc string, start int) (tokenType, string, map[string]any, i
 		i++
 	}
 	if i == ws {
-		return 0, "", nil, 0, false
+		return 0, "", nil, "", 0, false
 	}
 
 	var attrs map[string]any
@@ -327,13 +331,15 @@ func matchDelimiter(doc string, start int) (tokenType, string, map[string]any, i
 			}
 			if w < e && w-1 >= i && doc[w-1] == '}' {
 				isVoid := e < end
+				var raw string
 				if !closer || isVoid { // a closer's attrs are dropped (finishToken): not worth parsing
 					var parsed map[string]any
 					if json.Unmarshal([]byte(doc[i:w]), &parsed) == nil {
 						attrs = parsed
+						raw = doc[i:w]
 					}
 				}
-				return finishToken(closer, isVoid, namespace, name, attrs, end+3)
+				return finishToken(closer, isVoid, namespace, name, attrs, raw, end+3)
 			}
 			search = end + 3
 		}
@@ -346,23 +352,23 @@ func matchDelimiter(doc string, start int) (tokenType, string, map[string]any, i
 		i++
 	}
 	if !strings.HasPrefix(doc[i:], "-->") {
-		return 0, "", nil, 0, false
+		return 0, "", nil, "", 0, false
 	}
-	return finishToken(closer, isVoid, namespace, name, nil, i+3)
+	return finishToken(closer, isVoid, namespace, name, nil, "", i+3)
 }
 
 // finishToken builds the token. A closer comes back without its name and attrs, which proceed never
 // reads (it needs only the closer's offsets), so neither the name is concatenated nor an attrs map
 // made for it. The void "/" wins over the closing one: "<!-- /wp:x /-->" is a void block.
-func finishToken(closer, isVoid bool, namespace, name string, attrs map[string]any, end int) (tokenType, string, map[string]any, int, bool) {
+func finishToken(closer, isVoid bool, namespace, name string, attrs map[string]any, raw string, end int) (tokenType, string, map[string]any, string, int, bool) {
 	if closer && !isVoid {
-		return blockCloser, "", nil, end, true
+		return blockCloser, "", nil, "", end, true
 	}
 	if attrs == nil {
 		attrs = map[string]any{}
 	}
 	if isVoid {
-		return voidBlock, namespace + name, attrs, end, true
+		return voidBlock, namespace + name, attrs, raw, end, true
 	}
-	return blockOpener, namespace + name, attrs, end, true
+	return blockOpener, namespace + name, attrs, raw, end, true
 }
