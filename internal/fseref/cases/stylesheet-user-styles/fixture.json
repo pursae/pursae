@@ -1,0 +1,29 @@
+{
+  "description": "User global styles as the Site Editor's Styles save them: a palette override, base colors, typography, link element and a block style.",
+  "kind": "stylesheet",
+  "user_styles": {
+    "settings": {
+      "color": {
+        "palette": {
+          "theme": [
+            {"slug": "base", "color": "#101418", "name": "Base"},
+            {"slug": "contrast", "color": "#F4F1EA", "name": "Contrast"},
+            {"slug": "accent-1", "color": "#E2B714", "name": "Accent 1"}
+          ]
+        }
+      }
+    },
+    "styles": {
+      "color": {"background": "var:preset|color|base", "text": "var:preset|color|contrast"},
+      "typography": {"fontSize": "var:preset|font-size|large", "lineHeight": "1.6"},
+      "elements": {
+        "link": {"color": {"text": "var:preset|color|accent-1"}, ":hover": {"typography": {"textDecoration": "none"}}},
+        "h1": {"typography": {"fontWeight": "700"}}
+      },
+      "blocks": {
+        "core/site-title": {"typography": {"textTransform": "uppercase"}},
+        "core/button": {"border": {"radius": "0"}}
+      }
+    }
+  }
+}

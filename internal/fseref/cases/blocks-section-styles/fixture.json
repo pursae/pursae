@@ -1,0 +1,5 @@
+{
+  "description": "Block style variations: Twenty Twenty-Five's section styles on groups (is-style-section-N--<id>).",
+  "kind": "blocks",
+  "markup": "<!-- wp:group {\"className\":\"is-style-section-1\",\"layout\":{\"type\":\"constrained\"}} -->\n<div class=\"wp-block-group is-style-section-1\"><!-- wp:paragraph -->\n<p>One</p>\n<!-- /wp:paragraph --></div>\n<!-- /wp:group -->\n\n<!-- wp:group {\"className\":\"is-style-section-3\",\"layout\":{\"type\":\"constrained\"}} -->\n<div class=\"wp-block-group is-style-section-3\"><!-- wp:buttons -->\n<div class=\"wp-block-buttons\"><!-- wp:button -->\n<div class=\"wp-block-button\"><a class=\"wp-block-button__link wp-element-button\">Go</a></div>\n<!-- /wp:button --></div>\n<!-- /wp:buttons --></div>\n<!-- /wp:group -->"
+}
