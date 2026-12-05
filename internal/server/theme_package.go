@@ -1009,6 +1009,7 @@ func (s *Server) renderSiteTemplate(c *gin.Context, v *siteView, status int) {
 			name = "theme/canvas"
 		}
 	}
+	s.fillGlobalStyles(v) // block_theme_head.go
 	if v.Theme.Package != nil {
 		name = "index"
 		for _, cand := range themeTemplateCandidates(v.Q) {

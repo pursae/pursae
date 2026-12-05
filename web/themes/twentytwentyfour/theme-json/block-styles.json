@@ -1,0 +1,17 @@
+{
+    "core/details": [
+        "arrow-icon-details"
+    ],
+    "core/heading": [
+        "asterisk"
+    ],
+    "core/list": [
+        "checkmark-list"
+    ],
+    "core/navigation-link": [
+        "arrow-link"
+    ],
+    "core/post-terms": [
+        "pill"
+    ]
+}

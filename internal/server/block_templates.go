@@ -38,9 +38,10 @@ func (s *Server) hasBlockTemplates(t *Theme) bool {
 	return err == nil
 }
 
-// useBlockTemplates reports whether the site renders the theme through its block templates.
+// useBlockTemplates reports whether the site renders the theme through its block templates: always for
+// a theme without a Go-template port (Theme.BlockTemplatesOnly), else when the option is on.
 func (s *Server) useBlockTemplates(t *Theme) bool {
-	return s.hasBlockTemplates(t) && s.settings.Bool(blockTemplatesOption)
+	return s.hasBlockTemplates(t) && (t.BlockTemplatesOnly || s.settings.Bool(blockTemplatesOption))
 }
 
 // templateHierarchy is the block template slugs WordPress' template loader tries for a request, in order

@@ -78,6 +78,11 @@ type Theme struct {
 	// pattern's content is the theme's URL.
 	Patterns string
 
+	// BlockTemplatesOnly marks a block theme bundled without a Go-template port (Twenty Twenty-Four,
+	// Twenty Twenty-Three): it always renders through its block templates (useBlockTemplates), its
+	// templates/ holds only "theme/canvas", and its head is blockThemeHead (block_theme_head.go).
+	BlockTemplatesOnly bool
+
 	// Package is set for a theme installed as a package (theme_package.go): its manifest and directory.
 	Package *themePackage
 
