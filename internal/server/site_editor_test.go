@@ -99,6 +99,17 @@ func TestSiteEditorREST(t *testing.T) {
 			t.Errorf("types (%d) misses %s", code, slug)
 		}
 	}
+	// The Site Logo block saves site_logo; WordPress keeps it equal to the theme's custom_logo mod.
+	if code, out := restSend(t, c, ts.URL, http.MethodPost, "/wp-json/wp/v2/settings", `{"site_logo":42}`); code != http.StatusOK || !strings.Contains(out, `"site_logo":42`) {
+		t.Errorf("settings site_logo: %d %s", code, out)
+	}
+	if got := modInt(srv.themeMods("twentytwentyfive"), "custom_logo", 0); got != 42 {
+		t.Errorf("custom_logo mod = %d, want 42", got)
+	}
+	_ = srv.settings.Set(context.Background(), map[string]any{"theme_mods_twentytwentyfive": map[string]any{"custom_logo": 7}})
+	if _, out := restGet(t, c, ts.URL, "/wp-json/wp/v2/settings"); !strings.Contains(out, `"site_logo":7`) {
+		t.Errorf("settings show the Customizer's logo: %s", out)
+	}
 	req, _ := http.NewRequest(http.MethodGet, ts.URL+"/wp-json/wp/v2/template-parts/twentytwentyfive//header?context=edit", nil)
 	req.Header.Set("X-WP-Nonce", restNonce(t, srv, c, ts.URL))
 	resp, err := c.Do(req)

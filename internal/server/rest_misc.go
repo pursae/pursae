@@ -56,7 +56,7 @@ func (api *restAPI) registerMisc() {
 		restJSON(c, http.StatusOK, out)
 	}), nil)
 	api.register("oembed/1.0", "/oembed/1.0/proxy", g(api.oembedProxy), nil)
-	api.register("wp-block-editor/v1", "/wp-block-editor/v1/url-details", g(api.urlDetails), nil) // rest_url_details.go
+	api.register("wp-block-editor/v1", "/wp-block-editor/v1/url-details", g(api.urlDetails), nil)                      // rest_url_details.go
 	api.register("wp-block-editor/v1", "/wp-block-editor/v1/navigation-fallback", g(api.navigationFallbackRoute), nil) // rest_navigation.go
 }
 
@@ -276,6 +276,11 @@ func (api *restAPI) settingsObject() map[string]any {
 	if out["language"] == "" {
 		out["language"] = "en_US"
 	}
+	if t := s.activeTheme(); t != nil { // the logo the site shows: the active theme's custom_logo mod first
+		if id := modInt(s.themeMods(t.Slug), "custom_logo", 0); id > 0 {
+			out["site_logo"] = id
+		}
+	}
 	if out["site_logo"] == nil {
 		out["site_logo"] = 0
 	}
@@ -330,6 +335,20 @@ func (api *restAPI) saveSettings(c *gin.Context, r *restRequest) {
 			restErr(c, http.StatusBadRequest, "rest_invalid_param", "Invalid parameter(s): language",
 				map[string]any{"params": map[string]string{"language": "The language pack could not be installed."}})
 			return
+		}
+	}
+	if logo, ok := values["site_logo"].(int); ok {
+		// WordPress keeps the site_logo option and the active theme's custom_logo mod equal
+		// (_sync_custom_logo_to_site_logo, _override_custom_logo_theme_mod): the Site Editor's Site Logo
+		// block saves here, the logo renders from the mod.
+		if t := api.s.activeTheme(); t != nil {
+			mods := api.s.themeMods(t.Slug)
+			if logo > 0 {
+				mods["custom_logo"] = logo
+			} else {
+				delete(mods, "custom_logo")
+			}
+			values["theme_mods_"+t.Slug] = mods
 		}
 	}
 	if len(values) > 0 {
