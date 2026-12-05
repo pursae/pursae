@@ -1943,6 +1943,32 @@ func orderStop(w string) bool {
 	return false
 }
 
+// isIDColumn reports whether an ORDER BY item (spaces trimmed) is the column id, bare or qualified
+// (p.id), with an optional ASC or DESC. Every id column of the schema is NOT NULL or the INTEGER
+// PRIMARY KEY (TestIDColumnsNotNull), so NULL placement does not apply to it. (The one exception
+// would be ordering by the id of an outer-joined table, whose missing rows read as NULL; no query
+// of the source does.) Adding NULLS FIRST to
+// "id DESC" made SQLite sort the list query in a temporary B-tree instead of walking posts_list_date
+// (store.TestPostListOrderAndIndexes).
+func isIDColumn(item []token) bool {
+	var words []token
+	for _, t := range item {
+		if t.kind != tSpace {
+			words = append(words, t)
+		}
+	}
+	if n := len(words); n > 0 && (words[n-1].kw("ASC") || words[n-1].kw("DESC")) {
+		words = words[:n-1]
+	}
+	switch len(words) {
+	case 1:
+		return words[0].kw("id")
+	case 3:
+		return words[0].kind == tIdent && words[1].is(tPunct, ".") && words[2].kw("id")
+	}
+	return false
+}
+
 // nullsItem appends NULLS LAST (ascending) or NULLS FIRST (DESC) to one ORDER BY item without NULLS.
 func nullsItem(item []token) []token {
 	trimmed := trimSpace(item)
@@ -1953,6 +1979,9 @@ func nullsItem(item []token) []token {
 		if t.kw("NULLS") {
 			return item
 		}
+	}
+	if isIDColumn(trimmed) {
+		return item // never NULL: the clause changes nothing and keeps SQLite from sorting by an index
 	}
 	nulls := "LAST"
 	if trimmed[len(trimmed)-1].kw("DESC") {

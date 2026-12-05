@@ -497,12 +497,28 @@ func TestWP2PImportSite(t *testing.T) {
 	blue, _ := srv.store.PostBySlug(ctx, "product_variation", "hoodie-blue")
 
 	// Tax rate, coupon, orders.
-	var rateID int64
-	if err := srv.store.Pool.QueryRow(ctx, `SELECT id FROM goo_tax_rates WHERE country = 'DE' AND name = 'MwSt' AND postcodes = '{}'`).Scan(&rateID); err != nil {
+	// The rates are read through the store's own reader, so the postcode lists compare as Go slices
+	// on both databases (a '{…}' array literal is PostgreSQL's text form only).
+	rates, err := srv.gooTaxRates(ctx, "*")
+	if err != nil {
 		t.Fatal(err)
 	}
+	var rateID int64
 	var islandRate int
-	_ = srv.store.Pool.QueryRow(ctx, `SELECT count(*) FROM goo_tax_rates WHERE country = 'DE' AND postcodes = '{27498}'`).Scan(&islandRate)
+	for _, r := range rates {
+		if r.Country != "DE" {
+			continue
+		}
+		if rateID == 0 && r.Name == "MwSt" && len(r.Postcodes) == 0 {
+			rateID = r.ID
+		}
+		if slices.Equal(r.Postcodes, []string{"27498"}) {
+			islandRate++
+		}
+	}
+	if rateID == 0 {
+		t.Fatal("the DE MwSt rate without postcodes was not imported")
+	}
 	if islandRate != 1 {
 		t.Errorf("the rate that differs by postcode: %d", islandRate)
 	}

@@ -12,6 +12,8 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"wpgo/internal/cache"
+	"wpgo/internal/db"
+	"wpgo/internal/db/dbtest"
 	"wpgo/internal/store"
 	"wpgo/internal/webbuilder"
 )
@@ -70,7 +72,13 @@ func TestWBShopStoreViewGuard(t *testing.T) {
 	if maxTerm >= leak.ID {
 		t.Skipf("term ids (%d) already pass the page id (%d)", maxTerm, leak.ID)
 	}
-	if _, err := srv.store.Pool.Exec(ctx, `SELECT setval(pg_get_serial_sequence('terms','id'), $1)`, leak.ID-1); err != nil {
+	// The next term id must be the page's id. PostgreSQL: set the sequence (it may stand past the
+	// largest id); SQLite: raise the AUTOINCREMENT counter (db.RaiseSerial).
+	if dbtest.SQLite() {
+		if err := db.RaiseSerial(ctx, srv.store.Pool, "terms", "id", leak.ID-1); err != nil {
+			t.Fatal(err)
+		}
+	} else if _, err := srv.store.Pool.Exec(ctx, `SELECT setval(pg_get_serial_sequence('terms','id'), $1)`, leak.ID-1); err != nil {
 		t.Fatal(err)
 	}
 	shoes := &store.Term{Taxonomy: "product_cat", Name: "Shoes", Slug: "shoes"}

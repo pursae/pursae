@@ -12,6 +12,7 @@ import (
 	"regexp"
 	"runtime/pprof"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -364,11 +365,23 @@ func TestInstallLoginPublishAndView(t *testing.T) {
 	}
 }
 
+// testPools holds the pool getPool opened for each running test.
+var testPools sync.Map // *testing.T → db.DB
+
 // getPool opens the test database (PURSAE_TEST_DB, which on SQLite names the current test's file)
-// on its own connection, as a separate process or a direct SQL check would; closed when the test ends.
+// on its own pool, as a separate process or a direct SQL check would; closed when the test ends.
+// One pool per test: tests call getPool inside loops, and a new pool per call (each keeping its
+// minimum of connections open until the test ends) ran PostgreSQL out of connections in CI
+// ("too many clients", TestT2CaptchaHeadlessLoginPressure).
 func getPool(t *testing.T) db.DB {
 	t.Helper()
-	return dbtest.Open(t, config.Env("TEST_DB"))
+	if d, ok := testPools.Load(t); ok {
+		return d.(db.DB)
+	}
+	d := dbtest.Open(t, config.Env("TEST_DB"))
+	testPools.Store(t, d)
+	t.Cleanup(func() { testPools.Delete(t) })
+	return d
 }
 
 // installAndLogin installs the site on a test server and logs the admin in.

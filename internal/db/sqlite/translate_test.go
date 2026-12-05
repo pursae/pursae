@@ -17,7 +17,7 @@ func TestTranslate(t *testing.T) {
 		`SELECT * FROM t WHERE id = ANY($1::bigint[])`:                                            `SELECT * FROM t WHERE id IN (SELECT value FROM json_each(pursae_pgarray(?1, 'bigint')))`,
 		`SELECT * FROM t WHERE id <> ALL($1)`:                                                     `SELECT * FROM t WHERE id NOT IN (SELECT value FROM json_each(?1))`,
 		`SELECT * FROM t WHERE s = ANY(ARRAY['a', 'b'])`:                                          `SELECT * FROM t WHERE s IN ('a', 'b')`,
-		`SELECT id FROM jobs WHERE run_at <= now() ORDER BY id LIMIT 1 FOR UPDATE SKIP LOCKED`:    `SELECT id FROM jobs WHERE run_at <= now() ORDER BY id NULLS LAST LIMIT 1 `,
+		`SELECT id FROM jobs WHERE run_at <= now() ORDER BY id LIMIT 1 FOR UPDATE SKIP LOCKED`:    `SELECT id FROM jobs WHERE run_at <= now() ORDER BY id LIMIT 1 `,
 		`SELECT 1 FROM t FOR UPDATE OF t`:                                                         `SELECT 1 FROM t `,
 		`SELECT a IS DISTINCT FROM b, c IS NOT DISTINCT FROM d`:                                   `SELECT a IS NOT b, c IS d`,
 		`UPDATE t SET at = CURRENT_TIMESTAMP`:                                                     `UPDATE t SET at = now()`,
@@ -283,10 +283,39 @@ func TestOrderByNullsAsPostgres(t *testing.T) {
 		`SELECT a FROM t ORDER BY array_position(ARRAY['x','y'], a), name`: `SELECT a FROM t ORDER BY pursae_array_position(json_array('x','y'), a) NULLS LAST, name NULLS LAST`,
 		`SELECT a FROM t ORDER BY b DESC, c ASC NULLS FIRST LIMIT 3`:       `SELECT a FROM t ORDER BY b DESC NULLS FIRST, c ASC NULLS FIRST LIMIT 3`,
 		`SELECT row_number() OVER (PARTITION BY a ORDER BY b DESC) FROM t`: `SELECT row_number() OVER (PARTITION BY a ORDER BY b DESC NULLS FIRST) FROM t`,
+		// id is never NULL (TestIDColumnsNotNull): no clause, so an index on (…, id DESC) still serves
+		`SELECT a FROM t ORDER BY b DESC, id DESC, t.id`: `SELECT a FROM t ORDER BY b DESC NULLS FIRST, id DESC, t.id`,
 	} {
 		if got := Translate(pg); got != want {
 			t.Errorf("Translate(%q)\n got  %q\n want %q", pg, got, want)
 		}
+	}
+}
+
+// isIDColumn leaves the NULL placement of an id column alone; that holds only while no table has an
+// id column that can be NULL.
+func TestIDColumnsNotNull(t *testing.T) {
+	d := openTest(t)
+	ctx := context.Background()
+	if err := Migrate(ctx, d); err != nil {
+		t.Fatal(err)
+	}
+	rows, err := d.pool.QueryContext(ctx, `SELECT m.name FROM sqlite_schema m, pragma_table_info(m.name) p
+		WHERE m.type = 'table' AND m.name NOT LIKE 'sqlite_%' AND m.name NOT LIKE 'posts_fts%' AND p.name = 'id'
+		AND p.notnull = 0 AND NOT (p.pk = 1 AND upper(p.type) = 'INTEGER')`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var table string
+		if err := rows.Scan(&table); err != nil {
+			t.Fatal(err)
+		}
+		t.Errorf("%s.id may be NULL; the translator's isIDColumn assumes no id column can", table)
+	}
+	if err := rows.Err(); err != nil {
+		t.Fatal(err)
 	}
 }
 

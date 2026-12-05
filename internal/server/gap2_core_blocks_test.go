@@ -97,7 +97,9 @@ func TestSearchStemming(t *testing.T) {
 				t.Fatal(err)
 			}
 			var cur string
-			if err := srv.store.Pool.QueryRow(ctx, `SELECT wpgo_search_stem_config()::text`).Scan(&cur); err != nil {
+			// search_stem_state holds the configuration on both databases (PostgreSQL's
+			// wpgo_search_stem_config() reads the same row; SQLite has no such function).
+			if err := srv.store.Pool.QueryRow(ctx, `SELECT coalesce((SELECT cfg::text FROM search_stem_state), 'simple')`).Scan(&cur); err != nil {
 				t.Fatal(err)
 			}
 			var stale bool
