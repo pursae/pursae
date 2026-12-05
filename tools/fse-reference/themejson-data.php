@@ -76,6 +76,11 @@ function blocks_metadata() {
 		if ( ! empty( $type->supports ) ) {
 			$meta['supports'] = $type->supports;
 		}
+		// The attribute schema (block.json plus the attributes block supports register): types and
+		// defaults, for prepare_attributes_for_render.
+		if ( ! empty( $type->attributes ) ) {
+			$meta['attributes'] = $type->get_attributes();
+		}
 	}
 	unset( $meta );
 	return $data;

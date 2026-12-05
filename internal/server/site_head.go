@@ -76,6 +76,7 @@ func (s *Server) wpHead(c *gin.Context, q *siteQuery, lb *links.Builder, adminBa
 		sb.WriteString("<style id='classic-theme-styles-inline-css'>\n" + s.webFile("wp-includes/css/classic-themes.min.css") + "\n</style>\n")
 		sb.WriteString("<style id='global-styles-inline-css'>\n" + s.webFile("wp-includes/css/global-styles-classic.css") + "\n</style>\n")
 	}
+	sb.WriteString(blockSupportsMarker) // block supports CSS of the page's blocks (block_supports.go)
 	if v.Theme.Head != nil {
 		sb.WriteString(v.Theme.Head(s, c, v))
 	}

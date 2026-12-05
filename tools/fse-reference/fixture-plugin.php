@@ -121,6 +121,21 @@ foreach ( isset( $fseref['posts'] ) ? $fseref['posts'] : array() as $p ) {
 	$GLOBALS['fseref_posts'][ $post->ID ] = $post;
 }
 
+// Post rows the object cache loses (clean_post_cache() after the stub's failed writes) are read back from
+// the fixture: WP_Post::get_instance() falls back to "SELECT * FROM wp_posts WHERE ID = …".
+class Fseref_WPDB extends Fake_WPDB {
+	public function get_row( $query = null, $output = OBJECT, $y = 0 ) {
+		if ( $query && preg_match( '/FROM\s+\S*posts\s+WHERE\s+ID\s*=\s*(\d+)/i', $query, $m ) && isset( $GLOBALS['fseref_posts'][ (int) $m[1] ] ) ) {
+			$this->query( $query );
+			return (object) get_object_vars( $GLOBALS['fseref_posts'][ (int) $m[1] ] );
+		}
+		return parent::get_row( $query, $output, $y );
+	}
+}
+$fseref_db = new Fseref_WPDB();
+$fseref_db->set_prefix( $GLOBALS['wpdb']->prefix );
+$GLOBALS['wpdb'] = $fseref_db;
+
 // Queries: answered from the fixture's posts.
 $GLOBALS['fseref_found'] = array();
 add_filter( 'posts_pre_query', function ( $posts, $q ) {

@@ -195,3 +195,9 @@ func fontSizeValue(size, fluidPreset any, hasFluid bool, settings, global *Obj) 
 	}
 	return size
 }
+
+// TypographyFontSizeValue is wp_get_typography_font_size_value( array( 'size' => $size ) ) with the
+// merged global settings: a fluid clamp() when fluid typography applies, else the size.
+func TypographyFontSizeValue(size any, global *Obj) any {
+	return fontSizeValue(size, nil, false, NewObj(), global)
+}

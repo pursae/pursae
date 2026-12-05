@@ -103,9 +103,10 @@ func (c *Context) PrepareBlock(b *Block) {
 	c.variationSupportStyles(b)
 }
 
-// Render runs the render_block filters on a rendered block: elements class name, layout, block style
-// variation class name.
+// Render runs the render_block filters on a rendered block: fluid font size, elements class name,
+// layout, block style variation class name.
 func (c *Context) Render(b *Block, content string) string {
+	content = c.typographyRender(b, content)
 	content = c.elementsClassName(b, content)
 	content = c.layoutSupport(b, content)
 	content = c.variationClassName(b, content)

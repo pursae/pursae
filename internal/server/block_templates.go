@@ -1,0 +1,364 @@
+package server
+
+import (
+	"context"
+	"html"
+	"html/template"
+	"io/fs"
+	"regexp"
+	"strconv"
+	"strings"
+
+	"wpgo/internal/blocks"
+	"wpgo/internal/store"
+	"wpgo/internal/wp"
+)
+
+// Block templates (WordPress' block template canvas): a block theme's pages are rendered from block
+// markup templates — the theme's templates/*.html and parts/*.html (web/themes/<slug>/block-templates/),
+// or the user's copies edited in the Site Editor (wp_template / wp_template_part posts) — resolved
+// through the template hierarchy, like locate_block_template() and get_the_block_template_html().
+
+const (
+	wpTemplateType     = "wp_template"
+	wpTemplatePartType = "wp_template_part"
+	blockTemplatesDir  = "block-templates"
+)
+
+// blockTemplatesOption switches a block theme to its block templates (the Go-template port renders it
+// otherwise).
+const blockTemplatesOption = "pursae_block_templates"
+
+// hasBlockTemplates reports whether a theme ships block templates.
+func (s *Server) hasBlockTemplates(t *Theme) bool {
+	if t == nil {
+		return false
+	}
+	_, err := fs.Stat(s.web, "themes/"+t.Slug+"/"+blockTemplatesDir+"/templates/index.html")
+	return err == nil
+}
+
+// useBlockTemplates reports whether the site renders the theme through its block templates.
+func (s *Server) useBlockTemplates(t *Theme) bool {
+	return s.hasBlockTemplates(t) && s.settings.Bool(blockTemplatesOption)
+}
+
+// templateHierarchy is the block template slugs WordPress' template loader tries for a request, in order
+// (get_*_template() candidates, file extensions dropped).
+func templateHierarchy(q *siteQuery) []string {
+	var out []string
+	add := func(s ...string) {
+		for _, x := range s {
+			if x != "" {
+				out = append(out, x)
+			}
+		}
+	}
+	singular := func(p *store.Post) {
+		if p == nil {
+			return
+		}
+		custom, _ := p.Meta["_wp_page_template"].(string)
+		custom = strings.TrimSuffix(custom, ".php")
+		if custom == "default" {
+			custom = ""
+		}
+		if p.Type == "page" {
+			add(custom)
+			slug := p.Slug
+			add("page-"+slug, "page-"+strconv.FormatInt(p.ID, 10), "page")
+		} else {
+			add(custom)
+			add("single-"+p.Type+"-"+p.Slug, "single-"+p.Type, "single")
+		}
+		add("singular")
+	}
+	switch q.Kind {
+	case "404":
+		add("404")
+	case "search":
+		add("search")
+	case "front-page":
+		add("front-page")
+		singular(q.Post)
+	case "home":
+		if q.PostsPage == nil {
+			add("front-page")
+		}
+		add("home")
+	case "single", "page":
+		singular(q.Post)
+	case "category", "tag", "taxonomy":
+		if t := q.Term; t != nil {
+			switch t.Taxonomy {
+			case "category":
+				add("category-"+t.Slug, "category-"+strconv.FormatInt(t.ID, 10), "category")
+			case "post_tag":
+				add("tag-"+t.Slug, "tag-"+strconv.FormatInt(t.ID, 10), "tag")
+			default:
+				add("taxonomy-"+t.Taxonomy+"-"+t.Slug, "taxonomy-"+t.Taxonomy, "taxonomy")
+			}
+		}
+		add("archive")
+	case "author":
+		if a := q.Author; a != nil {
+			add("author-"+a.Nicename, "author-"+strconv.FormatInt(a.ID, 10), "author")
+		}
+		add("archive")
+	case "date":
+		add("date", "archive")
+	case "post-type-archive":
+		add("archive-"+q.PostType, "archive")
+	}
+	add("index")
+	return out
+}
+
+// blockTemplate is a resolved template or template part.
+type blockTemplate struct {
+	slug    string
+	content string
+	area    string // template parts: header, footer, uncategorized
+	custom  bool   // the user's copy
+}
+
+// userBlockTemplate returns the user's copy of a template or part of the theme (a wp_template /
+// wp_template_part post whose "theme" meta is the theme).
+func (s *Server) userBlockTemplate(ctx context.Context, typ, theme, slug string) (*blockTemplate, bool) {
+	p, err := s.store.PostBySlug(ctx, typ, slug)
+	if err != nil || p == nil || p.Status != "publish" {
+		return nil, false
+	}
+	if th, _ := p.Meta["theme"].(string); th != "" && th != theme {
+		return nil, false
+	}
+	area, _ := p.Meta["area"].(string)
+	return &blockTemplate{slug: slug, content: p.Content, area: area, custom: true}, true
+}
+
+// themeBlockTemplate returns a theme file template or part.
+func (s *Server) themeBlockTemplate(t *Theme, typ, slug string) (*blockTemplate, bool) {
+	if t == nil || !validTemplateSlug(slug) {
+		return nil, false
+	}
+	dir := "templates"
+	if typ == wpTemplatePartType {
+		dir = "parts"
+	}
+	b, err := fs.ReadFile(s.web, "themes/"+t.Slug+"/"+blockTemplatesDir+"/"+dir+"/"+slug+".html")
+	if err != nil {
+		return nil, false
+	}
+	bt := &blockTemplate{slug: slug, content: string(b)}
+	if typ == wpTemplatePartType {
+		bt.area = s.themeTemplatePartArea(t, slug)
+	}
+	return bt, true
+}
+
+var templateSlugRe = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]*$`)
+
+// validTemplateSlug is validate_file() for template slugs: no path separators or dots.
+func validTemplateSlug(slug string) bool { return templateSlugRe.MatchString(slug) }
+
+// themeTemplatePartArea is the area theme.json gives a part (templateParts), else uncategorized.
+func (s *Server) themeTemplatePartArea(t *Theme, slug string) string {
+	d := s.themeTreeData(t)
+	if d != nil {
+		if list, ok := d.tree.Raw().Value("templateParts").([]any); ok {
+			for _, item := range list {
+				if o, ok := item.(interface{ Value(string) any }); ok && o.Value("name") == slug {
+					if a, ok := o.Value("area").(string); ok && a != "" {
+						return a
+					}
+				}
+			}
+		}
+	}
+	return "uncategorized"
+}
+
+// resolveBlockTemplate is resolve_block_template(): the first slug of the hierarchy with a template,
+// the user's copy before the theme's file.
+func (s *Server) resolveBlockTemplate(ctx context.Context, t *Theme, hierarchy []string) (*blockTemplate, bool) {
+	for _, slug := range hierarchy {
+		if bt, ok := s.userBlockTemplate(ctx, wpTemplateType, t.Slug, slug); ok {
+			return bt, true
+		}
+		if bt, ok := s.themeBlockTemplate(t, wpTemplateType, slug); ok {
+			return bt, true
+		}
+	}
+	return nil, false
+}
+
+// templatePart returns a template part by slug: the user's copy, else the theme's file.
+func (s *Server) templatePart(ctx context.Context, t *Theme, slug string) (*blockTemplate, bool) {
+	if bt, ok := s.userBlockTemplate(ctx, wpTemplatePartType, t.Slug, slug); ok {
+		if bt.area == "" {
+			bt.area = s.themeTemplatePartArea(t, slug)
+		}
+		return bt, true
+	}
+	return s.themeBlockTemplate(t, wpTemplatePartType, slug)
+}
+
+// blockTemplateHTML is get_the_block_template_html(): the template rendered, wrapped in
+// <div class="wp-site-blocks"> with the skip link to its <main>.
+func (s *Server) blockTemplateHTML(ctx context.Context, v *siteView, bt *blockTemplate) string {
+	if bt == nil || bt.content == "" {
+		if v != nil && v.Q != nil {
+			if rc := renderFrom(ctx); rc != nil && rc.user != nil {
+				return "<h1>No matching template found</h1>"
+			}
+		}
+		return ""
+	}
+	content := s.doShortcodes(ctx, bt.content) // do_shortcode (shortcode_unautop included)
+	rc := renderFrom(ctx)
+	if rc != nil && v != nil && v.Q != nil && v.Q.Post != nil && (v.Q.Kind == "single" || v.Q.Kind == "page" || v.Q.Kind == "front-page") {
+		// the_post(): the template renders with the queried post as the current post.
+		prev := rc.postID
+		rc.postID = v.Q.Post.ID
+		content = blocks.Render(ctx, content)
+		rc.postID = prev
+	} else {
+		content = blocks.Render(ctx, content)
+	}
+	content = wp.Texturize(content)
+	if lb := s.links(ctx); lb != nil {
+		content = s.convertSmilies(lb, content)
+	}
+	content = s.filterContentTags(ctx, content)
+	content = strings.ReplaceAll(content, "]]>", "]]&gt;")
+	return addSkipLink(`<div class="wp-site-blocks">` + content + `</div>`)
+}
+
+var mainTagRe = regexp.MustCompile(`(?is)<main\b[^>]*>`)
+var idAttrRe = regexp.MustCompile(`(?i)\sid\s*=\s*("([^"]*)"|'([^']*)'|([^\s>]+))`)
+
+// addSkipLink is _block_template_add_skip_link(): the link before .wp-site-blocks, to the first
+// <main> (which gets the id wp--skip-link--target when it has none).
+func addSkipLink(tpl string) string {
+	loc := mainTagRe.FindStringIndex(tpl)
+	if loc == nil {
+		return tpl
+	}
+	tag := tpl[loc[0]:loc[1]]
+	id := ""
+	if m := idAttrRe.FindStringSubmatch(tag); m != nil {
+		id = m[2] + m[3] + m[4]
+	}
+	if id == "" {
+		id = "wp--skip-link--target"
+		newTag := tag[:5] + ` id="` + id + `"` + tag[5:]
+		tpl = tpl[:loc[0]] + newTag + tpl[loc[1]:]
+	}
+	link := `<a class="skip-link screen-reader-text" id="wp-skip-link" href="#` + html.EscapeString(id) + `">Skip to content</a>`
+	return link + tpl
+}
+
+// renderBlockTemplatePage renders a page of a block theme through its block templates; false when the
+// theme has none for the request.
+func (s *Server) renderBlockTemplatePage(ctx context.Context, v *siteView) (template.HTML, bool) {
+	bt, ok := s.resolveBlockTemplate(ctx, v.Theme, templateHierarchy(v.Q))
+	if !ok {
+		return "", false
+	}
+	return template.HTML(s.blockTemplateHTML(ctx, v, bt)), true //nolint:gosec // rendered block markup
+}
+
+// templatePartAreaTags are get_allowed_block_template_part_areas()' area tags.
+var templatePartAreaTags = map[string]string{"uncategorized": "div", "header": "header", "footer": "footer", "navigation-overlay": "div"}
+
+var tagNameRe = regexp.MustCompile(`^[a-zA-Z0-9_:-]+$`)
+
+// renderTemplatePart is render_block_core_template_part.
+func (s *Server) renderTemplatePart(ctx context.Context, b *blocks.Block, _ string) string {
+	rc := renderFrom(ctx)
+	if rc == nil {
+		return ""
+	}
+	t := rc.theme
+	if t == nil {
+		t = s.activeTheme()
+	}
+	slug := attrStr(b, "slug", "")
+	theme := attrStr(b, "theme", t.Slug)
+	if slug == "" || theme != t.Slug {
+		return ""
+	}
+	bt, ok := s.templatePart(ctx, t, slug)
+	if !ok || bt.content == "" {
+		return ""
+	}
+	id := t.Slug + "//" + slug
+	if rc.seenParts[id] {
+		return ""
+	}
+	area := bt.area
+	if _, ok := templatePartAreaTags[area]; !ok {
+		area = "uncategorized"
+	}
+	if rc.seenParts == nil {
+		rc.seenParts = map[string]bool{}
+	}
+	rc.seenParts[id] = true
+	content := s.doShortcodes(ctx, bt.content)
+	content = blocks.Render(ctx, content)
+	delete(rc.seenParts, id)
+	content = wp.Texturize(content)
+	content = s.convertSmilies(s.links(ctx), content)
+	content = s.filterContentTags(ctx, content)
+	tag := attrStr(b, "tagName", "")
+	if tag == "" || !tagNameRe.MatchString(tag) {
+		tag = templatePartAreaTags[area]
+	}
+	return "<" + tag + " " + rc.wrapperAttributes(b) + ">" + strings.ReplaceAll(content, "]]>", "]]&gt;") + "</" + tag + ">"
+}
+
+// renderPatternBlock is render_block_core_pattern: a registered pattern's content rendered in place.
+func (s *Server) renderPatternBlock(ctx context.Context, b *blocks.Block, _ string) string {
+	rc := renderFrom(ctx)
+	slug := attrStr(b, "slug", "")
+	if slug == "" || rc == nil {
+		return ""
+	}
+	content, ok := s.patternContent(ctx, rc, slug)
+	if !ok {
+		return ""
+	}
+	if rc.seenPatterns[slug] {
+		return ""
+	}
+	if rc.seenPatterns == nil {
+		rc.seenPatterns = map[string]bool{}
+	}
+	rc.seenPatterns[slug] = true
+	out := blocks.Render(ctx, content)
+	delete(rc.seenPatterns, slug)
+	return out
+}
+
+// patternContent returns a registered pattern's content: the theme's (with its URL), else core's.
+func (s *Server) patternContent(ctx context.Context, rc *renderCtx, slug string) (string, bool) {
+	t := rc.theme
+	if t == nil {
+		t = s.activeTheme()
+	}
+	if set := s.themePatterns(t); set != nil {
+		for _, p := range set.Patterns {
+			if p["name"] == slug {
+				c, _ := p["content"].(string)
+				return strings.ReplaceAll(c, "{{theme_uri}}", s.links(ctx).HomeURL(t.URI())), true
+			}
+		}
+	}
+	for _, p := range corePatterns() {
+		if p["name"] == slug {
+			c, _ := p["content"].(string)
+			return c, true
+		}
+	}
+	return "", false
+}

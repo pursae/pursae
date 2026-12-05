@@ -1,0 +1,16 @@
+{{/* The block template canvas (wp-includes/template-canvas.php): the page rendered from the theme's
+     block templates (web/themes/twentytwentyfive/block-templates) or the user's Site Editor copies. */}}
+{{define "theme/canvas"}}<!DOCTYPE html>
+<html lang="en-US">
+<head>
+	<meta charset="UTF-8" />
+	<meta name="viewport" content="width=device-width, initial-scale=1" />
+	<title>{{.DocumentTitle}}</title>
+{{.Head}}</head>
+
+<body class="{{.BodyClass}}">
+{{.BodyOpen}}{{.Data.BlockTemplate}}
+{{.Footer}}{{.AdminBar}}
+</body>
+</html>
+{{end}}

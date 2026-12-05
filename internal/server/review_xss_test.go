@@ -19,28 +19,27 @@ import (
 )
 
 // layoutXSS is the exploit from the 2026-11-08 review: a layout type that closes the class attribute
-// and adds an event handler that fires without a click.
+// and adds an event handler that fires without a click. Layout support (internal/blocksupports) only
+// prints class names of known layout types, hashes, and sanitize_title'd values.
 const layoutXSS = `x" autofocus tabindex="0" onfocus="alert(document.domain)`
 
-func TestBlockLayoutTypeWhitelist(t *testing.T) {
-	cases := []struct {
-		attrs   string
-		inherit bool
-		want    string
-	}{
-		{`{"layout":{"type":"` + layoutXSS + `"}}`, true, "flow"},
-		{`{"layout":{"type":"constrained"}}`, true, "constrained"},
-		{`{"layout":{"type":"flex"}}`, false, "flex"},
-		{`{"layout":{"type":"grid"}}`, false, "grid"},
-		{`{"layout":{"type":"default"}}`, true, "flow"},
-		{`{"layout":{"inherit":true}}`, true, "constrained"},
-		{`{"layout":{"inherit":true}}`, false, "flow"},
-		{`{}`, true, "flow"},
-	}
-	for _, tc := range cases {
-		b := parseOneBlock(t, `<!-- wp:group `+tc.attrs+` --><div class="wp-block-group"></div><!-- /wp:group -->`)
-		if got := blockLayoutType(b, tc.inherit); got != tc.want {
-			t.Errorf("%s (inherit %v) = %q, want %q", tc.attrs, tc.inherit, got, tc.want)
+func TestBlockLayoutAttributesCannotInjectMarkup(t *testing.T) {
+	ts, c, srv := testServerBuilderOff(t)
+	installFrontSite(t, ts.URL, c, srv)
+	ctx := withRender(context.Background(), &renderCtx{s: srv, lb: srv.links(context.Background())})
+	for _, attrs := range []string{
+		`{"layout":{"type":"` + layoutXSS + `"}}`,
+		`{"layout":{"type":"flex","justifyContent":"` + layoutXSS + `","orientation":"` + layoutXSS + `"}}`,
+		`{"layout":{"type":"constrained","contentSize":"1px;} body{display:none"}}`,
+		`{"style":{"spacing":{"blockGap":"1px;}</style><script>alert(1)</script>"}},"layout":{"type":"flex"}}`,
+	} {
+		out := blocks.Render(ctx, `<!-- wp:group `+attrs+` --><div class="wp-block-group"></div><!-- /wp:group -->`)
+		if strings.Contains(out, "onfocus") || strings.Contains(out, "autofocus") || strings.Count(out, `"`)%2 != 0 {
+			t.Errorf("%s: markup injected: %s", attrs, out)
+		}
+		css := blockSupportsStyles(renderFrom(ctx))
+		if strings.Contains(css, "display:none") || strings.Contains(strings.ToLower(css), "<script") {
+			t.Errorf("%s: CSS injected: %s", attrs, css)
 		}
 	}
 }
@@ -162,7 +161,10 @@ func TestFrontBlockAttrXSS(t *testing.T) {
 			t.Errorf("rendered post contains %q", bad)
 		}
 	}
-	for _, want := range []string{`is-layout-flow wp-block-group-is-layout-flow`, `wp-block-cover__inner-container is-layout-flow wp-block-cover-is-layout-flow`,
+	// The exploit's quotes make the attribute JSON invalid: like parse_blocks(), the block has no
+	// attributes and gets the default flow layout (on the cover's own tag: it has no inner blocks).
+	for _, want := range []string{`<div class="wp-block-group is-layout-flow wp-block-group-is-layout-flow"><p>g</p>`,
+		`<div class="wp-block-cover is-layout-flow wp-block-cover-is-layout-flow"><div class="wp-block-cover__inner-container">`,
 		`<em>kept</em>`, `<strong>ok</strong>`, `<li id="n1">`} {
 		if !strings.Contains(body, want) {
 			t.Errorf("rendered post misses %q", want)

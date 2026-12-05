@@ -95,7 +95,7 @@ func registerMoreQueryBlocks(s *Server) {
 			}
 			tag = `<a href="` + html.EscapeString(rc.lb.Front()) + `" class="custom-logo-link" rel="home"` + target + `>` + tag + `</a>`
 		}
-		return `<div ` + wrapperClass(b, "") + `>` + tag + `</div>`
+		return `<div ` + wrapperAttrs(ctx, b, "") + `>` + tag + `</div>`
 	})
 
 	blocks.RegisterDynamic("core/post-author", func(ctx context.Context, b *blocks.Block, _ string) string {
@@ -104,7 +104,7 @@ func registerMoreQueryBlocks(s *Server) {
 			return ""
 		}
 		var sb strings.Builder
-		sb.WriteString(`<div ` + wrapperClass(b, "") + `>`)
+		sb.WriteString(`<div ` + wrapperAttrs(ctx, b, "") + `>`)
 		if attrBool(b, "showAvatar", true) {
 			size := attrInt(b, "avatarSize", 48)
 			fmt.Fprintf(&sb, `<div class="wp-block-post-author__avatar"><img alt='' src='%s' class='avatar avatar-%d photo' height='%d' width='%d' loading='lazy' decoding='async'/></div>`,
@@ -134,14 +134,14 @@ func registerMoreQueryBlocks(s *Server) {
 		if attrBool(b, "isLink", false) {
 			name = `<a href="` + html.EscapeString(rc.lb.AuthorLink(u.ID, u.Nicename)) + `" target="` + html.EscapeString(attrStr(b, "linkTarget", "_self")) + `" class="wp-block-post-author-name__link">` + name + `</a>`
 		}
-		return `<div ` + wrapperClass(b, "") + `>` + name + `</div>`
+		return `<div ` + wrapperAttrs(ctx, b, "") + `>` + name + `</div>`
 	})
 	blocks.RegisterDynamic("core/post-author-biography", func(ctx context.Context, b *blocks.Block, _ string) string {
 		_, u := loopAuthor(ctx)
 		if u == nil || u.Profile["description"] == "" {
 			return ""
 		}
-		return `<div ` + wrapperClass(b, "") + `>` + wp.KsesData(u.Profile["description"]) + `</div>`
+		return `<div ` + wrapperAttrs(ctx, b, "") + `>` + wp.KsesData(u.Profile["description"]) + `</div>`
 	})
 
 	blocks.RegisterDynamic("core/post-terms", func(ctx context.Context, b *blocks.Block, _ string) string {
@@ -166,7 +166,7 @@ func registerMoreQueryBlocks(s *Server) {
 		if suf := attrStr(b, "suffix", ""); suf != "" {
 			out += `<span class="wp-block-post-terms__suffix">` + wp.KsesPost(suf) + `</span>`
 		}
-		return `<div ` + wrapperClass(b, "taxonomy-"+tax) + `>` + out + `</div>`
+		return `<div ` + wrapperAttrs(ctx, b, "taxonomy-"+tax) + `>` + out + `</div>`
 	})
 
 	blocks.RegisterDynamic("core/post-navigation-link", func(ctx context.Context, b *blocks.Block, _ string) string {
@@ -201,7 +201,7 @@ func registerMoreQueryBlocks(s *Server) {
 		if prev {
 			rel, kind = "prev", "previous"
 		}
-		return `<div ` + wrapperClass(b, "post-navigation-link-"+kind) + `><a href="` + html.EscapeString(rc.lb.Permalink(adj)) + `" rel="` + rel + `">` + text + `</a></div>`
+		return `<div ` + wrapperAttrs(ctx, b, "post-navigation-link-"+kind) + `><a href="` + html.EscapeString(rc.lb.Permalink(adj)) + `" rel="` + rel + `">` + text + `</a></div>`
 	})
 
 	// Comments -------------------------------------------------------------------------------------
@@ -217,7 +217,7 @@ func registerMoreQueryBlocks(s *Server) {
 				return ""
 			}
 			var sb strings.Builder
-			sb.WriteString(`<div ` + wrapperClass(b, "") + ` id="comments">`)
+			sb.WriteString(`<div ` + wrapperAttrs(ctx, b, "") + ` id="comments">`)
 			if cv.Count > 0 {
 				sb.WriteString(`<h2 class="comments-title">` + string(cv.Title) + `</h2><ol class="comment-list">` + string(cv.List) + `</ol>` + string(cv.Nav))
 			}
@@ -231,7 +231,7 @@ func registerMoreQueryBlocks(s *Server) {
 		if cs.count == 0 && !rc.s.commentsOpen(p) {
 			return ""
 		}
-		return `<div ` + wrapperClass(b, "") + ` id="comments">` + blocks.RenderInner(context.WithValue(ctx, commentStateKey{}, cs), b) + `</div>`
+		return `<div ` + wrapperAttrs(ctx, b, "") + ` id="comments">` + blocks.RenderInner(context.WithValue(ctx, commentStateKey{}, cs), b) + `</div>`
 	})
 	blocks.RegisterDynamic("core/comments-title", func(ctx context.Context, b *blocks.Block, _ string) string {
 		cs := commentsFrom(ctx)
@@ -263,7 +263,7 @@ func registerMoreQueryBlocks(s *Server) {
 		default:
 			text = "Responses"
 		}
-		return fmt.Sprintf(`<h%d id="comments" %s>%s</h%d>`, level, wrapperClass(b, ""), text, level)
+		return fmt.Sprintf(`<h%d id="comments" %s>%s</h%d>`, level, wrapperAttrs(ctx, b, ""), text, level)
 	})
 	blocks.RegisterContainer("core/comment-template", func(ctx context.Context, b *blocks.Block, _ string) string {
 		cs := commentsFrom(ctx)
@@ -290,7 +290,7 @@ func registerMoreQueryBlocks(s *Server) {
 			}
 			return sb.String()
 		}
-		return `<ol ` + wrapperClass(b, "") + `>` + walk(cs.tree) + `</ol>`
+		return `<ol ` + wrapperAttrs(ctx, b, "") + `>` + walk(cs.tree) + `</ol>`
 	})
 	blocks.RegisterDynamic("core/comment-author-name", func(ctx context.Context, b *blocks.Block, _ string) string {
 		cs := commentsFrom(ctx)
@@ -301,7 +301,7 @@ func registerMoreQueryBlocks(s *Server) {
 		if link := commentAuthorURL(cs.cm.AuthorURL); link != "" && attrBool(b, "isLink", true) {
 			name = `<a rel="external nofollow ugc" href="` + html.EscapeString(link) + `" target="` + html.EscapeString(attrStr(b, "linkTarget", "_self")) + `">` + name + `</a>`
 		}
-		return `<div ` + wrapperClass(b, "") + `>` + name + `</div>`
+		return `<div ` + wrapperAttrs(ctx, b, "") + `>` + name + `</div>`
 	})
 	blocks.RegisterDynamic("core/comment-content", func(ctx context.Context, b *blocks.Block, _ string) string {
 		rc, cs := renderFrom(ctx), commentsFrom(ctx)
@@ -312,7 +312,7 @@ func registerMoreQueryBlocks(s *Server) {
 		if cs.cm.Status == "pending" {
 			out = `<p><em class="comment-awaiting-moderation">Your comment is awaiting moderation.</em></p>` + out
 		}
-		return `<div ` + wrapperClass(b, "") + `>` + out + `</div>`
+		return `<div ` + wrapperAttrs(ctx, b, "") + `>` + out + `</div>`
 	})
 	blocks.RegisterDynamic("core/comment-date", func(ctx context.Context, b *blocks.Block, _ string) string {
 		rc, cs := renderFrom(ctx), commentsFrom(ctx)
@@ -328,7 +328,7 @@ func registerMoreQueryBlocks(s *Server) {
 		if attrBool(b, "isLink", true) {
 			out = `<a href="` + html.EscapeString(rc.s.commentLink(cs.post, rc.lb, cs.page, 0, cs.cm.ID)) + `">` + out + `</a>`
 		}
-		return `<div ` + wrapperClass(b, "") + `>` + out + `</div>`
+		return `<div ` + wrapperAttrs(ctx, b, "") + `>` + out + `</div>`
 	})
 	blocks.RegisterDynamic("core/comment-reply-link", func(ctx context.Context, b *blocks.Block, _ string) string {
 		rc, cs := renderFrom(ctx), commentsFrom(ctx)
@@ -339,7 +339,7 @@ func registerMoreQueryBlocks(s *Server) {
 		link += previewSep(link) + "replytocom=" + itoa64(cs.cm.ID) + "#respond"
 		name := html.EscapeString(defaultStr(cs.cm.AuthorName, "Anonymous"))
 		return fmt.Sprintf(`<div %s><a rel="nofollow" class="comment-reply-link" href="%s" data-commentid="%d" data-postid="%d" data-belowelement="comment-%d" data-respondelement="respond" data-replyto="Reply to %s" aria-label="Reply to %s">Reply</a></div>`,
-			wrapperClass(b, ""), html.EscapeString(link), cs.cm.ID, cs.post.ID, cs.cm.ID, name, name)
+			wrapperAttrs(ctx, b, ""), html.EscapeString(link), cs.cm.ID, cs.post.ID, cs.cm.ID, name, name)
 	})
 	blocks.RegisterDynamic("core/comment-edit-link", func(ctx context.Context, b *blocks.Block, _ string) string {
 		rc, cs := renderFrom(ctx), commentsFrom(ctx)
@@ -347,27 +347,27 @@ func registerMoreQueryBlocks(s *Server) {
 			return ""
 		}
 		return fmt.Sprintf(`<div %s><a href="/wp-admin/comment?action=editcomment&amp;c=%d" target="%s">Edit</a></div>`,
-			wrapperClass(b, ""), cs.cm.ID, html.EscapeString(attrStr(b, "linkTarget", "_self")))
+			wrapperAttrs(ctx, b, ""), cs.cm.ID, html.EscapeString(attrStr(b, "linkTarget", "_self")))
 	})
 	blocks.RegisterDynamic("core/comments-pagination", func(ctx context.Context, b *blocks.Block, content string) string {
 		if cs := commentsFrom(ctx); cs == nil || cs.maxPage < 2 || strings.TrimSpace(content) == "" {
 			return ""
 		}
-		return `<div ` + wrapperClass(b, "") + `>` + content + `</div>`
+		return `<div ` + wrapperAttrs(ctx, b, "") + `>` + content + `</div>`
 	})
 	blocks.RegisterDynamic("core/comments-pagination-previous", func(ctx context.Context, b *blocks.Block, _ string) string {
 		rc, cs := renderFrom(ctx), commentsFrom(ctx)
 		if rc == nil || cs == nil || cs.page <= 1 {
 			return ""
 		}
-		return `<a href="` + html.EscapeString(rc.s.commentPageURL(rc, cs, cs.page-1)) + `" ` + wrapperClass(b, "") + `>` + html.EscapeString(attrStr(b, "label", "Older Comments")) + `</a>`
+		return `<a href="` + html.EscapeString(rc.s.commentPageURL(rc, cs, cs.page-1)) + `" ` + wrapperAttrs(ctx, b, "") + `>` + html.EscapeString(attrStr(b, "label", "Older Comments")) + `</a>`
 	})
 	blocks.RegisterDynamic("core/comments-pagination-next", func(ctx context.Context, b *blocks.Block, _ string) string {
 		rc, cs := renderFrom(ctx), commentsFrom(ctx)
 		if rc == nil || cs == nil || cs.page >= cs.maxPage {
 			return ""
 		}
-		return `<a href="` + html.EscapeString(rc.s.commentPageURL(rc, cs, cs.page+1)) + `" ` + wrapperClass(b, "") + `>` + html.EscapeString(attrStr(b, "label", "Newer Comments")) + `</a>`
+		return `<a href="` + html.EscapeString(rc.s.commentPageURL(rc, cs, cs.page+1)) + `" ` + wrapperAttrs(ctx, b, "") + `>` + html.EscapeString(attrStr(b, "label", "Newer Comments")) + `</a>`
 	})
 	blocks.RegisterDynamic("core/comments-pagination-numbers", func(ctx context.Context, b *blocks.Block, _ string) string {
 		rc, cs := renderFrom(ctx), commentsFrom(ctx)
@@ -382,7 +382,7 @@ func registerMoreQueryBlocks(s *Server) {
 				fmt.Fprintf(&sb, `<a class="page-numbers" href="%s">%d</a>`, html.EscapeString(rc.s.commentPageURL(rc, cs, i)), i)
 			}
 		}
-		return `<div ` + wrapperClass(b, "") + `>` + sb.String() + `</div>`
+		return `<div ` + wrapperAttrs(ctx, b, "") + `>` + sb.String() + `</div>`
 	})
 	blocks.RegisterDynamic("core/post-comments-form", func(ctx context.Context, b *blocks.Block, _ string) string {
 		rc, p := loopPost(ctx)
@@ -390,14 +390,14 @@ func registerMoreQueryBlocks(s *Server) {
 			return ""
 		}
 		form := strings.Replace(string(rc.s.commentForm(rc.c, p, rc.lb, rc.user)), `class="submit"`, `class="submit wp-block-button__link wp-element-button"`, 1)
-		return `<div ` + wrapperClass(b, "comment-respond") + `>` + form + `</div>`
+		return `<div ` + wrapperAttrs(ctx, b, "comment-respond") + `>` + form + `</div>`
 	})
 	blocks.RegisterDynamic("core/post-comments-count", func(ctx context.Context, b *blocks.Block, _ string) string {
 		rc, p := loopPost(ctx)
 		if p == nil {
 			return ""
 		}
-		return `<div ` + wrapperClass(b, "") + `>` + strconv.Itoa(rc.s.approvedCommentCount(ctx, p.ID)) + `</div>`
+		return `<div ` + wrapperAttrs(ctx, b, "") + `>` + strconv.Itoa(rc.s.approvedCommentCount(ctx, p.ID)) + `</div>`
 	})
 	blocks.RegisterDynamic("core/post-comments-link", func(ctx context.Context, b *blocks.Block, _ string) string {
 		rc, p := loopPost(ctx)
@@ -411,7 +411,7 @@ func registerMoreQueryBlocks(s *Server) {
 		} else if n > 1 {
 			text = formatNumber(n) + " comments"
 		}
-		return `<div ` + wrapperClass(b, "") + `><a href="` + html.EscapeString(rc.lb.Permalink(p)) + `#comments">` + text + `</a></div>`
+		return `<div ` + wrapperAttrs(ctx, b, "") + `><a href="` + html.EscapeString(rc.lb.Permalink(p)) + `#comments">` + text + `</a></div>`
 	})
 }
 

@@ -127,6 +127,13 @@ func (s *Server) renderTemplateFiltered(c *gin.Context, status int, set *templat
 	if bytes.Contains(out, []byte(blockStylesMarker)) { // a theme with per-block core styles (Theme.BlockStyles)
 		out = s.blockStylesFor(data, out)
 	}
+	if bytes.Contains(out, []byte(blockSupportsMarker)) { // the CSS block supports wrote while rendering
+		var rc *renderCtx
+		if v, ok := data.(*siteView); ok && v.ctx != nil {
+			rc = renderFrom(v.ctx)
+		}
+		out = bytes.Replace(out, []byte(blockSupportsMarker), []byte(blockSupportsStyles(rc)), 1)
+	}
 	if !front && strings.HasPrefix(name, "admin/login") && !strings.HasPrefix(name, "admin/login-adminsec") {
 		out = s.withLoginLanguageSwitcher(c, out) // wp-login's language dropdown (i18n.go)
 	}

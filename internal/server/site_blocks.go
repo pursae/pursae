@@ -78,7 +78,7 @@ func renderCalendarBlock(ctx context.Context, b *blocks.Block, _ string) string 
 			}
 		}
 	}
-	return fmt.Sprintf(`<div %s>%s</div>`, wrapperClass(b, ""), rc.s.getCalendar(ctx, rc, year, month))
+	return fmt.Sprintf(`<div %s>%s</div>`, wrapperAttrs(ctx, b, ""), rc.s.getCalendar(ctx, rc, year, month))
 }
 
 // getCalendar is get_calendar( initial => true ): the month table with links to day archives and the
@@ -251,7 +251,7 @@ func renderTagCloudBlock(ctx context.Context, b *blocks.Block, _ string) string 
 		out = append(out, fmt.Sprintf(`<a href="%s" class="%s" style="font-size: %s;"%s>%s%s</a>`,
 			html.EscapeString(rc.lb.TermLink(t.term)), class, phpFloat(size)+unit, aria, html.EscapeString(t.term.Name), cnt))
 	}
-	return fmt.Sprintf(`<p %s>%s</p>`, wrapperClass(b, ""), strings.Join(out, "\n"))
+	return fmt.Sprintf(`<p %s>%s</p>`, wrapperAttrs(ctx, b, ""), strings.Join(out, "\n"))
 }
 
 // RSS ----------------------------------------------------------------------------------------------
@@ -322,7 +322,7 @@ func renderRSSBlock(ctx context.Context, b *blocks.Block, _ string) string {
 	if showExcerpt {
 		classes = append(classes, "has-excerpts")
 	}
-	return fmt.Sprintf(`<ul %s>%s</ul>`, wrapperClass(b, strings.Join(classes, " ")), sb.String())
+	return fmt.Sprintf(`<ul %s>%s</ul>`, wrapperAttrs(ctx, b, strings.Join(classes, " ")), sb.String())
 }
 
 // escURL is esc_url() for the schemes the RSS block links: http, https, mailto and relative URLs.
@@ -588,7 +588,7 @@ func renderPageListBlock(ctx context.Context, b *blocks.Block, _ string) string 
 	if attrBool(b, "isNested", false) {
 		return markup
 	}
-	return fmt.Sprintf(`<ul %s>%s</ul>`, wrapperClass(b, ""), markup)
+	return fmt.Sprintf(`<ul %s>%s</ul>`, wrapperAttrs(ctx, b, ""), markup)
 }
 
 // Login / logout -----------------------------------------------------------------------------------
@@ -632,7 +632,7 @@ func renderLoginoutBlock(ctx context.Context, b *blocks.Block, _ string) string 
 		}
 		contents = `<a href="` + esc(login) + `">Log in</a>`
 	}
-	return `<div ` + wrapperClass(b, classes) + `>` + contents + `</div>`
+	return `<div ` + wrapperAttrs(ctx, b, classes) + `>` + contents + `</div>`
 }
 
 // Social links -------------------------------------------------------------------------------------
@@ -686,7 +686,7 @@ var emailRe = regexp.MustCompile(`^[^@\s]+@[^@\s]+\.[^@\s]+$`)
 
 // renderSocialLink is render_block_core_social_link(); openInNewTab and showLabels are the parent
 // social-links block's context.
-func renderSocialLink(_ context.Context, b *blocks.Block, openInNewTab, showLabels bool) string {
+func renderSocialLink(ctx context.Context, b *blocks.Block, openInNewTab, showLabels bool) string {
 	rawURL := strings.TrimSpace(attrStr(b, "url", ""))
 	if rawURL == "" {
 		return ""
@@ -718,7 +718,7 @@ func renderSocialLink(_ context.Context, b *blocks.Block, openInNewTab, showLabe
 	if !showLabels {
 		labelClass += " screen-reader-text"
 	}
-	return `<li ` + wrapperClass(b, "wp-social-link wp-social-link-"+service) + `><a href="` + wp.EscURL(rawURL) + `" class="wp-block-social-link-anchor"` + relAttr + target + `>` +
+	return `<li ` + wrapperAttrs(ctx, b, "wp-social-link wp-social-link-"+service) + `><a href="` + wp.EscURL(rawURL) + `" class="wp-block-social-link-anchor"` + relAttr + target + `>` +
 		socialLinkIcon(service) + `<span class="` + labelClass + `">` + html.EscapeString(label) + `</span></a></li>`
 }
 
@@ -784,7 +784,7 @@ func renderAvatarBlock(ctx context.Context, b *blocks.Block, _ string) string {
 		}
 		img = fmt.Sprintf(`<a href="%s" target="%s" %s class="wp-block-avatar__link">%s</a>`, html.EscapeString(rc.lb.AuthorLink(u.ID, u.Nicename)), html.EscapeString(target), label, img)
 	}
-	return `<div ` + wrapperClass(b, "") + `>` + img + `</div>`
+	return `<div ` + wrapperAttrs(ctx, b, "") + `>` + img + `</div>`
 }
 
 // Footnotes ----------------------------------------------------------------------------------------
@@ -820,7 +820,7 @@ func renderFootnotesBlock(ctx context.Context, b *blocks.Block, _ string) string
 	for i, n := range notes {
 		fmt.Fprintf(&sb, `<li id="%s">%s <a href="#%s-link" aria-label="Jump to footnote reference %d">↩︎</a></li>`, html.EscapeString(n.ID), wp.KsesPost(n.Content), html.EscapeString(n.ID), i+1)
 	}
-	return `<ol ` + wrapperClass(b, "") + `>` + sb.String() + `</ol>`
+	return `<ol ` + wrapperAttrs(ctx, b, "") + `>` + sb.String() + `</ol>`
 }
 
 // filterFootnotesMeta is _wp_filter_post_meta_footnotes(), the sanitize_post_meta_footnotes filter for

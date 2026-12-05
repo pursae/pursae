@@ -1,0 +1,235 @@
+package server
+
+import (
+	"context"
+	"encoding/json"
+	"io/fs"
+	"log"
+	"regexp"
+	"sync"
+
+	"wpgo/internal/blocks"
+	"wpgo/internal/blocksupports"
+	"wpgo/internal/themejson"
+)
+
+// Block supports on every render (WordPress' render_block_data / render_block filters): layout
+// (wp-container-* classes and their rules), elements (wp-elements-*) and block style variations
+// (is-style-<name>--N), ported in internal/blocksupports. The per-instance CSS they write is printed in
+// the page's head where blockSupportsMarker stands (core-block-supports, block-style-variation-styles).
+
+const blockSupportsMarker = "<!--wpgo:block-supports-->\n"
+
+// themeJSONData is the theme.json tree block supports read for a theme.
+type themeJSONData struct {
+	tree   *themejson.Tree
+	blocks *themejson.Blocks
+}
+
+var (
+	themeJSONCache sync.Map // theme slug → *themeJSONData
+	coreThemeTree  struct {
+		once sync.Once
+		raw  *themejson.Obj
+	}
+)
+
+// themeTreeData returns the merged theme.json of a theme: a block theme with a generated base tree
+// (web/themes/<slug>/theme-json/base.json, from WordPress) uses it; other themes get WordPress' default
+// origin (defaults/core-theme.json), as a classic theme without theme.json does.
+func (s *Server) themeTreeData(t *Theme) *themeJSONData {
+	slug := ""
+	if t != nil {
+		slug = t.Slug
+	}
+	if v, ok := themeJSONCache.Load(slug); ok && s.cfg.WebDir == "" {
+		return v.(*themeJSONData)
+	}
+	core, err := themejson.CoreBlocks()
+	if err != nil {
+		log.Printf("theme.json: %v", err)
+		return nil
+	}
+	d := &themeJSONData{blocks: core}
+	if raw, err := fs.ReadFile(s.web, "themes/"+slug+"/theme-json/base.json"); err == nil && slug != "" {
+		base, err := themejson.DecodeObj(raw)
+		if err == nil {
+			var styles map[string][]string
+			if b, err := fs.ReadFile(s.web, "themes/"+slug+"/theme-json/block-styles.json"); err == nil {
+				_ = json.Unmarshal(b, &styles)
+			}
+			d.blocks = core.WithStyleVariations(styles)
+			d.tree = themejson.FromRaw(base, d.blocks)
+		}
+	}
+	if d.tree == nil {
+		coreThemeTree.once.Do(func() {
+			if o, err := themejson.DecodeObj(coreThemeJSON); err == nil {
+				coreThemeTree.raw = themejson.New(o, "default", core).Raw()
+			}
+		})
+		raw := themejson.NewObj()
+		if coreThemeTree.raw != nil {
+			raw = coreThemeTree.raw.Clone()
+		}
+		d.tree = themejson.FromRaw(raw, core)
+	}
+	themeJSONCache.Store(slug, d)
+	return d
+}
+
+// rcSupports adapts block supports to internal/blocks' render hook for one render.
+type rcSupports struct {
+	ctx   *blocksupports.Context
+	stack []*blocksupports.Block
+	byPtr map[*blocks.Block]*blocksupports.Block
+}
+
+// blockSupports returns the render's block supports (created on first use).
+func (rc *renderCtx) blockSupports() *rcSupports {
+	if rc.supports != nil {
+		return rc.supports
+	}
+	t := rc.theme
+	if t == nil && rc.s != nil {
+		t = rc.s.activeTheme()
+	}
+	d := rc.s.themeTreeData(t)
+	if d == nil {
+		return nil
+	}
+	c := blocksupports.NewContext(d.tree, d.blocks)
+	c.UniqueID = rc.uniqueIDGlobal
+	rc.supports = &rcSupports{ctx: c, byPtr: map[*blocks.Block]*blocksupports.Block{}}
+	return rc.supports
+}
+
+// orderedAttrs returns the block's attributes in their written order.
+func orderedAttrs(b *blocks.Block) *themejson.Obj {
+	if b.RawAttrs != "" {
+		return blocksupports.ParseAttrs(b.RawAttrs)
+	}
+	if len(b.Attrs) == 0 {
+		return themejson.NewObj()
+	}
+	raw, err := json.Marshal(b.Attrs) // a block built in Go: keys sorted, there is no written order
+	if err != nil {
+		return themejson.NewObj()
+	}
+	return blocksupports.ParseAttrs(string(raw))
+}
+
+func (r *rcSupports) Prepare(_ context.Context, b *blocks.Block) *blocks.Block {
+	bb := &blocksupports.Block{Name: b.Name(), Attrs: orderedAttrs(b), InnerContent: b.InnerContent}
+	if n := len(r.stack); n > 0 {
+		bb.ParentLayout = themejson.AsObj(r.stack[n-1].Attrs.Value("layout"))
+	}
+	before, _ := bb.Attrs.Value("className").(string)
+	r.ctx.PrepareBlock(bb)
+	r.stack = append(r.stack, bb)
+	if after, _ := bb.Attrs.Value("className").(string); after != before {
+		cp := *b
+		cp.Attrs = make(map[string]any, len(b.Attrs)+1)
+		for k, v := range b.Attrs {
+			cp.Attrs[k] = v
+		}
+		cp.Attrs["className"] = after
+		r.byPtr[&cp] = bb
+		return &cp
+	}
+	r.byPtr[b] = bb
+	return b
+}
+
+func (r *rcSupports) Finish(_ context.Context, b *blocks.Block, out string) string {
+	bb := r.byPtr[b]
+	delete(r.byPtr, b)
+	if n := len(r.stack); n > 0 {
+		r.stack = r.stack[:n-1]
+	}
+	if bb != nil {
+		out = r.ctx.Render(bb, out)
+	}
+	if f := blockNameFilters[b.Name()]; f != nil { // render_block_{name}, after render_block
+		out = f(out)
+	}
+	return out
+}
+
+// blockSupportsStyles returns the <style> tags of the CSS block supports wrote during a render.
+func blockSupportsStyles(rc *renderCtx) string {
+	if rc == nil || rc.supports == nil {
+		return ""
+	}
+	out := ""
+	if css := rc.supports.ctx.SupportsCSS(); css != "" {
+		out += "<style id='core-block-supports-inline-css'>\n" + escapeStyle(css) + "\n</style>\n"
+	}
+	if css := rc.supports.ctx.VariationCSS(); css != "" {
+		out += "<style id='block-style-variation-styles-inline-css'>\n" + escapeStyle(css) + "\n</style>\n"
+	}
+	return out
+}
+
+var styleCloseRe = regexp.MustCompile(`(?i)</style`)
+
+// escapeStyle keeps a style element's text from closing the element.
+func escapeStyle(css string) string {
+	return styleCloseRe.ReplaceAllString(css, `\3C /style`)
+}
+
+// lazySupports creates the render's block supports on the first block, once the render knows its
+// theme (buildSiteView sets it after the render context is made).
+type lazySupports struct{ rc *renderCtx }
+
+func (l lazySupports) Prepare(ctx context.Context, b *blocks.Block) *blocks.Block {
+	if sup := l.rc.blockSupports(); sup != nil {
+		return sup.Prepare(ctx, b)
+	}
+	return b
+}
+
+func (l lazySupports) Finish(ctx context.Context, b *blocks.Block, out string) string {
+	if sup := l.rc.supports; sup != nil {
+		return sup.Finish(ctx, b, out)
+	}
+	return out
+}
+
+// wrapperAttributes is get_block_wrapper_attributes( $extra ) for the block rendering.
+func (rc *renderCtx) wrapperAttributes(b *blocks.Block, extra ...blocksupports.Attr) string {
+	sup := rc.blockSupports()
+	if sup == nil {
+		return ""
+	}
+	bb := sup.byPtr[b]
+	if bb == nil {
+		bb = &blocksupports.Block{Name: b.Name(), Attrs: orderedAttrs(b), InnerContent: b.InnerContent}
+	}
+	return sup.ctx.WrapperAttributes(bb, extra)
+}
+
+// wrapperAttrs is get_block_wrapper_attributes( array( 'class' => $extra ) ) for a block rendering
+// (the block supports' classes and styles); outside a render, the block's own classes.
+func wrapperAttrs(ctx context.Context, b *blocks.Block, extra string) string {
+	if rc := renderFrom(ctx); rc != nil && rc.s != nil {
+		var attrs []blocksupports.Attr
+		if extra != "" {
+			attrs = append(attrs, blocksupports.Attr{Name: "class", Value: extra})
+		}
+		if out := rc.wrapperAttributes(b, attrs...); out != "" {
+			return out
+		}
+	}
+	return wrapperClass(b, extra)
+}
+
+// defaultBlockSupports are the block supports of renders outside a page render (REST, previews, …):
+// the active theme's, their CSS not printed.
+func (s *Server) defaultBlockSupports() blocks.Supports {
+	rc := &renderCtx{s: s, lb: s.links(context.Background())}
+	if sup := rc.blockSupports(); sup != nil {
+		return sup
+	}
+	return nil
+}

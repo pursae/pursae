@@ -22,7 +22,8 @@ type BlockMeta struct {
 	HasDuotone      bool
 	StyleVariations *Obj // variation name → selector
 	States          *Obj // custom state → selector
-	Supports        *Obj // layout, __experimentalLayout, spacing.blockGap
+	Supports        *Obj // block.json supports
+	Attributes      *Obj // attribute schemas (type, enum, default)
 }
 
 // Blocks is the block metadata registry, in registration order.
@@ -59,6 +60,7 @@ func CoreBlocks() (*Blocks, error) {
 			b.StyleVariations = o.Obj("styleVariations")
 			b.States = o.Obj("states")
 			b.Supports = o.Obj("supports")
+			b.Attributes = o.Obj("attributes")
 			coreBlocks.order = append(coreBlocks.order, name)
 			coreBlocks.m[name] = b
 		}
