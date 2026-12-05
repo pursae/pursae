@@ -57,6 +57,7 @@ func (api *restAPI) registerMisc() {
 	}), nil)
 	api.register("oembed/1.0", "/oembed/1.0/proxy", g(api.oembedProxy), nil)
 	api.register("wp-block-editor/v1", "/wp-block-editor/v1/url-details", g(api.urlDetails), nil) // rest_url_details.go
+	api.register("wp-block-editor/v1", "/wp-block-editor/v1/navigation-fallback", g(api.navigationFallbackRoute), nil) // rest_navigation.go
 }
 
 func typeObject(home, slug, name, singular, base string, hierarchical bool, supports map[string]bool, taxonomies []string, labels map[string]string, edit bool) map[string]any {

@@ -24,11 +24,13 @@ import (
 // (providesContext); here that context travels in the context.Context (navContext).
 //
 // Pursae differences, where WordPress has no equivalent:
-//   - "ref" names a nav menu (there is no wp_navigation post type); its items render as navigation
-//     links/submenus and its name is the navigation's name.
-//   - With no inner blocks and no ref, the menu assigned to the theme's first location (else
-//     "primary") is used before the page-list fallback (WordPress' classic menu fallback creates a
-//     wp_navigation post from it; the markup is the same).
+//   - "ref" names a wp_navigation post as in WordPress; when no wp_navigation post has that id it
+//     names a classic nav menu (sites from before wp_navigation), whose items render as navigation
+//     links/submenus and whose name is the navigation's name.
+//   - With no inner blocks and no ref, the most recently published wp_navigation post is used, else
+//     the menu assigned to the theme's first location (else "primary"), else the page list. A page
+//     view never creates a navigation post (WordPress' get_fallback() does; here only the editor's
+//     /wp-block-editor/v1/navigation-fallback does); the markup is the same.
 //   - A navigation link to a post or term follows its current permalink, and page-list titles are
 //     escaped as text (wp_kses_post would keep <a>/<img> inside the link).
 
@@ -311,28 +313,49 @@ func renderNavigationBlock(ctx context.Context, b *blocks.Block, _ string) strin
 	}
 	menuName := ""
 	var menu []*store.MenuItem
-	if ref := attrInt(b, "ref", 0); ref > 0 {
+	ref := attrInt(b, "ref", 0)
+	useFallback := len(inner) == 0
+	if ref > 0 {
 		inner = nil
-		if tree, err := rc.s.store.MenuTree(ctx, int64(ref)); err == nil {
-			menu = tree
-		}
-		if menus, err := rc.s.store.Menus(ctx); err == nil {
-			for _, m := range menus {
-				if m.ID == int64(ref) {
-					menuName = m.Name
+		if blks, title, ok := rc.s.navigationPostBlocks(ctx, int64(ref)); ok {
+			// get_inner_blocks_from_navigation_post(): a published wp_navigation post's blocks and title.
+			inner, menuName = blks, title
+			useFallback = len(inner) == 0
+		} else if ok = rc.s.isNavigationPost(ctx, int64(ref)); ok {
+			useFallback = true // an unpublished navigation post renders the fallback
+		} else {
+			useFallback = false
+			// Pursae before wp_navigation: ref names a classic nav menu.
+			if tree, err := rc.s.store.MenuTree(ctx, int64(ref)); err == nil {
+				menu = tree
+			}
+			if menus, err := rc.s.store.Menus(ctx); err == nil {
+				for _, m := range menus {
+					if m.ID == int64(ref) {
+						menuName = m.Name
+					}
 				}
 			}
 		}
-	} else if len(inner) == 0 {
-		if t := rc.s.activeTheme(); t != nil {
-			for _, loc := range t.MenuLocations {
-				if menu, _ = rc.s.store.MenuAt(ctx, loc.Slug); len(menu) > 0 {
-					break
+	}
+	if useFallback {
+		// block_core_navigation_get_fallback_blocks(): the most recently published navigation menu
+		// (without creating one on a page view), else the classic menu, else the page list below.
+		cacheDep(ctx, "archive:wp_navigation")
+		if p := rc.s.latestNavigation(ctx); p != nil {
+			inner = navInnerFromContent(p.Content)
+		}
+		if len(inner) == 0 {
+			if t := rc.s.activeTheme(); t != nil {
+				for _, loc := range t.MenuLocations {
+					if menu, _ = rc.s.store.MenuAt(ctx, loc.Slug); len(menu) > 0 {
+						break
+					}
 				}
 			}
-		}
-		if len(menu) == 0 {
-			menu, _ = rc.s.store.MenuAt(ctx, "primary")
+			if len(menu) == 0 {
+				menu, _ = rc.s.store.MenuAt(ctx, "primary")
+			}
 		}
 	}
 	hasSubmenus := false
@@ -344,7 +367,7 @@ func renderNavigationBlock(ctx context.Context, b *blocks.Block, _ string) strin
 			}
 		}
 		inner = []navInner{{markup: navMenuItems(menu, a), name: "core/navigation-link"}}
-	} else if len(inner) == 0 && attrInt(b, "ref", 0) <= 0 {
+	} else if len(inner) == 0 && useFallback {
 		inner = []navInner{{block: pageListFallbackBlock(), name: "core/page-list"}}
 	}
 	// Prevent navigation blocks referencing themselves from rendering.
@@ -1240,6 +1263,35 @@ func renderPageListBlock(ctx context.Context, b *blocks.Block, _ string) string 
 }
 
 // pageListFallbackBlock is the navigation's fallback block: an attribute-less core/page-list.
+// navigationPostBlocks is get_inner_blocks_from_navigation_post(): the blocks and title of the
+// published wp_navigation post id; ok is false when id is not a published navigation post.
+func (s *Server) navigationPostBlocks(ctx context.Context, id int64) (inner []navInner, title string, ok bool) {
+	cacheDep(ctx, "post:"+itoa64(id))
+	p, err := s.store.GetPost(ctx, id)
+	if err != nil || p.Type != "wp_navigation" || p.Status != "publish" {
+		return nil, "", false
+	}
+	return navInnerFromContent(p.Content), p.Title, true
+}
+
+// isNavigationPost reports whether id is a wp_navigation post, whatever its status.
+func (s *Server) isNavigationPost(ctx context.Context, id int64) bool {
+	p, err := s.store.GetPost(ctx, id)
+	return err == nil && p.Type == "wp_navigation"
+}
+
+// navInnerFromContent parses a navigation post's content without the whitespace-only freeform blocks
+// (block_core_navigation_filter_out_empty_blocks()).
+func navInnerFromContent(content string) []navInner {
+	var out []navInner
+	for _, ib := range blocks.Parse(content) {
+		if ib.BlockName != nil {
+			out = append(out, navInner{block: ib, name: ib.Name()})
+		}
+	}
+	return out
+}
+
 func pageListFallbackBlock() *blocks.Block {
 	name := "core/page-list"
 	return &blocks.Block{BlockName: &name, Attrs: map[string]any{}}
