@@ -46,7 +46,7 @@ func TestBlockOnlyThemes(t *testing.T) {
 						t.Errorf("%s: missing %q", u, want)
 					}
 				}
-				for _, bad := range []string{"Template error", "{{theme_uri}}", globalStylesMarker, "wp-block-library-css"} {
+				for _, bad := range []string{"Template error", "{{theme_uri}}", blockSupportsMarker, "wp-block-library-css"} {
 					if strings.Contains(body, bad) {
 						t.Errorf("%s: unexpected %q", u, bad)
 					}
