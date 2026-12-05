@@ -98,6 +98,11 @@ type paoAddon struct {
 
 var paoTypes = []gooOpt{{"multiple_choice", "Multiple Choice"}, {"checkbox", "Checkboxes"}, {"custom_text", "Short Text"}, {"custom_textarea", "Long Text"},
 	{"file_upload", "File Upload"}, {"custom_price", "Customer Defined Price"}, {"input_multiplier", "Quantity"}, {"datepicker", "Date Picker"}, {"heading", "Heading"}}
+
+// paoMaxCustomPrice caps a customer-entered (custom_price) amount even when the add-on sets no Max.
+// Times gooMaxLineQty it stays far below the float64 range, so no line total can reach +Inf.
+const paoMaxCustomPrice = 1e12
+
 var paoPriceTypes = []gooOpt{{"flat_fee", "Flat Fee"}, {"quantity_based", "Quantity Based"}, {"percentage_based", "Percentage Based"}}
 
 func paoDecode(v any) []paoAddon {
@@ -607,7 +612,9 @@ func paoAddToCart(s *Server, ctx context.Context, p *gooProduct, qty int, form m
 			add(a, v, v, paoAdjusted(a), a.PriceType)
 		case "custom_price":
 			f, err := strconv.ParseFloat(v, 64)
-			if err != nil || f < 0 || math.IsNaN(f) || math.IsInf(f, 0) { // ParseFloat accepts "NaN" and "Inf"
+			// ParseFloat accepts "NaN" and "Inf"; a finite but huge amount (1e308) overflows to +Inf
+			// once multiplied by the quantity, so an amount above paoMaxCustomPrice is refused too.
+			if err != nil || f < 0 || math.IsNaN(f) || math.IsInf(f, 0) || f > paoMaxCustomPrice {
 				return gooCartErr(`Please enter a valid amount for &quot;%s&quot;.`, label)
 			}
 			if a.Restrictions && a.Min > 0 && f < a.Min {
