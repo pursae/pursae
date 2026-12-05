@@ -100,6 +100,8 @@ type restRequest struct {
 	// WooCommerce's PUT shipping/zones/{id}/locations takes one). Body stays empty then.
 	BodyList []any
 	Method   string
+	// RawBody is the JSON object body as sent (theme.json bodies keep their key order, which Body loses).
+	RawBody []byte
 }
 
 func (r *restRequest) ID() int64 {
@@ -557,6 +559,7 @@ func restDecodeJSON(c *gin.Context, u *store.User, req *restRequest) bool {
 		restErr(c, http.StatusBadRequest, "rest_invalid_json", "Invalid JSON body passed.")
 		return false
 	}
+	req.RawBody = body
 	return true
 }
 

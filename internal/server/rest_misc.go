@@ -47,15 +47,7 @@ func (api *restAPI) registerMisc() {
 		restJSON(c, http.StatusOK, map[string]any{})
 	}), nil)
 	api.register("wp/v2", "/wp/v2/template-parts", g(func(c *gin.Context, r *restRequest) { restJSON(c, http.StatusOK, []any{}) }), nil)
-	api.register("wp/v2", `/wp/v2/global-styles/themes/(?P<stylesheet>[\w-]+)`, g(func(c *gin.Context, r *restRequest) {
-		restJSON(c, http.StatusOK, map[string]any{"settings": map[string]any{}, "styles": map[string]any{}})
-	}), nil)
-	api.register("wp/v2", `/wp/v2/global-styles/themes/(?P<stylesheet>[\w-]+)/variations`, g(func(c *gin.Context, r *restRequest) { restJSON(c, http.StatusOK, []any{}) }), nil)
-	api.register("wp/v2", `/wp/v2/global-styles/(?P<id>[\d]+)`, map[string]restHandler{
-		http.MethodGet: func(c *gin.Context, r *restRequest) {
-			restJSON(c, http.StatusOK, map[string]any{"id": r.ID(), "title": map[string]any{"raw": "Custom Styles", "rendered": "Custom Styles"}, "settings": map[string]any{}, "styles": map[string]any{}})
-		},
-	}, nil)
+	api.registerGlobalStyles() // rest_global_styles.go
 	// Server-registered (dynamic) blocks; blocks the editor registers in JS only are not known here.
 	api.register("wp/v2", "/wp/v2/block-types", g(func(c *gin.Context, r *restRequest) {
 		ns := c.Query("namespace")

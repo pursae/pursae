@@ -22,27 +22,29 @@ const blockSupportsMarker = "<!--wpgo:block-supports-->\n"
 
 // themeJSONData is the theme.json tree block supports read for a theme.
 type themeJSONData struct {
-	tree   *themejson.Tree
-	blocks *themejson.Blocks
+	tree       *themejson.Tree
+	blocks     *themejson.Blocks
+	blockTheme bool // a block theme with a generated theme.json base tree
 }
 
 var (
-	themeJSONCache sync.Map // theme slug → *themeJSONData
+	themeJSONCache sync.Map // theme slug → *themeJSONData, merged with the user's global styles
+	themeBaseCache sync.Map // theme slug → *themeJSONData, the theme's own
 	coreThemeTree  struct {
 		once sync.Once
 		raw  *themejson.Obj
 	}
 )
 
-// themeTreeData returns the merged theme.json of a theme: a block theme with a generated base tree
-// (web/themes/<slug>/theme-json/base.json, from WordPress) uses it; other themes get WordPress' default
-// origin (defaults/core-theme.json), as a classic theme without theme.json does.
-func (s *Server) themeTreeData(t *Theme) *themeJSONData {
+// themeBaseTree returns a theme's theme.json without the user's styles: a block theme with a generated
+// base tree (web/themes/<slug>/theme-json/base.json, from WordPress) uses it; other themes get
+// WordPress' default origin (defaults/core-theme.json), as a classic theme without theme.json does.
+func (s *Server) themeBaseTree(t *Theme) *themeJSONData {
 	slug := ""
 	if t != nil {
 		slug = t.Slug
 	}
-	if v, ok := themeJSONCache.Load(slug); ok && s.cfg.WebDir == "" {
+	if v, ok := themeBaseCache.Load(slug); ok && s.cfg.WebDir == "" {
 		return v.(*themeJSONData)
 	}
 	core, err := themejson.CoreBlocks()
@@ -60,6 +62,7 @@ func (s *Server) themeTreeData(t *Theme) *themeJSONData {
 			}
 			d.blocks = core.WithStyleVariations(styles)
 			d.tree = themejson.FromRaw(base, d.blocks)
+			d.blockTheme = true
 		}
 	}
 	if d.tree == nil {
@@ -74,8 +77,40 @@ func (s *Server) themeTreeData(t *Theme) *themeJSONData {
 		}
 		d.tree = themejson.FromRaw(raw, core)
 	}
+	themeBaseCache.Store(slug, d)
+	return d
+}
+
+// themeTreeData returns a theme's merged theme.json: the theme's, with the user's global styles of a
+// block theme (the Site Editor's Styles) merged on top (WP_Theme_JSON_Resolver::get_merged_data()).
+func (s *Server) themeTreeData(t *Theme) *themeJSONData {
+	slug := ""
+	if t != nil {
+		slug = t.Slug
+	}
+	if v, ok := themeJSONCache.Load(slug); ok && s.cfg.WebDir == "" {
+		return v.(*themeJSONData)
+	}
+	base := s.themeBaseTree(t)
+	if base == nil {
+		return nil
+	}
+	d := &themeJSONData{blocks: base.blocks, blockTheme: base.blockTheme, tree: themejson.FromRaw(base.tree.Raw().Clone(), base.blocks)}
+	if base.blockTheme {
+		if p, err := s.userGlobalStylesPost(context.Background(), slug, false); err == nil {
+			if user := userGlobalStylesData(p); user != nil {
+				d.tree.Merge(themejson.New(user, "custom", base.blocks))
+			}
+		}
+	}
 	themeJSONCache.Store(slug, d)
 	return d
+}
+
+// globalStylesChanged drops the cached merged theme.json of a theme (its user styles were saved).
+func (s *Server) globalStylesChanged(slug string) {
+	themeJSONCache.Delete(slug)
+	s.purgeTags("home", "widgets", "feed")
 }
 
 // rcSupports adapts block supports to internal/blocks' render hook for one render.
@@ -122,7 +157,6 @@ func orderedAttrs(b *blocks.Block) *themejson.Obj {
 
 func (r *rcSupports) Prepare(_ context.Context, b *blocks.Block) *blocks.Block {
 	bb := &blocksupports.Block{Name: b.Name(), Attrs: orderedAttrs(b), InnerContent: b.InnerContent}
-	r.rendered[b.Name()] = true
 	if n := len(r.stack); n > 0 {
 		bb.ParentLayout = themejson.AsObj(r.stack[n-1].Attrs.Value("layout"))
 	}
@@ -154,6 +188,9 @@ func (r *rcSupports) Finish(_ context.Context, b *blocks.Block, out string) stri
 	}
 	if f := blockNameFilters[b.Name()]; f != nil { // render_block_{name}, after render_block
 		out = f(out)
+	}
+	if out != "" { // WP_Block::render() enqueues a block's styles only when it prints something
+		r.rendered[b.Name()] = true
 	}
 	return out
 }
@@ -220,6 +257,9 @@ func (rc *renderCtx) wrapperAttributes(b *blocks.Block, extra ...blocksupports.A
 // wrapperAttrs is get_block_wrapper_attributes( array( 'class' => $extra ) ) for a block rendering
 // (the block supports' classes and styles); outside a render, the block's own classes.
 func wrapperAttrs(ctx context.Context, b *blocks.Block, extra string) string {
+	if ctx == nil {
+		return wrapperClass(b, extra)
+	}
 	if rc := renderFrom(ctx); rc != nil && rc.s != nil {
 		var attrs []blocksupports.Attr
 		if extra != "" {

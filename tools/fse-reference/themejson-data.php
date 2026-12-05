@@ -121,6 +121,16 @@ ksort( $styles );
 $dir = $repo . '/web/themes/twentytwentyfive/theme-json';
 write_json( $dir . '/block-styles.json', $styles );
 
+// WP_Theme_JSON::remove_insecure_properties() of a hostile user origin (no user: edit_css is denied).
+$insecure_in = $repo . '/internal/themejson/testdata/insecure-input.json';
+if ( file_exists( $insecure_in ) ) {
+	$out = WP_Theme_JSON::remove_insecure_properties( json_decode( file_get_contents( $insecure_in ), true ), 'custom' );
+	write_json( $repo . '/internal/themejson/testdata/insecure-want.json', $out );
+}
+
 $tree = WP_Theme_JSON_Resolver::get_merged_data( 'theme' )->get_raw_data();
 write_json( $dir . '/base.json', $tree );
+// The theme's style variations (styles/*.json), as GET /wp/v2/global-styles/themes/<theme>/variations
+// answers them.
+write_json( $dir . '/variations.json', WP_Theme_JSON_Resolver::get_style_variations() );
 echo 'blocks ', count( $core ), ', theme block styles ', count( $styles ), ', base.json ', strlen( json_encode( $tree ) ), " bytes\n";

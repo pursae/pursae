@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -37,6 +38,12 @@ func TestBlockTemplatePagesMatchWordPress(t *testing.T) {
 			_, body, _ := getPage(t, anon, ts.URL+path)
 			// The fixture site's URL is http://example.test (WordPress' reference run).
 			got := strings.ReplaceAll(siteBlocksHTML(t, body), ts.URL, "http://example.test")
+			// The page's global styles (theme + user Styles + the rendered blocks' styles) are WordPress'.
+			if m := globalStylesRe.FindStringSubmatch(body); m == nil {
+				t.Errorf("no global-styles inline style")
+			} else {
+				fseref.CompareCSS(t, fc.Name+" global-styles", fc.Style("global-styles"), m[1])
+			}
 			if got == "" {
 				t.Fatalf("%s: no wp-site-blocks in the page:\n%.2000s", path, body)
 			}
@@ -60,6 +67,8 @@ func TestBlockTemplatePagesMatchWordPress(t *testing.T) {
 		})
 	}
 }
+
+var globalStylesRe = regexp.MustCompile(`(?s)<style id='global-styles-inline-css'>\n(.*?)\n</style>`)
 
 // fixturePath is the URL of a fixture's request.
 func fixturePath(fc *fseref.Case) string {
@@ -141,6 +150,18 @@ func setupFixtureSite(t *testing.T, srv *Server, fc *fseref.Case) {
 		next = p.ID + 1
 	}
 	_, _ = pool.Exec(ctx, `DELETE FROM posts WHERE status = 'trash' AND title = 'gap'`)
+	_, _ = pool.Exec(ctx, `DELETE FROM posts WHERE type = 'wp_global_styles'`)
+	if len(fc.Fixture.UserStyles) > 0 { // the Site Editor's Styles, saved as the theme's user global styles
+		p, err := srv.userGlobalStylesPost(ctx, "twentytwentyfive", true)
+		if err != nil {
+			t.Fatal(err)
+		}
+		p.Content = `{"version":3,"isGlobalStylesUserThemeJSON":true,` + strings.TrimPrefix(strings.TrimSpace(string(fc.Fixture.UserStyles)), "{")
+		if err := srv.store.UpdatePost(ctx, p, 1); err != nil {
+			t.Fatal(err)
+		}
+	}
+	srv.globalStylesChanged("twentytwentyfive")
 	for slug, content := range fc.Fixture.Templates {
 		typ := wpTemplateType
 		if strings.HasPrefix(slug, "parts/") {
