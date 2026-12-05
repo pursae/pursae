@@ -58,6 +58,10 @@ func TestSiteEditorScreen(t *testing.T) {
 			t.Errorf("block theme menu has %s", bad)
 		}
 	}
+	// Appearance › Themes: the active block theme's Customize opens the Site Editor.
+	if _, themes, _ := get(t, c, ts.URL+"/wp-admin/themes"); !strings.Contains(themes, `"customize":"/wp-admin/site-editor"`) {
+		t.Errorf("themes screen: Customize does not open the Site Editor")
+	}
 	// A subscriber may not open it.
 	anon := &http.Client{CheckRedirect: c.CheckRedirect}
 	if code, _, _ := get(t, anon, ts.URL+"/wp-admin/site-editor?"+url.Values{"p": {"/"}}.Encode()); code == http.StatusOK {
