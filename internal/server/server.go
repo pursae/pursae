@@ -432,6 +432,7 @@ func (s *Server) routes() *gin.Engine {
 	s.registerGoocommerce(r, admin) // Goocommerce: assets and screens (goocommerce.go)
 	s.registerGoCDN(admin)          // GoCDN screens (gocdn.go)
 	s.registerHeadlessGo(admin)     // HeadlessGo screens (headlessgo.go)
+	admin.GET("/site-editor", s.siteEditor) // site_editor.go
 	admin.GET("/customize", s.customizeScreen)
 	admin.POST("/customize", s.customizeSave)
 	admin.GET("/:screen", s.notYet)

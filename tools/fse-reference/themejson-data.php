@@ -135,6 +135,15 @@ ksort( $styles );
 $dir = $repo . '/web/themes/' . $slug . '/theme-json';
 write_json( $dir . '/block-styles.json', $styles );
 
+// get_default_block_template_types() and get_allowed_block_template_part_areas(), as the Site Editor's
+// settings carry them (defaultTemplateTypes, defaultTemplatePartAreas).
+$types = array();
+foreach ( get_default_block_template_types() as $slug => $type ) {
+	$type['slug'] = (string) $slug;
+	$types[]      = $type;
+}
+write_json( $repo . '/internal/server/defaults/block-template-types.json', array( 'templateTypes' => $types, 'templatePartAreas' => get_allowed_block_template_part_areas() ) );
+
 // WP_Theme_JSON::remove_insecure_properties() of a hostile user origin (no user: edit_css is denied).
 $insecure_in = $repo . '/internal/themejson/testdata/insecure-input.json';
 if ( file_exists( $insecure_in ) ) {
