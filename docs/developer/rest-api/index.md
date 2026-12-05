@@ -45,11 +45,11 @@ cookie + nonce and Application Passwords — is on [authentication](authenticati
 
 ## Differences from WordPress
 
-- No `wp-site-health/v1`, `wp/v2/plugins`, `wp/v2/templates` (returns an empty list) or
-  `wp/v2/font-families` yet.
+- No `wp-site-health/v1` or `wp/v2/plugins` yet.
 - `wp/v2/block-types` lists only the blocks registered on the server; the editor ships the rest
   client-side. Pattern directory and block directory searches return empty lists. Templates,
-  template parts and global styles are stubs (there is no Site Editor; site-wide design is done in
-  [Pursae Web Builder](../web-builder-site-editor.md)).
+  template parts, global styles and `view-config` work like WordPress 7.1 for the Site Editor of a
+  block theme (Appearance › Editor); with [Pursae Web Builder](../web-builder-site-editor.md) active
+  the Theme Builder designs the site instead.
 - The index advertises `application-passwords` authentication; create and revoke them under
   Users › Profile › Application Passwords ([authentication](authentication.md)).

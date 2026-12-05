@@ -208,17 +208,38 @@ func (api *restAPI) globalStylesSave(c *gin.Context, r *restRequest) {
 			}
 		}
 	}
-	config.Set("version", 3)
 	theme, _ := p.Meta["theme"].(string)
 	t := api.s.themeFor(theme)
 	if t == nil {
 		t = api.s.activeTheme()
 	}
-	d := api.s.themeBaseTree(t)
-	if d == nil {
+	content, ok := api.s.cleanUserGlobalStyles(u, config, t)
+	if !ok {
 		restErr(c, http.StatusInternalServerError, "rest_global_styles", "The theme has no theme.json.")
 		return
 	}
+	p.Content = content
+	if title, ok := r.Str(c, "title"); ok && title != "" {
+		p.Title = title
+	}
+	if err := api.s.store.UpdatePost(ctx, p, u.ID); err != nil {
+		restErr(c, http.StatusInternalServerError, "rest_global_styles", err.Error())
+		return
+	}
+	api.s.globalStylesChanged(t.Slug)
+	restJSON(c, http.StatusOK, api.globalStylesObject(c, p))
+}
+
+// cleanUserGlobalStyles is the stored content of user global styles config (settings and styles) for
+// theme t, as u saves it: remove_insecure_properties() without unfiltered_html (WordPress' kses filter
+// on global styles), and for everyone the hardening that drops style values breaking out of their
+// declaration. ok is false when t has no theme.json.
+func (s *Server) cleanUserGlobalStyles(u *store.User, config *themejson.Obj, t *Theme) (string, bool) {
+	d := s.themeBaseTree(t)
+	if d == nil {
+		return "", false
+	}
+	config.Set("version", 3)
 	if !u.Can("unfiltered_html", nil) {
 		config = themejson.RemoveInsecureProperties(config, "custom", d.blocks, u.Can("edit_css", nil))
 	} else {
@@ -233,16 +254,7 @@ func (api *restAPI) globalStylesSave(c *gin.Context, r *restRequest) {
 		}
 	}
 	raw, _ := json.Marshal(saved)
-	p.Content = string(raw)
-	if title, ok := r.Str(c, "title"); ok && title != "" {
-		p.Title = title
-	}
-	if err := api.s.store.UpdatePost(ctx, p, u.ID); err != nil {
-		restErr(c, http.StatusInternalServerError, "rest_global_styles", err.Error())
-		return
-	}
-	api.s.globalStylesChanged(t.Slug)
-	restJSON(c, http.StatusOK, api.globalStylesObject(c, p))
+	return string(raw), true
 }
 
 // globalStylesRevisions is GET /wp/v2/global-styles/{parent}/revisions.
