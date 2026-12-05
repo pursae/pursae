@@ -124,7 +124,7 @@ func TestListScreensBatched(t *testing.T) {
 
 	stmts, body := measure(anon, single)
 	atMostOnce("single post", stmts, avatarByEmail, "FROM media WHERE id = $1")
-	if n := strings.Count(body, "<div class=\"comment-author vcard\">\n\t\t\t\t\t\t\t<img alt='' src='"); n < 8 {
+	if n := strings.Count(body, "photo wp-block-avatar__image'"); n < 8 { // Twenty Twenty-Five's Comments block: one Avatar block per comment
 		t.Errorf("single post: %d comment avatars", n)
 	}
 	if !strings.Contains(body, "/wp-content/uploads/2026/11/avatar") {

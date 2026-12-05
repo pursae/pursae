@@ -131,13 +131,13 @@ func registerMoreQueryBlocks(s *Server) {
 		if p == nil || tax == "" {
 			return ""
 		}
-		byPost, err := rc.s.store.TermsForPosts(ctx, []int64{p.ID}, tax)
-		if err != nil || len(byPost[p.ID]) == 0 {
+		terms := rc.s.postTerms(ctx, p.ID, tax) // the request memo (prefetchPosts loaded the loop's terms)
+		if len(terms) == 0 {
 			return ""
 		}
 		sep := attrStr(b, "separator", ", ")
 		var links []string
-		for _, t := range byPost[p.ID] {
+		for _, t := range terms {
 			links = append(links, `<a href="`+html.EscapeString(rc.lb.TermLink(t))+`" rel="tag">`+html.EscapeString(t.Name)+`</a>`)
 		}
 		out := strings.Join(links, `<span class="wp-block-post-terms__separator">`+html.EscapeString(sep)+`</span>`)
@@ -362,7 +362,7 @@ func registerMoreQueryBlocks(s *Server) {
 }
 
 func (s *Server) approvedCommentCount(ctx context.Context, postID int64) int {
-	list, _ := s.store.ApprovedComments(ctx, postID, "asc", "")
+	list, _ := s.approvedComments(ctx, postID, "asc", "")
 	return len(list)
 }
 
@@ -389,7 +389,7 @@ func (s *Server) commentBlockState(rc *renderCtx, p *store.Post) *commentState {
 	if rc.c != nil {
 		ctx = rc.c.Request.Context()
 	}
-	comments, _ := s.store.ApprovedComments(ctx, p.ID, "asc", pendingEmail)
+	comments, _ := s.approvedComments(ctx, p.ID, "asc", pendingEmail)
 	// The e-mail cookie only selects candidates: a pending comment is shown to its proven author
 	// (logged in, or the signed pending-comments cookie), as in commentsView.
 	if rc.c != nil {

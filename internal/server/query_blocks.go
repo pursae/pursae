@@ -141,8 +141,8 @@ func registerQueryBlocks(s *Server) {
 		if p == nil || p.FeaturedMediaID == 0 {
 			return ""
 		}
-		a, err := rc.s.store.GetAttachment(ctx, p.FeaturedMediaID)
-		if err != nil {
+		a := rc.s.attachmentsByIDs(ctx, []int64{p.FeaturedMediaID})[p.FeaturedMediaID] // the request memo (prefetchPosts)
+		if a == nil {
 			return ""
 		}
 		size := attrStr(b, "sizeSlug", "post-thumbnail")
@@ -266,6 +266,9 @@ func loopPost(ctx context.Context) (*renderCtx, *store.Post) {
 	}
 	if rc.q != nil && rc.q.Post != nil && rc.q.Post.ID == id {
 		return rc, rc.q.Post
+	}
+	if p := rc.loopPosts[id]; p != nil {
+		return rc, p // the Query Loop listed it with the query's visibility already applied
 	}
 	p, err := rc.s.store.GetPost(ctx, id)
 	if err != nil || p.Status != "publish" && (rc.user == nil || !rc.user.Can("read_post", p)) {
@@ -414,6 +417,15 @@ func renderPostTemplateBlock(ctx context.Context, b *blocks.Block, _ string) str
 	rc.mainLoop = rc.mainLoop || st.inherit // the main query's loop: in_the_loop() && is_main_query(), its first images are not lazy
 	rc.depth++
 	defer func() { rc.depth-- }()
+	// The loop's terms, authors and featured images in one query each (prefetchPosts), and its posts
+	// for loopPost.
+	rc.s.prefetchPosts(ctx, posts)
+	if rc.loopPosts == nil {
+		rc.loopPosts = map[int64]*store.Post{}
+	}
+	for _, p := range posts {
+		rc.loopPosts[p.ID] = p
+	}
 	var sb strings.Builder
 	for _, p := range posts {
 		rc.postID = p.ID

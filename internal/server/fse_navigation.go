@@ -314,6 +314,7 @@ func renderNavigationBlock(ctx context.Context, b *blocks.Block, _ string) strin
 	}
 	menuName := ""
 	var menu []*store.MenuItem
+	menuResolved := false
 	ref := attrInt(b, "ref", 0)
 	useFallback := len(inner) == 0
 	if ref > 0 {
@@ -347,21 +348,25 @@ func renderNavigationBlock(ctx context.Context, b *blocks.Block, _ string) strin
 			inner = navInnerFromContent(p.Content)
 		}
 		if len(inner) == 0 {
+			// Resolved once per request (resolvedMenuAt): the view resolved the same locations.
 			if t := rc.s.activeTheme(); t != nil {
 				for _, loc := range t.MenuLocations {
-					if menu, _ = rc.s.store.MenuAt(ctx, loc.Slug); len(menu) > 0 {
+					if menu = rc.s.resolvedMenuAt(ctx, loc.Slug, rc.lb, rc.q); len(menu) > 0 {
 						break
 					}
 				}
 			}
 			if len(menu) == 0 {
-				menu, _ = rc.s.store.MenuAt(ctx, "primary")
+				menu = rc.s.resolvedMenuAt(ctx, "primary", rc.lb, rc.q)
 			}
+			menuResolved = true
 		}
 	}
 	hasSubmenus := false
 	if len(menu) > 0 {
-		menu = rc.s.resolveMenu(ctx, menu, rc.lb, rc.q)
+		if !menuResolved {
+			menu = rc.s.resolveMenu(ctx, menu, rc.lb, rc.q)
+		}
 		for _, it := range menu {
 			if len(it.Children) > 0 {
 				hasSubmenus = true

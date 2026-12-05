@@ -6,6 +6,7 @@ import (
 	"strings"
 	"sync"
 
+	"wpgo/internal/links"
 	"wpgo/internal/store"
 )
 
@@ -28,6 +29,20 @@ type viewMemo struct {
 	// block or shortcode in the content); deps are the narrower tags of what else it lists.
 	widgets bool
 	deps    map[string]bool
+
+	// main is the main query's result (mainPosts), kept for the query that asked for it: a block
+	// template's inherit Query Loop lists the posts the view already loaded instead of querying again.
+	main *mainResult
+
+	// menus are the classic menus by location (menuAtLocation); templates are the user's published
+	// templates or template parts by post type, then theme (userBlockTemplate).
+	menus     map[string][]*store.MenuItem
+	templates map[string][]*store.Post
+	// comments are ApprovedComments results by "post|order|email"; adjacent are a post's previous and
+	// next posts by "id|previous" (the view and a block template's blocks both ask).
+	resolvedMenus map[string][]*store.MenuItem // resolvedMenuAt
+	comments      map[string][]*store.Comment
+	adjacent      map[string]*store.Post
 
 	thumbSeen bool // a post thumbnail was printed (thumbnailLoading)
 }
@@ -571,4 +586,88 @@ func (s *Server) attachmentsByIDs(ctx context.Context, ids []int64) map[int64]*s
 		}
 	}
 	return out
+}
+
+// menuAtLocation is store.MenuAt through the request memo: the view's menus and a block theme's
+// navigation fallback read each location once.
+func (s *Server) menuAtLocation(ctx context.Context, location string) ([]*store.MenuItem, error) {
+	m := viewMemoFrom(ctx)
+	if m != nil {
+		m.mu.Lock()
+		items, ok := m.menus[location]
+		m.mu.Unlock()
+		if ok {
+			return items, nil
+		}
+	}
+	items, err := s.store.MenuAt(ctx, location)
+	if err == nil && m != nil {
+		m.mu.Lock()
+		if m.menus == nil {
+			m.menus = map[string][]*store.MenuItem{}
+		}
+		m.menus[location] = items
+		m.mu.Unlock()
+	}
+	return items, err
+}
+
+// approvedComments is store.ApprovedComments through the request memo. Callers filter the slice and
+// thread the comments (store.CommentTree sets Children and Depth), so each gets its own copies.
+func (s *Server) approvedComments(ctx context.Context, postID int64, order, pendingEmail string) ([]*store.Comment, error) {
+	m := viewMemoFrom(ctx)
+	if m == nil {
+		return s.store.ApprovedComments(ctx, postID, order, pendingEmail)
+	}
+	key := itoa64(postID) + "|" + order + "|" + pendingEmail
+	m.mu.Lock()
+	list, ok := m.comments[key]
+	m.mu.Unlock()
+	if !ok {
+		var err error
+		if list, err = s.store.ApprovedComments(ctx, postID, order, pendingEmail); err != nil {
+			return nil, err
+		}
+		m.mu.Lock()
+		if m.comments == nil {
+			m.comments = map[string][]*store.Comment{}
+		}
+		m.comments[key] = list
+		m.mu.Unlock()
+	}
+	out := make([]*store.Comment, len(list))
+	for i, c := range list {
+		cp := *c
+		cp.Children = nil
+		out[i] = &cp
+	}
+	return out, nil
+}
+
+// resolvedMenuAt is the classic menu at a location with resolveMenu applied (links, labels, current
+// items, unpublished targets pruned), built once per request: the view's menus and a block theme's
+// navigation fallback share it.
+func (s *Server) resolvedMenuAt(ctx context.Context, location string, lb *links.Builder, q *siteQuery) []*store.MenuItem {
+	m := viewMemoFrom(ctx)
+	if m != nil {
+		m.mu.Lock()
+		items, ok := m.resolvedMenus[location]
+		m.mu.Unlock()
+		if ok {
+			return items
+		}
+	}
+	items, _ := s.menuAtLocation(ctx, location)
+	if len(items) > 0 {
+		items = s.resolveMenu(ctx, items, lb, q)
+	}
+	if m != nil {
+		m.mu.Lock()
+		if m.resolvedMenus == nil {
+			m.resolvedMenus = map[string][]*store.MenuItem{}
+		}
+		m.resolvedMenus[location] = items
+		m.mu.Unlock()
+	}
+	return items
 }

@@ -34,6 +34,16 @@ var processStateHas = map[string]func(s *Server) bool{
 	"seogoState":                syncMapHas(&seogoState),
 	"wbFormLimiters":            syncMapHas(&wbFormLimiters),
 	"wbTemplateStates":          syncMapHas(&wbTemplateStates),
+	"userStylesCache": func(s *Server) bool {
+		found := false
+		userStylesCache.Range(func(k, _ any) bool {
+			if key, ok := k.(userStylesKey); ok && key.s == s {
+				found = true
+			}
+			return !found
+		})
+		return found
+	},
 	"forumSiteCache": func(s *Server) bool {
 		forumSiteCache.Lock()
 		defer forumSiteCache.Unlock()

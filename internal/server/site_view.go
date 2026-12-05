@@ -152,7 +152,11 @@ func (s *Server) buildSiteView(c *gin.Context, q *siteQuery) (*siteView, error) 
 	}
 	v.Sidebar1 = v.Areas["sidebar-1"]
 	for _, loc := range v.Theme.MenuLocations {
-		if items, _ := s.menuAt(ctx, cs, loc.Slug); len(items) > 0 {
+		if cs == nil {
+			if items := s.resolvedMenuAt(ctx, loc.Slug, lb, q); len(items) > 0 {
+				v.Menus[loc.Slug] = items
+			}
+		} else if items, _ := s.menuAt(ctx, cs, loc.Slug); len(items) > 0 { // a Customizer preview's draft locations
 			items = s.resolveMenu(ctx, items, lb, q)
 			v.Menus[loc.Slug] = items
 		}

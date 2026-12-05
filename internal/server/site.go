@@ -738,7 +738,35 @@ func (s *Server) previewAutosave(c *gin.Context, q *siteQuery, p *store.Post, u 
 }
 
 // mainPosts runs the archive query for a non-singular request.
+// mainResult is a mainPosts result kept on the request memo for its query.
+type mainResult struct {
+	q          *siteQuery
+	posts      []*store.Post
+	total, per int
+}
+
+// mainPosts is the main query's posts, total and page size; the result is kept on the request memo,
+// so the view and a block template's inherit Query Loop run the query once.
 func (s *Server) mainPosts(ctx context.Context, q *siteQuery, u *store.User) ([]*store.Post, int, int, error) {
+	m := viewMemoFrom(ctx)
+	if m != nil {
+		m.mu.Lock()
+		r := m.main
+		m.mu.Unlock()
+		if r != nil && r.q == q {
+			return r.posts, r.total, r.per, nil
+		}
+	}
+	posts, total, per, err := s.queryMainPosts(ctx, q, u)
+	if err == nil && m != nil {
+		m.mu.Lock()
+		m.main = &mainResult{q: q, posts: posts, total: total, per: per}
+		m.mu.Unlock()
+	}
+	return posts, total, per, err
+}
+
+func (s *Server) queryMainPosts(ctx context.Context, q *siteQuery, u *store.User) ([]*store.Post, int, int, error) {
 	perPage := s.settings.Int("posts_per_page")
 	if perPage < 1 {
 		perPage = 10

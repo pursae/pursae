@@ -103,7 +103,7 @@ func (s *Server) commentsView(c *gin.Context, p *store.Post, lb *links.Builder, 
 	}
 	if pendingEmail, err := url.QueryUnescape(pendingEmail); err == nil {
 		// Comments are fetched oldest first; comment_order reverses the top level of the shown page (wp_list_comments reverse_top_level).
-		comments, _ := s.store.ApprovedComments(c, p.ID, "asc", pendingEmail)
+		comments, _ := s.approvedComments(c.Request.Context(), p.ID, "asc", pendingEmail) // the request memo: Comments blocks ask again
 		comments = s.visiblePendingComments(c, comments, u)
 		cv.Count = len(comments)
 		depth := 1

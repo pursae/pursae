@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"html"
 	"io/fs"
 	"log"
@@ -12,6 +13,7 @@ import (
 
 	"wpgo/internal/blocks"
 	"wpgo/internal/blocksupports"
+	"wpgo/internal/store"
 	"wpgo/internal/themejson"
 )
 
@@ -103,12 +105,7 @@ func (s *Server) themeTreeData(t *Theme) *themeJSONData {
 	}
 	d := &themeJSONData{blocks: base.blocks, blockTheme: base.blockTheme, tree: themejson.FromRaw(base.tree.Raw().Clone(), base.blocks)}
 	if base.blockTheme {
-		var user *themejson.Obj
-		if p, err := s.userGlobalStylesPost(context.Background(), slug, false); err == nil && p != nil {
-			user = userGlobalStylesData(p)
-		} else {
-			user = s.themeModUserStyles(t)
-		}
+		user := s.userStylesFor(t, slug)
 		if user != nil {
 			d.tree.Merge(themejson.New(user, "custom", base.blocks))
 		}
@@ -117,8 +114,43 @@ func (s *Server) themeTreeData(t *Theme) *themeJSONData {
 	return d
 }
 
+// userStylesCache holds each theme's user global styles (a *themejson.Obj, or userStylesNone) so that
+// development mode, which rebuilds the merged theme.json on every call to pick up theme.json edits,
+// does not read the wp_global_styles post each time; globalStylesChanged drops it with the merged copy.
+var userStylesCache sync.Map
+
+type userStylesNone struct{}
+
+type userStylesKey struct {
+	s    *Server
+	slug string
+}
+
+// userStylesFor is the user's global styles of a block theme: its wp_global_styles post, else the
+// Customizer's color scheme standing in for styles not saved yet.
+func (s *Server) userStylesFor(t *Theme, slug string) *themejson.Obj {
+	key := userStylesKey{s, slug} // per server: test servers share the process
+	if v, ok := userStylesCache.Load(key); ok {
+		if o, ok := v.(*themejson.Obj); ok {
+			return o
+		}
+		return s.themeModUserStyles(t)
+	}
+	if p, err := s.userGlobalStylesPost(context.Background(), slug, false); err == nil && p != nil {
+		user := userGlobalStylesData(p)
+		if user != nil {
+			userStylesCache.Store(key, user)
+		}
+		return user
+	} else if errors.Is(err, store.ErrNotFound) {
+		userStylesCache.Store(key, userStylesNone{})
+	}
+	return s.themeModUserStyles(t)
+}
+
 // globalStylesChanged drops the cached merged theme.json of a theme (its user styles were saved).
 func (s *Server) globalStylesChanged(slug string) {
+	userStylesCache.Delete(userStylesKey{s, slug})
 	themeJSONCache.Range(func(k, _ any) bool {
 		if ks, _ := k.(string); ks == slug || strings.HasPrefix(ks, slug+"|") {
 			themeJSONCache.Delete(k)

@@ -2,10 +2,12 @@ package server
 
 import (
 	"context"
+	"errors"
 	"html/template"
 	"log"
 	"net/http"
 	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/gin-gonic/gin"
@@ -432,7 +434,26 @@ func (s *Server) gooHiddenProduct(ctx context.Context, id int64) bool {
 
 // gooAdjacent is get_adjacent_post() without the posts hidden from the visitor (previous/next links).
 func (s *Server) gooAdjacent(ctx context.Context, p *store.Post, previous bool) (*store.Post, error) {
-	return s.store.AdjacentExcept(ctx, p, previous, s.gooListingKinds(ctx, []string{p.Type}))
+	m := viewMemoFrom(ctx)
+	key := itoa64(p.ID) + "|" + strconv.FormatBool(previous)
+	if m != nil {
+		m.mu.Lock()
+		adj, ok := m.adjacent[key]
+		m.mu.Unlock()
+		if ok {
+			return adj, nil // the view and the Post Navigation Link blocks ask for the same posts
+		}
+	}
+	adj, err := s.store.AdjacentExcept(ctx, p, previous, s.gooListingKinds(ctx, []string{p.Type}))
+	if m != nil && (err == nil || errors.Is(err, store.ErrNotFound)) {
+		m.mu.Lock()
+		if m.adjacent == nil {
+			m.adjacent = map[string]*store.Post{}
+		}
+		m.adjacent[key] = adj
+		m.mu.Unlock()
+	}
+	return adj, err
 }
 
 // gooPublicExclude is gooListingKinds for an anonymous visitor: sitemaps are public and cached, so

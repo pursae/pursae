@@ -122,11 +122,40 @@ type blockTemplate struct {
 // userBlockTemplate returns the user's copy of a template or part of the theme (a published
 // wp_template / wp_template_part post whose "theme" meta is the theme; rest_templates.go templatePosts).
 func (s *Server) userBlockTemplate(ctx context.Context, typ, theme, slug string) (*blockTemplate, bool) {
-	for _, p := range s.templatePosts(ctx, typ, slug, theme, []string{"publish"}) {
+	for _, p := range s.userTemplatePosts(ctx, typ, theme, slug) {
 		area, _ := p.Meta["area"].(string)
 		return &blockTemplate{slug: slug, content: p.Content, area: area, custom: true}, true
 	}
 	return nil, false
+}
+
+// userTemplatePosts is templatePosts(typ, slug, theme, publish); with a request memo every published
+// template (or part) of the theme is loaded once and the page's lookups are answered from it.
+func (s *Server) userTemplatePosts(ctx context.Context, typ, theme, slug string) []*store.Post {
+	m := viewMemoFrom(ctx)
+	if m == nil {
+		return s.templatePosts(ctx, typ, slug, theme, []string{"publish"})
+	}
+	key := typ + "|" + theme
+	m.mu.Lock()
+	all, ok := m.templates[key]
+	m.mu.Unlock()
+	if !ok {
+		all = s.templatePosts(ctx, typ, "", theme, []string{"publish"})
+		m.mu.Lock()
+		if m.templates == nil {
+			m.templates = map[string][]*store.Post{}
+		}
+		m.templates[key] = all
+		m.mu.Unlock()
+	}
+	var out []*store.Post
+	for _, p := range all {
+		if p.Slug == slug {
+			out = append(out, p)
+		}
+	}
+	return out
 }
 
 // themeBlockTemplate returns a theme file template or part.

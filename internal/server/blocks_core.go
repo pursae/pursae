@@ -49,6 +49,9 @@ type renderCtx struct {
 	// mainContent is the_content() of the queried post, built once with the view (postView): the
 	// loading optimisation state above is spent on it, so post-content reuses it (query_blocks.go).
 	mainContent map[int64]string
+	// loopPosts are the posts of the Query Loops rendering now, by id (loopPost reads them instead of
+	// loading each post again).
+	loopPosts map[int64]*store.Post
 
 	theme    *Theme      // the theme rendering (block supports read its theme.json); nil: the active theme
 	supports *rcSupports // block supports state (block_supports.go), created on first use

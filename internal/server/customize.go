@@ -741,7 +741,7 @@ func (s *Server) menuAt(ctx context.Context, cs *czChangeset, location string) (
 			return s.store.MenuTree(ctx, id)
 		}
 	}
-	return s.store.MenuAt(ctx, location)
+	return s.menuAtLocation(ctx, location)
 }
 
 // czDraftValues fills the screen's values from a reopened draft: its options and the theme mods that

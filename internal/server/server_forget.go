@@ -43,6 +43,14 @@ var processStateForgets = []processStateForget{
 	syncMapForget("seogoState", &seogoState),
 	syncMapForget("wbFormLimiters", &wbFormLimiters),
 	syncMapForget("wbTemplateStates", &wbTemplateStates),
+	{"userStylesCache", func(s *Server) {
+		userStylesCache.Range(func(k, _ any) bool {
+			if key, ok := k.(userStylesKey); ok && key.s == s {
+				userStylesCache.Delete(k)
+			}
+			return true
+		})
+	}},
 	{"forumSiteCache", func(s *Server) {
 		forumSiteCache.Lock()
 		delete(forumSiteCache.sets, s)
