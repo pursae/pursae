@@ -6,7 +6,6 @@ import (
 	"html"
 	"strconv"
 	"strings"
-	"time"
 
 	"wpgo/internal/blocks"
 	"wpgo/internal/store"
@@ -133,25 +132,6 @@ func registerQueryBlocks(s *Server) {
 			out += ` <a class="wp-block-post-excerpt__more-link" href="` + link + `">` + html.EscapeString(more) + `</a></p>`
 		} else {
 			out += `</p>`
-		}
-		return `<div ` + wrapperAttrs(ctx, b, "") + `>` + out + `</div>`
-	})
-	blocks.RegisterDynamic("core/post-date", func(ctx context.Context, b *blocks.Block, _ string) string {
-		rc, p := loopPost(ctx)
-		if p == nil {
-			return ""
-		}
-		var t time.Time = p.Date().In(rc.s.loc())
-		if attrStr(b, "displayType", "date") == "modified" {
-			t = p.ModifiedAt.In(rc.s.loc())
-		}
-		format := attrStr(b, "format", "")
-		if format == "" {
-			format = rc.s.settings.String("date_format")
-		}
-		out := `<time datetime="` + t.Format(phpISODate) + `">` + html.EscapeString(wp.FormatDate(t, format)) + `</time>`
-		if attrBool(b, "isLink", false) {
-			out = `<a href="` + html.EscapeString(rc.lb.Permalink(p)) + `">` + out + `</a>`
 		}
 		return `<div ` + wrapperAttrs(ctx, b, "") + `>` + out + `</div>`
 	})

@@ -51,8 +51,9 @@ type renderCtx struct {
 	supports *rcSupports // block supports state (block_supports.go), created on first use
 	uniqueN  int         // wp_unique_id()'s counter (one for every prefix)
 
-	seenParts    map[string]bool // template parts being rendered (render_block_core_template_part's $seen_ids)
-	seenPatterns map[string]bool // patterns being rendered (render_block_core_pattern's $seen_refs)
+	blockTemplates bool            // the page renders from block templates (block_templates.go)
+	seenParts      map[string]bool // template parts being rendered (render_block_core_template_part's $seen_ids)
+	seenPatterns   map[string]bool // patterns being rendered (render_block_core_pattern's $seen_refs)
 }
 
 type renderKey struct{}
@@ -170,6 +171,7 @@ func registerCoreBlocks(s *Server) {
 	registerSiteBlocks(s)
 	registerQueryBlocks(s)
 	registerMoreQueryBlocks(s)
+	registerFSEBlocks(s) // fse_blocks.go: 1:1 ports, registered last
 }
 
 func renderSearchBlock(ctx context.Context, b *blocks.Block, _ string) string {
@@ -186,7 +188,7 @@ func renderSearchBlock(ctx context.Context, b *blocks.Block, _ string) string {
 	useIcon := attrBool(b, "buttonUseIcon", false)
 	showLabel := attrBool(b, "showLabel", true)
 	placeholder := attrStr(b, "placeholder", "")
-	id := rc.uniqueID("wp-block-search__input-")
+	id := rc.uniqueIDGlobal("wp-block-search__input-") // wp_unique_id(): one counter for every prefix
 
 	var classes []string
 	switch position {

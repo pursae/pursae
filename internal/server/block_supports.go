@@ -80,9 +80,10 @@ func (s *Server) themeTreeData(t *Theme) *themeJSONData {
 
 // rcSupports adapts block supports to internal/blocks' render hook for one render.
 type rcSupports struct {
-	ctx   *blocksupports.Context
-	stack []*blocksupports.Block
-	byPtr map[*blocks.Block]*blocksupports.Block
+	ctx      *blocksupports.Context
+	rendered map[string]bool // block names rendered (their global styles are printed)
+	stack    []*blocksupports.Block
+	byPtr    map[*blocks.Block]*blocksupports.Block
 }
 
 // blockSupports returns the render's block supports (created on first use).
@@ -100,7 +101,7 @@ func (rc *renderCtx) blockSupports() *rcSupports {
 	}
 	c := blocksupports.NewContext(d.tree, d.blocks)
 	c.UniqueID = rc.uniqueIDGlobal
-	rc.supports = &rcSupports{ctx: c, byPtr: map[*blocks.Block]*blocksupports.Block{}}
+	rc.supports = &rcSupports{ctx: c, byPtr: map[*blocks.Block]*blocksupports.Block{}, rendered: map[string]bool{}}
 	return rc.supports
 }
 
@@ -121,6 +122,7 @@ func orderedAttrs(b *blocks.Block) *themejson.Obj {
 
 func (r *rcSupports) Prepare(_ context.Context, b *blocks.Block) *blocks.Block {
 	bb := &blocksupports.Block{Name: b.Name(), Attrs: orderedAttrs(b), InnerContent: b.InnerContent}
+	r.rendered[b.Name()] = true
 	if n := len(r.stack); n > 0 {
 		bb.ParentLayout = themejson.AsObj(r.stack[n-1].Attrs.Value("layout"))
 	}
@@ -162,6 +164,12 @@ func blockSupportsStyles(rc *renderCtx) string {
 		return ""
 	}
 	out := ""
+	if rc.blockTemplates {
+		// A block template page: global styles from theme.json (theme + the user's Styles), with the
+		// styles of the blocks the page rendered (wp_enqueue_global_styles, wp_add_global_styles_for_blocks).
+		gs := rc.supports.ctx.Tree.PageGlobalStyles("", func(name string) bool { return rc.supports.rendered[name] })
+		out += "<style id='global-styles-inline-css'>\n" + escapeStyle(gs) + "\n</style>\n"
+	}
 	if css := rc.supports.ctx.SupportsCSS(); css != "" {
 		out += "<style id='core-block-supports-inline-css'>\n" + escapeStyle(css) + "\n</style>\n"
 	}

@@ -131,6 +131,36 @@ class Fseref_WPDB extends Fake_WPDB {
 		}
 		return parent::get_row( $query, $output, $y );
 	}
+
+	// get_adjacent_post(): "SELECT p.ID FROM wp_posts AS p WHERE (p.post_date < '…' OR (p.post_date = '…' AND
+	// p.ID < N)) AND p.post_type = 'post' AND p.post_status = 'publish' ORDER BY p.post_date DESC, p.ID DESC
+	// LIMIT 1", answered from the fixture's posts.
+	public function get_var( $query = null, $x = 0, $y = 0 ) {
+		if ( $query && preg_match( "/SELECT p\\.ID FROM \\S+ AS p .*WHERE \\(p\\.post_date ([<>]) '([^']+)' OR \\(p\\.post_date = '[^']+' AND p\\.ID [<>] (\\d+)\\)\\) AND p\\.post_type = '([^']+)'/s", $query, $m ) ) {
+			$this->query( $query );
+			$before = '<' === $m[1];
+			$list   = array();
+			foreach ( $GLOBALS['fseref_posts'] as $post ) {
+				if ( $post->post_type !== $m[4] || 'publish' !== $post->post_status ) {
+					continue;
+				}
+				$cmp = strcmp( $post->post_date, $m[2] );
+				if ( 0 === $cmp ) {
+					$cmp = $post->ID - (int) $m[3];
+				}
+				if ( $before ? $cmp < 0 : $cmp > 0 ) {
+					$list[] = $post;
+				}
+			}
+			usort( $list, function ( $a, $b ) use ( $before ) {
+				$c = strcmp( $a->post_date, $b->post_date );
+				$c = 0 === $c ? $a->ID - $b->ID : $c;
+				return $before ? -$c : $c;
+			} );
+			return $list ? (string) $list[0]->ID : null;
+		}
+		return parent::get_var( $query, $x, $y );
+	}
 }
 $fseref_db = new Fseref_WPDB();
 $fseref_db->set_prefix( $GLOBALS['wpdb']->prefix );

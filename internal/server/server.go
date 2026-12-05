@@ -474,6 +474,19 @@ func (s *Server) static(r *gin.Engine, prefix, dir string, guards ...gin.Handler
 	s.staticRoots = append(s.staticRoots, staticRoot{prefix, dir})
 	h := http.StripPrefix(prefix, http.FileServer(http.FS(sub)))
 	handler := func(c *gin.Context) {
+		// A bundled theme serves its assets/ directory as the theme root; the upstream URLs keep the
+		// assets/ segment (WordPress' block patterns and templates): /assets/… maps to the same files.
+		if strings.HasPrefix(dir, "themes/") && strings.HasPrefix(c.Param("filepath"), "/assets/") {
+			if _, err := fs.Stat(sub, strings.TrimPrefix(c.Param("filepath"), "/")); err != nil {
+				fp := strings.TrimPrefix(c.Param("filepath"), "/assets")
+				for i := range c.Params {
+					if c.Params[i].Key == "filepath" {
+						c.Params[i].Value = fp
+					}
+				}
+				c.Request.URL.Path = prefix + fp
+			}
+		}
 		if strings.HasSuffix(c.Param("filepath"), "/") || strings.HasSuffix(c.Param("filepath"), ".php") {
 			c.Status(http.StatusNotFound)
 			return

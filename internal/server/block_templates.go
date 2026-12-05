@@ -229,7 +229,7 @@ func (s *Server) blockTemplateHTML(ctx context.Context, v *siteView, bt *blockTe
 	if lb := s.links(ctx); lb != nil {
 		content = s.convertSmilies(lb, content)
 	}
-	content = s.filterContentTags(ctx, content)
+	content = s.filterContentTagsIn(ctx, content, "template")
 	content = strings.ReplaceAll(content, "]]>", "]]&gt;")
 	return addSkipLink(`<div class="wp-site-blocks">` + content + `</div>`)
 }
@@ -264,6 +264,9 @@ func (s *Server) renderBlockTemplatePage(ctx context.Context, v *siteView) (temp
 	bt, ok := s.resolveBlockTemplate(ctx, v.Theme, templateHierarchy(v.Q))
 	if !ok {
 		return "", false
+	}
+	if rc := renderFrom(ctx); rc != nil {
+		rc.blockTemplates = true
 	}
 	return template.HTML(s.blockTemplateHTML(ctx, v, bt)), true //nolint:gosec // rendered block markup
 }
@@ -309,7 +312,7 @@ func (s *Server) renderTemplatePart(ctx context.Context, b *blocks.Block, _ stri
 	delete(rc.seenParts, id)
 	content = wp.Texturize(content)
 	content = s.convertSmilies(s.links(ctx), content)
-	content = s.filterContentTags(ctx, content)
+	content = s.filterContentTagsIn(ctx, content, "template_part_"+area)
 	tag := attrStr(b, "tagName", "")
 	if tag == "" || !tagNameRe.MatchString(tag) {
 		tag = templatePartAreaTags[area]
@@ -350,7 +353,8 @@ func (s *Server) patternContent(ctx context.Context, rc *renderCtx, slug string)
 		for _, p := range set.Patterns {
 			if p["name"] == slug {
 				c, _ := p["content"].(string)
-				return strings.ReplaceAll(c, "{{theme_uri}}", s.links(ctx).HomeURL(t.URI())), true
+				// {{theme_uri}} is the theme's assets/ directory (tools/twentytwentyfive/build.php).
+				return strings.ReplaceAll(c, "{{theme_uri}}", s.links(ctx).HomeURL(t.URI())+"/assets"), true
 			}
 		}
 	}

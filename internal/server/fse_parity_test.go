@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -38,6 +39,12 @@ func TestBlockTemplatePagesMatchWordPress(t *testing.T) {
 			got := strings.ReplaceAll(siteBlocksHTML(t, body), ts.URL, "http://example.test")
 			if got == "" {
 				t.Fatalf("%s: no wp-site-blocks in the page:\n%.2000s", path, body)
+			}
+			if dir := os.Getenv("PURSAE_FSE_DIFF_DIR"); dir != "" { // normalized copies to diff by hand
+				w, _ := fseref.NormalizeHTML(fc.WantHTML)
+				g, _ := fseref.NormalizeHTML(got)
+				_ = os.WriteFile(filepath.Join(dir, fc.Name+".want.html"), []byte(w), 0o644)
+				_ = os.WriteFile(filepath.Join(dir, fc.Name+".got.html"), []byte(g), 0o644)
 			}
 			if os.Getenv("PURSAE_FSE_PARITY") == "strict" {
 				fseref.CompareHTML(t, fc.Name, fc.WantHTML, got)
@@ -181,5 +188,20 @@ func siteBlocksHTML(t *testing.T, page string) string {
 				}
 			}
 		}
+	}
+}
+
+// The upstream asset URLs of a bundled theme (…/assets/images/…, as WordPress' patterns write them)
+// reach the same files as the theme root.
+func TestBundledThemeAssetsPath(t *testing.T) {
+	ts, c, srv := testServerBuilderOff(t)
+	installFrontSite(t, ts.URL, c, srv)
+	for _, u := range []string{"/wp-content/themes/twentytwentyfive/assets/images/404-image.webp", "/wp-content/themes/twentytwentyfive/images/404-image.webp"} {
+		if code, _, _ := get(t, c, ts.URL+u); code != http.StatusOK {
+			t.Errorf("%s: %d", u, code)
+		}
+	}
+	if code, _, _ := get(t, c, ts.URL+"/wp-content/themes/twentytwentyfive/assets/../style.css"); code == http.StatusOK {
+		t.Errorf("path traversal served")
 	}
 }

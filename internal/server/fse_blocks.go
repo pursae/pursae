@@ -5,9 +5,11 @@ import (
 	"html"
 	"strconv"
 	"strings"
+	"time"
 
 	"wpgo/internal/blocks"
 	"wpgo/internal/store"
+	"wpgo/internal/wp"
 )
 
 // Block renderers and render_block_{name} filters ported 1:1 from WordPress 7.1's
@@ -150,4 +152,135 @@ func (s *Server) postClass(ctx context.Context, rc *renderCtx, p *store.Post, cl
 		classes = append(classes, "tag-"+t.Slug)
 	}
 	return classes
+}
+
+// registerFSEBlocks registers the renderers ported 1:1 for block themes; it runs last, so these replace
+// older registrations of the same blocks.
+func registerFSEBlocks(s *Server) {
+	blocks.RegisterDynamic("core/post-navigation-link", renderPostNavigationLink)
+	blocks.RegisterDynamic("core/post-date", renderPostDate)
+}
+
+// isSingular is is_singular() for the main query.
+func (rc *renderCtx) isSingular() bool {
+	return rc.q != nil && (rc.q.Kind == "single" || rc.q.Kind == "page" || rc.q.Kind == "front-page") && rc.q.Post != nil
+}
+
+// renderPostNavigationLink is render_block_core_post_navigation_link.
+func renderPostNavigationLink(ctx context.Context, b *blocks.Block, _ string) string {
+	rc, p := loopPost(ctx)
+	if rc == nil || !rc.isSingular() {
+		return ""
+	}
+	if p == nil {
+		p = rc.q.Post
+	}
+	kind := attrStr(b, "type", "next")
+	if kind != "next" && kind != "previous" {
+		return ""
+	}
+	classes := "post-navigation-link-" + kind
+	if ta := attrStr(b, "textAlign", ""); ta != "" {
+		classes += " has-text-align-" + ta
+	}
+	wrapper := wrapperAttrs(ctx, b, classes)
+	format := "%link"
+	link := "Next"
+	if kind == "previous" {
+		link = "Previous"
+	}
+	label := ""
+	if l := attrStr(b, "label", ""); l != "" {
+		label = l
+		link = wp.KsesPost(label)
+	}
+	if attrBool(b, "showTitle", false) {
+		if !attrBool(b, "linkLabel", false) {
+			if label != "" {
+				format = `<span class="post-navigation-link__label">` + wp.KsesPost(label) + `</span> %link`
+			}
+			link = "%title"
+		} else if label != "" {
+			link = `<span class="post-navigation-link__label">` + wp.KsesPost(label) + `</span> <span class="post-navigation-link__title">%title</span>`
+		} else {
+			pre := "Next:"
+			if kind == "previous" {
+				pre = "Previous:"
+			}
+			link = `<span class="post-navigation-link__label">` + pre + `</span> <span class="post-navigation-link__title">%title</span>`
+		}
+	}
+	arrows := map[string][2]string{"arrow": {"→", "←"}, "chevron": {"»", "«"}}
+	if a := attrStr(b, "arrow", "none"); a != "none" {
+		if ar, ok := arrows[a]; ok {
+			if kind == "next" {
+				format = `%link<span class="wp-block-post-navigation-link__arrow-next is-arrow-` + a + `" aria-hidden="true">` + ar[0] + `</span>`
+			} else {
+				format = `<span class="wp-block-post-navigation-link__arrow-previous is-arrow-` + a + `" aria-hidden="true">` + ar[1] + `</span>%link`
+			}
+		}
+	}
+	content := ""
+	if adj, err := rc.s.gooAdjacent(ctx, p, kind == "previous"); err == nil && adj != nil { // Memberships may hide posts
+		title := theTitle(adj)
+		if title == "" {
+			title = "Next Post"
+			if kind == "previous" {
+				title = "Previous Post"
+			}
+		}
+		rel := "next"
+		if kind == "previous" {
+			rel = "prev"
+		}
+		date := wp.FormatDate(adj.Date().In(rc.s.loc()), rc.s.settings.String("date_format"))
+		inlink := strings.ReplaceAll(strings.ReplaceAll(link, "%title", title), "%date", date)
+		inlink = `<a href="` + html.EscapeString(rc.lb.Permalink(adj)) + `" rel="` + rel + `">` + inlink + `</a>`
+		content = strings.ReplaceAll(format, "%link", inlink)
+	}
+	return `<div ` + wrapper + `>` + content + `</div>`
+}
+
+// renderPostDate is render_block_core_post_date.
+func renderPostDate(ctx context.Context, b *blocks.Block, _ string) string {
+	rc, p := loopPost(ctx)
+	if p == nil {
+		return ""
+	}
+	var classes []string
+	t := p.Date().In(rc.s.loc())
+	if attrStr(b, "displayType", "") == "modified" {
+		t = p.ModifiedAt.In(rc.s.loc())
+		classes = append(classes, "wp-block-post-date__modified-date")
+	}
+	format := attrStr(b, "format", "")
+	var formatted string
+	if format == "human-diff" {
+		formatted = humanTimeDiffAgo(t)
+	} else {
+		if format == "" {
+			format = rc.s.settings.String("date_format")
+		}
+		formatted = wp.FormatDate(t, format)
+	}
+	if ta := attrStr(b, "textAlign", ""); ta != "" {
+		classes = append(classes, "has-text-align-"+ta)
+	}
+	if hasLinkColor(b) {
+		classes = append(classes, "has-link-color")
+	}
+	tag := `<time datetime="` + html.EscapeString(t.Format(phpISODate)) + `">` + html.EscapeString(formatted) + `</time>`
+	if attrBool(b, "isLink", false) {
+		tag = `<a href="` + html.EscapeString(rc.lb.Permalink(p)) + `">` + tag + `</a>`
+	}
+	return `<div ` + wrapperAttrs(ctx, b, strings.Join(classes, " ")) + `>` + tag + `</div>`
+}
+
+// humanTimeDiffAgo is sprintf( '%s ago' / '%s from now', human_time_diff( $t ) ).
+func humanTimeDiffAgo(t time.Time) string {
+	now := time.Now()
+	if t.After(now) {
+		return wp.HumanTimeDiff(now, t) + " from now"
+	}
+	return wp.HumanTimeDiff(t, now) + " ago"
 }

@@ -43,6 +43,12 @@ var (
 // filterContentTags is wp_filter_content_tags() for <img> tags: width/height, srcset/sizes for images
 // from the media library (class wp-image-N) and the loading optimisation attributes.
 func (s *Server) filterContentTags(ctx context.Context, content string) string {
+	return s.filterContentTagsIn(ctx, content, "the_content")
+}
+
+// filterContentTagsIn is wp_filter_content_tags( $content, $context ): a block template ("template") gets
+// no loading optimisation attributes (wp_get_loading_optimization_attributes() returns none for it).
+func (s *Server) filterContentTagsIn(ctx context.Context, content, context string) string {
 	if !strings.Contains(content, "<img") {
 		return content
 	}
@@ -73,7 +79,9 @@ func (s *Server) filterContentTags(ctx context.Context, content string) string {
 		if a != nil && !strings.Contains(img, " srcset=") {
 			img = s.imgAddSrcsetSizes(ctx, img, a)
 		}
-		img = imgAddLoadingAttrs(rc, img)
+		if context != "template" {
+			img = imgAddLoadingAttrs(rc, img)
+		}
 		return imgAddAutoSizes(img)
 	})
 }
