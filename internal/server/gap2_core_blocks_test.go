@@ -61,9 +61,9 @@ func TestBlockThemeBlocksRender(t *testing.T) {
 	html := string(body)
 	for _, want := range []string{
 		`<nav class="wp-block-navigation `,
-		`wp-block-navigation-link"><a class="wp-block-navigation-item__content" href="/docs/"`,
-		`wp-block-navigation-submenu"><a`,
-		`<ul class="wp-block-navigation__submenu-container wp-block-navigation-submenu"><li`,
+		`wp-block-navigation-link"><a class="wp-block-navigation-item__content"  href="/docs/"`,
+		`wp-block-navigation-submenu" data-wp-interactive="core/navigation"`,
+		`<ul class="wp-block-navigation__submenu-container wp-block-navigation-submenu" data-wp-on--focus="actions.openMenuOnFocus"><li`,
 		`class="wp-block-post-author-name__link"`,
 		`class="taxonomy-category wp-block-post-terms"`,
 		`One response to`,
