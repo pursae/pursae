@@ -33,9 +33,15 @@ func (s *Server) userGlobalStylesPost(ctx context.Context, theme string, create 
 	if !create {
 		return nil, err
 	}
+	content := `{"version": 3, "isGlobalStylesUserThemeJSON": true }`
+	if seed := s.themeModUserStyles(s.themeFor(theme)); seed != nil { // the Customizer's choice becomes the user's styles
+		seed.Set("isGlobalStylesUserThemeJSON", true)
+		if b, err := json.Marshal(seed); err == nil {
+			content = string(b)
+		}
+	}
 	p = &store.Post{Type: wpGlobalStylesType, Slug: userGlobalStylesSlug(theme), Title: "Custom Styles", Status: "publish",
-		Content: `{"version": 3, "isGlobalStylesUserThemeJSON": true }`, Meta: map[string]any{"theme": theme},
-		CommentStatus: "closed", PingStatus: "closed"}
+		Content: content, Meta: map[string]any{"theme": theme}, CommentStatus: "closed", PingStatus: "closed"}
 	if err := s.store.InsertPost(ctx, p); err != nil {
 		return nil, err
 	}
@@ -272,4 +278,44 @@ func (api *restAPI) globalStylesRevisions(c *gin.Context, r *restRequest) {
 			"settings": settings, "styles": styles})
 	}
 	restJSON(c, http.StatusOK, out)
+}
+
+// themeModUserStyles carries a theme's Customizer choices over to its block templates as user global
+// styles, until the user saves styles of their own: Twenty Twenty-Five's Color scheme is the color
+// style variation (styles/colors/<scheme>.json) of the same name, which WordPress users pick in Styles.
+// nil when there is nothing to carry over.
+func (s *Server) themeModUserStyles(t *Theme) *themejson.Obj {
+	if t == nil || t.Slug != "twentytwentyfive" {
+		return nil
+	}
+	sc := tt5Scheme(s.themeMods(t.Slug))
+	if sc == "" {
+		return nil
+	}
+	label := ""
+	for _, x := range tt5Schemes {
+		if x[0] == sc {
+			label = x[1]
+		}
+	}
+	for _, v := range s.themeVariations(t) {
+		o := themejson.AsObj(v)
+		if o == nil || o.Value("title") != label {
+			continue
+		}
+		settings, styles := o.Obj("settings"), o.Obj("styles")
+		if (settings != nil && settings.Has("typography")) || (styles != nil && styles.Has("typography")) {
+			continue // the full style variation of the same name (styles/<n>-<scheme>.json)
+		}
+		out := themejson.NewObj()
+		out.Set("version", 3)
+		if settings != nil {
+			out.Set("settings", settings.Clone())
+		}
+		if styles != nil {
+			out.Set("styles", styles.Clone())
+		}
+		return out
+	}
+	return nil
 }

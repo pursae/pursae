@@ -107,3 +107,38 @@ func TestSiteEditorREST(t *testing.T) {
 		t.Errorf("template part GET: %d Allow=%q", resp.StatusCode, allow)
 	}
 }
+
+// Twenty Twenty-Five's Customizer Color scheme carries over to its block templates: the color style
+// variation of the same name stands in for the user's global styles, and seeds them when the Site
+// Editor first creates them.
+func TestTT5ColorSchemeBecomesUserStyles(t *testing.T) {
+	ts, c, srv := restTemplatesSite(t)
+	ctx := context.Background()
+	if err := srv.settings.Set(ctx, map[string]any{"theme_mods_twentytwentyfive": map[string]any{"color_scheme": "evening"}}); err != nil {
+		t.Fatal(err)
+	}
+	anon := &http.Client{CheckRedirect: c.CheckRedirect}
+	_, body, _ := get(t, anon, ts.URL+"/")
+	if !strings.Contains(body, "--wp--preset--color--base: #1B1B1B") {
+		t.Errorf("front page lacks the Evening palette")
+	}
+	if p, _ := srv.userGlobalStylesPost(ctx, "twentytwentyfive", false); p != nil {
+		t.Fatal("user global styles created by a front page view")
+	}
+	if code, _, _ := get(t, c, ts.URL+"/wp-admin/site-editor?p=%2F"); code != http.StatusOK {
+		t.Fatalf("site editor: %d", code)
+	}
+	p, err := srv.userGlobalStylesPost(ctx, "twentytwentyfive", false)
+	if err != nil || p == nil || !strings.Contains(p.Content, "#1B1B1B") || !strings.Contains(p.Content, `"isGlobalStylesUserThemeJSON":true`) {
+		t.Fatalf("user global styles not seeded: %v %v", p, err)
+	}
+	// Saved styles of the user's own win over the theme mod.
+	code, out := restSend(t, c, ts.URL, http.MethodPost, "/wp-json/wp/v2/global-styles/"+itoa64(p.ID), `{"settings":{},"styles":{}}`)
+	if code != http.StatusOK {
+		t.Fatalf("save: %d %s", code, out)
+	}
+	_, body, _ = get(t, anon, ts.URL+"/")
+	if strings.Contains(body, "--wp--preset--color--base: #1B1B1B") {
+		t.Errorf("the Evening palette outlives the user's styles")
+	}
+}

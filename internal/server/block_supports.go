@@ -6,6 +6,7 @@ import (
 	"io/fs"
 	"log"
 	"regexp"
+	"strings"
 	"sync"
 
 	"wpgo/internal/blocks"
@@ -88,7 +89,11 @@ func (s *Server) themeTreeData(t *Theme) *themeJSONData {
 	if t != nil {
 		slug = t.Slug
 	}
-	if v, ok := themeJSONCache.Load(slug); ok && s.cfg.WebDir == "" {
+	key := slug
+	if slug == "twentytwentyfive" { // the Customizer's Color scheme stands in for user styles not saved yet
+		key += "|" + tt5Scheme(s.themeMods(slug))
+	}
+	if v, ok := themeJSONCache.Load(key); ok && s.cfg.WebDir == "" {
 		return v.(*themeJSONData)
 	}
 	base := s.themeBaseTree(t)
@@ -97,19 +102,28 @@ func (s *Server) themeTreeData(t *Theme) *themeJSONData {
 	}
 	d := &themeJSONData{blocks: base.blocks, blockTheme: base.blockTheme, tree: themejson.FromRaw(base.tree.Raw().Clone(), base.blocks)}
 	if base.blockTheme {
-		if p, err := s.userGlobalStylesPost(context.Background(), slug, false); err == nil {
-			if user := userGlobalStylesData(p); user != nil {
-				d.tree.Merge(themejson.New(user, "custom", base.blocks))
-			}
+		var user *themejson.Obj
+		if p, err := s.userGlobalStylesPost(context.Background(), slug, false); err == nil && p != nil {
+			user = userGlobalStylesData(p)
+		} else {
+			user = s.themeModUserStyles(t)
+		}
+		if user != nil {
+			d.tree.Merge(themejson.New(user, "custom", base.blocks))
 		}
 	}
-	themeJSONCache.Store(slug, d)
+	themeJSONCache.Store(key, d)
 	return d
 }
 
 // globalStylesChanged drops the cached merged theme.json of a theme (its user styles were saved).
 func (s *Server) globalStylesChanged(slug string) {
-	themeJSONCache.Delete(slug)
+	themeJSONCache.Range(func(k, _ any) bool {
+		if ks, _ := k.(string); ks == slug || strings.HasPrefix(ks, slug+"|") {
+			themeJSONCache.Delete(k)
+		}
+		return true
+	})
 	s.purgeTags("home", "widgets", "feed")
 }
 
