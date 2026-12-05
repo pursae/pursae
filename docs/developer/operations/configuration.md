@@ -91,8 +91,8 @@ also keeps up to two long-lived listening connections (settings and cache purges
 
 `DATABASE_URL=sqlite:///var/lib/pursae/site.db` keeps the whole site in one SQLite file (WAL mode;
 the `-wal` and `-shm` files next to it belong to it). Without `DATABASE_URL`, the first start asks in
-the browser: the install link in the log opens a database screen (SQLite file or PostgreSQL address,
-guarded by the setup token), saves the choice in `data/database.url` (0600) and goes on to the
+the browser: the install link in the log asks for the language, then for the database (SQLite file or
+PostgreSQL address, in the chosen language, guarded by the setup token), saves the choice in `data/database.url` (0600) and goes on to the
 installer with the same link. Everything Pursae does runs on it, the store
 and its payments included; the CI runs the full test suite on both databases.
 

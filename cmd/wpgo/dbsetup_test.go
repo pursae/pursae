@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"net/http/httptest"
@@ -13,6 +14,7 @@ import (
 
 	"wpgo/internal/config"
 	"wpgo/internal/db/dbopen"
+	"wpgo/internal/i18n"
 )
 
 func dbSetupForTest(t *testing.T) (*dbSetup, string) {
@@ -66,12 +68,16 @@ func TestDBSetupNeedsToken(t *testing.T) {
 func TestDBSetupSQLite(t *testing.T) {
 	s, dir := dbSetupForTest(t)
 	w := dbSetupDo(s, "GET", "/wp-admin/install?token=tok-123", nil)
+	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), `name="language"`) || !strings.Contains(w.Body.String(), "Türkçe") {
+		t.Fatalf("language step first: %d %s", w.Code, w.Body.String())
+	}
+	w = dbSetupDo(s, "GET", "/wp-admin/install?token=tok-123&language=en_US", nil)
 	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), "Choose the database") || !strings.Contains(w.Body.String(), filepath.Join(dir, "data", "site.db")) {
 		t.Fatalf("form: %d %s", w.Code, w.Body.String())
 	}
 	file := filepath.Join(dir, "my sites", "site.db")
-	w = dbSetupDo(s, "POST", "/wp-admin/install", url.Values{"setup_token": {"tok-123"}, "db": {"sqlite"}, "sqlite_path": {file}})
-	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), "Database ready") || !strings.Contains(w.Body.String(), "/wp-admin/install?token=tok-123") {
+	w = dbSetupDo(s, "POST", "/wp-admin/install", url.Values{"setup_token": {"tok-123"}, "language": {"en_US"}, "db": {"sqlite"}, "sqlite_path": {file}})
+	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), "Database ready") || !strings.Contains(w.Body.String(), "/wp-admin/install?token=tok-123&amp;language=en_US") {
 		t.Fatalf("post: %d %s", w.Code, w.Body.String())
 	}
 	var got string
@@ -97,7 +103,7 @@ func TestDBSetupPostgresFailureRedacted(t *testing.T) {
 	s.open = func(_ context.Context, rawURL string) error {
 		return errors.New("failed to connect to " + rawURL + ": connection refused")
 	}
-	w := dbSetupDo(s, "POST", "/wp-admin/install", url.Values{"setup_token": {"tok-123"}, "db": {"postgres"}, "postgres_url": {"postgres://u:S3cret-pw@db.example:5432/site"}})
+	w := dbSetupDo(s, "POST", "/wp-admin/install", url.Values{"setup_token": {"tok-123"}, "language": {"en_US"}, "db": {"postgres"}, "postgres_url": {"postgres://u:S3cret-pw@db.example:5432/site"}})
 	if w.Code != http.StatusUnprocessableEntity || !strings.Contains(w.Body.String(), "could not open") {
 		t.Fatalf("post: %d %s", w.Code, w.Body.String())
 	}
@@ -107,7 +113,7 @@ func TestDBSetupPostgresFailureRedacted(t *testing.T) {
 	if config.ReadDatabaseURLFile(s.cfg.UploadsDir) != "" {
 		t.Error("a failed database was stored")
 	}
-	w = dbSetupDo(s, "POST", "/wp-admin/install", url.Values{"setup_token": {"tok-123"}, "db": {"postgres"}, "postgres_url": {"mysql://x"}})
+	w = dbSetupDo(s, "POST", "/wp-admin/install", url.Values{"setup_token": {"tok-123"}, "language": {"en_US"}, "db": {"postgres"}, "postgres_url": {"mysql://x"}})
 	if w.Code != http.StatusUnprocessableEntity || !strings.Contains(w.Body.String(), "postgres://") {
 		t.Errorf("not a PostgreSQL address: %d", w.Code)
 	}
@@ -118,6 +124,45 @@ func TestSQLiteURLRoundTrip(t *testing.T) {
 		got, err := dbopen.SQLitePath(sqliteURL(p))
 		if err != nil || got != p {
 			t.Errorf("%q → %q → %q, %v", p, sqliteURL(p), got, err)
+		}
+	}
+}
+
+// The database step speaks the chosen language: Pursae's own translations (wpgo-<locale>.json), the
+// lang attribute and right-to-left direction; what the driver says stays as it is.
+func TestDBSetupTranslated(t *testing.T) {
+	s, _ := dbSetupForTest(t)
+	w := dbSetupDo(s, "GET", "/wp-admin/install?token=tok-123&language=tr_TR", nil)
+	body := w.Body.String()
+	if w.Code != http.StatusOK || !strings.Contains(body, `lang="tr-TR"`) || strings.Contains(body, "Choose the database") || !strings.Contains(body, `value="tr_TR"`) {
+		t.Fatalf("Turkish: %d %s", w.Code, body)
+	}
+	if w := dbSetupDo(s, "GET", "/wp-admin/install?token=tok-123&language=ar", nil); !strings.Contains(w.Body.String(), `dir="rtl"`) {
+		t.Error("Arabic is not right to left")
+	}
+	if w := dbSetupDo(s, "GET", "/wp-admin/install?token=tok-123&language=xx_YY", nil); !strings.Contains(w.Body.String(), `name="language"`) {
+		t.Error("an unknown language does not go back to the language step")
+	}
+}
+
+// Every language of the installer has the strings of the database screen in its wpgo file.
+func TestDBSetupStringsInEveryLanguage(t *testing.T) {
+	strs := dbSetupStrings()
+	for _, l := range i18n.Languages() {
+		raw, err := os.ReadFile(filepath.Join("..", "..", "web", "languages", "wpgo-"+l.Locale+".json"))
+		if err != nil {
+			t.Errorf("%s: %v", l.Locale, err)
+			continue
+		}
+		var m map[string]json.RawMessage // plural entries are arrays
+		if err := json.Unmarshal(raw, &m); err != nil {
+			t.Fatalf("%s: %v", l.Locale, err)
+		}
+		for _, msg := range strs {
+			var v string
+			if err := json.Unmarshal(m[msg], &v); err != nil || strings.TrimSpace(v) == "" {
+				t.Errorf("%s: no translation of %q", l.Locale, msg)
+			}
 		}
 	}
 }

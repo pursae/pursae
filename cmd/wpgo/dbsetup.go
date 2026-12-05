@@ -1,10 +1,12 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"crypto/subtle"
 	"errors"
 	"html/template"
+	"io/fs"
 	"log"
 	"net"
 	"net/http"
@@ -17,7 +19,9 @@ import (
 	"wpgo/internal/auth"
 	"wpgo/internal/config"
 	"wpgo/internal/db/dbopen"
+	"wpgo/internal/i18n"
 	"wpgo/internal/server"
+	"wpgo/web"
 )
 
 // The database setup screen (#285). `pursae serve` with nothing naming a database (no DATABASE_URL, no
@@ -29,6 +33,11 @@ import (
 // The page is guarded like the installer: by PURSAE_SETUP_TOKEN, or a token generated here and
 // printed in the log. The same token then opens the installer (it becomes the process's setup
 // token), so the one link in the log carries the owner through both steps.
+//
+// Like WordPress, the language comes first: the screen lists every language of the installer, shows
+// the database step in the chosen one (Pursae's own strings, web/languages/wpgo-<locale>.json, through
+// the same i18n.Catalog the admin uses) and hands the choice to the installer (?language=), which
+// then skips its own language step.
 
 // postgresAnswers reports whether a PostgreSQL server accepts connections at rawURL within wait.
 func postgresAnswers(ctx context.Context, rawURL string, wait time.Duration) bool {
@@ -46,13 +55,22 @@ func postgresAnswers(ctx context.Context, rawURL string, wait time.Duration) boo
 type dbSetup struct {
 	cfg   config.Config
 	token string
+	lang  *i18n.Manager // Pursae's own translations (no language pack is installed yet)
 	// open tries a database URL (dbopen.Open and Close; replaced in tests).
 	open func(ctx context.Context, rawURL string) error
 	done chan string // receives the chosen DATABASE_URL once
 }
 
 func newDBSetup(cfg config.Config, token string) *dbSetup {
-	return &dbSetup{cfg: cfg, token: token, done: make(chan string, 1), open: func(ctx context.Context, rawURL string) error {
+	var extra fs.FS
+	if sub, err := fs.Sub(web.FS(cfg.WebDir), "languages"); err == nil {
+		extra = sub
+	}
+	langDir := cfg.LangDir
+	if langDir == "" {
+		langDir = filepath.Join(filepath.Dir(filepath.Clean(cfg.UploadsDir)), "languages")
+	}
+	return &dbSetup{cfg: cfg, token: token, lang: i18n.NewManager(langDir, extra), done: make(chan string, 1), open: func(ctx context.Context, rawURL string) error {
 		ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
 		defer cancel()
 		d, err := dbopen.Open(ctx, rawURL)
@@ -96,10 +114,24 @@ func runDatabaseSetup(ctx context.Context, cfg config.Config) (dbURL, token stri
 	return dbURL, token, err
 }
 
+// setupError is a message of the screen: Text is one of the screen's strings (translated), Detail
+// what the driver or the file system said (left as it is).
+type setupError struct{ Text, Detail string }
+
+func (e *setupError) Error() string {
+	if e.Detail == "" {
+		return e.Text
+	}
+	return e.Text + " " + e.Detail
+}
+
 type dbSetupView struct {
 	NeedToken  bool
+	ChooseLang bool
+	Languages  []i18n.Language
+	Language   string // the chosen locale ("en_US" for English)
 	Token      string
-	Error      string
+	Error      *setupError
 	Choice     string // "sqlite" or "postgres"
 	SQLitePath string
 	Next       string // the installer URL, once a database is chosen
@@ -119,23 +151,32 @@ func (s *dbSetup) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	v := dbSetupView{Choice: "sqlite", SQLitePath: s.defaultSQLitePath()}
-	given := r.URL.Query().Get("token")
+	given, lang := r.URL.Query().Get("token"), r.URL.Query().Get("language")
 	if r.Method == http.MethodPost {
 		r.Body = http.MaxBytesReader(w, r.Body, 64<<10)
-		given = r.PostFormValue("setup_token")
+		given, lang = r.PostFormValue("setup_token"), r.PostFormValue("language")
 	} else if r.Method != http.MethodGet {
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 		return
 	}
+	if lang != "" && !knownLanguage(lang) {
+		lang = ""
+	}
+	v.Language = lang
 	if subtle.ConstantTimeCompare([]byte(given), []byte(s.token)) != 1 {
 		v.NeedToken = true
 		if given != "" {
-			v.Error = "That setup token is not valid. Use the link printed in the server log."
+			v.Error = &setupError{Text: "That setup token is not valid. Use the link printed in the server log."}
 		}
 		s.render(w, http.StatusForbidden, v)
 		return
 	}
 	v.Token = s.token
+	if lang == "" { // first the language, like the installer
+		v.ChooseLang, v.Languages = true, i18n.Languages()
+		s.render(w, http.StatusOK, v)
+		return
+	}
 	if r.Method == http.MethodGet {
 		s.render(w, http.StatusOK, v)
 		return
@@ -143,23 +184,28 @@ func (s *dbSetup) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	v.Choice = r.PostFormValue("db")
 	dbURL, err := s.choice(r)
 	if err == nil {
-		err = s.open(r.Context(), dbURL)
-		if err != nil {
-			err = errors.New("Pursae could not open that database: " + redactURL(err.Error(), dbURL))
+		if oerr := s.open(r.Context(), dbURL); oerr != nil {
+			err = &setupError{Text: "Pursae could not open that database:", Detail: redactURL(oerr.Error(), dbURL)}
 		}
 	}
 	if err == nil {
-		err = config.WriteDatabaseURLFile(s.cfg.UploadsDir, dbURL)
+		if werr := config.WriteDatabaseURLFile(s.cfg.UploadsDir, dbURL); werr != nil {
+			err = &setupError{Text: "The database could not be saved:", Detail: werr.Error()}
+		}
 	}
 	if err != nil {
-		v.Error = err.Error()
+		var se *setupError
+		if !errors.As(err, &se) {
+			se = &setupError{Text: err.Error()}
+		}
+		v.Error = se
 		if p := strings.TrimSpace(r.PostFormValue("sqlite_path")); p != "" {
 			v.SQLitePath = p
 		}
 		s.render(w, http.StatusUnprocessableEntity, v) // the PostgreSQL address is not echoed back (it may hold a password)
 		return
 	}
-	v.Next = "/wp-admin/install?token=" + url.QueryEscape(s.token)
+	v.Next = "/wp-admin/install?token=" + url.QueryEscape(s.token) + "&language=" + url.QueryEscape(lang)
 	s.render(w, http.StatusOK, v)
 	if f, ok := w.(http.Flusher); ok {
 		f.Flush()
@@ -170,33 +216,42 @@ func (s *dbSetup) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// knownLanguage reports whether locale is English or a language of the installer's list.
+func knownLanguage(locale string) bool {
+	if locale == "en_US" {
+		return true
+	}
+	_, ok := i18n.LanguageByLocale(locale)
+	return ok
+}
+
 // choice builds the DATABASE_URL of the posted form.
 func (s *dbSetup) choice(r *http.Request) (string, error) {
 	switch r.PostFormValue("db") {
 	case "sqlite":
 		p := strings.TrimSpace(r.PostFormValue("sqlite_path"))
 		if p == "" {
-			return "", errors.New("Enter where the SQLite file goes.")
+			return "", &setupError{Text: "Enter where the SQLite file goes."}
 		}
 		abs, err := filepath.Abs(p)
 		if err != nil {
-			return "", err
+			return "", &setupError{Text: "The directory for the SQLite file cannot be created:", Detail: err.Error()}
 		}
 		if fi, err := os.Stat(abs); err == nil && fi.IsDir() {
-			return "", errors.New("That path is a directory; name the database file in it, like site.db.")
+			return "", &setupError{Text: "That path is a directory. Name the database file in it, like site.db."}
 		}
 		if err := os.MkdirAll(filepath.Dir(abs), 0o700); err != nil {
-			return "", errors.New("The directory for the SQLite file cannot be created: " + err.Error())
+			return "", &setupError{Text: "The directory for the SQLite file cannot be created:", Detail: err.Error()}
 		}
 		return sqliteURL(abs), nil
 	case "postgres":
 		u := strings.TrimSpace(r.PostFormValue("postgres_url"))
 		if !strings.HasPrefix(u, "postgres://") && !strings.HasPrefix(u, "postgresql://") {
-			return "", errors.New("Enter a PostgreSQL address that starts with postgres://.")
+			return "", &setupError{Text: "Enter a PostgreSQL address that starts with postgres://."}
 		}
 		return u, nil
 	}
-	return "", errors.New("Choose SQLite or PostgreSQL.")
+	return "", &setupError{Text: "Choose SQLite or PostgreSQL."}
 }
 
 // defaultSQLitePath is site.db in the data directory (the parent of the uploads directory).
@@ -227,27 +282,46 @@ func redactURL(msg, dbURL string) string {
 	return msg
 }
 
+// render writes the page in English and translates it into the chosen language the way admin pages
+// are (text nodes, title/aria-label/placeholder attributes; code is left alone), with lang and dir.
 func (s *dbSetup) render(w http.ResponseWriter, status int, v dbSetupView) {
+	var buf bytes.Buffer
+	if err := dbSetupPage.Execute(&buf, v); err != nil {
+		log.Printf("database setup page: %v", err)
+		http.Error(w, "the setup page could not be shown", http.StatusInternalServerError)
+		return
+	}
+	out := buf.Bytes()
+	if loc := v.Language; loc != "" && loc != "en_US" && s.lang != nil {
+		if cat := s.lang.Catalog(loc); !cat.Empty() {
+			out = cat.TranslateHTML(out)
+		}
+		attr := `lang="` + strings.ReplaceAll(loc, "_", "-") + `"`
+		if i18n.IsRTL(loc) {
+			attr += ` dir="rtl"`
+		}
+		out = bytes.Replace(out, []byte(`lang="en-US"`), []byte(attr), 1)
+	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.WriteHeader(status)
-	if err := dbSetupPage.Execute(w, v); err != nil {
-		log.Printf("database setup page: %v", err)
-	}
+	_, _ = w.Write(out)
 }
 
 var dbSetupPage = template.Must(template.New("dbsetup").Parse(`<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<html lang="en-US"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 {{if .Next}}<meta http-equiv="refresh" content="3;url={{.Next}}">{{end}}
-<title>Pursae › Database</title>
+<title>Database setup</title>
 <style>
 body{font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:#f0f0f1;color:#1d2327;margin:0}
 main{max-width:560px;margin:60px auto;background:#fff;padding:28px 32px;border-radius:6px;box-shadow:0 1px 3px rgba(0,0,0,.08)}
 h1{font-size:22px;margin:0 0 6px}p.lead{color:#50575e;margin:0 0 20px}
 label.opt{display:block;border:1px solid #c3c4c7;border-radius:6px;padding:12px 14px;margin:0 0 12px;cursor:pointer}
 label.opt b{display:block}label.opt small{color:#50575e}
-input[type=text],input[type=password]{width:100%;box-sizing:border-box;padding:8px;margin-top:8px;border:1px solid #8c8f94;border-radius:4px;font:inherit}
+input[type=text],input[type=password],select{width:100%;box-sizing:border-box;padding:8px;margin-top:8px;border:1px solid #8c8f94;border-radius:4px;font:inherit}
+select{height:auto}
 button{background:#2271b1;color:#fff;border:0;border-radius:4px;padding:9px 18px;font:inherit;cursor:pointer}
 .err{background:#fcf0f1;border-left:4px solid #d63638;padding:8px 12px;margin:0 0 16px}
+.err code{display:block;margin-top:4px;white-space:pre-wrap;word-break:break-word}
 .ok{background:#edfaef;border-left:4px solid #00a32a;padding:8px 12px}
 </style></head><body><main>
 {{if .Next}}
@@ -257,23 +331,70 @@ button{background:#2271b1;color:#fff;border:0;border-radius:4px;padding:9px 18px
 {{else if .NeedToken}}
 <h1>Install Pursae</h1>
 <p class="lead">Enter the setup token from the server log (the link printed when Pursae started).</p>
-{{if .Error}}<p class="err">{{.Error}}</p>{{end}}
-<form method="get" action="/wp-admin/install"><input type="password" name="token" autocomplete="off" required aria-label="Setup token">
+{{with .Error}}<p class="err">{{.Text}}</p>{{end}}
+<form method="get" action="/wp-admin/install">
+{{if .Language}}<input type="hidden" name="language" value="{{.Language}}">{{end}}
+<input type="password" name="token" autocomplete="off" required aria-label="Setup token">
+<p><button type="submit">Continue</button></p></form>
+{{else if .ChooseLang}}
+<form method="get" action="/wp-admin/install">
+<input type="hidden" name="token" value="{{.Token}}">
+<label for="language"><b>Select a default language</b></label>
+<select name="language" id="language" size="12" required>
+<option value="en_US" lang="en" selected>English (United States)</option>
+{{range .Languages}}<option value="{{.Locale}}" translate="no">{{.Native}}</option>
+{{end}}</select>
 <p><button type="submit">Continue</button></p></form>
 {{else}}
 <h1>Choose the database</h1>
-<p class="lead">Pursae keeps the site in a database. You can move it to the other kind later with <code>pursae db convert</code>.</p>
-{{if .Error}}<p class="err">{{.Error}}</p>{{end}}
+<p class="lead">Pursae keeps the site in a database. You can move it to the other kind of database later.</p>
+{{with .Error}}<p class="err">{{.Text}}{{if .Detail}}<code>{{.Detail}}</code>{{end}}</p>{{end}}
 <form method="post" action="/wp-admin/install">
 <input type="hidden" name="setup_token" value="{{.Token}}">
+<input type="hidden" name="language" value="{{.Language}}">
 <label class="opt"><input type="radio" name="db" value="sqlite"{{if ne .Choice "postgres"}} checked{{end}}>
-<b>SQLite (beta)</b><small>One file next to Pursae, nothing else to install. For blogs, company sites and small stores, one server.</small>
+<b>SQLite (beta)</b>
+<small>One file next to Pursae, nothing else to install. For blogs, company sites and small stores on one server.</small>
 <input type="text" name="sqlite_path" value="{{.SQLitePath}}" aria-label="SQLite file"></label>
 <label class="opt"><input type="radio" name="db" value="postgres"{{if eq .Choice "postgres"}} checked{{end}}>
-<b>PostgreSQL 16 or 17</b><small>A database server you run. For busy stores and several servers.</small>
+<b>PostgreSQL 16 or 17</b>
+<small>A database server you run. For busy stores and several servers.</small>
 <input type="password" name="postgres_url" placeholder="postgres://user:password@host:5432/dbname?sslmode=disable" autocomplete="off" aria-label="PostgreSQL address"></label>
 <p><button type="submit">Use this database</button></p>
 </form>
 {{end}}
 </main></body></html>
 `))
+
+// dbSetupStrings are the screen's strings that every web/languages/wpgo-<locale>.json translates
+// (TestDBSetupStringsInEveryLanguage): the page after the language step and the setupError texts.
+// Keep them in step with dbSetupPage. The language step itself shows before a language is chosen.
+func dbSetupStrings() []string {
+	return []string{
+		"Database setup",
+		"Database ready",
+		"The site's database is set up. Continuing to the installer…",
+		"Continue to the installer",
+		"Install Pursae",
+		"Enter the setup token from the server log (the link printed when Pursae started).",
+		"That setup token is not valid. Use the link printed in the server log.",
+		"Setup token",
+		"Continue",
+		"Choose the database",
+		"Pursae keeps the site in a database. You can move it to the other kind of database later.",
+		"SQLite (beta)",
+		"One file next to Pursae, nothing else to install. For blogs, company sites and small stores on one server.",
+		"SQLite file",
+		"PostgreSQL 16 or 17",
+		"A database server you run. For busy stores and several servers.",
+		"PostgreSQL address",
+		"Use this database",
+		"Pursae could not open that database:",
+		"The database could not be saved:",
+		"Enter where the SQLite file goes.",
+		"The directory for the SQLite file cannot be created:",
+		"That path is a directory. Name the database file in it, like site.db.",
+		"Enter a PostgreSQL address that starts with postgres://.",
+		"Choose SQLite or PostgreSQL.",
+	}
+}
