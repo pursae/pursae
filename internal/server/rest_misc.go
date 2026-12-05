@@ -39,8 +39,8 @@ func (api *restAPI) registerMisc() {
 	api.register("wp/v2", "/wp/v2/block-patterns/categories", g(api.blockPatternCategories), nil)
 	api.register("wp/v2", "/wp/v2/pattern-directory/patterns", g(func(c *gin.Context, r *restRequest) { restJSON(c, http.StatusOK, []any{}) }), nil)
 	api.register("wp/v2", "/wp/v2/block-directory/search", g(func(c *gin.Context, r *restRequest) { restJSON(c, http.StatusOK, []any{}) }), nil)
-	api.registerTemplates()    // rest_templates.go
-	api.registerGlobalStyles() // rest_global_styles.go
+	api.registerTemplates()                                                // rest_templates.go
+	api.registerGlobalStyles()                                             // rest_global_styles.go
 	api.register("wp/v2", "/wp/v2/view-config", g(api.viewConfigGet), nil) // rest_view_config.go
 	// Server-registered (dynamic) blocks; blocks the editor registers in JS only are not known here.
 	api.register("wp/v2", "/wp/v2/block-types", g(func(c *gin.Context, r *restRequest) {
