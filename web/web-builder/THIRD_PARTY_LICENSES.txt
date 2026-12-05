@@ -431,7 +431,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ==============================================================================
-lucide-react 1.76.0 (ISC)
+lucide-react 1.86.0 (ISC)
 https://github.com/lucide-icons/lucide
 ==============================================================================
 
