@@ -14,7 +14,9 @@ jobs:
   test:
     name: test (pg${{ matrix.postgres }})
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    # The PostgreSQL legs take 40-50 minutes; the job limit stays above go test's own -timeout so a hung
+    # test fails with go test's goroutine dump instead of a cancelled job without logs.
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
@@ -77,7 +79,7 @@ jobs:
           echo "PURSAE_TEST_PG_BIN=$RUNNER_TEMP/pgbin" >> "$GITHUB_ENV"
       # -p 1: the server, store and settings packages each drop and recreate PURSAE_TEST_DB.
       - name: test
-        run: go test ./... -p 1 -count=1 -timeout 55m
+        run: go test ./... -p 1 -count=1 -timeout 80m
 
   # The same suite on SQLite (plan for #285, §8.2 rule 4): PURSAE_TEST_DIALECT=sqlite, no database service.
   # Integration tests open a fresh database file each (internal/db/dbtest); the PostgreSQL-only ones skip.

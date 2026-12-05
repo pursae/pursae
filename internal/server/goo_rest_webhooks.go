@@ -17,6 +17,8 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+
+	"wpgo/internal/store"
 )
 
 // Webhooks (WC_Webhook): the active rows of goo_webhooks are delivered when their topic happens —
@@ -29,6 +31,14 @@ import (
 // webhook is disabled after 5 consecutive failed deliveries (WC_Webhook::failed_delivery()).
 
 const gooWebhookMaxFailures = 5
+
+// Why a delivery is refused rather than sent; the text is stored in the delivery log, where the
+// webhook edit screen's Result column and GET /wc/v3/webhooks/{id}/deliveries' error field show it.
+const (
+	// gooWebhookOwnerRefused is the reason when the account that created the webhook may no longer
+	// read the topic's resource (missing, front-end only, or without the capability).
+	gooWebhookOwnerRefused = "the webhook owner may no longer read this resource"
+)
 
 // gooWebhookWorkers deliver at most this many webhooks at once; gooWebhookQueueSize deliveries wait.
 const (
@@ -77,7 +87,12 @@ func gooWebhookEnqueue(t *gooWebhookTask) {
 
 // run makes one attempt; a failure is queued again after its pause until the retries run out.
 func (t *gooWebhookTask) run() {
-	ok, retryable := t.s.gooWebhookDeliver(context.Background(), t.h, t.source, t.resourceID, t.body, t.deliveryID)
+	ok, retryable, skipped := t.s.gooWebhookDeliver(context.Background(), t.h, t.source, t.resourceID, t.body, t.deliveryID)
+	if skipped {
+		// The attempt made no request and the row was already handled: no failure, no retry.
+		gooWebhookWG.Done()
+		return
+	}
 	if !ok && retryable && t.attempt < len(gooWebhookRetryDelays) {
 		d := gooWebhookRetryDelays[t.attempt]
 		t.attempt++
@@ -268,29 +283,8 @@ func (s *Server) gooWebhookFireAny(ctx context.Context, topics []string, resourc
 		}
 	}
 	rows.Close()
-	// Deliver only while the webhook's owner may still read the store's data (WC_Webhook builds the
-	// payload as its user): a deleted, demoted or front-end-only owner stops receiving deliveries.
-	// Rows without an owner (user_id 0) predate owner tracking and keep delivering.
-	kept := hooks[:0]
-	owners := map[int64]bool{}
-	for _, h := range hooks {
-		if h.UserID > 0 {
-			ok, seen := owners[h.UserID]
-			if !seen {
-				u, err := s.store.UserByID(ctx, h.UserID)
-				ok = err == nil && u != nil && appPasswordsAvailable(u) && u.Can("manage_woocommerce", nil)
-				owners[h.UserID] = ok
-			}
-			if !ok {
-				continue
-			}
-		}
-		kept = append(kept, h)
-	}
-	hooks = kept
-	if len(hooks) == 0 {
-		return
-	}
+	// The owner is checked on every attempt (gooWebhookAttempt), not here: a refused event still
+	// records the reason and disables the row, and retries and test deliveries pass the same check.
 	body, err := json.Marshal(payload)
 	if err != nil {
 		return
@@ -345,11 +339,63 @@ func gooWebhookSignature(body []byte, secret string) string {
 	return base64.StdEncoding.EncodeToString(m.Sum(nil))
 }
 
+// gooWebhookOwnerCap is the read capability of the wc/v3 resource a topic carries: the capability the
+// REST route for the same resource requires. Module and action topics, and any topic without a mapped
+// resource, keep the site-management capability.
+func gooWebhookOwnerCap(topic string) string {
+	resource, _, _ := strings.Cut(topic, ".")
+	switch resource {
+	case "order":
+		return "edit_shop_orders"
+	case "coupon":
+		return "edit_shop_coupons"
+	case "product":
+		return "edit_products"
+	case "customer":
+		return "list_users"
+	}
+	return "manage_woocommerce"
+}
+
+// gooWebhookOwnerAllowed reports whether the webhook's owner may still receive the topic: the account
+// exists, is not a front-end-only account and holds manage_woocommerce or the topic's read capability.
+// definitive is true when trying again cannot change the answer (missing owner, front-end account or
+// lost capability); only such a refusal disables the row. A store error is not definitive, so one
+// database hiccup cannot disable every active webhook at once. Rows without an owner (user_id 0)
+// predate owner tracking and keep delivering.
+func (s *Server) gooWebhookOwnerAllowed(ctx context.Context, h gooWebhookRow) (allowed bool, reason string, definitive bool) {
+	if h.UserID == 0 {
+		return true, "", false
+	}
+	cap := gooWebhookOwnerCap(h.Topic)
+	u, err := s.store.UserByID(ctx, h.UserID)
+	if errors.Is(err, store.ErrNotFound) {
+		return false, gooWebhookOwnerRefused + " (the owner account no longer exists)", true
+	}
+	if err != nil {
+		// The delivery log shows the fixed text; the database error goes to the server log only.
+		log.Printf("goocommerce: webhook %d (%s): the owner %d could not be read: %v", h.ID, h.Topic, h.UserID, err)
+		return false, gooWebhookOwnerRefused + " (the owner account could not be read)", false
+	}
+	if !appPasswordsAvailable(u) {
+		return false, gooWebhookOwnerRefused + " (the owner is a front-end account)", true
+	}
+	if !u.Can("manage_woocommerce", nil) && !u.Can(cap, nil) {
+		need := cap
+		if need != "manage_woocommerce" {
+			need += " or manage_woocommerce"
+		}
+		return false, gooWebhookOwnerRefused + " (missing " + need + ")", true
+	}
+	return true, "", false
+}
+
 // gooWebhookDeliver posts one attempt of a delivery and logs it. retryable is false when trying again
-// cannot help (the URL is malformed or points at a refused address).
-func (s *Server) gooWebhookDeliver(ctx context.Context, h gooWebhookRow, source string, resourceID int64, body []byte, deliveryID string) (ok, retryable bool) {
-	ok, retryable, _ = s.gooWebhookAttempt(ctx, h, source, body, deliveryID)
-	return ok, retryable
+// cannot help (the URL is malformed or points at a refused address). skipped is true when the attempt
+// made no request because the webhook's owner may no longer receive the topic.
+func (s *Server) gooWebhookDeliver(ctx context.Context, h gooWebhookRow, source string, resourceID int64, body []byte, deliveryID string) (ok, retryable, skipped bool) {
+	ok, retryable, rec := s.gooWebhookAttempt(ctx, h, source, body, deliveryID)
+	return ok, retryable, rec.Skipped
 }
 
 // gooWebhookAttempt makes the request and records it in goo_webhook_deliveries (time, duration, HTTP
@@ -362,6 +408,16 @@ func (s *Server) gooWebhookAttempt(ctx context.Context, h gooWebhookRow, source 
 		rec.Success = ok
 		s.gooWebhookLog(context.Background(), &rec)
 	}()
+	if allowed, reason, definitive := s.gooWebhookOwnerAllowed(ctx, h); !allowed {
+		rec.Skipped = true
+		rec.Error = reason
+		if definitive {
+			if _, err := s.store.Pool.Exec(ctx, `UPDATE goo_webhooks SET status = 'disabled' WHERE id = $1 AND status = 'active'`, h.ID); err != nil {
+				log.Printf("goocommerce: webhook %d (%s): disabling after a refused delivery: %v", h.ID, h.Topic, err)
+			}
+		}
+		return false, false, rec
+	}
 	resource, event, _ := strings.Cut(h.Topic, ".")
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, h.URL, bytes.NewReader(body))
 	if err != nil {
@@ -402,6 +458,7 @@ type gooWebhookDelivery struct {
 	Response   string
 	Error      string
 	Success    bool
+	Skipped    bool // no request was made because the owner may not receive the topic; not stored
 	Created    time.Time
 }
 

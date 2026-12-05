@@ -126,6 +126,13 @@ compiled-in modules. Outside the binary, integrate through the REST APIs and web
 Webhook deliveries run on a small pool of background workers; a failed delivery is tried twice more
 (after 10 s and 1 min) with the same `X-WC-Webhook-Delivery-ID`, then counts as one failure, and a
 webhook is disabled after 5 consecutive failed deliveries. Deliveries still waiting are lost on restart.
+Every attempt also checks the account that created the webhook (`goo_webhooks.user_id`): it must still
+exist, must not be a front-end-only account and must hold `manage_woocommerce` or the read capability
+of the topic's resource (`edit_shop_orders`, `edit_shop_coupons`, `edit_products` or `list_users`; the
+module and `action.` topics use `manage_woocommerce`). A row without an owner predates owner tracking
+and keeps delivering. A refused attempt makes no request, records the reason as `success` false plus `error` in
+`goo_webhook_deliveries` - shown in the Result column of the webhook edit screen and returned by
+`GET /wc/v3/webhooks/{id}/deliveries` - and sets the webhook to `disabled` without counting a failure.
 
 Webhook topics: `coupon|customer|order|product` `.created/.updated/.deleted` (+ `.restored`), the module
 topics `subscription.created|updated|deleted`, `booking.created|updated` and `membership.created|updated`

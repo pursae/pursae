@@ -975,4 +975,19 @@ func TestGooWebhookOwnerRevoked(t *testing.T) {
 	if got[itoa64(okID)] != 1 || got[itoa64(badID)] != 0 || got[itoa64(goneID)] != 0 {
 		t.Errorf("deliveries: %v (ok %d, demoted %d, deleted %d)", got, okID, badID, goneID)
 	}
+	// The healthy owner's row is unchanged; a demoted or deleted owner's row is disabled and its
+	// newest delivery-log entry carries the reason and no HTTP status.
+	gooWebhookAssertRow(t, srv, okID, "active", 0)
+	gooWebhookAssertRow(t, srv, badID, "disabled", 0)
+	gooWebhookAssertRow(t, srv, goneID, "disabled", 0)
+	gooWebhookAssertLastDelivery(t, srv, badID, false, gooWebhookOwnerRefused)
+	gooWebhookAssertLastDelivery(t, srv, goneID, false, gooWebhookOwnerRefused)
+	var delivered int
+	if err := srv.store.Pool.QueryRow(ctx, `SELECT count(*) FROM goo_webhook_deliveries WHERE webhook_id = $1`, okID).Scan(&delivered); err != nil {
+		t.Fatal(err)
+	}
+	if delivered != 1 {
+		t.Errorf("healthy webhook deliveries: %d, want 1", delivered)
+	}
+	gooWebhookAssertLastDelivery(t, srv, okID, true, "")
 }
