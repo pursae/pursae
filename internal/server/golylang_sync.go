@@ -157,7 +157,10 @@ func (s *Server) golylangSaved(ctx context.Context, p *store.Post) {
 			_ = s.pllSetLang(ctx, pllPost, p.ID, l.Slug)
 			s.pllReslug(ctx, p) // Share slugs: the slug was checked in the post's former language
 		}
-		if m := pllRESTTranslations(gc); len(m) > 0 {
+		// A translations entry may not change the group of a post the caller cannot edit
+		// (pllRESTTranslationsCheck): a refused map is not applied at all here. The row is already
+		// stored, so this cannot answer 403 any more; it keeps the group unchanged.
+		if m := pllRESTTranslations(gc); len(m) > 0 && s.pllRESTTranslationsCheck(gc, p) == nil {
 			u := pllActor(ctx)
 			tr := s.pllTranslations(ctx, pllPost, p.ID)
 			own := s.pllObjLang(ctx, pllPost, p.ID)
