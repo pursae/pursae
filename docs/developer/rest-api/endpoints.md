@@ -29,6 +29,8 @@ ones; `HEAD` works wherever `GET` does and `PUT`/`PATCH` wherever `POST` does.
 | `/posts/{parent}/autosaves/{id}`, `/pages/{parent}/autosaves/{id}`, `/blocks/{parent}/autosaves/{id}` | GET | one autosave of the parent (404 `rest_post_invalid_id` when it is not one) |
 | `/posts/{id}/revisions`, `/pages/{id}/revisions`, `/blocks/{id}/revisions` | GET | |
 | `/posts/{parent}/revisions/{id}`, `/pages/{parent}/revisions/{id}`, `/blocks/{parent}/revisions/{id}` | GET, DELETE | one revision; `DELETE` needs `?force=true` |
+| `/navigation`, `/navigation/{id}` | GET, POST, DELETE | block theme navigation menus (`wp_navigation`; `content` is block markup such as `<!-- wp:navigation-link {…} /-->` or `<!-- wp:page-list /-->`). Published menus are readable by anyone; listing other statuses, `context=edit`, creating, editing and deleting need `edit_theme_options`. Fields: `title`, `content`, `slug`, `status`, `password`, `date` |
+| `/navigation/{id}/autosaves`, `/navigation/{parent}/autosaves/{id}`, `/navigation/{id}/revisions`, `/navigation/{parent}/revisions/{id}` | GET, POST (autosaves), DELETE (revision) | as for posts |
 
 With Pursae Multi Language on, posts, pages, categories and tags (and the translated custom types and
 taxonomies) carry `lang` and `translations` (`{"en": 12, "fr": 15}`). Collections take `?lang=fr` (that
@@ -190,6 +192,7 @@ null for a deleted account. Dates are RFC 3339 UTC. A page past the last one is 
 | `/batch/v1` | POST | up to 25 requests in one call; a sub-request cannot be another batch |
 | `/oembed/1.0/embed` | GET | Pursae as an oEmbed provider: `url=` (a post or page of this site), `format=json\|xml`, `maxwidth` (200–600); 404 `oembed_invalid_url` otherwise. Public |
 | `/oembed/1.0/proxy` | GET | `url=` — fetches the provider's oEmbed for the editor (`edit_posts`) |
+| `/wp-block-editor/v1/navigation-fallback` | GET | the navigation block's fallback menu (needs `edit_theme_options` and `edit_posts`): the most recently published `wp_navigation` post; without one, it creates one from the classic menu (the `primary` location's, else the menu with the slug `primary`, else the newest), else a page list menu titled "Navigation". Answers `{id}`; `?_embed` adds the post under `_embedded.self` |
 | `/wp-block-editor/v1/url-details` | GET | `url=` — title, icon, description of a link (public addresses only; cached for an hour) |
 | `/pll/v1/languages`, `/pll/v1/languages/{id or code}`, `/pll/v1/settings` | GET, POST, DELETE | Pursae Multi Language (Polylang's routes); only while the plugin is on. Settings are checked like the URL modifications form: `domains` are http(s) URLs, `force_lang` 2 and 3 need pretty permalinks, 3 a domain for every language (else 400 `rest_invalid_param`) |
 | `/pll/v1/media/{id}/i18n` | GET, POST | per-language `alt_text`, `title`, `caption`, `description` of a media item: `{"fr":{"alt_text":"…"}}`, null or blank falls back to the item; `upload_files` plus own item or `edit_others_posts`; 404 while the Media module is off |

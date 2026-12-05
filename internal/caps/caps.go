@@ -108,6 +108,22 @@ func Plural(postType string) string {
 	return "posts"
 }
 
+// capAliases maps a primitive capability of a registered capability type to the capability it is
+// granted by, like register_post_type()'s capabilities argument (wp_navigation maps edit_posts,
+// publish_posts, … to edit_theme_options). Filled once at start-up by RegisterTypePrimitives.
+var capAliases = map[string]string{}
+
+// RegisterTypePrimitives maps every primitive capability of the capability type plural (edit_<plural>,
+// edit_others_<plural>, publish_<plural>, read_private_<plural>, delete_…) to cap, so the meta
+// capabilities of a type registered with RegisterTypePlural( type, plural ) all require cap.
+// Call it during package initialisation only.
+func RegisterTypePrimitives(plural, cap string) {
+	for _, p := range []string{"edit_", "edit_others_", "edit_published_", "edit_private_", "publish_", "read_private_",
+		"delete_", "delete_others_", "delete_published_", "delete_private_"} {
+		capAliases[p+plural] = cap
+	}
+}
+
 // HasTypeCaps reports whether postType has capabilities of its own right now: a type capability
 // (RegisterTypeCap) or a capability type (RegisterTypePlural) that applies.
 func HasTypeCaps(postType string) bool {
@@ -120,6 +136,19 @@ func HasTypeCaps(postType string) bool {
 
 // MapMetaCap returns the primitive capabilities required for cap, like WordPress' map_meta_cap().
 func MapMetaCap(userID int64, cap string, post Post) []string {
+	if a, ok := capAliases[cap]; ok {
+		return []string{a}
+	}
+	caps := mapMetaCap(userID, cap, post)
+	for i, c := range caps {
+		if a, ok := capAliases[c]; ok {
+			caps[i] = a
+		}
+	}
+	return caps
+}
+
+func mapMetaCap(userID int64, cap string, post Post) []string {
 	if post != nil {
 		if tc, ok := typeCaps[post.PostType()]; ok && (tc.on == nil || tc.on()) {
 			switch cap {
@@ -196,7 +225,7 @@ func MapMetaCap(userID int64, cap string, post Post) []string {
 			return []string{"read"}
 		}
 		// Drafts and pending posts are readable by whoever may edit them.
-		return MapMetaCap(userID, "edit_post", post)
+		return mapMetaCap(userID, "edit_post", post)
 	}
 	return []string{cap}
 }

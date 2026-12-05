@@ -25,6 +25,8 @@ func restTypeFor(base string) string {
 		return "page"
 	case "blocks":
 		return "wp_block"
+	case "navigation":
+		return "wp_navigation"
 	}
 	if typ := acfgoRESTTypeFor(base); typ != "" {
 		return typ
@@ -38,6 +40,8 @@ func restBaseFor(typ string) string {
 		return "pages"
 	case "wp_block":
 		return "blocks"
+	case "wp_navigation":
+		return "navigation"
 	}
 	if base := acfgoRESTBaseFor(typ); base != "" {
 		return base
@@ -51,6 +55,8 @@ func restCapPlural(typ string) string {
 	switch typ {
 	case "wp_block":
 		return "posts"
+	case "wp_navigation":
+		return "navigations" // every primitive maps to edit_theme_options (rest_navigation.go)
 	case "post", "page":
 		return restBaseFor(typ)
 	}
@@ -218,8 +224,11 @@ func (s *Server) restPost(c *gin.Context, p *store.Post, ctxName string) map[str
 	}
 	if ctxName == "edit" && u != nil {
 		plural := "posts"
-		if p.Type == "page" {
+		switch p.Type {
+		case "page":
 			plural = "pages"
+		case "wp_navigation":
+			plural = restCapPlural(p.Type)
 		}
 		if u.Can("publish_"+plural, nil) {
 			extra["wp:action-publish"] = []map[string]any{{"href": self}}
@@ -248,6 +257,9 @@ func (s *Server) restPost(c *gin.Context, p *store.Post, ctxName string) map[str
 				extra["wp:action-assign-tags"] = []map[string]any{{"href": self}}
 			}
 		}
+	}
+	if p.Type == "wp_navigation" {
+		restNavigationFields(out, extra)
 	}
 	s.acfgoRESTPost(c, p, out) // ACF-Go: the "acf" field
 	if hideFields {
@@ -282,7 +294,7 @@ func termIDs(ts []*store.Term) []int64 {
 }
 
 func (api *restAPI) registerPosts() {
-	for _, base := range []string{"posts", "pages", "blocks"} {
+	for _, base := range []string{"posts", "pages", "blocks", "navigation"} {
 		typ := restTypeFor(base)
 		api.register("wp/v2", "/wp/v2/"+base, map[string]restHandler{
 			http.MethodGet:  func(c *gin.Context, r *restRequest) { api.listPosts(c, r, typ) },
