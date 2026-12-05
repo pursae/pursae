@@ -88,6 +88,27 @@ one), with a loud warning before building and again before publishing. Use it on
 cannot wait for CI, for example a security fix while GitHub Actions is down, and run the tests
 locally (`make test`, `make smoke`, `make e2e`) first.
 
+### The container image
+
+Pushing the tag starts the `Image` workflow (`.github/workflows/image.yml`), which publishes the
+release as `ghcr.io/pursae/pursae` for `linux/amd64` and `linux/arm64`:
+
+| Release | Image tags |
+|---------|------------|
+| `v0.6.8` | `0.6.8`, `0.6`, `latest` |
+| `v0.7.0-beta.1` | `0.7.0-beta.1` only |
+
+It builds `docker/Dockerfile` from the tagged commit with `VERSION` set to the release, and nothing
+else (no `GO_TAGS`, no `ROOT_KEYS`), so the image's binary is built like the release binaries. The
+build stage cross-compiles for each platform (`--platform=$BUILDPLATFORM`; only the final stage's
+`apk add` runs under emulation). Before pushing, the `linux/amd64` image is built and checked: it must
+report `Pursae 0.6.8`, run as uid 10001 and carry the license. The run's summary lists the pushed tags.
+
+To publish an existing tag again (a failed run, or a release made before the workflow existed), start
+it from **Actions › Image › Run workflow** with the tag; turn off *latest* for a release that is not the
+newest. The first push creates the package as private: make it public once under the organization's
+**Packages › pursae › Package settings › Change visibility**, or nobody can pull it.
+
 ## 3. Import it in Pursae Manager
 
 **Core › Import**: tag `v0.2.0`, channel (stable, or beta for sites with a beta license), notes

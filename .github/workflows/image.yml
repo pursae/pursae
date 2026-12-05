@@ -1,0 +1,147 @@
+# Publishes the container image of a release to the GitHub Container Registry:
+#
+#   docker pull ghcr.io/pursae/pursae:latest
+#
+# It runs when a release tag (v0.6.1, v0.7.0-beta.1) is pushed, which `make release` does after the
+# release gate (CI green on the commit, see docs/developer/operations/releases.md), and can be started
+# by hand for an existing tag (Actions › Image › Run workflow), e.g. to publish an older release again.
+#
+# Tags: the version (0.6.1), its minor line (0.6) and latest; a pre-release (0.7.0-beta.1) gets only
+# its own tag. Platforms: linux/amd64 and linux/arm64. The image is the production build, the same as
+# the release binaries: no build tags beyond the Dockerfile's, no extra root keys, the version from the
+# tag. It is built and checked for linux/amd64 before anything is pushed.
+name: Image
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to publish (e.g. v0.6.1)
+        required: true
+      latest:
+        description: Also move "latest" (stable releases only; turn off for an older release)
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: image-${{ inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+env:
+  IMAGE: ghcr.io/${{ github.repository }}
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: version
+        id: v
+        env:
+          TAG: ${{ inputs.tag || github.ref_name }}
+          EVENT: ${{ github.event_name }}
+          LATEST_INPUT: ${{ inputs.latest }}
+        run: |
+          if ! [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "not a release tag: $TAG" >&2
+            exit 1
+          fi
+          version="${TAG#v}"
+          latest=false
+          if [[ "$version" != *-* ]] && { [[ "$EVENT" == push ]] || [[ "$LATEST_INPUT" == true ]]; }; then
+            latest=true
+          fi
+          {
+            echo "tag=$TAG"
+            echo "version=$version"
+            echo "latest=$latest"
+          } >>"$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@v7
+        with:
+          ref: refs/tags/${{ steps.v.outputs.tag }}
+
+      - uses: docker/setup-qemu-action@v4
+        with:
+          platforms: arm64
+      - uses: docker/setup-buildx-action@v4
+
+      - name: tags and labels
+        id: meta
+        uses: docker/metadata-action@v6
+        with:
+          images: ${{ env.IMAGE }}
+          flavor: latest=false
+          tags: |
+            type=semver,pattern={{version}},value=${{ steps.v.outputs.tag }}
+            type=semver,pattern={{major}}.{{minor}},value=${{ steps.v.outputs.tag }}
+            type=raw,value=latest,enable=${{ steps.v.outputs.latest }}
+          labels: |
+            org.opencontainers.image.title=Pursae
+            org.opencontainers.image.description=Pursae, a WordPress-compatible CMS written in Go
+            org.opencontainers.image.licenses=GPL-2.0-or-later
+            org.opencontainers.image.version=${{ steps.v.outputs.version }}
+
+      # The amd64 image, loaded locally: it must start and report the release version before the
+      # multi-platform push below (which reuses this build's cache).
+      - name: build (linux/amd64)
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: docker/Dockerfile
+          platforms: linux/amd64
+          build-args: VERSION=${{ steps.v.outputs.version }}
+          load: true
+          tags: pursae:check
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: check the image
+        env:
+          VERSION: ${{ steps.v.outputs.version }}
+        run: |
+          set -x
+          out="$(docker run --rm --entrypoint /usr/local/lib/pursae/wpgo pursae:check version)"
+          echo "$out"
+          [ "$out" = "Pursae $VERSION" ]
+          [ "$(docker run --rm --entrypoint id pursae:check -u)" = 10001 ]
+          docker run --rm --entrypoint test pursae:check -f /usr/share/doc/pursae/LICENSE
+
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: build and push (linux/amd64, linux/arm64)
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: docker/Dockerfile
+          platforms: linux/amd64,linux/arm64
+          build-args: VERSION=${{ steps.v.outputs.version }}
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          annotations: ${{ steps.meta.outputs.annotations }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: summary
+        env:
+          TAGS: ${{ steps.meta.outputs.tags }}
+        run: |
+          {
+            echo "### Published"
+            echo
+            echo '```'
+            echo "$TAGS"
+            echo '```'
+          } >>"$GITHUB_STEP_SUMMARY"

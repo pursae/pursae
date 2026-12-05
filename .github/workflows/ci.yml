@@ -375,8 +375,9 @@ jobs:
           DATABASE_URL: sqlite:///tmp/pursae-smoke-sqlite.db
         run: tools/smoke-test.sh ./pursae
 
-  # The container image (docker/Dockerfile, not pushed): it builds, starts against PostgreSQL, passes its
-  # own HEALTHCHECK command and /healthz, runs as the unprivileged user and locks the installer.
+  # The container image (docker/Dockerfile; not pushed here, image.yml publishes release tags): it builds,
+  # starts against PostgreSQL, passes its own HEALTHCHECK command and /healthz, runs as the unprivileged
+  # user and locks the installer.
   docker:
     runs-on: ubuntu-latest
     timeout-minutes: 30
