@@ -26,7 +26,8 @@ Reference outputs next to it, written by the tool (never edit by hand):
 - `want.html`: blocks → the rendered markup; template → the template's HTML (`<div class="wp-site-blocks">…`,
   what `get_the_block_template_html()` returns, with the skip link).
 - `want.styles.json`: inline styles WordPress enqueued, by handle (`global-styles`, `core-block-supports`,
-  `block-style-variation-styles`, `wp-block-<name>`, …) and `_wordpress` (the version).
+  `block-style-variation-styles`, `wp-block-<name>`, …), `_wordpress` (the version) and `_enqueued` (every
+  enqueued style handle, inline or linked: `Case.Enqueued`).
 - `want.page.html`: template → the whole document (informational; Pursae's head is its own).
 
 ## Regenerating

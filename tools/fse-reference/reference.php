@@ -16,7 +16,7 @@
  *                     kind "stylesheet": not written.
  *   want.styles.json  the inline styles WordPress enqueued for the page, by handle (global-styles,
  *                     core-block-supports, block-style-variation-styles, …), unminified as WordPress
- *                     prints them.
+ *                     prints them; "_enqueued" lists every enqueued style handle (inline or not).
  *   want.page.html    kind "template": the whole document (informational: the head differs in Pursae).
  *
  * WordPress' version is recorded in want.styles.json ("_wordpress"); regenerate every case when the bundled
@@ -110,7 +110,9 @@ require ABSPATH . 'wp-settings.php';
 /** fseref_styles returns the inline styles enqueued so far, by handle. */
 function fseref_styles() {
 	wp_enqueue_stored_styles();
-	$out = array( '_wordpress' => $GLOBALS['wp_version'] );
+	$queue = wp_styles()->queue;
+	sort( $queue );
+	$out = array( '_wordpress' => $GLOBALS['wp_version'], '_enqueued' => implode( ' ', $queue ) );
 	foreach ( wp_styles()->registered as $handle => $dep ) {
 		$after = wp_styles()->get_data( $handle, 'after' );
 		if ( $after && in_array( $handle, wp_styles()->queue, true ) ) {

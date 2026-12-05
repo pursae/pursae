@@ -111,10 +111,12 @@ lint:
 docker-test:
 	$(COMPOSE) --profile test run --rm test
 
-## fse-reference: regenerate the WordPress reference output of the Site Editor parity cases
-## (internal/fseref/cases) from a WordPress 7.1 tree and Twenty Twenty-Five 1.5; needs PHP 8.
+## fse-reference: regenerate, from a WordPress 7.1 tree and Twenty Twenty-Five 1.5 (needs PHP 8), the Site
+## Editor port's WordPress data: theme.json inputs (internal/themejson/data, web/themes/twentytwentyfive/theme-json)
+## and the parity cases (internal/fseref/cases).
 fse-reference:
 	@test -n "$(WP)" -a -n "$(TT5)" || { echo "usage: make fse-reference WP=<wordpress 7.1 dir> TT5=<twentytwentyfive 1.5 dir>"; exit 1; }
+	php tools/fse-reference/themejson-data.php "$(WP)" "$(TT5)" .
 	php tools/fse-reference/reference.php "$(WP)" "$(TT5)" internal/fseref/cases
 
 ## publish-themes: import library/themes into Pursae Manager (tools/publish-themes.sh). Needs

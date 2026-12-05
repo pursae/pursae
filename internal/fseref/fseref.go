@@ -17,6 +17,7 @@ import (
 	"io/fs"
 	"path"
 	"sort"
+	"strings"
 )
 
 //go:embed cases
@@ -83,6 +84,8 @@ type Case struct {
 	Styles map[string]string
 	// WordPress is the version that produced the case.
 	WordPress string
+	// Enqueued lists the style handles WordPress enqueued for the page (inline or linked), sorted.
+	Enqueued []string
 	// WantPage is the whole document (template cases; informational, the head differs in Pursae).
 	WantPage string
 }
@@ -150,7 +153,9 @@ func Load(name string) (*Case, error) {
 		return nil, fmt.Errorf("fseref: case %s: want.styles.json: %w", name, err)
 	}
 	c.WordPress = c.Styles["_wordpress"]
+	c.Enqueued = strings.Fields(c.Styles["_enqueued"])
 	delete(c.Styles, "_wordpress")
+	delete(c.Styles, "_enqueued")
 	if c.Fixture.Kind != KindStylesheet {
 		b, err := casesFS.ReadFile(path.Join(dir, "want.html"))
 		if err != nil {
