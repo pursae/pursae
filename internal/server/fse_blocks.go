@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"html"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -159,6 +160,35 @@ func (s *Server) postClass(ctx context.Context, rc *renderCtx, p *store.Post, cl
 func registerFSEBlocks(s *Server) {
 	blocks.RegisterDynamic("core/post-navigation-link", renderPostNavigationLink)
 	blocks.RegisterDynamic("core/post-date", renderPostDate)
+	blocks.RegisterDynamic("core/list", renderListBlock)
+	blocks.RegisterDynamic("core/image", renderImageBlock)
+}
+
+// renderListBlock is block_core_list_render: wp-block-list on the first <ol> or <ul>.
+func renderListBlock(_ context.Context, _ *blocks.Block, content string) string {
+	if content == "" {
+		return content
+	}
+	return blocks.AddClass(content, "wp-block-list", "ol", "ul")
+}
+
+// imageBlockImgRe and imageBlockSrcRe find the first <img> tag and its src attribute.
+var imageBlockImgRe = regexp.MustCompile(`(?is)<img\b[^>]*>`)
+var imageBlockSrcRe = regexp.MustCompile(`(?is)\ssrc\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))`)
+
+// renderImageBlock is the part of render_block_core_image that decides whether the block prints: an
+// image block without an <img>, or whose <img> has no src, renders nothing (a pattern's placeholder
+// image, an image whose file was never chosen).
+func renderImageBlock(_ context.Context, _ *blocks.Block, content string) string {
+	img := imageBlockImgRe.FindString(content)
+	if img == "" {
+		return ""
+	}
+	m := imageBlockSrcRe.FindStringSubmatch(img)
+	if m == nil || m[1]+m[2]+m[3] == "" {
+		return ""
+	}
+	return content
 }
 
 // isSingular is is_singular() for the main query.

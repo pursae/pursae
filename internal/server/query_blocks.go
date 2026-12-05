@@ -20,6 +20,7 @@ import (
 type queryState struct {
 	id         int
 	attrs      map[string]any
+	display    map[string]any // the query block's displayLayout (block context, the legacy column setting)
 	inherit    bool
 	page       int
 	totalPages int
@@ -249,6 +250,7 @@ func renderQueryBlock(ctx context.Context, b *blocks.Block, _ string) string {
 		attrs = map[string]any{}
 	}
 	st := &queryState{id: attrInt(b, "queryId", 0), attrs: attrs, page: 1}
+	st.display, _ = b.Attrs["displayLayout"].(map[string]any)
 	st.inherit, _ = attrs["inherit"].(bool)
 	if st.inherit && rc.q != nil {
 		st.page = max(rc.q.Paged, 1)
@@ -359,7 +361,40 @@ func renderPostTemplateBlock(ctx context.Context, b *blocks.Block, _ string) str
 		inner := blocks.RenderInner(ctx, b)
 		sb.WriteString(`<li class="` + html.EscapeString(strings.Join(rc.s.postClass(ctx, rc, p, "wp-block-post"), " ")) + `">` + inner + `</li>`)
 	}
-	return `<ul ` + wrapperAttrs(ctx, b, "") + `>` + sb.String() + `</ul>`
+	return `<ul ` + wrapperAttrs(ctx, b, postTemplateClasses(st, b)) + `>` + sb.String() + `</ul>`
+}
+
+// postTemplateClasses are the classes render_block_core_post_template adds to the wrapper: the legacy
+// flex columns of the query's displayLayout, has-link-color, and the grid layout's column count.
+func postTemplateClasses(st *queryState, b *blocks.Block) string {
+	var cls string
+	if t, _ := st.display["type"].(string); t == "flex" {
+		cols := st.display["columns"]
+		if f, ok := cols.(float64); ok {
+			cols = strconv.FormatFloat(f, 'f', -1, 64)
+		}
+		cls = fmt.Sprintf("is-flex-container columns-%v", cols)
+	}
+	style, _ := b.Attrs["style"].(map[string]any)
+	if el, _ := style["elements"].(map[string]any); el != nil {
+		if link, _ := el["link"].(map[string]any); link != nil {
+			if c, _ := link["color"].(map[string]any); c != nil && c["text"] != nil {
+				cls += " has-link-color"
+			}
+		}
+	}
+	if layout, _ := b.Attrs["layout"].(map[string]any); layout != nil && layout["type"] == "grid" {
+		if n := layout["columnCount"]; n != nil && n != float64(0) && n != "" {
+			if f, ok := n.(float64); ok {
+				n = strconv.FormatFloat(f, 'f', -1, 64)
+			}
+			cls += " " + wp.SanitizeTitle(fmt.Sprintf("columns-%v", n))
+			if m := layout["minimumColumnWidth"]; m != nil && m != "" {
+				cls += " has-native-responsive-grid"
+			}
+		}
+	}
+	return strings.TrimSpace(cls)
 }
 
 func attrIntMap(m map[string]any, key string) int {

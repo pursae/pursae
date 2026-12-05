@@ -4,7 +4,8 @@
  * fixture.json, in $GLOBALS['fseref_fixture']) to WordPress without a database.
  *
  *   options      pre_option_<name>
- *   theme_mods   pre_option_theme_mods_twentytwentyfive
+ *   theme        the active theme (template and stylesheet), default twentytwentyfive
+ *   theme_mods   pre_option_theme_mods_<theme>
  *   user_styles  the user origin of the global styles (what the Site Editor's Styles save)
  *   templates    user templates / template parts by slug ({"index": "<markup>", "parts/header": "<markup>"}),
  *                like wp_template / wp_template_part posts edited in the Site Editor
@@ -13,11 +14,12 @@
  */
 
 $fseref = $GLOBALS['fseref_fixture'];
+$fseref_theme = ! empty( $fseref['theme'] ) ? $fseref['theme'] : 'twentytwentyfive';
 
 $options = array_merge(
 	array(
-		'template'             => 'twentytwentyfive',
-		'stylesheet'           => 'twentytwentyfive',
+		'template'             => $fseref_theme,
+		'stylesheet'           => $fseref_theme,
 		'blogname'             => 'Site',
 		'blogdescription'      => '',
 		'home'                 => 'http://example.test',
@@ -42,7 +44,7 @@ foreach ( $options as $name => $value ) {
 	add_filter( 'pre_option_' . $name, function () use ( $value ) { return $value; } );
 }
 $mods = isset( $fseref['theme_mods'] ) ? $fseref['theme_mods'] : array();
-add_filter( 'pre_option_theme_mods_twentytwentyfive', function () use ( $mods ) { return $mods; } );
+add_filter( 'pre_option_theme_mods_' . $fseref_theme, function () use ( $mods ) { return $mods; } );
 
 // User global styles.
 if ( ! empty( $fseref['user_styles'] ) ) {

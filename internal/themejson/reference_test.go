@@ -12,9 +12,20 @@ import (
 
 // tt5 loads Twenty Twenty-Five's base tree (default + blocks + theme origins, generated from WordPress)
 // and the registry with the theme's block style variations.
-func tt5(t *testing.T) *Tree {
+func tt5(t *testing.T) *Tree { return bundledTheme(t, "twentytwentyfive") }
+
+// caseTheme loads the tree of the theme a case renders with (Twenty Twenty-Five unless it names another).
+func caseTheme(t *testing.T, c *fseref.Case) *Tree {
+	if c.Fixture.Theme != "" {
+		return bundledTheme(t, c.Fixture.Theme)
+	}
+	return tt5(t)
+}
+
+// bundledTheme loads a bundled block theme's base tree (web/themes/<slug>/theme-json).
+func bundledTheme(t *testing.T, slug string) *Tree {
 	t.Helper()
-	dir := filepath.Join("..", "..", "web", "themes", "twentytwentyfive", "theme-json")
+	dir := filepath.Join("..", "..", "web", "themes", slug, "theme-json")
 	raw, err := os.ReadFile(filepath.Join(dir, "base.json"))
 	if err != nil {
 		t.Fatal(err)
@@ -27,6 +38,10 @@ func tt5(t *testing.T) *Tree {
 	b, err := os.ReadFile(filepath.Join(dir, "block-styles.json"))
 	if err != nil {
 		t.Fatal(err)
+	}
+	// PHP's json_encode writes an empty array for a theme without block style variations (Twenty Twenty-Three).
+	if strings.TrimSpace(string(b)) == "[]" {
+		b = []byte("{}")
 	}
 	if err := json.Unmarshal(b, &styles); err != nil {
 		t.Fatal(err)
@@ -59,7 +74,7 @@ func TestGlobalStylesheetMatchesWordPress(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.Name, func(t *testing.T) {
-			tree := withUser(t, tt5(t), c)
+			tree := withUser(t, caseTheme(t, c), c)
 			fseref.CompareCSS(t, c.Name, c.Style("global-styles"), tree.GlobalStylesheet())
 		})
 	}
@@ -87,7 +102,7 @@ func TestPageGlobalStylesMatchWordPress(t *testing.T) {
 			continue
 		}
 		t.Run(c.Name, func(t *testing.T) {
-			tree := withUser(t, tt5(t), c)
+			tree := withUser(t, caseTheme(t, c), c)
 			got := tree.PageGlobalStyles("", renderedBlocks(c))
 			fseref.CompareCSS(t, c.Name, c.Style("global-styles"), got)
 		})
