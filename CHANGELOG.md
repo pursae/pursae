@@ -18,6 +18,14 @@ under a new `## [x.y.z] - YYYY-MM-DD` heading, which `tools/release.sh` publishe
   production build instead of compiling it. The image is built from `docker/Dockerfile` by
   `.github/workflows/image.yml` when the release tag is pushed, and checked before it is pushed.
 
+### Fixed
+
+- **Translation links respect the editor's permissions:** a wp/v2 post save whose `translations` map
+  would move a post the caller cannot edit into or out of a translation group is refused with 403 and
+  writes nothing, for updates and for creates. Entries that name no post of that language are still
+  skipped, a map written back unchanged (as a read returns it) is accepted, and users who may edit every
+  post the map moves see no change.
+
 ## [0.6.7] - 2026-12-04
 
 ### Fixed

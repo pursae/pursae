@@ -759,6 +759,12 @@ func (api *restAPI) savePost(c *gin.Context, r *restRequest, typ string, id int6
 	if !s.acfgoRESTValidate(c, r.Body, p) { // ACF-Go: the "acf" object
 		return
 	}
+	// A translations entry must not change the group of a post the caller cannot edit: a refused map
+	// writes nothing, neither for an update nor for a create (the check runs before the insert).
+	if err := s.pllRESTTranslationsCheck(c, p); err != nil {
+		restErr(c, http.StatusForbidden, "rest_forbidden", "Sorry, you are not allowed to do that.")
+		return
+	}
 	var err error
 	if isNew {
 		err = s.store.InsertPost(c, p)
