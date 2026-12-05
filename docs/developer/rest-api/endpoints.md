@@ -96,6 +96,9 @@ language, of the same type, that the user may edit; an entry for the saved objec
 | `/global-styles/themes/{stylesheet}`, `/global-styles/themes/{stylesheet}/variations` | GET | the active theme's theme.json and style variations |
 | `/global-styles/{parent}/revisions` | GET | revisions of the user's global styles |
 | `/view-config` | GET | the default DataViews configuration of an entity's list (`kind`, `name`), as the Site Editor's Pages, Templates, Template Parts and Patterns screens read it (WordPress 7.1) |
+| `/font-families`, `/font-families/{id}` | GET, POST, PUT, PATCH, DELETE | the Font Library's installed font families (`edit_theme_options`). POST takes `font_family_settings` as a JSON string (`name`, `slug`, `fontFamily`, `preview`); the slug cannot change; DELETE needs `?force=true` and deletes the family's faces and their files. `_embed` embeds the faces |
+| `/font-families/{font_family_id}/font-faces`, `/font-families/{font_family_id}/font-faces/{id}` | GET, POST, DELETE | a family's font faces. POST (multipart) takes `font_face_settings` as a JSON string whose `src` is URLs or the names of uploaded file fields; files must be woff2, woff, ttf or otf and are stored in `uploads/fonts/`. DELETE needs `?force=true` and deletes the face's files |
+| `/font-collections`, `/font-collections/{slug}` | GET | font collections (Google Fonts); the collection's font list is fetched from WordPress.org on request and cached for a day (`edit_theme_options`) |
 
 ## Site management (`pursae/v1`)
 

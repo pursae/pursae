@@ -315,9 +315,7 @@ func (s *Server) blockThemeCanvasStyles(c *gin.Context, theme *Theme) string {
 		b.WriteString(`<link rel="stylesheet" href="` + lb.HomeURL(href) + `" media="all" />` + "\n")
 	}
 	themeURI := lb.HomeURL(theme.URI())
-	if css := strings.TrimSpace(s.webFile("themes/" + theme.Slug + "/theme-json/font-faces.css")); css != "" {
-		b.WriteString("<style class='wp-fonts-local'>\n" + strings.ReplaceAll(css, "{{theme_uri}}", themeURI) + "\n</style>\n")
-	}
+	b.WriteString(s.fontFacesStyle(theme, themeURI)) // with the user's activated fonts (block_theme_head.go)
 	if css := strings.TrimSpace(s.webFile("themes/" + theme.Slug + "/theme-json/block-style-variations.css")); css != "" {
 		b.WriteString("<style id='" + theme.Slug + "-block-style-variations-inline-css'>\n" + strings.ReplaceAll(css, "{{theme_uri}}", themeURI) + "\n</style>\n")
 	}
