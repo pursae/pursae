@@ -17,7 +17,9 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"io/fs"
 	"net/url"
+	"os"
 	"regexp"
 	"strings"
 	"sync"
@@ -70,6 +72,9 @@ func Open(ctx context.Context, path string) (*DB, error) {
 	if path == "" {
 		return nil, errors.New("sqlite: empty database path")
 	}
+	if err := createPrivate(path); err != nil {
+		return nil, err
+	}
 	pool, err := sql.Open("sqlite", DSN(path))
 	if err != nil {
 		return nil, err
@@ -92,6 +97,20 @@ func Open(ctx context.Context, path string) (*DB, error) {
 	d := &DB{pool: pool, path: path, broker: &broker{}}
 	d.broker.post = d.post
 	return d, nil
+}
+
+// createPrivate creates the file path, empty and readable by its owner only (0600), when it does
+// not exist. SQLite would create it with the process umask (usually 0644: every local user could
+// read the site's users and settings) and gives its -wal and -shm files the main file's mode.
+func createPrivate(path string) error {
+	f, err := os.OpenFile(path, os.O_RDWR|os.O_CREATE|os.O_EXCL, 0o600)
+	if errors.Is(err, fs.ErrExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	return f.Close()
 }
 
 // Path is the database file.

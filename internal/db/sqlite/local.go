@@ -12,51 +12,85 @@ import (
 // locks and notifications PostgreSQL keeps for all sessions live in this process.
 
 // locks is a set of named locks; each is a one-slot channel, so a wait can give up when ctx ends.
+// A slot lives only while someone holds or waits for it (refs): keys are often per object (an
+// order, a customer, a CDN item), and a table that kept every name would grow with the site.
 type locks struct {
 	mu sync.Mutex
-	m  map[string]chan struct{}
+	m  map[string]*lockSlot
 }
 
-func (l *locks) slot(name string) chan struct{} {
+type lockSlot struct {
+	c    chan struct{}
+	refs int // holders and waiters
+}
+
+// acquire returns the slot of name, counting the caller in.
+func (l *locks) acquire(name string) *lockSlot {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	if l.m == nil {
-		l.m = map[string]chan struct{}{}
+		l.m = map[string]*lockSlot{}
 	}
-	c := l.m[name]
-	if c == nil {
-		c = make(chan struct{}, 1)
-		l.m[name] = c
+	s := l.m[name]
+	if s == nil {
+		s = &lockSlot{c: make(chan struct{}, 1)}
+		l.m[name] = s
 	}
-	return c
+	s.refs++
+	return s
+}
+
+// drop counts the caller out of name's slot and forgets the slot when nobody is left.
+func (l *locks) drop(name string, s *lockSlot) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if s.refs--; s.refs == 0 && l.m[name] == s {
+		delete(l.m, name)
+	}
+}
+
+// size is how many slots are kept (tests).
+func (l *locks) size() int {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return len(l.m)
 }
 
 // LockKeys implements db.Locker: session-level advisory locks, in process.
 func (d *DB) LockKeys(ctx context.Context, keys []db.LockKey, try bool) (func(), bool, error) {
-	var held []chan struct{}
+	type taken struct {
+		name string
+		s    *lockSlot
+	}
+	var held []taken
 	release := func() {
 		for i := len(held) - 1; i >= 0; i-- {
-			<-held[i]
+			<-held[i].s.c
+			d.locks.drop(held[i].name, held[i].s)
 		}
+		held = nil
 	}
 	for _, k := range keys {
-		c := d.locks.slot(k.String())
+		name := k.String()
+		s := d.locks.acquire(name)
 		if try {
 			select {
-			case c <- struct{}{}:
+			case s.c <- struct{}{}:
 			default:
+				d.locks.drop(name, s)
 				release()
 				return nil, false, nil
 			}
 		} else {
 			select {
-			case c <- struct{}{}:
+			case s.c <- struct{}{}:
 			case <-ctx.Done():
+				d.locks.drop(name, s)
 				release()
 				return nil, false, ctx.Err()
 			}
 		}
-		held = append(held, c)
+		held = append(held, taken{name, s})
 	}
 	return release, true, nil
 }

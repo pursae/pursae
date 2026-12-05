@@ -71,14 +71,19 @@ func newDBSetup(cfg config.Config, token string) *dbSetup {
 		langDir = filepath.Join(filepath.Dir(filepath.Clean(cfg.UploadsDir)), "languages")
 	}
 	return &dbSetup{cfg: cfg, token: token, lang: i18n.NewManager(langDir, extra), done: make(chan string, 1), open: func(ctx context.Context, rawURL string) error {
-		ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
-		defer cancel()
-		d, err := dbopen.Open(ctx, rawURL)
+		// Opened and migrated here, while the page waits: the site starts at once after the handover,
+		// before the confirmation page sends the browser on.
+		octx, cancel := context.WithTimeout(ctx, 15*time.Second)
+		d, err := dbopen.Open(octx, rawURL)
+		cancel()
 		if err != nil {
 			return err
 		}
-		dbopen.Close(d)
-		return nil
+		defer dbopen.Close(d)
+		mctx, cancel := context.WithTimeout(ctx, 5*time.Minute)
+		defer cancel()
+		_, err = dbopen.Migrate(mctx, d)
+		return err
 	}}
 }
 
@@ -101,8 +106,12 @@ func runDatabaseSetup(ctx context.Context, cfg config.Config) (dbURL, token stri
 		}
 	}()
 	log.Printf("No database is configured (DATABASE_URL, %s) and no PostgreSQL answers at the default address.", config.DatabaseURLFile(cfg.UploadsDir))
-	log.Printf("To choose the site's database (a SQLite file or a PostgreSQL server) and install Pursae, open:")
-	log.Printf("    %s", server.SetupURL(cfg.SiteURL, token))
+	if cfg.SetupToken != "" { // the operator's own secret: never in the log (as announceSetupToken)
+		log.Printf("To choose the site's database and install Pursae, open %s/wp-admin/install and enter PURSAE_SETUP_TOKEN.", cfg.SiteURL)
+	} else {
+		log.Printf("To choose the site's database (a SQLite file or a PostgreSQL server) and install Pursae, open:")
+		log.Printf("    %s", server.SetupURL(cfg.SiteURL, token))
+	}
 	select {
 	case dbURL = <-s.done:
 	case <-ctx.Done():

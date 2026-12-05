@@ -232,7 +232,7 @@ func serve(ctx context.Context, cfg config.Config) error {
 	mx := setupMetrics(cfg)
 	// Nothing names a database and no PostgreSQL answers at the default address: ask in the browser
 	// (dbsetup.go) instead of failing, then go on with the chosen database and its setup token.
-	tokenFromSetup := false
+	setupToken := "" // the token the setup screen printed, stored for the installer below
 	if cfg.DatabaseURLDefault && !postgresAnswers(ctx, cfg.DatabaseURL, 3*time.Second) {
 		dbURL, token, err := runDatabaseSetup(ctx, cfg)
 		if err != nil {
@@ -240,7 +240,7 @@ func serve(ctx context.Context, cfg config.Config) error {
 		}
 		cfg.DatabaseURL, cfg.DatabaseURLDefault = dbURL, false
 		if cfg.SetupToken == "" {
-			cfg.SetupToken, tokenFromSetup = token, true
+			setupToken = token
 		}
 		log.Printf("database chosen in the setup screen (%s); continuing", dbopen.DialectOf(dbURL))
 	}
@@ -273,8 +273,11 @@ func serve(ctx context.Context, cfg config.Config) error {
 		dbopen.Close(pool)
 		return err
 	}
-	if tokenFromSetup {
-		log.Printf("Continue the installation in the browser: %s", server.SetupURL(cfg.SiteURL, cfg.SetupToken))
+	if setupToken != "" {
+		if err := server.UseSetupToken(ctx, pool, setupToken); err != nil {
+			log.Printf("setup token: %v", err)
+		}
+		log.Printf("Continue the installation in the browser: %s", server.SetupURL(cfg.SiteURL, setupToken))
 	} else {
 		announceSetupToken(ctx, cfg, srv)
 	}

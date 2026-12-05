@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -15,6 +16,7 @@ import (
 	"wpgo/internal/config"
 	"wpgo/internal/db/dbopen"
 	"wpgo/internal/i18n"
+	"wpgo/internal/server"
 )
 
 func dbSetupForTest(t *testing.T) (*dbSetup, string) {
@@ -164,5 +166,29 @@ func TestDBSetupStringsInEveryLanguage(t *testing.T) {
 				t.Errorf("%s: no translation of %q", l.Locale, msg)
 			}
 		}
+	}
+}
+
+// The token the setup screen printed becomes the site's stored setup token (so `pursae setup-token`
+// can still replace it); an installed site keeps none.
+func TestUseSetupTokenStoresTheScreensToken(t *testing.T) {
+	ctx := context.Background()
+	d, err := dbopen.Open(ctx, sqliteURL(filepath.Join(t.TempDir(), "site.db")))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer dbopen.Close(d)
+	if _, err := dbopen.Migrate(ctx, d); err != nil {
+		t.Fatal(err)
+	}
+	if err := server.UseSetupToken(ctx, d, "tok-123"); err != nil {
+		t.Fatal(err)
+	}
+	var h []byte
+	if err := d.QueryRow(ctx, `SELECT token_hash FROM setup_token WHERE id = 1`).Scan(&h); err != nil {
+		t.Fatal(err)
+	}
+	if want := sha256.Sum256([]byte("tok-123")); string(h) != string(want[:]) {
+		t.Errorf("stored hash %x, want the screen's token", h)
 	}
 }

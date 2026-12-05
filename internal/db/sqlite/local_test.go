@@ -3,6 +3,7 @@ package sqlite
 import (
 	"context"
 	"errors"
+	"fmt"
 	"testing"
 	"time"
 
@@ -123,4 +124,53 @@ func TestNotifyInProcess(t *testing.T) {
 	}
 	l.Close(ctx)
 	_ = db.Notify(ctx, d, "wpgo_settings", "after close")
+}
+
+// A lock's slot is forgotten once nobody holds or waits for it: per-object keys (orders, customers)
+// must not pile up in a long-running server.
+func TestLockSlotsAreForgotten(t *testing.T) {
+	d := openTest(t)
+	ctx := context.Background()
+	for i := 0; i < 100; i++ {
+		h, err := db.Lock(ctx, d, db.KeyText(fmt.Sprintf("order:%d", i)), db.KeyID(int64(i)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		h.Unlock()
+	}
+	if n := d.locks.size(); n != 0 {
+		t.Fatalf("%d slots left after every lock was released", n)
+	}
+	// A waiter keeps the slot; the holder's release does not drop it under the waiter.
+	h, err := db.Lock(ctx, d, db.KeyText("busy"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := make(chan *db.Held)
+	go func() {
+		h2, err := db.Lock(ctx, d, db.KeyText("busy"))
+		if err != nil {
+			t.Error(err)
+		}
+		got <- h2
+	}()
+	refs := func() int {
+		d.locks.mu.Lock()
+		defer d.locks.mu.Unlock()
+		if s := d.locks.m["t:busy"]; s != nil {
+			return s.refs
+		}
+		return 0
+	}
+	for refs() != 2 {
+		time.Sleep(time.Millisecond)
+	}
+	if h3, err := db.TryLock(ctx, d, db.KeyText("busy")); err != nil || h3 != nil {
+		t.Fatal("TryLock took a held lock")
+	}
+	h.Unlock()
+	(<-got).Unlock()
+	if n := d.locks.size(); n != 0 {
+		t.Fatalf("%d slots left after the holder and the waiter", n)
+	}
 }

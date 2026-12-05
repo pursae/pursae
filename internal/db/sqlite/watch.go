@@ -82,6 +82,9 @@ func (d *DB) mailbox(create bool) (*sql.DB, error) {
 	}
 	q := url.Values{}
 	q.Add("_pragma", fmt.Sprintf("busy_timeout(%d)", BusyTimeoutMS))
+	if err := createPrivate(path); err != nil {
+		return nil, err
+	}
 	m, err := sql.Open("sqlite", "file:"+path+"?"+q.Encode())
 	if err != nil {
 		return nil, err
