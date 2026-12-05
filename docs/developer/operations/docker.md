@@ -8,7 +8,7 @@ section: operations
 ## The image
 
 `docker/Dockerfile` is a two-stage build: `golang:1.27-alpine` compiles a static binary, the
-final stage is `alpine:3.22` with `ca-certificates` and `tzdata`, an unprivileged user `wpgo`
+final stage is `alpine:3.24` with `ca-certificates` and `tzdata`, an unprivileged user `wpgo`
 (uid 10001) and the data directories `/data/uploads`, `/data/plugins`, `/data/plugin-cache`,
 `/data/mail`, `/data/themes`, `/data/wpgo-cache`, `/data/languages`, `/data/bin` and `/data/backups`.
 The entrypoint is `pursae launch` (it installs the binary into `/data/bin` and runs it from there, see
@@ -26,6 +26,33 @@ docker run --rm -p 8080:8080 \
   -v wpgo-uploads:/data/uploads -v wpgo-plugins:/data/plugins -v wpgo-themes:/data/themes \
   wpgo:local
 ```
+
+## Published images
+
+Every release is on the GitHub Container Registry as `ghcr.io/pursae/pursae`, for `linux/amd64` and
+`linux/arm64`. It is the production build (it talks to `https://hub.pursae.com`, like the release
+binaries), so you do not need to clone and compile:
+
+| Tag | Points to |
+|-----|-----------|
+| `latest` | the newest stable release |
+| `0.6` | the newest release of that minor line |
+| `0.6.8` | exactly that release (betas, e.g. `0.7.0-beta.1`, only get this tag) |
+
+```bash
+docker pull ghcr.io/pursae/pursae:0.6
+docker run -d --name pursae -p 127.0.0.1:8088:8080 \
+  -e DATABASE_URL='postgres://wpgo:secret@db.internal:5432/wpgo?sslmode=disable' \
+  -e PURSAE_SITE_URL=https://blog.example.com \
+  -e PURSAE_UPLOADS_DIR=/data/uploads \
+  -v pursae-bin:/data/bin -v pursae-uploads:/data/uploads -v pursae-plugins:/data/plugins \
+  -v pursae-themes:/data/themes -v pursae-backups:/data/backups \
+  ghcr.io/pursae/pursae:0.6
+```
+
+Keep `/data/bin` on a volume: Dashboard › Updates installs core updates there
+([upgrading](../getting-started/upgrading.md#docker)). How the images are published:
+[releases](releases.md#the-container-image).
 
 ## compose.yaml
 

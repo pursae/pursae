@@ -56,9 +56,9 @@ func TestGolylangRESTTranslationsNeedEditPost(t *testing.T) {
 		t.Fatalf("contributor draft: %d %v", code, obj)
 	}
 	own := int64(obj["id"].(float64))
-	code, _, _ = pllREST(t, cc, base, http.MethodPost, "/wp-json/wp/v2/posts/"+itoa64(own)+"?lang=de&translations[en]="+itoa64(adminPost), map[string]any{"title": "Mein Entwurf"})
-	if code != http.StatusOK {
-		t.Fatalf("contributor update: %d", code)
+	code, obj, _ = pllREST(t, cc, base, http.MethodPost, "/wp-json/wp/v2/posts/"+itoa64(own)+"?lang=de&translations[en]="+itoa64(adminPost), map[string]any{"title": "Mein Entwurf"})
+	if code != http.StatusForbidden || obj["code"] != "rest_forbidden" {
+		t.Fatalf("contributor update: %d %v", code, obj)
 	}
 	if tr := srv.pllTranslations(ctx, pllPost, adminPost); tr["de"] == own {
 		t.Fatalf("contributor linked the administrator's post as a translation: %v", tr)

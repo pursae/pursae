@@ -1,6 +1,9 @@
 # Base images are pinned by digest (the multi-platform index of the tag) so a build is reproducible;
 # Dependabot (.github/dependabot.yml) proposes new digests weekly.
-FROM golang:1.27-alpine@sha256:70bd7ddea8b6cbe5d6943cde279d6b67feb10cc924fb9100d1d8757c1575b280 AS build
+# The build stage runs on the builder's own platform and cross-compiles for the target (TARGETOS/TARGETARCH,
+# set by BuildKit), so a multi-platform build (`docker buildx build --platform linux/amd64,linux/arm64`,
+# .github/workflows/image.yml) compiles natively instead of under emulation.
+FROM --platform=$BUILDPLATFORM golang:1.27-alpine@sha256:70bd7ddea8b6cbe5d6943cde279d6b67feb10cc924fb9100d1d8757c1575b280 AS build
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
@@ -29,8 +32,9 @@ ARG GO_TAGS=
 # with its embedded WebAssembly build instead of a system libavif).
 # "paydemo" (the development-only demo bank of Pursae Commerce, which accepts http on loopback) must
 # never be in an image.
+ARG TARGETOS TARGETARCH
 RUN case " $GO_TAGS " in *paydemo*) echo "GO_TAGS must not contain paydemo: it is for local development only" >&2; exit 1;; esac; \
-	CGO_ENABLED=0 go build -trimpath -buildmode=exe -tags "nodynamic $GO_TAGS" -ldflags="-s -w${VERSION:+ -X wpgo/internal/server.Version=$VERSION}${ROOT_KEYS:+ -X wpgo/internal/server.rootKeysLinked=$ROOT_KEYS}" -o /out/wpgo ./cmd/wpgo
+	CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -buildmode=exe -tags "nodynamic $GO_TAGS" -ldflags="-s -w${VERSION:+ -X wpgo/internal/server.Version=$VERSION}${ROOT_KEYS:+ -X wpgo/internal/server.rootKeysLinked=$ROOT_KEYS}" -o /out/wpgo ./cmd/wpgo
 
 FROM alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf
 RUN apk add --no-cache ca-certificates tzdata && adduser -D -u 10001 wpgo \
