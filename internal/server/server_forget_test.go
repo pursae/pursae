@@ -123,6 +123,7 @@ func syncMapHas(m *sync.Map) func(*Server) bool {
 // accessors where they have one, directly otherwise (with the types the features expect).
 func fillProcessState(t *testing.T, s *Server) {
 	t.Helper()
+	userStylesCache.Store(userStylesKey{s, "fill"}, userStylesNone{})
 	s.fwLimiter()
 	s.gocdnRT()
 	s.pllState()
