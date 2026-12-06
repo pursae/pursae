@@ -1,0 +1,23 @@
+{
+  "name": "pursae-cloudflare",
+  "private": true,
+  "description": "Pursae on Cloudflare Containers: a Worker that runs the Pursae container, SQLite replicated to R2, media on R2.",
+  "scripts": {
+    "deploy": "wrangler deploy",
+    "types": "wrangler types",
+    "check": "wrangler types && tsc --noEmit"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.0",
+    "wrangler": "^4.171.0"
+  },
+  "cloudflare": {
+    "bindings": {
+      "PURSAE_SETUP_TOKEN": { "description": "A long random value you choose: the installer at /wp-admin/install asks for it." },
+      "R2_ACCOUNT_ID": { "description": "Your Cloudflare account ID (R2 › Overview)." },
+      "R2_BUCKET": { "description": "An R2 bucket for this site: the database (db/) and the media (media/) are kept there." },
+      "R2_ACCESS_KEY_ID": { "description": "Access key ID of an R2 API token with Object Read & Write on the bucket." },
+      "R2_SECRET_ACCESS_KEY": { "description": "Secret access key of that R2 API token." }
+    }
+  }
+}
