@@ -115,7 +115,7 @@ func init() {
 			return nil, err
 		}
 		sign, _ := toInt(a[2])
-		y, m, dd := d.Date()
+		y, m, dd := d.UTC().Date()
 		return time.Date(y, m, dd, 0, 0, 0, 0, time.UTC).AddDate(0, 0, int(sign*n)).Format("2006-01-02"), nil
 	})
 	det("pursae_date_diff", 2, func(a []driver.Value) (driver.Value, error) { // date - date → days
@@ -130,6 +130,8 @@ func init() {
 		if err != nil {
 			return nil, err
 		}
+		x = x.UTC()
+		y = y.UTC()
 		dx := time.Date(x.Year(), x.Month(), x.Day(), 0, 0, 0, 0, time.UTC)
 		dy := time.Date(y.Year(), y.Month(), y.Day(), 0, 0, 0, 0, time.UTC)
 		return int64(dx.Sub(dy).Hours() / 24), nil
@@ -204,19 +206,16 @@ func init() {
 		}
 		field, _ := toString(a[0])
 		field = strings.Trim(strings.ToLower(field), "'\"")
-		var t time.Time
-		if s, ok := a[1].(string); ok && !strings.Contains(s, "-") { // an interval
-			iv, err := parseInterval(s)
-			if err != nil {
-				return nil, err
-			}
-			if field == "epoch" {
-				return float64(iv.months)*30*86400 + float64(iv.days)*86400 + float64(iv.micros)/1e6, nil
-			}
-			return nil, fmt.Errorf("extract %s from an interval is not supported", field)
-		}
 		t, err := toTime(a[1])
 		if err != nil {
+			if s, ok := a[1].(string); ok {
+				if iv, ivErr := parseInterval(s); ivErr == nil {
+					if field == "epoch" {
+						return float64(iv.months)*30*86400 + float64(iv.days)*86400 + float64(iv.micros)/1e6, nil
+					}
+					return nil, fmt.Errorf("extract %s from an interval is not supported", field)
+				}
+			}
 			return nil, err
 		}
 		t = t.UTC()

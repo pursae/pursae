@@ -19,6 +19,8 @@ under a new `## [x.y.z] - YYYY-MM-DD` heading, which `tools/release.sh` publishe
 
 - **Commerce Gift Cards and extension number helpers refuse non-finite and unbounded amounts.** `gxNum` and `gxAtof` now normalize `NaN` and `±Inf` to `0`, gift card custom amounts and manual admin inputs are capped at `1e12` even when no product max is set, and `POST /wc/v3/gift-cards/{id}/adjust` returns `400` for non-finite or out-of-range deltas.
 
+- **SQLite `EXTRACT(EPOCH FROM ...)` on negative intervals and non-UTC date arithmetic.** `pursae_extract` now parses negative intervals (such as `now() - run_at` when `run_at` is in the future or `interval '-5 minutes'`) instead of misclassifying strings containing `-` as timestamps, and `pursae_date_add` / `pursae_date_diff` now read UTC calendar dates so negative local UTC offsets do not shift dates by a day.
+
 ## [0.6.9] - 2026-12-06
 
 ### Security

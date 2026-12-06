@@ -475,3 +475,51 @@ func TestEpochOfParenthesisedDifference(t *testing.T) {
 		t.Errorf("hours = %v, %v", h, err)
 	}
 }
+
+func TestEpochOfNegativeInterval(t *testing.T) {
+	d := openTest(t)
+	ctx := context.Background()
+	t1 := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	t2 := time.Date(2026, 1, 1, 0, 5, 0, 0, time.UTC)
+
+	var secs float64
+	if err := d.QueryRow(ctx, `SELECT extract(epoch FROM $1::timestamptz - $2::timestamptz)`, t1, t2).Scan(&secs); err != nil || secs != -300 {
+		t.Errorf("epoch of negative diff = %v, %v; want -300", secs, err)
+	}
+	if err := d.QueryRow(ctx, `SELECT greatest(extract(epoch FROM $1::timestamptz - $2::timestamptz), 0)`, t1, t2).Scan(&secs); err != nil || secs != 0 {
+		t.Errorf("greatest(epoch of negative diff, 0) = %v, %v; want 0", secs, err)
+	}
+	if err := d.QueryRow(ctx, `SELECT extract(epoch FROM interval '-5 minutes')`).Scan(&secs); err != nil || secs != -300 {
+		t.Errorf("epoch of interval '-5 minutes' = %v, %v; want -300", secs, err)
+	}
+	if err := d.QueryRow(ctx, `SELECT extract(epoch FROM interval '-00:05:30')`).Scan(&secs); err != nil || secs != -330 {
+		t.Errorf("epoch of interval '-00:05:30' = %v, %v; want -330", secs, err)
+	}
+	var year int64
+	if err := d.QueryRow(ctx, `SELECT extract(year FROM '2026-01-01'::timestamptz)`).Scan(&year); err != nil || year != 2026 {
+		t.Errorf("year of timestamp = %v, %v; want 2026", year, err)
+	}
+	if err := d.QueryRow(ctx, `SELECT extract(epoch FROM '2026-01-01T02:00:00+02:00'::timestamptz)`).Scan(&secs); err != nil || secs != float64(t1.Unix()) {
+		t.Errorf("epoch of timestamp with offset = %v, %v; want %v", secs, err, float64(t1.Unix()))
+	}
+}
+
+// Do not use t.Parallel(): mutates the process-global time.Local.
+func TestDateArithmeticNonUTCLocalZone(t *testing.T) {
+	orig := time.Local
+	time.Local = time.FixedZone("EDT", -4*3600)
+	t.Cleanup(func() { time.Local = orig })
+
+	d := openTest(t)
+	ctx := context.Background()
+
+	var plus7, minus2 string
+	var diffDays, diffSameUTCDay int
+	if err := d.QueryRow(ctx, `SELECT $1::date + 7, $1::date - 2, $2::date - $3::date`, "2026-12-28", "2026-12-31", "2026-12-01").Scan(&plus7, &minus2, &diffDays); err != nil ||
+		plus7 != "2027-01-04" || minus2 != "2026-12-26" || diffDays != 30 {
+		t.Errorf("date arithmetic in EDT = %q, %q, %d, %v; want 2027-01-04, 2026-12-26, 30", plus7, minus2, diffDays, err)
+	}
+	if err := d.QueryRow(ctx, `SELECT $1::date - $2::date`, "2026-12-31 05:00:00", "2026-12-31 01:00:00").Scan(&diffSameUTCDay); err != nil || diffSameUTCDay != 0 {
+		t.Errorf("same-UTC-day date diff in EDT = %d, %v; want 0", diffSameUTCDay, err)
+	}
+}
