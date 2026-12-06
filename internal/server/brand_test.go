@@ -66,13 +66,17 @@ func TestHubBrandLogo(t *testing.T) {
 	}
 	// Browsers must not keep the shipped logo longer than a Hub logo, which replaces it at the
 	// same URL.
-	for _, p := range []string{"/wp-includes/images/brand/logo-64.png", "/favicon.ico"} {
+	for _, p := range []string{"/wp-includes/images/brand/logo-64.png"} {
 		if resp, err := c.Head(base + p); err != nil || resp.Header.Get("Cache-Control") != "public, max-age=3600" {
 			t.Errorf("%s: Cache-Control %q, want public, max-age=3600", p, resp.Header.Get("Cache-Control"))
 		}
 	}
 	srv.hubRefresh(ctx)
-	for _, p := range []string{"/wp-includes/images/brand/logo-64.png", "/wp-includes/images/brand/logo-192.png", "/favicon.ico"} {
+	// The front end has no default icon: /favicon.ico stays empty, even with a Hub logo.
+	if resp, err := c.Get(base + "/favicon.ico"); err != nil || resp.StatusCode != http.StatusNotFound {
+		t.Errorf("/favicon.ico without a site icon: %v, want 404", resp.Status)
+	}
+	for _, p := range []string{"/wp-includes/images/brand/logo-64.png", "/wp-includes/images/brand/logo-192.png", "/wp-includes/images/brand/admin-icon-32.png"} {
 		resp, err := c.Get(base + p)
 		if err != nil {
 			t.Fatal(err)

@@ -644,6 +644,23 @@ func (s *Server) siteIconSizes(ctx context.Context, id int64) {
 	s.gocdnAfterUploadID(ctx, id) // GoCDN: offload the new sizes
 }
 
+// siteIconURL is get_site_icon_url( n ): the site icon's n×n crop (the full image when the crop is
+// missing), or "" when no site icon is set.
+func (s *Server) siteIconURL(ctx context.Context, n int) string {
+	id := int64(s.settings.Int("site_icon"))
+	if id <= 0 {
+		return ""
+	}
+	a, err := s.store.GetAttachment(ctx, id)
+	if err != nil {
+		return ""
+	}
+	if v := a.Variant("site_icon-" + strconv.Itoa(n)); v != nil {
+		return s.uploadURL(ctx, v.FilePath)
+	}
+	return s.uploadURL(ctx, a.FilePath)
+}
+
 // siteIconLinks is wp_site_icon().
 func (s *Server) siteIconLinks(ctx context.Context, id int64) string {
 	if id <= 0 {

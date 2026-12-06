@@ -211,6 +211,7 @@ func wbEditorHTML(title, lang, dir, base string, entry webbuilder.ManifestEntry,
 	b.WriteString("<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n")
 	b.WriteString("<meta name=\"robots\" content=\"noindex, nofollow\">\n")
 	b.WriteString("<title>" + html.EscapeString(title) + "</title>\n")
+	b.WriteString(adminIconLinks)
 	for _, css := range entry.CSS {
 		b.WriteString("<link rel=\"stylesheet\" href=\"" + html.EscapeString(base+css) + "\">\n")
 	}

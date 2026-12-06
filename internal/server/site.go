@@ -167,11 +167,10 @@ func (s *Server) site(c *gin.Context) {
 			return
 		}
 	case "favicon.ico":
-		// No site icon is a 404 in WordPress; WordPress Go answers with the Gopher.
-		if b, ct, err := s.brandFavicon(); err == nil {
-			c.Header("Cache-Control", "public, max-age=3600") // a Hub logo replaces it (brand.go)
-			brandImageHeaders(c)                              // the Hub's logo may be an SVG (brand.go)
-			c.Data(http.StatusOK, ct, b)
+		// do_favicon(): the site icon when one is set, otherwise nothing. The front end has no
+		// default icon (the Pursae mark is the admin screens' favicon, brand.go adminIconLinks).
+		if u := s.siteIconURL(c, 32); u != "" {
+			c.Redirect(http.StatusFound, u)
 			return
 		}
 		c.Status(http.StatusNotFound)

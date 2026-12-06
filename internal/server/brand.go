@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"io/fs"
 	"log/slog"
 	"net"
 	"net/http"
@@ -106,15 +105,13 @@ func brandImageHeaders(c *gin.Context) {
 	c.Header("X-Content-Type-Options", "nosniff")
 }
 
-// brandFavicon is the logo for /favicon.ico.
-func (s *Server) brandFavicon() ([]byte, string, error) {
-	if p, ct := s.brandOverride(); p != "" {
-		b, err := os.ReadFile(p)
-		return b, ct, err
-	}
-	b, err := fs.ReadFile(s.web, "wp-includes/images/brand/logo-32.png")
-	return b, "image/png", err
-}
+// adminIconLinks are the admin screens' favicons: the Pursae mark in white on a black circle
+// (web/wp-includes/images/brand/admin-icon*). The templates in web/admin/templates link the same
+// files. The site's front end has no default icon: it shows only the site icon set in the
+// Customizer, so /favicon.ico is a 404 without one.
+const adminIconLinks = "<link rel=\"icon\" href=\"/wp-includes/images/brand/admin-icon.svg\" type=\"image/svg+xml\">\n" +
+	"<link rel=\"icon\" href=\"/wp-includes/images/brand/admin-icon-32.png\" sizes=\"32x32\">\n" +
+	"<link rel=\"apple-touch-icon\" href=\"/wp-includes/images/brand/admin-icon-180.png\">\n"
 
 // hubSyncBrand downloads the Hub's logos when their version changed, or drops them when the Hub no
 // longer announces them.
