@@ -226,8 +226,38 @@ func gocdnDefaults() gocdnSettings {
 	}
 }
 
-// gocdnOn reports whether the plugin is active.
-func (s *Server) gocdnOn() bool { return s.settings.Bool(gocdnSetting) }
+// gocdnOn reports whether the plugin is active: switched on in the admin, or by
+// PURSAE_CDN_SETTINGS (gocdnEnvActive).
+func (s *Server) gocdnOn() bool { return gocdnEnvActive() || s.settings.Bool(gocdnSetting) }
+
+// gocdnEnvActiveKey in PURSAE_CDN_SETTINGS ("active": true) keeps the plugin on, whatever the saved
+// setting says, and the admin cannot deactivate it. It is for platforms without a persistent disk
+// (Cloudflare Containers, Vercel), where an upload kept only on the local disk is lost at the next
+// restart: the deployment names the bucket and turns offloading on before the site is installed.
+const gocdnEnvActiveKey = "active"
+
+// gocdnEnvActiveCache keeps the parse of the last PURSAE_CDN_SETTINGS value: gocdnOn runs on every
+// request, and the variable does not change while the process runs (tests change it with Setenv).
+var gocdnEnvActiveCache struct {
+	sync.Mutex
+	raw    string
+	active bool
+}
+
+// gocdnEnvActive reports whether PURSAE_CDN_SETTINGS turns the plugin on.
+func gocdnEnvActive() bool {
+	raw := config.Env(gocdnEnv)
+	c := &gocdnEnvActiveCache
+	c.Lock()
+	defer c.Unlock()
+	if raw != c.raw {
+		c.raw, c.active = raw, false
+		if env, err := gocdnEnvSettings(); err == nil {
+			c.active, _ = env[gocdnEnvActiveKey].(bool)
+		}
+	}
+	return c.active
+}
 
 // gocdnEnvSettings parses PURSAE_CDN_SETTINGS: the values and the set of keys it defines.
 func gocdnEnvSettings() (map[string]any, error) {

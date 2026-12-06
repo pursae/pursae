@@ -1,0 +1,26 @@
+// Pursae on Cloudflare Containers. Guide and limits: docs/developer/getting-started/deploy.md#cloudflare
+// (in the Pursae repository). Needs the Workers Paid plan and Docker on the machine that deploys.
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "pursae",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-05",
+  "observability": { "enabled": true },
+  "containers": [
+    {
+      "name": "pursae",
+      "class_name": "Pursae",
+      "scheduling_policy": "durable_object",
+      "images": { "pursae": { "dockerfile": "./Dockerfile" } }
+    }
+  ],
+  "durable_objects": { "bindings": [{ "name": "PURSAE", "class_name": "Pursae" }] },
+  "exports": { "Pursae": { "type": "durable-object", "storage": "sqlite", "container": "pursae" } },
+  "vars": {
+    // Minutes without a request before the container stops (its data is in R2 by then). The next
+    // visit starts it again in a few seconds, restoring the database first. At most 360.
+    "SLEEP_AFTER_MINUTES": "30",
+    // lite (256 MiB) is too small for Pursae; basic is 1/4 vCPU and 1 GiB, standard-1 1/2 vCPU and 4 GiB.
+    "INSTANCE_TYPE": "basic"
+  }
+}

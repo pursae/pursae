@@ -1,6 +1,6 @@
 ---
 title: Deploy to a server or platform
-description: One command on a Linux server, or a ready-made configuration for Render, Railway, Fly.io, DigitalOcean and Vercel.
+description: One command on a Linux server, or a ready-made configuration for Render, Railway, Fly.io, DigitalOcean, Vercel and Cloudflare.
 weight: 35
 section: getting-started
 ---
@@ -19,7 +19,7 @@ the setup token, then the [installer](first-site.md).
 | [Fly.io](#flyio) | SQLite on a volume | `fly launch` | |
 | [DigitalOcean](#digitalocean) | SQLite or PostgreSQL | a droplet + one command | |
 | [Vercel](#vercel-experimental) | Neon PostgreSQL | one button | experimental, see the limits |
-| [Cloudflare](#cloudflare) | | | not yet; use Cloudflare in front of another option |
+| [Cloudflare](#cloudflare-experimental) | SQLite replicated to R2 | `npx wrangler deploy` | experimental, Workers Paid, see the limits |
 
 Without `PURSAE_SITE_URL` the installer keeps the address you open it at as the site's address, so
 open the install link on the address visitors will use (Settings › General changes it later).
@@ -189,8 +189,76 @@ Pursae uses Neon's direct connection (`DATABASE_URL_UNPOOLED`, which the integra
 pooled `DATABASE_URL`): it needs `LISTEN` and session locks, which a transaction pool does not carry. For
 a site with many media files or marketplace plugins, prefer a platform with a disk above.
 
-## Cloudflare
+## Cloudflare (experimental)
 
-Cloudflare Containers have no persistent disk either; a configuration (SQLite replicated to R2, media on
-R2 through Pursae CDN) is planned but not ready. Until then, run Pursae on one of the options above and
-put Cloudflare in front of it as the CDN and TLS proxy ([reverse proxy and TLS](../operations/reverse-proxy-and-tls.md)).
+[`deploy/cloudflare`](https://github.com/pursae/pursae/tree/main/deploy/cloudflare) runs Pursae on
+[Cloudflare Containers](https://developers.cloudflare.com/containers/). It needs the Workers Paid plan,
+one R2 bucket, and Docker on the machine you deploy from (Wrangler builds the image there).
+
+How it works:
+
+- A Worker sends every request to one Durable Object, which runs one Pursae container. Only one runs, because
+  SQLite takes one writer.
+- The container's disk is empty at every start, so the site lives in the R2 bucket:
+  - **The database** is a SQLite file. [Litestream](https://litestream.io) replicates it to `db/` about once
+    a second, and restores it before Pursae starts.
+  - **Uploads** go to `media/` through [Pursae CDN](../../gocdn-features.md). The plugin is turned on with
+    `PURSAE_CDN_SETTINGS` (`"active": true`), so no upload stays on the disk. The site serves the files
+    itself, so the bucket stays private and needs no public URL.
+- **Sleeping.** After `SLEEP_AFTER_MINUTES` (30 by default) without a request, the Worker stops the
+  container. It sends SIGTERM first, so the last writes reach R2. The next visit starts it again: a cold
+  start restores the database and answers in a few seconds.
+
+### Deploy
+
+1. Create an R2 bucket (R2 › Create bucket). Then create an R2 API token with **Object Read & Write** on
+   that bucket and note its access key ID and secret. The account ID is on the R2 overview page.
+2. Clone the repository and deploy from `deploy/cloudflare`:
+
+   ```sh
+   git clone https://github.com/pursae/pursae && cd pursae/deploy/cloudflare
+   npm install
+   cp .dev.vars.example .secrets.env   # fill in the five values; keep the file out of git
+   npx wrangler deploy --secrets-file .secrets.env
+   ```
+
+   | Secret | Value |
+   |---|---|
+   | `PURSAE_SETUP_TOKEN` | a long random value you choose; the installer asks for it |
+   | `R2_ACCOUNT_ID` | your Cloudflare account ID |
+   | `R2_BUCKET` | the bucket's name |
+   | `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | the R2 API token's keys |
+
+3. Open `https://pursae.<your-subdomain>.workers.dev/wp-admin/install`, enter the setup token and install.
+   To use your own domain, add it under the Worker's **Settings › Domains & Routes** first, then install on
+   it (the installer keeps the address it is opened at).
+
+Optional settings:
+
+- **`SLEEP_AFTER_MINUTES`** (1 to 360) and **`INSTANCE_TYPE`** (`basic` by default: 1/4 vCPU, 1 GiB;
+  `standard-1` and up for more) are `vars` in `wrangler.jsonc`.
+- **`R2_ENDPOINT`** is for a bucket in a jurisdiction (`https://<ACCOUNT_ID>.eu.r2.cloudflarestorage.com`).
+- **`PURSAE_SITE_URL`**, and the `PURSAE_SMTP_*` and `PURSAE_MAIL_FROM` secrets, are passed on to the
+  container.
+- **PostgreSQL instead of SQLite.** Set a `DATABASE_URL` secret pointing at a server that keeps it, such as
+  Neon's direct connection. Litestream is then not used; media still go to R2.
+
+### Updates
+
+`npx wrangler deploy` again builds the image from the newest `ghcr.io/pursae/pursae:latest`. The running
+container is restarted on the new image at its next request. Dashboard › Updates cannot replace the binary.
+
+### Limits
+
+- **Marketplace plugins and themes do not persist**: they are lost at the next start. The built-in plugins
+  (Commerce, SEO, Forum, Web Builder …) and bundled themes are in the image and work.
+- **One instance.** The site does not scale out; pick a larger `INSTANCE_TYPE` for more traffic.
+- **Scheduled jobs run only while the container is up.** Scheduled posts publish at the next visit, and
+  a sleeping site sends no scheduled mail.
+- **A hard crash can lose up to about a second of writes**: the ones Litestream had not yet sent. A stop by
+  the Worker or for a new image sends SIGTERM first and loses nothing. Host maintenance also sends SIGTERM,
+  but Cloudflare does not promise how long it waits.
+- Uploads are limited by your Cloudflare plan's request body size (100 MB on Free and Pro).
+
+To keep a disk and full control, run Pursae on one of the options above instead, with Cloudflare in front
+of it as the CDN and TLS proxy ([reverse proxy and TLS](../operations/reverse-proxy-and-tls.md)).

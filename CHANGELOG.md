@@ -10,6 +10,18 @@ under a new `## [x.y.z] - YYYY-MM-DD` heading, which `tools/release.sh` publishe
 
 ## [Unreleased]
 
+### Added
+
+- **Cloudflare Containers (experimental).** [`deploy/cloudflare`](deploy/cloudflare) runs Pursae on Cloudflare
+  with `npx wrangler deploy` (Workers Paid): a Worker starts one container, the SQLite database is replicated
+  to an R2 bucket with Litestream and restored at every start, uploads go to the same bucket through Pursae
+  CDN, and the container stops after `SLEEP_AFTER_MINUTES` without a request (SIGTERM first, so the last
+  writes reach R2) and starts again on the next visit. A `DATABASE_URL` secret uses PostgreSQL instead.
+  Guide and limits: [deploy](docs/developer/getting-started/deploy.md#cloudflare-experimental) (#291).
+- **`PURSAE_CDN_SETTINGS` can turn Pursae CDN on**: `"active": true` keeps the plugin on without activating
+  it on the Plugins screen, and it cannot be deactivated there, so a platform without a disk offloads every
+  upload from the first one.
+
 ## [0.6.9] - 2026-12-06
 
 ### Security

@@ -1,0 +1,6 @@
+# Secrets of the Worker (npx wrangler secret put NAME, or the Deploy to Cloudflare screen).
+PURSAE_SETUP_TOKEN=
+R2_ACCOUNT_ID=
+R2_BUCKET=
+R2_ACCESS_KEY_ID=
+R2_SECRET_ACCESS_KEY=
