@@ -130,6 +130,7 @@ curl -fsSL https://raw.githubusercontent.com/pursae/pursae/main/deploy/install.s
 | [Railway](docs/developer/getting-started/deploy.md#railway) | Deploy from GitHub repo + a volume | SQLite on a volume |
 | [DigitalOcean](docs/developer/getting-started/deploy.md#digitalocean) | a Droplet running the server script | SQLite or Managed PostgreSQL |
 | [Vercel](docs/developer/getting-started/deploy.md#vercel-experimental) | the button (**experimental**: no disk, media go to S3/R2 through Pursae CDN) | Neon PostgreSQL |
+| [Cloudflare](docs/developer/getting-started/deploy.md#cloudflare-experimental) | `npx wrangler deploy` in [`deploy/cloudflare`](deploy/cloudflare) (**experimental**: Containers, Workers Paid) | SQLite replicated to R2 (media on R2 too) |
 
 Step-by-step guides for each, with domains, updates and backups: **[deploy](docs/developer/getting-started/deploy.md)**.
 
