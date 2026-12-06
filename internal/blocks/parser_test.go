@@ -3,6 +3,7 @@ package blocks
 import (
 	"context"
 	"encoding/json"
+	"strings"
 	"testing"
 )
 
@@ -117,10 +118,51 @@ func TestAddClass(t *testing.T) {
 }
 
 func TestSerializeAttrsEscapes(t *testing.T) {
-	got := serializeAttrs(map[string]any{"a": "x--><b>\"q\""})
+	got := SerializeAttrs(map[string]any{"a": "x--><b>\"q\""})
 	want := "{\"a\":\"x\\u002d\\u002d\\u003e\\u003cb\\u003e\\u0022q\\u0022\"}"
 	if got != want {
 		t.Errorf("got %s want %s", got, want)
+	}
+}
+
+func TestSerializeAttrsRoundTripSpecialChars(t *testing.T) {
+	cases := []struct {
+		name     string
+		val      string
+		wantJSON string
+	}{
+		{"trailing_backslash", `foo\`, `{"v":"foo\\"}`},
+		{"backslash_quote", `foo\"bar`, `{"v":"foo\\\u0022bar"}`},
+		{"double_backslash", `foo\\`, `{"v":"foo\\\\"}`},
+		{"double_backslash_quote", `foo\\"`, `{"v":"foo\\\\\u0022"}`},
+		{"comment_and_html", `a --> <b>x & y</b>`, `{"v":"a \u002d\u002d\u003e \u003cb\u003ex \u0026 y\u003c/b\u003e"}`},
+		{"quotes_and_dashes", `Say "Hi" -- there`, `{"v":"Say \u0022Hi\u0022 \u002d\u002d there"}`},
+		{"single_backslash", `\`, `{"v":"\\"}`},
+		{"triple_dash", `---`, `{"v":"\u002d\u002d-"}`},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			raw := SerializeAttrs(map[string]any{"v": tc.val})
+			if raw != tc.wantJSON {
+				t.Errorf("SerializeAttrs(%q) = %s, want %s", tc.val, raw, tc.wantJSON)
+			}
+			if !json.Valid([]byte(raw)) {
+				t.Fatalf("invalid JSON for %q: %s", tc.val, raw)
+			}
+			for _, bad := range []string{"--", "<", ">", "&"} {
+				if strings.Contains(raw, bad) {
+					t.Errorf("serialized attrs for %q still contains %q: %s", tc.val, bad, raw)
+				}
+			}
+			doc := "<!-- wp:test/block " + raw + " /-->"
+			parsed := Parse(doc)
+			if len(parsed) != 1 || parsed[0].Name() != "test/block" {
+				t.Fatalf("Parse(%q) = %+v", doc, parsed)
+			}
+			if got := parsed[0].Attrs["v"]; got != tc.val {
+				t.Errorf("round-trip mismatch: got %q want %q (raw=%s)", got, tc.val, raw)
+			}
+		})
 	}
 }
 

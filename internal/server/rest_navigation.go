@@ -2,7 +2,6 @@ package server
 
 import (
 	"context"
-	"encoding/json"
 	"net/http"
 	"sort"
 	"strings"
@@ -10,6 +9,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"wpgo/internal/blocks"
 	"wpgo/internal/caps"
 	"wpgo/internal/store"
 )
@@ -121,19 +121,22 @@ func (s *Server) classicMenuToBlocks(c *gin.Context, menuID int64) string {
 			if kind == "" {
 				kind = "custom"
 			}
-			attrs := []navAttr{}
+			attrs := map[string]any{
+				"kind":          kind,
+				"label":         it.Label,
+				"opensInNewTab": it.Target == "_blank",
+				"url":           it.URL,
+			}
 			if cls := strings.TrimSpace(it.Classes); cls != "" {
-				attrs = append(attrs, navAttr{"className", cls})
+				attrs["className"] = cls
 			}
 			if it.TargetID != 0 && it.Object != "custom" {
-				attrs = append(attrs, navAttr{"id", it.TargetID})
+				attrs["id"] = it.TargetID
 			}
-			attrs = append(attrs, navAttr{"kind", kind}, navAttr{"label", it.Label}, navAttr{"opensInNewTab", it.Target == "_blank"})
 			if it.Object != "" {
-				attrs = append(attrs, navAttr{"type", it.Object})
+				attrs["type"] = it.Object
 			}
-			attrs = append(attrs, navAttr{"url", it.URL})
-			js := navAttrsJSON(attrs)
+			js := blocks.SerializeAttrs(attrs)
 			if len(it.Children) == 0 {
 				sb.WriteString("<!-- wp:navigation-link " + js + " /-->")
 				continue
@@ -143,31 +146,6 @@ func (s *Server) classicMenuToBlocks(c *gin.Context, menuID int64) string {
 		return sb.String()
 	}
 	return conv(items)
-}
-
-type navAttr struct {
-	key string
-	val any
-}
-
-// navAttrsJSON is serialize_block_attributes() for attributes in the converter's order.
-func navAttrsJSON(attrs []navAttr) string {
-	var sb strings.Builder
-	sb.WriteByte('{')
-	for i, a := range attrs {
-		if i > 0 {
-			sb.WriteByte(',')
-		}
-		k, _ := json.Marshal(a.key)
-		v, _ := json.Marshal(a.val)
-		sb.Write(k)
-		sb.WriteByte(':')
-		sb.Write(v)
-	}
-	sb.WriteByte('}')
-	// serialize_block_attributes() escapes what would end the comment or read as markup.
-	r := strings.NewReplacer("--", `--`, "<", `<`, ">", `>`, "&", `&`, `\"`, `"`)
-	return r.Replace(sb.String())
 }
 
 // navigationFallbackRoute is WP_REST_Navigation_Fallback_Controller::get_item().

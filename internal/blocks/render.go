@@ -226,7 +226,7 @@ func serialize(sb *strings.Builder, b *Block) {
 	name := strings.TrimPrefix(*b.BlockName, "core/")
 	sb.WriteString("<!-- wp:" + name + " ")
 	if len(b.Attrs) > 0 {
-		sb.WriteString(serializeAttrs(b.Attrs) + " ")
+		sb.WriteString(SerializeAttrs(b.Attrs) + " ")
 	}
 	if len(b.InnerContent) == 0 {
 		sb.WriteString("/-->")
@@ -247,13 +247,16 @@ func serialize(sb *strings.Builder, b *Block) {
 	sb.WriteString("<!-- /wp:" + name + " -->")
 }
 
-// serializeAttrs mirrors serializeAttributes() in @wordpress/blocks: JSON with
+// Matching \\ before \" keeps an escaped backslash immediately preceding a
+// closing quote (\\") intact instead of turning the closing quote into \u0022.
+var blockAttrReplacer = strings.NewReplacer(`\\`, `\\`, `\"`, `\u0022`, "--", `\u002d\u002d`)
+
+// SerializeAttrs mirrors serializeAttributes() in @wordpress/blocks: JSON with
 // characters that could end the HTML comment or confuse the parser escaped.
-func serializeAttrs(attrs map[string]any) string {
+func SerializeAttrs(attrs map[string]any) string {
 	raw, err := json.Marshal(attrs) // already escapes <, > and & as unicode escapes
 	if err != nil {
 		return "{}"
 	}
-	s := strings.ReplaceAll(string(raw), "--", "\\u002d\\u002d")
-	return strings.ReplaceAll(s, "\\\"", "\\u0022")
+	return blockAttrReplacer.Replace(string(raw))
 }

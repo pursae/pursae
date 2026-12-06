@@ -10,6 +10,13 @@ under a new `## [x.y.z] - YYYY-MM-DD` heading, which `tools/release.sh` publishe
 
 ## [Unreleased]
 
+### Fixed
+
+- **Block attribute JSON escaping in block serialization and classic menu conversion.** Exporting and
+  reusing `blocks.SerializeAttrs` preserves escaped trailing backslashes before closing quotes and
+  properly escapes `--`, `<`, `>`, `&`, and `\"` when converting classic menus to navigation blocks,
+  preventing malformed JSON and broken HTML block comment delimiters.
+
 ## [0.6.9] - 2026-12-06
 
 ### Security

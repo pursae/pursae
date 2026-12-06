@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"wpgo/internal/blocks"
 	"wpgo/internal/store"
 )
 
@@ -129,6 +130,53 @@ func TestRESTNavigationFallbackFromClassicMenu(t *testing.T) {
 	if !strings.Contains(raw, `<!-- wp:navigation-link {"kind":"custom","label":"Alpha","opensInNewTab":false,"type":"custom","url":"https://example.test/a"} /-->`) ||
 		self["title"].(map[string]any)["raw"] != "Primary menu" {
 		t.Fatalf("converted classic menu: %v", self)
+	}
+}
+
+func TestRESTNavigationFallbackClassicMenuSpecialChars(t *testing.T) {
+	ts, c, srv := restTemplatesSite(t)
+	ctx := context.Background()
+	mid, err := srv.store.CreateMenu(ctx, "Special menu")
+	if err != nil {
+		t.Fatal(err)
+	}
+	items := []*store.EditItem{
+		{MenuID: mid, Kind: "custom", Object: "custom", URL: `https://example.test/q?a=1&b=2`, Label: `Say "Hi"`, Classes: `cls "x"`, Status: "publish", Order: 1},
+		{MenuID: mid, Kind: "custom", Object: "custom", URL: `https://example.test/a--b`, Label: `a --> <b>x</b>`, Classes: `c-->d`, Status: "publish", Order: 2},
+		{MenuID: mid, Kind: "custom", Object: "custom", URL: `https://example.test/dir\`, Label: `dir\`, Classes: `path\"cls`, Status: "publish", Order: 3},
+	}
+	for _, it := range items {
+		if err := srv.store.AddMenuItem(ctx, it); err != nil {
+			t.Fatal(err)
+		}
+	}
+	code, body := restGet(t, c, ts.URL, "/wp-json/wp-block-editor/v1/navigation-fallback?_embed")
+	if code != http.StatusOK {
+		t.Fatalf("fallback: %d %s", code, body)
+	}
+	self := decodeJSON[map[string]any](t, body)["_embedded"].(map[string]any)["self"].([]any)[0].(map[string]any)
+	raw, _ := self["content"].(map[string]any)["raw"].(string)
+	parsed := blocks.Parse(raw)
+	if len(parsed) != len(items) {
+		t.Fatalf("parsed %d blocks, want %d; raw=%s", len(parsed), len(items), raw)
+	}
+	for i, it := range items {
+		b := parsed[i]
+		if b.Name() != "core/navigation-link" {
+			t.Fatalf("block %d name = %q, raw=%s", i, b.Name(), raw)
+		}
+		if strings.Contains(b.RawAttrs, "--") {
+			t.Errorf("block %d RawAttrs contains unescaped --: %s", i, b.RawAttrs)
+		}
+		if b.Attrs["label"] != it.Label {
+			t.Errorf("block %d label = %q, want %q (raw=%s)", i, b.Attrs["label"], it.Label, raw)
+		}
+		if b.Attrs["className"] != it.Classes {
+			t.Errorf("block %d className = %q, want %q (raw=%s)", i, b.Attrs["className"], it.Classes, raw)
+		}
+		if b.Attrs["url"] != it.URL {
+			t.Errorf("block %d url = %q, want %q (raw=%s)", i, b.Attrs["url"], it.URL, raw)
+		}
 	}
 }
 
