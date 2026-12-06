@@ -44,6 +44,8 @@ type Server struct {
 	settings *settings.Store
 	auth     *auth.Manager
 	web      fs.FS
+
+	userStyles sync.Map // theme slug → user global styles (block_supports.go userStylesFor)
 	// schemaGuard caches the schema check of this binary against the database (schema_guard.go).
 	schemaGuard schemaGuardState
 	// themeLibrary is the directory source of the theme library (PURSAE_THEME_LIBRARY_DIR): one theme

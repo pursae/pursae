@@ -34,16 +34,6 @@ var processStateHas = map[string]func(s *Server) bool{
 	"seogoState":                syncMapHas(&seogoState),
 	"wbFormLimiters":            syncMapHas(&wbFormLimiters),
 	"wbTemplateStates":          syncMapHas(&wbTemplateStates),
-	"userStylesCache": func(s *Server) bool {
-		found := false
-		userStylesCache.Range(func(k, _ any) bool {
-			if key, ok := k.(userStylesKey); ok && key.s == s {
-				found = true
-			}
-			return !found
-		})
-		return found
-	},
 	"forumSiteCache": func(s *Server) bool {
 		forumSiteCache.Lock()
 		defer forumSiteCache.Unlock()
@@ -123,7 +113,6 @@ func syncMapHas(m *sync.Map) func(*Server) bool {
 // accessors where they have one, directly otherwise (with the types the features expect).
 func fillProcessState(t *testing.T, s *Server) {
 	t.Helper()
-	userStylesCache.Store(userStylesKey{s, "fill"}, userStylesNone{})
 	s.fwLimiter()
 	s.gocdnRT()
 	s.pllState()
