@@ -324,7 +324,11 @@ func gcAddToCart(s *Server, ctx context.Context, p *gooProduct, qty int, form ma
 		if mn > 0 && amount < mn {
 			return gooCartErr("The minimum gift card amount is %s.", html.EscapeString(s.gooPricePlain(mn, s.gooCurrency())))
 		}
-		if mx > 0 && amount > mx {
+		// Cap even when _gift_card_max is unset so gooRound(amount, dp) and price*qty cannot overflow to +Inf.
+		if mx <= 0 || mx > paoMaxCustomPrice {
+			mx = paoMaxCustomPrice
+		}
+		if amount > mx {
 			return gooCartErr("The maximum gift card amount is %s.", html.EscapeString(s.gooPricePlain(mx, s.gooCurrency())))
 		}
 	} else {

@@ -17,6 +17,8 @@ under a new `## [x.y.z] - YYYY-MM-DD` heading, which `tools/release.sh` publishe
   properly escapes `--`, `<`, `>`, `&`, and `\"` when converting classic menus to navigation blocks,
   preventing malformed JSON and broken HTML block comment delimiters.
 
+- **Commerce Gift Cards and extension number helpers refuse non-finite and unbounded amounts.** `gxNum` and `gxAtof` now normalize `NaN` and `±Inf` to `0`, gift card custom amounts and manual admin inputs are capped at `1e12` even when no product max is set, and `POST /wc/v3/gift-cards/{id}/adjust` returns `400` for non-finite or out-of-range deltas.
+
 ## [0.6.9] - 2026-12-06
 
 ### Security

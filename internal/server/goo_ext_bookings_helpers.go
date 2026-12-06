@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"html"
 	"html/template"
+	"math"
 	"strconv"
 	"strings"
 	"time"
@@ -27,25 +28,32 @@ func gxForm(form map[string][]string, key string) string {
 	return ""
 }
 
+func gxFinite(f float64) float64 {
+	if math.IsNaN(f) || math.IsInf(f, 0) {
+		return 0
+	}
+	return f
+}
+
 // gxNum reads a number from a JSON-decoded value (float64, string, int, bool).
 func gxNum(v any) float64 {
 	switch x := v.(type) {
 	case float64:
-		return x
+		return gxFinite(x)
 	case int:
 		return float64(x)
 	case int64:
 		return float64(x)
 	case string:
 		f, _ := strconv.ParseFloat(strings.TrimSpace(x), 64)
-		return f
+		return gxFinite(f)
 	case bool:
 		if x {
 			return 1
 		}
 	case json.Number:
 		f, _ := x.Float64()
-		return f
+		return gxFinite(f)
 	}
 	return 0
 }
@@ -115,7 +123,7 @@ func gxAtoi(v string) int {
 
 func gxAtof(v string) float64 {
 	f, _ := strconv.ParseFloat(strings.TrimSpace(v), 64)
-	return f
+	return gxFinite(f)
 }
 
 func gxFmt(v float64) string { return strconv.FormatFloat(v, 'f', -1, 64) }

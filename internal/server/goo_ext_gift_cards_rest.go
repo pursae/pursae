@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"errors"
+	"math"
 	"net/http"
 	"strconv"
 	"strings"
@@ -230,7 +231,7 @@ func (s *Server) gcV3Adjust(c *gin.Context, req *restRequest) {
 	ctx := c.Request.Context()
 	b := gooFormBody(c, req)
 	amount := gxNum(b["amount"])
-	if amount == 0 {
+	if amount == 0 || math.Abs(amount) > paoMaxCustomPrice {
 		restErr(c, http.StatusBadRequest, "rest_invalid_param", "Invalid parameter(s): amount")
 		return
 	}

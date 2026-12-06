@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"math"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -623,4 +624,83 @@ func TestGooExtGiftCardsPurchasedRefundSpent(t *testing.T) {
 		t.Errorf("status %s", got.Status)
 	}
 	gooAlmost(t, "balance untouched", got.Balance, 25)
+}
+
+func TestGxNumAndAtofFinite(t *testing.T) {
+	for _, s := range []string{"NaN", "nan", "Inf", "+Inf", "-Inf", "Infinity", "-Infinity"} {
+		if got := gxAtof(s); got != 0 || math.IsNaN(got) || math.IsInf(got, 0) {
+			t.Errorf("gxAtof(%q) = %v, want 0", s, got)
+		}
+	}
+	for _, v := range []any{
+		"NaN",
+		"Inf",
+		"-Inf",
+		math.NaN(),
+		math.Inf(1),
+		math.Inf(-1),
+		json.Number("NaN"),
+		json.Number("Inf"),
+	} {
+		if got := gxNum(v); got != 0 || math.IsNaN(got) || math.IsInf(got, 0) {
+			t.Errorf("gxNum(%T(%v)) = %v, want 0", v, v, got)
+		}
+	}
+	if got := gxAtof("42.5"); got != 42.5 {
+		t.Errorf("gxAtof(\"42.5\") = %v, want 42.5", got)
+	}
+	if got := gxNum("42.5"); got != 42.5 {
+		t.Errorf("gxNum(\"42.5\") = %v, want 42.5", got)
+	}
+}
+
+func TestGiftCardCustomAmountFinite(t *testing.T) {
+	_, _, srv := gooSite(t)
+	ctx := context.Background()
+	if err := srv.gooSetExtension(ctx, gcKey, true); err != nil {
+		t.Fatal(err)
+	}
+	gp := gooNewProduct(gcType)
+	gp.Name = "Open custom gift card"
+	gp = gxSavePanels(t, srv, gp, gcKey, url.Values{"_gift_card_custom_amount": {"yes"}})
+
+	cart := srv.gooCartFor(gooTestCtx())
+	for _, raw := range []string{"NaN", "Inf", "-Inf", "1e308"} {
+		form := map[string][]string{
+			"wc_gc_giftcard_amount":        {"custom"},
+			"wc_gc_giftcard_custom_amount": {raw},
+			"wc_gc_giftcard_to":            {"grace@example.test"},
+			"wc_gc_giftcard_from":          {"Ada"},
+		}
+		if _, err := cart.Add(ctx, gp.ID, 1, 0, nil, form, nil); err == nil {
+			t.Errorf("custom amount %q was accepted, want error", raw)
+		}
+	}
+}
+
+func TestGiftCardV3AdjustFinite(t *testing.T) {
+	base, client, srv := gooSite(t)
+	ctx := context.Background()
+	gooShopSetup(t, srv)
+	if err := srv.gooSetExtension(ctx, gcKey, true); err != nil {
+		t.Fatal(err)
+	}
+	card := &gcCard{Initial: 30, Recipient: "r@example.test", Sender: "Shop"}
+	if err := srv.gcCreate(ctx, card, 1, "t"); err != nil {
+		t.Fatal(err)
+	}
+
+	v3 := gooAdminAPI(t, base, client)
+	path := "/gift-cards/" + itoa64(card.ID) + "/adjust"
+	for _, amt := range []any{"NaN", "Inf", "-Inf", "1e308", "-1e308", 1e308} {
+		r := v3("POST", path, map[string]any{"amount": amt, "note": "bad"})
+		if r.Code != http.StatusBadRequest {
+			t.Errorf("adjust amount %v: status %d, want 400 (body: %s)", amt, r.Code, r.Raw)
+		}
+	}
+	got, err := srv.gcGet(ctx, card.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	gooAlmost(t, "balance unchanged", got.Balance, 30)
 }
