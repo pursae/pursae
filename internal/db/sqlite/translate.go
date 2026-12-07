@@ -5,6 +5,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 )
 
 // Translate rewrites the PostgreSQL the code writes into SQLite SQL (plan §3 Aşama 3.2). It works
@@ -37,11 +38,24 @@ func Translate(pg string) string {
 		return v.(string)
 	}
 	out := join(translate(lex(pg)))
+	// Bounded: a query text built with literals (a page number, an id list) would otherwise grow
+	// the cache for the life of the process. Dropping everything at the cap is crude but cheap;
+	// the hot statements are back after one translation each.
+	if translatedN.Add(1) > translatedMax {
+		translated.Clear()
+		translatedN.Store(1)
+	}
 	translated.Store(pg, out)
 	return out
 }
 
-var translated sync.Map
+// translatedMax caps the translation cache (distinct statement texts).
+const translatedMax = 4096
+
+var (
+	translated  sync.Map
+	translatedN atomic.Int64
+)
 
 func translate(toks []token) []token {
 	toks = statements(toks)
@@ -776,7 +790,14 @@ func anyAll(toks []token) []token {
 		} else if len(inner) > 0 && inner[0].kw("SELECT") {
 			list = inner // ANY (subquery)
 		} else {
+			// A NULL array: PostgreSQL's x = ANY(NULL) is NULL (so NOT (x = ANY(NULL)) is NULL too),
+			// json_each(NULL) is an empty set and x IN () is false. The extra NULL row keeps the
+			// NULL: x IN (…, NULL) with no match is NULL, as is x NOT IN (…, NULL).
 			list = append([]token{ident("SELECT"), space(), ident("value"), space(), ident("FROM"), space()}, call("json_each", inner)...)
+			list = append(list, space(), ident("UNION"), space(), ident("ALL"), space(), ident("SELECT"), space(), ident("NULL"),
+				space(), ident("WHERE"), space(), punct("("))
+			list = append(list, clone(inner)...)
+			list = append(list, punct(")"), space(), ident("IS"), space(), ident("NULL"))
 		}
 		repl := []token{ident(in), space(), punct("(")}
 		repl = append(repl, list...)
@@ -2078,7 +2099,8 @@ func pgArrayLiteral(lit, base string) (string, bool) {
 	numeric := base == "int" || base == "integer" || base == "bigint" || base == "int8" || base == "int4" || base == "smallint" || base == "numeric" || base == "float8"
 	for body != "" {
 		var e string
-		if body[0] == '"' {
+		quoted := body[0] == '"'
+		if quoted {
 			end := 1
 			var b strings.Builder
 			for end < len(body) && body[end] != '"' {
@@ -2098,12 +2120,17 @@ func pgArrayLiteral(lit, base string) (string, bool) {
 		}
 		body = strings.TrimPrefix(strings.TrimSpace(body), ",")
 		if numeric {
+			// Integers as written: through a float64 a bigint past 2^53 would lose its last digits.
+			if n, err := strconv.ParseInt(e, 10, 64); err == nil {
+				elems = append(elems, json.Number(strconv.FormatInt(n, 10)))
+				continue
+			}
 			if n, err := strconv.ParseFloat(e, 64); err == nil {
 				elems = append(elems, json.Number(strconv.FormatFloat(n, 'f', -1, 64)))
 				continue
 			}
 		}
-		if strings.EqualFold(e, "NULL") {
+		if !quoted && strings.EqualFold(e, "NULL") { // "NULL" in quotes is the string NULL
 			elems = append(elems, nil)
 			continue
 		}

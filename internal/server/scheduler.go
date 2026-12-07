@@ -345,7 +345,7 @@ func (s *Server) runDueJobs(ctx context.Context, worker string, handlers map[str
 			s.startLongJob(ctx, wctx, worker, handlers, j)
 			continue
 		}
-		runErr := s.runJob(ctx, handlers, j)
+		runErr := s.runJobBounded(ctx, handlers, j)
 		s.finishJob(wctx, ctx, worker, j, runErr)
 	}
 	// Keep the table small: finished one-off jobs are kept for a week for Site Health.
@@ -370,6 +370,45 @@ func (s *Server) startLongJob(ctx, wctx context.Context, worker string, handlers
 		runErr := s.runJob(ctx, handlers, j)
 		s.finishJob(wctx, ctx, worker, j, runErr)
 	})
+}
+
+// jobTimeout bounds one in-loop job (long jobs run apart, startLongJob); jobTimeouts overrides it per
+// job name. Variables for tests.
+var (
+	jobTimeout  = 10 * time.Minute
+	jobTimeouts = map[string]time.Duration{"wxr_import": 2 * time.Hour, "wpgo_cache_preload": 30 * time.Minute}
+)
+
+// errJobTimeout is the error a job that ran past its timeout fails with.
+var errJobTimeout = errors.New("job timed out")
+
+// runJobBounded runs a job with a deadline, so one hung handler cannot stop the loop (and every
+// other job, scheduled post and maintenance task behind it). The handler gets a context that ends at
+// the deadline; one that ignores it is abandoned (its goroutine finishes on its own) and the job
+// fails with errJobTimeout, retried or marked failed as any error is.
+func (s *Server) runJobBounded(ctx context.Context, handlers map[string]jobHandler, j dueJob) error {
+	limit := jobTimeout
+	if d, ok := jobTimeouts[j.name]; ok {
+		limit = d
+	}
+	jctx, cancel := context.WithTimeout(ctx, limit)
+	done := make(chan error, 1)
+	safeGo("scheduler.runJob", func() { done <- s.runJob(jctx, handlers, j) })
+	select {
+	case err := <-done:
+		cancel()
+		if err != nil && ctx.Err() == nil && errors.Is(jctx.Err(), context.DeadlineExceeded) {
+			return fmt.Errorf("%w after %s: %w", errJobTimeout, limit, err)
+		}
+		return err
+	case <-jctx.Done():
+		cancel()
+		if ctx.Err() != nil {
+			return ctx.Err() // shutdown: finishJob puts the job back on the queue
+		}
+		slog.Error("job timed out; abandoned", "job", j.name, "after", limit)
+		return fmt.Errorf("%w after %s", errJobTimeout, limit)
+	}
 }
 
 // runJob runs one job's handler (or the plugin action of that name); a panic is the job's error.

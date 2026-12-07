@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 )
 
 type Comment struct {
@@ -202,7 +203,14 @@ func (s *Store) InsertComment(ctx context.Context, c *Comment) error {
 
 // RecountComments refreshes posts.comment_count from approved comments (wp_update_comment_count()).
 func (s *Store) RecountComments(ctx context.Context, postID int64) error {
-	_, err := s.Pool.Exec(ctx, `UPDATE posts SET comment_count = (SELECT count(*) FROM comments
+	return recountComments(ctx, s.Pool, postID)
+}
+
+// recountComments is RecountComments through q (a transaction).
+func recountComments(ctx context.Context, q interface {
+	Exec(context.Context, string, ...any) (pgconn.CommandTag, error)
+}, postID int64) error {
+	_, err := q.Exec(ctx, `UPDATE posts SET comment_count = (SELECT count(*) FROM comments
 		WHERE post_id = $1 AND status = 'approved') WHERE id = $1`, postID)
 	return err
 }

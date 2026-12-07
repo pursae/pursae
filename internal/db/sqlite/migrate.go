@@ -16,6 +16,11 @@ import (
 // each in its own write transaction, recorded in schema_migrations as PostgreSQL's are. The files
 // are SQLite SQL and run as written (not through Translate).
 func Migrate(ctx context.Context, d *DB) error {
+	// A binary below the floor a newer one recorded must not touch the schema, as on PostgreSQL
+	// (db.Migrate, schema_guard.go).
+	if _, err := db.GuardSchema(ctx, d, db.BinaryVersion); err != nil {
+		return err
+	}
 	applied, err := migrateFS(ctx, d, db.SQLiteMigrationFS, "migrations_sqlite")
 	if len(applied) > 0 {
 		slog.Info("sqlite: applied migrations", "count", len(applied), "first", applied[0], "last", applied[len(applied)-1])
@@ -62,36 +67,54 @@ func migrateFS(ctx context.Context, d *DB, fsys fs.FS, dir string) ([]string, er
 		if err != nil {
 			return done, err
 		}
-		if err := d.execScript(ctx, string(sql), version); err != nil {
+		ran, err := d.execScript(ctx, string(sql), version)
+		if err != nil {
 			return done, fmt.Errorf("sqlite migration %s: %w", version, err)
 		}
-		done = append(done, version)
+		if ran {
+			done = append(done, version)
+		}
 	}
 	return done, nil
 }
 
-// execScript runs a migration file and records it, in one BEGIN IMMEDIATE transaction.
-func (d *DB) execScript(ctx context.Context, script, version string) error {
+// execScript runs a migration file and records it, in one BEGIN IMMEDIATE transaction. The
+// applied list migrateFS read came before the write lock: another process (a second instance
+// starting on the same file) may have applied this version since, so it is checked again under the
+// lock, and ran is false when it already was.
+func (d *DB) execScript(ctx context.Context, script, version string) (ran bool, err error) {
 	conn, err := d.pool.Conn(ctx)
 	if err != nil {
-		return err
+		return false, err
 	}
 	defer conn.Close()
 	if _, err := conn.ExecContext(ctx, "BEGIN IMMEDIATE"); err != nil {
-		return err
+		return false, err
+	}
+	rollback := func() { _, _ = conn.ExecContext(context.WithoutCancel(ctx), "ROLLBACK") }
+	var n int
+	if err := conn.QueryRowContext(ctx, `SELECT count(*) FROM schema_migrations WHERE version = ?1`, version).Scan(&n); err != nil {
+		rollback()
+		return false, err
+	}
+	if n > 0 {
+		rollback()
+		return false, nil
 	}
 	if strings.TrimSpace(stripComments(script)) != "" {
 		if _, err := conn.ExecContext(ctx, script); err != nil {
-			_, _ = conn.ExecContext(context.WithoutCancel(ctx), "ROLLBACK")
-			return err
+			rollback()
+			return false, err
 		}
 	}
 	if _, err := conn.ExecContext(ctx, `INSERT INTO schema_migrations (version) VALUES (?1)`, version); err != nil {
-		_, _ = conn.ExecContext(context.WithoutCancel(ctx), "ROLLBACK")
-		return err
+		rollback()
+		return false, err
 	}
-	_, err = conn.ExecContext(ctx, "COMMIT")
-	return err
+	if _, err := conn.ExecContext(ctx, "COMMIT"); err != nil {
+		return false, err
+	}
+	return true, nil
 }
 
 func stripComments(s string) string {

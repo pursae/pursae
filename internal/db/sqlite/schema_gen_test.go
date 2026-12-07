@@ -406,7 +406,7 @@ func TestGenerateSQLiteSchema(t *testing.T) {
 	if _, err := d.pool.Exec(`CREATE TABLE schema_migrations (version text PRIMARY KEY, applied_at timestamptz)`); err != nil {
 		t.Fatal(err)
 	}
-	if err := d.execScript(context.Background(), schema, "gen"); err != nil {
+	if _, err := d.execScript(context.Background(), schema, "gen"); err != nil {
 		t.Fatalf("the generated schema does not apply: %v", err)
 	}
 	if os.Getenv("SQLITE_SCHEMA_WRITE") == "1" {

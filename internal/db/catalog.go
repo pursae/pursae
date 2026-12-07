@@ -263,6 +263,30 @@ func ResetSerial(ctx context.Context, q Querier, table, col string) error {
 	return err
 }
 
+// standaloneSequences are the statements that move each sequence no column owns past the largest
+// value its rows hold (pg_get_serial_sequence does not find these, so ResetSerial misses them).
+// SQLite's translator seeds its nextval from the same columns (internal/db/sqlite sequenceSeeds).
+var standaloneSequences = []string{
+	`SELECT setval('pll_translation_groups', GREATEST(COALESCE(m, 0), 1), m IS NOT NULL)
+		FROM (SELECT max(g) AS m FROM (SELECT max(grp) AS g FROM pll_post_langs UNION ALL SELECT max(grp) FROM pll_term_langs
+			UNION ALL SELECT max(grp) FROM pll_media_langs) a) s`,
+}
+
+// ResetStandaloneSequences moves every standalone sequence past the values its rows hold, after a
+// restore or a conversion loaded rows with their own numbers. SQLite reads the rows each time and
+// needs nothing.
+func ResetStandaloneSequences(ctx context.Context, q Querier) error {
+	if catalogOf(q) != nil {
+		return nil
+	}
+	for _, stmt := range standaloneSequences {
+		if _, err := q.Exec(ctx, stmt); err != nil {
+			return fmt.Errorf("resetting a standalone sequence: %w", err)
+		}
+	}
+	return nil
+}
+
 // RaiseSerial makes the next id the serial column table.col generates larger than min: it moves the
 // sequence to min when it stands below it, and leaves it alone otherwise (or when the column has no
 // sequence). table is resolved through the search path, as an unqualified name.

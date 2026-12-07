@@ -116,7 +116,8 @@ func within(p, dir string) bool {
 	return err == nil && filepath.IsLocal(rel)
 }
 
-// convertOpenTarget opens (creating a SQLite file) and migrates the target database. A new SQLite
+// convertOpenTarget opens (creating a SQLite file) the target database; dbConvert migrates it once
+// its checks pass. A new SQLite
 // file is created 0600 in a 0700 directory; a file inside a directory the site serves (servedDirs)
 // is refused.
 func convertOpenTarget(ctx context.Context, raw string, servedDirs []string) (*convertTarget, error) {
@@ -150,19 +151,11 @@ func convertOpenTarget(ctx context.Context, raw string, servedDirs []string) (*c
 		if err != nil {
 			return nil, err
 		}
-		if _, err := dbopen.Migrate(ctx, d); err != nil {
-			dbopen.Close(d)
-			return nil, fmt.Errorf("migrating the target: %w", err)
-		}
 		return &convertTarget{db: d, close: func() { dbopen.Close(d) }}, nil
 	}
 	d, err := dbopen.Open(ctx, raw)
 	if err != nil {
 		return nil, fmt.Errorf("target database: %w", err)
-	}
-	if _, err := dbopen.Migrate(ctx, d); err != nil {
-		dbopen.Close(d)
-		return nil, fmt.Errorf("migrating the target: %w", err)
 	}
 	return &convertTarget{db: d, close: func() { dbopen.Close(d) }}, nil
 }
@@ -197,12 +190,27 @@ func dbConvert(ctx context.Context, src db.DB, srcURL, dstURL string, servedDirs
 	}
 	defer t.close()
 	dst := t.db
-	logf("target: %s (%s), migrated", redactDBURL(dstURL), db.Dialect(dst))
 
 	sv, err := schemaVersion(ctx, src)
 	if err != nil {
 		return nil, fmt.Errorf("reading the source schema: %w", err)
 	}
+	// The target is checked before it is migrated: a database a newer binary migrated, or one that
+	// holds a site and no --force, must be refused untouched, not first moved to this binary's schema.
+	if dv0, err := schemaVersion(ctx, dst); err != nil && !db.IsUndefinedTable(err) {
+		return nil, fmt.Errorf("reading the target schema: %w", err)
+	} else if err == nil && dv0 != "" {
+		if dv0 > sv {
+			return nil, fmt.Errorf("the source database is at migration %s, the target at %s: run 'pursae migrate' on the source first", sv, dv0)
+		}
+		if n, err := convertSiteRows(ctx, dst); err == nil && n > 0 && !o.Force {
+			return nil, errors.New("the target already holds a site (users, posts or settings): pass --force to replace its contents")
+		}
+	}
+	if _, err := dbopen.Migrate(ctx, dst); err != nil {
+		return nil, fmt.Errorf("migrating the target: %w", err)
+	}
+	logf("target: %s (%s), migrated", redactDBURL(dstURL), db.Dialect(dst))
 	dv, err := schemaVersion(ctx, dst)
 	if err != nil {
 		return nil, fmt.Errorf("reading the target schema: %w", err)
@@ -321,6 +329,9 @@ func dbConvert(ctx context.Context, src db.DB, srcURL, dstURL string, servedDirs
 		return nil, fmt.Errorf("nothing was written to the target: %w", err)
 	}
 	_ = stx.Rollback(ctx)
+	if err := bmgrRebuildSearchStem(ctx, dst); err != nil {
+		return nil, fmt.Errorf("rebuilding the search index on the target: %w", err)
+	}
 
 	// PostgreSQL: posts and media draw ids from one sequence, which the restore reset from posts.
 	var topMedia int64

@@ -170,3 +170,33 @@ func TestStemmedSearch(t *testing.T) {
 		t.Errorf("plain search for run = %d, %v; the stem column must not answer it", n, err)
 	}
 }
+
+// A restore loads posts before search_stem_state: the posts are indexed without stems, then the
+// state says "turkish" and SyncSearchStem sees nothing to do. RebuildSearchStem fixes the index (H-22.1).
+func TestRebuildSearchStemAfterRestore(t *testing.T) {
+	d := openTest(t)
+	ctx := context.Background()
+	if err := Migrate(ctx, d); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := d.Exec(ctx, `INSERT INTO posts (type, status, slug, title) VALUES ('post', 'publish', 'k', 'Kitaplarımız')`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := d.Exec(ctx, `UPDATE search_stem_state SET cfg = 'turkish'`); err != nil { // as the restore writes it
+		t.Fatal(err)
+	}
+	stem := `SELECT count(*) FROM posts WHERE ` + db.MatchSQL("search_stem", db.StemQuerySQL(db.FoldArgSQL("$1")))
+	var n int
+	if err := d.QueryRow(ctx, stem, "kitap").Scan(&n); err != nil || n != 0 {
+		t.Fatalf("before rebuild: %d, %v", n, err)
+	}
+	if rebuilt, err := d.SyncSearchStem(ctx, "turkish"); err != nil || rebuilt {
+		t.Fatalf("SyncSearchStem = %v, %v", rebuilt, err)
+	}
+	if err := d.RebuildSearchStem(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if err := d.QueryRow(ctx, stem, "kitap").Scan(&n); err != nil || n != 1 {
+		t.Errorf("after rebuild: %d, %v", n, err)
+	}
+}
