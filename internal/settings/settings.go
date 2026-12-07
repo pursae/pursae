@@ -120,6 +120,7 @@ var Defaults = map[string]any{
 	"require_name_email":            true,
 	"comment_registration":          false,
 	"close_comments_for_old_posts":  false,
+	"pursae_disable_comments":       false, // Settings › Discussion: comments off on the whole site (#308)
 	"close_comments_days_old":       14,
 	"show_comments_cookies_opt_in":  true,
 	"thread_comments":               true,

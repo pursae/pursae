@@ -42,10 +42,22 @@ func commentText(content string) string {
 	return wp.Autop(wp.Texturize(wp.RelUGC(wp.KsesPost(content)))) // pre_comment_content: wp_rel_ugc
 }
 
+// commentsOff reports the site-wide switch (Settings › Discussion, pursae_disable_comments). While it is
+// on, no post accepts comments and none shows its comments, counts or comment links; the posts' own
+// comment_status is left as it is, so switching it off brings every post back as it was.
+func (s *Server) commentsOff() bool { return s.settings.Bool("pursae_disable_comments") }
+
+// commentsShown is the "comments_open() || get_comments_number()" test themes use before the comments
+// template and the comments link, with the site-wide switch on top.
+func (s *Server) commentsShown(p *store.Post) bool {
+	return p != nil && !s.commentsOff() && (s.commentsOpen(p) || p.CommentCount > 0)
+}
+
 // commentsOpen is comments_open() with _close_comments_for_old_post(): the close_comments_for_old_posts
-// setting closes comments on posts older than close_comments_days_old days.
+// setting closes comments on posts older than close_comments_days_old days. The site-wide switch
+// (commentsOff) closes every post.
 func (s *Server) commentsOpen(p *store.Post) bool {
-	if p == nil || p.CommentStatus != "open" {
+	if p == nil || p.CommentStatus != "open" || s.commentsOff() {
 		return false
 	}
 	if !s.settings.Bool("close_comments_for_old_posts") || p.Type != "post" {
@@ -87,7 +99,7 @@ func (s *Server) commentPaging(topLevel, cpage int) (perPage, maxPage, page int)
 
 // commentsView renders comments.php: the comment list and comment_form().
 func (s *Server) commentsView(c *gin.Context, p *store.Post, lb *links.Builder, u *store.User) *commentsView {
-	if s.passwordRequired(c, p) || s.gmemHidesComments(c.Request.Context(), u, p.ID) {
+	if s.commentsOff() || s.passwordRequired(c, p) || s.gmemHidesComments(c.Request.Context(), u, p.ID) {
 		return nil
 	}
 	cv := &commentsView{Open: s.commentsOpen(p)}

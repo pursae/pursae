@@ -158,6 +158,11 @@ func (api *restAPI) listComments(c *gin.Context, r *restRequest) {
 	if !ok {
 		return
 	}
+	if s.commentsOff() && !canModerate(u) { // comments are off site-wide: none is public
+		paginate(c, 0, per, page)
+		restJSON(c, http.StatusOK, []map[string]any{})
+		return
+	}
 	// Every filter runs in SQL, so a page costs one count and one page query whatever the
 	// number of comments on the site.
 	q := store.CommentQuery{Search: c.Query("search"), SearchPublic: !canModerate(u), Order: c.DefaultQuery("order", "desc"),
@@ -262,6 +267,10 @@ func (api *restAPI) getComment(c *gin.Context, r *restRequest) {
 		return
 	}
 	if !canModerate(u) {
+		if api.s.commentsOff() { // comments are off site-wide: none is public
+			restErr(c, http.StatusNotFound, "rest_comment_invalid_id", "Invalid comment ID.")
+			return
+		}
 		if !api.postReadableWithPassword(c, p, c.Query("password")) || api.s.gmemHidesComments(c, u, p.ID) {
 			forbidden(c, "rest_cannot_read_post", "Sorry, you are not allowed to read the post for this comment.")
 			return

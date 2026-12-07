@@ -341,7 +341,7 @@ func renderLatestPosts(ctx context.Context, b *blocks.Block, _ string) string {
 
 func renderLatestComments(ctx context.Context, b *blocks.Block, _ string) string {
 	rc := renderFrom(ctx)
-	if rc == nil {
+	if rc == nil || rc.s.commentsOff() {
 		return ""
 	}
 	display := "excerpt"

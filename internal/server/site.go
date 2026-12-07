@@ -205,6 +205,9 @@ func (s *Server) site(c *gin.Context) {
 		c.Redirect(http.StatusMovedPermanently, strings.TrimPrefix(q.Kind, "redirect:"))
 		return
 	}
+	if q.Feed != "" && (q.Feed == "comments" || q.Feed == "comments-atom" || q.Post != nil) && s.commentsOff() {
+		q = &siteQuery{Kind: "404"} // no comment feeds (site-wide or a post's) while comments are off site-wide
+	}
 	if q.Post != nil && q.Page > 1 && q.Feed == "" {
 		// A page number past the end of a <!--nextpage--> post is a 404 that redirect_canonical() sends to the post.
 		if n := len(splitPages(q.Post.Content)); q.Page > n {

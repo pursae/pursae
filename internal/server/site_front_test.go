@@ -501,3 +501,66 @@ func TestFrontCommentPagingFloodAndClosing(t *testing.T) {
 		t.Errorf("old page refused a comment: %d %s", code, body)
 	}
 }
+
+// GitHub #308: Settings › Discussion › "Turn comments off on the whole site" hides the form, the
+// comments and the comment feeds on every post, refuses new comments (form and REST) and keeps every
+// post's own comment_status, so switching it back restores the site as it was.
+func TestCommentsOffSiteWide(t *testing.T) {
+	ts, c, srv := testServerBuilderOff(t)
+	base := ts.URL
+	ctx := context.Background()
+	installFrontSite(t, base, c, srv)
+	anon := &http.Client{CheckRedirect: c.CheckRedirect}
+	lb := srv.links(ctx)
+	hello, _ := srv.store.PostBySlug(ctx, "post", "hello-world")
+	helloPath := pathOf(t, base, lb.Permalink(hello))
+	feedPath := pathOf(t, base, lb.FeedLink("comments_rss2"))
+
+	if _, body, _ := get(t, c, base+"/wp-admin/options-discussion"); !strings.Contains(body, `id="pursae_disable_comments"`) {
+		t.Fatal("Discussion screen has no site-wide comments switch")
+	}
+	_, body, _ := get(t, anon, base+helloPath)
+	if !strings.Contains(body, "A Pursae Commenter") || !strings.Contains(body, `id="commentform"`) {
+		t.Fatalf("comments on by default: %s", body)
+	}
+
+	if err := srv.settings.Set(ctx, map[string]any{"pursae_disable_comments": true}); err != nil {
+		t.Fatal(err)
+	}
+	srv.purgeAll(ctx)
+	_, body, _ = get(t, anon, base+helloPath)
+	for _, s := range []string{"A Pursae Commenter", `id="commentform"`, "comment-reply.min.js", "Comments Feed", `id="comments"`} {
+		if strings.Contains(body, s) {
+			t.Errorf("comments off: post still has %q", s)
+		}
+	}
+	if code, body, _ := post(t, anon, base+"/wp-comments-post", url.Values{"comment_post_ID": {itoa64(hello.ID)}, "comment": {"Hi"}, "author": {"A"}, "email": {"a@example.test"}}); code != http.StatusForbidden {
+		t.Errorf("comment form while off: %d %s", code, body)
+	}
+	if code, body := restDo(t, c, base, "POST", "/wp-json/wp/v2/comments", `{"post":`+itoa64(hello.ID)+`,"content":"Admin hi"}`, true); code != http.StatusForbidden || !strings.Contains(body, "rest_comment_closed") {
+		t.Errorf("REST create while off: %d %s", code, body)
+	}
+	if code, body, _ := get(t, anon, base+"/wp-json/wp/v2/comments"); code != http.StatusOK || strings.TrimSpace(body) != "[]" {
+		t.Errorf("public REST list while off: %d %s", code, body)
+	}
+	if _, body := restGet(t, c, base, "/wp-json/wp/v2/comments?context=edit"); !strings.Contains(body, "A Pursae Commenter") {
+		t.Errorf("moderators keep the comments in REST: %s", body)
+	}
+	if code, _, _ := get(t, anon, base+feedPath); code != http.StatusNotFound {
+		t.Errorf("comments feed while off: %d", code)
+	}
+	if p, _ := srv.store.GetPost(ctx, hello.ID); p.CommentStatus != "open" {
+		t.Errorf("the switch changed the post's own comment_status: %q", p.CommentStatus)
+	}
+
+	if err := srv.settings.Set(ctx, map[string]any{"pursae_disable_comments": false}); err != nil {
+		t.Fatal(err)
+	}
+	srv.purgeAll(ctx)
+	if _, body, _ := get(t, anon, base+helloPath); !strings.Contains(body, "A Pursae Commenter") || !strings.Contains(body, `id="commentform"`) {
+		t.Error("switching off did not bring the comments back")
+	}
+	if code, _, _ := get(t, anon, base+feedPath); code != http.StatusOK {
+		t.Errorf("comments feed after switching back: %d", code)
+	}
+}

@@ -290,7 +290,7 @@ func (s *Server) embedFooter(sb *strings.Builder, c *gin.Context, p *store.Post,
 	}
 	sb.WriteString("\t\t<div class=\"wp-embed-site-title\">\n\t\t\t<a href=\"" + home + "\" target=\"_top\">\n\t\t\t\t" + icon + "<span>" + site + "</span>\n\t\t\t</a>\n\t\t</div>\n")
 	sb.WriteString("\t\t<div class=\"wp-embed-meta\">\n")
-	if p != nil && (p.CommentCount > 0 || p.CommentStatus == "open") {
+	if s.commentsShown(p) {
 		label := strconv.Itoa(p.CommentCount) + " Comments"
 		if p.CommentCount == 1 {
 			label = "1 Comment"

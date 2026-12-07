@@ -131,6 +131,12 @@ Discourage search engines from indexing this site</label>
 <label for="default_comment_status"><input name="default_comment_status" type="checkbox" id="default_comment_status" value="open"{{if eq (settingStr "default_comment_status") "open"}} checked="checked"{{end}} /> Allow people to submit comments on new posts</label><br />
 <p class="description">Individual posts may override these settings. Changes here will only be applied to new posts.</p>
 </fieldset></td></tr>
+<tr><th scope="row">Turn comments off</th>
+<td><fieldset><legend class="screen-reader-text"><span>Turn comments off</span></legend>
+<label for="pursae_disable_comments"><input name="pursae_disable_comments" type="checkbox" id="pursae_disable_comments" value="1"{{if settingBool "pursae_disable_comments"}} checked="checked"{{end}} aria-describedby="pursae-disable-comments-desc" /> Turn comments off on the whole site</label>
+<p class="description" id="pursae-disable-comments-desc">Hides the comment form and existing comments on every post and page and rejects new comments, whatever each post&#8217;s own setting says. Each post keeps its own setting, so turning this off brings everything back as it was.</p>
+</fieldset></td>
+</tr>
 <tr><th scope="row">Other comment settings</th>
 <td><fieldset><legend class="screen-reader-text"><span>Other comment settings</span></legend>
 <label for="require_name_email"><input type="checkbox" name="require_name_email" id="require_name_email" value="1"{{if settingBool "require_name_email"}} checked="checked"{{end}} /> Comment author must fill out name and email</label><br />

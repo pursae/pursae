@@ -10,6 +10,20 @@ under a new `## [x.y.z] - YYYY-MM-DD` heading, which `tools/release.sh` publishe
 
 ## [Unreleased]
 
+### Added
+
+- **Turn comments off on the whole site** ([#308](https://github.com/pursae/pursae/issues/308)). Settings ›
+  Discussion has a new switch (`pursae_disable_comments`). While it is on, every post and page hides its
+  comment form and existing comments, themes and blocks drop comment links and counts, the comment feeds
+  answer 404, the public REST API lists no comments, and new comments are refused (form and REST).
+  Moderators still manage comments in the admin. Each post keeps its own comment setting, so switching it
+  back off restores the site as it was.
+
+### Fixed
+
+- **Theme templates' `CommentsOpen` follows "Automatically close comments on old posts".** It read the
+  post's own comment status only, so a template could offer the form on a post that refused the comment.
+
 ## [0.7.0] - 2026-12-07
 
 ### Added
