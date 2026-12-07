@@ -60,8 +60,14 @@ var (
 	unsafeCSS     = regexp.MustCompile(`[\\(&=}]|/\*`)
 )
 
-// isSafeCSSDeclaration is WP_Theme_JSON::is_safe_css_declaration.
+// isSafeCSSDeclaration is WP_Theme_JSON::is_safe_css_declaration, plus (Pursae, beyond WordPress) a
+// value may not hold a declaration separator: WordPress filters "red; <anything>" item by item, accepts
+// it when the first item is safe and then stores the raw value, so the later items reach the output
+// unchecked. A ";" inside parentheses or quotes (url(data:image/png;base64,…)) is not a separator.
 func isSafeCSSDeclaration(property, value string) bool {
+	if hasTopLevelSemicolon(value) {
+		return false
+	}
 	return strings.TrimSpace(html.EscapeString(safecssFilterAttr(property+": "+value))) != ""
 }
 
@@ -177,6 +183,31 @@ func goodProtocol(u string) bool {
 	}
 	for _, p := range allowedProtocols {
 		if scheme == p {
+			return true
+		}
+	}
+	return false
+}
+
+// hasTopLevelSemicolon reports whether value has a ";" outside parentheses and quotes.
+func hasTopLevelSemicolon(value string) bool {
+	depth := 0
+	var quote rune
+	for _, r := range value {
+		switch {
+		case quote != 0:
+			if r == quote {
+				quote = 0
+			}
+		case r == '"' || r == '\'':
+			quote = r
+		case r == '(':
+			depth++
+		case r == ')':
+			if depth > 0 {
+				depth--
+			}
+		case r == ';' && depth == 0:
 			return true
 		}
 	}

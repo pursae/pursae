@@ -234,7 +234,7 @@ func (s *Server) wxrImportProducts(ctx context.Context, u *store.User, items []*
 		if ln.children != nil || ln.upsells != nil || ln.crosses != nil {
 			links = append(links, link{id: p.ID, children: ln.children, upsells: ln.upsells, crosses: ln.crosses})
 		}
-		rep.Comments += s.wxrImportComments(ctx, it, p.ID, env.loc)
+		rep.Comments += s.wxrImportComments(ctx, u, it, p.ID, env.loc)
 		if len(it.Comments) > 0 {
 			_ = s.store.RecountComments(ctx, p.ID)
 			s.gooUpdateRating(ctx, p.ID)

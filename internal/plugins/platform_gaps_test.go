@@ -38,7 +38,7 @@ func TestCheckRouteHeaders(t *testing.T) {
 	if err != nil || got[0] != "Stripe-Signature" || got[1] != "X-Hub-Signature-256" {
 		t.Fatalf("got %v, %v", got, err)
 	}
-	for _, bad := range [][]string{{"Cookie"}, {"authorization"}, {"Bad Header"}, {""}} {
+	for _, bad := range [][]string{{"Cookie"}, {"authorization"}, {"X-WP-Nonce"}, {"x-wp-nonce"}, {"Bad Header"}, {""}} {
 		if _, err := checkRouteHeaders(bad); err == nil {
 			t.Errorf("%v must be rejected", bad)
 		}

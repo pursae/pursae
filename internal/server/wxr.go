@@ -1269,6 +1269,9 @@ func (s *Server) importWXRStream(ctx context.Context, u *store.User, open func()
 				a.Slug = wp.SanitizeTitle(defaultStr(it.Name, it.Title))
 			}
 			a.Description, a.Caption, a.Alt = it.Content, it.Excerpt, it.meta("_wp_attachment_image_alt")
+			if !u.Can("unfiltered_html", nil) { // the attachment's post_content / post_excerpt, as for posts
+				a.Description, a.Caption = wp.KsesPost(a.Description), wp.KsesPost(a.Caption)
+			}
 			if a.UploaderID == 0 {
 				a.UploaderID = u.ID
 			}
@@ -1420,7 +1423,7 @@ func (s *Server) importWXRStream(ctx context.Context, u *store.User, open func()
 		default:
 			rep.Blocks++
 		}
-		rep.Comments += s.wxrImportComments(ctx, it, p.ID, loc)
+		rep.Comments += s.wxrImportComments(ctx, u, it, p.ID, loc)
 	}
 	if scanErr != nil {
 		return nil, scanErr
@@ -1526,7 +1529,7 @@ func (s *Server) importWXRStream(ctx context.Context, u *store.User, open func()
 		}
 		parentOld, _ := strconv.ParseInt(it.meta("_menu_item_menu_item_parent"), 10, 64)
 		mi := &store.EditItem{MenuID: ref.menu, Kind: kind, Object: it.meta("_menu_item_object"), TargetID: objectID,
-			URL: it.meta("_menu_item_url"), Label: it.Title, Target: it.meta("_menu_item_target"),
+			URL: wxrNavSafeURL(it.meta("_menu_item_url")), Label: it.Title, Target: it.meta("_menu_item_target"),
 			Classes: strings.Join(phpUnserializeStrings(it.meta("_menu_item_classes")), " "), XFN: it.meta("_menu_item_xfn"),
 			AttrTitle: it.Excerpt, Description: it.Content, Order: it.MenuOrder, Status: "publish"}
 		if parentOld != 0 {
@@ -1587,12 +1590,18 @@ func (s *Server) importWXRStream(ctx context.Context, u *store.User, open func()
 
 // wxrImportComments imports an item's comments (with their comment meta, such as a review's
 // rating) under our post, keeping the thread; it returns how many were imported.
-func (s *Server) wxrImportComments(ctx context.Context, it *wxrItem, postID int64, loc *time.Location) int {
+// The author URL and content pass the same filters as a comment saved in the admin (commentAuthorURL,
+// and wp.KsesData unless u has unfiltered_html): the file's comments come from other people.
+func (s *Server) wxrImportComments(ctx context.Context, u *store.User, it *wxrItem, postID int64, loc *time.Location) int {
+	trusted := u != nil && u.Can("unfiltered_html", nil)
 	n := 0
 	commentIDs := map[int64]int64{}
 	for _, cm := range it.Comments {
-		nc := &store.Comment{PostID: postID, AuthorName: cm.Author, AuthorEmail: cm.Email, AuthorURL: cm.URL, AuthorIP: cm.IP,
+		nc := &store.Comment{PostID: postID, AuthorName: cm.Author, AuthorEmail: cm.Email, AuthorURL: commentAuthorURL(cm.URL), AuthorIP: cm.IP,
 			Content: cm.Content, Type: defaultStr(cm.Type, "comment"), Status: "approved"}
+		if !trusted {
+			nc.Content = wp.KsesData(nc.Content)
+		}
 		if cm.Parent != 0 { // a comment without comment_id must not become every top-level comment's parent
 			nc.ParentID = commentIDs[cm.Parent]
 		}
@@ -1639,6 +1648,11 @@ func ucfirstStr(v string) string {
 // wxrFetchTransport, when set, carries attachment downloads (tests point it at an httptest server).
 // nil = a transport that only connects to public addresses.
 var wxrFetchTransport http.RoundTripper
+
+// wxrSharedTransport carries every production download, so connections are pooled instead of a new
+// Transport (and its idle connections) per file. Its dialer (wxrDial) keeps the public-hosts-only check.
+var wxrSharedTransport = &http.Transport{DialContext: wxrDial, Proxy: nil, TLSHandshakeTimeout: 10 * time.Second,
+	ResponseHeaderTimeout: wxrFetchTimeout, MaxIdleConns: 16, IdleConnTimeout: 90 * time.Second}
 
 const wxrFetchTimeout = 30 * time.Second
 
@@ -1692,7 +1706,7 @@ func wxrFetch(ctx context.Context, raw string) (*http.Response, error) {
 	}
 	rt := wxrFetchTransport
 	if rt == nil {
-		rt = &http.Transport{DialContext: wxrDial, Proxy: nil, TLSHandshakeTimeout: 10 * time.Second, ResponseHeaderTimeout: wxrFetchTimeout}
+		rt = wxrSharedTransport
 	}
 	client := &http.Client{Transport: rt, Timeout: wxrFetchTimeout, CheckRedirect: func(req *http.Request, via []*http.Request) error {
 		if len(via) >= 5 {

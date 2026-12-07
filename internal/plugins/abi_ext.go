@@ -484,7 +484,7 @@ const maxRouteHeaders = 16
 var headerNameRe = regexp.MustCompile(`^[A-Za-z0-9-]{1,64}$`)
 
 // secretRequestHeaders never reach a plugin: they carry the visitor's credentials.
-var secretRequestHeaders = map[string]bool{"Cookie": true, "Authorization": true, "Proxy-Authorization": true}
+var secretRequestHeaders = map[string]bool{"Cookie": true, "Authorization": true, "Proxy-Authorization": true, "X-Wp-Nonce": true}
 
 // checkRouteHeaders validates the headers a route asks for (webhook signatures such as
 // Stripe-Signature or X-Hub-Signature-256) and returns their canonical names.

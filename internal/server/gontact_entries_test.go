@@ -151,6 +151,9 @@ func TestGontactHoneypotAndTimestamp(t *testing.T) {
 		t.Fatalf("forged timestamp: %s", raw)
 	}
 	gontactMinFillSeconds = 3
+	if _, out, raw := post(gontactTimestampField, ""); out["status"] != "spam" {
+		t.Fatalf("missing timestamp: %s", raw)
+	}
 	if _, out, raw := post(gontactTimestampField, srv.gontactSignTimestamp(time.Now().Unix())); out["status"] != "spam" {
 		t.Fatalf("instant post: %s", raw)
 	}
