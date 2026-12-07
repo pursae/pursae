@@ -94,6 +94,10 @@ func (s *Server) gooSaveCouponOn(ctx context.Context, q querier, c *gooCoupon) e
 	default:
 		c.DiscountType = "fixed_cart"
 	}
+	// WC_Coupon::set_amount(): a negative (or non-finite) amount is invalid; it would raise the total.
+	if c.Amount < 0 || math.IsNaN(c.Amount) || math.IsInf(c.Amount, 0) {
+		return errors.New("Invalid discount amount.")
+	}
 	if c.DiscountType == "percent" && c.Amount > 100 {
 		c.Amount = 100
 	}

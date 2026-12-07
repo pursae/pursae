@@ -344,7 +344,7 @@ func (s *Server) gooPayApply(ctx context.Context, db gooPayDB, g *gooPayGateway,
 	return nil
 }
 
-func (s *Server) gooPayApplySuccess(ctx context.Context, db gooPayDB, g *gooPayGateway, a *gooPayAttempt, res *pay.Result) error {
+func (s *Server) gooPayApplySuccess(ctx context.Context, db gooPayDB, g *gooPayGateway, a *gooPayAttempt, res *pay.Result) (err error) {
 	if a.Status == "paid" || a.Code == "amount_mismatch" {
 		return nil // a repeated or late confirmation: everything was done the first time
 	}
@@ -353,6 +353,27 @@ func (s *Server) gooPayApplySuccess(ctx context.Context, db gooPayDB, g *gooPayG
 	if res.Installment > 0 {
 		inst = res.Installment
 	}
+	// Claim the attempt before touching the order: gooPayLocked only serializes this process, so a
+	// second instance handling the same confirmation (the customer's return and the provider's
+	// notification) must find the row changed and stop here instead of applying it twice. On an
+	// error below the claim is given back, so the provider's retry does the whole step again.
+	prevStatus, prevCode := a.Status, a.Code
+	tag, err := db.Exec(ctx, `UPDATE goo_payment_attempts SET status = 'paid', txn_id = $4, paid_minor = $5, installment = $6, updated_at = now()
+		WHERE id = $1 AND status = $2 AND code = $3`, a.ID, prevStatus, prevCode, pay.Trunc(res.TxnID, 255), res.PaidAmount, inst)
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() == 0 {
+		return nil // another process claimed this confirmation first
+	}
+	defer func() {
+		if err != nil {
+			if _, rerr := db.Exec(ctx, `UPDATE goo_payment_attempts SET status = $2, code = $3, updated_at = now() WHERE id = $1 AND status = 'paid'`,
+				a.ID, prevStatus, prevCode); rerr != nil {
+				log.Printf("goocommerce: %s: attempt %s: giving back the claim after %v: %q", g.ID(), a.Ref, err, rerr.Error()) //nolint:gosec // G706: gateway id, a validated attempt reference and quoted error texts
+			}
+		}
+	}()
 	mark := func(status, code string) error {
 		_, err := db.Exec(ctx, `UPDATE goo_payment_attempts SET status = $2, txn_id = $3, paid_minor = $4, installment = $5, code = $6,
 			start = NULL, updated_at = now() WHERE id = $1`, a.ID, status, pay.Trunc(res.TxnID, 255), res.PaidAmount, inst, code)
@@ -396,7 +417,8 @@ func (s *Server) gooPayApplySuccess(ctx context.Context, db gooPayDB, g *gooPayG
 		log.Printf("goocommerce: %s: attempt %s: the provider reported no currency; using the attempt's %s", g.ID(), a.Ref, a.Currency) //nolint:gosec // G706: gateway id, validated attempt reference and currency code
 		res.Currency = a.Currency
 	}
-	if res.PaidAmount >= a.Amount && strings.EqualFold(res.Currency, a.Currency) && gooPayMinor(o.Total, o.Currency) != a.Amount {
+	orderMinor, orderMinorOK := gooPayMinorChecked(o.Total, o.Currency)
+	if res.PaidAmount >= a.Amount && strings.EqualFold(res.Currency, a.Currency) && (!orderMinorOK || orderMinor != a.Amount) {
 		// The customer changed the installment count on the Pay for order page after starting this
 		// payment: when the order matches it again with this attempt's count, accept it on that count.
 		ok, err := s.gooPayOrderMatchAttempt(ctx, g, o, a)
@@ -417,6 +439,7 @@ func (s *Server) gooPayApplySuccess(ctx context.Context, db gooPayDB, g *gooPayG
 			}
 		}
 	}
+	orderMinor, orderMinorOK = gooPayMinorChecked(o.Total, o.Currency) // the match above may have changed the total
 	problem := ""
 	switch {
 	case res.PaidAmount <= 0:
@@ -426,8 +449,8 @@ func (s *Server) gooPayApplySuccess(ctx context.Context, db gooPayDB, g *gooPayG
 			pay.FormatMinor(a.Amount, a.Currency), a.Currency)
 	case !strings.EqualFold(res.Currency, a.Currency):
 		problem = fmt.Sprintf("paid in %s, the payment was started in %s", res.Currency, a.Currency)
-	case !strings.EqualFold(o.Currency, a.Currency) || gooPayMinor(o.Total, o.Currency) != a.Amount:
-		problem = fmt.Sprintf("the order total changed to %s %s after the payment was started for %s %s", pay.FormatMinor(gooPayMinor(o.Total, o.Currency), o.Currency),
+	case !strings.EqualFold(o.Currency, a.Currency) || !orderMinorOK || orderMinor != a.Amount:
+		problem = fmt.Sprintf("the order total changed to %s %s after the payment was started for %s %s", pay.FormatMinor(orderMinor, o.Currency),
 			o.Currency, pay.FormatMinor(a.Amount, a.Currency), a.Currency)
 	case o.PaymentMethod != g.ID():
 		problem = "the order's payment method changed to " + o.PaymentMethod
@@ -528,7 +551,7 @@ func (g *gooPayGateway) ProcessRefund(s *Server, ctx context.Context, o *gooOrde
 	}
 	// The caller (gooCreateRefund) holds the order's lock; taking it here too keeps two refunds of one
 	// payment from both reading the same refunded total when called otherwise.
-	return gooWithOrderLock(ctx, o.ID, func(ctx context.Context) error { return g.refundLocked(s, ctx, o, amount, reason) })
+	return s.gooWithOrderRefundLock(ctx, o.ID, func(ctx context.Context) error { return g.refundLocked(s, ctx, o, amount, reason) })
 }
 
 func (g *gooPayGateway) refundLocked(s *Server, ctx context.Context, o *gooOrder, amount float64, reason string) error {
@@ -541,8 +564,8 @@ func (g *gooPayGateway) refundLocked(s *Server, ctx context.Context, o *gooOrder
 		}
 		return err
 	}
-	minor := gooPayMinor(amount, o.Currency)
-	if minor <= 0 || minor > a.Paid-a.Refunded {
+	minor, ok := gooPayMinorChecked(amount, o.Currency)
+	if !ok || minor <= 0 || minor > a.Paid-a.Refunded {
 		return fmt.Errorf("The refund amount exceeds what is left of the %s payment.", g.spec.Title)
 	}
 	p, err := g.provider(s, a.Test)
@@ -571,11 +594,17 @@ func (g *gooPayGateway) refundLocked(s *Server, ctx context.Context, o *gooOrder
 			}
 			return fmt.Errorf("%s refund failed. %s", g.spec.Title, detail)
 		}
-		if _, err := s.store.Pool.Exec(ctx, `UPDATE goo_payment_attempts SET refunded_minor = refunded_minor + $2, updated_at = now() WHERE id = $1`, a.ID, minor); err != nil {
-			log.Printf("goocommerce: %s: refund of attempt %s succeeded but was not recorded on the attempt: %q", g.ID(), a.Ref, err.Error()) //nolint:gosec // G706: gateway and order ids, a validated attempt reference and a quoted error text
-		}
 		_ = s.gooAddOrderNote(ctx, o, fmt.Sprintf("Refunded %s %s through %s (attempt %s, transaction %s).", gooEsc(pay.FormatMinor(minor, a.Currency)),
 			gooEsc(a.Currency), gooEsc(g.spec.Title), gooEsc(a.Ref), gooEsc(res.TxnID)), false, "")
+		if _, err := s.store.Pool.Exec(ctx, `UPDATE goo_payment_attempts SET refunded_minor = refunded_minor + $2, updated_at = now() WHERE id = $1`, a.ID, minor); err != nil {
+			// The money went back: the caller must keep its refund record (gooCreateRefund deletes it
+			// on an error, so this is errGooRefundUnrecorded, which it keeps), and the admin must not
+			// retry, since the attempt's refunded total did not move.
+			log.Printf("goocommerce: %s: refund of attempt %s succeeded but was not recorded on the attempt: %q", g.ID(), a.Ref, err.Error()) //nolint:gosec // G706: gateway and order ids, a validated attempt reference and a quoted error text
+			_ = s.gooAddOrderNote(ctx, o, fmt.Sprintf("The %s refund of attempt %s went through but could not be recorded on the payment attempt. Do not refund it again; check the %s panel.",
+				gooEsc(g.spec.Title), gooEsc(a.Ref), gooEsc(g.spec.Title)), false, "")
+			return fmt.Errorf("%w: %w", errGooRefundUnrecorded, err)
+		}
 		return nil
 	}
 }

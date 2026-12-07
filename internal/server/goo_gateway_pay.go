@@ -266,8 +266,28 @@ func (s *Server) gooPayURL(ctx context.Context, gateway, kind, ref, key string) 
 // Money and the basket ------------------------------------------------------------------------------------
 
 // gooPayMinor is an amount in minor units with the currency's decimals (pay.Decimals).
+// Callers that send an amount to a provider use gooPayMinorChecked.
 func gooPayMinor(amount float64, currency string) int64 {
 	return int64(math.Round(amount * math.Pow10(pay.Decimals(currency))))
+}
+
+// gooPayMinorChecked is gooPayMinor that refuses an amount whose minor units are not an exact
+// integer in float64 (NaN, ±Inf or beyond ±2^53), where int64() would wrap or round silently.
+func gooPayMinorChecked(amount float64, currency string) (int64, bool) {
+	return gooMinorUnits(amount * math.Pow10(pay.Decimals(currency)))
+}
+
+// gooMaxMinor is 2^53: the largest magnitude below which every integer is exact in float64.
+const gooMaxMinor = 1 << 53
+
+// gooMinorUnits rounds an amount already scaled to minor units; ok is false when it is NaN, ±Inf or
+// its magnitude exceeds gooMaxMinor (the conversion to int64 would then be wrong).
+func gooMinorUnits(scaled float64) (int64, bool) {
+	r := math.Round(scaled)
+	if math.IsNaN(r) || r > gooMaxMinor || r < -gooMaxMinor {
+		return 0, false
+	}
+	return int64(r), true
 }
 
 // gooPayItems is the basket of an order. The lines (whose totals already carry their discounts),
@@ -281,12 +301,23 @@ func (s *Server) gooPayItems(ctx context.Context, o *gooOrder, amount int64) []p
 		if it.Quantity <= 0 || it.UnitPrice < 0 {
 			return false
 		}
+		// Quantity × UnitPrice and the running sum must stay within gooMaxMinor (no int64 overflow).
+		if it.UnitPrice > 0 && int64(it.Quantity) > gooMaxMinor/it.UnitPrice {
+			return false
+		}
+		line := int64(it.Quantity) * it.UnitPrice
+		if sum > gooMaxMinor-line {
+			return false
+		}
 		items = append(items, it)
-		sum += int64(it.Quantity) * it.UnitPrice
+		sum += line
 		return true
 	}
 	for _, it := range o.Items {
-		total := gooPayMinor(it.Total+it.TotalTax, o.Currency)
+		total, ok := gooPayMinorChecked(it.Total+it.TotalTax, o.Currency)
+		if !ok {
+			return whole
+		}
 		switch it.Type {
 		case "line_item":
 			pid := it.ProductID
@@ -390,7 +421,11 @@ func (g *gooPayGateway) ProcessPayment(s *Server, c *gin.Context, o *gooOrder) (
 	if len(o.Items) == 0 {
 		o.Items, _ = s.gooOrderItems(ctx, o.ID)
 	}
-	amount := gooPayMinor(o.Total, o.Currency)
+	amount, ok := gooPayMinorChecked(o.Total, o.Currency)
+	if !ok || amount <= 0 {
+		log.Printf("goocommerce: %s: order %d: the total cannot be charged in minor units", g.ID(), o.ID) //nolint:gosec // G706: gateway and order ids
+		return fail(pay.CodeInvalidRequest)
+	}
 	maxInst, inst := 0, g.orderInstallment(s, c, o)
 	if g.installmentFields() {
 		if s.gooGatewaySetting(g.ID(), "installments") != "yes" {

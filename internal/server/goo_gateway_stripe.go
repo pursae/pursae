@@ -11,7 +11,6 @@ import (
 	"fmt"
 	"io"
 	"log"
-	"math"
 	"net/http"
 	"net/url"
 	"slices"
@@ -320,16 +319,28 @@ var gooStripeZeroDecimal = map[string]bool{"bif": true, "clp": true, "djf": true
 	"pyg": true, "rwf": true, "ugx": true, "vnd": true, "vuv": true, "xaf": true, "xof": true, "xpf": true}
 var gooStripeThreeDecimal = map[string]bool{"bhd": true, "jod": true, "kwd": true, "omr": true, "tnd": true}
 
-// gooStripeAmount is an amount in the currency's smallest unit, as Stripe takes it.
+// gooStripeAmount is an amount in the currency's smallest unit, as Stripe takes it. Amounts that
+// cannot be expressed exactly (gooStripeAmountChecked) come out as 0, which Stripe refuses.
 func gooStripeAmount(amount float64, currency string) int64 {
+	v, _ := gooStripeAmountChecked(amount, currency)
+	return v
+}
+
+// gooStripeAmountChecked is gooStripeAmount with ok false for NaN, ±Inf or an amount beyond the
+// exact float64 range (gooMinorUnits), where the int64 conversion would wrap.
+func gooStripeAmountChecked(amount float64, currency string) (int64, bool) {
 	cur := strings.ToLower(currency)
 	switch {
 	case gooStripeZeroDecimal[cur]:
-		return int64(math.Round(amount))
+		return gooMinorUnits(amount)
 	case gooStripeThreeDecimal[cur]:
-		return int64(math.Round(amount*100)) * 10 // the last digit must be 0
+		v, ok := gooMinorUnits(amount * 100)
+		if !ok || v > gooMaxMinor/10 || v < -gooMaxMinor/10 {
+			return 0, false
+		}
+		return v * 10, true // the last digit must be 0
 	}
-	return int64(math.Round(amount * 100))
+	return gooMinorUnits(amount * 100)
 }
 
 // gooStripeFromAmount is the reverse of gooStripeAmount.
@@ -468,7 +479,11 @@ func (g gooStripeGateway) ProcessPayment(s *Server, c *gin.Context, o *gooOrder)
 	if err != nil {
 		return fail(err)
 	}
-	amount := strconv.FormatInt(gooStripeAmount(o.Total, o.Currency), 10)
+	amountMinor, ok := gooStripeAmountChecked(o.Total, o.Currency)
+	if !ok || amountMinor <= 0 {
+		return fail(errors.New("the order total cannot be charged"))
+	}
+	amount := strconv.FormatInt(amountMinor, 10)
 	currency := strings.ToLower(o.Currency)
 	desc := fmt.Sprintf("Order #%s", o.Number())
 
@@ -934,11 +949,21 @@ func (s *Server) gooStripeEvent(ctx context.Context, typ string, obj map[string]
 
 // Refunds --------------------------------------------------------------------------------------------
 
-func (gooStripeGateway) ProcessRefund(s *Server, ctx context.Context, o *gooOrder, amount float64, reason string) error {
+func (g gooStripeGateway) ProcessRefund(s *Server, ctx context.Context, o *gooOrder, amount float64, reason string) error {
+	// The idempotency key below reads the refunded total: it must be read under the order's refund
+	// lock (held already when called from gooCreateRefund; re-entrant).
+	return s.gooWithOrderRefundLock(ctx, o.ID, func(ctx context.Context) error { return g.refundLocked(s, ctx, o, amount, reason) })
+}
+
+func (gooStripeGateway) refundLocked(s *Server, ctx context.Context, o *gooOrder, amount float64, reason string) error {
 	if o.TransactionID == "" {
 		return errors.New("This order has no Stripe payment to refund.")
 	}
-	form := url.Values{"amount": {strconv.FormatInt(gooStripeAmount(amount, o.Currency), 10)}}
+	minor, ok := gooStripeAmountChecked(amount, o.Currency)
+	if !ok || minor <= 0 {
+		return errors.New("Invalid refund amount.")
+	}
+	form := url.Values{"amount": {strconv.FormatInt(minor, 10)}}
 	if strings.HasPrefix(o.TransactionID, "ch_") {
 		form.Set("charge", o.TransactionID)
 	} else {
