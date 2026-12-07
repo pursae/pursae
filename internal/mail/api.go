@@ -33,10 +33,7 @@ type Email struct {
 func b64(d []byte) string { return base64.StdEncoding.EncodeToString(d) }
 
 func ctype(a Attachment) string {
-	if a.ContentType == "" {
-		return "application/octet-stream"
-	}
-	return a.ContentType
+	return attachmentContentType(a.ContentType)
 }
 
 // withBcc adds a Bcc header to a raw message for the APIs that take the recipients from the headers

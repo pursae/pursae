@@ -15,7 +15,7 @@ services:
     dockerfilePath: ./docker/Dockerfile
     dockerContext: .
     plan: 0.5c-512mb
-    healthCheckPath: /healthz
+    healthCheckPath: /readyz # database reachable and migrations applied: a deploy goes live only when ready
     autoDeployTrigger: off
     disk:
       name: pursae-data

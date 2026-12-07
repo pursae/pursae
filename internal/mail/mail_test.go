@@ -14,6 +14,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 	"unicode/utf8"
 )
 
@@ -262,5 +263,62 @@ func TestOAuthRejectsPartiallyDecodedToken(t *testing.T) {
 	})}}
 	if token, err := o.Exchange(context.Background(), "code"); err == nil || token != nil {
 		t.Fatalf("exchange returned a token from an invalid response, err=%v", err)
+	}
+}
+
+func TestAttachmentContentTypeSanitized(t *testing.T) {
+	for in, want := range map[string]string{
+		"":                                 "application/octet-stream",
+		"text/plain; charset=utf-8":        "text/plain; charset=utf-8",
+		"text/plain\r\nBcc: x@example.com": "application/octet-stream",
+		"not a type":                       "application/octet-stream",
+		"IMAGE/PNG":                        "image/png",
+	} {
+		if got := attachmentContentType(in); got != want {
+			t.Errorf("%q: got %q want %q", in, got, want)
+		}
+	}
+	m := &Mailer{From: "a@example.com"}
+	raw, err := m.Build(Message{To: []string{"b@example.com"}, Subject: "s", Body: "t",
+		Attachments: []Attachment{{Name: "a.txt", ContentType: "text/plain\r\nBcc: evil@example.com", Data: []byte("x")}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if bytes.Contains(raw, []byte("evil@example.com")) {
+		t.Fatalf("header injected:\n%s", raw)
+	}
+}
+
+func TestFallbackEMLPrivateAndSwept(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "mail")
+	m := &Mailer{From: "a@example.com", Dir: dir}
+	send := func() {
+		if err := m.Send(context.Background(), Message{To: []string{"b@example.com"}, Subject: "s", Body: "t"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	send()
+	if st, err := os.Stat(dir); err != nil || st.Mode().Perm() != 0o700 {
+		t.Fatalf("dir mode: %v %v", st.Mode(), err)
+	}
+	old := filepath.Join(dir, "old.eml")
+	if err := os.WriteFile(old, []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	past := time.Now().Add(-emlMaxAge - time.Hour)
+	_ = os.Chtimes(old, past, past)
+	send()
+	if _, err := os.Stat(old); !os.IsNotExist(err) {
+		t.Fatalf("old .eml not swept: %v", err)
+	}
+	entries, _ := os.ReadDir(dir)
+	if len(entries) != 2 {
+		t.Fatalf("want 2 messages, got %d", len(entries))
+	}
+	for _, e := range entries {
+		info, _ := e.Info()
+		if info.Mode().Perm() != 0o600 {
+			t.Fatalf("%s mode %v", e.Name(), info.Mode())
+		}
 	}
 }

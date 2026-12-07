@@ -259,3 +259,52 @@ function __wbCatalog() { n++; return "{\"renders\":" + n + "}"; }`), 1) // one r
 		}
 	}
 }
+
+// A throw leaves module state half-updated: the runtime is dropped and the next call gets a clean one.
+func TestServerRendererDropsRuntimeAfterThrow(t *testing.T) {
+	r, err := NewServerRenderer([]byte(`var n = 0;
+function __wbRender(d, o) { n++; if (d === "boom") throw new Error("boom"); return JSON.stringify({html: String(n)}); }`), 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := r.invokeCtx(context.Background(), "__wbRender", "boom", "{}"); err == nil || !strings.Contains(err.Error(), "boom") {
+		t.Fatalf("throw: %v", err)
+	}
+	out, err := r.invokeCtx(context.Background(), "__wbRender", "{}", "{}")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if out != `{"html":"1"}` {
+		t.Fatalf("runtime reused after a throw: %s", out)
+	}
+}
+
+// Deep recursion ends with an error instead of exhausting the Go stack.
+func TestServerRendererBoundsRecursion(t *testing.T) {
+	r, err := NewServerRenderer([]byte(`function f(n) { return f(n + 1) + 1; }
+function __wbRender(d, o) { return String(f(0)); }`), 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := r.invokeCtx(context.Background(), "__wbRender", "{}", "{}"); err == nil {
+		t.Fatal("unbounded recursion succeeded")
+	}
+}
+
+// A caller that goes away is told so, not that the render timed out.
+func TestServerRendererCancelIsNotTimeout(t *testing.T) {
+	r, err := NewServerRenderer([]byte(`function __wbRender(d, o) { while (true) {} }`), 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.timeout = time.Minute
+	ctx, cancel := context.WithCancel(context.Background())
+	time.AfterFunc(50*time.Millisecond, cancel)
+	if _, err := r.RenderContext(ctx, []byte(`{}`), ServerRenderOptions{}); !errors.Is(err, context.Canceled) {
+		t.Fatalf("canceled render: %v", err)
+	}
+	r.timeout = 50 * time.Millisecond
+	if _, err := r.RenderContext(context.Background(), []byte(`{}`), ServerRenderOptions{}); err == nil || !strings.Contains(err.Error(), "timed out") {
+		t.Fatalf("timed-out render: %v", err)
+	}
+}
