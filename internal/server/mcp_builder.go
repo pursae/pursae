@@ -1119,7 +1119,7 @@ func mcpWBImportThemeKit(s *Server, c *gin.Context, args map[string]any) (any, e
 		return nil, err
 	}
 	slug := argStr(args, "slug")
-	if !mcpSafeSegment.MatchString(slug) {
+	if !mcpSafeSegment(slug) {
 		return nil, mcpErrf("slug is required (see web_builder_list_theme_kits)")
 	}
 	mode := argStr(args, "mode")

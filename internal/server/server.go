@@ -188,9 +188,10 @@ func newServer(ctx context.Context, cfg config.Config, d db.DB, sb *sandboxInfo)
 // calls aimed at the old paths still succeed.
 func (s *Server) Handler() http.Handler {
 	app := s.appHandler()
-	// Outermost: probes and the request ID (ops_http.go); then gzip for what Pursae Cache does not serve
+	// Outermost: probes and the request ID (ops_http.go); then the panic recovery and access log of
+	// what is answered before gin (outerGuard); then gzip for what Pursae Cache does not serve
 	// compressed itself (compress.go).
-	return s.opsHandler(s.instrument(gzipResponses(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	return s.opsHandler(s.outerGuard(s.instrument(gzipResponses(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		nw := newNonceWriter(w) // the response's CSP nonce (csp_nonce.go); every request, a websocket handshake too
 		defer nw.close()
 		w = nw
@@ -217,7 +218,7 @@ func (s *Server) Handler() http.Handler {
 			return
 		}
 		app.ServeHTTP(w, r)
-	}))))
+	})))))
 }
 
 // appHandler is the app without the page cache.
@@ -259,6 +260,9 @@ func (s *Server) routes() *gin.Engine {
 	// larger parts spool to the temp directory and are removed when the request ends, as parts over
 	// 32 MB already did. Bounds RAM under concurrent uploads.
 	r.MaxMultipartMemory = 8 << 20
+	// Handlers pass the gin.Context as their context: with the fallback it is the request's, so a
+	// read whose client went away stops querying instead of running to the end for nobody.
+	r.ContextWithFallback = true
 	if err := applyTrustedProxies(r, s.cfg.TrustedProxies); err != nil {
 		log.Printf("wpgo: PURSAE_TRUSTED_PROXIES: %v; trusting no proxy", err)
 		_ = r.SetTrustedProxies(nil)
@@ -270,7 +274,7 @@ func (s *Server) routes() *gin.Engine {
 				"set it to your proxy's address, or \"none\" (docs: operations/reverse-proxy-and-tls)")
 		}
 	}
-	r.Use(removeMultipartFiles(), gin.Recovery(), accessLog(), s.requestOrigin(), s.securityHeaders(), s.loadUser(), s.requireInstall(), s.golylangRequest())
+	r.Use(removeMultipartFiles(), writesRunToEnd(), gin.Recovery(), accessLog(), s.requestOrigin(), s.securityHeaders(), s.loadUser(), s.requireInstall(), s.golylangRequest())
 	r.HandleMethodNotAllowed = false
 	r.Use(s.gocdnRewrite()) // GoCDN: media and asset URLs to the CDN (gocdn_rewrite.go)
 
@@ -648,6 +652,38 @@ func (s *Server) requireLogin() gin.HandlerFunc {
 		}
 		c.Next()
 	}
+}
+
+// ctxClientContext keeps the request's own (cancellable) context of a write request (writesRunToEnd).
+const ctxClientContext = "wpgo.clientContext"
+
+// writesRunToEnd decides what a client that goes away cancels. Reads (GET, HEAD, OPTIONS) keep the
+// request context, so with ContextWithFallback their queries stop. Every other method runs on
+// context.WithoutCancel: a save, import or payment callback half-applied because the browser closed
+// (its revision, history, webhooks or mail cut off) is worse than finishing it. A handler that wants
+// to stop a write before it starts storing (the Web Builder publish) checks clientContext.
+func writesRunToEnd() gin.HandlerFunc {
+	return func(c *gin.Context) {
+		switch c.Request.Method {
+		case http.MethodGet, http.MethodHead, http.MethodOptions:
+		default:
+			ctx := c.Request.Context()
+			c.Set(ctxClientContext, ctx)
+			c.Request = c.Request.WithContext(context.WithoutCancel(ctx))
+		}
+		c.Next()
+	}
+}
+
+// clientContext is the context that ends when the client goes away, also for write requests whose
+// request context writesRunToEnd detached.
+func clientContext(c *gin.Context) context.Context {
+	if v, ok := c.Get(ctxClientContext); ok {
+		if ctx, ok := v.(context.Context); ok {
+			return ctx
+		}
+	}
+	return c.Request.Context()
 }
 
 // removeMultipartFiles deletes the temporary files of a parsed multipart form when the request ends.

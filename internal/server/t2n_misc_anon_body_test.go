@@ -111,10 +111,15 @@ func TestAnonBodyExemptNotClientControlled(t *testing.T) {
 	}
 	for target, want := range cases {
 		r := httptest.NewRequest(http.MethodPost, target, nil)
-		r.Header.Set("Authorization", "x")
+		r.Header.Set("Authorization", "Bearer x")
 		if got := anonBodyExempt(r); got != want {
 			t.Errorf("%s with Authorization: exempt=%v, want %v", target, got, want)
 		}
+	}
+	other := httptest.NewRequest(http.MethodPost, "/wp-json/wp/v2/media", nil)
+	other.Header.Set("Authorization", "x") // no scheme the REST API authenticates (H-12)
+	if anonBodyExempt(other) {
+		t.Error("an unknown Authorization scheme is exempt")
 	}
 	if anonBodyExempt(httptest.NewRequest(http.MethodPost, "/wp-json/wp/v2/media", nil)) {
 		t.Error("REST without credentials is exempt")

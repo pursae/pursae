@@ -7,6 +7,7 @@ import (
 	"net"
 	"net/http"
 	"strings"
+	"sync"
 	"time"
 
 	"wpgo/internal/config"
@@ -40,7 +41,7 @@ func setupMetrics(cfg config.Config) *metrics.Metrics {
 
 // serveMetrics starts the separate metrics listener when PURSAE_METRICS_ADDR is set; the bearer
 // token, when also set, is required there too. It stops with ctx.
-func serveMetrics(ctx context.Context, cfg config.Config, mx *metrics.Metrics, d db.DB) {
+func serveMetrics(ctx context.Context, wg *sync.WaitGroup, cfg config.Config, mx *metrics.Metrics, d db.DB) {
 	warnSQLiteObservability(cfg, mx, d)
 	if mx == nil {
 		return
@@ -68,18 +69,18 @@ func serveMetrics(ctx context.Context, cfg config.Config, mx *metrics.Metrics, d
 		h.ServeHTTP(w, r)
 	})
 	srv := &http.Server{Addr: cfg.MetricsAddr, Handler: mux, ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 60 * time.Second, MaxHeaderBytes: 16 << 10}
-	go func() {
+	goWatched(wg, "metrics shutdown", func() {
 		<-ctx.Done()
 		sctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 3*time.Second)
 		defer cancel()
 		_ = srv.Shutdown(sctx)
-	}()
-	go func() {
+	})
+	goWatched(wg, "metrics listener", func() {
 		log.Printf("metrics on %s/metrics", cfg.MetricsAddr)
 		if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			log.Printf("metrics listener: %v", err)
 		}
-	}()
+	})
 }
 
 // metricsAddrLoopback reports whether a listen address binds only loopback ("127.0.0.1:9100",

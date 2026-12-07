@@ -144,11 +144,24 @@ func WriteDatabaseURLFile(uploadsDir, url string) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return err
 	}
-	tmp := path + ".tmp"
-	if err := os.WriteFile(tmp, []byte(strings.TrimSpace(url)+"\n"), 0o600); err != nil {
+	// A unique temporary file in the same directory (rename stays atomic): a fixed ".tmp" name could
+	// be a symlink planted there, and two writers would clobber each other's file.
+	f, err := os.CreateTemp(filepath.Dir(path), filepath.Base(path)+".*.tmp") // created 0600
+	if err != nil {
 		return err
 	}
-	return os.Rename(tmp, path)
+	tmp := f.Name()
+	_, err = f.WriteString(strings.TrimSpace(url) + "\n")
+	if cerr := f.Close(); err == nil {
+		err = cerr
+	}
+	if err == nil {
+		err = os.Rename(tmp, path)
+	}
+	if err != nil {
+		_ = os.Remove(tmp)
+	}
+	return err
 }
 
 // env is the variable key (a PURSAE_ name through Env, so its WPGO_ name still works) or def when it

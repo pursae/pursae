@@ -16,7 +16,9 @@ func TestT2GatesFirewallStaticExemption(t *testing.T) {
 		{http.MethodGet, "/wp-content/themes/x/style.css?ver=1", true},
 		{http.MethodHead, "/wp-includes/js/x.js", true},
 		{http.MethodGet, "/wp-admin/css/x.css", true},
-		{http.MethodGet, "/a/b.png", true},
+		{http.MethodGet, "/a/b.png", false}, // outside the asset trees: the router answers it
+		{http.MethodGet, "/random.css", false},
+		{http.MethodGet, "/favicon.ico", true},
 		{http.MethodGet, "/x.css?s=foo", false},
 		{http.MethodPost, "/x.css?wc-ajax=add_to_cart", false},
 		{http.MethodPost, "/x.css", false},

@@ -139,6 +139,14 @@ func linkOrCopy(src, dst string) error {
 	return copyFile(src, dst)
 }
 
+// writeState records the update state; a failure is logged (the Updates screen and the next start's
+// rollback decision depend on it), never fatal.
+func writeState(exe string, st *State) {
+	if err := write(exe, st); err != nil {
+		fmt.Fprintf(os.Stderr, "pursae: writing the core update state failed: %v\n", err)
+	}
+}
+
 // Guard runs first when the server starts. When exe is the new binary of a pending update that
 // already failed to start once, it restores the previous binary and execs it (it does not return
 // then). Otherwise it counts the start attempt and returns.
@@ -149,7 +157,7 @@ func Guard(exe, version string) {
 	}
 	if st.Attempts < 1 {
 		st.Attempts++
-		_ = write(exe, st)
+		writeState(exe, st)
 		return
 	}
 	prev := PrevPath(exe)
@@ -163,7 +171,7 @@ func Guard(exe, version string) {
 	st.Status = "rolled_back"
 	st.Message = fmt.Sprintf("Pursae %s did not start, so the site went back to %s.", st.To, st.From)
 	st.At = time.Now().UTC()
-	_ = write(exe, st)
+	writeState(exe, st)
 	fmt.Fprintln(os.Stderr, "pursae: "+st.Message)
 	_ = execBinary(exe, os.Args, os.Environ())
 }
@@ -185,7 +193,7 @@ func Restore(exe string, cause error) {
 		st.Message = fmt.Sprintf("Pursae %s could not be started (%v), so the site stayed on %s.", st.To, cause, st.From)
 	}
 	st.At = time.Now().UTC()
-	_ = write(exe, st)
+	writeState(exe, st)
 }
 
 // Rollback puts the previous binary back when the new one (version) started but never answered
@@ -206,7 +214,7 @@ func Rollback(exe, version string) bool {
 	st.Status = "rolled_back"
 	st.Message = fmt.Sprintf("Pursae %s started but did not answer requests, so the site went back to %s.", st.To, st.From)
 	st.At = time.Now().UTC()
-	_ = write(exe, st)
+	writeState(exe, st)
 	fmt.Fprintln(os.Stderr, "pursae: "+st.Message)
 	return true
 }
@@ -220,7 +228,7 @@ const PrevRetention = 24 * time.Hour
 func Confirm(exe, version string) {
 	if st := Read(exe); st != nil && st.Status == "pending" && st.To == version {
 		st.Status, st.Attempts, st.At, st.Message = "confirmed", 0, time.Now().UTC(), ""
-		_ = write(exe, st)
+		writeState(exe, st)
 	}
 }
 
@@ -273,7 +281,7 @@ func SwapPrev(exe, from, to string) error {
 	before := Read(exe)
 	undo := func() {
 		if before != nil {
-			_ = write(exe, before)
+			writeState(exe, before)
 		} else {
 			Clear(exe)
 		}
