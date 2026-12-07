@@ -147,13 +147,30 @@ func (e *errWriter) Write(p []byte) (int, error) {
 	return n, err
 }
 
-// wxrParseDoc decodes a whole file like the importer did before it streamed (the reference).
+// wxrParseDoc decodes a whole file like the importer did before it streamed (the reference), with
+// the same plain-text decoding wxrScan applies.
 func wxrParseDoc(r io.Reader) (*wxrDoc, error) {
 	var doc wxrDoc
 	dec := xml.NewDecoder(r)
 	dec.Strict = false
 	if err := dec.Decode(&doc); err != nil {
 		return nil, err
+	}
+	ch := &doc.Channel
+	for i := range ch.Authors {
+		wxrPlainText(&ch.Authors[i])
+	}
+	for i := range ch.Categories {
+		wxrPlainText(&ch.Categories[i])
+	}
+	for i := range ch.Tags {
+		wxrPlainText(&ch.Tags[i])
+	}
+	for i := range ch.Terms {
+		wxrPlainText(&ch.Terms[i])
+	}
+	for i := range ch.Items {
+		wxrPlainText(&ch.Items[i])
 	}
 	return &doc, nil
 }
@@ -565,5 +582,59 @@ func TestWP2PStaleLegacyCLI(t *testing.T) {
 	}
 	if got[legacyLive] || !got[legacyDead] || !got[beating] || got[beatingLive] {
 		t.Errorf("closed %v (legacy live %s, legacy dead %s, beating %s, beating live %s)", ids, legacyLive, legacyDead, beating, beatingLive)
+	}
+}
+
+// WordPress stores titles, term names and comment authors with HTML entities ("&" as "&amp;"); the
+// importer keeps them as plain text, so a page escapes them once (#309). Content stays HTML.
+func TestWXRImportDecodesEntities(t *testing.T) {
+	ts, c, srv := testServerBuilderOff(t)
+	installUsersSite(t, c, ts.URL)
+	ctx := context.Background()
+	admin, _ := srv.store.UserByLoginOrEmail(ctx, "admin")
+	x := `<?xml version="1.0"?>
+<rss version="2.0" xmlns:excerpt="http://wordpress.org/export/1.2/excerpt/" xmlns:content="http://purl.org/rss/1.0/modules/content/" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:wp="http://wordpress.org/export/1.2/">
+<channel>
+<wp:category><wp:term_id>5</wp:term_id><wp:category_nicename>history-religion</wp:category_nicename><wp:category_parent></wp:category_parent><wp:cat_name><![CDATA[History &amp; Religion]]></wp:cat_name></wp:category>
+<wp:tag><wp:term_id>6</wp:term_id><wp:tag_slug>rock-roll</wp:tag_slug><wp:tag_name><![CDATA[Rock &amp; Roll]]></wp:tag_name></wp:tag>
+<item><title><![CDATA[King&#8217;s Landing &amp; more]]></title><dc:creator>admin</dc:creator><content:encoded><![CDATA[<p>Tom &amp; Jerry</p>]]></content:encoded>
+<wp:post_id>10</wp:post_id><wp:post_date>2024-01-02 10:00:00</wp:post_date><wp:post_name>kings-landing</wp:post_name><wp:status>publish</wp:status><wp:post_type>post</wp:post_type>
+<category domain="category" nicename="history-religion"><![CDATA[History &amp; Religion]]></category>
+<category domain="post_tag" nicename="new-tag"><![CDATA[Salt &amp; Pepper]]></category>
+<wp:comment><wp:comment_id>1</wp:comment_id><wp:comment_author><![CDATA[Ann &amp; Bob]]></wp:comment_author><wp:comment_date>2024-01-03 10:00:00</wp:comment_date><wp:comment_content><![CDATA[Hi]]></wp:comment_content><wp:comment_approved>1</wp:comment_approved><wp:comment_parent>0</wp:comment_parent></wp:comment>
+</item>
+</channel></rss>`
+	if _, err := srv.importWXRStream(ctx, admin, func() (io.ReadCloser, error) { return io.NopCloser(strings.NewReader(x)), nil }, wxrImportOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	p, err := srv.store.PostBySlug(ctx, "post", "kings-landing")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p.Title != "King’s Landing & more" || p.Content != "<p>Tom &amp; Jerry</p>" {
+		t.Errorf("title %q, content %q", p.Title, p.Content)
+	}
+	for tax, want := range map[string]map[string]string{
+		"category": {"history-religion": "History & Religion"},
+		"post_tag": {"rock-roll": "Rock & Roll", "new-tag": "Salt & Pepper"},
+	} {
+		for slug, name := range want {
+			if tm, err := srv.store.TermBySlug(ctx, tax, slug); err != nil || tm.Name != name {
+				t.Errorf("%s %s: %+v %v", tax, slug, tm, err)
+			}
+		}
+	}
+	var author string
+	if err := srv.store.Pool.QueryRow(ctx, `SELECT author_name FROM comments WHERE post_id = $1`, p.ID).Scan(&author); err != nil || author != "Ann & Bob" {
+		t.Errorf("comment author %q %v", author, err)
+	}
+	r, err := c.Get(ts.URL + "/")
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, _ := io.ReadAll(r.Body)
+	r.Body.Close()
+	if body := string(b); strings.Contains(body, "&amp;amp;") || strings.Contains(body, "&amp;#8217;") || !strings.Contains(body, "King’s Landing &amp; more") {
+		t.Error("the front page double-escapes the imported title")
 	}
 }

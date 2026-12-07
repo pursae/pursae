@@ -6,6 +6,7 @@ import (
 	"encoding/xml"
 	"errors"
 	"fmt"
+	"html"
 	"io"
 	"log/slog"
 	"net"
@@ -795,6 +796,7 @@ func wxrScan(ctx context.Context, r io.Reader, header func(v any), item func(*wx
 				return notWXR(err)
 			}
 			lr.n = 0 // the bound is per element: the next one starts counting again
+			wxrPlainText(v)
 			if it, ok := v.(*wxrItem); ok {
 				if item != nil {
 					if err := item(it); err != nil {
@@ -811,6 +813,40 @@ func wxrScan(ctx context.Context, r io.Reader, header func(v any), item func(*wx
 			}
 		}
 	}
+}
+
+// wxrPlainText decodes the HTML entities of the fields WordPress keeps as HTML but Pursae keeps as
+// plain text (escaped once on output): post titles (wp_filter_kses, or pasted as &#8217;), term
+// names and comment/user names (_wp_specialchars on pre_term_name etc.: "&" is stored as "&amp;").
+// WXR copies them as stored, so without this a page shows "History &amp; Religion" (issue #309).
+// Content, excerpts and term descriptions stay HTML.
+func wxrPlainText(v any) {
+	switch v := v.(type) {
+	case *wxrAuthor:
+		v.DisplayName = wxrUnescape(v.DisplayName)
+	case *wxrCategory:
+		v.Name = wxrUnescape(v.Name)
+	case *wxrTag:
+		v.Name = wxrUnescape(v.Name)
+	case *wxrTerm:
+		v.Name = wxrUnescape(v.Name)
+	case *wxrItem:
+		v.Title = wxrUnescape(v.Title)
+		for i := range v.Categories {
+			v.Categories[i].Name = wxrUnescape(v.Categories[i].Name)
+		}
+		for i := range v.Comments {
+			v.Comments[i].Author = wxrUnescape(v.Comments[i].Author)
+		}
+	}
+}
+
+// wxrUnescape is html.UnescapeString for a WordPress text field (a no-op without "&").
+func wxrUnescape(s string) string {
+	if !strings.Contains(s, "&") {
+		return s
+	}
+	return html.UnescapeString(s)
 }
 
 // wxrReadHeader is the first pass over a WXR file: it reads the whole file once (so a file that is
