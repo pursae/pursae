@@ -24,7 +24,12 @@ if [ -n "${WP2P_WOO_VERSION:-}" ]; then
 else
 	wp plugin install woocommerce --activate
 fi
+# WooCommerce's setup-wizard redirect (transient _wc_activation_redirect) fires on admin_init, and
+# `wp plugin` commands load the admin: the next one would exit silently with status 0, the plugin
+# left inactive ("'pursae' is not a registered wp command" later).
+wp transient delete _wc_activation_redirect >/dev/null 2>&1 || true
 wp plugin activate wp-to-pursae
+wp plugin is-active wp-to-pursae || { echo "wp-to-pursae did not activate" >&2; exit 1; }
 W="wp wc --user=wpadmin"
 
 wp option update woocommerce_currency EUR
