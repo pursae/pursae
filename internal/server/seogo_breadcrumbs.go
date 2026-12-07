@@ -129,8 +129,10 @@ func (sc *seogoCtx) breadcrumbs() []seogoCrumb {
 				if err != nil {
 					break
 				}
-				// A private or draft ancestor stays out of a public page's trail (and its JSON-LD).
-				if parent.Status == "publish" {
+				// A private or draft ancestor stays out of a public page's trail (and its JSON-LD), and
+				// so does a password-protected or Memberships-restricted one: its title is part of what
+				// it keeps from the visitor (the viewer the context carries; anonymous when none).
+				if parent.Status == "publish" && parent.Password == "" && !sc.s.gmemHidesPost(sc.ctx, gxaUser(sc.ctx), parent.ID) {
 					chain = append([]seogoCrumb{{Name: sc.crumbName(seogoMeta(parent.Meta, "bc_title"), parent.Title), URL: lb.Permalink(parent)}}, chain...)
 				}
 				id = parent.ParentID

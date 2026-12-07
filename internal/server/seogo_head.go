@@ -349,6 +349,7 @@ func (s *Server) seogoHead(c *gin.Context, q *siteQuery, lb *links.Builder) stri
 		// of a password-protected post.
 		cp := *p
 		cp.Content, cp.Excerpt = "", ""
+		cp.FeaturedMediaID = 0 // its image is part of the protected post too (as in seogoMembersPost)
 		sc.Post, sc.Pages = &cp, 1
 	}
 	s.seogoMembersCtx(sc, currentUser(c))

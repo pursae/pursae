@@ -708,7 +708,9 @@ func (s *Server) gmemShortcodePlans(ctx context.Context, attrs string) []*gooMem
 	if m == nil || strings.TrimSpace(m[1]) == "" {
 		return nil
 	}
-	var out []*gooMembershipPlan
+	// plans="" was given: an empty (non-nil) list when none of the named plans exists, so nobody
+	// matches instead of "any plan".
+	out := []*gooMembershipPlan{}
 	for _, ref := range strings.Split(m[1], ",") {
 		ref = strings.TrimSpace(ref)
 		if id, err := strconv.ParseInt(ref, 10, 64); err == nil {
@@ -935,7 +937,9 @@ func (s *Server) gmemRestrictedContent(ctx context.Context, postID int64, plans 
 	out := ""
 	if s.gooExtBool(gmemKey, "show_excerpts") && postID != 0 {
 		if p, err := s.store.GetPost(ctx, postID); err == nil {
-			ex := strings.TrimSpace(p.Excerpt)
+			// A hand-written excerpt is sanitized (excerpt_save_pre may not have run on it) and loses
+			// its members shortcodes, like a generated one.
+			ex := strings.TrimSpace(wp.KsesPost(gmemStripShortcodes(p.Excerpt)))
 			if ex == "" {
 				words := strings.Fields(gxaStripTags(gmemStripShortcodes(p.Content))) // members-only blocks are not excerpted
 				if len(words) > 55 {
@@ -2094,7 +2098,11 @@ func gmemListingExcludeRmode(s *Server, ctx context.Context, kind string) []int6
 		return nil
 	}
 	hideAllProducts := kind == "product" && s.gooExtBool(gmemKey, "hide_restricted_products")
-	if s.gmemModeRmode() != "hide" && !hideAllProducts {
+	search := kind == gooListingKindSearch
+	if search {
+		kind = "post"
+	}
+	if s.gmemModeRmode() != "hide" && !hideAllProducts && !search {
 		return nil
 	}
 	u := gxaUser(ctx)

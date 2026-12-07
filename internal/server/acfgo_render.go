@@ -323,7 +323,7 @@ func (r *acfgoRender) input(f acfField, name string, v any) {
 				}
 				if typ == "user" {
 					if u := s.acfgoUserByID(ctx, id); u != nil {
-						r.w(`<option value="%d" selected>%s</option>`, u.ID, esc(u.DisplayName+" ("+u.Login+")"))
+						r.w(`<option value="%d" selected>%s</option>`, u.ID, esc(acfgoUserLabel(ctx, u)))
 					}
 				} else if p, err := s.store.GetPost(ctx, id); err == nil {
 					r.w(`<option value="%d" selected>%s</option>`, p.ID, esc(defaultStr(p.Title, "(no title)")))
@@ -331,11 +331,11 @@ func (r *acfgoRender) input(f acfField, name string, v any) {
 			}
 		} else if typ == "user" {
 			for _, u := range s.acfgoUserChoices(ctx, f, "") {
-				r.w(`<option value="%d"%s>%s</option>`, u.ID, attrIf(sel[itoa64(u.ID)], "selected"), esc(u.DisplayName+" ("+u.Login+")"))
+				r.w(`<option value="%d"%s>%s</option>`, u.ID, attrIf(sel[itoa64(u.ID)], "selected"), esc(acfgoUserLabel(ctx, u)))
 			}
 		} else {
 			cur := ""
-			for _, p := range s.acfgoPostChoices(ctx, f, "", "") {
+			for _, p := range s.acfgoPostChoices(ctx, pluginUserFrom(ctx), f, "", "") {
 				if p.Type != cur && typ != "user" {
 					if cur != "" {
 						r.w(`</optgroup>`)
@@ -375,7 +375,7 @@ func (r *acfgoRender) input(f acfField, name string, v any) {
 		for _, x := range acfgoList(v) {
 			chosen[acfgoInt(x)] = true
 		}
-		for _, p := range s.acfgoPostChoices(ctx, f, "", "") {
+		for _, p := range s.acfgoPostChoices(ctx, pluginUserFrom(ctx), f, "", "") {
 			r.w(`<li><span class="acf-rel-item%s" data-id="%d">%s</span></li>`, attrIf(chosen[p.ID], "disabled"), p.ID, s.acfgoRelItemLabel(ctx, f, p))
 		}
 		r.w(`</ul></div><div class="values"><ul class="acf-bl list values-list">`)
@@ -812,7 +812,11 @@ func acfgoTypeName(t string) string {
 
 // acfgoPostChoices lists the posts a post object / relationship field may pick (its post type,
 // status and taxonomy filters), optionally searched.
-func (s *Server) acfgoPostChoices(ctx context.Context, f acfField, search string, typeFilter string) []*store.Post {
+// u is the editor the choices are for: posts they may not read (other users' drafts and private
+// posts) are left out, and a search matches a password-protected or Memberships-restricted post's
+// content only for whoever may edit it (others match its title alone), so the picker cannot be used
+// to probe hidden text word by word.
+func (s *Server) acfgoPostChoices(ctx context.Context, u *store.User, f acfField, search string, typeFilter string) []*store.Post {
 	types := acfgoAllowedTypes(f)
 	if typeFilter != "" {
 		types = []string{typeFilter}
@@ -824,7 +828,16 @@ func (s *Server) acfgoPostChoices(ctx context.Context, f acfField, search string
 	var out []*store.Post
 	for _, t := range types {
 		ps, _, _ := s.store.QueryPosts(ctx, store.PostQuery{Types: []string{t}, Statuses: statuses, Search: search, PerPage: 200, OrderBy: "title", Order: "asc"})
-		out = append(out, ps...)
+		for _, p := range ps {
+			if p.Status != "publish" && !u.Can("read_post", p) {
+				continue
+			}
+			if search != "" && !u.Can("edit_post", p) && (p.Password != "" || s.gmemHidesPost(ctx, u, p.ID)) &&
+				!strings.Contains(strings.ToLower(p.Title), strings.ToLower(search)) {
+				continue
+			}
+			out = append(out, p)
+		}
 	}
 	if taxes := acfgoStrList(f["taxonomy"]); len(taxes) > 0 && len(out) > 0 {
 		ids := make([]int64, len(out))
@@ -869,10 +882,21 @@ func (s *Server) acfgoRelItemLabel(ctx context.Context, f acfField, p *store.Pos
 	return label
 }
 
+// acfgoUserLabel is a user field choice: "Name (login)" for an editor who may list users (the viewer
+// in ctx, pluginUserFrom), else the display name alone, so edit_posts does not hand out every login.
+func acfgoUserLabel(ctx context.Context, u *store.User) string {
+	if pluginUserFrom(ctx).Can("list_users", nil) {
+		return u.DisplayName + " (" + u.Login + ")"
+	}
+	return u.DisplayName
+}
+
 func (s *Server) acfgoUserChoices(ctx context.Context, f acfField, search string) []*store.User {
 	roles := acfgoStrList(f["role"])
 	like := "%" + strings.NewReplacer(`\`, `\\`, "%", `\%`, "_", `\_`).Replace(strings.TrimSpace(search)) + "%"
-	rows, err := s.store.Pool.Query(ctx, `SELECT u.id FROM users u WHERE $1 = '%%' OR u.display_name ILIKE $1 OR u.login ILIKE $1 ORDER BY u.display_name LIMIT 500`, like)
+	// Login names are matched only for an editor who may list users (acfgoUserLabel).
+	byLogin := pluginUserFrom(ctx).Can("list_users", nil)
+	rows, err := s.store.Pool.Query(ctx, `SELECT u.id FROM users u WHERE $1 = '%%' OR u.display_name ILIKE $1 OR ($2 AND u.login ILIKE $1) ORDER BY u.display_name LIMIT 500`, like, byLogin)
 	if err != nil {
 		return nil
 	}

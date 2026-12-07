@@ -61,9 +61,33 @@ func acfgoRESTViewerFrom(ctx context.Context) *acfgoRESTViewer {
 	return v
 }
 
-// canReadPost is the core REST rule (rest_posts.go): published posts, or read_post on the post.
+// acfgoViewerOf is the viewer values are formatted for: the REST requester, else the visitor of the
+// page being rendered (anonymous when the render does not say).
+func acfgoViewerOf(ctx context.Context) *acfgoRESTViewer {
+	if rv := acfgoRESTViewerFrom(ctx); rv != nil {
+		return rv
+	}
+	rv := &acfgoRESTViewer{}
+	if rc := renderFrom(ctx); rc != nil {
+		rv.u = rc.user
+	}
+	return rv
+}
+
+// canReadPost is the core REST rule (rest_posts.go): published posts of a publicly viewable type
+// (not synced patterns, forms, templates or global styles, which are published but not public), or
+// read_post on the post.
 func (v *acfgoRESTViewer) canReadPost(p *store.Post) bool {
-	return p.Status == "publish" || (v.u != nil && v.u.Can("read_post", p))
+	if v.u != nil && v.u.Can("read_post", p) {
+		return true
+	}
+	return p.Status == "publish" && (siteViewableType(p.Type) || p.Type == "product")
+}
+
+// acfgoAttachmentReadable reports whether the viewer may get a file's URL and metadata: a file kept in
+// private uploads only for whoever may read it (mediaPrivateAllowed), as the uploads route serves it.
+func (s *Server) acfgoAttachmentReadable(ctx context.Context, a *store.Attachment) bool {
+	return !mediaIsPrivate(a) || s.mediaPrivateAllowed(ctx, acfgoViewerOf(ctx).u, a)
 }
 
 // acfgoLight is ACF's "light" REST format of a stored value: numbers, booleans and IDs typed.
@@ -169,7 +193,12 @@ func (s *Server) acfgoRESTPost(c *gin.Context, p *store.Post, out map[string]any
 		return
 	}
 	ctx := c.Request.Context()
-	fields := s.acfgoRESTFields(ctx, s.acfgoPostScreen(ctx, p, restCurrent(c)))
+	u := restCurrent(c)
+	// Memberships: a post's custom fields are part of its restricted content (gmemHidesPost).
+	if !u.Can("edit_post", p) && s.gmemHidesPost(ctx, u, p.ID) {
+		return
+	}
+	fields := s.acfgoRESTFields(ctx, s.acfgoPostScreen(ctx, p, u))
 	if len(fields) == 0 {
 		return
 	}

@@ -497,11 +497,18 @@ func (ex *hgGQLExec) wpNodes(posts []*store.Post, sel []*hgGQLField) []map[strin
 		if want["featuredImage"] && p.FeaturedMediaID > 0 {
 			if _, ok := media[p.FeaturedMediaID]; !ok {
 				media[p.FeaturedMediaID] = nil
-				if a, err := ex.s.store.GetAttachment(ex.c, p.FeaturedMediaID); err == nil && a != nil {
+				// As wpMediaItems: the file of a Memberships-restricted post stays hidden.
+				if a, err := ex.s.store.GetAttachment(ex.c, p.FeaturedMediaID); err == nil && a != nil &&
+					(a.PostID == 0 || !ex.s.gmemHidesPost(ex.c, caller, a.PostID)) {
 					media[p.FeaturedMediaID] = ex.wpMedia(a)
 				}
 			}
-			n["featuredImage"] = media[p.FeaturedMediaID]
+			// The featured image is part of a restricted post too (seogoMembersPost drops it likewise).
+			if ex.s.gmemHidesPost(ex.c, caller, p.ID) {
+				n["featuredImage"] = nil
+			} else {
+				n["featuredImage"] = media[p.FeaturedMediaID]
+			}
 		}
 		if want["categories"] {
 			n["categories"] = termList(cats[p.ID])

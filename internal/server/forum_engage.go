@@ -665,6 +665,11 @@ func (s *Server) forumNotifyReply(ctx context.Context, replyID int64) {
 	link := s.forumReplyAnchor(ctx, t, r, nil)
 	excerpt := forumExcerpt(r.Content, 60)
 	for _, x := range subs {
+		// A subscriber who may no longer read the topic (Memberships plan lapsed or added later)
+		// gets no email: the excerpt and link belong to the restricted content.
+		if su, err := s.store.UserByID(ctx, x.id); err != nil || !s.forumTopicReadable(ctx, su, t, true) {
+			continue
+		}
 		body := tf("Hi %s,", x.name) + "\n\n" +
 			tf("%1$s replied to “%2$s”:", who, t.Title) + "\n\n" + excerpt + "\n\n" +
 			link + "\n\n" +

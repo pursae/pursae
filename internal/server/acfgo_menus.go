@@ -141,7 +141,7 @@ func (s *Server) acfgoMenuItemFields(c *gin.Context, menu *store.Menu, it *store
 	if len(groups) == 0 {
 		return ""
 	}
-	h, media := s.acfgoMenuFieldsHTML(ctx, groups, s.acfgoMenuObject(ctx, "menu_item", it.ID), "menu-item-acf["+itoa64(it.ID)+"]")
+	h, media := s.acfgoMenuFieldsHTML(withPluginUser(ctx, currentUser(c)), groups, s.acfgoMenuObject(ctx, "menu_item", it.ID), "menu-item-acf["+itoa64(it.ID)+"]")
 	if media {
 		s.enqueueMedia(c, 0)
 	}
@@ -177,7 +177,7 @@ func (s *Server) acfgoNavMenus(c *gin.Context, d *navMenusData) {
 		d.Rows[i].ACF = s.acfgoMenuItemFields(c, m, d.Rows[i].Item)
 	}
 	if len(menuGroups) > 0 {
-		h, media := s.acfgoMenuFieldsHTML(ctx, menuGroups, s.acfgoMenuObject(ctx, "menu", m.ID), "menu-acf")
+		h, media := s.acfgoMenuFieldsHTML(withPluginUser(ctx, currentUser(c)), menuGroups, s.acfgoMenuObject(ctx, "menu", m.ID), "menu-acf")
 		if media {
 			s.enqueueMedia(c, 0)
 		}
