@@ -1,8 +1,10 @@
 package server
 
 import (
+	"context"
 	"log/slog"
 	"runtime/debug"
+	"sync/atomic"
 	"time"
 )
 
@@ -13,10 +15,32 @@ import (
 // fn's deferred calls still run. Every go statement in this package goes through safeGo or
 // goBackground, except the few that only wait on a WaitGroup.
 func safeGo(name string, fn func()) {
+	safeGoRunning.Add(1)
 	go func() {
+		defer safeGoRunning.Add(-1)
 		defer recoverGoroutine(name)
 		fn()
 	}()
+}
+
+// safeGoRunning counts the safeGo goroutines still running; Close waits for it to reach zero
+// (bounded by its context) before the database pool closes. A counter rather than a WaitGroup:
+// safeGo may start work while Close waits, which a WaitGroup forbids.
+var safeGoRunning atomic.Int64
+
+// waitSafeGo waits until no safeGo goroutine runs or ctx ends; it reports whether they finished.
+// Long work started with safeGo must stop on its own context; this only gives it the chance.
+func waitSafeGo(ctx context.Context) bool {
+	t := time.NewTicker(10 * time.Millisecond)
+	defer t.Stop()
+	for safeGoRunning.Load() > 0 {
+		select {
+		case <-ctx.Done():
+			return false
+		case <-t.C:
+		}
+	}
+	return true
 }
 
 // recoverGoroutine is the deferred recover of safeGo and goBackground: it must be the deferred

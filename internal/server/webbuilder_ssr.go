@@ -17,7 +17,7 @@ import (
 func (s *Server) wbServerRenderInto(c *gin.Context, p *store.Post, res *webbuilder.DocResult, body *wbPublishBody) bool {
 	rr, err := s.wbServerRender(c, p, res)
 	if err != nil {
-		if c.Request.Context().Err() != nil {
+		if clientContext(c).Err() != nil {
 			// The client is gone: no answer reaches it, and the publish stores nothing.
 			restErr(c, wbStatusCancelled, "wb_publish_cancelled", wbCancelledMessage)
 			return false
@@ -55,7 +55,7 @@ func (s *Server) wbServerRender(c *gin.Context, p *store.Post, res *webbuilder.D
 		return nil, &wbRenderErr{err: err, unavailable: true}
 	}
 	lb := s.links(c)
-	rr, err := r.RenderContext(c.Request.Context(), res.JSON, webbuilder.ServerRenderOptions{
+	rr, err := r.RenderContext(clientContext(c), res.JSON, webbuilder.ServerRenderOptions{
 		PostID:           p.ID,
 		SiteURL:          strings.TrimRight(lb.HomeURL("/"), "/"),
 		FormActionPrefix: lb.HomeURL("/wp-json/" + webbuilder.RESTNamespace + "/forms/" + itoa64(p.ID) + "/"),

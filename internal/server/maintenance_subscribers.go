@@ -299,14 +299,19 @@ func (s *Server) maintUnlock(w http.ResponseWriter, r *http.Request) {
 	}
 	_ = r.ParseForm()
 	w.Header().Set("Cache-Control", "no-store")
-	ok, legacy := maintPasswordOK(st.SitePassword, r.PostFormValue("password"))
+	// The rate limit and the nonce come first: the password check is a bcrypt comparison, and a
+	// flood of guesses must not get the CPU work done before it is refused.
 	if !gooikeAllow("mtnc-unlock:"+gooikeTruncateIP(s.requestIP(r)), maintUnlockPerMinute) { // guesses per address and minute
 		time.Sleep(300 * time.Millisecond)
 		w.Header().Set("Retry-After", "60")
 		http.Error(w, "Too many password attempts. Try again in a minute.", http.StatusTooManyRequests)
 		return
 	}
-	if s.auth.VerifyNonce(r.PostFormValue("_wpnonce"), "mtnc_public", 0, "") == 0 || !ok {
+	ok, legacy := false, false
+	if s.auth.VerifyNonce(r.PostFormValue("_wpnonce"), "mtnc_public", 0, "") != 0 {
+		ok, legacy = maintPasswordOK(st.SitePassword, r.PostFormValue("password"))
+	}
+	if !ok {
 		time.Sleep(300 * time.Millisecond) // slow down guessing a little
 		http.Redirect(w, r, maintBack(r, url.Values{"mtnc_unlock": {"wrong"}}), http.StatusSeeOther)
 		return

@@ -533,7 +533,7 @@ func yamlPlainOK(s string) bool {
 		return false
 	}
 	for _, r := range s {
-		if r < 0x20 || r == 0x7f {
+		if r < 0x20 || r == 0x7f || (r >= 0x80 && r <= 0x9f) { // C0, DEL and the C1 controls: never plain YAML
 			return false
 		}
 	}

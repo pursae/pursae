@@ -141,6 +141,11 @@ func (s *Server) sendResetLinkVia(c *gin.Context, u *store.User, via string) {
 // wpRegisterPerHour is how many accounts wp-login.php?action=register creates per client network an hour.
 const wpRegisterPerHour = 5
 
+// wpRegisterTriesPerHour is how many registration form posts a client network may make an hour: each
+// one tells whether a username or e-mail address has an account, so the check that answers "already
+// registered" must not be an unlimited account lookup.
+const wpRegisterTriesPerHour = 30
+
 // register is wp-login.php?action=register (register_new_user()).
 func (s *Server) register(c *gin.Context, v loginView) {
 	if !v.CanRegister {
@@ -154,6 +159,11 @@ func (s *Server) register(c *gin.Context, v loginView) {
 		email := strings.TrimSpace(c.PostForm("user_email"))
 		v.Login, v.Email, v.RedirectTo = login, email, c.PostForm("redirect_to")
 		var errs []string
+		if !forumAllow("wp-register-try:"+gooikeTruncateIP(clientIP(c)), wpRegisterTriesPerHour, time.Hour) {
+			v.Error = template.HTML("<strong>Error:</strong> Too many registrations from your network. Please try again later.")
+			s.renderAdminTemplate(c, http.StatusOK, "admin/login-register", v)
+			return
+		}
 		if msg := s.loginCaptchaFailed(c); msg != "" {
 			errs = append(errs, string(msg))
 		}

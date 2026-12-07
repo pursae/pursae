@@ -401,7 +401,7 @@ func (r *Registry) exec(c *Ctx) int {
 }
 
 func (r *Registry) printUsageError(std IO, cmd *Command, err error) {
-	fmt.Fprintln(std.Err, "Error: "+err.Error())
+	fmt.Fprintln(std.Err, "Error: "+Sanitize(err.Error())) // the error may quote an argument: no control characters to the terminal
 	fmt.Fprintf(std.Err, "usage: %s %s\n", r.Prog, r.synopsis(cmd))
 	fmt.Fprintf(std.Err, "See '%s help %s'.\n", r.Prog, cmd.Path)
 }

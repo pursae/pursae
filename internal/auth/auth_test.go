@@ -116,3 +116,22 @@ func TestArgonSlots(t *testing.T) {
 		t.Errorf("argonSem holds %d slots, want argonSlots(GOMAXPROCS)", cap(argonSem))
 	}
 }
+
+// A stored argon2id hash with parameters past the import bounds is refused before any work: a
+// tampered or hostile row must not make one sign-in allocate gigabytes (argon2Bounded).
+func TestCheckPasswordRefusesUnboundedArgon2(t *testing.T) {
+	h, err := HashPassword("s3cret")
+	if err != nil {
+		t.Fatal(err)
+	}
+	big := strings.Replace(h, "m=65536,", "m=4194304,", 1)
+	if big == h {
+		t.Fatalf("unexpected hash format %q", h)
+	}
+	if ok, err := CheckPassword("s3cret", big); ok || !errors.Is(err, errBadHash) {
+		t.Fatalf("unbounded hash: ok=%v err=%v, want refused", ok, err)
+	}
+	if ok, err := CheckPassword("s3cret", h); !ok || err != nil {
+		t.Fatalf("own hash: ok=%v err=%v", ok, err)
+	}
+}

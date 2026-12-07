@@ -960,7 +960,8 @@ func (s *Server) adminsecChallengePost(c *gin.Context, v loginView) {
 		s.asRenderChallenge(c, v, token, ch, u, f, provider, errMsg, msg)
 		return
 	case "resend":
-		if s.asPasskeyOnly(u, f, ch) { // no codes are mailed while a passkey is required
+		// No codes are mailed while a passkey is required, nor to an account whose e-mail factor is off.
+		if s.asPasskeyOnly(u, f, ch) || !f.EmailEnabled {
 			s.asRenderChallenge(c, v, token, ch, u, f, provider, "", "")
 			return
 		}
@@ -1041,10 +1042,16 @@ func (s *Server) asFinishLogin(c *gin.Context, u *store.User, remember bool, red
 		return
 	}
 	s.setLoginCookie(c, sess.Token, remember, int(auth.SessionRemember.Seconds()))
+	s.pluginUserAction(c, "wp_login", u) // as the plain login (login.go): plugins see every sign-in
 	s.asAudit(c, asEvent{Event: "login_success", User: u, Object: u.Login, Message: "Logged in with " + method + "."})
 	s.asNoteLoginIP(c, u)
 	target := safeRedirect(redirectTo, "/wp-admin/")
-	if (target == "/wp-admin/" || target == "/wp-admin") && !u.Can("edit_posts", nil) {
+	// Where the user lands: the same rule as the plain login (login.go).
+	if frontEndOnly(u) {
+		if p := strings.SplitN(target, "?", 2)[0]; p == "/wp-admin" || strings.HasPrefix(p, "/wp-admin/") {
+			target = s.frontEndHome(c, u)
+		}
+	} else if (target == "/wp-admin/" || target == "/wp-admin") && !u.Can("edit_posts", nil) {
 		target = "/wp-admin/profile"
 	}
 	if blocked := s.adminsecBlocked(c, u); blocked != "" {

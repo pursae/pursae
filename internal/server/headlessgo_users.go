@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"log/slog"
 	"net/http"
 	"strconv"
 	"strings"
@@ -120,6 +121,11 @@ func (s *Server) hgUserFromToken(c *gin.Context, st hgSettings, tok string) *sto
 	}
 	u, err := s.store.UserByID(c, id)
 	if err != nil || u == nil || claims["pw"] != hgPwTag(u.PasswordHash) {
+		return nil
+	}
+	// A forced password change or an expired second-factor requirement (Pursae Security) also stops
+	// tokens issued before it, like cookie and token REST (restAuthUser).
+	if s.adminsecBlocked(c, u) != "" {
 		return nil
 	}
 	return u
@@ -235,7 +241,12 @@ func (s *Server) hgLogin(c *gin.Context, st hgSettings) {
 		return
 	}
 	var twoFactor bool
-	_ = s.store.Pool.QueryRow(c, `SELECT EXISTS(SELECT 1 FROM adminsec_factors WHERE user_id = $1)`, u.ID).Scan(&twoFactor)
+	if err := s.store.Pool.QueryRow(c, `SELECT EXISTS(SELECT 1 FROM adminsec_factors WHERE user_id = $1)`, u.ID).Scan(&twoFactor); err != nil {
+		// Fail closed: without knowing whether the account has a second factor, no token.
+		slog.Error("headlessgo: sign-in: second factor lookup", "err", err)
+		hgErr(c, http.StatusInternalServerError, "ApplicationError", "Could not sign in", nil)
+		return
+	}
 	if twoFactor {
 		s.auth.DropAttempt(c, attemptID)
 		hgErr(c, http.StatusForbidden, "ForbiddenError", "This account uses a second factor and cannot sign in to the API with a password", nil)

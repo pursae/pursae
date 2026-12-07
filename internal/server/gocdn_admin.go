@@ -314,7 +314,7 @@ func (s *Server) gocdnAdminPost(c *gin.Context, page string) {
 					fail("SSE-C needs a customer key: 64 hex characters or 44 base64 characters (32 bytes).")
 					return
 				}
-				if ep := gocdnEndpoint(st); !strings.HasPrefix(ep, "https://") && !strings.Contains(ep, "//127.0.0.1") && !strings.Contains(ep, "//localhost") {
+				if !gocdnEndpointSecure(gocdnEndpoint(st)) {
 					fail("SSE-C sends the key with every request and needs an https endpoint.")
 					return
 				}
@@ -785,4 +785,24 @@ func pathExt(p string) string {
 		return p[i:]
 	}
 	return ""
+}
+
+// gocdnEndpointSecure reports whether an endpoint keeps a key off the network in clear text: https,
+// or plain http to this machine (localhost, 127.0.0.1, ::1) whose host name matches exactly, so
+// http://localhost.evil.example or http://x//localhost does not pass.
+func gocdnEndpointSecure(ep string) bool {
+	u, err := url.Parse(ep)
+	if err != nil || u.Host == "" {
+		return false
+	}
+	switch strings.ToLower(u.Scheme) {
+	case "https":
+		return true
+	case "http":
+		switch strings.ToLower(u.Hostname()) {
+		case "localhost", "127.0.0.1", "::1":
+			return true
+		}
+	}
+	return false
 }

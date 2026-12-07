@@ -76,7 +76,7 @@ func CheckPassword(password, encoded string) (bool, error) {
 // was cancelled); it then reports false with ctx's error.
 func CheckPasswordCtx(ctx context.Context, password, encoded string) (bool, error) {
 	h, err := parseArgon2(encoded)
-	if err != nil || h.variant != "argon2id" {
+	if err != nil || h.variant != "argon2id" || !argon2Bounded(h) {
 		return false, errBadHash
 	}
 	got, err := argonIDKey(ctx, []byte(password), h.salt, h.t, h.mem, h.p, uint32(len(h.key)))

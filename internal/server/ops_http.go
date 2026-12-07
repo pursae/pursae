@@ -1,16 +1,19 @@
 package server
 
 import (
+	"bufio"
 	"context"
 	"crypto/rand"
 	"encoding/hex"
 	"io"
 	"log"
 	"log/slog"
+	"net"
 	"net/http"
 	"net/url"
 	"os"
 	"regexp"
+	"runtime/debug"
 	"strconv"
 	"strings"
 	"sync"
@@ -124,10 +127,18 @@ func anonBodyExempt(r *http.Request) bool {
 	if route == "" {
 		return false
 	}
-	if r.Header.Get("Authorization") != "" {
+	if restAuthScheme(r.Header.Get("Authorization")) {
 		return true
 	}
 	return strings.HasPrefix(route, "/contact-form-7/v1/contact-forms/") && strings.HasSuffix(route, "/feedback")
+}
+
+// restAuthScheme reports whether an Authorization header uses a scheme the REST API authenticates
+// (restAuthUser: Bearer and Basic, any case). Another scheme ("Foo x") is no credential and must not
+// lift the visitor body limit.
+func restAuthScheme(h string) bool {
+	scheme, val, ok := strings.Cut(strings.TrimSpace(h), " ")
+	return ok && strings.TrimSpace(val) != "" && (strings.EqualFold(scheme, "Bearer") || strings.EqualFold(scheme, "Basic"))
 }
 
 // gooAddonUploadRequest reports the request shape the add-on upload route answers (paoFrontRoute): a
@@ -285,34 +296,124 @@ func probeAnswer(w http.ResponseWriter, r *http.Request, code int, msg string) {
 
 // accessLog writes one line per request: status, method, URI, duration and request ID. With
 // PURSAE_LOG_FORMAT=json the line is a JSON object (log/slog) for log shippers. Static assets are
-// not logged; probes never reach it (opsHandler answers them).
+// not logged; probes never reach it (opsHandler answers them). Requests answered before gin
+// (firewall, AdminSecGo, maintenance, GoCDN, page cache hits) are logged by outerGuard instead;
+// accessLog marks the request so outerGuard does not log it twice.
 func accessLog() gin.HandlerFunc {
-	var jl *slog.Logger
-	if strings.EqualFold(config.Env("LOG_FORMAT"), "json") {
-		jl = slog.New(slog.NewJSONHandler(os.Stderr, nil))
-	}
+	jl := accessJSONLogger()
 	return func(c *gin.Context) {
 		start := time.Now()
+		if m, ok := c.Request.Context().Value(accessLogKey{}).(*accessLogMark); ok {
+			m.logged.Store(true)
+		}
 		c.Next()
-		p := c.Request.URL.Path
-		if strings.HasPrefix(p, "/wp-admin/assets/") || strings.HasPrefix(p, "/wp-includes/") || strings.HasPrefix(p, "/wp-content/") {
-			return
-		}
-		d := time.Since(start).Round(time.Microsecond)
-		id := c.Request.Header.Get(HeaderRequestID)
-		uri := redactRequestURI(c.Request.URL)
-		if jl != nil {
-			jl.LogAttrs(c.Request.Context(), slog.LevelInfo, "request",
-				slog.Int("status", c.Writer.Status()), slog.String("method", c.Request.Method),
-				slog.String("uri", uri), slog.Duration("duration", d),
-				slog.String("ip", c.ClientIP()), slog.String("request_id", id))
-			return
-		}
-		// The URI comes from the request line and the id from a header: net/http rejects CR and LF in
-		// both, so neither can start a forged log line.
-		log.Printf("%d %s %s %s id=%s", c.Writer.Status(), c.Request.Method, uri, d, id) //nolint:gosec // G706: see above
+		writeAccessLog(jl, c.Request, c.Writer.Status(), time.Since(start), c.ClientIP())
 	}
 }
+
+func accessJSONLogger() *slog.Logger {
+	if strings.EqualFold(config.Env("LOG_FORMAT"), "json") {
+		return slog.New(slog.NewJSONHandler(os.Stderr, nil))
+	}
+	return nil
+}
+
+// writeAccessLog writes the access log line of r (see accessLog).
+func writeAccessLog(jl *slog.Logger, r *http.Request, status int, d time.Duration, ip string) {
+	p := r.URL.Path
+	if strings.HasPrefix(p, "/wp-admin/assets/") || strings.HasPrefix(p, "/wp-includes/") || strings.HasPrefix(p, "/wp-content/") {
+		return
+	}
+	d = d.Round(time.Microsecond)
+	id := r.Header.Get(HeaderRequestID)
+	uri := redactRequestURI(r.URL)
+	if jl != nil {
+		jl.LogAttrs(r.Context(), slog.LevelInfo, "request",
+			slog.Int("status", status), slog.String("method", r.Method),
+			slog.String("uri", uri), slog.Duration("duration", d),
+			slog.String("ip", ip), slog.String("request_id", id))
+		return
+	}
+	// The URI comes from the request line and the id from a header: net/http rejects CR and LF in
+	// both, so neither can start a forged log line.
+	log.Printf("%d %s %s %s id=%s", status, r.Method, uri, d, id) //nolint:gosec // G706: see above
+}
+
+type accessLogKey struct{}
+
+// accessLogMark records that gin's accessLog saw the request.
+type accessLogMark struct{ logged atomic.Bool }
+
+// outerGuard wraps everything Handler serves before gin (firewall, AdminSecGo, maintenance, GoCDN,
+// HeadlessGo, the page cache): a panic there answers 500 and is logged with its stack instead of
+// dropping the connection, and the request gets an access log line unless gin's accessLog wrote one.
+func (s *Server) outerGuard(next http.Handler) http.Handler {
+	jl := accessJSONLogger()
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		start := time.Now()
+		mark := &accessLogMark{}
+		r = r.WithContext(context.WithValue(r.Context(), accessLogKey{}, mark))
+		sw := &guardWriter{ResponseWriter: w}
+		defer func() {
+			if v := recover(); v != nil {
+				if v == http.ErrAbortHandler { //nolint:errorlint // sentinel compared as net/http does
+					panic(v)
+				}
+				slog.Error("panic serving request", "uri", redactRequestURI(r.URL), "panic", v, "stack", string(debug.Stack()),
+					"request_id", r.Header.Get(HeaderRequestID))
+				if !sw.wrote && !sw.hijacked {
+					http.Error(sw, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
+				}
+			}
+			if !mark.logged.Load() && !sw.hijacked {
+				writeAccessLog(jl, r, sw.status(), time.Since(start), s.requestIP(r))
+			}
+		}()
+		next.ServeHTTP(sw, r)
+	})
+}
+
+// guardWriter records the status of the response for outerGuard.
+type guardWriter struct {
+	http.ResponseWriter
+	code     int
+	wrote    bool
+	hijacked bool
+}
+
+func (g *guardWriter) WriteHeader(code int) {
+	if !g.wrote {
+		g.code, g.wrote = code, code >= 200 || code == http.StatusSwitchingProtocols
+	}
+	g.ResponseWriter.WriteHeader(code)
+}
+
+func (g *guardWriter) Write(b []byte) (int, error) {
+	if !g.wrote {
+		g.code, g.wrote = http.StatusOK, true
+	}
+	return g.ResponseWriter.Write(b)
+}
+
+func (g *guardWriter) status() int {
+	if g.code == 0 {
+		return http.StatusOK
+	}
+	return g.code
+}
+
+func (g *guardWriter) Flush() { _ = http.NewResponseController(g.ResponseWriter).Flush() }
+
+func (g *guardWriter) Hijack() (net.Conn, *bufio.ReadWriter, error) {
+	conn, rw, err := http.NewResponseController(g.ResponseWriter).Hijack()
+	if err == nil {
+		g.hijacked = true
+	}
+	return conn, rw, err
+}
+
+// Unwrap lets http.ResponseController reach the connection (deadlines, full duplex).
+func (g *guardWriter) Unwrap() http.ResponseWriter { return g.ResponseWriter }
 
 // sensitiveQuery names query parameters that carry credentials in URLs Pursae accepts or makes.
 // WooCommerce accepts consumer_secret on the query string; order, download and password-reset

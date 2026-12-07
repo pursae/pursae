@@ -111,7 +111,7 @@ func (s *Server) hgUploadPost(c *gin.Context, a *hgAuth) {
 		return
 	}
 	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, 4*maxUploadBytes)
-	if err := c.Request.ParseMultipartForm(32 << 20); err != nil {
+	if err := c.Request.ParseMultipartForm(8 << 20); err != nil {
 		hgErr(c, http.StatusBadRequest, "ValidationError", "The upload could not be read (too large or malformed)", nil)
 		return
 	}

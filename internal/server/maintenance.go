@@ -14,6 +14,7 @@ import (
 	"net/url"
 	"path"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -332,7 +333,7 @@ func (s *Server) maintenanceServe(w http.ResponseWriter, r *http.Request) bool {
 	if !s.maintOn() || !s.settings.Installed() { // the plugin is off: cached option reads, nothing else
 		return false
 	}
-	p := r.URL.Path
+	p := maintCleanPath(r.URL.Path)
 	if p == "/wp-admin/admin-post" || p == "/wp-admin/admin-post.php" { // admin_post_nopriv_ actions of the page
 		switch r.URL.Query().Get("action") {
 		case "mtnc_subscribe":
@@ -371,7 +372,7 @@ func (s *Server) maintenanceServe(w http.ResponseWriter, r *http.Request) bool {
 		s.maintStatus(w, st, http.StatusServiceUnavailable)
 		return true
 	}
-	if bypass || !s.maintURLGated(st, p) {
+	if bypass || !s.maintURLGated(st, s.maintListedPath(r, p)) {
 		return false
 	}
 	switch {
@@ -382,7 +383,7 @@ func (s *Server) maintenanceServe(w http.ResponseWriter, r *http.Request) bool {
 		// open to them); a login cookie of a subscriber does not open the API while block_rest is on.
 		// Clients that authenticate per request (Application Passwords, OAuth/MCP tokens, Commerce
 		// API keys) still reach the REST layer, which validates them and enforces capabilities.
-		if !st.BlockREST || maintRESTCredentials(r) || (u != nil && (u.Can("edit_posts", nil) || u.Can("edit_pages", nil))) {
+		if !st.BlockREST || maintHeadlessLogin(r, p) || maintRESTCredentials(r) || (u != nil && (u.Can("edit_posts", nil) || u.Can("edit_pages", nil))) {
 			return false
 		}
 		// Coming Soon answers pages with 200 so search engines keep what they know; the REST API gets a plain
@@ -413,7 +414,13 @@ func (s *Server) maintenanceServe(w http.ResponseWriter, r *http.Request) bool {
 // Commerce consumer_key query parameters on a management API route (wc/v3, the only routes that validate them;
 // on the public Store API they are ignored). A bad credential is refused there with 401, so
 // letting it through exposes nothing; an unknown scheme would be treated as anonymous, so it is not let through.
+//
+// The HeadlessGo auth routes (sign-in, registration) do not validate a header they receive, so a
+// header is no credential there: only the sign-in itself stays open, as wp-login does.
 func maintRESTCredentials(r *http.Request) bool {
+	if maintHeadlessAuthRoute(r) {
+		return false
+	}
 	h := strings.TrimSpace(r.Header.Get("Authorization"))
 	if len(h) > 7 && strings.EqualFold(h[:7], "bearer ") {
 		return true
@@ -432,6 +439,70 @@ func maintRESTCredentials(r *http.Request) bool {
 		route = q.Get("rest_route")
 	}
 	return gooQueryKeyRoute(route)
+}
+
+// maintRESTRoute is the REST route of a request: the /wp-json path or the rest_route parameter on
+// the site root, cleaned ("" when it is no REST request).
+func maintRESTRoute(r *http.Request, p string) string {
+	route := ""
+	switch {
+	case pathUnder(p, "/wp-json"):
+		route = strings.TrimPrefix(p, "/wp-json")
+	case r.URL.Query().Has("rest_route") && strings.Trim(p, "/") == "":
+		route = r.URL.Query().Get("rest_route")
+	default:
+		return ""
+	}
+	return maintCleanPath(route)
+}
+
+// maintHeadlessAuthRoute reports a request to the HeadlessGo auth routes (headlessgo/v1/auth/...).
+func maintHeadlessAuthRoute(r *http.Request) bool {
+	return pathUnder(maintRESTRoute(r, maintCleanPath(r.URL.Path)), "/"+hgNamespace+"/auth")
+}
+
+// maintHeadlessLogin reports the HeadlessGo sign-in (POST auth/local): open during maintenance like
+// the login screen, so a headless front end's editors can still sign in. Registration is not.
+func maintHeadlessLogin(r *http.Request, p string) bool {
+	return r.Method == http.MethodPost && maintRESTRoute(r, p) == "/"+hgNamespace+"/auth/local"
+}
+
+// maintCleanPath is p with "//", "/./" and "/x/../" resolved, so a spelling of a path cannot slip
+// past the gate's lists and checks that the router would still serve as the same page. A trailing
+// slash is kept.
+func maintCleanPath(p string) string {
+	c := path.Clean("/" + p)
+	if strings.HasSuffix(p, "/") && c != "/" {
+		c += "/"
+	}
+	return c
+}
+
+// maintListedPath is the path the URL list (maintURLGated) is matched against: the request path, or
+// on plain permalinks (?p=, ?page_id= on the site root) the path of the post's pretty permalink,
+// so a page blacklisted as /secret/ is not open as /?page_id=12.
+func (s *Server) maintListedPath(r *http.Request, p string) string {
+	if strings.Trim(p, "/") != "" {
+		return p
+	}
+	q := r.URL.Query()
+	id := q.Get("page_id")
+	if id == "" {
+		id = q.Get("p")
+	}
+	n, err := strconv.ParseInt(id, 10, 64)
+	if err != nil || n <= 0 {
+		return p
+	}
+	post, err := s.store.GetPost(r.Context(), n)
+	if err != nil || post == nil {
+		return p
+	}
+	u, err := url.Parse(s.links(r.Context()).Permalink(post))
+	if err != nil || u.Path == "" || (u.RawQuery != "" && strings.Trim(u.Path, "/") == "") {
+		return p // the site uses plain permalinks itself: the list can only name "/"
+	}
+	return u.Path
 }
 
 // maintAlwaysOpen are the paths the gate never closes: wp-admin, the login screen, uploads and
@@ -589,7 +660,7 @@ func (s *Server) maintURLGated(st maintSettings, p string) bool {
 		return true
 	}
 	listed := false
-	req := maintSlashit(strings.ToLower(p))
+	req := maintSlashit(strings.ToLower(maintCleanPath(p)))
 	for _, l := range lines(st.URLList) {
 		if strings.HasPrefix(l, "http://") || strings.HasPrefix(l, "https://") {
 			if u, err := url.Parse(l); err == nil {

@@ -72,10 +72,35 @@ func runMCP(ctx context.Context, args []string, stdin io.Reader, stdout, stderr 
 	defer br.wg.Wait()
 	defer stop()
 	defer br.endSession(ctx)
-	in := bufio.NewReader(stdin)
+	// Reading stdin blocks with no way to cancel it, so lines arrive from a goroutine and the loop
+	// also ends when ctx does (a signal): the session is then closed instead of waiting for EOF.
+	type readResult struct {
+		line []byte
+		err  error
+	}
+	lines := make(chan readResult)
+	go func() {
+		in := bufio.NewReader(stdin)
+		for {
+			line, err := in.ReadBytes('\n')
+			select {
+			case lines <- readResult{line, err}:
+			case <-sctx.Done():
+				return
+			}
+			if err != nil {
+				return
+			}
+		}
+	}()
 	for {
-		line, err := in.ReadBytes('\n')
-		if msg := bytes.TrimSpace(line); len(msg) > 0 {
+		var rr readResult
+		select {
+		case <-ctx.Done():
+			return nil
+		case rr = <-lines:
+		}
+		if msg := bytes.TrimSpace(rr.line); len(msg) > 0 {
 			resp, newSession := br.forward(ctx, msg)
 			if resp != nil {
 				if werr := br.write(resp); werr != nil {
@@ -87,11 +112,11 @@ func runMCP(ctx context.Context, args []string, stdin io.Reader, stdout, stderr 
 				go br.listen(sctx)
 			}
 		}
-		if err == io.EOF {
+		if errors.Is(rr.err, io.EOF) {
 			return nil
 		}
-		if err != nil {
-			return err
+		if rr.err != nil {
+			return rr.err
 		}
 	}
 }
