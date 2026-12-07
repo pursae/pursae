@@ -12,6 +12,7 @@ import (
 	"net/mail"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -298,7 +299,9 @@ func TestFallbackEMLPrivateAndSwept(t *testing.T) {
 		}
 	}
 	send()
-	if st, err := os.Stat(dir); err != nil || st.Mode().Perm() != 0o700 {
+	// Windows has no Unix permission bits; the modes are only checked elsewhere.
+	unixModes := runtime.GOOS != "windows"
+	if st, err := os.Stat(dir); err != nil || (unixModes && st.Mode().Perm() != 0o700) {
 		t.Fatalf("dir mode: %v %v", st.Mode(), err)
 	}
 	old := filepath.Join(dir, "old.eml")
@@ -317,7 +320,7 @@ func TestFallbackEMLPrivateAndSwept(t *testing.T) {
 	}
 	for _, e := range entries {
 		info, _ := e.Info()
-		if info.Mode().Perm() != 0o600 {
+		if unixModes && info.Mode().Perm() != 0o600 {
 			t.Fatalf("%s mode %v", e.Name(), info.Mode())
 		}
 	}
