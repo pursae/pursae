@@ -1,6 +1,7 @@
 package sqlite
 
 import (
+	"strconv"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -89,7 +90,14 @@ func lex(s string) []token {
 				}
 				j++
 			}
-			out = append(out, token{tString, s[i:min(j, len(s))]})
+			lit := s[i:min(j, len(s))]
+			if c != '\'' && len(lit) >= 3 && lit[len(lit)-1] == '\'' {
+				// E'…' (backslash escapes): SQLite has no such literal and would read the E as a
+				// column name; the decoded text goes out as a plain literal.
+				out = append(out, str(decodeEString(lit[2:len(lit)-1])))
+			} else {
+				out = append(out, token{tString, lit})
+			}
 			i = j
 		case c == '"':
 			j := i + 1
@@ -396,4 +404,81 @@ func matchEnd(toks []token, i int) int {
 		}
 	}
 	return -1
+}
+
+// decodeEString decodes the body of a PostgreSQL E'…' literal: ” and \' are quotes, \b \f \n \r
+// \t the control characters, \ooo octal, \xhh hex and \uXXXX / \UXXXXXXXX Unicode escapes; any
+// other escaped character stands for itself.
+func decodeEString(body string) string {
+	var b strings.Builder
+	for i := 0; i < len(body); i++ {
+		c := body[i]
+		if c == '\'' && i+1 < len(body) && body[i+1] == '\'' {
+			b.WriteByte('\'')
+			i++
+			continue
+		}
+		if c != '\\' || i+1 >= len(body) {
+			b.WriteByte(c)
+			continue
+		}
+		i++
+		switch e := body[i]; e {
+		case 'b':
+			b.WriteByte('\b')
+		case 'f':
+			b.WriteByte('\f')
+		case 'n':
+			b.WriteByte('\n')
+		case 'r':
+			b.WriteByte('\r')
+		case 't':
+			b.WriteByte('\t')
+		case 'x':
+			j := i + 1
+			for j < len(body) && j < i+3 && isHex(body[j]) {
+				j++
+			}
+			if j == i+1 {
+				b.WriteByte('x')
+				continue
+			}
+			n, _ := strconv.ParseUint(body[i+1:j], 16, 8)
+			b.WriteByte(byte(n))
+			i = j - 1
+		case 'u', 'U':
+			w := 4
+			if e == 'U' {
+				w = 8
+			}
+			if i+1+w > len(body) {
+				b.WriteByte(e)
+				continue
+			}
+			n, err := strconv.ParseUint(body[i+1:i+1+w], 16, 32)
+			if err != nil {
+				b.WriteByte(e)
+				continue
+			}
+			b.WriteRune(rune(n))
+			i += w
+		default:
+			if e >= '0' && e <= '7' {
+				j := i
+				for j < len(body) && j < i+3 && body[j] >= '0' && body[j] <= '7' {
+					j++
+				}
+				n, _ := strconv.ParseUint(body[i:j], 8, 16)
+				b.WriteByte(byte(n))
+				i = j - 1
+				continue
+			}
+			b.WriteByte(e)
+		}
+	}
+	return b.String()
+}
+
+func isHex(c byte) bool {
+	return c >= '0' && c <= '9' || c >= 'a' && c <= 'f' || c >= 'A' && c <= 'F'
 }

@@ -3,8 +3,11 @@ package main
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"crypto/subtle"
+	"encoding/hex"
 	"errors"
+	"fmt"
 	"html/template"
 	"io/fs"
 	"log"
@@ -100,9 +103,10 @@ func runDatabaseSetup(ctx context.Context, cfg config.Config) (dbURL, token stri
 		return "", "", err
 	}
 	hs := newHTTPServer(cfg.Addr, s)
+	serveErr := make(chan error, 1)
 	go func() {
 		if err := hs.Serve(ln); err != nil && !errors.Is(err, http.ErrServerClosed) {
-			log.Printf("database setup: %v", err)
+			serveErr <- err
 		}
 	}()
 	log.Printf("No database is configured (DATABASE_URL, %s) and no PostgreSQL answers at the default address.", config.DatabaseURLFile(cfg.UploadsDir))
@@ -115,6 +119,8 @@ func runDatabaseSetup(ctx context.Context, cfg config.Config) (dbURL, token stri
 	logSiteURLHint(cfg)
 	select {
 	case dbURL = <-s.done:
+	case err = <-serveErr: // the page can no longer be reached: waiting on would hang the start for good
+		err = fmt.Errorf("database setup: %w", err)
 	case <-ctx.Done():
 		err = ctx.Err()
 	}
@@ -168,6 +174,27 @@ func (s *dbSetup) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	} else if r.Method != http.MethodGet {
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 		return
+	}
+	// A token in the URL (the logged link, the token form) moves into an HttpOnly cookie and the URL
+	// is dropped, as the installer's setupGate does: the token does not stay in the address bar, the
+	// history or a Referer. The steps after it carry the cookie.
+	if r.Method == http.MethodGet && given != "" && subtle.ConstantTimeCompare([]byte(given), []byte(s.token)) == 1 {
+		http.SetCookie(w, &http.Cookie{ //nolint:gosec // G124: HttpOnly and SameSite set; Secure on https requests
+			Name: dbSetupCookie, Value: s.cookieValue(), Path: "/wp-admin/install",
+			HttpOnly: true, Secure: r.TLS != nil, SameSite: http.SameSiteStrictMode})
+		q := r.URL.Query()
+		q.Del("token")
+		dest := "/wp-admin/install"
+		if enc := q.Encode(); enc != "" {
+			dest += "?" + enc
+		}
+		http.Redirect(w, r, dest, http.StatusSeeOther) //nolint:gosec // G710: a fixed local path plus the query's own values
+		return
+	}
+	if given == "" {
+		if ck, err := r.Cookie(dbSetupCookie); err == nil && subtle.ConstantTimeCompare([]byte(ck.Value), []byte(s.cookieValue())) == 1 {
+			given = s.token
+		}
 	}
 	if lang != "" && !knownLanguage(lang) {
 		lang = ""
@@ -224,6 +251,15 @@ func (s *dbSetup) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case s.done <- dbURL:
 	default: // a second confirmation while the first one hands over: the first one wins
 	}
+}
+
+// dbSetupCookie remembers the setup token between the screen's steps.
+const dbSetupCookie = "pursae_dbsetup"
+
+// cookieValue is the cookie's value: a hash of the token, not the token.
+func (s *dbSetup) cookieValue() string {
+	sum := sha256.Sum256([]byte("pursae-dbsetup|" + s.token))
+	return hex.EncodeToString(sum[:])
 }
 
 // knownLanguage reports whether locale is English or a language of the installer's list.
@@ -348,7 +384,6 @@ button{background:#2271b1;color:#fff;border:0;border-radius:4px;padding:9px 18px
 <p><button type="submit">Continue</button></p></form>
 {{else if .ChooseLang}}
 <form method="get" action="/wp-admin/install">
-<input type="hidden" name="token" value="{{.Token}}">
 <label for="language"><b>Select a default language</b></label>
 <select name="language" id="language" size="12" required>
 <option value="en_US" lang="en" selected>English (United States)</option>

@@ -41,6 +41,7 @@ func setupMetrics(cfg config.Config) *metrics.Metrics {
 // serveMetrics starts the separate metrics listener when PURSAE_METRICS_ADDR is set; the bearer
 // token, when also set, is required there too. It stops with ctx.
 func serveMetrics(ctx context.Context, cfg config.Config, mx *metrics.Metrics, d db.DB) {
+	warnSQLiteObservability(cfg, mx, d)
 	if mx == nil {
 		return
 	}
@@ -93,4 +94,19 @@ func metricsAddrLoopback(addr string) bool {
 	}
 	ip := net.ParseIP(host)
 	return ip != nil && ip.IsLoopback()
+}
+
+// warnSQLiteObservability says at startup what a SQLite site does not have: the slow query log
+// (the tracer is pgx's) and the pursae_db_pool_* gauges (pgx's pool). Without the warning
+// PURSAE_SLOW_QUERY and the gauges stay silent and look like a quiet database.
+func warnSQLiteObservability(cfg config.Config, mx *metrics.Metrics, d db.DB) {
+	if db.PgxPool(d) != nil {
+		return
+	}
+	if cfg.SlowQuery > 0 {
+		log.Printf("warning: PURSAE_SLOW_QUERY has no effect on a SQLite database: slow queries are neither logged nor counted")
+	}
+	if mx != nil {
+		log.Printf("warning: the pursae_db_pool_* metrics are not reported on a SQLite database")
+	}
 }

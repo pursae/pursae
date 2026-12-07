@@ -313,7 +313,7 @@ func (s *Store) QueryAttachments(ctx context.Context, q AttachmentQuery) ([]*Att
 		if page < 1 {
 			page = 1
 		}
-		sql += limitOffset(q.PerPage, page)
+		sql += limitOffset(&args, q.PerPage, page)
 	}
 	rows, err := s.Pool.Query(ctx, sql, args...)
 	if err != nil {

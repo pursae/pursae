@@ -26,6 +26,8 @@ func dbSetupForTest(t *testing.T) (*dbSetup, string) {
 	return newDBSetup(cfg, "tok-123"), dir
 }
 
+// dbSetupDo makes a request as a browser would: a redirect within the setup screen is followed with
+// the cookies it set (the token moves from the URL into a cookie).
 func dbSetupDo(s *dbSetup, method, target string, form url.Values) *httptest.ResponseRecorder {
 	var r *http.Request
 	if form != nil {
@@ -36,6 +38,14 @@ func dbSetupDo(s *dbSetup, method, target string, form url.Values) *httptest.Res
 	}
 	w := httptest.NewRecorder()
 	s.ServeHTTP(w, r)
+	if loc := w.Header().Get("Location"); w.Code == http.StatusSeeOther && len(w.Result().Cookies()) > 0 {
+		next := httptest.NewRequest(http.MethodGet, loc, nil)
+		for _, c := range w.Result().Cookies() {
+			next.AddCookie(c)
+		}
+		w = httptest.NewRecorder()
+		s.ServeHTTP(w, next)
+	}
 	return w
 }
 
@@ -190,5 +200,24 @@ func TestUseSetupTokenStoresTheScreensToken(t *testing.T) {
 	}
 	if want := sha256.Sum256([]byte("tok-123")); string(h) != string(want[:]) {
 		t.Errorf("stored hash %x, want the screen's token", h)
+	}
+}
+
+// The token in the link moves into an HttpOnly cookie and leaves the URL (O-34).
+func TestDBSetupTokenLeavesURL(t *testing.T) {
+	s, _ := dbSetupForTest(t)
+	r := httptest.NewRequest(http.MethodGet, "/wp-admin/install?token=tok-123&language=en_US", nil)
+	w := httptest.NewRecorder()
+	s.ServeHTTP(w, r)
+	if w.Code != http.StatusSeeOther || w.Header().Get("Location") != "/wp-admin/install?language=en_US" {
+		t.Fatalf("token in the URL: %d %q", w.Code, w.Header().Get("Location"))
+	}
+	cks := w.Result().Cookies()
+	if len(cks) != 1 || !cks[0].HttpOnly || strings.Contains(cks[0].Value, "tok-123") {
+		t.Fatalf("cookie: %+v", cks)
+	}
+	w = dbSetupDo(s, "GET", "/wp-admin/install?token=tok-123", nil)
+	if strings.Contains(w.Body.String(), "tok-123") {
+		t.Error("the language step carries the token in the page")
 	}
 }

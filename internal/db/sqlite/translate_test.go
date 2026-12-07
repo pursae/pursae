@@ -14,8 +14,8 @@ func TestTranslate(t *testing.T) {
 		`SELECT '$1', "a::b" FROM t -- $2 ::int`:                                                  `SELECT '$1', "a::b" FROM t -- $2 ::int`,
 		`SELECT sum(total)::float8, (meta->>'n')::int, x::text FROM t`:                            `SELECT CAST(pursae_dec_sum(total) AS REAL), CAST((pursae_jtext(meta, 'n')) AS INTEGER), CAST(x AS TEXT) FROM t`,
 		`SELECT p.price::numeric(19,4) FROM p`:                                                    `SELECT CAST(p.price AS REAL) FROM p`,
-		`SELECT * FROM t WHERE id = ANY($1::bigint[])`:                                            `SELECT * FROM t WHERE id IN (SELECT value FROM json_each(pursae_pgarray(?1, 'bigint')))`,
-		`SELECT * FROM t WHERE id <> ALL($1)`:                                                     `SELECT * FROM t WHERE id NOT IN (SELECT value FROM json_each(?1))`,
+		`SELECT * FROM t WHERE id = ANY($1::bigint[])`:                                            `SELECT * FROM t WHERE id IN (SELECT value FROM json_each(pursae_pgarray(?1, 'bigint')) UNION ALL SELECT NULL WHERE (pursae_pgarray(?1, 'bigint')) IS NULL)`,
+		`SELECT * FROM t WHERE id <> ALL($1)`:                                                     `SELECT * FROM t WHERE id NOT IN (SELECT value FROM json_each(?1) UNION ALL SELECT NULL WHERE (?1) IS NULL)`,
 		`SELECT * FROM t WHERE s = ANY(ARRAY['a', 'b'])`:                                          `SELECT * FROM t WHERE s IN ('a', 'b')`,
 		`SELECT id FROM jobs WHERE run_at <= now() ORDER BY id LIMIT 1 FOR UPDATE SKIP LOCKED`:    `SELECT id FROM jobs WHERE run_at <= now() ORDER BY id LIMIT 1 `,
 		`SELECT 1 FROM t FOR UPDATE OF t`:                                                         `SELECT 1 FROM t `,
@@ -521,5 +521,52 @@ func TestDateArithmeticNonUTCLocalZone(t *testing.T) {
 	}
 	if err := d.QueryRow(ctx, `SELECT $1::date - $2::date`, "2026-12-31 05:00:00", "2026-12-31 01:00:00").Scan(&diffSameUTCDay); err != nil || diffSameUTCDay != 0 {
 		t.Errorf("same-UTC-day date diff in EDT = %d, %v; want 0", diffSameUTCDay, err)
+	}
+}
+
+// O-31: NULL arrays in ANY/ALL, bigint array literals, quoted "NULL" elements and E'…' literals keep
+// PostgreSQL's meaning.
+func TestTranslateNullsAndLiterals(t *testing.T) {
+	d := openTest(t)
+	ctx := context.Background()
+	if _, err := d.Exec(ctx, `CREATE TABLE t (id integer PRIMARY KEY)`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := d.Exec(ctx, `INSERT INTO t VALUES (1)`); err != nil {
+		t.Fatal(err)
+	}
+	var n int
+	// NOT (id = ANY(NULL)) is NULL in PostgreSQL: the row is not counted.
+	if err := d.QueryRow(ctx, `SELECT count(*) FROM t WHERE NOT (id = ANY($1::bigint[]))`, nil).Scan(&n); err != nil || n != 0 {
+		t.Errorf("NOT (id = ANY(NULL)) counted %d, %v\n%s", n, err, Translate(`SELECT count(*) FROM t WHERE NOT (id = ANY($1::bigint[]))`))
+	}
+	if err := d.QueryRow(ctx, `SELECT count(*) FROM t WHERE id <> ALL($1::bigint[])`, nil).Scan(&n); err != nil || n != 0 {
+		t.Errorf("id <> ALL(NULL) counted %d, %v", n, err)
+	}
+	if err := d.QueryRow(ctx, `SELECT count(*) FROM t WHERE NOT (id = ANY($1::bigint[]))`, []int64{2}).Scan(&n); err != nil || n != 1 {
+		t.Errorf("NOT (id = ANY({2})) counted %d, %v", n, err)
+	}
+	// bigint elements keep every digit; a quoted "NULL" is a string
+	if got, ok := pgArrayLiteral(`'{9007199254740993,1}'`, "bigint"); !ok || got != `[9007199254740993,1]` {
+		t.Errorf("bigint array literal = %s", got)
+	}
+	if got, ok := pgArrayLiteral(`'{"NULL",NULL}'`, "text"); !ok || got != `["NULL",null]` {
+		t.Errorf("text array literal = %s", got)
+	}
+	var s string
+	if err := d.QueryRow(ctx, `SELECT E'a\nb\'c\\d\x41\101ç'`).Scan(&s); err != nil || s != "a\nb'c\\dAAç" {
+		t.Errorf("E'…' = %q, %v\n%s", s, err, Translate(`SELECT E'a\nb\'c\\d\x41\101ç'`))
+	}
+}
+
+// The translation cache stays bounded however many distinct statements go through it (H-19.1).
+func TestTranslateCacheBounded(t *testing.T) {
+	for i := 0; i < translatedMax+100; i++ {
+		Translate(fmt.Sprintf("SELECT %d", i))
+	}
+	n := 0
+	translated.Range(func(_, _ any) bool { n++; return true })
+	if n > translatedMax {
+		t.Errorf("cache holds %d statements, cap %d", n, translatedMax)
 	}
 }

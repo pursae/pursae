@@ -37,14 +37,18 @@ func (s *Store) GetRevision(ctx context.Context, id int64) (*Revision, error) {
 	return scanRevision(s.Pool.QueryRow(ctx, `SELECT `+revisionCols+` FROM post_revisions WHERE id = $1`, id))
 }
 
-// ListRevisions returns a post's revisions, newest first (wp_get_post_revisions()); autosaves are
-// skipped unless asked for.
+// MaxListedRevisions bounds ListRevisions: with PURSAE_POST_REVISIONS=-1 (keep all) a post edited
+// for years would otherwise load every revision, content included, on each revisions screen.
+const MaxListedRevisions = 1000
+
+// ListRevisions returns a post's revisions, newest first (wp_get_post_revisions()), at most
+// MaxListedRevisions of them; autosaves are skipped unless asked for.
 func (s *Store) ListRevisions(ctx context.Context, postID int64, autosaves bool) ([]*Revision, error) {
 	q := `SELECT ` + revisionCols + ` FROM post_revisions WHERE post_id = $1`
 	if !autosaves {
 		q += ` AND NOT is_autosave`
 	}
-	rows, err := s.Pool.Query(ctx, q+` ORDER BY created_at DESC, id DESC`, postID)
+	rows, err := s.Pool.Query(ctx, q+` ORDER BY created_at DESC, id DESC LIMIT $2`, postID, MaxListedRevisions)
 	if err != nil {
 		return nil, err
 	}

@@ -179,8 +179,8 @@ func SaveIn(uploadsDir, sub, filename string, r io.Reader, reserved func(sub str
 			err = ErrType
 		} else if real != "" {
 			ext := formatExt(strings.TrimPrefix(real, "image/"))
-			fixed := uniqueName(dir, strings.TrimSuffix(name, filepath.Ext(name))+ext, taken...)
-			if err = os.Rename(dst, filepath.Join(dir, fixed)); err == nil {
+			var fixed string
+			if fixed, err = moveToFreeName(dst, dir, strings.TrimSuffix(name, filepath.Ext(name))+ext, taken); err == nil {
 				name, dst, mime = fixed, filepath.Join(dir, fixed), real
 			}
 		}
@@ -198,6 +198,36 @@ func SaveIn(uploadsDir, sub, filename string, r io.Reader, reserved func(sub str
 		return nil, err
 	}
 	return &Stored{RelPath: filepath.ToSlash(filepath.Join(sub, name)), Size: n, Mime: mime, Original: filename}, nil
+}
+
+// moveToFreeName moves src to a free name in dir (uniqueName of want) without ever replacing a file:
+// a plain rename after uniqueName could overwrite one a parallel upload claimed in between. The new
+// name is claimed with a hard link (which fails on an existing name), or, where the file system has
+// no hard links, with an O_EXCL placeholder that the rename then replaces.
+func moveToFreeName(src, dir, want string, taken []string) (string, error) {
+	for try := 0; ; try++ {
+		name := uniqueName(dir, want, taken...)
+		dst := filepath.Join(dir, name)
+		err := os.Link(src, dst)
+		if err == nil {
+			_ = os.Remove(src)
+			return name, nil
+		}
+		if !errors.Is(err, fs.ErrExist) {
+			var f *os.File
+			if f, err = os.OpenFile(dst, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644); err == nil {
+				f.Close()
+				if err = os.Rename(src, dst); err != nil {
+					os.Remove(dst)
+					return "", err
+				}
+				return name, nil
+			}
+		}
+		if !errors.Is(err, fs.ErrExist) || try >= 20 {
+			return "", err
+		}
+	}
 }
 
 // uniqueName is wp_unique_filename(): name.ext, name-1.ext, name-2.ext …, also avoiding

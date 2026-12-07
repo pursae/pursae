@@ -135,9 +135,11 @@ func (s *Store) QueryComments(ctx context.Context, q CommentQuery) ([]*Comment, 
 	if q.Page < 1 {
 		q.Page = 1
 	}
-	window := limitOffset(q.PerPage, q.Page)
+	var window string
 	if q.Offset > 0 {
-		window = fmt.Sprintf(" LIMIT %d OFFSET %d", q.PerPage, q.Offset)
+		window = limitOffsetN(&args, int64(q.PerPage), int64(q.Offset))
+	} else {
+		window = limitOffset(&args, q.PerPage, q.Page)
 	}
 	rows, err := s.Pool.Query(ctx, `SELECT `+prefixed("c", commentCols)+` FROM comments c WHERE `+cond+
 		` ORDER BY `+order+` `+dir+`, c.id `+dir+window, args...)
@@ -149,8 +151,14 @@ func (s *Store) QueryComments(ctx context.Context, q CommentQuery) ([]*Comment, 
 }
 
 // SetCommentStatus is wp_set_comment_status(); trashing remembers the previous status for untrash.
+// The status change and the post's comment count are one transaction.
 func (s *Store) SetCommentStatus(ctx context.Context, id int64, status string) error {
-	c, err := s.GetComment(ctx, id)
+	tx, err := s.Pool.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(ctx) //nolint:errcheck // a no-op after Commit
+	c, err := scanComment(tx.QueryRow(ctx, `SELECT `+commentCols+` FROM comments WHERE id = $1`, id))
 	if err != nil {
 		return err
 	}
@@ -158,48 +166,69 @@ func (s *Store) SetCommentStatus(ctx context.Context, id int64, status string) e
 	case "trash", "spam":
 		// Only a real change remembers the previous status: trashing a trashed comment again (a stale
 		// list) must not make "trash" the status Restore goes back to.
-		_, err = s.Pool.Exec(ctx, `UPDATE comments SET status = $2, meta = meta || jsonb_build_object('_wp_trash_meta_status', status::text)
+		_, err = tx.Exec(ctx, `UPDATE comments SET status = $2, meta = meta || jsonb_build_object('_wp_trash_meta_status', status::text)
 			WHERE id = $1 AND status <> $2`, id, status)
 	case "restore":
 		// A remembered status equal to the current one (written before the guard above) would leave
 		// the comment where it is: such a comment comes back as pending.
-		_, err = s.Pool.Exec(ctx, `UPDATE comments SET status = CASE
+		_, err = tx.Exec(ctx, `UPDATE comments SET status = CASE
 				WHEN meta->>'_wp_trash_meta_status' IN ('approved', 'pending', 'spam', 'trash') AND meta->>'_wp_trash_meta_status' <> status::text
 				THEN meta->>'_wp_trash_meta_status' ELSE 'pending' END,
 			meta = meta - '_wp_trash_meta_status' WHERE id = $1`, id)
 	default:
-		_, err = s.Pool.Exec(ctx, `UPDATE comments SET status = $2 WHERE id = $1`, id, status)
+		_, err = tx.Exec(ctx, `UPDATE comments SET status = $2 WHERE id = $1`, id, status)
 	}
 	if err != nil {
 		return err
 	}
-	return s.RecountComments(ctx, c.PostID)
+	if err := recountComments(ctx, tx, c.PostID); err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
 }
 
-// UpdateComment saves the fields editable on comment.php.
+// UpdateComment saves the fields editable on comment.php, with the post's comment count, in one
+// transaction.
 func (s *Store) UpdateComment(ctx context.Context, c *Comment) error {
 	validComment(c)
-	_, err := s.Pool.Exec(ctx, `UPDATE comments SET author_name = $2, author_email = $3, author_url = $4, content = $5,
-		status = $6, created_at = $7 WHERE id = $1`, c.ID, c.AuthorName, c.AuthorEmail, c.AuthorURL, c.Content, c.Status, c.CreatedAt)
+	tx, err := s.Pool.Begin(ctx)
 	if err != nil {
 		return err
 	}
-	return s.RecountComments(ctx, c.PostID)
+	defer tx.Rollback(ctx) //nolint:errcheck // a no-op after Commit
+	if _, err := tx.Exec(ctx, `UPDATE comments SET author_name = $2, author_email = $3, author_url = $4, content = $5,
+		status = $6, created_at = $7 WHERE id = $1`, c.ID, c.AuthorName, c.AuthorEmail, c.AuthorURL, c.Content, c.Status, c.CreatedAt); err != nil {
+		return err
+	}
+	if err := recountComments(ctx, tx, c.PostID); err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
 }
 
-// DeleteComment removes a comment permanently; replies are re-parented to its parent.
+// DeleteComment removes a comment permanently; replies are re-parented to its parent. The re-parenting,
+// the delete and the post's comment count are one transaction: a failure part way no longer leaves
+// replies pointing at the wrong parent or a stale count.
 func (s *Store) DeleteComment(ctx context.Context, id int64) error {
-	c, err := s.GetComment(ctx, id)
+	tx, err := s.Pool.Begin(ctx)
 	if err != nil {
 		return err
 	}
-	if _, err := s.Pool.Exec(ctx, `UPDATE comments SET parent_id = $2 WHERE parent_id = $1`, id, nullable(c.ParentID)); err != nil {
+	defer tx.Rollback(ctx) //nolint:errcheck // a no-op after Commit
+	c, err := scanComment(tx.QueryRow(ctx, `SELECT `+commentCols+` FROM comments WHERE id = $1`, id))
+	if err != nil {
 		return err
 	}
-	if _, err := s.Pool.Exec(ctx, `DELETE FROM comments WHERE id = $1`, id); err != nil {
+	if _, err := tx.Exec(ctx, `UPDATE comments SET parent_id = $2 WHERE parent_id = $1`, id, nullable(c.ParentID)); err != nil {
 		return err
 	}
-	return s.RecountComments(ctx, c.PostID)
+	if _, err := tx.Exec(ctx, `DELETE FROM comments WHERE id = $1`, id); err != nil {
+		return err
+	}
+	if err := recountComments(ctx, tx, c.PostID); err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
 }
 
 // NonPublicCommentedPosts returns the posts that are not public (unpublished or password

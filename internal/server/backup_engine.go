@@ -901,6 +901,12 @@ func (s *Server) bmgrRunRestore(ctx context.Context, j *bmgrJob, req bmgrRestore
 		}
 		conn.Release()
 		s.bmgrLog(j, "database restored: %d tables", len(plan.Tables))
+		if plan.Tables["posts"] || plan.Tables["search_stem_state"] {
+			if err := bmgrRebuildSearchStem(ctx, s.store.Pool); err != nil {
+				s.bmgrUpdate(j, func(j *bmgrJob) { j.Warnings++ })
+				s.bmgrLog(j, "WARNING: rebuilding the search index: %v (it is rebuilt when the site language changes)", err)
+			}
+		}
 		if reseal != nil && reseal.n > 0 {
 			s.bmgrLog(j, "%d stored secrets (mail, CDN, payment, API and translation keys, two-factor apps) were re-encrypted for this site; Pursae Security backup codes made on the other site must be generated again", reseal.n)
 		}
