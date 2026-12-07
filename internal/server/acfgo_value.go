@@ -1039,7 +1039,7 @@ func (s *Server) acfgoFormat(ctx context.Context, f acfField, v any) any {
 		case "id":
 			return id
 		case "url":
-			if a, err := s.store.GetAttachment(ctx, id); err == nil {
+			if a, err := s.store.GetAttachment(ctx, id); err == nil && s.acfgoAttachmentReadable(ctx, a) {
 				return s.uploadURL(ctx, a.FilePath)
 			}
 			return nil
@@ -1053,7 +1053,7 @@ func (s *Server) acfgoFormat(ctx context.Context, f acfField, v any) any {
 			case "id":
 				out = append(out, id)
 			case "url":
-				if a, err := s.store.GetAttachment(ctx, id); err == nil {
+				if a, err := s.store.GetAttachment(ctx, id); err == nil && s.acfgoAttachmentReadable(ctx, a) {
 					out = append(out, s.uploadURL(ctx, a.FilePath))
 				}
 			default:
@@ -1119,13 +1119,7 @@ func (s *Server) acfgoFormat(ctx context.Context, f acfField, v any) any {
 			// Drafts, private and future posts stay hidden from whoever may not read them: on REST
 			// (the requester) and on the front end alike (the visitor of the page, anonymous when the
 			// render does not say), or get_field() would hand a theme other users' unpublished posts.
-			rv := acfgoRESTViewerFrom(ctx)
-			if rv == nil {
-				rv = &acfgoRESTViewer{}
-				if rc := renderFrom(ctx); rc != nil {
-					rv.u = rc.user
-				}
-			}
+			rv := acfgoViewerOf(ctx)
 			if !rv.canReadPost(p) {
 				continue
 			}
@@ -1193,8 +1187,19 @@ func (s *Server) acfgoFormat(ctx context.Context, f acfField, v any) any {
 			if u := s.acfgoUserByID(ctx, id); u != nil {
 				m := s.acfgoUserMap(ctx, u)
 				if rv := acfgoRESTViewerFrom(ctx); rv != nil && !(rv.u != nil && (rv.u.ID == u.ID || rv.u.Can("list_users", nil))) {
-					delete(m, "user_email") // REST: not public, like the core users endpoint
-					delete(m, "user_registered")
+					// REST: only what the core users endpoint shows such a requester (view context:
+					// id, name, url, description, slug, avatar), and only for users with published
+					// content, the users it lists at all. First/last name and nickname are edit
+					// context; email and registration date are private.
+					var public bool
+					_ = s.store.Pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM posts WHERE author_id = $1 AND status = 'publish' AND type IN ('post','page'))`, u.ID).Scan(&public)
+					if !public {
+						m = map[string]any{"ID": u.ID}
+					} else {
+						for _, k := range []string{"user_email", "user_registered", "user_firstname", "user_lastname", "nickname"} {
+							delete(m, k)
+						}
+					}
 				}
 				out = append(out, m)
 			}
@@ -1313,7 +1318,7 @@ func acfgoEmbedHTML(u string, width, height int) string {
 // acfgoAttachmentArray is acf_get_attachment(): the image/file array of the "Image Array" format.
 func (s *Server) acfgoAttachmentArray(ctx context.Context, id int64) map[string]any {
 	a, err := s.store.GetAttachment(ctx, id)
-	if err != nil {
+	if err != nil || !s.acfgoAttachmentReadable(ctx, a) {
 		return nil
 	}
 	typ, sub, _ := strings.Cut(a.Mime, "/")

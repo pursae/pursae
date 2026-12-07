@@ -138,7 +138,7 @@ func (s *Server) acfgoRenderScreen(c *gin.Context, screen string) {
 	if len(groups) == 0 {
 		return
 	}
-	body, media, _ := s.acfgoBoxes(ctx, groups, o, kind, postID)
+	body, media, _ := s.acfgoBoxes(withPluginUser(ctx, currentUser(c)), groups, o, kind, postID) // the editor, for the pickers
 	var hide []string
 	if editor == "classic" {
 		for _, g := range groups {
@@ -712,8 +712,9 @@ func (s *Server) acfgoQueryPostsAjax(c *gin.Context) {
 	}
 	out := []item{}
 	if acfgoStr(f["type"]) == "user" { // user field: search users (the ajax select)
-		for _, tu := range s.acfgoUserChoices(ctx, f, strings.TrimSpace(c.Query("s"))) {
-			t := tu.DisplayName + " (" + tu.Login + ")"
+		uctx := withPluginUser(ctx, currentUser(c))
+		for _, tu := range s.acfgoUserChoices(uctx, f, strings.TrimSpace(c.Query("s"))) {
+			t := acfgoUserLabel(uctx, tu)
 			out = append(out, item{tu.ID, esc(t), t})
 		}
 		c.JSON(http.StatusOK, gin.H{"success": true, "data": out})
@@ -723,13 +724,7 @@ func (s *Server) acfgoQueryPostsAjax(c *gin.Context) {
 	if typ != "" && !containsStr(acfgoAllowedTypes(f), typ) {
 		typ = "-" // the type filter narrows the field's post types; it cannot name another one
 	}
-	u := currentUser(c)
-	for _, p := range s.acfgoPostChoices(ctx, f, strings.TrimSpace(c.Query("s")), typ) {
-		// The search also matches content: never answer with posts the user may not read (other
-		// users' drafts and private posts for a contributor).
-		if p.Status != "publish" && !u.Can("read_post", p) {
-			continue
-		}
+	for _, p := range s.acfgoPostChoices(ctx, currentUser(c), f, strings.TrimSpace(c.Query("s")), typ) {
 		out = append(out, item{p.ID, s.acfgoRelItemLabel(ctx, f, p), defaultStr(p.Title, "(no title)")})
 	}
 	c.JSON(http.StatusOK, gin.H{"success": true, "data": out})
@@ -816,8 +811,8 @@ func (s *Server) acfgoAdminPage(c *gin.Context) bool {
 		}
 	}
 	d := acfgoOptionsData{Page: op, Nonce: s.nonce(c, "acfgo-options_"+op.MenuSlug), Validate: s.nonce(c, "acfgo-validate"), HasSide: len(side) > 0, HasBoxes: len(groups) > 0}
-	mb, media1, _ := s.acfgoBoxes(ctx, main, o, "options", 0)
-	sb, media2, _ := s.acfgoBoxes(ctx, side, o, "options", 0)
+	mb, media1, _ := s.acfgoBoxes(withPluginUser(ctx, u), main, o, "options", 0)
+	sb, media2, _ := s.acfgoBoxes(withPluginUser(ctx, u), side, o, "options", 0)
 	d.Boxes, d.SideBoxes = template.HTML(mb), template.HTML(sb)
 	s.pageAssets(c).Script("acfgo-input", "postbox").Style("acfgo")
 	if media1 || media2 {

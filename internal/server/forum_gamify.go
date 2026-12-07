@@ -973,7 +973,7 @@ type forumOverview struct {
 
 // forumOverview gathers the Overview tab: totals, the moderation queue, a 30-day series, top
 // contributors and recent activity.
-func (s *Server) forumOverview(ctx context.Context) (*forumOverview, error) {
+func (s *Server) forumOverview(ctx context.Context, viewer *store.User) (*forumOverview, error) {
 	o := &forumOverview{}
 	spam := "coalesce(p.meta->>'" + forumMetaSpam + "','') = 'true'"
 	notSpam := forumNotSpam("p")
@@ -1051,7 +1051,7 @@ func (s *Server) forumOverview(ctx context.Context) (*forumOverview, error) {
 	if o.Top, _, err = s.forumMembers(ctx, forumMemberQuery{Sort: "points", PerPage: 10, Admin: true, PostedOnly: true}); err != nil {
 		return nil, err
 	}
-	if o.Recent, _, err = s.forumActivity(ctx, "", 0, 1, 15); err != nil {
+	if o.Recent, _, err = s.forumActivity(ctx, viewer, "", 0, 1, 15); err != nil {
 		return nil, err
 	}
 	return o, nil

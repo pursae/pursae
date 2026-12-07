@@ -465,7 +465,7 @@ func (api *restAPI) listPosts(c *gin.Context, r *restRequest, typ string) {
 	if ids, ok := r.IDs(c, "exclude"); ok {
 		q.ExcludeID = ids
 	}
-	q.ExcludeID = append(q.ExcludeID, s.gooListingExclude(withPluginUser(c.Request.Context(), u), "post")...) // Goocommerce Memberships
+	q.ExcludeID = append(q.ExcludeID, s.gooListingExclude(withPluginUser(c.Request.Context(), u), gooPostListingKind(c.Query("search")))...) // Goocommerce Memberships
 	if !restCollectionFilters(c, r, s.loc(), &q) {
 		return
 	}

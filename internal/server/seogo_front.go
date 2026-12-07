@@ -1016,8 +1016,16 @@ func (s *Server) seogoAfterSave(ctx context.Context, p *store.Post) {
 	}
 	if p.Status == "publish" && o.Modules["indexnow"] {
 		// Only what the sitemap lists: public post types, no noindex/password/excluded/canonical elsewhere.
+		// The sitemap's exclusions too: Memberships "hide completely" and the store's private pages.
 		loc := s.seogoPostLoc(ctx, s.links(ctx), p)
-		if slices.Contains(s.sitemapPostTypes(ctx), p.Type) && s.seogoIndexable(o, p, loc, idSet(o.SitemapExclude)) {
+		excluded := idSet(o.SitemapExclude)
+		for _, id := range s.gooPublicExclude(ctx, []string{p.Type}) {
+			excluded[id] = true
+		}
+		for id := range s.seogoStorePrivatePages(ctx) {
+			excluded[id] = true
+		}
+		if slices.Contains(s.sitemapPostTypes(ctx), p.Type) && s.seogoIndexable(o, p, loc, excluded) {
 			s.seogoIndexNow(ctx, []string{loc})
 		}
 	}

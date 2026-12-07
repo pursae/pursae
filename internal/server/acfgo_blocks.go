@@ -214,7 +214,7 @@ func (s *Server) acfgoBlockFormAjax(c *gin.Context) {
 	_ = json.Unmarshal([]byte(c.PostForm("data")), &data)
 	groups := s.acfgoGroupsFor(ctx, &acfScreen{Block: name, User: currentUser(c)})
 	o := &acfObject{Kind: "block", Prefix: name, meta: orEmptyMap(data)}
-	html, _, _ := s.acfgoBoxes(ctx, groups, o, "form", 0)
+	html, _, _ := s.acfgoBoxes(withPluginUser(ctx, currentUser(c)), groups, o, "form", 0)
 	if len(groups) == 0 {
 		html = `<p class="acf-block-no-fields">This block contains no editable fields. Assign a field group to the block with the Block location rule.</p>`
 	}

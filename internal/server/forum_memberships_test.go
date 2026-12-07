@@ -66,4 +66,26 @@ func TestForumMembershipsRestrictedTopic(t *testing.T) {
 	if _, b := anon("/wp-json/forum/v1/forums/" + itoa64(fid) + "/topics"); strings.Contains(b, "VFMSECRET") || !strings.Contains(b, "VFMOPENCONTENT") {
 		t.Errorf("topic list: restricted text listed or open topic missing: %s", b)
 	}
+	// Site-wide lists (recent topics, search/profile activity) leave the restricted topic out for a
+	// visitor, at the source.
+	recent, err := srv.forumRecentTopics(ctx, nil, 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tp := range recent {
+		if tp.ID == secret.ID {
+			t.Error("recent topics list the restricted topic to a visitor")
+		}
+	}
+	hits, _, err := srv.forumActivity(ctx, nil, "VFMSECRETREPLY", 0, 1, 20)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(hits) != 0 {
+		t.Errorf("forum search finds the restricted topic's reply for a visitor: %d hits", len(hits))
+	}
+	// An unknown plan named by plans="" matches nobody (not "any plan").
+	if plans := srv.gmemShortcodePlans(ctx, ` plans="no-such-plan"`); plans == nil || len(plans) != 0 {
+		t.Errorf("unknown plans attribute: %v (want an empty, non-nil list)", plans)
+	}
 }

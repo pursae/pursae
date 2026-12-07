@@ -527,11 +527,26 @@ func forumPublishedForumsSQL(t string) string {
 	return `EXISTS (SELECT 1 FROM posts f WHERE f.id = ` + t + `.parent_id AND f.type = 'forum' AND f.status = 'publish')`
 }
 
-// forumRecentTopics are the n most recently active published topics of published forums.
-func (s *Server) forumRecentTopics(ctx context.Context, n int) ([]*forumTopic, error) {
+// forumViewer is the visitor of c; nil (anonymous) when rendered without a request.
+func forumViewer(c *gin.Context) *store.User {
+	if c == nil {
+		return nil
+	}
+	return currentUser(c)
+}
+
+// forumHidesTopic reports whether Memberships keeps topic id from viewer (moderators see everything),
+// the rule forumTopicReadable applies to a single topic, for the site-wide lists.
+func (s *Server) forumHidesTopic(ctx context.Context, viewer *store.User, id int64) bool {
+	return !viewer.Can(capForumModerate, nil) && s.gmemHidesPost(ctx, viewer, id)
+}
+
+// forumRecentTopics are the n most recently active published topics of published forums that viewer
+// may read (Memberships-restricted topics are left out for non-members).
+func (s *Server) forumRecentTopics(ctx context.Context, viewer *store.User, n int) ([]*forumTopic, error) {
 	rows, err := s.store.Pool.Query(ctx, `SELECT `+forumPrefixed("p")+` FROM posts p WHERE p.type = 'topic' AND p.status = 'publish'
 		AND `+forumNotSpam("p")+` AND `+forumPublishedForumsSQL("p")+`
-		ORDER BY p.meta->>'`+forumMetaLastActive+`' DESC, p.id DESC LIMIT $1`, n) // posts_forum_recent
+		ORDER BY p.meta->>'`+forumMetaLastActive+`' DESC, p.id DESC LIMIT $1`, n*3) // posts_forum_recent; room for hidden ones
 	if err != nil {
 		return nil, err
 	}
@@ -539,12 +554,23 @@ func (s *Server) forumRecentTopics(ctx context.Context, n int) ([]*forumTopic, e
 	if err != nil {
 		return nil, err
 	}
-	return s.forumTopicsFrom(ctx, posts, false)
+	list, err := s.forumTopicsFrom(ctx, posts, false)
+	if err != nil {
+		return nil, err
+	}
+	out := list[:0]
+	for _, t := range list {
+		if len(out) < n && !s.forumHidesTopic(ctx, viewer, t.ID) {
+			out = append(out, t)
+		}
+	}
+	return out, nil
 }
 
 // forumActivity lists published topics and replies (newest first) of published topics in published
 // forums: matching term (search) and/or by authorID (profile). It returns one page and the total.
-func (s *Server) forumActivity(ctx context.Context, term string, authorID int64, page, per int) ([]*forumHit, int, error) {
+// Topics (and their replies) Memberships keeps from viewer are left out of the page.
+func (s *Server) forumActivity(ctx context.Context, viewer *store.User, term string, authorID int64, page, per int) ([]*forumHit, int, error) {
 	args := []any{}
 	arg := func(v any) string { args = append(args, v); return "$" + strconv.Itoa(len(args)) }
 	where := []string{"p.type IN ('topic','reply')", "p.status = 'publish'", forumNotSpam("p"), "t.status = 'publish'", forumNotSpam("t"),
@@ -625,7 +651,7 @@ func (s *Server) forumActivity(ctx context.Context, term string, authorID int64,
 	out := make([]*forumHit, 0, len(refs))
 	for _, r := range refs {
 		t := topics[r.topic]
-		if t == nil {
+		if t == nil || s.forumHidesTopic(ctx, viewer, t.ID) {
 			continue
 		}
 		h := &forumHit{Topic: t, URL: t.URL, At: t.CreatedAt, Author: t.Author, Excerpt: forumExcerpt(t.Content, 40)}
@@ -919,6 +945,11 @@ func (s *Server) forumPostReply(c *gin.Context, rt forumRoute, u *store.User) {
 	f, err := s.forumByID(ctx, t.ForumID)
 	mod := u.Can(capForumModerate, nil)
 	if err != nil && !mod {
+		s.forumNotFound(c)
+		return
+	}
+	// A member who may not read the topic (Memberships) may not reply to it either.
+	if !s.forumTopicReadable(ctx, u, t, err == nil) {
 		s.forumNotFound(c)
 		return
 	}

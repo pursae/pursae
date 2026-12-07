@@ -504,7 +504,7 @@ func (api *restAPI) search(c *gin.Context, r *restRequest) {
 		posts, n, _ := s.store.QueryPosts(c, store.PostQuery{Types: types, Statuses: []string{"publish"}, Search: c.Query("search"), PerPage: per, Page: page,
 			ExcludePassworded: c.Query("search") != "" && restCurrent(c) == nil, // WP_Query::parse_search() for logged-out requests
 			// Memberships "hide completely": same exclusion as the front search and wp/v2/posts.
-			ExcludeID: s.gooListingKinds(withPluginUser(c.Request.Context(), restCurrent(c)), types)})
+			ExcludeID: s.gooListingKindsSearch(withPluginUser(c.Request.Context(), restCurrent(c)), types, c.Query("search"))})
 		total = n
 		for _, p := range posts {
 			out = append(out, map[string]any{"id": p.ID, "title": p.Title, "url": s.links(c).Permalink(p), "type": "post", "subtype": p.Type})

@@ -804,7 +804,7 @@ func (s *Server) queryMainPosts(ctx context.Context, q *siteQuery, u *store.User
 			return nil, 0, perPage, nil
 		}
 	}
-	pq.ExcludeID = append(pq.ExcludeID, s.gooListingExclude(withPluginUser(ctx, u), "post")...) // Goocommerce Memberships
+	pq.ExcludeID = append(pq.ExcludeID, s.gooListingExclude(withPluginUser(ctx, u), gooPostListingKind(pq.Search))...) // Goocommerce Memberships
 	posts, total, err := s.store.QueryPosts(ctx, pq)
 	if err == nil && q.Kind == "home" && q.Paged <= 1 {
 		posts, err = s.prependSticky(ctx, posts, pq)

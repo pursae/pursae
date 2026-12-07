@@ -246,7 +246,7 @@ func (s *Server) forumRecentTopicsHTML(ctx context.Context, c *gin.Context, n in
 	if n > 50 {
 		n = 50
 	}
-	topics, err := s.forumRecentTopics(ctx, n) // published topics of published forums only
+	topics, err := s.forumRecentTopics(ctx, forumViewer(c), n) // published topics of published forums only
 	if err != nil || len(topics) == 0 {
 		return ""
 	}
