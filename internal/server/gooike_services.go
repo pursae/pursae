@@ -485,7 +485,7 @@ func gooikeEmbedFor(st *gooikeSettings, src string) (key, name string) {
 // tags with data-gooike-category="<key>" is held back in that category. Scripts already inert,
 // the necessary ones of the script manager and Pursae Cookie's own are left alone.
 func gooikeBlockScripts(st *gooikeSettings, doc string) string {
-	if !strings.Contains(doc, "<script") {
+	if !containsFold(doc, "<script") {
 		return doc
 	}
 	necessary := ""

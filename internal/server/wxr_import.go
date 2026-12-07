@@ -303,6 +303,8 @@ func (s *Server) wxrImportJob(ctx context.Context, raw map[string]any) error {
 		return readCloser{bufio.NewReaderSize(f, 1<<20), f}, nil
 	}, wxrImportOptions{Authors: p.Authors, FetchAttachments: p.Fetch})
 	if err != nil {
+		// Whatever was imported before the error is live: the cached pages must not hide it.
+		s.purgeAll(context.WithoutCancel(ctx))
 		if errors.Is(err, context.Canceled) || ctx.Err() != nil {
 			return err
 		}
@@ -315,6 +317,35 @@ func (s *Server) wxrImportJob(ctx context.Context, raw map[string]any) error {
 	os.Remove(path)
 	setState(wxrImportState{State: "done", Report: rep})
 	return nil
+}
+
+// wxrImportMaxAge is how long an uploaded file may wait for its import (the author step can be left
+// half done; such files are up to 256 MB each).
+const wxrImportMaxAge = 24 * time.Hour
+
+// wxrImportSweep is the wxr_import_cleanup event: it deletes uploaded files older than wxrImportMaxAge
+// whose import is not queued or running.
+func (s *Server) wxrImportSweep(ctx context.Context, now time.Time) {
+	entries, err := os.ReadDir(s.wxrImportDir())
+	if err != nil {
+		return
+	}
+	for _, e := range entries {
+		name := e.Name()
+		token := strings.TrimSuffix(name, ".xml")
+		if e.IsDir() || !wxrTokenRE.MatchString(token) || token+".xml" != name {
+			continue
+		}
+		info, err := e.Info()
+		if err != nil || now.Sub(info.ModTime()) < wxrImportMaxAge {
+			continue
+		}
+		var st wxrImportState
+		if ok, _ := s.store.GetTransient(ctx, wxrStateKey(token), &st); ok && (st.State == "queued" || st.State == "running") {
+			continue
+		}
+		_ = os.Remove(filepath.Join(s.wxrImportDir(), name))
+	}
 }
 
 // readCloser is a buffered reader that closes the file under it.

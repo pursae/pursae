@@ -50,6 +50,7 @@ var coreEvents = []struct{ Name, Recurrence string }{
 	{"wb_import_cleanup", "hourly"},                 // Pursae Web Builder: delete HTML site uploads older than a day (webbuilder_siteimport_admin.go)
 	{"wpgo_geoip_update", "daily"},                  // download DB-IP's monthly IP-to-country database once it is out (geoip.go)
 	{"wp2p_cleanup", "hourly"},                      // WP to Pursae: abandoned uploads, extracted packages, expired tokens, old report lists (wp2p_admin.go)
+	{"wxr_import_cleanup", "hourly"},                // Import (WXR): delete abandoned uploads older than a day (wxr_import.go)
 }
 
 // recurrenceInterval maps a recurrence name to its interval: the WordPress names above, or
@@ -136,6 +137,7 @@ func (s *Server) jobHandlers() map[string]jobHandler {
 		"goo_import_cleanup":                 func(ctx context.Context, _ map[string]any) error { return s.gooImportCleanup(ctx) },
 		"wpgo_geoip_update":                  s.geoipUpdateJob,
 		"wb_import_cleanup":                  func(context.Context, map[string]any) error { s.wbWizSweep(); return nil },
+		"wxr_import_cleanup":                 func(ctx context.Context, _ map[string]any) error { s.wxrImportSweep(ctx, time.Now()); return nil },
 		"wp_mail": func(ctx context.Context, p map[string]any) error {
 			var msg mail.Message
 			raw, _ := json.Marshal(p)

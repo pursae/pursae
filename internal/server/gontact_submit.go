@@ -36,26 +36,28 @@ type gfUpload struct {
 }
 
 type gfSubmission struct {
-	s        *Server
-	c        *gin.Context
-	ctx      context.Context
-	form     *gfForm
-	tags     []*gfTag
-	user     *store.User
-	unitTag  string
-	status   string
-	message  string
-	invalid  []gfInvalid
-	raw      map[string][]string // values as posted (before pipes), by field name
-	posted   map[string][]string // values after pipes: what mail-tags print
-	files    map[string][]gfUpload
-	consent  map[string]string
-	spamLog  []map[string]string
-	skipMail bool
-	hidden   map[string]bool // fields inside conditional groups that are hidden
-	entryID  int64           // the stored gontact_entries row (0: not stored)
-	limited  bool            // refused by the per-address rate limit
-	uploaded int64           // bytes of all uploads so far
+	s *Server
+	// spamMessage replaces the form's spam message when a check has a reason the visitor can act on.
+	spamMessage string
+	c           *gin.Context
+	ctx         context.Context
+	form        *gfForm
+	tags        []*gfTag
+	user        *store.User
+	unitTag     string
+	status      string
+	message     string
+	invalid     []gfInvalid
+	raw         map[string][]string // values as posted (before pipes), by field name
+	posted      map[string][]string // values after pipes: what mail-tags print
+	files       map[string][]gfUpload
+	consent     map[string]string
+	spamLog     []map[string]string
+	skipMail    bool
+	hidden      map[string]bool // fields inside conditional groups that are hidden
+	entryID     int64           // the stored gontact_entries row (0: not stored)
+	limited     bool            // refused by the per-address rate limit
+	uploaded    int64           // bytes of all uploads so far
 
 	remoteIP, userAgent, pageURL string
 	containerPost                int64
@@ -109,6 +111,9 @@ func (s *Server) gontactSubmit(c *gin.Context, f *gfForm, user *store.User, nonc
 	}
 	if sub.is("init") && sub.spam(nonceOK) {
 		sub.status, sub.message = "spam", f.message("spam")
+		if sub.spamMessage != "" {
+			sub.message = sub.spamMessage
+		}
 		slog.Info("gontact form: spam", "form", f.ID, "log", sub.spamLog)
 	}
 	if sub.is("init") && !sub.beforeSendMail() {
@@ -520,6 +525,10 @@ func (sub *gfSubmission) accepted() bool {
 	return ok
 }
 
+// gontactRecaptchaConsentMessage answers a submission without a reCAPTCHA token while Pursae Cookie
+// holds reCAPTCHA back for want of consent.
+const gontactRecaptchaConsentMessage = "This form is protected by reCAPTCHA. Please allow its cookies in the cookie settings, then send the form again."
+
 // spam is WPCF7_Submission::spam() with the disallowed list, reCAPTCHA and Turnstile checks.
 func (sub *gfSubmission) spam(nonceOK bool) bool {
 	if sub.form.isTrue("subscribers_only") && sub.user != nil {
@@ -539,7 +548,12 @@ func (sub *gfSubmission) spam(nonceOK bool) bool {
 	if sub.c.PostForm(gontactHoneypotField) != "" {
 		log("honeypot", "The hidden honeypot field was filled in.")
 	}
-	if present, valid, age := sub.s.gontactCheckTimestamp(sub.c.PostForm(gontactTimestampField), sub.timestamp); present {
+	if present, valid, age := sub.s.gontactCheckTimestamp(sub.c.PostForm(gontactTimestampField), sub.timestamp); !present {
+		// Every rendered form carries the signed timestamp; leaving it out must not skip the check.
+		if gontactMinFillSeconds > 0 {
+			log("timestamp", "The signed form timestamp is missing.")
+		}
+	} else {
 		if !valid || age < 0 {
 			log("timestamp", "The signed form timestamp is invalid.")
 		} else if age < int64(gontactMinFillSeconds) {
@@ -552,7 +566,11 @@ func (sub *gfSubmission) spam(nonceOK bool) bool {
 	if secret := sub.s.revealSecret(sub.s.settings.String("gontact_recaptcha_secret")); secret != "" && sub.s.settings.String("gontact_recaptcha_sitekey") != "" {
 		token := sub.c.PostForm("_wpcf7_recaptcha_response")
 		if token == "" && sub.s.gooikeOn() {
-			// Pursae Cookie holds reCAPTCHA back until the visitor consents; the other checks still apply.
+			// Pursae Cookie holds reCAPTCHA back until the visitor consents. Fail closed (a bot would
+			// simply leave the token out), but tell the visitor how to get through: once they allow
+			// the cookies, reCAPTCHA loads and the next submit carries a token.
+			log("recaptcha", "reCAPTCHA response token is empty (cookies not allowed).")
+			sub.spamMessage = gontactRecaptchaConsentMessage
 		} else if token == "" {
 			log("recaptcha", "reCAPTCHA response token is empty.")
 		} else if score, ok := sub.s.verifyCaptcha(sub.ctx, captchaRecaptchaVerify, secret, token, sub.remoteIP); !ok || score < 0.5 {

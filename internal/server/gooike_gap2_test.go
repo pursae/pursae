@@ -51,6 +51,10 @@ func TestGooikeMoreServices(t *testing.T) {
 	if got := gooikeBlockScripts(&st, `<script src="https://cdn.example.com/matomo.js"></script>`); !strings.Contains(got, `data-gooike-category="statistics"`) {
 		t.Errorf("a Matomo script outside the script manager was not held back: %s", got)
 	}
+	// The quick pre-check ignores letter case, as the tag pattern does.
+	if got := gooikeBlockScripts(&st, `<SCRIPT src="https://cdn.example.com/matomo.js"></SCRIPT>`); !strings.Contains(got, `data-gooike-category="statistics"`) {
+		t.Errorf("an upper-case <SCRIPT> was not held back: %s", got)
+	}
 }
 
 func TestGooikeMoreEmbeds(t *testing.T) {

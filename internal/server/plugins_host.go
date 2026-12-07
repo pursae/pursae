@@ -619,7 +619,7 @@ func pluginRestHeaderAllowed(slug, k, v string) bool {
 		return false
 	}
 	if k == "Location" {
-		return strings.HasPrefix(v, "/") && !strings.HasPrefix(v, "//") && !strings.ContainsAny(v, "\\\r\n")
+		return strings.HasPrefix(v, "/") && !strings.HasPrefix(v, "//") && !strings.Contains(v, "\\") && !hasControlChar(v)
 	}
 	return true
 }
@@ -812,10 +812,16 @@ func (s *Server) pluginAsset(c *gin.Context) {
 	}
 	c.Header("Cache-Control", "public, max-age=604800")
 	c.Header("X-Content-Type-Options", "nosniff")
-	if strings.HasSuffix(rel, ".svg") {
+	if pluginAssetNeedsSandbox(rel) {
 		c.Header("Content-Security-Policy", "sandbox; default-src 'none'; style-src 'unsafe-inline'")
 	}
 	c.Data(http.StatusOK, plugins.AssetContentType(rel), data)
+}
+
+// pluginAssetNeedsSandbox reports whether a plugin asset is served as SVG (any letter case:
+// "x.SVG" gets the same image/svg+xml type) and so needs the sandbox CSP.
+func pluginAssetNeedsSandbox(rel string) bool {
+	return plugins.AssetContentType(rel) == "image/svg+xml"
 }
 
 // pluginStyleTags returns <link> tags for the styles plugins enqueued for where (front|admin).

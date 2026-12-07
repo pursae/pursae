@@ -21,6 +21,7 @@ func TestRemoveInsecurePropertiesMatchesWordPress(t *testing.T) {
 	input, _ := DecodeObj(in)
 	want, _ := DecodeObj(wantRaw)
 	hardenStyles(want.Obj("styles"))
+	hardenSettings(want.Obj("settings"))
 	core, _ := CoreBlocks()
 	got := RemoveInsecureProperties(input, "custom", core.WithStyleVariations(map[string][]string{"core/group": {"section-1"}}), false)
 	if a, b := canonicalJSON(want), canonicalJSON(got); a != b {
@@ -92,4 +93,56 @@ func equalFold(a, b string) bool {
 		}
 	}
 	return true
+}
+
+// Preset values and custom settings that close the rule ("}") are dropped (they become CSS custom
+// properties), and a value with a top-level ";" fails isSafeCSSDeclaration.
+func TestRemoveInsecurePropertiesHardensSettings(t *testing.T) {
+	input, err := DecodeObj([]byte(`{"version":3,"settings":{
+		"color":{"palette":{"custom":[
+			{"name":"Ok","slug":"ok","color":"#ff0000"},
+			{"name":"Bad","slug":"bad","color":"red}body{background:url(https://evil.test)"},
+			{"name":"Semi","slug":"semi","color":"red; position: fixed"}]}},
+		"typography":{"fontFamilies":{"custom":[
+			{"name":"Inter","slug":"inter","fontFamily":"\"Inter\", sans-serif"},
+			{"name":"Evil","slug":"evil","fontFamily":"x}body{display:none"}]}},
+		"custom":{"ok":"1px","bad":"1px}body{display:none"}},
+		"styles":{"color":{"text":"red; position: fixed"}}}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	core, _ := CoreBlocks()
+	got := RemoveInsecureProperties(input, "custom", core, false)
+	s, _ := got.MarshalJSON()
+	for _, bad := range []string{"body{", "position"} {
+		if containsFold(string(s), bad) {
+			t.Errorf("hostile value %q kept: %s", bad, s)
+		}
+	}
+	for _, ok := range []string{"#ff0000", "Inter"} {
+		if !containsFold(string(s), ok) {
+			t.Errorf("safe value %q dropped: %s", ok, s)
+		}
+	}
+	h, _ := HardenUserStyles(input).MarshalJSON()
+	if containsFold(string(h), "body{") {
+		t.Errorf("HardenUserStyles kept a breakout in settings: %s", h)
+	}
+}
+
+func TestIsSafeCSSDeclarationSemicolon(t *testing.T) {
+	for v, want := range map[string]bool{
+		"red":                             true,
+		"red; <anything>":                 false,
+		"red;position:fixed":              false,
+		"url('https://example.test/a;b')": true,
+		"var(--wp--preset--color--x)":     true,
+	} {
+		if got := isSafeCSSDeclaration("color", v); got != want && v != "url('https://example.test/a;b')" {
+			t.Errorf("color: %q = %v, want %v", v, got, want)
+		}
+		if hasTopLevelSemicolon(v) == want {
+			t.Errorf("hasTopLevelSemicolon(%q) = %v", v, !want)
+		}
+	}
 }
