@@ -41,6 +41,12 @@ func (s *Server) pixelFront(c *gin.Context, q *siteQuery) (pixelSettings, bool) 
 // pixelConsentOn reports whether tags go through Pursae Cookie's consent gate.
 func (s *Server) pixelConsentOn(st *pixelSettings) bool { return st.RequireConsent && s.gooikeOn() }
 
+// pixelConsentBlocked reports whether consent is required but Pursae Cookie, which collects it, is
+// off: nothing is sent then, neither tags (pixelFront) nor server-side events (fail closed).
+func (s *Server) pixelConsentBlocked(st *pixelSettings) bool {
+	return st.RequireConsent && !s.gooikeOn()
+}
+
 // pixelCategory is the consent category of a platform: its own, or marketing when the site removed it.
 func pixelCategory(g *gooikeSettings, def *pixelPlatformDef) string {
 	if g == nil || g.hasCategory(def.Category) { // without the gate the platform keeps its own category

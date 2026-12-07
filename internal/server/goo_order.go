@@ -13,6 +13,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"wpgo/internal/db"
 	"wpgo/internal/store"
 )
 
@@ -1042,6 +1043,29 @@ func (s *Server) gooTotalRefunded(ctx context.Context, orderID int64) float64 {
 	return t
 }
 
+// gooRefundLockHeldKey marks a context that holds gooWithOrderRefundLock for an order.
+type gooRefundLockHeldKey struct{ id int64 }
+
+// gooWithOrderRefundLock runs fn holding the order's lock in this process (gooWithOrderLock) and a
+// session advisory lock on the database, so refunds of one order are serialized across instances
+// too (several processes on one PostgreSQL database; SQLite keeps the lock in process). A row lock
+// (SELECT … FOR UPDATE in a transaction) would not do here: the refund writes the order (notes,
+// status) through other pool connections, which would wait on that row lock for ever. Re-entrant
+// through ctx.
+func (s *Server) gooWithOrderRefundLock(ctx context.Context, id int64, fn func(ctx context.Context) error) error {
+	return gooWithOrderLock(ctx, id, func(ctx context.Context) error {
+		if id == 0 || ctx.Value(gooRefundLockHeldKey{id}) != nil {
+			return fn(ctx)
+		}
+		h, err := db.Lock(ctx, s.store.Pool, db.KeyText("goo_order_refund:"+itoa64(id)))
+		if err != nil {
+			return err
+		}
+		defer h.Unlock()
+		return fn(context.WithValue(ctx, gooRefundLockHeldKey{id}, true))
+	})
+}
+
 // gooCreateRefund is wc_create_refund(): a refund order with negative lines, optional stock restock,
 // the gateway's refund when apiRefund is set, and the order becomes refunded when fully refunded.
 // Refunds of one order are serialized (the order lock), and the refunded total is read inside the
@@ -1049,7 +1073,7 @@ func (s *Server) gooTotalRefunded(ctx context.Context, orderID int64) float64 {
 // call the gateway twice.
 func (s *Server) gooCreateRefund(ctx context.Context, o *gooOrder, amount float64, reason string, lines []gooRefundLine, restock, apiRefund bool, by int64) (*gooOrder, error) {
 	var r *gooOrder
-	err := gooWithOrderLock(ctx, o.ID, func(ctx context.Context) error {
+	err := s.gooWithOrderRefundLock(ctx, o.ID, func(ctx context.Context) error {
 		var err error
 		r, err = s.gooCreateRefundLocked(ctx, o, amount, reason, lines, restock, apiRefund, by)
 		return err
@@ -1100,10 +1124,14 @@ func (s *Server) gooCreateRefundLocked(ctx context.Context, o *gooOrder, amount 
 	if err := s.gooSaveOrder(ctx, r, true); err != nil {
 		return nil, err
 	}
+	var unrecorded error
 	if gw != nil {
 		if err := gw.ProcessRefund(s, ctx, o, amount, reason); err != nil {
-			_ = s.gooDeleteRefund(ctx, r.ID)
-			return nil, err
+			if !errors.Is(err, errGooRefundUnrecorded) {
+				_ = s.gooDeleteRefund(ctx, r.ID)
+				return nil, err
+			}
+			unrecorded = err // the money went back: keep the record, finish, and report it
 		}
 		r.Meta["_refunded_payment"] = true
 		if err := s.gooSaveOrder(ctx, r, false); err != nil {
@@ -1155,8 +1183,12 @@ func (s *Server) gooCreateRefundLocked(ctx context.Context, o *gooOrder, amount 
 		s.gooFire(ctx, "order_partially_refunded", &gooRefundEvent{Order: o, Refund: r})
 	}
 	s.gooFire(ctx, "order_refunded", &gooRefundEvent{Order: o, Refund: r})
-	return r, nil
+	return r, unrecorded
 }
+
+// errGooRefundUnrecorded is a gateway refund that the provider made but whose bookkeeping failed:
+// the refund record stays (deleting it would let the order be refunded twice).
+var errGooRefundUnrecorded = errors.New("The refund went through at the payment provider but could not be fully recorded. Do not refund it again.")
 
 // gooDeleteRefund removes a refund (the admin's "Delete refund").
 func (s *Server) gooDeleteRefund(ctx context.Context, refundID int64) error {

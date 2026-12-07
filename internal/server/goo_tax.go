@@ -2,6 +2,8 @@ package server
 
 import (
 	"context"
+	"errors"
+	"math"
 	"slices"
 	"sort"
 	"strconv"
@@ -80,8 +82,18 @@ func (s *Server) gooTaxRatesQuery(ctx context.Context, class string) ([]gooTaxRa
 	return out, rows.Err()
 }
 
+// gooMaxTaxRate is the highest tax rate (percent) a rate may be saved with.
+const gooMaxTaxRate = 1000
+
+var errGooTaxRateRange = errors.New("Tax rate must be a number between 0 and 1000.")
+
 // gooSaveTaxRate inserts (ID 0) or updates a rate.
 func (s *Server) gooSaveTaxRate(ctx context.Context, r *gooTaxRate) error {
+	// A rate is a percentage within 0…1000: a negative one (-100% makes the inclusive-price divisor
+	// zero, so Inf/NaN taxes) or a non-finite one is refused.
+	if math.IsNaN(r.Rate) || r.Rate < 0 || r.Rate > gooMaxTaxRate {
+		return errGooTaxRateRange
+	}
 	r.Country, r.State = strings.ToUpper(strings.TrimSpace(r.Country)), strings.ToUpper(strings.TrimSpace(r.State))
 	if r.Country == "*" {
 		r.Country = ""

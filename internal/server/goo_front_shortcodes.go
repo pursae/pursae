@@ -130,6 +130,13 @@ func gooAttrBool(a map[string]string, k string) bool {
 func (s *Server) gooShortcode(c *gin.Context, tag string, a map[string]string) string {
 	ctx := c.Request.Context()
 	switch tag {
+	case "goocommerce_cart", "goocommerce_checkout", "goocommerce_my_account", "goocommerce_order_tracking":
+		// Private per visitor (the cart, an order looked up by email, a nonce): a page carrying one
+		// of these, wherever it was placed, is never stored in or served from the page cache.
+		// gooCacheExcludes only knows the store's own Cart / Checkout / My account pages.
+		gooNoStorePage(c)
+	}
+	switch tag {
 	case "goocommerce_cart":
 		return s.gooCartPageHTML(c)
 	case "goocommerce_checkout":
@@ -180,7 +187,7 @@ func (s *Server) gooShortcode(c *gin.Context, tag string, a map[string]string) s
 		return out + s.gooLoopAddToCart(c, p, "") + `</p>`
 	case "add_to_cart_url":
 		p := s.gooShortcodeProduct(ctx, a)
-		if p == nil {
+		if p == nil || !s.gooShortcodeProductPublic(ctx, p) || s.gooHiddenProduct(ctx, p.ID) { // as [add_to_cart]
 			return ""
 		}
 		return gooEsc(s.links(ctx).HomeURL("/?add-to-cart=" + itoa64(p.ID)))

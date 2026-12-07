@@ -465,7 +465,17 @@ func (s *Server) gooProcessCheckout(c *gin.Context, form map[string][]string) (*
 	// else may know (one planted in this browser) must not keep naming it.
 	sess.gooRekeyGuest()
 	if !cart.NeedsPayment() {
+		// A free order (a coupon covering the whole cart) claims its coupons strictly too, as the paid
+		// path below does: two concurrent checkouts with a single-use coupon must not both complete.
+		if len(o.ItemsOf("coupon")) > 0 {
+			if err := s.gooRecordCouponUsage(ctx, o, true, true); err != nil {
+				return nil, o, []string{err.Error() + " Please remove the coupon and try again."}
+			}
+		}
 		if err := s.gooPaymentComplete(ctx, o, ""); err != nil {
+			if cur, gerr := s.gooGetOrder(ctx, o.ID); gerr == nil && (cur.Status == "pending" || cur.Status == "failed") {
+				_ = s.gooRecordCouponUsage(ctx, cur, false, false)
+			}
 			return nil, o, []string{err.Error()}
 		}
 		cart.Empty()
@@ -673,8 +683,19 @@ func (s *Server) gooCheckOrderLines(cart *gooCart) error {
 	if !gooFiniteNonNeg(cart.Total) {
 		return errGooInvalidCartLine
 	}
+	if cart.Total > gooMaxOrderTotal {
+		return errGooOrderTooLarge
+	}
 	return nil
 }
+
+// gooMaxOrderTotal caps an order total (in major units). Line quantities (gooMaxLineQty) times
+// custom prices (paoMaxCustomPrice) could otherwise reach ~1e18, beyond what minor units carry
+// exactly (gooMinorUnits) and beyond any real basket.
+const gooMaxOrderTotal = 1e12
+
+// errGooOrderTooLarge refuses a cart whose total exceeds gooMaxOrderTotal.
+var errGooOrderTooLarge = errors.New("Sorry, the order total is too large. Please reduce the quantities in your cart and try again.")
 
 // gooFiniteNonNeg reports whether v is a usable money amount: not NaN, not ±Inf, not negative.
 func gooFiniteNonNeg(v float64) bool {

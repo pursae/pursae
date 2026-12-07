@@ -794,7 +794,11 @@ func (s *Server) gooSubmitReview(c *gin.Context) {
 		fail("Sorry, reviews are closed for this product.")
 		return
 	}
-	if !s.checkNonceValue(c, c.PostForm("_wpnonce"), "goo-review-"+itoa64(p.ID)) {
+	// The nonce guards a signed-in reviewer against a forged post in their name. A guest's form comes
+	// from the page cache and its nonce can outlive its validity, which lost the first review typed
+	// into it; a guest has no identity to forge (anyone can post the form directly), so, like
+	// comment_form() in WordPress, a guest review needs no nonce. Spam and flood checks still apply.
+	if u != nil && !s.checkNonceValue(c, c.PostForm("_wpnonce"), "goo-review-"+itoa64(p.ID)) {
 		fail("Your session has expired. Please reload the page and try again.")
 		return
 	}
