@@ -119,10 +119,7 @@ func (m *Mailer) Build(msg Message) ([]byte, error) {
 		}
 		b.Write(part)
 		for _, a := range msg.Attachments {
-			ct := a.ContentType
-			if ct == "" {
-				ct = "application/octet-stream"
-			}
+			ct := attachmentContentType(a.ContentType)
 			name := attachmentParameter("name", a.Name)
 			disposition := "attachment" + attachmentParameter("filename", a.Name)
 			b.WriteString("\r\n--" + mixed + "\r\nContent-Type: " + ct + name + "\r\nContent-Transfer-Encoding: base64\r\n" +
@@ -143,6 +140,22 @@ func (m *Mailer) Build(msg Message) ([]byte, error) {
 	}
 	b.Write(part)
 	return b.Bytes(), nil
+}
+
+// attachmentContentType returns a's media type as a header-safe value: a value that does not parse as
+// a media type (or carries CR/LF, which would inject headers) becomes application/octet-stream.
+func attachmentContentType(ct string) string {
+	if ct == "" || strings.ContainsAny(ct, "\r\n") {
+		return "application/octet-stream"
+	}
+	mt, params, err := mime.ParseMediaType(ct)
+	if err != nil {
+		return "application/octet-stream"
+	}
+	if out := mime.FormatMediaType(mt, params); out != "" {
+		return out
+	}
+	return "application/octet-stream"
 }
 
 // Keep ASCII token parameters quoted as in earlier messages; extended MIME
@@ -216,6 +229,25 @@ func (m *Mailer) bodyPart(msg Message, id []byte, qp func(string) string) ([]byt
 	return b.Bytes(), nil
 }
 
+// emlMaxAge is how long a fallback .eml file is kept.
+const emlMaxAge = 14 * 24 * time.Hour
+
+// sweepEML removes the .eml files in dir last written before cutoff.
+func sweepEML(dir string, cutoff time.Time) {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return
+	}
+	for _, e := range entries {
+		if e.IsDir() || !strings.HasSuffix(e.Name(), ".eml") {
+			continue
+		}
+		if info, err := e.Info(); err == nil && info.ModTime().Before(cutoff) {
+			_ = os.Remove(filepath.Join(dir, e.Name()))
+		}
+	}
+}
+
 // Send delivers a message by SMTP, or writes it to Dir when SMTP is not configured.
 func (m *Mailer) Send(ctx context.Context, msg Message) error {
 	msg.ReplyTo = cleanReplyTo(msg.ReplyTo) // the API mailers put it into their own headers too
@@ -230,11 +262,13 @@ func (m *Mailer) Send(ctx context.Context, msg Message) error {
 		if m.Dir == "" {
 			return nil
 		}
-		if err := os.MkdirAll(m.Dir, 0o755); err != nil {
+		// Messages carry password-reset links and personal data: owner-only, and swept after emlMaxAge.
+		if err := os.MkdirAll(m.Dir, 0o700); err != nil {
 			return err
 		}
+		sweepEML(m.Dir, time.Now().Add(-emlMaxAge))
 		name := time.Now().Format("20060102-150405.000000000") + ".eml"
-		return os.WriteFile(filepath.Join(m.Dir, name), raw, 0o644)
+		return os.WriteFile(filepath.Join(m.Dir, name), raw, 0o600)
 	}
 	from := m.from(msg)
 	if a, err := mail.ParseAddress(from); err == nil {
@@ -249,7 +283,7 @@ func (m *Mailer) Send(ctx context.Context, msg Message) error {
 	d := net.Dialer{Timeout: 15 * time.Second}
 	var conn net.Conn
 	if m.Port == "465" {
-		conn, err = tls.DialWithDialer(&d, "tcp", addr, &tls.Config{ServerName: m.Host, MinVersion: tls.VersionTLS12})
+		conn, err = (&tls.Dialer{NetDialer: &d, Config: &tls.Config{ServerName: m.Host, MinVersion: tls.VersionTLS12}}).DialContext(ctx, "tcp", addr)
 	} else {
 		conn, err = d.DialContext(ctx, "tcp", addr)
 	}
