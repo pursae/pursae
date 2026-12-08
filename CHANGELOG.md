@@ -10,6 +10,17 @@ under a new `## [x.y.z] - YYYY-MM-DD` heading, which `tools/release.sh` publishe
 
 ## [Unreleased]
 
+## [0.7.7] - 2026-12-08
+
+### Fixed
+
+- **Admin stylesheets and scripts are versioned by their content.** Every admin page links its local CSS
+  and JS with `?ver=<hash of the file>` instead of the release number, and the per-screen stylesheets
+  (the Dashboard welcome panel and About Pursae among them) and `admin-overrides.css` now carry a version
+  at all. A CDN in front of the site can no longer keep serving an older stylesheet after an update (after
+  0.7.5 this showed the About and welcome hero as a white band with white text). Pursae Modern's unused,
+  outdated copy of `pursae-brand.css` is removed.
+
 ## [0.7.6] - 2026-12-08
 
 ### Added
