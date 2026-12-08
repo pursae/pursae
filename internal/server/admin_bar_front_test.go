@@ -77,13 +77,15 @@ func TestRemovedModernThemeFallsBackToClassic(t *testing.T) {
 		if code != http.StatusOK {
 			t.Fatalf("%s: %d", path, code)
 		}
-		for _, bad := range []string{"pursae-modern", "pm-bar", "pm-dash", "pm-plugin", "data-pm-sort", "admin_theme"} {
+		// The removed theme's meta (admin_theme) must not switch anything on: no Pursae Modern body class or
+		// stylesheet layer. The current theme is chosen with pursae_admin_theme, and the profile lists it.
+		for _, bad := range []string{"admin-theme-pursae-modern", "/themes/pursae-modern/", "pm-bar", "pm-dash", "pm-plugin", "data-pm-sort"} {
 			if strings.Contains(body, bad) {
 				t.Errorf("%s still carries %q", path, bad)
 			}
 		}
 	}
-	if code, body, _ := get(t, anonClient(), ts.URL+"/wp-login"); code != http.StatusOK || strings.Contains(body, "pm-login") || strings.Contains(body, "pursae-modern") {
+	if code, body, _ := get(t, anonClient(), ts.URL+"/wp-login"); code != http.StatusOK || strings.Contains(body, "pm-login") || strings.Contains(body, "/themes/pursae-modern/") {
 		t.Errorf("log-in screen: %d, Pursae Modern markup left", code)
 	}
 }
