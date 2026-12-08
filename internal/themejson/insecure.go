@@ -117,6 +117,7 @@ func RemoveInsecureProperties(themeJSON *Obj, origin string, blocks *Blocks, can
 		}
 	}
 	hardenStyles(sanitized.Obj("styles"))
+	hardenSettings(sanitized.Obj("settings"))
 	if st := sanitized.Obj("styles"); st.Len() == 0 {
 		data.Delete("styles")
 	} else {
@@ -357,5 +358,64 @@ func HardenUserStyles(themeJSON *Obj) *Obj {
 		return NewObj()
 	}
 	hardenStyles(out.Obj("styles"))
+	hardenSettings(out.Obj("settings"))
 	return out
+}
+
+// hardenSettings applies hardenStyles to the settings (Pursae, beyond WordPress): preset values
+// (color.palette, gradients, typography.fontSizes/fontFamilies, spacing.spacingSizes, shadow.presets …)
+// and settings.custom become CSS custom properties, so "red}body{…" there injects a rule as well.
+// A preset with such a value is dropped whole; a list left empty is removed. ";" is not matched here:
+// isSafeCSSDeclaration already refuses a top-level ";" in preset values, and quoted font-face sources
+// or data URIs may legitimately hold one.
+func hardenSettings(o *Obj) {
+	for _, k := range append([]string(nil), o.Keys()...) {
+		switch v := o.Value(k).(type) {
+		case string:
+			if styleBreakout.MatchString(v) {
+				o.Delete(k)
+			}
+		case *Obj:
+			before := v.Len()
+			hardenSettings(v)
+			if before > 0 && v.Len() == 0 {
+				o.Delete(k)
+			}
+		case []any:
+			kept := v[:0:0]
+			for _, item := range v {
+				if !hasStyleBreakout(item) {
+					kept = append(kept, item)
+				}
+			}
+			switch {
+			case len(kept) == len(v):
+			case len(kept) == 0:
+				o.Delete(k)
+			default:
+				o.Set(k, kept)
+			}
+		}
+	}
+}
+
+// hasStyleBreakout reports whether any string in v (recursively) matches styleBreakout.
+func hasStyleBreakout(v any) bool {
+	switch t := v.(type) {
+	case string:
+		return styleBreakout.MatchString(t)
+	case *Obj:
+		for _, k := range t.Keys() {
+			if hasStyleBreakout(t.Value(k)) {
+				return true
+			}
+		}
+	case []any:
+		for _, x := range t {
+			if hasStyleBreakout(x) {
+				return true
+			}
+		}
+	}
+	return false
 }

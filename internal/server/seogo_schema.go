@@ -230,7 +230,7 @@ func (s *Server) seogoGraph(sc *seogoCtx, title, desc string) []ldNode {
 			art["datePublished"] = p.PublishedAt.UTC().Format(time.RFC3339)
 		}
 		art["dateModified"] = p.ModifiedAt.UTC().Format(time.RFC3339)
-		if p.CommentCount > 0 {
+		if p.CommentCount > 0 && !s.commentsOff() {
 			art["commentCount"] = p.CommentCount
 		}
 		if a := sc.author(); a != nil {

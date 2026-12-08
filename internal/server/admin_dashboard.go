@@ -178,10 +178,19 @@ func (s *Server) dashboard(c *gin.Context) {
 	}
 
 	lb := s.links(ctx)
-	comments, _ := s.store.RecentComments(ctx, 5, u.Can("moderate_comments", nil))
+	// wp_dashboard_recent_comments() fetches more than it shows and skips the comments of posts the
+	// user may not edit when the post is password protected or not readable to them; Memberships'
+	// restricted posts are skipped the same way.
+	comments, _ := s.store.RecentComments(ctx, 25, u.Can("moderate_comments", nil))
 	for _, cm := range comments {
+		if len(d.RecentComments) >= 5 {
+			break
+		}
 		p, err := s.store.GetPost(ctx, cm.PostID)
 		if err != nil {
+			continue
+		}
+		if !u.Can("edit_post", p) && (p.Password != "" || !u.Can("read_post", p) || s.gmemHidesComments(ctx, u, p.ID)) {
 			continue
 		}
 		status := "approved"

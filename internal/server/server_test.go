@@ -27,6 +27,10 @@ import (
 // used to recreate the test database) and PURSAE_TEST_DB (the test database URL); without them
 // the integration tests are skipped. With PURSAE_TEST_DIALECT=sqlite each test gets a new
 // SQLite file and needs nothing else.
+// The package's test Servers share one process, so Close does not wait for the process-wide safeGo
+// counter (closeDrainsSafeGo).
+func init() { closeDrainsSafeGo = false }
+
 func testServer(t *testing.T) (*httptest.Server, *http.Client) {
 	t.Helper()
 	ts, c, _ := newTestServer(t, true)

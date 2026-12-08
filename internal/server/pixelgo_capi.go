@@ -180,6 +180,9 @@ func (s *Server) pixelConsentCategories(c *gin.Context) ([]string, bool) {
 // pixelAllowed lists the platforms an event may be sent to for this request: consent decides when
 // Pursae Cookie is the gate.
 func (s *Server) pixelAllowed(c *gin.Context, st *pixelSettings, want []*pixelPlatformDef) []string {
+	if s.pixelConsentBlocked(st) {
+		return nil // consent required with no consent manager: no platform may receive anything
+	}
 	var cats []string
 	gate := s.pixelConsentOn(st)
 	if gate {
@@ -944,6 +947,9 @@ func (s *Server) pixelRetryOrder(ctx context.Context, o *gooOrder) bool {
 // server-side platform without a consent gate) is missing from the sent set.
 func (s *Server) pixelPendingAny(o *gooOrder, sent map[string]bool) bool {
 	st := s.pixelLoad()
+	if s.pixelConsentBlocked(&st) {
+		return false
+	}
 	if !s.pixelConsentOn(&st) { // no consent gate: every server-side platform is a target
 		for _, d := range st.serverReady() {
 			if !sent[d.Key] {
@@ -1036,6 +1042,9 @@ func (s *Server) pixelOrderCreated(ctx context.Context, o *gooOrder) {
 	for _, k := range s.pixelAllowed(gc, &st, ready) {
 		plats = append(plats, k)
 	}
+	if len(plats) == 0 {
+		return // no consent for any platform: the visitor's IP, user agent and cookies are not kept
+	}
 	cks := map[string]any{}
 	for k, v := range s.pixelRequestCookies(gc) {
 		cks[k] = v
@@ -1097,7 +1106,7 @@ func (s *Server) pixelPaymentComplete(ctx context.Context, o *gooOrder) {
 	st := s.pixelLoad()
 	ready := st.serverReady()
 	allSent, sent := pixelSentSet(o)
-	if len(ready) == 0 || !st.Woo["purchase"] || allSent {
+	if len(ready) == 0 || !st.Woo["purchase"] || allSent || s.pixelConsentBlocked(&st) {
 		return
 	}
 	snap, _ := o.Meta[pixelOrderMeta].(map[string]any)

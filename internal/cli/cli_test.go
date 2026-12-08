@@ -551,7 +551,7 @@ func TestStringify(t *testing.T) {
 
 func TestYAMLScalars(t *testing.T) {
 	plain := []string{"hello", "hello world", "a-b", "x:y", "ünï"}
-	quoted := []string{"", " x", "yes", "No", "null", "~", "12", "1.5", "0x10", "0o10", "0b100", ".Inf", ".nan", "-x", "#c", "a: b", "a #b", "end:", "line\nbreak", "*star", "@at", "'q"}
+	quoted := []string{"", " x", "yes", "No", "null", "~", "12", "1.5", "0x10", "0o10", "0b100", ".Inf", ".nan", "-x", "#c", "a: b", "a #b", "end:", "line\nbreak", "c1\u0085nel", "c1\u009bcsi", "*star", "@at", "'q"}
 	for _, s := range plain {
 		if yamlString(s) != s {
 			t.Errorf("%q should be plain, got %s", s, yamlString(s))

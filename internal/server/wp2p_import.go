@@ -528,10 +528,13 @@ func (r *wp2pRun) importUser(ctx context.Context, wu *wp2pUser, roles []store.Ro
 	profile := map[string]string{}
 	for _, k := range wp2pProfileKeys {
 		if v, ok := wu.Meta[k]; ok {
+			if k != "description" { // names are stored with _wp_specialchars, like display_name
+				v = wxrUnescape(v)
+			}
 			profile[k] = v
 		}
 	}
-	nu := store.NewUser{Login: login, Email: email, PasswordHash: hash, DisplayName: defaultStr(strings.TrimSpace(wu.DisplayName), login), Role: primary, Profile: profile}
+	nu := store.NewUser{Login: login, Email: email, PasswordHash: hash, DisplayName: defaultStr(strings.TrimSpace(wxrUnescape(wu.DisplayName)), login), Role: primary, Profile: profile}
 	if primary == "" {
 		// A user without a role on the WordPress site (wp_capabilities empty) stays without one.
 		nu.Role = "subscriber"
@@ -857,6 +860,10 @@ func (r *wp2pRun) importOptions(ctx context.Context) error {
 		if !ok {
 			r.rep.Unmapped["option "+k]++
 			continue
+		}
+		if str, isStr := cv.(string); isStr && (k == "blogname" || k == "blogdescription") {
+			// sanitize_option() stores these with esc_html ("&" as "&amp;"); Pursae keeps plain text (#309).
+			cv = wxrUnescape(str)
 		}
 		vals[key] = cv
 	}

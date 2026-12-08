@@ -28,7 +28,22 @@ func (s *Server) golylangRESTFields(c *gin.Context, k pllKind, id int64, typ str
 		return
 	}
 	out["lang"] = s.pllObjLang(c, k, id)
-	out["translations"] = s.pllTranslations(c, k, id)
+	tr := s.pllTranslations(c, k, id)
+	if k == pllPost {
+		// Only the translations the requester could read themselves: a draft, private or
+		// Memberships-restricted translation is not disclosed by a public post's response.
+		u := restCurrent(c)
+		for lang, tid := range tr {
+			if tid == id {
+				continue
+			}
+			p, err := s.store.GetPost(c, tid)
+			if err != nil || !(u.Can("edit_post", p) || (p.Status == "publish" || u.Can("read_post", p)) && !s.gmemHidesPost(c, u, tid)) {
+				delete(tr, lang)
+			}
+		}
+	}
+	out["translations"] = tr
 }
 
 const (

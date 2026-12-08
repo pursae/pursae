@@ -214,12 +214,18 @@ func (s *Server) userEdit(c *gin.Context) {
 		c.Redirect(http.StatusFound, "/wp-admin/profile")
 		return
 	}
+	// The capability first: without edit_users the answer must not tell which ids exist.
+	if !u.Can("edit_users", nil) {
+		c.String(http.StatusForbidden, "Sorry, you are not allowed to edit this user.")
+		return
+	}
 	target, err := s.store.UserByID(c, id)
 	if err != nil {
 		c.String(http.StatusNotFound, "Invalid user ID.")
 		return
 	}
-	if !u.Can("edit_users", nil) {
+	// A delegated user manager may not open a higher rank's profile either (saveUser checks the same).
+	if !s.actorMayManageUser(c, u, target) {
 		c.String(http.StatusForbidden, "Sorry, you are not allowed to edit this user.")
 		return
 	}

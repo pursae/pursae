@@ -181,6 +181,7 @@ func (s *Server) hgAuthenticate(c *gin.Context, st hgSettings) (*hgAuth, bool) {
 			return nil, false
 		}
 		a.Kind, a.UserID, a.Authenticated, a.OwnerOnly = hgUserKind, u.ID, st.Authenticated, st.OwnerOnly
+		liftBodyLimit(c)
 		return a, true
 	}
 	if previewOnly && !strings.HasPrefix(tok, hgPreviewPrefix) {
@@ -202,6 +203,7 @@ func (s *Server) hgAuthenticate(c *gin.Context, st hgSettings) (*hgAuth, bool) {
 		return nil, false
 	}
 	a.Kind, a.Token = "token", t
+	liftBodyLimit(c) // a valid API token: uploads are no longer bounded as a visitor's (anonBoundBody)
 	return a, true
 }
 
@@ -1739,16 +1741,27 @@ type hgRateState struct {
 // hgRateAllow applies the fixed-window limit (settings: requests per minute) per token, or per
 // client address for token-less and preview calls. It answers 429 itself when the limit is hit.
 func (s *Server) hgRateAllow(c *gin.Context, a *hgAuth, st hgSettings) bool {
+	wait, ok := s.hgRateTake(c, a, st)
+	if !ok {
+		c.Header("Retry-After", strconv.Itoa(wait))
+		hgErr(c, http.StatusTooManyRequests, "RateLimitError", "Too many requests", nil)
+	}
+	return ok
+}
+
+// hgRateTake counts one request against the caller's window (hgRateAllow); when the limit is hit it
+// reports false and the seconds until the window ends. The WebSocket counts each operation with it.
+func (s *Server) hgRateTake(c *gin.Context, a *hgAuth, st hgSettings) (int, bool) {
 	if st.RateLimit <= 0 {
-		return true
+		return 0, true
 	}
 	v, _ := hgRateBuckets.LoadOrStore(s, &hgRateState{m: map[string]*hgBucket{}})
 	rs := v.(*hgRateState)
 	key := "ip:" + clientIP(c)
-	if a.Kind == "token" && a.Token != nil {
+	if a != nil && a.Kind == "token" && a.Token != nil {
 		key = "tok:" + strconv.FormatInt(a.Token.ID, 10)
 	}
-	if a.Kind == hgUserKind {
+	if a != nil && a.Kind == hgUserKind {
 		key = "user:" + strconv.FormatInt(a.UserID, 10)
 	}
 	now := time.Now()
@@ -1768,15 +1781,9 @@ func (s *Server) hgRateAllow(c *gin.Context, a *hgAuth, st hgSettings) bool {
 	}
 	b.count++
 	if b.count > st.RateLimit {
-		wait := int(time.Minute.Seconds() - now.Sub(b.window).Seconds())
-		if wait < 1 {
-			wait = 1
-		}
-		c.Header("Retry-After", strconv.Itoa(wait))
-		hgErr(c, http.StatusTooManyRequests, "RateLimitError", "Too many requests", nil)
-		return false
+		return max(1, int(time.Minute.Seconds()-now.Sub(b.window).Seconds())), false
 	}
-	return true
+	return 0, true
 }
 
 // hgWriteJSON writes a JSON response. Successful GET/HEAD answers carry a strong ETag of the body and

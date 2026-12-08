@@ -344,10 +344,21 @@ func (s *Server) hgEngine() http.Handler {
 		// a read whose client went away stops querying. Writes run to the end (a half-applied save
 		// with its history and webhooks cut off would be worse than finishing it).
 		r.ContextWithFallback = true
+		r.MaxMultipartMemory = 8 << 20 // as the site engine (routes)
 		if err := applyTrustedProxies(r, s.cfg.TrustedProxies); err != nil {
-			log.Printf("headlessgo: trusted proxies: %v", err)
+			log.Printf("headlessgo: trusted proxies: %v; trusting no proxy", err)
+			_ = r.SetTrustedProxies(nil) // fail closed, as routes does
 		}
-		r.Use(gin.Recovery(), s.requestOrigin(), func(c *gin.Context) {
+		// The site engine's request plumbing, in the same order (routes): spool files removed, panics
+		// recovered, access log, origin, security headers, and the visitor body limit for requests
+		// with no login cookie and no Bearer/Basic credential (anonBoundBody).
+		r.Use(removeMultipartFiles(), gin.Recovery(), accessLog(), s.requestOrigin(), s.securityHeaders(), func(c *gin.Context) {
+			if b := c.Request.Body; b != nil && b != http.NoBody && c.Request.ContentLength != 0 &&
+				s.hgCookieUser(c.Request) == nil && !s.anonBoundBody(c) {
+				return
+			}
+			c.Next()
+		}, func(c *gin.Context) {
 			// GraphQL decides per operation (hgGQLExecute: mutations do not stop).
 			if m := c.Request.Method; m != http.MethodGet && m != http.MethodHead && !strings.HasSuffix(strings.TrimRight(c.Request.URL.Path, "/"), "/graphql") {
 				c.Request = c.Request.WithContext(context.WithoutCancel(c.Request.Context()))

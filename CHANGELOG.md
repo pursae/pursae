@@ -10,6 +10,39 @@ under a new `## [x.y.z] - YYYY-MM-DD` heading, which `tools/release.sh` publishe
 
 ## [Unreleased]
 
+### Added
+
+- **Turn comments off on the whole site** ([#308](https://github.com/pursae/pursae/issues/308)). Settings ›
+  Discussion has a new switch (`pursae_disable_comments`). While it is on, every post and page hides its
+  comment form and existing comments, themes and blocks drop comment links and counts, the comment feeds
+  answer 404, the public REST API lists no comments, and new comments are refused (form and REST).
+  Moderators still manage comments in the admin. Each post keeps its own comment setting, so switching it
+  back off restores the site as it was.
+
+### Fixed
+
+- **A deleted user's active webhooks are disabled with the account.** Deleting a user now sets the
+  `status` of the active `goo_webhooks` rows it owns to `disabled` in the same transaction, so
+  Settings › Advanced › Webhooks shows the deletion at once instead of keeping the rows `active` until
+  the next event. A paused row keeps the status the admin chose, and no row or delivery-log entry is
+  removed.
+- **Theme templates' `CommentsOpen` follows "Automatically close comments on old posts".** It read the
+  post's own comment status only, so a template could offer the form on a post that refused the comment.
+
+## [0.7.0] - 2026-12-07
+
+### Added
+
+- **Cloudflare Containers (experimental).** [`deploy/cloudflare`](deploy/cloudflare) runs Pursae on Cloudflare
+  with `npx wrangler deploy` (Workers Paid): a Worker starts one container, the SQLite database is replicated
+  to an R2 bucket with Litestream and restored at every start, uploads go to the same bucket through Pursae
+  CDN, and the container stops after `SLEEP_AFTER_MINUTES` without a request (SIGTERM first, so the last
+  writes reach R2) and starts again on the next visit. A `DATABASE_URL` secret uses PostgreSQL instead.
+  Guide and limits: [deploy](docs/developer/getting-started/deploy.md#cloudflare-experimental) (#291).
+- **`PURSAE_CDN_SETTINGS` can turn Pursae CDN on**: `"active": true` keeps the plugin on without activating
+  it on the Plugins screen, and it cannot be deactivated there, so a platform without a disk offloads every
+  upload from the first one.
+
 ### Fixed
 
 - **Block attribute JSON escaping in block serialization and classic menu conversion.** Exporting and

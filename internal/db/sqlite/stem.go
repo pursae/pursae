@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"database/sql/driver"
+	"errors"
 	"strings"
 	"sync"
 	"unicode"
@@ -95,21 +96,44 @@ func init() {
 // SyncSearchStem switches the stemmed search to cfg and, when it changed, rebuilds posts_fts.stem in
 // batches (store.SyncSearchStem on SQLite; db.SearchStemSyncer). It reports whether it rebuilt.
 func (d *DB) SyncSearchStem(ctx context.Context, cfg string) (bool, error) {
+	return d.syncSearchStem(ctx, cfg, false)
+}
+
+// RebuildSearchStem rebuilds posts_fts.stem with the configuration search_stem_state already names,
+// whatever it is. A restore or conversion loads posts before search_stem_state (tables in name
+// order), so the triggers indexed every post without a configuration and SyncSearchStem, seeing the
+// state already equal to the locale's, would never fix them.
+func (d *DB) RebuildSearchStem(ctx context.Context) error {
+	var cur string
+	if err := d.pool.QueryRowContext(ctx, `SELECT coalesce((SELECT cfg FROM search_stem_state), 'simple')`).Scan(&cur); err != nil {
+		return err
+	}
+	_, err := d.syncSearchStem(ctx, cur, true)
+	return err
+}
+
+func (d *DB) syncSearchStem(ctx context.Context, cfg string, force bool) (bool, error) {
 	h, err := db.TryLock(ctx, d, db.KeyText("search_stem"))
-	if err != nil || h == nil {
+	if err != nil {
 		return false, err
+	}
+	if h == nil {
+		if force {
+			return false, errors.New("sqlite: search stem rebuild already running")
+		}
+		return false, nil
 	}
 	defer h.Unlock()
 	var cur string
 	if err := d.pool.QueryRowContext(ctx, `SELECT cfg FROM search_stem_state`).Scan(&cur); err != nil {
 		return false, err
 	}
-	if cur == cfg {
+	if cur == cfg && !force {
 		return false, nil
 	}
-	if _, err := d.pool.ExecContext(ctx, `UPDATE search_stem_state SET cfg = ?1`, cfg); err != nil {
-		return false, err
-	}
+	// The rebuild stems with cfg (bound, not read from search_stem_state), and the state records cfg
+	// only once every batch is in: a rebuild cut short (an error, a shutdown) leaves the old value,
+	// so the next SyncSearchStem starts it again instead of taking the half-done index as current.
 	last := int64(0)
 	for {
 		var ids []int64
@@ -124,7 +148,7 @@ func (d *DB) SyncSearchStem(ctx context.Context, cfg string) (bool, error) {
 			return false, err
 		}
 		if len(ids) == 0 {
-			return true, nil
+			break
 		}
 		from, to := ids[0], ids[len(ids)-1]
 		conn, err := d.pool.Conn(ctx)
@@ -137,7 +161,7 @@ func (d *DB) SyncSearchStem(ctx context.Context, cfg string) (bool, error) {
 		}
 		if err == nil {
 			_, err = conn.ExecContext(ctx, `INSERT INTO posts_fts (rowid, title, excerpt, content, stem)
-				SELECT id, `+ftsColumns+` FROM posts WHERE id BETWEEN ?1 AND ?2`, from, to)
+				SELECT id, `+ftsColumns+` FROM posts WHERE id BETWEEN ?1 AND ?2`, from, to, cfg)
 		}
 		if err == nil {
 			_, err = conn.ExecContext(ctx, "COMMIT")
@@ -150,13 +174,18 @@ func (d *DB) SyncSearchStem(ctx context.Context, cfg string) (bool, error) {
 		}
 		last = to
 	}
+	if _, err := d.pool.ExecContext(ctx, `UPDATE search_stem_state SET cfg = ?1`, cfg); err != nil {
+		return false, err
+	}
+	return true, nil
 }
 
-// ftsColumns is the indexed form of a posts row (the schema's posts_fts triggers write the same).
+// ftsColumns is the indexed form of a posts row (the schema's posts_fts triggers write the same),
+// stemmed with the configuration bound as ?3.
 const ftsColumns = `pursae_fold(coalesce(title, '')), pursae_fold(coalesce(excerpt, '')),
 	pursae_fold(pursae_regexp_replace(coalesce(content, ''), '<[^>]*>', ' ', 'g')),
 	pursae_stem(coalesce(title, '') || ' ' || coalesce(excerpt, '') || ' ' || pursae_regexp_replace(coalesce(content, ''), '<[^>]*>', ' ', 'g'),
-		(SELECT cfg FROM search_stem_state))`
+		?3)`
 
 // Dialect implements db.Dialecter.
 func (d *DB) Dialect() string { return "sqlite" }

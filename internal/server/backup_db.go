@@ -487,6 +487,10 @@ func bmgrRestoreDB(ctx context.Context, tx pgx.Tx, sc *bmgrSchema, o bmgrRestore
 			}
 		}
 	}
+	// Sequences no column owns (the translation groups) as well (PostgreSQL; SQLite needs nothing).
+	if err := db.ResetStandaloneSequences(ctx, tx); err != nil {
+		return err
+	}
 
 	if lite != nil {
 		// The deferred checks run at COMMIT; asking now names the rows instead.
@@ -514,6 +518,17 @@ func bmgrRestoreDB(ctx context.Context, tx pgx.Tx, sc *bmgrSchema, o bmgrRestore
 }
 
 // bmgrWritableColumns are the columns present in both the archive and the live table, minus generated ones.
+// bmgrRebuildSearchStem rebuilds SQLite's stemmed search index after a restore or conversion
+// committed: the tables load in name order, so posts were indexed before search_stem_state held the
+// language (H-22.1). It runs outside the restore's transaction (it writes in batches of its own).
+// PostgreSQL rebuilds its stems from the language setting (store.SyncSearchStem) and needs nothing.
+func bmgrRebuildSearchStem(ctx context.Context, pool any) error {
+	if r, ok := pool.(interface{ RebuildSearchStem(context.Context) error }); ok {
+		return r.RebuildSearchStem(ctx)
+	}
+	return nil
+}
+
 func bmgrWritableColumns(sc *bmgrSchema, table string, archive []string) []string {
 	in := map[string]bool{}
 	for _, c := range archive {

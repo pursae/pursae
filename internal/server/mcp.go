@@ -603,7 +603,13 @@ func mcpRouteFor(p string) string {
 	return r
 }
 
-var mcpSafeSegment = regexp.MustCompile(`^[A-Za-z0-9_\-.]+$`)
+var mcpSafeSegmentRe = regexp.MustCompile(`^[A-Za-z0-9_\-.]+$`)
+
+// mcpSafeSegment reports whether v may fill one path segment of a tool's route: letters, digits,
+// "_", "-" and ".", but not "." or ".." alone, which would move the route to another endpoint.
+func mcpSafeSegment(v string) bool {
+	return v != "." && v != ".." && mcpSafeSegmentRe.MatchString(v)
+}
 
 // mcpCall runs a tool as a REST request and wraps the answer as an MCP tool result.
 func (s *Server) mcpCall(c *gin.Context, t *mcpTool, args map[string]any) map[string]any {
@@ -640,7 +646,7 @@ func (s *Server) mcpCall(c *gin.Context, t *mcpTool, args map[string]any) map[st
 			v = strconv.FormatInt(int64(f), 10)
 		}
 		delete(rest, k)
-		if !mcpSafeSegment.MatchString(v) {
+		if !mcpSafeSegment(v) {
 			bad = k
 		}
 		return url.PathEscape(v)
@@ -758,7 +764,9 @@ func (s *Server) mcpDispatch(c *gin.Context, method, route string, body []byte, 
 	for _, ck := range c.Request.Cookies() {
 		req.AddCookie(ck)
 	}
-	for _, h := range []string{"Authorization", "X-WP-Nonce", "User-Agent", "X-Forwarded-Proto"} {
+	// X-Forwarded-For and X-Real-IP too: RemoteAddr is the caller's peer, so the engine believes them
+	// only when that peer is a trusted proxy (applyTrustedProxies), exactly as for the MCP request.
+	for _, h := range []string{"Authorization", "X-WP-Nonce", "User-Agent", "X-Forwarded-Proto", "X-Forwarded-For", "X-Real-IP"} {
 		if v := c.GetHeader(h); v != "" {
 			req.Header.Set(h, v)
 		}

@@ -456,7 +456,7 @@ var pluginPublicOptions = map[string]bool{
 	"use_smilies": true, "default_category": true, "default_post_format": true, "posts_per_page": true,
 	"posts_per_rss": true, "rss_use_excerpt": true, "show_on_front": true, "page_on_front": true,
 	"page_for_posts": true, "blog_public": true, "default_ping_status": true, "default_comment_status": true,
-	"require_name_email": true, "comment_registration": true, "close_comments_for_old_posts": true,
+	"require_name_email": true, "comment_registration": true, "close_comments_for_old_posts": true, "pursae_disable_comments": true,
 	"close_comments_days_old": true, "show_comments_cookies_opt_in": true, "thread_comments": true,
 	"thread_comments_depth": true, "page_comments": true, "comments_per_page": true, "default_comments_page": true,
 	"comment_order": true, "show_avatars": true, "avatar_rating": true, "avatar_default": true,

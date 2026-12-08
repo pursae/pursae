@@ -145,9 +145,15 @@ func (s *Server) gocdnHasRemoved(ctx context.Context) bool {
 	return err != nil || n > 0
 }
 
+// errGoCDNEnvActive refuses deactivation while PURSAE_CDN_SETTINGS keeps the plugin on.
+var errGoCDNEnvActive = errors.New("Pursae CDN is turned on by " + gocdnEnv + " (\"active\": true); remove that key from the variable to deactivate it")
+
 // gocdnDeactivate turns the plugin off, with the uploads fallback when files are left only in
 // the bucket.
 func (s *Server) gocdnDeactivate(ctx context.Context) error {
+	if gocdnEnvActive() {
+		return errGoCDNEnvActive
+	}
 	if err := s.settings.Set(ctx, map[string]any{gocdnSetting: false, gocdnFallbackOption: s.gocdnHasRemoved(ctx)}); err != nil {
 		return err
 	}

@@ -501,7 +501,7 @@ func TestForumGamifyIntegration(t *testing.T) {
 	}
 
 	// Overview.
-	o, err := srv.forumOverview(ctx)
+	o, err := srv.forumOverview(ctx, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

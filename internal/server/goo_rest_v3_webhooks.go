@@ -117,7 +117,9 @@ func (s *Server) gooV3ApplyWebhook(w *gooWebhook, b map[string]any) *gooAPIErr {
 		}
 		w.URL = u.String()
 	}
-	if v, ok := b["secret"]; ok {
+	// An empty secret keeps the current one (as WooCommerce's webhook screen, which never saves an
+	// empty secret): an unsigned webhook could not be told apart from a forged delivery.
+	if v, ok := b["secret"]; ok && gooStr(v) != "" {
 		w.Secret = gooStr(v)
 	}
 	return nil
@@ -161,9 +163,14 @@ func (s *Server) gooV3WebhookUpdate(c *gin.Context, id int64, b map[string]any) 
 	}
 	if wasDisabled && w.Status == "active" {
 		w.Failures = 0 // re-activating starts the failure count over
+		// Deliveries run with the webhook owner's view of the data: the one turning it back on owns
+		// it from now on, so a webhook made by a since-demoted user is not revived with their rights.
+		if uid := gooActorID(c); uid != 0 {
+			w.UserID = uid
+		}
 	}
-	if _, err := s.store.Pool.Exec(ctx, `UPDATE goo_webhooks SET name=$2, status=$3, topic=$4, delivery_url=$5, secret=$6, failures=$7 WHERE id=$1`,
-		w.ID, w.Name, w.Status, w.Topic, w.URL, s.sealSecret(w.Secret), w.Failures); err != nil {
+	if _, err := s.store.Pool.Exec(ctx, `UPDATE goo_webhooks SET name=$2, status=$3, topic=$4, delivery_url=$5, secret=$6, failures=$7, user_id=$8 WHERE id=$1`,
+		w.ID, w.Name, w.Status, w.Topic, w.URL, s.sealSecret(w.Secret), w.Failures, w.UserID); err != nil {
 		return nil, gooErr(500, "woocommerce_rest_cannot_edit", err.Error())
 	}
 	return s.gooV3WebhookJSON(ctx, w), nil

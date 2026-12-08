@@ -148,10 +148,10 @@ func (s *Server) feedExcerpt(ctx context.Context, c *gin.Context, p *store.Post)
 	if msg, hidden := s.gmemListingExcerpt(ctx, u, p.ID); hidden {
 		return msg
 	}
-	if p.Excerpt != "" {
-		return wp.KsesPost(p.Excerpt) // stored excerpts may predate save-time filtering
+	if ex := gmemStripShortcodes(p.Excerpt); ex != "" { // members-only text is never excerpted
+		return wp.KsesPost(ex) // stored excerpts may predate save-time filtering
 	}
-	return wp.TrimWords(stripBlocks(p.Content), 55, " [&#8230;]")
+	return wp.TrimWords(stripBlocks(gmemStripShortcodes(p.Content)), 55, " [&#8230;]")
 }
 
 func (s *Server) postAuthorName(ctx context.Context, p *store.Post) (string, string) {
@@ -199,7 +199,7 @@ func (s *Server) rssFeed(ctx context.Context, c *gin.Context, q *siteQuery, lb *
 		} else {
 			fmt.Fprintf(&sb, "\t\t<description>%s</description>\n\t\t<content:encoded>%s</content:encoded>\n", cdata(s.feedExcerpt(ctx, c, p)), cdata(s.feedContent(ctx, c, p, lb)))
 		}
-		if p.CommentCount > 0 || s.commentsOpen(p) {
+		if s.commentsShown(p) {
 			hash := "#respond"
 			if p.CommentCount > 0 {
 				hash = "#comments"

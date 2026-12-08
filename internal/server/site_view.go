@@ -204,7 +204,7 @@ func (s *Server) buildSiteView(c *gin.Context, q *siteQuery) (*siteView, error) 
 				cacheDep(ctx, "post:"+itoa64(a.ID))
 			}
 		}
-		if s.commentsOpen(q.Post) || q.Post.CommentCount > 0 {
+		if s.commentsShown(q.Post) {
 			v.Comments = s.commentsView(c, q.Post, lb, u)
 		}
 		if q.Post.Type == "page" {
@@ -673,7 +673,7 @@ func (s *Server) entryMeta(ctx context.Context, p *store.Post, author *store.Use
 			sb.WriteString(`</span>`)
 		}
 	}
-	if !singular && p.Password == "" && (s.commentsOpen(p) || p.CommentCount > 0) { // comments_open(): old posts may be closed
+	if !singular && p.Password == "" && s.commentsShown(p) { // comments_open(): old posts may be closed; the site-wide switch
 		sb.WriteString(`<span class="comments-link">`)
 		link := lb.Permalink(p)
 		switch {

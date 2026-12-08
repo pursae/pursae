@@ -303,7 +303,7 @@ func TestWP2PImportSite(t *testing.T) {
 		map[string]any{"id": 6, "login": "boss", "email": "Admin@Example.test", "pass": "$P$B2quFTY/dB/kUQqA.Jj1pGh9WakUwP.", "roles": []string{"customer"}},
 	)
 	options, _ := json.Marshal(map[string]any{
-		"options": map[string]any{"blogname": "Demo Shop", "blogdescription": "Moved", "posts_per_page": "7", "woocommerce_currency": "EUR",
+		"options": map[string]any{"blogname": "Demo Shop", "blogdescription": "Moved &amp; more", "posts_per_page": "7", "woocommerce_currency": "EUR",
 			"woocommerce_calc_taxes": "yes", "woocommerce_stripe_settings": map[string]any{"secret": "s"}, "woocommerce_shop_page_id": "999", "admin_email": "evil@example.test"},
 		"theme": "storefront", "active_plugins": []string{"woocommerce/woocommerce.php"},
 	})
@@ -474,6 +474,9 @@ func TestWP2PImportSite(t *testing.T) {
 	}
 
 	// Settings: core and store settings; nothing outside the lists.
+	if got := srv.settings.String("blogdescription"); got != "Moved & more" { // stored with esc_html in WordPress (#309)
+		t.Errorf("blogdescription %q", got)
+	}
 	if srv.settings.String("blogname") != "Demo Shop" || srv.settings.Int("posts_per_page") != 7 || srv.gooOptString("currency") != "EUR" || !srv.gooOptBool("calc_taxes") {
 		t.Errorf("settings: %q %d %q %v", srv.settings.String("blogname"), srv.settings.Int("posts_per_page"), srv.gooOptString("currency"), srv.gooOptBool("calc_taxes"))
 	}

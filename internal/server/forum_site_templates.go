@@ -385,7 +385,7 @@ func (s *Server) forumSiteRenderCheck(c *gin.Context, view string) error {
 			}
 		}
 	case forumViewTopic:
-		if ts, err := s.forumRecentTopics(ctx, 1); err == nil && len(ts) > 0 {
+		if ts, err := s.forumRecentTopics(ctx, currentUser(c), 1); err == nil && len(ts) > 0 {
 			target = s.forumTopicURL(ctx, ts[0], 1)
 		}
 	}

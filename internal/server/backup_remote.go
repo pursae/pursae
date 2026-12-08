@@ -673,6 +673,9 @@ func (s *Server) bmgrRemoteFetch(ctx context.Context, name, passOverride string,
 		return "", st.redact(err)
 	}
 	defer body.Close()
+	if obj.Size > bmgrMaxUnpacked() {
+		return "", fmt.Errorf("%s is larger than %s (PURSAE_BACKUP_MAX_UNPACKED)", name, bmgrHuman(bmgrMaxUnpacked()))
+	}
 	dst := filepath.Join(s.bmgrDir(), local)
 	tmp := dst + ".part"
 	out, err := os.OpenFile(tmp, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o600) //nolint:gosec // G703: name matched bmgrRemoteNameRe (no path separators)
@@ -694,9 +697,15 @@ func (s *Server) bmgrRemoteFetch(ctx context.Context, name, passOverride string,
 	if err != nil {
 		return "", st.redact(err)
 	}
-	n, err := io.Copy(out, dr)
+	// The download is capped like a restore's unpacked size (PURSAE_BACKUP_MAX_UNPACKED): a bucket
+	// object (or a compromised bucket) cannot fill the disk.
+	limit := bmgrMaxUnpacked()
+	n, err := io.Copy(out, io.LimitReader(dr, limit+1))
 	if err != nil {
 		return "", st.redact(fmt.Errorf("downloading %s: %w", name, err))
+	}
+	if n > limit {
+		return "", fmt.Errorf("downloading %s: larger than %s (PURSAE_BACKUP_MAX_UNPACKED)", name, bmgrHuman(limit))
 	}
 	if err := out.Sync(); err != nil {
 		return "", err

@@ -401,12 +401,30 @@ func (s *Server) gooListingExclude(ctx context.Context, kind string) []int64 {
 	return out
 }
 
+// gooListingKindSearch is the "post" kind of a full-text search: Memberships leaves restricted content
+// out of a non-member's search results in every restriction mode, not only "hide completely", since
+// a match in the restricted body would otherwise tell which words it contains.
+const gooListingKindSearch = "post-search"
+
+// gooPostListingKind is the listing kind for a post query: gooListingKindSearch when it searches.
+func gooPostListingKind(search string) string {
+	if strings.TrimSpace(search) != "" {
+		return gooListingKindSearch
+	}
+	return "post"
+}
+
 // gooListingKinds is the exclusion list for a query over post types (products use the "product" kind).
 func (s *Server) gooListingKinds(ctx context.Context, types []string) []int64 {
+	return s.gooListingKindsSearch(ctx, types, "")
+}
+
+// gooListingKindsSearch is gooListingKinds for a query that may search (see gooListingKindSearch).
+func (s *Server) gooListingKindsSearch(ctx context.Context, types []string, search string) []int64 {
 	if !s.gooOn() {
 		return nil
 	}
-	out := s.gooListingExclude(ctx, "post")
+	out := s.gooListingExclude(ctx, gooPostListingKind(search))
 	for _, t := range types {
 		if t == "product" {
 			out = append(out, s.gooListingExclude(ctx, "product")...)

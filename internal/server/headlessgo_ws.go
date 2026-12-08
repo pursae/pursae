@@ -322,6 +322,11 @@ func (wc *hgWSConn) subscribe(id string, payload json.RawMessage) bool {
 		wc.closeWith(4403, "Forbidden")
 		return false
 	}
+	// Each operation counts against the caller's request limit, as an HTTP request would: one open
+	// socket must not run queries and mutations past it.
+	if _, ok := wc.s.hgRateTake(wc.c, a, st); !ok {
+		return fail(hgGQLErrorDoc("Too many requests", "TOO_MANY_REQUESTS"))
+	}
 	doc, err := hgGQLParse(req.Query)
 	if err != nil {
 		return fail(hgGQLRequestError(err))

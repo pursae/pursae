@@ -948,18 +948,34 @@ func (s *Server) gooThemeSupports() bool {
 	return ok
 }
 
+// gooRenderDepthKey carries gooRenderContent's nesting depth in a context.
+type gooRenderDepthKey struct{}
+
+func gooRenderDepth(ctx context.Context) int {
+	d, _ := ctx.Value(gooRenderDepthKey{}).(int)
+	return d
+}
+
 // gooRenderContent renders post content (description, shop page content) like the_content.
 func (s *Server) gooRenderContent(ctx context.Context, c *gin.Context, content string) string {
 	if strings.TrimSpace(content) == "" {
 		return ""
 	}
+	// The nesting depth ([product_page id=self], or product A's description showing B showing A)
+	// travels in the context: shortcodes expanded from a bare request context run on a fresh gin
+	// context (gooCtxGin), where a value set on c is not seen.
 	depth, _ := c.Get("goo.depth")
 	d, _ := depth.(int)
+	d = max(d, gooRenderDepth(ctx))
+	if c.Request != nil {
+		d = max(d, gooRenderDepth(c.Request.Context()))
+	}
 	if d > 2 {
 		return ""
 	}
 	c.Set("goo.depth", d+1)
 	defer c.Set("goo.depth", d)
+	ctx = context.WithValue(ctx, gooRenderDepthKey{}, d+1)
 	// A description or page of an unfiltered_html author (kses otherwise): its scripts get the nonce.
 	// Only store pages call this.
 	out := s.renderPostContent(ctx, s.cspTrustStored(content))

@@ -120,8 +120,11 @@ curl -fsSL https://raw.githubusercontent.com/pursae/pursae/main/deploy/install.s
 
 **A platform:**
 
-[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/pursae/pursae)
-[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fpursae%2Fpursae&project-name=pursae&repository-name=pursae&env=PORT%2CPURSAE_SETUP_TOKEN&envDefaults=%7B%22PORT%22%3A%228080%22%7D&envDescription=PORT%3A%20keep%208080.%20PURSAE_SETUP_TOKEN%3A%20a%20long%20random%20value%20you%20choose%3B%20the%20installer%20asks%20for%20it.&envLink=https%3A%2F%2Fgithub.com%2Fpursae%2Fpursae%2Fblob%2Fmain%2Fdocs%2Fdeveloper%2Fgetting-started%2Fdeploy.md%23vercel-experimental&stores=%5B%7B%22type%22%3A%22integration%22%2C%22integrationSlug%22%3A%22neon%22%2C%22productSlug%22%3A%22neon%22%2C%22protocol%22%3A%22storage%22%7D%5D)
+<p>
+  <a href="https://render.com/deploy?repo=https://github.com/pursae/pursae"><img src="https://render.com/images/deploy-to-render-button.svg" alt="Deploy to Render" height="32"></a>
+  <a href="https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fpursae%2Fpursae&amp;project-name=pursae&amp;repository-name=pursae&amp;env=PORT%2CPURSAE_SETUP_TOKEN&amp;envDefaults=%7B%22PORT%22%3A%228080%22%7D&amp;envDescription=PORT%3A%20keep%208080.%20PURSAE_SETUP_TOKEN%3A%20a%20long%20random%20value%20you%20choose%3B%20the%20installer%20asks%20for%20it.&amp;envLink=https%3A%2F%2Fgithub.com%2Fpursae%2Fpursae%2Fblob%2Fmain%2Fdocs%2Fdeveloper%2Fgetting-started%2Fdeploy.md%23vercel-experimental&amp;stores=%5B%7B%22type%22%3A%22integration%22%2C%22integrationSlug%22%3A%22neon%22%2C%22productSlug%22%3A%22neon%22%2C%22protocol%22%3A%22storage%22%7D%5D"><img src="https://vercel.com/button" alt="Deploy with Vercel" height="32"></a>
+  <a href="https://deploy.workers.cloudflare.com/?url=https://github.com/pursae/pursae/tree/main/deploy/cloudflare"><img src="https://deploy.workers.cloudflare.com/button" alt="Deploy to Cloudflare" height="32"></a>
+</p>
 
 | Platform | How | Database |
 |---|---|---|
@@ -130,6 +133,7 @@ curl -fsSL https://raw.githubusercontent.com/pursae/pursae/main/deploy/install.s
 | [Railway](docs/developer/getting-started/deploy.md#railway) | Deploy from GitHub repo + a volume | SQLite on a volume |
 | [DigitalOcean](docs/developer/getting-started/deploy.md#digitalocean) | a Droplet running the server script | SQLite or Managed PostgreSQL |
 | [Vercel](docs/developer/getting-started/deploy.md#vercel-experimental) | the button (**experimental**: no disk, media go to S3/R2 through Pursae CDN) | Neon PostgreSQL |
+| [Cloudflare](docs/developer/getting-started/deploy.md#cloudflare-experimental) | `npx wrangler deploy` in [`deploy/cloudflare`](deploy/cloudflare) (**experimental**: Containers, Workers Paid) | SQLite replicated to R2 (media on R2 too) |
 
 Step-by-step guides for each, with domains, updates and backups: **[deploy](docs/developer/getting-started/deploy.md)**.
 

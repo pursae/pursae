@@ -718,7 +718,7 @@ func (s *Server) wbRESTPublish(c *gin.Context, r *restRequest) {
 	case !unfiltered && res.Kept:
 		if rr, err := s.wbServerRender(c, p, res); err == nil {
 			body.Render, body.UtilityCSS, trusted = *rr, "", true
-		} else if c.Request.Context().Err() != nil {
+		} else if clientContext(c).Err() != nil {
 			// The client is gone while the page needs a render: nothing is stored.
 			restErr(c, wbStatusCancelled, "wb_publish_cancelled", wbCancelledMessage)
 			return
@@ -737,9 +737,9 @@ func (s *Server) wbRESTPublish(c *gin.Context, r *restRequest) {
 		return
 	}
 	// The rest of the publish stores a revision and a snapshot; a client that is gone stores nothing
-	// (the site engine is gin.New() without ContextWithFallback, so only the request context carries
-	// the client's lifetime).
-	if c.Request.Context().Err() != nil {
+	// (writes run on a detached request context, writesRunToEnd: clientContext carries the client's
+	// lifetime).
+	if clientContext(c).Err() != nil {
 		restErr(c, wbStatusCancelled, "wb_publish_cancelled", wbCancelledMessage)
 		return
 	}
@@ -902,7 +902,7 @@ func (s *Server) wbRESTPublish(c *gin.Context, r *restRequest) {
 		restErr(c, http.StatusInternalServerError, "db_error", "Could not publish the page.")
 		return
 	}
-	if c.Request.Context().Err() != nil {
+	if clientContext(c).Err() != nil {
 		// Last check before the commit: a cancelled publish must not store anything.
 		rollback()
 		restErr(c, wbStatusCancelled, "wb_publish_cancelled", wbCancelledMessage)

@@ -45,8 +45,10 @@ func (s *Server) wpHead(c *gin.Context, q *siteQuery, lb *links.Builder, adminBa
 		sb.WriteString("<meta name='robots' content='noindex, nofollow' />\n")
 	}
 	fmt.Fprintf(&sb, "<link rel=\"alternate\" type=\"application/rss+xml\" title=\"%s &raquo; Feed\" href=\"%s\" />\n", site, html.EscapeString(lb.FeedLink("")))
-	fmt.Fprintf(&sb, "<link rel=\"alternate\" type=\"application/rss+xml\" title=\"%s &raquo; Comments Feed\" href=\"%s\" />\n", site, html.EscapeString(lb.FeedLink("comments_rss2")))
-	if (q.Kind == "single" || q.Kind == "page") && q.Post != nil && (s.commentsOpen(q.Post) || q.Post.PingStatus == "open" || q.Post.CommentCount > 0) {
+	if !s.commentsOff() { // no comment feeds while comments are off site-wide
+		fmt.Fprintf(&sb, "<link rel=\"alternate\" type=\"application/rss+xml\" title=\"%s &raquo; Comments Feed\" href=\"%s\" />\n", site, html.EscapeString(lb.FeedLink("comments_rss2")))
+	}
+	if (q.Kind == "single" || q.Kind == "page") && q.Post != nil && !s.commentsOff() && (s.commentsOpen(q.Post) || q.Post.PingStatus == "open" || q.Post.CommentCount > 0) {
 		fmt.Fprintf(&sb, "<link rel=\"alternate\" type=\"application/rss+xml\" title=\"%s &raquo; %s Comments Feed\" href=\"%s\" />\n",
 			site, html.EscapeString(q.Post.Title), html.EscapeString(lb.PostCommentsFeed(q.Post)))
 	}

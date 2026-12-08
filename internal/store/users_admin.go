@@ -169,9 +169,11 @@ func (s *Store) QueryUsers(ctx context.Context, q UserQuery) ([]*User, int, erro
 	if q.Page < 1 {
 		q.Page = 1
 	}
-	window := limitOffset(q.PerPage, q.Page)
+	var window string
 	if q.Offset > 0 {
-		window = fmt.Sprintf(" LIMIT %d OFFSET %d", q.PerPage, q.Offset)
+		window = limitOffsetN(&args, int64(q.PerPage), int64(q.Offset))
+	} else {
+		window = limitOffset(&args, q.PerPage, q.Page)
 	}
 	rows, err := s.Pool.Query(ctx, `SELECT `+prefixed("u", userCols)+` FROM users u WHERE `+cond+` ORDER BY `+order+` `+dir+
 		`, u.id`+window, args...)
@@ -214,6 +216,9 @@ func (s *Store) RoleCounts(ctx context.Context) (map[string]int, error) {
 		out[slug] = n
 	}
 	rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
 	var all int
 	if err := s.Pool.QueryRow(ctx, `SELECT count(*) FROM users`).Scan(&all); err != nil {
 		return nil, err
@@ -363,17 +368,21 @@ func (s *Store) DeleteUser(ctx context.Context, id, reassignTo int64) error {
 			}
 		}
 		// OAuth grants and pending codes have no foreign key on the user: a deleted user's tokens must not outlive it.
-		for _, q := range []string{`DELETE FROM oauth_tokens WHERE user_id = $1`, `DELETE FROM oauth_codes WHERE user_id = $1`} {
+		// Headless entry edit locks (hg_entry_locks) have no foreign key on the user either.
+		for _, q := range []string{`DELETE FROM oauth_tokens WHERE user_id = $1`, `DELETE FROM oauth_codes WHERE user_id = $1`,
+			`DELETE FROM hg_entry_locks WHERE user_id = $1`} {
 			if _, err := tx.Exec(ctx, q, id); err != nil {
 				return err
 			}
 		}
 		// Pursae Commerce: a deleted customer's saved payment methods and memberships go with the account
 		// and its subscriptions are cancelled (WC Subscriptions trashes them on delete_user), so no renewal can
-		// charge a card on file for an account that no longer exists. The tables exist on every site.
+		// charge a card on file for an account that no longer exists. The webhooks it owns are disabled rather
+		// than deleted, so their delivery log and the admin's record stay. The tables exist on every site.
 		for _, q := range []string{
 			`DELETE FROM goo_payment_tokens WHERE user_id = $1`,
 			`DELETE FROM goo_user_memberships WHERE user_id = $1`, // WC Memberships deletes a user's memberships with the user
+			`UPDATE goo_webhooks SET status = 'disabled' WHERE user_id = $1 AND status = 'active'`,
 			`UPDATE goo_subscriptions SET status = 'cancelled', next_payment = NULL,
 				end_date = CASE WHEN end_date IS NULL OR end_date > now() THEN now() ELSE end_date END,
 				meta = meta - '_payment_token', date_modified = now()

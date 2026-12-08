@@ -177,7 +177,7 @@ func (s *Server) forumViewIndex(c *gin.Context, p *forumPage) bool {
 	p.Forums = list
 	s.forumMarkSeen(c, 0)
 	if sort == "latest" && tag == "" {
-		if recent, err := s.forumRecentTopics(ctx, 5); err == nil {
+		if recent, err := s.forumRecentTopics(ctx, currentUser(c), 5); err == nil {
 			p.Topics = recent
 		}
 	} else { // v0.2.5: the latest topics box sorted or filtered (the first page; "all topics" pages on)
@@ -534,7 +534,7 @@ func (s *Server) forumViewSearch(c *gin.Context, rt forumRoute, p *forumPage) bo
 	if q != "" {
 		st := s.forumLoad()
 		var err error
-		hits, total, err = s.forumActivity(ctx, q, 0, rt.Page, st.TopicsPerPage)
+		hits, total, err = s.forumActivity(ctx, currentUser(c), q, 0, rt.Page, st.TopicsPerPage)
 		if err != nil {
 			return false
 		}
@@ -588,7 +588,7 @@ func (s *Server) forumViewProfile(c *gin.Context, rt forumRoute, p *forumPage) b
 		}
 	}
 	st := s.forumLoad()
-	hits, total, err := s.forumActivity(ctx, "", found.ID, rt.Page, st.TopicsPerPage)
+	hits, total, err := s.forumActivity(ctx, currentUser(c), "", found.ID, rt.Page, st.TopicsPerPage)
 	if err != nil {
 		return false
 	}

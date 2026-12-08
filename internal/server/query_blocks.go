@@ -120,11 +120,16 @@ func registerQueryBlocks(s *Server) {
 		if p.Password != "" && (rc.c == nil || rc.s.passwordRequired(rc.c, p)) {
 			return ""
 		}
+		// Memberships: a restricted post shows the restriction message instead of its excerpt, as
+		// the Latest Posts block and Post Content do.
+		if msg, hidden := rc.s.gmemNestedRestricted(ctx, rc.user, p.ID, true); hidden {
+			return `<div ` + wrapperAttrs(ctx, b, "") + `>` + msg + `</div>`
+		}
 		more := attrStr(b, "moreText", "")
 		link := html.EscapeString(rc.lb.Permalink(p))
-		ex := wp.KsesPost(p.Excerpt)
+		ex := wp.KsesPost(gmemStripShortcodes(p.Excerpt))
 		if ex == "" {
-			ex = wp.TrimWords(stripBlocks(p.Content), attrInt(b, "excerptLength", 55), " …")
+			ex = wp.TrimWords(stripBlocks(gmemStripShortcodes(p.Content)), attrInt(b, "excerptLength", 55), " …")
 		}
 		out := `<p class="wp-block-post-excerpt__excerpt">` + ex
 		if more != "" && attrBool(b, "showMoreOnNewLine", true) {
@@ -392,7 +397,7 @@ func renderPostTemplateBlock(ctx context.Context, b *blocks.Block, _ string) str
 		if s, _ := a["search"].(string); s != "" {
 			q.Search = s
 		}
-		q.ExcludeID = append(qInts(a["exclude"]), rc.s.gooListingExclude(ctx, pt)...)
+		q.ExcludeID = append(qInts(a["exclude"]), rc.s.gooListingKindsSearch(ctx, []string{pt}, q.Search)...) // "post" kind covers pages and CPTs too
 		if sv, _ := a["sticky"].(string); sv == "only" {
 			t := true
 			q.Sticky = &t

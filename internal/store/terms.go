@@ -200,7 +200,7 @@ func (s *Store) QueryTerms(ctx context.Context, q TermQuery) ([]*Term, int, erro
 		if page < 1 {
 			page = 1
 		}
-		sql += limitOffset(q.PerPage, page)
+		sql += limitOffset(&args, q.PerPage, page)
 	}
 	rows, err := s.Pool.Query(ctx, sql, args...)
 	if err != nil {
@@ -362,6 +362,9 @@ func (s *Store) DeleteTerm(ctx context.Context, t *Term, defaultCategory int64) 
 				orphaned = append(orphaned, id)
 			}
 			rows.Close()
+			if err := rows.Err(); err != nil {
+				return err
+			}
 		}
 		if _, err := tx.Exec(ctx, `UPDATE terms SET parent_id = $2 WHERE parent_id = $1`, t.ID, nullable(t.ParentID)); err != nil {
 			return err
@@ -514,12 +517,19 @@ func (s *Store) TermIDsByNames(ctx context.Context, taxonomy string, names []str
 		}
 		// The lookup follows QueryFilter (the request language), like InsertTerm's duplicate check: a
 		// translated post's tag box resolves names among the terms of its language.
-		args := []any{taxonomy, n}
-		t, err := scanTerm(s.Pool.QueryRow(ctx, `SELECT `+termCols+` FROM terms WHERE taxonomy = $1 AND lower(name) = lower($2)`+
-			QueryFilter.cond(ctx, "term", &args)+` ORDER BY id LIMIT 1`, args...))
+		find := func() (*Term, error) {
+			args := []any{taxonomy, n}
+			return scanTerm(s.Pool.QueryRow(ctx, `SELECT `+termCols+` FROM terms WHERE taxonomy = $1 AND lower(name) = lower($2)`+
+				QueryFilter.cond(ctx, "term", &args)+` ORDER BY id LIMIT 1`, args...))
+		}
+		t, err := find()
 		if errors.Is(err, ErrNotFound) {
 			t = &Term{Taxonomy: taxonomy, Name: n}
-			err = s.InsertTerm(ctx, t)
+			// InsertTerm checks and inserts under a per-name lock; a request that created the same
+			// term since the lookup above makes it ErrTermExists, and that term is the answer.
+			if err = s.InsertTerm(ctx, t); errors.Is(err, ErrTermExists) {
+				t, err = find()
+			}
 		}
 		if err != nil {
 			return nil, err

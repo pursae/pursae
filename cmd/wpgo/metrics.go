@@ -7,6 +7,7 @@ import (
 	"net"
 	"net/http"
 	"strings"
+	"sync"
 	"time"
 
 	"wpgo/internal/config"
@@ -40,7 +41,8 @@ func setupMetrics(cfg config.Config) *metrics.Metrics {
 
 // serveMetrics starts the separate metrics listener when PURSAE_METRICS_ADDR is set; the bearer
 // token, when also set, is required there too. It stops with ctx.
-func serveMetrics(ctx context.Context, cfg config.Config, mx *metrics.Metrics, d db.DB) {
+func serveMetrics(ctx context.Context, wg *sync.WaitGroup, cfg config.Config, mx *metrics.Metrics, d db.DB) {
+	warnSQLiteObservability(cfg, mx, d)
 	if mx == nil {
 		return
 	}
@@ -67,18 +69,18 @@ func serveMetrics(ctx context.Context, cfg config.Config, mx *metrics.Metrics, d
 		h.ServeHTTP(w, r)
 	})
 	srv := &http.Server{Addr: cfg.MetricsAddr, Handler: mux, ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 60 * time.Second, MaxHeaderBytes: 16 << 10}
-	go func() {
+	goWatched(wg, "metrics shutdown", func() {
 		<-ctx.Done()
 		sctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 3*time.Second)
 		defer cancel()
 		_ = srv.Shutdown(sctx)
-	}()
-	go func() {
+	})
+	goWatched(wg, "metrics listener", func() {
 		log.Printf("metrics on %s/metrics", cfg.MetricsAddr)
 		if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			log.Printf("metrics listener: %v", err)
 		}
-	}()
+	})
 }
 
 // metricsAddrLoopback reports whether a listen address binds only loopback ("127.0.0.1:9100",
@@ -93,4 +95,19 @@ func metricsAddrLoopback(addr string) bool {
 	}
 	ip := net.ParseIP(host)
 	return ip != nil && ip.IsLoopback()
+}
+
+// warnSQLiteObservability says at startup what a SQLite site does not have: the slow query log
+// (the tracer is pgx's) and the pursae_db_pool_* gauges (pgx's pool). Without the warning
+// PURSAE_SLOW_QUERY and the gauges stay silent and look like a quiet database.
+func warnSQLiteObservability(cfg config.Config, mx *metrics.Metrics, d db.DB) {
+	if db.PgxPool(d) != nil {
+		return
+	}
+	if cfg.SlowQuery > 0 {
+		log.Printf("warning: PURSAE_SLOW_QUERY has no effect on a SQLite database: slow queries are neither logged nor counted")
+	}
+	if mx != nil {
+		log.Printf("warning: the pursae_db_pool_* metrics are not reported on a SQLite database")
+	}
 }

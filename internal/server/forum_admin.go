@@ -981,7 +981,7 @@ func forumAdminPct(v, top int) int {
 // forumAdminOverview fills the Overview tab (read-only).
 func (s *Server) forumAdminOverview(c *gin.Context, d *forumAdminData) bool {
 	ctx := c.Request.Context()
-	o, err := s.forumOverview(ctx)
+	o, err := s.forumOverview(ctx, currentUser(c))
 	if err != nil {
 		d.Error = "The forum statistics could not be read: " + err.Error()
 		return true

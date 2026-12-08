@@ -290,7 +290,7 @@ func (s *Server) forumShortcodes(ctx context.Context, content string) string {
 				limit = 50
 			}
 			p := s.forumNewPage(c, "shortcode-recent", "")
-			topics, err := s.forumRecentTopics(ctx, limit) // skips topics of unpublished forums
+			topics, err := s.forumRecentTopics(ctx, forumViewer(c), limit) // skips topics of unpublished forums
 			if err != nil {
 				log.Printf("forum shortcode: %v", err)
 			}

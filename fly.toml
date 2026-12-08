@@ -34,7 +34,7 @@ primary_region = "fra"
     grace_period = "60s"
     interval = "30s"
     method = "GET"
-    path = "/healthz"
+    path = "/readyz" # database reachable and migrations applied; /healthz is liveness only
     timeout = "5s"
 
 [[mounts]]

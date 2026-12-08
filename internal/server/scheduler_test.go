@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"errors"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -254,5 +255,37 @@ func TestLongJobRunsBesideTheLoop(t *testing.T) {
 	_ = pool.QueryRow(ctx, `SELECT status FROM jobs WHERE name = 'wp2p_import'`).Scan(&status)
 	if status != "done" {
 		t.Errorf("long job after it finished: %q", status)
+	}
+}
+
+// TestHungJobTimesOut: a handler that never returns (and ignores its context) fails with a timeout
+// instead of stopping the loop, and the next due job still runs (H-21).
+func TestHungJobTimesOut(t *testing.T) {
+	_, _, srv := testServerBuilderOff(t)
+	ctx := context.Background()
+	pool := srv.store.Pool
+	old := jobTimeout
+	jobTimeout = 200 * time.Millisecond
+	t.Cleanup(func() { jobTimeout = old })
+	if _, err := pool.Exec(ctx, `INSERT INTO jobs(name, run_at) VALUES ('wpgo_test_hang', now() - interval '1 minute'), ('wpgo_test_after', now())`); err != nil {
+		t.Fatal(err)
+	}
+	release := make(chan struct{})
+	defer close(release)
+	ran := false
+	srv.runDueJobs(ctx, "test", map[string]jobHandler{
+		"wpgo_test_hang":  func(context.Context, map[string]any) error { <-release; return nil },
+		"wpgo_test_after": func(context.Context, map[string]any) error { ran = true; return nil },
+	})
+	if !ran {
+		t.Error("the job after the hung one did not run")
+	}
+	var status, lastErr string
+	var attempts int
+	if err := pool.QueryRow(ctx, `SELECT status, attempts, last_error FROM jobs WHERE name = 'wpgo_test_hang'`).Scan(&status, &attempts, &lastErr); err != nil {
+		t.Fatal(err)
+	}
+	if status != "queued" || attempts != 1 || !strings.Contains(lastErr, errJobTimeout.Error()) {
+		t.Errorf("hung job: status %q attempts %d last_error %q", status, attempts, lastErr)
 	}
 }

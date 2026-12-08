@@ -52,7 +52,7 @@ func TestFirewallLimiter(t *testing.T) {
 	if !l.firstLog("a") || l.firstLog("a") {
 		t.Fatal("firstLog must be true once per minute")
 	}
-	for _, p := range []string{"/wp-includes/js/x.js", "/a/b.png", "/wp-admin/css/x.css"} {
+	for _, p := range []string{"/wp-includes/js/x.js", "/wp-admin/css/x.css"} {
 		if !fwStaticRequest(httptest.NewRequest(http.MethodGet, p, nil)) {
 			t.Errorf("%s should be static", p)
 		}

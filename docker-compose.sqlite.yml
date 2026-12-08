@@ -42,7 +42,7 @@ services:
     # On SIGTERM the server drains requests, jobs, background writes and the database (~30 s in all).
     stop_grace_period: 35s
     healthcheck:
-      test: ["CMD", "/usr/local/lib/pursae/wpgo", "healthcheck"]
+      test: ["CMD", "/usr/local/lib/pursae/wpgo", "healthcheck", "ready"]
       interval: 30s
       timeout: 5s
       start_period: 60s

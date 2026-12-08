@@ -96,6 +96,20 @@ func (sub *gfSubmission) tag(name string) *gfTag {
 	return nil
 }
 
+// containerPostPublic reports whether the post a submission names (_wpcf7_container_post, sent by
+// the client) may lend its title, URL and author to the mail: only a published, password-free post of
+// a public type that Memberships does not hide from the submitter. Otherwise any post ID (a draft, a
+// private page) could be read out through an auto-reply.
+func (sub *gfSubmission) containerPostPublic(p *store.Post) bool {
+	if p == nil || p.Status != "publish" || p.Password != "" {
+		return false
+	}
+	if !siteViewableType(p.Type) && p.Type != "product" {
+		return false
+	}
+	return !sub.s.gmemHidesPost(sub.ctx, sub.user, p.ID)
+}
+
 // specialMailTag covers wpcf7_special_mail_tag(), the post, site and user related tags.
 func (sub *gfSubmission) specialMailTag(name string) (string, bool) {
 	s := sub.s
@@ -134,7 +148,7 @@ func (sub *gfSubmission) specialMailTag(name string) (string, bool) {
 			return "", true
 		}
 		p, err := s.store.GetPost(sub.ctx, sub.containerPost)
-		if err != nil {
+		if err != nil || !sub.containerPostPublic(p) {
 			return "", true
 		}
 		switch name {

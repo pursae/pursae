@@ -50,6 +50,7 @@ var coreEvents = []struct{ Name, Recurrence string }{
 	{"wb_import_cleanup", "hourly"},                 // Pursae Web Builder: delete HTML site uploads older than a day (webbuilder_siteimport_admin.go)
 	{"wpgo_geoip_update", "daily"},                  // download DB-IP's monthly IP-to-country database once it is out (geoip.go)
 	{"wp2p_cleanup", "hourly"},                      // WP to Pursae: abandoned uploads, extracted packages, expired tokens, old report lists (wp2p_admin.go)
+	{"wxr_import_cleanup", "hourly"},                // Import (WXR): delete abandoned uploads older than a day (wxr_import.go)
 }
 
 // recurrenceInterval maps a recurrence name to its interval: the WordPress names above, or
@@ -136,6 +137,7 @@ func (s *Server) jobHandlers() map[string]jobHandler {
 		"goo_import_cleanup":                 func(ctx context.Context, _ map[string]any) error { return s.gooImportCleanup(ctx) },
 		"wpgo_geoip_update":                  s.geoipUpdateJob,
 		"wb_import_cleanup":                  func(context.Context, map[string]any) error { s.wbWizSweep(); return nil },
+		"wxr_import_cleanup":                 func(ctx context.Context, _ map[string]any) error { s.wxrImportSweep(ctx, time.Now()); return nil },
 		"wp_mail": func(ctx context.Context, p map[string]any) error {
 			var msg mail.Message
 			raw, _ := json.Marshal(p)
@@ -343,7 +345,7 @@ func (s *Server) runDueJobs(ctx context.Context, worker string, handlers map[str
 			s.startLongJob(ctx, wctx, worker, handlers, j)
 			continue
 		}
-		runErr := s.runJob(ctx, handlers, j)
+		runErr := s.runJobBounded(ctx, handlers, j)
 		s.finishJob(wctx, ctx, worker, j, runErr)
 	}
 	// Keep the table small: finished one-off jobs are kept for a week for Site Health.
@@ -368,6 +370,45 @@ func (s *Server) startLongJob(ctx, wctx context.Context, worker string, handlers
 		runErr := s.runJob(ctx, handlers, j)
 		s.finishJob(wctx, ctx, worker, j, runErr)
 	})
+}
+
+// jobTimeout bounds one in-loop job (long jobs run apart, startLongJob); jobTimeouts overrides it per
+// job name. Variables for tests.
+var (
+	jobTimeout  = 10 * time.Minute
+	jobTimeouts = map[string]time.Duration{"wxr_import": 2 * time.Hour, "wpgo_cache_preload": 30 * time.Minute}
+)
+
+// errJobTimeout is the error a job that ran past its timeout fails with.
+var errJobTimeout = errors.New("job timed out")
+
+// runJobBounded runs a job with a deadline, so one hung handler cannot stop the loop (and every
+// other job, scheduled post and maintenance task behind it). The handler gets a context that ends at
+// the deadline; one that ignores it is abandoned (its goroutine finishes on its own) and the job
+// fails with errJobTimeout, retried or marked failed as any error is.
+func (s *Server) runJobBounded(ctx context.Context, handlers map[string]jobHandler, j dueJob) error {
+	limit := jobTimeout
+	if d, ok := jobTimeouts[j.name]; ok {
+		limit = d
+	}
+	jctx, cancel := context.WithTimeout(ctx, limit)
+	done := make(chan error, 1)
+	safeGo("scheduler.runJob", func() { done <- s.runJob(jctx, handlers, j) })
+	select {
+	case err := <-done:
+		cancel()
+		if err != nil && ctx.Err() == nil && errors.Is(jctx.Err(), context.DeadlineExceeded) {
+			return fmt.Errorf("%w after %s: %w", errJobTimeout, limit, err)
+		}
+		return err
+	case <-jctx.Done():
+		cancel()
+		if ctx.Err() != nil {
+			return ctx.Err() // shutdown: finishJob puts the job back on the queue
+		}
+		slog.Error("job timed out; abandoned", "job", j.name, "after", limit)
+		return fmt.Errorf("%w after %s", errJobTimeout, limit)
+	}
 }
 
 // runJob runs one job's handler (or the plugin action of that name); a panic is the job's error.

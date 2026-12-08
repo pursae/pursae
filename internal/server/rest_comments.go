@@ -147,8 +147,14 @@ func (api *restAPI) listComments(c *gin.Context, r *restRequest) {
 			forbidden(c, "rest_forbidden_param", "Query parameter not permitted: status")
 			return
 		}
+		// The check reads each filter the way the query below does (r.IDs also takes author[],
+		// author_exclude[] and the JSON body), so no spelling slips past it.
+		given := map[string]bool{}
+		_, given["author_email"] = c.GetQuery("author_email")
+		_, given["author_exclude"] = r.IDs(c, "author_exclude")
+		_, given["author"] = r.IDs(c, "author")
 		for _, p := range []string{"author_email", "author_exclude", "author"} {
-			if _, ok := c.GetQuery(p); ok && !(u != nil && u.Can("edit_posts", nil)) {
+			if given[p] && !(u != nil && u.Can("edit_posts", nil)) {
 				forbidden(c, "rest_forbidden_param", "Query parameter not permitted: "+p)
 				return
 			}
@@ -156,6 +162,11 @@ func (api *restAPI) listComments(c *gin.Context, r *restRequest) {
 	}
 	page, per, ok := listArgs(c, restCommentOrderBy)
 	if !ok {
+		return
+	}
+	if s.commentsOff() && !canModerate(u) { // comments are off site-wide: none is public
+		paginate(c, 0, per, page)
+		restJSON(c, http.StatusOK, []map[string]any{})
 		return
 	}
 	// Every filter runs in SQL, so a page costs one count and one page query whatever the
@@ -262,6 +273,10 @@ func (api *restAPI) getComment(c *gin.Context, r *restRequest) {
 		return
 	}
 	if !canModerate(u) {
+		if api.s.commentsOff() { // comments are off site-wide: none is public
+			restErr(c, http.StatusNotFound, "rest_comment_invalid_id", "Invalid comment ID.")
+			return
+		}
 		if !api.postReadableWithPassword(c, p, c.Query("password")) || api.s.gmemHidesComments(c, u, p.ID) {
 			forbidden(c, "rest_cannot_read_post", "Sorry, you are not allowed to read the post for this comment.")
 			return

@@ -593,8 +593,10 @@ func (q *PostQuery) datedOnly() bool {
 // (a page past the end is simply empty).
 const MaxPage = 1_000_000
 
-// limitOffset is the LIMIT/OFFSET clause of a 1-based page.
-func limitOffset(perPage, page int) string {
+// limitOffset is the LIMIT/OFFSET clause of a 1-based page. The numbers go in as parameters, not
+// literals, so every page shares one statement text (the SQLite translation cache and PostgreSQL's
+// statement cache stay bounded by the number of distinct queries, not pages).
+func limitOffset(args *[]any, perPage, page int) string {
 	if page < 1 {
 		page = 1
 	}
@@ -607,7 +609,13 @@ func limitOffset(perPage, page int) string {
 	} else {
 		offset *= int64(perPage)
 	}
-	return fmt.Sprintf(" LIMIT %d OFFSET %d", perPage, offset)
+	return limitOffsetN(args, int64(perPage), offset)
+}
+
+// limitOffsetN is a LIMIT/OFFSET clause with both numbers bound as parameters.
+func limitOffsetN(args *[]any, limit, offset int64) string {
+	*args = append(*args, limit, offset)
+	return fmt.Sprintf(" LIMIT $%d OFFSET $%d", len(*args)-1, len(*args))
 }
 
 // QueryPosts is WP_Query for the parts the admin and the theme need.
@@ -636,11 +644,13 @@ func (s *Store) QueryPosts(ctx context.Context, q PostQuery) ([]*Post, int, erro
 	switch {
 	case q.Offset != nil:
 		if q.PerPage > 0 {
-			sql += fmt.Sprintf(" LIMIT %d", q.PerPage)
+			args = append(args, q.PerPage)
+			sql += fmt.Sprintf(" LIMIT $%d", len(args))
 		}
-		sql += fmt.Sprintf(" OFFSET %d", max(*q.Offset, 0))
+		args = append(args, max(*q.Offset, 0))
+		sql += fmt.Sprintf(" OFFSET $%d", len(args))
 	case q.PerPage > 0:
-		sql += limitOffset(q.PerPage, q.Page)
+		sql += limitOffset(&args, q.PerPage, q.Page)
 	}
 	rows, err := s.Pool.Query(ctx, sql, args...)
 	if err != nil {
@@ -1012,8 +1022,10 @@ func (s *Store) PostByOldSlug(ctx context.Context, slug string, year, month, day
 	// scan the table. recordOldSlug always writes an array, and {"k":["x"]} only matches an array holding "x".
 	probe, _ := json.Marshal(map[string]any{OldSlugMeta: []string{slug}})
 	args := []any{string(probe)}
+	// meta ? '_wp_old_slug' adds nothing on PostgreSQL; on SQLite it is the term of the partial index
+	// posts_old_slug (migrations_sqlite/0120), which has no containment index.
 	sql := `SELECT ` + postCols + ` FROM posts WHERE type IN ('post','page') AND status = 'publish'
-		AND meta @> $1::jsonb`
+		AND meta ? '_wp_old_slug' AND meta @> $1::jsonb`
 	if year != 0 {
 		args = append(args, PGZone(loc), year)
 		local := "(published_at AT TIME ZONE $2)"

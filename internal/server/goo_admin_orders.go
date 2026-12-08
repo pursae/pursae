@@ -425,6 +425,10 @@ func (s *Server) gooUntrashOrder(ctx context.Context, o *gooOrder) error {
 func (s *Server) gooDeleteOrder(ctx context.Context, id int64) error {
 	var status string
 	_ = s.store.Pool.QueryRow(ctx, `SELECT status FROM goo_orders WHERE id = $1`, id).Scan(&status)
+	// Payment attempts have no foreign key on the order: they go with it.
+	if _, err := s.store.Pool.Exec(ctx, `DELETE FROM goo_payment_attempts WHERE order_id = $1`, id); err != nil {
+		return err
+	}
 	_, err := s.store.Pool.Exec(ctx, `DELETE FROM goo_orders WHERE id = $1 OR (parent_id = $1 AND type = 'shop_order_refund')`, id)
 	if err == nil && status != "trash" { // a trashed order already said order.deleted
 		s.gooWebhookFire(ctx, "order.deleted", id, map[string]any{"id": id})

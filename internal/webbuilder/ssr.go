@@ -59,6 +59,9 @@ type ServerRenderer struct {
 // (ErrServerRenderBusy) instead of piling up behind one user's long renders.
 const ssrMaxWaiting = 8
 
+// ssrMaxCallStack bounds the JS call depth of one render (goja's default is unbounded).
+const ssrMaxCallStack = 4096
+
 // ssrMaxWait bounds how long a caller waits for a pooled runtime.
 var ssrMaxWait = 30 * time.Second
 
@@ -77,7 +80,9 @@ func (a *atomicTime) get() time.Time  { a.mu.Lock(); defer a.mu.Unlock(); return
 // reapIdle drops the JS runtimes (about 7.5 MB each) after idle without a render; the next render
 // creates one again (a few ms, the program stays compiled).
 func (r *ServerRenderer) reapIdle(every, idle time.Duration) {
-	for range time.Tick(every) {
+	t := time.NewTicker(every)
+	defer t.Stop()
+	for range t.C {
 		if last := r.lastUse.get(); last.IsZero() || time.Since(last) < idle {
 			continue
 		}
@@ -132,6 +137,9 @@ func NewServerRenderer(bundle []byte, size int) (*ServerRenderer, error) {
 
 func (r *ServerRenderer) runtime() (*goja.Runtime, error) {
 	vm := goja.New()
+	// Deep recursion (a hostile or broken document) throws a catchable StackOverflowError instead of
+	// growing the Go stack until the process dies.
+	vm.SetMaxCallStackSize(ssrMaxCallStack)
 	// rich.ts sanitizes with the DOM; without one the bundle asks the host (builder/scripts/live.mjs).
 	_ = vm.Set("__wbHostRich", func(src string, lists bool) string { return SanitizeRichLists(src, lists) })
 	_ = vm.Set("__wbHostDecode", html.UnescapeString)
@@ -282,18 +290,25 @@ func (r *ServerRenderer) invokeCtx(ctx context.Context, name string, args ...str
 	timer := time.AfterFunc(r.timeout, func() { on.Interrupt("timeout") })
 	stop := context.AfterFunc(ctx, func() { on.Interrupt("canceled") }) // the caller went away
 	out, err := r.call(on, name, args)
-	if !timer.Stop() || !stop() {
-		vm = nil // interrupted: never reuse a runtime stopped mid-run
-	}
-	if err != nil {
-		var ex *goja.Exception
-		if errors.As(err, &ex) {
-			vm = nil // a throw can leave module state half-updated; start the next render clean
-		}
+	timedOut := !timer.Stop()
+	canceled := !stop()
+	if timedOut || canceled || err != nil {
+		// Interrupted, thrown or panicked: module state may be half-updated, so the runtime is never
+		// reused; the next call starts a clean one.
+		vm = nil
 	}
 	r.pool <- vm
+	if err != nil && errors.Is(err, errSSRInterrupted) {
+		if canceled && !timedOut && ctx.Err() != nil {
+			return "", fmt.Errorf("webbuilder: server render canceled: %w", ctx.Err())
+		}
+		return "", errors.New("webbuilder: server render timed out")
+	}
 	return out, err
 }
+
+// errSSRInterrupted marks a call stopped by Interrupt (timeout or caller gone); invokeCtx tells which.
+var errSSRInterrupted = errors.New("webbuilder: server render interrupted")
 
 func (r *ServerRenderer) call(vm *goja.Runtime, name string, args []string) (out string, err error) {
 	defer func() {
@@ -313,11 +328,11 @@ func (r *ServerRenderer) call(vm *goja.Runtime, name string, args []string) (out
 	if err != nil {
 		var ie *goja.InterruptedError
 		if errors.As(err, &ie) {
-			return "", errors.New("webbuilder: server render timed out")
+			return "", errSSRInterrupted
 		}
 		var ex *goja.Exception
 		if errors.As(err, &ex) {
-			return "", fmt.Errorf("webbuilder: %s", ex.Value().String())
+			return "", fmt.Errorf("webbuilder: %s: %w", ex.Value().String(), err)
 		}
 		return "", fmt.Errorf("webbuilder: server render: %w", err)
 	}

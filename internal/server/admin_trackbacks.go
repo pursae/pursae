@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"sync"
 	"time"
 
 	"wpgo/internal/store"
@@ -27,13 +28,7 @@ func postTrackback(ctx context.Context, target, title, link, blogName, excerpt s
 		excerpt = string(r[:252]) + "..."
 	}
 	form := url.Values{"title": {title}, "url": {link}, "blog_name": {blogName}, "excerpt": {excerpt}}
-	dialer := &net.Dialer{Timeout: 10 * time.Second,
-		Control: publicOnly(func() bool { return allowPrivateFeedHosts }, "the address points at a private network")}
-	client := &http.Client{
-		Timeout:       10 * time.Second,
-		Transport:     &http.Transport{DialContext: dialer.DialContext, TLSHandshakeTimeout: 10 * time.Second},
-		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
-	}
+	client := trackbackClient()
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, target, strings.NewReader(form.Encode()))
 	if err != nil {
 		return err
@@ -107,3 +102,17 @@ func stripTagsSimple(h string) string {
 	}
 	return strings.TrimSpace(b.String())
 }
+
+// trackbackClient is the one client every trackback ping uses (a Transport per ping kept its idle
+// connections until they timed out). The dialer refuses private addresses at connect time, after DNS
+// (publicOnly); keep-alives are off so every ping dials, and so passes that check, again.
+var trackbackClient = sync.OnceValue(func() *http.Client {
+	dialer := &net.Dialer{Timeout: 10 * time.Second,
+		Control: publicOnly(func() bool { return allowPrivateFeedHosts }, "the address points at a private network")}
+	return &http.Client{
+		Timeout: 10 * time.Second,
+		Transport: &http.Transport{DialContext: dialer.DialContext, TLSHandshakeTimeout: 10 * time.Second,
+			DisableKeepAlives: true},
+		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+	}
+})

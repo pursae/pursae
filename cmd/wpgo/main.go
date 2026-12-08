@@ -14,7 +14,9 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"runtime/debug"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 	_ "time/tzdata" // site time zones work on minimal images
@@ -37,6 +39,7 @@ func main() {
 	}
 	config.WarnDeprecatedEnv() // WPGO_* settings still work until 1.0; name each one's PURSAE_* successor
 	cfg := config.Load()
+	setupLogFormat()
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
@@ -296,7 +299,8 @@ func serve(ctx context.Context, cfg config.Config) error {
 		announceSetupToken(ctx, cfg, srv)
 	}
 	srv.UseMetrics(mx)
-	serveMetrics(ctx, cfg, mx, pool)
+	var bg sync.WaitGroup // the goroutines below that use the pool: waited for (bounded) before it closes
+	serveMetrics(ctx, &bg, cfg, mx, pool)
 	httpSrv := newHTTPServer(cfg.Addr, srv.Handler())
 	// Shutdown order: stop accepting and drain requests, then stop the scheduler (its jobs finish or
 	// go back to the queue), then the background writers, then the database pool.
@@ -319,10 +323,10 @@ func serve(ctx context.Context, cfg config.Config) error {
 		defer close(schedDone)
 		srv.RunScheduler(schedCtx)
 	}()
-	go srv.WatchSettings(ctx)    // settings changed by other instances (settings.Store.Watch)
-	go srv.WatchCachePurges(ctx) // page cache purges made by other instances
-	go confirmUpdate(ctx, cfg.Addr, pool)
-	go prunePrevBinary(ctx)
+	goWatched(&bg, "settings watch", func() { srv.WatchSettings(ctx) })       // settings changed by other instances (settings.Store.Watch)
+	goWatched(&bg, "cache purge watch", func() { srv.WatchCachePurges(ctx) }) // page cache purges made by other instances
+	goWatched(&bg, "confirm update", func() { confirmUpdate(ctx, cfg.Addr, pool) })
+	goWatched(&bg, "prune previous binary", func() { prunePrevBinary(ctx) })
 	ln, err := coreupdate.Listen(cfg.Addr) // inherited across a core update's restart
 	if err != nil {
 		stopSched()
@@ -350,6 +354,7 @@ func serve(ctx context.Context, cfg config.Config) error {
 	bctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	srv.Close(bctx) // background writers (404 log, counters, CDN purges)
 	cancel()
+	waitGroupFor(&bg, 5*time.Second, "watchers and the metrics listener")
 	closePool(pool, 5*time.Second)
 	log.Printf("stopped")
 	return nil
@@ -367,6 +372,45 @@ func newHTTPServer(addr string, h http.Handler) *http.Server {
 		ReadHeaderTimeout: 10 * time.Second,
 		IdleTimeout:       120 * time.Second,
 		MaxHeaderBytes:    1 << 20,
+	}
+}
+
+// setupLogFormat makes PURSAE_LOG_FORMAT=json apply to every log line, not only the access log:
+// slog's default logger writes JSON to stderr, and with slog.SetDefault the standard log package
+// (log.Printf across the code) goes through the same handler.
+func setupLogFormat() {
+	if strings.EqualFold(config.Env("LOG_FORMAT"), "json") {
+		slog.SetDefault(slog.New(slog.NewJSONHandler(os.Stderr, nil)))
+	}
+}
+
+// goWatched runs fn on a goroutine counted in wg whose panic is logged instead of ending the
+// process (the serve loop's watchers and listeners outlive any request's recovery).
+func goWatched(wg *sync.WaitGroup, name string, fn func()) {
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		defer func() {
+			if r := recover(); r != nil {
+				slog.Error("goroutine panicked", "goroutine", name, "panic", r, "stack", string(debug.Stack()))
+			}
+		}()
+		fn()
+	}()
+}
+
+// waitGroupFor waits for wg, giving up after d (a goroutine that ignores its context must not
+// hold the shutdown forever).
+func waitGroupFor(wg *sync.WaitGroup, d time.Duration, what string) {
+	done := make(chan struct{})
+	go func() {
+		wg.Wait()
+		close(done)
+	}()
+	select {
+	case <-done:
+	case <-time.After(d):
+		log.Printf("shutdown: %s still running; going on", what)
 	}
 }
 

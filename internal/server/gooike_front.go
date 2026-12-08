@@ -447,7 +447,7 @@ func (s *Server) gooikeFilterPage(c *gin.Context, page []byte) []byte {
 	if !st.anyEmbedBlocked() {
 		return []byte(doc)
 	}
-	if !strings.Contains(doc, "<iframe") {
+	if !containsFold(doc, "<iframe") {
 		return []byte(doc)
 	}
 	cat := st.EmbedCategory

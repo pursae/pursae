@@ -358,7 +358,10 @@ func (s *Server) fillPostView(ctx context.Context, pv *postView, p *store.Post, 
 	df := s.settings.String("date_format")
 	pv.DateText, pv.ModifiedText = s.siteDate(pv.Date, df), s.siteDate(pv.Modified, df)
 	pv.DateISO, pv.ModifiedISO = pv.Date.Format(time.RFC3339), pv.Modified.Format(time.RFC3339)
-	pv.CommentCount, pv.CommentsOpen = p.CommentCount, p.CommentStatus == "open"
+	pv.CommentCount, pv.CommentsOpen = p.CommentCount, s.commentsOpen(p) // comments_open(), as the templates' comment links use it
+	if s.commentsOff() {
+		pv.CommentCount = 0 // get_comments_number(): nothing to count while comments are off site-wide
+	}
 	pv.CommentsURL = pv.Permalink + "#comments"
 	pv.HasPassword = p.Password != ""
 	if author != nil {

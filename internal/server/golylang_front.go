@@ -8,6 +8,7 @@ import (
 	"html"
 	"html/template"
 	"log/slog"
+	"net/url"
 	"regexp"
 	"strconv"
 	"strings"
@@ -220,14 +221,15 @@ func (s *Server) pllTranslationURL(c *gin.Context, q *siteQuery, l *pllLanguage)
 		return s.pllHomeURL(ctx, l), true
 	case q.Post != nil && s.pllTranslatedType(q.Post.Type):
 		if t := s.pllGet(ctx, pllPost, q.Post.ID, l.Slug); t > 0 {
-			if p, err := s.store.GetPost(ctx, t); err == nil && p.Status == "publish" {
+			// A translation Memberships keeps from the visitor is not linked (as if it did not exist).
+			if p, err := s.store.GetPost(ctx, t); err == nil && p.Status == "publish" && !s.gmemHidesPost(ctx, currentUser(c), t) {
 				return lb.Permalink(p), true
 			}
 		}
 		return "", false
 	case q.PostsPage != nil:
 		if t := s.pllGet(ctx, pllPost, q.PostsPage.ID, l.Slug); t > 0 {
-			if p, err := s.store.GetPost(ctx, t); err == nil && p.Status == "publish" {
+			if p, err := s.store.GetPost(ctx, t); err == nil && p.Status == "publish" && !s.gmemHidesPost(ctx, currentUser(c), t) {
 				return lb.Permalink(p), true
 			}
 		}
@@ -244,7 +246,12 @@ func (s *Server) pllTranslationURL(c *gin.Context, q *siteQuery, l *pllLanguage)
 	}
 	// Archives (date, author, search) exist in every language: the same URL in l.
 	o := s.pllOpts()
-	cur := lb.Home + c.Request.URL.RequestURI()
+	// The path, plus only the query variables that make the archive (a search's ?s=…): any other
+	// parameter of the request (tracking ids, tokens) is not copied into every language link.
+	cur := lb.Home + c.Request.URL.EscapedPath()
+	if qs := pllArchiveQuery(c.Request.URL.Query()); qs != "" {
+		cur += "?" + qs
+	}
 	if r := pllFrom(c); r != nil && r.Lang != nil && o.TranslateSlugs {
 		// The request path carries the current language's base (/fr/auteur/bob): turn it back into
 		// the base itself first, so pllConvert can translate it into l (/de/autor/bob).
@@ -253,6 +260,20 @@ func (s *Server) pllTranslationURL(c *gin.Context, q *siteQuery, l *pllLanguage)
 		}
 	}
 	return s.pllConvert(ctx, lb.Home, cur, l, "home", o), true
+}
+
+// pllArchiveQueryVars are the public query variables an archive URL keeps in the language switcher.
+var pllArchiveQueryVars = []string{"s", "post_type", "m", "year", "monthnum", "day", "author", "cat", "tag", "paged"}
+
+// pllArchiveQuery is the encoded subset of q kept by pllTranslationURL for archives.
+func pllArchiveQuery(q url.Values) string {
+	keep := url.Values{}
+	for _, k := range pllArchiveQueryVars {
+		if v, ok := q[k]; ok {
+			keep[k] = v
+		}
+	}
+	return keep.Encode()
 }
 
 // pllExpandSwitcher replaces "#pll_switcher" custom links (the Language switcher menu item) with one item

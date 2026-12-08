@@ -187,6 +187,12 @@ func (s *Server) commentRow(c *gin.Context, cm *store.Comment, posts map[int64]*
 		Avatar:     template.HTML(s.avatarImg(ctx, cm.AuthorEmail, 32)),
 		StatusFlag: map[string]string{"approved": "1", "pending": "0", "spam": "spam", "trash": "trash"}[cm.Status],
 		CanEdit:    u.Can("moderate_comments", nil)}
+	if !r.CanEdit {
+		// A commenter's email and IP are for moderators (author_email/author_ip need
+		// moderate_comments in the REST API too); a Contributor sees the comments on their posts
+		// without them.
+		r.AuthorEmail, r.AuthorIP = "", ""
+	}
 	if pu, err := url.Parse(cm.AuthorURL); err == nil && pu.Host != "" {
 		r.AuthorHost = strings.TrimPrefix(pu.Host, "www.")
 	}

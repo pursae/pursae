@@ -6,6 +6,7 @@ import (
 	"encoding/xml"
 	"errors"
 	"fmt"
+	"html"
 	"io"
 	"log/slog"
 	"net"
@@ -795,6 +796,7 @@ func wxrScan(ctx context.Context, r io.Reader, header func(v any), item func(*wx
 				return notWXR(err)
 			}
 			lr.n = 0 // the bound is per element: the next one starts counting again
+			wxrPlainText(v)
 			if it, ok := v.(*wxrItem); ok {
 				if item != nil {
 					if err := item(it); err != nil {
@@ -811,6 +813,40 @@ func wxrScan(ctx context.Context, r io.Reader, header func(v any), item func(*wx
 			}
 		}
 	}
+}
+
+// wxrPlainText decodes the HTML entities of the fields WordPress keeps as HTML but Pursae keeps as
+// plain text (escaped once on output): post titles (wp_filter_kses, or pasted as &#8217;), term
+// names and comment/user names (_wp_specialchars on pre_term_name etc.: "&" is stored as "&amp;").
+// WXR copies them as stored, so without this a page shows "History &amp; Religion" (issue #309).
+// Content, excerpts and term descriptions stay HTML.
+func wxrPlainText(v any) {
+	switch v := v.(type) {
+	case *wxrAuthor:
+		v.DisplayName = wxrUnescape(v.DisplayName)
+	case *wxrCategory:
+		v.Name = wxrUnescape(v.Name)
+	case *wxrTag:
+		v.Name = wxrUnescape(v.Name)
+	case *wxrTerm:
+		v.Name = wxrUnescape(v.Name)
+	case *wxrItem:
+		v.Title = wxrUnescape(v.Title)
+		for i := range v.Categories {
+			v.Categories[i].Name = wxrUnescape(v.Categories[i].Name)
+		}
+		for i := range v.Comments {
+			v.Comments[i].Author = wxrUnescape(v.Comments[i].Author)
+		}
+	}
+}
+
+// wxrUnescape is html.UnescapeString for a WordPress text field (a no-op without "&").
+func wxrUnescape(s string) string {
+	if !strings.Contains(s, "&") {
+		return s
+	}
+	return html.UnescapeString(s)
 }
 
 // wxrReadHeader is the first pass over a WXR file: it reads the whole file once (so a file that is
@@ -1233,6 +1269,9 @@ func (s *Server) importWXRStream(ctx context.Context, u *store.User, open func()
 				a.Slug = wp.SanitizeTitle(defaultStr(it.Name, it.Title))
 			}
 			a.Description, a.Caption, a.Alt = it.Content, it.Excerpt, it.meta("_wp_attachment_image_alt")
+			if !u.Can("unfiltered_html", nil) { // the attachment's post_content / post_excerpt, as for posts
+				a.Description, a.Caption = wp.KsesPost(a.Description), wp.KsesPost(a.Caption)
+			}
 			if a.UploaderID == 0 {
 				a.UploaderID = u.ID
 			}
@@ -1384,7 +1423,7 @@ func (s *Server) importWXRStream(ctx context.Context, u *store.User, open func()
 		default:
 			rep.Blocks++
 		}
-		rep.Comments += s.wxrImportComments(ctx, it, p.ID, loc)
+		rep.Comments += s.wxrImportComments(ctx, u, it, p.ID, loc)
 	}
 	if scanErr != nil {
 		return nil, scanErr
@@ -1490,7 +1529,7 @@ func (s *Server) importWXRStream(ctx context.Context, u *store.User, open func()
 		}
 		parentOld, _ := strconv.ParseInt(it.meta("_menu_item_menu_item_parent"), 10, 64)
 		mi := &store.EditItem{MenuID: ref.menu, Kind: kind, Object: it.meta("_menu_item_object"), TargetID: objectID,
-			URL: it.meta("_menu_item_url"), Label: it.Title, Target: it.meta("_menu_item_target"),
+			URL: wxrNavSafeURL(it.meta("_menu_item_url")), Label: it.Title, Target: it.meta("_menu_item_target"),
 			Classes: strings.Join(phpUnserializeStrings(it.meta("_menu_item_classes")), " "), XFN: it.meta("_menu_item_xfn"),
 			AttrTitle: it.Excerpt, Description: it.Content, Order: it.MenuOrder, Status: "publish"}
 		if parentOld != 0 {
@@ -1551,12 +1590,18 @@ func (s *Server) importWXRStream(ctx context.Context, u *store.User, open func()
 
 // wxrImportComments imports an item's comments (with their comment meta, such as a review's
 // rating) under our post, keeping the thread; it returns how many were imported.
-func (s *Server) wxrImportComments(ctx context.Context, it *wxrItem, postID int64, loc *time.Location) int {
+// The author URL and content pass the same filters as a comment saved in the admin (commentAuthorURL,
+// and wp.KsesData unless u has unfiltered_html): the file's comments come from other people.
+func (s *Server) wxrImportComments(ctx context.Context, u *store.User, it *wxrItem, postID int64, loc *time.Location) int {
+	trusted := u != nil && u.Can("unfiltered_html", nil)
 	n := 0
 	commentIDs := map[int64]int64{}
 	for _, cm := range it.Comments {
-		nc := &store.Comment{PostID: postID, AuthorName: cm.Author, AuthorEmail: cm.Email, AuthorURL: cm.URL, AuthorIP: cm.IP,
+		nc := &store.Comment{PostID: postID, AuthorName: cm.Author, AuthorEmail: cm.Email, AuthorURL: commentAuthorURL(cm.URL), AuthorIP: cm.IP,
 			Content: cm.Content, Type: defaultStr(cm.Type, "comment"), Status: "approved"}
+		if !trusted {
+			nc.Content = wp.KsesData(nc.Content)
+		}
 		if cm.Parent != 0 { // a comment without comment_id must not become every top-level comment's parent
 			nc.ParentID = commentIDs[cm.Parent]
 		}
@@ -1603,6 +1648,11 @@ func ucfirstStr(v string) string {
 // wxrFetchTransport, when set, carries attachment downloads (tests point it at an httptest server).
 // nil = a transport that only connects to public addresses.
 var wxrFetchTransport http.RoundTripper
+
+// wxrSharedTransport carries every production download, so connections are pooled instead of a new
+// Transport (and its idle connections) per file. Its dialer (wxrDial) keeps the public-hosts-only check.
+var wxrSharedTransport = &http.Transport{DialContext: wxrDial, Proxy: nil, TLSHandshakeTimeout: 10 * time.Second,
+	ResponseHeaderTimeout: wxrFetchTimeout, MaxIdleConns: 16, IdleConnTimeout: 90 * time.Second}
 
 const wxrFetchTimeout = 30 * time.Second
 
@@ -1656,7 +1706,7 @@ func wxrFetch(ctx context.Context, raw string) (*http.Response, error) {
 	}
 	rt := wxrFetchTransport
 	if rt == nil {
-		rt = &http.Transport{DialContext: wxrDial, Proxy: nil, TLSHandshakeTimeout: 10 * time.Second, ResponseHeaderTimeout: wxrFetchTimeout}
+		rt = wxrSharedTransport
 	}
 	client := &http.Client{Transport: rt, Timeout: wxrFetchTimeout, CheckRedirect: func(req *http.Request, via []*http.Request) error {
 		if len(via) >= 5 {

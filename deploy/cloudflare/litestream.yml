@@ -1,0 +1,15 @@
+# Litestream (https://litestream.io): continuous replication of the site's SQLite file to R2.
+# The container's disk is lost when it stops; entrypoint.sh restores the file from here before Pursae
+# starts. Values come from the container's environment (src/index.ts passes the Worker's secrets).
+dbs:
+  - path: /data/site.db
+    replica:
+      type: s3
+      endpoint: ${R2_ENDPOINT}
+      region: auto
+      bucket: ${R2_BUCKET}
+      path: ${PURSAE_R2_DB_PATH}
+      access-key-id: ${R2_ACCESS_KEY_ID}
+      secret-access-key: ${R2_SECRET_ACCESS_KEY}
+      force-path-style: true
+      sync-interval: 1s

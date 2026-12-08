@@ -126,16 +126,24 @@ func TestDateArchiveRangeWithSkippedFirstDay(t *testing.T) {
 	}
 }
 
+// lo runs limitOffset after one existing argument and returns the clause and its bound numbers.
+func lo(perPage, page int) (string, []any) {
+	args := []any{"x"}
+	sql := limitOffset(&args, perPage, page)
+	return sql, args[1:]
+}
+
 func TestLimitOffsetClamp(t *testing.T) {
-	if got := limitOffset(10, 0); got != " LIMIT 10 OFFSET 0" {
-		t.Errorf("page 0: %q", got)
+	// the numbers are parameters, so every page shares one statement text
+	if sql, args := lo(10, 0); sql != " LIMIT $2 OFFSET $3" || fmt.Sprint(args) != "[10 0]" {
+		t.Errorf("page 0: %q %v", sql, args)
 	}
-	if got := limitOffset(10, 3); got != " LIMIT 10 OFFSET 20" {
-		t.Errorf("page 3: %q", got)
+	if _, args := lo(10, 3); fmt.Sprint(args) != "[10 20]" {
+		t.Errorf("page 3: %v", args)
 	}
 	// A page number near MaxInt used to overflow (page-1)*perPage into a negative OFFSET (a 500).
-	if got := limitOffset(100, int(^uint(0)>>1)); got != " LIMIT 100 OFFSET 99999900" {
-		t.Errorf("huge page: %q", got)
+	if _, args := lo(100, int(^uint(0)>>1)); fmt.Sprint(args) != "[100 99999900]" {
+		t.Errorf("huge page: %v", args)
 	}
 }
 
@@ -143,8 +151,8 @@ func TestLimitOffsetLargePageSizeDoesNotOverflow(t *testing.T) {
 	if strconv.IntSize < 64 {
 		t.Skip("requires 64-bit int")
 	}
-	if got := limitOffset(math.MaxInt, 3); got != fmt.Sprintf(" LIMIT %d OFFSET %d", math.MaxInt, int64(math.MaxInt64)) {
-		t.Fatalf("offset overflowed: %q", got)
+	if _, args := lo(math.MaxInt, 3); fmt.Sprint(args) != fmt.Sprint([]any{int64(math.MaxInt), int64(math.MaxInt64)}) {
+		t.Fatalf("offset overflowed: %v", args)
 	}
 }
 

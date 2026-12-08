@@ -312,15 +312,15 @@ func renderLatestPosts(ctx context.Context, b *blocks.Block, _ string) string {
 				}
 				fmt.Fprintf(&items, `<div class="%s">%s</div>`, class, msg)
 			} else if attrStr(b, "displayPostContentRadio", "excerpt") == "excerpt" {
-				ex := wp.KsesPost(p.Excerpt) // excerpts saved before excerpt_save_pre sanitizing existed
+				ex := wp.KsesPost(gmemStripShortcodes(p.Excerpt)) // excerpts saved before excerpt_save_pre sanitizing existed
 				if ex == "" {
-					ex = wp.TrimWords(stripBlocks(p.Content), attrInt(b, "excerptLength", 55),
+					ex = wp.TrimWords(stripBlocks(gmemStripShortcodes(p.Content)), attrInt(b, "excerptLength", 55),
 						` … <a class="wp-block-latest-posts__read-more" href="`+html.EscapeString(link)+`" rel="noopener">Read more<span class="screen-reader-text">: `+html.EscapeString(title)+`</span></a>`)
 				}
 				fmt.Fprintf(&items, `<div class="wp-block-latest-posts__post-excerpt">%s</div>`, ex)
 			} else if rc.depth < 3 && rc.enterNested() {
 				rc.depth++
-				fmt.Fprintf(&items, `<div class="wp-block-latest-posts__post-full-content">%s</div>`, blocks.Render(ctx, rc.s.cspTrustContent(ctx, p.Content)))
+				fmt.Fprintf(&items, `<div class="wp-block-latest-posts__post-full-content">%s</div>`, blocks.Render(ctx, rc.s.cspTrustContent(ctx, rc.s.gmemNestedShortcodes(ctx, rc.user, p.Content))))
 				rc.depth--
 			}
 		}
@@ -341,7 +341,7 @@ func renderLatestPosts(ctx context.Context, b *blocks.Block, _ string) string {
 
 func renderLatestComments(ctx context.Context, b *blocks.Block, _ string) string {
 	rc := renderFrom(ctx)
-	if rc == nil {
+	if rc == nil || rc.s.commentsOff() {
 		return ""
 	}
 	display := "excerpt"
@@ -615,6 +615,10 @@ func renderSyncedPattern(ctx context.Context, b *blocks.Block, _ string) string 
 	}
 	p, err := rc.s.store.GetPost(ctx, ref)
 	if err != nil || p.Type != "wp_block" || p.Status != "publish" {
+		return ""
+	}
+	// render_block_core_block(): post_password_required() renders nothing (no request: fail closed).
+	if p.Password != "" && (rc.c == nil || rc.s.passwordRequired(rc.c, p)) {
 		return ""
 	}
 	// Memberships: a pattern restricted to a plan shows a non-member the restriction message

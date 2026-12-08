@@ -2,7 +2,6 @@ package server
 
 import (
 	"context"
-	"crypto/subtle"
 	"encoding/json"
 	"errors"
 	"html"
@@ -856,17 +855,31 @@ func gooPDFRoute(s *Server, c *gin.Context, path string) bool {
 	if doc != "invoice" {
 		return deny(http.StatusNotFound, "This document is not available.")
 	}
+	// Order-key lookups share the downloads' throttle (gooOrderGetAllowed); a missing order and a
+	// wrong key answer alike, so the route cannot tell which order ids exist.
+	key := c.Query("key")
+	if !s.gooOrderGetAllowed(c, key) {
+		return deny(http.StatusTooManyRequests, gooThrottledMsg)
+	}
+	const forbidden = "You do not have sufficient permissions to access this page."
 	id, _ := strconv.ParseInt(c.Query("order_id"), 10, 64)
 	o, err := s.gooGetOrder(ctx, id)
 	if err != nil || o.Type != "shop_order" {
-		return deny(http.StatusNotFound, "Invalid order.")
+		s.gooOrderGetFailed(c, key)
+		return deny(http.StatusForbidden, forbidden)
 	}
-	owner := false
-	if u := currentUser(c); u != nil && o.CustomerID != 0 && u.ID == o.CustomerID {
-		owner = true
-	}
-	if key := c.Query("key"); !owner && (key == "" || subtle.ConstantTimeCompare([]byte(key), []byte(o.OrderKey)) != 1) {
-		return deny(http.StatusForbidden, "You do not have sufficient permissions to access this page.")
+	u := currentUser(c)
+	owner := u != nil && o.CustomerID != 0 && u.ID == o.CustomerID
+	if !owner {
+		if !gooOrderKeyMatches(o.OrderKey, key) {
+			s.gooOrderGetFailed(c, key)
+			return deny(http.StatusForbidden, forbidden)
+		}
+		// As the order received page (woocommerce_order_received_verify_known_shoppers): a registered
+		// customer's invoice is not shown to whoever holds the key, only to that customer or staff.
+		if o.CustomerID != 0 && (u == nil || !u.Can("edit_shop_orders", nil)) {
+			return deny(http.StatusForbidden, "Please log in to your account to view this order.")
+		}
 	}
 	if !s.gooPDFCustomerMay(o) {
 		return deny(http.StatusNotFound, "This document is not available.")

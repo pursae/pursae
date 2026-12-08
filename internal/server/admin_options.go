@@ -31,7 +31,7 @@ var optionPages = map[string][]string{
 	"writing": {"default_category", "default_post_format", "classic-editor-replace", "classic-editor-allow-users"},
 	"reading": {"show_on_front", "page_on_front", "page_for_posts", "posts_per_page", "posts_per_rss", "rss_use_excerpt", "blog_public"},
 	"discussion": {"default_pingback_flag", "default_ping_status", "default_comment_status", "require_name_email", "comment_registration",
-		"close_comments_for_old_posts", "close_comments_days_old", "show_comments_cookies_opt_in", "thread_comments", "thread_comments_depth",
+		"pursae_disable_comments", "close_comments_for_old_posts", "close_comments_days_old", "show_comments_cookies_opt_in", "thread_comments", "thread_comments_depth",
 		"page_comments", "comments_per_page", "default_comments_page", "comment_order", "comments_notify", "moderation_notify",
 		"comment_moderation", "comment_previously_approved", "comment_max_links", "moderation_keys", "disallowed_keys",
 		"show_avatars", "avatar_rating", "avatar_default"},

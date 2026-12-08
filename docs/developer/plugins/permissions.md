@@ -45,7 +45,7 @@ options: `blogname`, `blogdescription`, `siteurl`, `home`, `WPLANG`, `timezone_s
 `gmt_offset`, `date_format`, `time_format`, `start_of_week`, `use_smilies`, `default_category`,
 `default_post_format`, `posts_per_page`, `posts_per_rss`, `rss_use_excerpt`, `show_on_front`,
 `page_on_front`, `page_for_posts`, `blog_public`, `default_ping_status`, `default_comment_status`,
-`require_name_email`, `comment_registration`, `close_comments_for_old_posts`,
+`require_name_email`, `comment_registration`, `pursae_disable_comments`, `close_comments_for_old_posts`,
 `close_comments_days_old`, `show_comments_cookies_opt_in`, `thread_comments`,
 `thread_comments_depth`, `page_comments`, `comments_per_page`, `default_comments_page`,
 `comment_order`, `show_avatars`, `avatar_rating`, `avatar_default`, the image size options

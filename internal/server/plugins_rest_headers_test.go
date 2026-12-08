@@ -21,6 +21,9 @@ func TestPluginRestHeaderAllowed(t *testing.T) {
 		{"location", "https://evil.example/", false},
 		{"location", "//evil.example/", false},
 		{"location", "/\\evil.example/", false},
+		{"location", "/\t/evil.example/", false},
+		{"location", "/a\x00b", false},
+		{"location", "/a\x7fb", false},
 		{"clear-site-data", `"cookies"`, false},
 		{"x-accel-redirect", "/internal/", false},
 		{"access-control-allow-origin", "*", false},
@@ -48,6 +51,15 @@ func TestPluginRestDocumentTypesSandboxed(t *testing.T) {
 	for _, ct := range []string{"text/xml", "application/xml", "application/rss+xml", "application/atom+xml", "text/html"} {
 		if !pluginRestSandboxed(ct) {
 			t.Errorf("%s is served without the CSP sandbox", ct)
+		}
+	}
+}
+
+// Plugin SVG assets get the sandbox CSP whatever the extension's letter case.
+func TestPluginAssetNeedsSandbox(t *testing.T) {
+	for rel, want := range map[string]bool{"a.svg": true, "x.SVG": true, "img/b.Svg": true, "a.png": false, "a.css": false, "svg": false} {
+		if got := pluginAssetNeedsSandbox(rel); got != want {
+			t.Errorf("%s: %v, want %v", rel, got, want)
 		}
 	}
 }

@@ -47,10 +47,29 @@ func freeform(html string) *Block {
 	return &Block{Attrs: map[string]any{}, InnerBlocks: []*Block{}, InnerHTML: html, InnerContent: []*string{&h}}
 }
 
+// appendHTML adds an HTML chunk to InnerContent; InnerHTML (their concatenation) is joined once
+// when the block is finished (finishHTML), not grown chunk by chunk.
 func (b *Block) appendHTML(html string) {
-	b.InnerHTML += html
 	h := html
 	b.InnerContent = append(b.InnerContent, &h)
+}
+
+// finishHTML sets InnerHTML from the HTML chunks of InnerContent.
+func (b *Block) finishHTML() {
+	n := 0
+	for _, c := range b.InnerContent {
+		if c != nil {
+			n += len(*c)
+		}
+	}
+	var sb strings.Builder
+	sb.Grow(n)
+	for _, c := range b.InnerContent {
+		if c != nil {
+			sb.WriteString(*c)
+		}
+	}
+	b.InnerHTML = sb.String()
 }
 
 // HasBlocks reports whether content contains at least one block delimiter (has_blocks()).
@@ -88,6 +107,61 @@ type parser struct {
 	stack   []*frame
 	scan    int // where the tokenizer resumes
 	skipped int // openers past MaxDepth whose closers are still to come
+	attrs   attrScan
+}
+
+// attrScan finds, for an attrs group opening at i, the first "-->" whose preceding text is
+// "}" + whitespace + optional "/" with that "}" at or after i. Whether a given "-->" qualifies depends
+// on i only through "its } is at or after i", so a "-->" that failed for one i fails for every later
+// i. The tokenizer asks with increasing i, so the scan resumes where the last one stopped instead of
+// rescanning to the end of the document for every unclosed "<!-- wp:x {" (quadratic on hostile input).
+type attrScan struct {
+	from     int // the i of the last query (-1 before the first)
+	end      int // its answer: offset of the "-->" (-1 when none was found)
+	brace    int // offset of that answer's "}"
+	resume   int // where the next scan for "-->" starts: every "-->" before it is known to fail
+	none     bool
+	prepared bool
+}
+
+func (a *attrScan) find(doc string, i int) (end, w int, ok bool) {
+	if !a.prepared || i < a.from {
+		*a = attrScan{prepared: true, end: -1}
+	}
+	a.from = i
+	if a.end >= 0 && a.brace >= i {
+		return a.end, a.brace + 1, true
+	}
+	if a.end >= 0 {
+		a.resume = a.end + 3 // the cached answer itself fails for this i
+		a.end = -1
+	}
+	if a.none {
+		return 0, 0, false
+	}
+	search := max(a.resume, i)
+	for {
+		k := strings.Index(doc[search:], "-->")
+		if k < 0 {
+			a.none = true
+			return 0, 0, false
+		}
+		end := search + k
+		e := end
+		if e > i && doc[e-1] == '/' {
+			e--
+		}
+		w := e
+		for w > i && isSpace(doc[w-1]) {
+			w--
+		}
+		if w < e && w-1 >= i && doc[w-1] == '}' {
+			a.end, a.brace = end, w-1
+			return end, w, true
+		}
+		search = end + 3
+		a.resume = search
+	}
 }
 
 // Parse returns the top-level blocks of a document.
@@ -177,6 +251,7 @@ func (p *parser) proceed() bool {
 		p.stack = p.stack[:len(p.stack)-1]
 		top.block.appendHTML(p.doc[top.prevOffset:start])
 		top.prevOffset = start + length
+		top.block.finishHTML()
 		p.addInnerBlock(top.block, top.tokenStart, top.tokenLength, start+length)
 		p.offset = start + length
 		return true
@@ -221,6 +296,7 @@ func (p *parser) addBlockFromStack(endOffset int) {
 	if html != "" {
 		f.block.appendHTML(html)
 	}
+	f.block.finishHTML()
 	if f.leadingHTMLStart != -1 {
 		p.output = append(p.output, freeform(p.doc[f.leadingHTMLStart:f.tokenStart]))
 	}
@@ -240,7 +316,7 @@ func (p *parser) nextToken() (tokenType, string, map[string]any, string, int, in
 			return noMoreTokens, "", nil, "", 0, 0
 		}
 		start := p.scan + i
-		typ, name, attrs, raw, end, ok := matchDelimiter(doc, start)
+		typ, name, attrs, raw, end, ok := matchDelimiter(doc, start, &p.attrs)
 		if !ok {
 			p.scan = start + 4
 			continue
@@ -270,7 +346,7 @@ func readName(doc string, i int) (string, int) {
 	return doc[i:j], j
 }
 
-func matchDelimiter(doc string, start int) (tokenType, string, map[string]any, string, int, bool) {
+func matchDelimiter(doc string, start int, as *attrScan) (tokenType, string, map[string]any, string, int, bool) {
 	i := start + 4
 	ws := i
 	for i < len(doc) && isSpace(doc[i]) {
@@ -314,34 +390,17 @@ func matchDelimiter(doc string, start int) (tokenType, string, map[string]any, s
 	var attrs map[string]any
 	if i < len(doc) && doc[i] == '{' {
 		// Lazy match up to the first "}" + whitespace + optional "/" + "-->".
-		search := i
-		for {
-			k := strings.Index(doc[search:], "-->")
-			if k < 0 {
-				break
-			}
-			end := search + k
-			e := end
-			if e > i && doc[e-1] == '/' {
-				e--
-			}
-			w := e
-			for w > i && isSpace(doc[w-1]) {
-				w--
-			}
-			if w < e && w-1 >= i && doc[w-1] == '}' {
-				isVoid := e < end
-				var raw string
-				if !closer || isVoid { // a closer's attrs are dropped (finishToken): not worth parsing
-					var parsed map[string]any
-					if json.Unmarshal([]byte(doc[i:w]), &parsed) == nil {
-						attrs = parsed
-						raw = doc[i:w]
-					}
+		if end, w, ok := as.find(doc, i); ok {
+			isVoid := doc[end-1] == '/'
+			var raw string
+			if !closer || isVoid { // a closer's attrs are dropped (finishToken): not worth parsing
+				var parsed map[string]any
+				if json.Unmarshal([]byte(doc[i:w]), &parsed) == nil {
+					attrs = parsed
+					raw = doc[i:w]
 				}
-				return finishToken(closer, isVoid, namespace, name, attrs, raw, end+3)
 			}
-			search = end + 3
+			return finishToken(closer, isVoid, namespace, name, attrs, raw, end+3)
 		}
 		// No closing "}" sequence: the attrs group is optional, fall through and try "-->" directly.
 	}

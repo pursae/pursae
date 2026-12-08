@@ -678,6 +678,12 @@ func gooNoStore(c *gin.Context) {
 	c.Header("Expires", "Wed, 11 Jan 1984 05:00:00 GMT")
 }
 
+// gooNoStorePage is gooNoStore that also keeps the response out of the site's page cache.
+func gooNoStorePage(c *gin.Context) {
+	gooNoStore(c)
+	c.Header(cache.HeaderControl, "no-store")
+}
+
 // gooServeStorePage renders the Cart, Checkout or My account page (their shortcodes read the view).
 func (s *Server) gooServeStorePage(c *gin.Context, key, endpoint, value string) bool {
 	ctx := c.Request.Context()
