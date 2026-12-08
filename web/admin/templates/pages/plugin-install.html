@@ -47,7 +47,7 @@
 				<h3>
 					{{if .Homepage}}<a href="{{.Homepage}}" target="_blank" rel="noopener">{{.Name}}</a>{{else}}{{.Name}}{{end}}
 					{{if eq .Access "pro"}}<span class="wpgo-badge wpgo-badge-pro" title="Needs a Pro license">Pro</span>{{else if eq .Access "private"}}<span class="wpgo-badge wpgo-badge-private" title="Granted to your license">Private</span>{{end}}{{if eq .Channel "beta"}}<span class="wpgo-badge wpgo-badge-beta" title="A beta version">Beta</span>{{end}}
-					{{with .Art}}<span class="plugin-icon pm-pa-lg">{{.}}</span>{{else}}{{if .IconURL}}<img src="{{.IconURL}}" class="plugin-icon" alt="" width="128" height="128">{{else}}<span class="plugin-icon wpgo-plugin-icon wpgo-plugin-icon-{{.IconColor}}" aria-hidden="true"><span class="dashicons {{.Icon}}"></span></span>{{end}}{{end}}
+					{{if and $.Theme.Modern .Art}}<span class="plugin-icon pm-pa-lg">{{.Art}}</span>{{else}}{{if .IconURL}}<img src="{{.IconURL}}" class="plugin-icon" alt="" width="128" height="128">{{else}}<span class="plugin-icon wpgo-plugin-icon wpgo-plugin-icon-{{.IconColor}}" aria-hidden="true"><span class="dashicons {{.Icon}}"></span></span>{{end}}{{end}}
 				</h3>
 			</div>
 			<div class="action-links">

@@ -76,7 +76,7 @@ func (s *Server) rememberAdminTheme(c *gin.Context, t adminTheme) {
 	if ck, err := c.Request.Cookie(adminThemeCookie); err == nil && ck.Value == t.Slug {
 		return
 	}
-	http.SetCookie(c.Writer, &http.Cookie{Name: adminThemeCookie, Value: t.Slug, Path: "/", MaxAge: 365 * 24 * 3600,
+	http.SetCookie(c.Writer, &http.Cookie{Name: adminThemeCookie, Value: t.Slug, Path: "/", MaxAge: 365 * 24 * 3600, //nolint:gosec // G124: HttpOnly and SameSite set; Secure on https requests
 		Secure: s.requestHTTPS(c.Request), HttpOnly: true, SameSite: http.SameSiteLaxMode})
 }
 
