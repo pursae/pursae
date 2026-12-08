@@ -10,14 +10,31 @@ under a new `## [x.y.z] - YYYY-MM-DD` heading, which `tools/release.sh` publishe
 
 ## [Unreleased]
 
+## [0.7.5] - 2026-12-08
+
 ### Added
 
+- **Pursae Modern admin theme (preview).** A new admin design, chosen per user under Users › Profile ›
+  Admin Theme; Classic stays the default and nothing changes for users who do not pick it. It brings a
+  panel-style dashboard, Analytics, Plugins, Users, About, Updates and theme screens, card layouts for the
+  core and built-in plugin screens (Commerce reports, Backup Manager, Pursae Security, Custom Fields, SMTP
+  and more), a light and dark mode, tablet and phone layouts (the menu folds, toolbar items turn into
+  icons), labels for unlabelled form fields, and marketplace-style icons for the built-in plugins. The login
+  screen follows the theme last used in the browser.
+- **Pursae Security: long session lists.** Users › Profile shows the five most recent active sessions and
+  a "See all" dialog with the rest.
 - **Turn comments off on the whole site** ([#308](https://github.com/pursae/pursae/issues/308)). Settings ›
   Discussion has a new switch (`pursae_disable_comments`). While it is on, every post and page hides its
   comment form and existing comments, themes and blocks drop comment links and counts, the comment feeds
   answer 404, the public REST API lists no comments, and new comments are refused (form and REST).
   Moderators still manage comments in the admin. Each post keeps its own comment setting, so switching it
   back off restores the site as it was.
+
+### Changed
+
+- **Admin and editor branding.** The admin favicon is the white Pursae mark on a black circle, and the
+  block editor's publish panel and welcome guide show the Pursae mark and link to the Pursae docs instead
+  of WordPress. Sites without a Site Icon no longer get a default front-end favicon.
 
 ### Fixed
 
