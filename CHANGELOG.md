@@ -21,6 +21,11 @@ under a new `## [x.y.z] - YYYY-MM-DD` heading, which `tools/release.sh` publishe
 
 ### Fixed
 
+- **A deleted user's active webhooks are disabled with the account.** Deleting a user now sets the
+  `status` of the active `goo_webhooks` rows it owns to `disabled` in the same transaction, so
+  Settings › Advanced › Webhooks shows the deletion at once instead of keeping the rows `active` until
+  the next event. A paused row keeps the status the admin chose, and no row or delivery-log entry is
+  removed.
 - **Theme templates' `CommentsOpen` follows "Automatically close comments on old posts".** It read the
   post's own comment status only, so a template could offer the form on a post that refused the comment.
 
