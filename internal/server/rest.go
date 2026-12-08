@@ -392,6 +392,7 @@ func (api *restAPI) serve(c *gin.Context, route string) {
 		return
 	}
 	if u != nil {
+		liftBodyLimit(c) // the credential checked out: the visitor body bound no longer applies (H-12)
 		c.Set(restUserKey, u)
 		c.Header("X-WP-Nonce", s.nonce(c, "wp_rest"))
 	}

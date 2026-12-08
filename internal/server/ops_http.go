@@ -108,13 +108,23 @@ var anonMaxBody int64 = 32 << 20
 
 // anonBodyExempt lists the anonymous routes that bound the body themselves by their own settings
 // (contact form file fields) or carry credentials in it (XML-RPC), and the REST API when the request
-// carries an Authorization header: REST authenticates it before reading the body. Elsewhere an
+// carries a Bearer/Basic credential: that body stays bounded as a visitor's until the credential
+// authenticates (anonBodyExemption, liftBodyLimit). Elsewhere an
 // Authorization header is no credential, so it exempts nothing. The product add-on upload is not
 // exempt: anonRequestLimit gives it the store's own upload bound (gooUploadBodyLimit).
 func anonBodyExempt(r *http.Request) bool {
+	exempt, _ := anonBodyExemption(r)
+	return exempt
+}
+
+// anonBodyExemption is anonBodyExempt, and whether the exemption rests only on the credential in the
+// Authorization header: such a body stays bounded by anonMaxBody until the credential checks out
+// (liftBodyLimit), so a made-up "Bearer x" cannot send more than a visitor even if something reads
+// the body before the REST API rejects it.
+func anonBodyExemption(r *http.Request) (exempt, needsAuth bool) {
 	p := strings.TrimSuffix(r.URL.Path, ".php")
 	if p == "/xmlrpc" {
-		return true
+		return true, false
 	}
 	q := r.URL.Query()
 	var route string
@@ -125,12 +135,49 @@ func anonBodyExempt(r *http.Request) bool {
 		route = q.Get("rest_route")
 	}
 	if route == "" {
-		return false
+		return false, false
+	}
+	if strings.HasPrefix(route, "/contact-form-7/v1/contact-forms/") && strings.HasSuffix(route, "/feedback") {
+		return true, false
 	}
 	if restAuthScheme(r.Header.Get("Authorization")) {
-		return true
+		return true, true
 	}
-	return strings.HasPrefix(route, "/contact-form-7/v1/contact-forms/") && strings.HasSuffix(route, "/feedback")
+	return false, false
+}
+
+// pendingAuthBody bounds a credential-carrying body by limit until lift: then it reads on unbounded
+// (maxRequestBody still applies around it). Over the limit it fails as http.MaxBytesReader does.
+type pendingAuthBody struct {
+	io.ReadCloser
+	limit  int64
+	read   atomic.Int64
+	lifted atomic.Bool
+}
+
+func (b *pendingAuthBody) Read(p []byte) (int, error) {
+	if !b.lifted.Load() {
+		left := b.limit - b.read.Load()
+		if left <= 0 {
+			return 0, &http.MaxBytesError{Limit: b.limit}
+		}
+		if int64(len(p)) > left {
+			p = p[:left]
+		}
+	}
+	n, err := b.ReadCloser.Read(p)
+	b.read.Add(int64(n))
+	return n, err
+}
+
+const ctxPendingAuthBody = "wpgo.pendingAuthBody"
+
+// liftBodyLimit lifts the visitor bound of a credential-carrying request (anonBoundBody) once its
+// credential authenticated a user or token.
+func liftBodyLimit(c *gin.Context) {
+	if v, ok := c.Get(ctxPendingAuthBody); ok {
+		v.(*pendingAuthBody).lifted.Store(true)
+	}
 }
 
 // restAuthScheme reports whether an Authorization header uses a scheme the REST API authenticates
@@ -175,7 +222,15 @@ func (s *Server) anonRequestLimit(r *http.Request) int64 {
 // answered 413.
 func (s *Server) anonBoundBody(c *gin.Context) bool {
 	r := c.Request
-	if r.Body == nil || r.Body == http.NoBody || r.ContentLength == 0 || anonBodyExempt(r) {
+	if r.Body == nil || r.Body == http.NoBody || r.ContentLength == 0 {
+		return true
+	}
+	if exempt, needsAuth := anonBodyExemption(r); exempt {
+		if needsAuth {
+			b := &pendingAuthBody{ReadCloser: r.Body, limit: anonMaxBody}
+			r.Body = b
+			c.Set(ctxPendingAuthBody, b)
+		}
 		return true
 	}
 	limit := s.anonRequestLimit(r)

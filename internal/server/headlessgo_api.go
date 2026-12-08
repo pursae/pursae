@@ -181,6 +181,7 @@ func (s *Server) hgAuthenticate(c *gin.Context, st hgSettings) (*hgAuth, bool) {
 			return nil, false
 		}
 		a.Kind, a.UserID, a.Authenticated, a.OwnerOnly = hgUserKind, u.ID, st.Authenticated, st.OwnerOnly
+		liftBodyLimit(c)
 		return a, true
 	}
 	if previewOnly && !strings.HasPrefix(tok, hgPreviewPrefix) {
@@ -202,6 +203,7 @@ func (s *Server) hgAuthenticate(c *gin.Context, st hgSettings) (*hgAuth, bool) {
 		return nil, false
 	}
 	a.Kind, a.Token = "token", t
+	liftBodyLimit(c) // a valid API token: uploads are no longer bounded as a visitor's (anonBoundBody)
 	return a, true
 }
 

@@ -10,6 +10,7 @@
 # - the binary runs straight from the image (no PURSAE_BIN_DIR: /tmp may not allow executing files, and a
 #   core update could not outlive the instance anyway); a new release arrives with a redeploy;
 # - the container is reached only through Vercel's proxy, so its X-Forwarded-* headers are trusted.
+# The latest release on purpose: a redeploy is how a new release arrives here (pin a release tag to hold one).
 FROM ghcr.io/pursae/pursae:latest
 
 ENV PURSAE_UPLOADS_DIR=/tmp/pursae/uploads \
