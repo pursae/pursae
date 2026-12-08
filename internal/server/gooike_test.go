@@ -333,7 +333,7 @@ func TestGooikeConsentLog(t *testing.T) {
 	_ = srv.gooikeSave(ctx, st)
 	gooikeConsent(t, base, map[string]any{"consent_id": "aaaaaaaa-1111-4222-8333-444444444444", "action": "accept_all"})
 	_ = srv.store.Pool.QueryRow(ctx, `SELECT ip_anon FROM gooike_consent_log WHERE consent_id = 'aaaaaaaa-1111-4222-8333-444444444444'`).Scan(&ip)
-	if !strings.HasPrefix(ip, "h:") || strings.Contains(ip, "127") {
+	if !strings.HasPrefix(ip, "h:") || strings.Contains(ip, "127.0.0") { // the hex hash itself may contain "127"
 		t.Errorf("hashed ip %q", ip)
 	}
 
