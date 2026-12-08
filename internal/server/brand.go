@@ -72,10 +72,13 @@ func (s *Server) brandOverrideFile(name string) (path, ctype string) {
 }
 
 // serveBrandOverride answers a /wp-includes/images/brand/ request with the Hub's logo: its dark-mode
-// logo for the files drawn on dark backgrounds, its light-mode logo for every other file. A file
-// without its variant keeps the shipped one.
+// logo for the files drawn on dark backgrounds, its light-mode logo for every other file but the admin
+// favicons (admin-icon*), which always stay the shipped ones. A file without its variant keeps the
+// shipped one.
 func (s *Server) serveBrandOverride(c *gin.Context, file string) bool {
-	if !strings.HasPrefix(file, brandDir) {
+	if !strings.HasPrefix(file, brandDir) || strings.HasPrefix(file, brandDir+"admin-icon") {
+		// The admin favicons (white mark on a black circle) are their own design, not the logo: the
+		// Hub's logo replacing them put a dark mark on the dark browser tab.
 		return false
 	}
 	var p, ct string

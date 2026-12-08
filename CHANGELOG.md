@@ -20,6 +20,9 @@ under a new `## [x.y.z] - YYYY-MM-DD` heading, which `tools/release.sh` publishe
   at all. A CDN in front of the site can no longer keep serving an older stylesheet after an update (after
   0.7.5 this showed the About and welcome hero as a white band with white text). Pursae Modern's unused,
   outdated copy of `pursae-brand.css` is removed.
+- **The admin favicon stays the white Pursae mark on a black circle.** A logo announced by Pursae Hub
+  replaced every file under `/wp-includes/images/brand/`, the admin favicons (`admin-icon*`) included, so
+  the browser tab showed the Hub's dark logo instead. The favicons now always come from the release.
 
 ## [0.7.6] - 2026-12-08
 

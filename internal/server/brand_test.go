@@ -76,7 +76,14 @@ func TestHubBrandLogo(t *testing.T) {
 	if resp, err := c.Get(base + "/favicon.ico"); err != nil || resp.StatusCode != http.StatusNotFound {
 		t.Errorf("/favicon.ico without a site icon: %v, want 404", resp.Status)
 	}
-	for _, p := range []string{"/wp-includes/images/brand/logo-64.png", "/wp-includes/images/brand/logo-192.png", "/wp-includes/images/brand/admin-icon-32.png"} {
+	// The admin favicons are their own design (white mark on a black circle) and stay the shipped ones.
+	for _, p := range []string{"/wp-includes/images/brand/admin-icon-32.png", "/wp-includes/images/brand/admin-icon.svg"} {
+		_, body, _ := get(t, c, base+p)
+		if body == svg {
+			t.Errorf("%s: replaced by the Hub's logo", p)
+		}
+	}
+	for _, p := range []string{"/wp-includes/images/brand/logo-64.png", "/wp-includes/images/brand/logo-192.png"} {
 		resp, err := c.Get(base + p)
 		if err != nil {
 			t.Fatal(err)
