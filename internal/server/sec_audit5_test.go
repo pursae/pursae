@@ -108,9 +108,15 @@ func TestDelegatedUserManagerCannotManageAdministrator(t *testing.T) {
 	if code, _, _ := asLogin(t, m, base, "/wp-login", "usermgr", asStrongPass); code != http.StatusFound {
 		t.Fatal("usermgr login")
 	}
+	// The administrator's profile does not open for a delegated manager, so it holds no nonce to
+	// send; the rank check answers before the nonce check, and a nonce-less post still gets 403.
+	if code, _, _ := get(t, m, base+"/wp-admin/user-edit?user_id=1"); code != http.StatusForbidden {
+		t.Errorf("administrator's profile opened for a delegated manager: %d", code)
+	}
 	edit := func(id int64, form url.Values) int {
-		_, page, _ := get(t, m, base+"/wp-admin/user-edit?user_id="+itoa64(id))
-		form.Set("_wpnonce", formNonce(t, page))
+		if code, page, _ := get(t, m, base+"/wp-admin/user-edit?user_id="+itoa64(id)); code == http.StatusOK {
+			form.Set("_wpnonce", formNonce(t, page))
+		}
 		code, _, _ := post(t, m, base+"/wp-admin/user-edit?user_id="+itoa64(id), form)
 		return code
 	}

@@ -89,7 +89,7 @@ func (s *Server) Close(ctx context.Context) {
 	s.rt.cdn.flush(ctx, s)
 	s.pllCaptureFlush(ctx) // Multi Language strings still queued (golylang_capture.go)
 	s.rt.writes.close(ctx)
-	if !waitSafeGo(ctx) { // detached work (webhooks, image optimization, imports) still on the pool
+	if closeDrainsSafeGo && !waitSafeGo(ctx) { // detached work (webhooks, image optimization, imports) still on the pool
 		slog.Warn("background goroutines still running at shutdown", "count", safeGoRunning.Load())
 	}
 	if s.plugins != nil && s.plugins.rt != nil {
