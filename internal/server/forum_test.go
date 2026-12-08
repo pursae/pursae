@@ -181,7 +181,7 @@ func TestForumTemplatesParse(t *testing.T) {
 // forumActivateLink follows the Plugins screen's Activate link of Pursae Forum.
 func forumActivateLink(t *testing.T, c *http.Client, base string) {
 	t.Helper()
-	_, body, _ := get(t, c, base+"/wp-admin/plugins")
+	_, body, _ := get(t, c, base+"/wp-admin/plugin-install?tab=pursae")
 	if !strings.Contains(body, "Pursae Forum") {
 		t.Fatal("no Pursae Forum row on the Plugins screen")
 	}

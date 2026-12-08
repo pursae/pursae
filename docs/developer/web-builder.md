@@ -17,8 +17,8 @@ specification is the [integration contract](web-builder-contract.md); this page 
 
 ### Switching it on
 
-Like Classic Editor and Pursae Cache it is listed on Plugins and is **off on a fresh install**.
-Plugins › Pursae Web Builder › **Activate** turns it on and switches the site to **Hello Pursae**,
+It is **off on a fresh install**, offered under Plugins › Add Plugin › Pursae.
+Plugins › Add Plugin › Pursae › Pursae Web Builder › **Activate** turns it on and switches the site to **Hello Pursae**,
 the blank theme the Theme Builder designs on; the theme it leaves is remembered
 (`web_builder_previous_theme`) and a notice on the Dashboard, Plugins and Themes screens offers
 **Switch back**. **Deactivate** puts that theme back (or the default theme when it is gone) while

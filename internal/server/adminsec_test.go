@@ -130,7 +130,7 @@ func asStart(t *testing.T) (base string, c *http.Client, srv *Server) {
 
 func asToggle(t *testing.T, c *http.Client, base, action string) {
 	t.Helper()
-	_, body, _ := get(t, c, base+"/wp-admin/plugins")
+	_, body, _ := get(t, c, base+pluginToggleScreen(action))
 	m := regexp.MustCompile(`href="(/wp-admin/plugins\?action=` + action + `&amp;plugin=adminsecgo[^"]*)"`).FindStringSubmatch(body)
 	if m == nil {
 		t.Fatalf("no %s link for Pursae Security", action)
@@ -1241,7 +1241,7 @@ func TestAdminSecPolicyAuditHardening(t *testing.T) {
 	_, body, _ = get(t, c, base+"/wp-admin/options-general")
 	post(t, c, base+"/wp-admin/options", url.Values{"option_page": {"general"}, "_wpnonce": {formNonce(t, body)}, "blogname": {"Users Site"}, "blogdescription": {""},
 		"admin_email": {"admin@example.test"}, "timezone_string": {"UTC"}, "date_format": {"F j, Y"}, "time_format": {"g:i a"}, "start_of_week": {"1"}})
-	_, body, _ = get(t, c, base+"/wp-admin/plugins")
+	_, body, _ = get(t, c, base+"/wp-admin/plugin-install?tab=pursae")
 	if m := regexp.MustCompile(`href="(/wp-admin/plugins\?action=activate&amp;plugin=classic-editor[^"]*)"`).FindStringSubmatch(body); m != nil {
 		get(t, c, base+html.UnescapeString(m[1]))
 	}

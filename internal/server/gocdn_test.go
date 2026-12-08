@@ -51,7 +51,7 @@ func gocdnSite(t *testing.T) *gocdnTestSite {
 	})
 	ts, c, srv := testServerBuilderOff(t)
 	installAndLogin(t, ts, c)
-	_, body, _ := get(t, c, ts.URL+"/wp-admin/plugins")
+	_, body, _ := get(t, c, ts.URL+"/wp-admin/plugin-install?tab=pursae")
 	m := regexp.MustCompile(`href="(/wp-admin/plugins\?action=activate&amp;plugin=gocdn[^"&]*&amp;[^"]*)"`).FindStringSubmatch(body)
 	if m == nil {
 		t.Fatal("no Activate link for Pursae CDN on the Plugins screen")
@@ -184,9 +184,8 @@ func TestGoCDNOffByDefault(t *testing.T) {
 	if srv.gocdnOn() {
 		t.Fatal("Pursae CDN is active on a fresh install")
 	}
-	_, body, _ := get(t, c, ts.URL+"/wp-admin/plugins")
-	if !strings.Contains(body, "Pursae CDN") || !strings.Contains(body, "plugin=gocdn") {
-		t.Fatal("Pursae CDN is not on the Plugins screen")
+	if !pursaeOffered(t, c, ts.URL, gocdnSlug) {
+		t.Fatal("Pursae CDN is not offered under Add Plugin › Pursae")
 	}
 	if code, _, _ := get(t, c, ts.URL+"/wp-admin/gocdn"); code != http.StatusNotFound {
 		t.Errorf("settings screen while off: %d", code)

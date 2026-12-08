@@ -171,7 +171,7 @@ func acfgoTestGroup() map[string]any {
 
 func acfgoActivate(t *testing.T, c *http.Client, base string) {
 	t.Helper()
-	_, body, _ := get(t, c, base+"/wp-admin/plugins")
+	_, body, _ := get(t, c, base+"/wp-admin/plugin-install?tab=pursae")
 	m := regexp.MustCompile(`href="(/wp-admin/plugins\?action=activate&amp;plugin=acf-go[^"]*)"`).FindStringSubmatch(body)
 	if m == nil {
 		t.Fatal("no Activate link for Pursae Custom Fields")
@@ -213,14 +213,13 @@ func TestACFGoPlugin(t *testing.T) {
 	if srv.acfgoOn() {
 		t.Fatal("Pursae Custom Fields is on after a fresh install")
 	}
-	_, body, _ := get(t, c, base+"/wp-admin/plugins")
-	if row := regexp.MustCompile(`(?s)<tr class="(\w+)" data-slug="acf-go"`).FindStringSubmatch(body); row == nil || row[1] != "inactive" {
-		t.Fatalf("Pursae Custom Fields not listed as inactive: %v", row)
+	if !pursaeOffered(t, c, base, acfgoSlug) {
+		t.Fatal("Pursae Custom Fields is not offered under Add Plugin › Pursae")
 	}
 	if code, _, _ := get(t, c, base+"/wp-admin/acf-field-groups"); code != http.StatusNotFound {
 		t.Errorf("field groups screen while off: %d", code)
 	}
-	_, body, _ = get(t, c, base+"/wp-admin/")
+	_, body, _ := get(t, c, base+"/wp-admin/")
 	if strings.Contains(body, "acf-field-groups") {
 		t.Error("ACF menu shown while the plugin is off")
 	}

@@ -24,7 +24,7 @@ import (
 // gontactLink finds the Activate or Deactivate link of Gontact Form on the Plugins screen.
 func gontactLink(t *testing.T, c *http.Client, base, action string) string {
 	t.Helper()
-	_, body, _ := get(t, c, base+"/wp-admin/plugins")
+	_, body, _ := get(t, c, base+pluginToggleScreen(action))
 	m := regexp.MustCompile(`href="(/wp-admin/plugins\?action=` + action + `&amp;plugin=gontact-form[^"]*)"`).FindStringSubmatch(body)
 	if m == nil {
 		t.Fatalf("no %s link for Pursae Contact Form on the Plugins screen", action)
@@ -143,10 +143,10 @@ func TestGontactOffByDefault(t *testing.T) {
 	if srv.gontactOn() {
 		t.Fatal("Pursae Contact Form is on after a fresh install")
 	}
-	_, body, _ := get(t, c, base+"/wp-admin/plugins")
-	if row := regexp.MustCompile(`(?s)<tr class="(\w+)" data-slug="gontact-form"`).FindStringSubmatch(body); row == nil || row[1] != "inactive" {
-		t.Fatalf("Pursae Contact Form is not listed as an inactive plugin: %v", row)
+	if !pursaeOffered(t, c, base, gontactSlug) {
+		t.Fatal("Pursae Contact Form is not offered under Add Plugin › Pursae")
 	}
+	_, body, _ := get(t, c, base+"/wp-admin/plugins")
 	if strings.Contains(body, "toplevel_page_wpcf7") {
 		t.Fatal("the Contact menu is shown while the plugin is off")
 	}

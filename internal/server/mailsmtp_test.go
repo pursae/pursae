@@ -24,7 +24,7 @@ import (
 // msPluginLink finds the Activate/Deactivate link of WPGO Mail SMTP on the Plugins screen.
 func msPluginLink(t *testing.T, c *http.Client, base, action string) string {
 	t.Helper()
-	_, body, _ := get(t, c, base+"/wp-admin/plugins")
+	_, body, _ := get(t, c, base+pluginToggleScreen(action))
 	m := regexp.MustCompile(`href="(/wp-admin/plugins\?action=` + action + `&amp;plugin=wp-mail-smtp[^"]*)"`).FindStringSubmatch(body)
 	if m == nil {
 		t.Fatalf("no %s link for Pursae SMTP", action)
@@ -103,9 +103,8 @@ func TestMailSMTPPlugin(t *testing.T) {
 	defer func() { msTestBase = "" }()
 
 	// Inactive: listed, but no menu, no screens, and wp_mail keeps writing .eml files.
-	_, body, _ := get(t, c, base+"/wp-admin/plugins")
-	if !strings.Contains(body, "Pursae SMTP") {
-		t.Fatal("plugin not listed")
+	if !pursaeOffered(t, c, base, msSlug) {
+		t.Fatal("Pursae SMTP is not offered under Add Plugin › Pursae")
 	}
 	if strings.Contains(msPage(t, c, base+"/wp-admin/"), "toplevel_page_wp-mail-smtp") {
 		t.Fatal("menu shown while inactive")

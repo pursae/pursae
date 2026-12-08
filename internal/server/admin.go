@@ -378,7 +378,8 @@ func (s *Server) adminPage(c *gin.Context, screen, title, bodyClass, tmpl string
 	// AdminSecGo: its menu, Users › Security, the file editors and its notices (adminsec.go)
 	v.Menu = s.adminsecMenu(c, v.Menu, screen)
 	v.Notices = append(v.Notices, s.adminsecNotices(c)...)
-	s.coreUpdateChrome(v, tmpl) // a newer Pursae release: notice, Updates count, footer link
+	s.coreUpdateChrome(v, tmpl)     // a newer Pursae release: notice, Updates count, footer link
+	s.addPluginMenuCount(v.Menu, u) // Plugins › "Add Plugin (N)": built-in plugins that are off (plugins.go)
 	v.HubOff = s.cfg.HubOff && tmpl != "admin/block-editor" && v.User.Can("update_core", nil)
 	a := s.pageAssets(c)
 	a.Script("common", "admin-bar", "utils", "svg-painter")

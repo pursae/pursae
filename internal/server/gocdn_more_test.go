@@ -624,8 +624,11 @@ func TestGoCDNSafeDeactivation(t *testing.T) {
 	if !strings.Contains(body, "still served from the bucket") {
 		t.Error("the Plugins screen does not explain the fallback")
 	}
+	if _, add, _ := get(t, s.c, s.ts.URL+"/wp-admin/plugin-install?tab=pursae"); strings.Contains(add, "plugin-card-gocdn ") {
+		t.Error("Pursae CDN with the uploads fallback is offered under Add Plugin as well")
+	}
 	// Activation clears the flag; the download path deactivates once every file is back.
-	_, body, _ = get(t, s.c, s.ts.URL+"/wp-admin/plugins")
+	_, body, _ = get(t, s.c, s.ts.URL+"/wp-admin/plugins") // with the fallback on it stays under Installed Plugins (KeepListed)
 	m := regexp.MustCompile(`href="(/wp-admin/plugins\?action=activate&amp;plugin=gocdn[^"&]*&amp;[^"]*)"`).FindStringSubmatch(body)
 	if m == nil {
 		t.Fatal("no Activate link")

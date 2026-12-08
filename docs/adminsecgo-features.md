@@ -5,7 +5,7 @@ level of **Wordfence Login Security**, **Two Factor**, **WPS Hide Login** and th
 hardening parts of **Solid Security** — without a firewall service or malware scanner — and adds
 **passkeys** (WebAuthn).
 
-Like the other native plugins it is listed on **Plugins › Installed Plugins**, starts **inactive**
+Like the other native plugins it starts **inactive**, waiting under **Plugins › Add Plugin › Pursae**,
 and adds nothing while inactive: no menu, no route, no header, no login step, no log row. Every
 hook in the core starts with `adminsecOn()` (one cached option read). **Deactivating keeps
 users' factors** (they are simply not asked for), keeps the settings and the log, and brings

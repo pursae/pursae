@@ -103,9 +103,8 @@ func TestAnalyticsFlow(t *testing.T) {
 	if code, _, _ := post(t, &http.Client{}, base+analyticsCollect, url.Values{}); code != http.StatusNotFound {
 		t.Errorf("collector while off: %d", code)
 	}
-	_, plugins, _ := get(t, c, base+"/wp-admin/plugins")
-	if !strings.Contains(plugins, "Pursae Analytics") {
-		t.Fatal("no Pursae Analytics row on the Plugins screen")
+	if !pursaeOffered(t, c, base, analyticsSlug) {
+		t.Fatal("Pursae Analytics is not offered under Add Plugin › Pursae")
 	}
 	if err := srv.analyticsActivate(ctx); err != nil {
 		t.Fatal(err)

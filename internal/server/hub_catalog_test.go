@@ -126,15 +126,15 @@ func TestHubCatalogFreshShowsNewListing(t *testing.T) {
 	defer hub.Close()
 	srv.cfg.HubURL = hub.URL
 
-	if _, body, _ := get(t, c, ts.URL+"/wp-admin/plugin-install"); !strings.Contains(body, "No plugins are published on Pursae Hub yet") {
+	if _, body, _ := get(t, c, ts.URL+"/wp-admin/plugin-install?tab=featured"); !strings.Contains(body, "No plugins are published on Pursae Hub yet") {
 		t.Fatal("empty Hub: the empty notice is missing")
 	}
 	slugs.Store([]string{"new-plugin"})
-	if _, body, _ := get(t, c, ts.URL+"/wp-admin/plugin-install"); !strings.Contains(body, "Fresh new-plugin") {
+	if _, body, _ := get(t, c, ts.URL+"/wp-admin/plugin-install?tab=featured"); !strings.Contains(body, "Fresh new-plugin") {
 		t.Error("a plugin published after the catalog was cached does not show on Add Plugins")
 	}
 	down.Store(true)
-	if _, body, _ := get(t, c, ts.URL+"/wp-admin/plugin-install"); !strings.Contains(body, "Fresh new-plugin") {
+	if _, body, _ := get(t, c, ts.URL+"/wp-admin/plugin-install?tab=featured"); !strings.Contains(body, "Fresh new-plugin") {
 		t.Error("with the Manager down Add Plugins did not fall back to the cached catalog")
 	}
 }

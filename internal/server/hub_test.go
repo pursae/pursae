@@ -186,7 +186,7 @@ func TestHubMarketplaceAndUpdates(t *testing.T) {
 	srv.cfg.HubURL = hub.URL // the Manager URL is fixed in production builds
 
 	// Plugins › Add Plugin lists the marketplace.
-	_, body, _ := get(t, c, base+"/wp-admin/plugin-install")
+	_, body, _ := get(t, c, base+"/wp-admin/plugin-install?tab=featured")
 	for _, want := range []string{"Word Counter", "42 Installations", "October 20, 2026", "source=hub"} {
 		if !strings.Contains(body, want) {
 			t.Errorf("plugin-install lacks %q", want)
@@ -205,7 +205,7 @@ func TestHubMarketplaceAndUpdates(t *testing.T) {
 	if !strings.Contains(body, `data-slug="word-counter"`) {
 		t.Error("word-counter is not installed")
 	}
-	_, body, _ = get(t, c, base+"/wp-admin/plugin-install")
+	_, body, _ = get(t, c, base+"/wp-admin/plugin-install?tab=featured")
 	if !strings.Contains(body, ">Installed<") {
 		t.Error("the marketplace does not mark the plugin installed")
 	}

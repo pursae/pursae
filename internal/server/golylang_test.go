@@ -19,7 +19,7 @@ import (
 // golylangToggle clicks Activate or Deactivate of Golylang on the Plugins screen.
 func golylangToggle(t *testing.T, c *http.Client, base, action string) {
 	t.Helper()
-	_, body, _ := get(t, c, base+"/wp-admin/plugins")
+	_, body, _ := get(t, c, base+pluginToggleScreen(action))
 	m := regexp.MustCompile(`href="(/wp-admin/plugins\?action=` + action + `&amp;plugin=golylang[^"]*)"`).FindStringSubmatch(body)
 	if m == nil {
 		t.Fatalf("no %s link for Pursae Multi Language on the Plugins screen", action)
@@ -86,11 +86,10 @@ func TestGolylangOffByDefault(t *testing.T) {
 	if srv.golylangOn() {
 		t.Fatal("Pursae Multi Language is on after a fresh install")
 	}
-	_, body, _ := get(t, c, base+"/wp-admin/plugins")
-	row := regexp.MustCompile(`(?s)<tr class="(\w+)" data-slug="golylang"`).FindStringSubmatch(body)
-	if row == nil || row[1] != "inactive" {
-		t.Fatalf("Pursae Multi Language is not listed as an inactive plugin: %v", row)
+	if !pursaeOffered(t, c, base, golylangSlug) {
+		t.Fatal("Pursae Multi Language is not offered under Add Plugin › Pursae")
 	}
+	_, body, _ := get(t, c, base+"/wp-admin/plugins")
 	if strings.Contains(body, "toplevel_page_mlang") || strings.Contains(body, "wp-admin-bar-languages") {
 		t.Fatal("the Languages menu or the language filter shows while Pursae Multi Language is off")
 	}

@@ -38,7 +38,7 @@ func managerSite(t *testing.T) (base string, c *http.Client, srv *Server, hub *f
 // hubInstallWordCounter installs word-counter from the Manager and activates it with its permission.
 func hubInstallWordCounter(t *testing.T, base string, c *http.Client) {
 	t.Helper()
-	_, body, _ := get(t, c, base+"/wp-admin/plugin-install")
+	_, body, _ := get(t, c, base+"/wp-admin/plugin-install?tab=featured")
 	m := regexp.MustCompile(`href="([^"]*action=install-plugin&amp;source=hub&amp;plugin=word-counter[^"]*)"`).FindStringSubmatch(body)
 	if m == nil {
 		t.Fatal("no Manager install link")
@@ -88,7 +88,7 @@ func TestLicenseScreenAndHeaders(t *testing.T) {
 	}
 
 	// The catalog answer is cached per key.
-	get(t, c, base+"/wp-admin/plugin-install")
+	get(t, c, base+"/wp-admin/plugin-install?tab=featured")
 
 	// A valid key: plan, channels, expiry and domains.
 	post(t, c, base+"/wp-admin/options-license", url.Values{"_wpnonce": {nonce}, licenseOption: {hub.validKey}, "submit": {"Save Changes"}})
@@ -101,7 +101,7 @@ func TestLicenseScreenAndHeaders(t *testing.T) {
 	if !srv.licensePro() || !srv.licenseBeta() {
 		t.Error("licensePro/licenseBeta false for a pro beta license")
 	}
-	get(t, c, base+"/wp-admin/plugin-install") // a different key: fetched again
+	get(t, c, base+"/wp-admin/plugin-install?tab=featured") // a different key: fetched again
 
 	// Cached for 12 hours: the screen does not ask again; Check now does.
 	count := func(path string) int {
@@ -159,7 +159,7 @@ func TestLicenseScreenAndHeaders(t *testing.T) {
 func TestHubAccessBadges(t *testing.T) {
 	base, c, _, hub := managerSite(t)
 	hub.access, hub.channel = "pro", "beta"
-	_, body, _ := get(t, c, base+"/wp-admin/plugin-install")
+	_, body, _ := get(t, c, base+"/wp-admin/plugin-install?tab=featured")
 	if !strings.Contains(body, `wpgo-badge-pro`) || !strings.Contains(body, ">Pro</span>") || !strings.Contains(body, ">Beta</span>") {
 		t.Error("the Add Plugin card shows no Pro/Beta badge")
 	}

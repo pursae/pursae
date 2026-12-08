@@ -59,7 +59,7 @@ func TestWBSlotsMemberships(t *testing.T) {
 func TestWebBuilderFormMembershipsRestricted(t *testing.T) {
 	w := wbformStart(t)
 	ctx := context.Background()
-	_, body, _ := get(t, w.user, w.base+"/wp-admin/plugins")
+	_, body, _ := get(t, w.user, w.base+"/wp-admin/plugin-install?tab=pursae")
 	m := regexp.MustCompile(`href="(/wp-admin/plugins\?action=activate&amp;plugin=goocommerce[^"]*)"`).FindStringSubmatch(body)
 	if m == nil {
 		t.Fatal("no Activate link for Pursae Commerce")

@@ -17,7 +17,7 @@ import (
 // seogoToggle clicks Pursae SEO's Activate or Deactivate link on the Plugins screen.
 func seogoToggle(t *testing.T, c *http.Client, base, action string) string {
 	t.Helper()
-	_, body, _ := get(t, c, base+"/wp-admin/plugins")
+	_, body, _ := get(t, c, base+pluginToggleScreen(action))
 	m := regexp.MustCompile(`href="(/wp-admin/plugins\?action=` + action + `&amp;plugin=seo-go[^"]*)"`).FindStringSubmatch(body)
 	if m == nil {
 		t.Fatalf("no %s link for Pursae SEO on the Plugins screen", action)
@@ -90,9 +90,8 @@ func TestSEOGoOffByDefaultAndToggle(t *testing.T) {
 	if srv.seogoOn() {
 		t.Fatal("Pursae SEO is on after a fresh install")
 	}
-	_, body, _ := get(t, c, base+"/wp-admin/plugins")
-	if row := regexp.MustCompile(`(?s)<tr class="(\w+)" data-slug="seo-go"`).FindStringSubmatch(body); row == nil || row[1] != "inactive" {
-		t.Fatalf("Pursae SEO is not listed as an inactive plugin: %v", row)
+	if !pursaeOffered(t, c, base, seogoSlug) {
+		t.Fatal("Pursae SEO is not offered under Add Plugin › Pursae")
 	}
 	// Off: nothing of it anywhere.
 	_, home, _ := get(t, c, base+"/")

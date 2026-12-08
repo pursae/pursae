@@ -118,7 +118,7 @@ func TestMarketplaceCompatAndAutoUpdate(t *testing.T) {
 	old := Version
 	Version = "1.0.0"
 	defer func() { Version = old }()
-	_, body, _ := get(t, c, base+"/wp-admin/plugin-install")
+	_, body, _ := get(t, c, base+"/wp-admin/plugin-install?tab=featured")
 	for _, want := range []string{"Incompatible", "Requires Pursae 99.0.0 or newer", "tag=counting"} {
 		if !strings.Contains(body, want) {
 			t.Errorf("marketplace lacks %q", want)

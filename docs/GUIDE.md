@@ -314,8 +314,7 @@ Rebuild the image afterwards and they appear under Plugins › Add New.
 ## Pursae Web Builder (page builder)
 
 Pursae Web Builder is a built-in plugin, like Classic Editor and Pursae Cache, and it is **off on a fresh
-install**. Switch it on under Plugins › Pursae Web Builder › **Activate** (or Plugins › Add Plugin ›
-Native Plugins). Until then it leaves no trace: no menu entries, "Edit with Pursae Web Builder" links,
+install**. Switch it on under Plugins › Add Plugin › Pursae › Pursae Web Builder › **Activate**. Until then it leaves no trace: no menu entries, "Edit with Pursae Web Builder" links,
 builder routes, assets or front-end output.
 
 It is a section-based visual editor (a React app built from `github.com/pursae/Builder`, embedded in

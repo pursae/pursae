@@ -631,6 +631,7 @@ func (s *Server) gocdnPluginRow() pluginRow {
 	if r.Active {
 		r.SettingsURL = "/wp-admin/gocdn"
 	} else if s.settings.Bool(gocdnFallbackOption) {
+		r.KeepListed = true // it still answers removed files: Installed Plugins keeps the row and says so
 		r.Description += " Files that were removed from the server are still served from the bucket while it is off; activate it and run \"Download back to the server\" to bring them back."
 	}
 	return r

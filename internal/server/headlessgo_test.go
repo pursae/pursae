@@ -36,7 +36,7 @@ func hgSite(t *testing.T) (string, *http.Client, *Server) {
 
 func hgToggle(t *testing.T, c *http.Client, base, action string) {
 	t.Helper()
-	_, body, _ := get(t, c, base+"/wp-admin/plugins")
+	_, body, _ := get(t, c, base+pluginToggleScreen(action))
 	m := regexp.MustCompile(`href="(/wp-admin/plugins\?action=` + action + `&amp;plugin=headlessgo[^"]*)"`).FindStringSubmatch(body)
 	if m == nil {
 		t.Fatalf("no %s link for Pursae Headless on the Plugins screen", action)
@@ -173,9 +173,8 @@ func TestHeadlessGoOffByDefault(t *testing.T) {
 	if srv.hgOn() {
 		t.Fatal("Pursae Headless is active on a fresh install")
 	}
-	_, body, _ := get(t, c, base+"/wp-admin/plugins")
-	if !strings.Contains(body, "Pursae Headless") || !strings.Contains(body, "plugin=headlessgo") {
-		t.Fatal("Pursae Headless is not on the Plugins screen")
+	if !pursaeOffered(t, c, base, hgSlug) {
+		t.Fatal("Pursae Headless is not offered under Add Plugin › Pursae")
 	}
 	if code, _, _ := get(t, c, base+"/wp-admin/headlessgo"); code != http.StatusNotFound {
 		t.Fatalf("admin while off: %d", code)

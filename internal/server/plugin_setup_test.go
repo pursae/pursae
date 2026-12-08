@@ -15,7 +15,7 @@ import (
 // pluginRowLink finds a Plugins screen row action of a plugin (by its URL slug).
 func pluginRowLink(t *testing.T, c *http.Client, base, action, urlSlug string) string {
 	t.Helper()
-	_, body, _ := get(t, c, base+"/wp-admin/plugins")
+	_, body, _ := get(t, c, base+pluginToggleScreen(action))
 	m := regexp.MustCompile(`href="(/wp-admin/plugins\?action=` + action + `&amp;plugin=` + regexp.QuoteMeta(urlSlug) + `&amp;[^"]*)"`).FindStringSubmatch(body)
 	if m == nil {
 		t.Fatalf("no %s link for %s on the Plugins screen", action, urlSlug)

@@ -1,7 +1,7 @@
 {{define "admin/plugins"}}{{template "admin-header" .}}{{with .Data}}
 <div class="wrap">
 <h1 class="wp-heading-inline">Plugins</h1>
-{{if $.User.Can "install_plugins" nil}}<a href="/wp-admin/plugin-install" class="page-title-action">Add Plugin</a> <a href="/wp-admin/plugin-build" class="page-title-action">Build your own plugin</a>{{end}}
+{{if $.User.Can "install_plugins" nil}}<a href="/wp-admin/plugin-install" class="page-title-action">{{.AddLabel}}</a> <a href="/wp-admin/plugin-build" class="page-title-action">Build your own plugin</a>{{end}}
 <hr class="wp-header-end">
 {{template "notices" $}}
 {{if .RuntimeErr}}<div class="notice notice-error"><p>The WebAssembly plugin runtime could not start: {{.RuntimeErr}}</p></div>{{end}}

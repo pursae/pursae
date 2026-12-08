@@ -7,7 +7,7 @@ and the plugin source (`awesomemotive/wp-mail-smtp`, `src/Options.php` for optio
 `WPMS_*` constants).
 
 Like Classic Editor, Pursae Cache and Pursae Web Builder it ships inside the binary, is listed on
-**Plugins › Installed Plugins** and **Add Plugin**, starts **inactive** and adds nothing (menu,
+**Plugins › Add Plugin › Pursae** (Installed Plugins once activated), starts **inactive** and adds nothing (menu,
 routes, notices, dashboard widget, mail behaviour) while inactive. While it is inactive,
 `wp_mail()` keeps working exactly as before: the `PURSAE_SMTP_*` environment variables, or `.eml`
 files in `PURSAE_MAIL_DIR` on development sites.

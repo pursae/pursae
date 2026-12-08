@@ -82,10 +82,10 @@ func maintenanceSite(t *testing.T) (*httptest.Server, *http.Client, *Server) {
 	t.Helper()
 	ts, c, srv := testServerBuilderOff(t)
 	installAndLogin(t, ts, c)
-	_, body, _ := get(t, c, ts.URL+"/wp-admin/plugins")
+	_, body, _ := get(t, c, ts.URL+"/wp-admin/plugin-install?tab=pursae")
 	m := regexp.MustCompile(`href="(/wp-admin/plugins\?action=activate&amp;plugin=maintenance[^"]*)"`).FindStringSubmatch(body)
 	if m == nil {
-		t.Fatal("no Activate link for Pursae Maintenance on the Plugins screen")
+		t.Fatal("no Activate link for Pursae Maintenance under Add Plugin › Pursae")
 	}
 	if code, _, loc := get(t, c, ts.URL+html.UnescapeString(m[1])); code != http.StatusFound || !activationOK(loc) {
 		t.Fatalf("activate Pursae Maintenance: %d %s", code, loc)
@@ -141,23 +141,22 @@ func TestMaintenanceOffByDefault(t *testing.T) {
 	if srv.maintOn() {
 		t.Fatal("Pursae Maintenance is on after a fresh install")
 	}
-	_, body, _ := get(t, c, base+"/wp-admin/plugins")
-	if row := regexp.MustCompile(`(?s)<tr class="(\w+)" data-slug="maintenance"`).FindStringSubmatch(body); row == nil || row[1] != "inactive" {
-		t.Fatalf("Pursae Maintenance is not listed as an inactive plugin: %v", row)
+	if !pursaeOffered(t, c, base, maintSlug) {
+		t.Fatal("Pursae Maintenance is not offered under Add Plugin › Pursae")
 	}
 	// Settings saying "on" change nothing while the plugin is off.
 	maintEdit(t, srv, func(st *maintSettings) { st.Enabled = true })
 	if r := anonGet(t, base+"/"); r.StatusCode != http.StatusOK || strings.Contains(bodyOf(r), "mtnc") {
 		t.Fatalf("inactive plugin affects the front page: %d", r.StatusCode)
 	}
-	_, body, _ = get(t, c, base+"/wp-admin/")
+	_, body, _ := get(t, c, base+"/wp-admin/")
 	if strings.Contains(body, "toplevel_page_maintenance") || strings.Contains(body, "wp-admin-bar-maintenance") {
 		t.Error("an inactive Pursae Maintenance shows in the admin menu or toolbar")
 	}
 	if code, _, _ := get(t, c, base+"/wp-admin/admin?page=maintenance"); code != http.StatusForbidden {
 		t.Errorf("settings screen of an inactive plugin: %d", code)
 	}
-	_, body, _ = get(t, c, base+"/wp-admin/plugin-install?tab=native")
+	_, body, _ = get(t, c, base+"/wp-admin/plugin-install?tab=pursae")
 	if !strings.Contains(body, "Pursae Maintenance") {
 		t.Error("Pursae Maintenance is missing from the built-in plugins tab")
 	}

@@ -57,7 +57,7 @@ func TestAdminUntranslated(t *testing.T) {
 	}
 
 	// Activate every native plugin.
-	_, body, _ := get(t, c, base+"/wp-admin/plugins")
+	_, body, _ := get(t, c, base+"/wp-admin/plugin-install?tab=pursae")
 	only := config.Env("I18N_MISSES_PLUGINS") // e.g. "gocdn,headlessgo"; empty: all
 	for _, m := range regexp.MustCompile(`href="(/wp-admin/plugins\?action=activate&amp;plugin=([^&"]*)[^"]*)"`).FindAllStringSubmatch(body, -1) {
 		if only == "" || strings.Contains(","+only+",", ","+strings.Split(m[2], "/")[0]+",") {

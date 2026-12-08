@@ -17,11 +17,12 @@
 </div>
 {{if ne .Tab "upload"}}
 <h2 class="screen-reader-text">Filter plugins list</h2>
-<p>Plugins extend and expand the functionality of Pursae. Plugins are written in Go (or any language that compiles to WebAssembly), run in a sandbox and must be signed. Install them from the Pursae Hub marketplace below, or upload a plugin package in .zip format by clicking the button above. <a href="https://pursae.com/docs/plugins/">Learn how to build one</a>.</p>
+{{if eq .Tab "pursae"}}<p class="wpgo-plugin-tab-intro">Plugins made by the Pursae team: contact forms, SEO, a store, backups, multiple languages and more. They are ready to use, with nothing to download: activate one and it joins your <a href="/wp-admin/plugins">Installed Plugins</a>. Deactivate it there whenever you like and it comes back to this list.</p>
+{{else}}<p>Plugins extend and expand the functionality of Pursae. Plugins are written in Go (or any language that compiles to WebAssembly), run in a sandbox and must be signed. Install them from the Pursae Hub marketplace below, or upload a plugin package in .zip format by clicking the button above. <a href="https://pursae.com/docs/plugins/">Learn how to build one</a>.</p>{{end}}
 <div class="wp-filter">
 	<ul class="filter-links">
-		<li class="plugin-install-featured"><a href="/wp-admin/plugin-install?tab=featured"{{if eq .Tab "featured"}} class="current" aria-current="page"{{end}}>Featured <span class="count">({{index .Counts "featured"}})</span></a> </li>
-		<li class="plugin-install-native"><a href="/wp-admin/plugin-install?tab=native"{{if eq .Tab "native"}} class="current" aria-current="page"{{end}}>Native Plugins <span class="count">({{index .Counts "native"}})</span></a></li>
+		<li class="plugin-install-pursae"><a href="/wp-admin/plugin-install?tab=pursae"{{if eq .Tab "pursae"}} class="current" aria-current="page"{{end}}>Pursae <span class="count">({{index .Counts "pursae"}})</span></a> </li>
+		<li class="plugin-install-featured"><a href="/wp-admin/plugin-install?tab=featured"{{if eq .Tab "featured"}} class="current" aria-current="page"{{end}}>Featured <span class="count">({{index .Counts "featured"}})</span></a></li>
 	</ul>
 	<form class="search-form search-plugins" method="get" action="/wp-admin/plugin-install">
 		<input type="hidden" name="tab" value="search" />
@@ -30,15 +31,14 @@
 		<input type="submit" id="search-submit" class="button button-compact hide-if-js" value="Search Plugins" />
 	</form>
 </div>
-{{if eq .Tab "native"}}<p class="wpgo-plugin-tab-intro">Native plugins are compiled into Pursae. They are always installed; switch them on or off from <a href="/wp-admin/plugins">Installed Plugins</a> and configure them from their settings screens.</p>
-{{end}}
+
 <br>
 <form id="plugin-filter" method="post">
 <div class="wp-list-table widefat plugin-install">
 	<h2 class="screen-reader-text">Plugins list</h2>
 	<div id="the-list">
 	{{range .Items}}
-	<div class="plugin-card plugin-card-{{.Slug}}{{if .Native}} wpgo-plugin-card-native{{end}}">
+	<div class="plugin-card plugin-card-{{.Slug}}{{if .Native}} wpgo-plugin-card-pursae{{end}}">
 		<div class="plugin-card-top">
 			<div class="name column-name">
 				<h3>
@@ -49,8 +49,7 @@
 			</div>
 			<div class="action-links">
 				<ul class="plugin-action-buttons">
-				{{if .Native}}{{if .Active}}<li><button type="button" class="button button-disabled button-compact" disabled="disabled">Active</button></li>{{else if .ActivateURL}}<li><a class="button activate-now button-primary button-compact" href="{{.ActivateURL}}" aria-label="Activate {{.Name}}">Activate</a></li>{{end}}
-				{{if .SettingsURL}}<li><a href="{{.SettingsURL}}" aria-label="{{.Name}} settings">Settings</a></li>{{end}}
+				{{if .Native}}<li><a class="button activate-now button-primary button-compact" href="{{.ActivateURL}}" aria-label="Activate {{.Name}}">Activate</a></li>
 				{{else if .Installed}}<li><button type="button" class="button button-disabled button-compact" disabled="disabled">Installed</button></li><li><a href="/wp-admin/plugins">Manage</a></li>
 				{{else if .Incompatible}}<li><button type="button" class="button button-disabled button-compact" disabled="disabled" title="Requires Pursae {{.RequiresCore}} or newer">Incompatible</button></li>
 				{{else}}<li><a class="install-now button button-compact" data-slug="{{.Slug}}" href="{{.InstallURL}}" aria-label="Install {{.Name}} {{.Version}} now" data-name="{{.Name}} {{.Version}}" role="button">Install Now</a></li>{{end}}
@@ -58,15 +57,15 @@
 			</div>
 			<div class="desc column-description">
 				<p>{{if .Native}}{{safe .Description}}{{else}}{{.Description}}{{end}}</p>
-				<p class="authors"> <cite>By {{.Author}}</cite></p>
+				<p class="authors"> <cite>By {{if .Native}}<a href="https://pursae.com/" target="_blank" rel="noopener">{{.Author}}</a>{{else}}{{.Author}}{{end}}</cite></p>
 			</div>
 		</div>
 		<div class="plugin-card-bottom">
 		{{if .Native}}
-			<div class="vers column-rating"><span class="dashicons dashicons-yes-alt" aria-hidden="true"></span> {{.NativeKind}}</div>
+			<div class="vers column-rating"><span class="dashicons dashicons-yes-alt" aria-hidden="true"></span> Made by the Pursae team</div>
 			<div class="column-updated"><strong>Version:</strong> {{.Version}}</div>
-			<div class="column-downloaded">{{if .Active}}Active on this site{{else}}Installed, inactive{{end}}</div>
-			<div class="column-compatibility"><span class="compatibility-compatible"><strong>Native</strong> Go code, no sandbox needed</span></div>
+			<div class="column-downloaded">{{if .Like}}Like {{.Like}}{{else}}Ready to activate{{end}}</div>
+			<div class="column-compatibility"><span class="compatibility-compatible"><strong>Compatible</strong> with your version of Pursae</span></div>
 		{{else}}
 			<div class="vers column-rating">{{if .Permissions}}<span class="wpgo-plugin-permissions">Permissions: {{range $i, $p := .Permissions}}{{if $i}}, {{end}}<code title="{{$p.Description}}">{{$p.Name}}</code>{{end}}</span>{{else}}No special permissions{{end}}</div>
 			<div class="column-updated"><strong>Version:</strong> {{.Version}}{{if .Updated}} &middot; <strong>Last Updated:</strong> {{.Updated}}{{end}}</div>
@@ -77,7 +76,7 @@
 	</div>
 	{{else}}
 	{{if eq $.Data.Tab "search"}}<div class="no-plugin-results">No plugins found. Try a different search.</div>
-	{{else if eq $.Data.Tab "native"}}<div class="no-plugin-results">No native plugins found.</div>
+	{{else if eq $.Data.Tab "pursae"}}<div class="no-plugin-results">Every Pursae plugin is already active on this site. Manage them under <a href="/wp-admin/plugins">Installed Plugins</a>.</div>
 	{{else if $.Data.HubEnabled}}<div class="no-plugin-results">No plugins are published on Pursae Hub yet. If you have a plugin package (.zip), you can install it with the Upload Plugin button above.</div>
 	{{else}}<div class="no-plugin-results">This build does not connect to Pursae Hub, so no marketplace plugins are listed. If you have a plugin package (.zip), you can install it with the Upload Plugin button above.</div>
 	{{end}}

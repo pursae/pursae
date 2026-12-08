@@ -23,10 +23,10 @@ func TestWebBuilderPluginToggle(t *testing.T) {
 	installAndLogin(t, ts, c)
 	theme := srv.settings.String("stylesheet")
 
-	_, body, _ := get(t, c, base+"/wp-admin/plugins")
-	row := regexp.MustCompile(`(?s)<tr class="inactive" data-slug="golementor".*?</tr>`).FindString(body)
+	_, body, _ := get(t, c, base+"/wp-admin/plugin-install?tab=pursae")
+	row := regexp.MustCompile(`(?s)<div class="plugin-card plugin-card-golementor wpgo-plugin-card-pursae">.*?plugin-card-bottom`).FindString(body)
 	if row == "" || !strings.Contains(row, "Pursae Web Builder") || !strings.Contains(row, "publish them as fast, static HTML") {
-		t.Fatalf("Plugins row: %.600s", row)
+		t.Fatalf("Add Plugin › Pursae card: %.600s", row)
 	}
 	if strings.Contains(row, "Hello Pursae Web Builder") || !strings.Contains(row, "Appearance &rsaquo; Theme Builder") {
 		t.Error("the row describes the old builder, or not the Theme Builder")

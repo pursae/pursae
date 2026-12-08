@@ -93,7 +93,7 @@ func gooikeSite(t *testing.T) (string, *http.Client, *Server) {
 	t.Helper()
 	ts, c, srv := testServerBuilderOff(t)
 	installAndLogin(t, ts, c)
-	_, body, _ := get(t, c, ts.URL+"/wp-admin/plugins")
+	_, body, _ := get(t, c, ts.URL+"/wp-admin/plugin-install?tab=pursae")
 	m := regexp.MustCompile(`href="(/wp-admin/plugins\?action=activate&amp;plugin=gooike[^"]*)"`).FindStringSubmatch(body)
 	if m == nil {
 		t.Fatal("no Activate link for Pursae Cookie on the Plugins screen")

@@ -19,6 +19,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -731,6 +732,7 @@ type pluginRow struct {
 	Slug, Name, Version, Description, Author, AuthorURI, PluginURI string
 	Like                                                           string // "Like WP Mail SMTP": the WordPress plugin it replaces
 	Native, Active, Disabled                                       bool
+	KeepListed                                                     bool // inactive built-in that still does something (Pursae CDN's uploads fallback): stays under Installed Plugins
 	DisabledWhy                                                    string
 	LoadFailed                                                     bool     // active, but its package could not be loaded (DisabledWhy says why)
 	MissingPerms                                                   []string // asked by an update, never granted (reloadPlugin)
@@ -759,6 +761,7 @@ type pluginsData struct {
 	RuntimeErr       string
 	BulkNonce        string
 	CanDelete        bool
+	AddLabel         template.HTML // "Add Plugin (N)": N built-in plugins are off (pursaeAddable)
 }
 
 // installedPlugins are the rows of the Plugins screen: every plugin with its action links.
@@ -779,6 +782,46 @@ func (s *Server) installedPlugins(c *gin.Context) []pluginRow {
 		}
 	}
 	return rows
+}
+
+// pursaeAddable counts the built-in plugins that are off: the admin screens list them under Add Plugin ›
+// Pursae, not under Installed Plugins, and show the count next to "Add Plugin". Only the screens do;
+// pluginInventory, REST, MCP and the CLI still list every built-in.
+func (s *Server) pursaeAddable() int {
+	n := 0
+	for _, r := range s.nativePluginRows() {
+		if r.waitsInAddPlugin() {
+			n++
+		}
+	}
+	return n
+}
+
+// waitsInAddPlugin: an inactive built-in is offered under Add Plugin › Pursae instead of being listed
+// under Installed Plugins, unless it still does something while off (KeepListed).
+func (r pluginRow) waitsInAddPlugin() bool { return r.Native && !r.Active && !r.KeepListed }
+
+// addPluginLabel is "Add Plugin (N)" while N built-in plugins can be added, otherwise "Add Plugin".
+func addPluginLabel(n int) template.HTML {
+	if n <= 0 {
+		return "Add Plugin"
+	}
+	return template.HTML(`Add Plugin <span class="count wpgo-add-plugin-count">(` + strconv.Itoa(n) + `)</span>`)
+}
+
+// addPluginMenuCount writes the count into the Plugins › Add Plugin menu entry.
+func (s *Server) addPluginMenuCount(menu []*menuTop, u *store.User) {
+	if !u.Can("install_plugins", nil) {
+		return
+	}
+	for _, top := range menu {
+		for _, sub := range top.Sub {
+			if sub.Slug == "plugin-install" {
+				sub.Title = addPluginLabel(s.pursaeAddable())
+				return
+			}
+		}
+	}
 }
 
 // nativePluginRows are the plugins built into the core.
@@ -942,7 +985,12 @@ func (s *Server) pluginsScreen(c *gin.Context) {
 	all := s.pluginsWithUpdates(c, s.installedPlugins(c))
 	d.Search = strings.TrimSpace(c.Query("s"))
 	q := d.Search
+	nativeOff := 0
 	for _, r := range all {
+		if r.waitsInAddPlugin() { // an inactive built-in waits under Add Plugin › Pursae (pluginInstall)
+			nativeOff++
+			continue
+		}
 		if r.Active {
 			d.Active++
 		} else {
@@ -955,6 +1003,7 @@ func (s *Server) pluginsScreen(c *gin.Context) {
 			d.Rows = append(d.Rows, r)
 		}
 	}
+	d.AddLabel = addPluginLabel(nativeOff)
 	// Activating a Wasm plugin first shows the permissions it asks for.
 	if c.Query("action") == "activate" {
 		slug := pluginSlugFromURL(c.Query("plugin"))
@@ -1610,9 +1659,9 @@ type marketItem struct {
 	Incompatible             bool // the listing needs a newer core than this one: Install is disabled
 	Tags                     []string
 	// Native (built-in) plugins.
-	Native, Active           bool
-	SettingsURL, ActivateURL string
-	NativeKind               string // "Built in" note shown in the card footer
+	Native      bool   // a Pursae plugin that ships with the core and is off (Pursae tab)
+	ActivateURL string // switches it on; it then shows under Installed Plugins
+	Like        string // the WordPress plugin it does the job of ("Like Contact Form 7")
 }
 
 // hubIncompatible reports whether a listing that requires core version req cannot run on this build.
@@ -1721,16 +1770,30 @@ func (s *Server) pluginInstall(c *gin.Context) {
 		c.Redirect(http.StatusFound, "/wp-admin/plugin-install?error=notfound")
 		return
 	}
-	d := pluginInstallData{Tag: strings.ToLower(strings.TrimSpace(c.Query("tag"))), Tab: c.DefaultQuery("tab", "featured"), Search: strings.TrimSpace(c.Query("s")), UploadNonce: s.nonce(c, "plugin-upload")}
+	d := pluginInstallData{Tag: strings.ToLower(strings.TrimSpace(c.Query("tag"))), Tab: c.Query("tab"), Search: strings.TrimSpace(c.Query("s")), UploadNonce: s.nonce(c, "plugin-upload")}
 	installed := map[string]bool{}
+	// The Pursae tab: the built-in plugins that are off, offered like the Pursae team's own plugins.
+	// Activate moves one to Installed Plugins; deactivating it there brings it back here.
 	var native []marketItem
-	icons := map[string][2]string{"classic-editor": {"dashicons-edit-page", "blue"}, "wpgo-cache": {"dashicons-performance", "green"}, webbuilder.PluginSlug: {"dashicons-layout", "purple"}, maintSlug: {"dashicons-hammer", "teal"}, msSlug: {"dashicons-email-alt", "blue"}, gontactSlug: {"dashicons-email", "teal"}, acfgoSlug: {"dashicons-welcome-widgets-menus", "green"}, golylangSlug: {"dashicons-translation", "teal"}, seogoSlug: {"dashicons-chart-line", "blue"}, gooikeSlug: {"dashicons-shield", "orange"}, flipbookSlug: {"dashicons-book-alt", "purple"}, pixelSlug: {"dashicons-chart-area", "purple"}, analyticsSlug: {"dashicons-chart-bar", "green"}, forumSlug: {"dashicons-format-chat", "blue"}, gooSlug: {"dashicons-cart", "purple"}, gocdnSlug: {"dashicons-cloud-upload", "blue"}, hgSlug: {"dashicons-rest-api", "blue"}}
+	icons := map[string][2]string{"classic-editor": {"dashicons-edit-page", "blue"}, "wpgo-cache": {"dashicons-performance", "green"}, webbuilder.PluginSlug: {"dashicons-layout", "purple"}, maintSlug: {"dashicons-hammer", "teal"}, msSlug: {"dashicons-email-alt", "blue"}, gontactSlug: {"dashicons-email", "teal"}, acfgoSlug: {"dashicons-welcome-widgets-menus", "green"}, golylangSlug: {"dashicons-translation", "teal"}, bmgrSlug: {"dashicons-backup", "green"}, seogoSlug: {"dashicons-chart-line", "blue"}, gooikeSlug: {"dashicons-shield", "orange"}, flipbookSlug: {"dashicons-book-alt", "purple"}, pixelSlug: {"dashicons-chart-area", "purple"}, analyticsSlug: {"dashicons-chart-bar", "green"}, forumSlug: {"dashicons-format-chat", "blue"}, gooSlug: {"dashicons-cart", "purple"}, asSlug: {"dashicons-lock", "orange"}, gocdnSlug: {"dashicons-cloud-upload", "blue"}, hgSlug: {"dashicons-rest-api", "blue"}}
 	for _, r := range s.installedPlugins(c) {
 		installed[r.Slug] = true
-		if r.Native {
+		if r.waitsInAddPlugin() {
 			ic := icons[r.Slug]
+			if ic[0] == "" {
+				ic = [2]string{"dashicons-admin-plugins", "teal"}
+			}
 			native = append(native, marketItem{Slug: r.Slug, Name: r.Name, Version: r.Version, Description: r.Description, Author: r.Author,
-				Native: true, Active: r.Active, SettingsURL: r.SettingsURL, ActivateURL: r.ActivateURL, Icon: ic[0], IconColor: ic[1], NativeKind: "Built in to Pursae"})
+				Native: true, ActivateURL: r.ActivateURL, Icon: ic[0], IconColor: ic[1], Like: r.Like})
+		}
+	}
+	if d.Tab == "native" { // the tab's old name
+		d.Tab = "pursae"
+	}
+	if d.Tab == "" { // land on the Pursae plugins while there are any, like the "Add Plugin (N)" count promises
+		d.Tab = "featured"
+		if len(native) > 0 {
+			d.Tab = "pursae"
 		}
 	}
 	var featured []marketItem
@@ -1799,9 +1862,9 @@ func (s *Server) pluginInstall(c *gin.Context) {
 		featured = kept
 	}
 	d.HubEnabled = s.hubBase() != ""
-	d.Counts = map[string]int{"featured": len(featured), "native": len(native)}
+	d.Counts = map[string]int{"featured": len(featured), "pursae": len(native)}
 	switch d.Tab {
-	case "native":
+	case "pursae":
 		d.Items = native
 	case "search":
 		q := d.Search

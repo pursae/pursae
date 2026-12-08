@@ -397,11 +397,29 @@ func installAndLogin(t *testing.T, ts *httptest.Server, c *http.Client) {
 	}
 }
 
-// togglePlugin follows Pursae Web Builder's Activate or Deactivate link on the Plugins screen and
-// returns the redirect target.
+// pluginToggleScreen is where a built-in plugin's link for action is: Activate under Add Plugin ›
+// Pursae (an inactive built-in is not on Installed Plugins), Deactivate on Installed Plugins.
+func pluginToggleScreen(action string) string {
+	if action == "activate" {
+		return "/wp-admin/plugin-install?tab=pursae"
+	}
+	return "/wp-admin/plugins"
+}
+
+// pursaeOffered reports whether an inactive built-in (stored slug) is offered under Add Plugin › Pursae
+// and left out of Installed Plugins.
+func pursaeOffered(t *testing.T, c *http.Client, base, slug string) bool {
+	t.Helper()
+	_, add, _ := get(t, c, base+"/wp-admin/plugin-install?tab=pursae")
+	_, inst, _ := get(t, c, base+"/wp-admin/plugins")
+	return strings.Contains(add, `plugin-card plugin-card-`+slug+` wpgo-plugin-card-pursae`) && !strings.Contains(inst, `data-slug="`+slug+`"`)
+}
+
+// togglePlugin follows Pursae Web Builder's Activate link (Add Plugin › Pursae, where an inactive
+// built-in waits) or Deactivate link (Installed Plugins) and returns the redirect target.
 func togglePlugin(t *testing.T, c *http.Client, base, action string) string {
 	t.Helper()
-	_, body, _ := get(t, c, base+"/wp-admin/plugins")
+	_, body, _ := get(t, c, base+pluginToggleScreen(action))
 	m := regexp.MustCompile(`href="(/wp-admin/plugins\?action=` + action + `&amp;plugin=web-builder[^"]*)"`).FindStringSubmatch(body)
 	if m == nil {
 		t.Fatalf("no %s link for Pursae Web Builder on the Plugins screen", action)
