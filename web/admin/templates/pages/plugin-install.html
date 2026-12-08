@@ -2,10 +2,12 @@
 <div class="wrap plugin-install-tab-{{.Tab}}">
 <h1 class="wp-heading-inline">Add Plugins</h1>
 <a href="{{if eq .Tab "upload"}}/wp-admin/plugin-install{{else}}/wp-admin/plugin-install?tab=upload{{end}}" class="upload-view-toggle page-title-action"><span class="upload">Upload Plugin</span><span class="browse">Browse Plugins</span></a>
+<a href="/wp-admin/plugin-build" class="page-title-action pi-build-action">Build your own plugin</a>
 <hr class="wp-header-end">
 {{template "notices" $}}
 <div class="upload-plugin-wrap">
 	<div class="upload-plugin">
+	<span class="pi-upload-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V4m0 0L8 8m4-4 4 4"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg></span>
 	<p class="install-help">If you have a plugin package (a signed .zip with <code>plugin.json</code> and <code>plugin.wasm</code>), you may install it by uploading it here.</p>
 	<form method="post" enctype="multipart/form-data" class="wp-upload-form" action="/wp-admin/plugin-install">
 		<input type="hidden" name="_wpnonce" value="{{.UploadNonce}}" />
@@ -13,6 +15,7 @@
 		<input type="file" id="pluginzip" name="pluginzip" accept=".zip" />
 		<input type="submit" name="install-plugin-submit" id="install-plugin-submit" class="button" value="Install Now" />
 	</form>
+	<p class="pi-upload-more">No package yet? <a href="/wp-admin/plugin-build">Build your own plugin</a>, then trust its key under <a href="/wp-admin/plugin-keys">Trusted Keys</a>.</p>
 	</div>
 </div>
 {{if ne .Tab "upload"}}
@@ -44,7 +47,7 @@
 				<h3>
 					{{if .Homepage}}<a href="{{.Homepage}}" target="_blank" rel="noopener">{{.Name}}</a>{{else}}{{.Name}}{{end}}
 					{{if eq .Access "pro"}}<span class="wpgo-badge wpgo-badge-pro" title="Needs a Pro license">Pro</span>{{else if eq .Access "private"}}<span class="wpgo-badge wpgo-badge-private" title="Granted to your license">Private</span>{{end}}{{if eq .Channel "beta"}}<span class="wpgo-badge wpgo-badge-beta" title="A beta version">Beta</span>{{end}}
-					{{if .IconURL}}<img src="{{.IconURL}}" class="plugin-icon" alt="" width="128" height="128">{{else}}<span class="plugin-icon wpgo-plugin-icon wpgo-plugin-icon-{{.IconColor}}" aria-hidden="true"><span class="dashicons {{.Icon}}"></span></span>{{end}}
+					{{with .Art}}<span class="plugin-icon pm-pa-lg">{{.}}</span>{{else}}{{if .IconURL}}<img src="{{.IconURL}}" class="plugin-icon" alt="" width="128" height="128">{{else}}<span class="plugin-icon wpgo-plugin-icon wpgo-plugin-icon-{{.IconColor}}" aria-hidden="true"><span class="dashicons {{.Icon}}"></span></span>{{end}}{{end}}
 				</h3>
 			</div>
 			<div class="action-links">
@@ -78,8 +81,12 @@
 	{{else}}
 	{{if eq $.Data.Tab "search"}}<div class="no-plugin-results">No plugins found. Try a different search.</div>
 	{{else if eq $.Data.Tab "native"}}<div class="no-plugin-results">No native plugins found.</div>
-	{{else if $.Data.HubEnabled}}<div class="no-plugin-results">No plugins are published on Pursae Hub yet. If you have a plugin package (.zip), you can install it with the Upload Plugin button above.</div>
-	{{else}}<div class="no-plugin-results">This build does not connect to Pursae Hub, so no marketplace plugins are listed. If you have a plugin package (.zip), you can install it with the Upload Plugin button above.</div>
+	{{else}}<div class="no-plugin-results pi-empty">
+		<span class="pi-empty__icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M12 2.8 20 7.3v9.4l-8 4.5-8-4.5V7.3z"/><path d="m4 7.3 8 4.5 8-4.5M12 11.8v9.4"/></svg></span>
+		<strong class="pi-empty__title">{{if $.Data.HubEnabled}}No plugins on Pursae Hub yet{{else}}Pursae Hub is switched off{{end}}</strong>
+		<span class="pi-empty__text">{{if $.Data.HubEnabled}}No plugins are published on Pursae Hub yet.{{else}}This build does not connect to Pursae Hub, so no marketplace plugins are listed.{{end}} If you have a plugin package (.zip), you can install it with the Upload Plugin button above.</span>
+		<span class="pi-empty__actions"><a class="button button-primary" href="/wp-admin/plugin-install?tab=upload">Upload Plugin</a> <a class="button" href="/wp-admin/plugin-build">Build your own plugin</a></span>
+	</div>
 	{{end}}
 	{{end}}
 	</div>

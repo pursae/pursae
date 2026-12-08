@@ -1,0 +1,339 @@
+/**
+ * Pursae Modern › the media modal (wp.media): the Attachment details dialog of the Media Library and the
+ * shell of every other media frame (Add media, Featured image).
+ *
+ * WordPress draws a white box 30px from the edges, a strip of 50px bordered icon buttons, a two-column
+ * label | field form and a row of pipe-separated links. Here: a rounded card on a dimmed, blurred backdrop;
+ * round icon buttons; the picture on the tray colour beside a details card, fields stacked under their labels
+ * and the actions as buttons. Colours come from the theme tokens (home.css), so dark mode follows
+ * html.pm-content-dark with no extra rules.
+ */
+
+/* ── Shell ─────────────────────────────────────────────────────────────────────────────────────────── */
+html:root body.admin-theme-pursae-modern .media-modal-backdrop { background: rgb(0 0 0 / .5); opacity: 1; backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); }
+html:root body.admin-theme-pursae-modern .media-modal {
+	top: 24px;
+	right: 24px;
+	bottom: 24px;
+	left: 24px;
+	overflow: hidden;
+	border-radius: 16px;
+	box-shadow: 0 0 0 1px var(--pm-h-card-edge), 0 24px 64px rgb(0 0 0 / .28);
+}
+html:root body.admin-theme-pursae-modern .media-modal-content { border-radius: 16px; background: var(--pm-h-panel); color: var(--pm-h-ink); box-shadow: none; }
+html:root body.admin-theme-pursae-modern .media-modal .media-frame-title { left: 0; }
+html:root body.admin-theme-pursae-modern .media-modal .media-frame-title h1 {
+	padding: 0 20px;
+	color: var(--pm-h-ink);
+	font-size: 15px;
+	font-weight: 600;
+	line-height: 56px;
+	letter-spacing: -.005em;
+}
+
+/* The close button and, in Attachment details, previous / next: round icon buttons in the header row. */
+html:root body.admin-theme-pursae-modern .media-modal :is(.media-modal-close, .edit-media-header .left, .edit-media-header .right) {
+	top: 11px;
+	width: 34px;
+	height: 34px;
+	padding: 0;
+	border: 0;
+	border-radius: 9px;
+	background: transparent;
+	color: var(--pm-h-ink-2);
+	box-shadow: none;
+	transition: background-color .15s, color .15s;
+}
+html:root body.admin-theme-pursae-modern .media-modal .media-modal-close { right: 12px; }
+html:root body.admin-theme-pursae-modern .media-modal .edit-media-header .right { right: 50px; }
+html:root body.admin-theme-pursae-modern .media-modal .edit-media-header .left { right: 88px; }
+html:root body.admin-theme-pursae-modern .media-modal :is(.media-modal-close, .edit-media-header .left, .edit-media-header .right):is(:hover, :focus) { background: var(--pm-h-hover); color: var(--pm-h-ink); outline: 0; box-shadow: none; }
+html:root body.admin-theme-pursae-modern .media-modal :is(.media-modal-close, .edit-media-header .left, .edit-media-header .right):focus-visible { box-shadow: 0 0 0 1.5px var(--pm-h-focus); }
+html:root body.admin-theme-pursae-modern .media-modal .edit-media-header :is(.left, .right):disabled { background: transparent; color: var(--pm-h-ink-2); opacity: .3; }
+html:root body.admin-theme-pursae-modern .media-modal .media-modal-close .media-modal-icon { background: none; }
+html:root body.admin-theme-pursae-modern .media-modal .media-modal-close .media-modal-icon::before { content: "\f335"; color: inherit; font: normal 22px/34px dashicons; }
+html:root body.admin-theme-pursae-modern .media-modal .edit-media-header :is(.left, .right)::before { color: inherit; font-size: 18px; line-height: 34px; }
+
+/* ── Attachment details ───────────────────────────────────────────────────────────────────────────── */
+/* One 56px header row (title, previous / next, close); the content starts right under it. WordPress offsets
+   both the frame content and the details below the title, which left an empty band. */
+html:root body.admin-theme-pursae-modern .edit-attachment-frame .edit-media-header { z-index: 2; height: 56px; box-sizing: border-box; border-bottom: 1px solid var(--pm-h-card-edge); background: var(--pm-h-panel); }
+html:root body.admin-theme-pursae-modern .edit-attachment-frame .media-frame-title { z-index: 3; height: 56px; }
+html:root body.admin-theme-pursae-modern .edit-attachment-frame .media-frame-content { top: 56px; bottom: 0; border: 0; background: var(--pm-h-panel); }
+html:root body.admin-theme-pursae-modern .edit-attachment-frame .attachment-details { top: 0; bottom: 0; display: flex; overflow: hidden; }
+
+/* the picture: centred on the tray colour, rounded, with Edit Image under it */
+html:root body.admin-theme-pursae-modern .edit-attachment-frame .attachment-media-view {
+	flex: 1 1 auto;
+	float: none;
+	width: auto;
+	min-width: 0;
+	height: 100%;
+	overflow: auto;
+	background: var(--pm-h-tray);
+}
+html:root body.admin-theme-pursae-modern .edit-attachment-frame .attachment-media-view {
+	position: relative;
+	background-color: var(--pm-h-tray);
+	background-image: radial-gradient(circle, var(--pm-h-card-edge) 1px, transparent 1.2px);
+	background-size: 18px 18px;
+}
+html:root body.admin-theme-pursae-modern .edit-attachment-frame .attachment-media-view .thumbnail {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	box-sizing: border-box;
+	height: 100%;
+	min-height: 0;
+	margin: 0;
+	padding: 32px 40px 84px;
+}
+/* the picture fits the stage whatever its size: never cropped, never under the toolbar */
+html:root body.admin-theme-pursae-modern .edit-attachment-frame .attachment-media-view .details-image {
+	display: block;
+	flex: 0 1 auto;
+	width: auto;
+	height: auto;
+	min-height: 0;
+	max-width: 100%;
+	max-height: 100%;
+	margin: 0;
+	border-radius: 10px;
+	background: var(--pm-h-panel);
+	box-shadow: 0 0 0 1px var(--pm-h-card-edge), 0 18px 40px -18px rgb(0 0 0 / .35);
+	object-fit: contain;
+}
+/* Edit Image: a floating toolbar at the foot of the stage */
+html:root body.admin-theme-pursae-modern .edit-attachment-frame .attachment-media-view .attachment-actions {
+	position: absolute;
+	left: 50%;
+	bottom: 20px;
+	display: flex;
+	gap: 4px;
+	margin: 0;
+	padding: 4px;
+	transform: translateX(-50%);
+	border-radius: 11px;
+	background: var(--pm-h-panel);
+	box-shadow: 0 0 0 .5px var(--pm-h-card-edge), 0 8px 24px -8px rgb(0 0 0 / .25);
+	text-align: center;
+}
+html:root body.admin-theme-pursae-modern .edit-attachment-frame .attachment-media-view .attachment-actions .button {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	height: 32px;
+	min-height: 32px;
+	padding: 0 12px;
+	border: 0;
+	border-radius: 8px;
+	background: transparent;
+	box-shadow: none;
+	color: var(--pm-h-ink);
+	font-size: 13px;
+	font-weight: 500;
+	line-height: 32px;
+}
+html:root body.admin-theme-pursae-modern .edit-attachment-frame .attachment-media-view .attachment-actions .button::before { content: "\f464"; font: normal 16px/1 dashicons; color: var(--pm-h-ink-2); }
+html:root body.admin-theme-pursae-modern .edit-attachment-frame .attachment-media-view .attachment-actions .button:hover { background: var(--pm-h-hover); }
+html:root body.admin-theme-pursae-modern .edit-attachment-frame .attachment-media-view :is(.wp-media-wrapper, video, audio) { max-width: 100%; }
+
+/* the details column */
+html:root body.admin-theme-pursae-modern .edit-attachment-frame .attachment-info {
+	position: relative;
+	flex: 0 0 400px;
+	float: none;
+	box-sizing: border-box;
+	width: 400px;
+	height: 100%;
+	padding: 20px 22px 24px;
+	overflow-y: auto;
+	overscroll-behavior: contain;
+	border-left: 1px solid var(--pm-h-card-edge);
+	background: var(--pm-h-panel);
+	color: var(--pm-h-ink-2);
+}
+html:root body.admin-theme-pursae-modern .edit-attachment-frame .attachment-info .settings-save-status { position: absolute; top: 22px; right: 22px; float: none; margin: 0; }
+html:root body.admin-theme-pursae-modern .edit-attachment-frame .attachment-info .settings-save-status .saved { color: var(--pm-h-live, #15803d); font-size: 12px; }
+
+/* file facts as a small card of label | value rows */
+html:root body.admin-theme-pursae-modern .edit-attachment-frame .attachment-info .details {
+	display: grid;
+	gap: 0;
+	float: none;
+	margin: 0 0 22px;
+	padding: 6px 14px;
+	border: 0;
+	border-radius: 12px;
+	background: var(--pm-h-tray);
+	box-shadow: inset 0 0 0 .5px var(--pm-h-card-edge);
+	color: var(--pm-h-ink);
+	font-size: 12.5px;
+	line-height: 18px;
+}
+html:root body.admin-theme-pursae-modern .edit-attachment-frame .attachment-info .details > div:not(.compat-meta) {
+	display: grid;
+	grid-template-columns: 104px minmax(0, 1fr);
+	gap: 10px;
+	padding: 6px 0;
+	overflow-wrap: anywhere;
+}
+html:root body.admin-theme-pursae-modern .edit-attachment-frame .attachment-info .details > div:not(.compat-meta) + div:not(.compat-meta) { border-top: .5px solid var(--pm-h-row); }
+html:root body.admin-theme-pursae-modern .edit-attachment-frame .attachment-info .details strong { color: var(--pm-h-muted); font-weight: 400; }
+html:root body.admin-theme-pursae-modern .edit-attachment-frame .attachment-info .details a { color: var(--pm-h-ink); text-decoration: none; }
+html:root body.admin-theme-pursae-modern .edit-attachment-frame .attachment-info .details a:hover { text-decoration: underline; }
+html:root body.admin-theme-pursae-modern .edit-attachment-frame .attachment-info .details .compat-meta:empty { display: none; }
+
+/* fields: the label over the field, full width */
+html:root body.admin-theme-pursae-modern .edit-attachment-frame .attachment-info .settings { float: none; margin: 0; padding: 0; border: 0; }
+html:root body.admin-theme-pursae-modern .edit-attachment-frame .attachment-info .settings :is(.setting, .compat-item) { display: block; float: none; width: auto; margin: 0 0 14px; }
+html:root body.admin-theme-pursae-modern .edit-attachment-frame .attachment-info .setting .name,
+html:root body.admin-theme-pursae-modern .edit-attachment-frame .attachment-info .compat-item .label {
+	display: block;
+	float: none;
+	width: auto;
+	min-width: 0;
+	margin: 0 0 6px;
+	padding: 0;
+	color: var(--pm-h-ink);
+	font-size: 12.5px;
+	font-weight: 500;
+	line-height: 16px;
+	text-align: left;
+}
+html:root body.admin-theme-pursae-modern .edit-attachment-frame .attachment-info .setting :is(input[type=text], input[type=url], input[type=number], textarea, select),
+html:root body.admin-theme-pursae-modern .edit-attachment-frame .attachment-info .compat-item :is(input[type=text], textarea, select) {
+	display: block;
+	float: none;
+	box-sizing: border-box;
+	width: 100%;
+	min-height: 36px;
+	margin: 0;
+	padding: 8px 10px;
+	border: 1px solid var(--pm-h-field-edge, var(--pm-h-card-edge));
+	border-radius: 9px;
+	background: var(--pm-h-field, var(--pm-h-panel));
+	box-shadow: none;
+	color: var(--pm-h-ink);
+	font-size: 13px;
+	line-height: 18px;
+}
+html:root body.admin-theme-pursae-modern .edit-attachment-frame .attachment-info .setting textarea { min-height: 64px; resize: vertical; }
+html:root body.admin-theme-pursae-modern .edit-attachment-frame .attachment-info .setting :is(input, textarea, select):focus,
+html:root body.admin-theme-pursae-modern .edit-attachment-frame .attachment-info .compat-item :is(input, textarea, select):focus {
+	border-color: var(--pm-h-focus);
+	box-shadow: 0 0 0 3px var(--pm-h-focus-halo);
+	outline: 0;
+}
+html:root body.admin-theme-pursae-modern .edit-attachment-frame .attachment-info .setting input[readonly] { background: var(--pm-h-tray); color: var(--pm-h-ink-2); }
+html:root body.admin-theme-pursae-modern .edit-attachment-frame .attachment-info p.description {
+	float: none;
+	width: auto;
+	margin: -8px 0 14px;
+	padding: 0;
+	color: var(--pm-h-muted);
+	font-size: 12px;
+	line-height: 17px;
+}
+html:root body.admin-theme-pursae-modern .edit-attachment-frame .attachment-info p.description a { color: var(--pm-h-ink-2); }
+html:root body.admin-theme-pursae-modern .edit-attachment-frame .attachment-info .copy-to-clipboard-container { display: flex; align-items: center; gap: 8px; float: none; clear: none; width: auto; margin: 8px 0 0; }
+html:root body.admin-theme-pursae-modern .edit-attachment-frame .attachment-info .copy-to-clipboard-container .success { color: var(--pm-h-live, #15803d); font-size: 12px; }
+
+/* Pursae's compat table (focal point): rows become blocks */
+html:root body.admin-theme-pursae-modern .edit-attachment-frame .attachment-info .compat-attachment-fields { width: 100%; margin: 0; border-collapse: collapse; }
+html:root body.admin-theme-pursae-modern .edit-attachment-frame .attachment-info .compat-attachment-fields :is(tr, th, td) { display: block; width: auto; padding: 0; text-align: left; }
+html:root body.admin-theme-pursae-modern .edit-attachment-frame .attachment-info .compat-attachment-fields th { margin: 0 0 6px; }
+html:root body.admin-theme-pursae-modern .edit-attachment-frame .attachment-info .compat-attachment-fields th :is(label, span) { display: block; float: none; width: auto; text-align: left; }
+html:root body.admin-theme-pursae-modern .edit-attachment-frame .attachment-info .compat-attachment-fields th br { display: none; }
+html:root body.admin-theme-pursae-modern .edit-attachment-frame .attachment-info .compat-attachment-fields th :is(label, span) { color: var(--pm-h-ink); font-size: 12.5px; font-weight: 500; }
+html:root body.admin-theme-pursae-modern .edit-attachment-frame .attachment-info .compat-attachment-fields td img { max-width: 100%; height: auto; border-radius: 10px; }
+
+/* actions: a row of quiet buttons, Delete in red; the separators go */
+html:root body.admin-theme-pursae-modern .edit-attachment-frame .attachment-info .actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+	margin: 18px 0 0;
+	padding: 16px 0 0;
+	border-top: 1px solid var(--pm-h-card-edge);
+}
+html:root body.admin-theme-pursae-modern .edit-attachment-frame .attachment-info .actions .links-separator { display: none; }
+html:root body.admin-theme-pursae-modern .edit-attachment-frame .attachment-info .actions :is(a, button) {
+	display: inline-flex;
+	align-items: center;
+	height: 30px;
+	margin: 0;
+	padding: 0 11px;
+	border: 0;
+	border-radius: 8px;
+	background: var(--pm-h-btn, var(--pm-h-panel));
+	box-shadow: var(--pm-h-btn-shadow, inset 0 0 0 1px var(--pm-h-card-edge));
+	color: var(--pm-h-ink) !important;
+	font-size: 12.5px;
+	font-weight: 500;
+	line-height: 1;
+	text-decoration: none;
+	cursor: pointer;
+}
+html:root body.admin-theme-pursae-modern .edit-attachment-frame .attachment-info .actions :is(a, button):is(:hover, :focus-visible) { background: var(--pm-h-btn-hover, var(--pm-h-hover)); outline: 0; }
+html:root body.admin-theme-pursae-modern .edit-attachment-frame .attachment-info .actions :is(a, button):focus-visible { box-shadow: var(--pm-h-btn-shadow, none), 0 0 0 1.5px var(--pm-h-focus); }
+html:root body.admin-theme-pursae-modern .edit-attachment-frame .attachment-info .actions .delete-attachment { margin-left: auto; background: transparent; box-shadow: none; color: #d63638 !important; }
+html:root body.admin-theme-pursae-modern .edit-attachment-frame .attachment-info .actions .delete-attachment:is(:hover, :focus-visible) { background: #d63638; color: #fff !important; }
+
+/* buttons inside the modal (Edit Image, Copy URL, Save / Cancel in the image editor) in the theme's look */
+html:root body.admin-theme-pursae-modern .media-modal .button:not(.button-primary, .button-link) {
+	display: inline-flex;
+	align-items: center;
+	min-height: 32px;
+	padding: 0 12px;
+	border: 0;
+	border-radius: 8px;
+	background: var(--pm-h-btn, var(--pm-h-panel));
+	box-shadow: var(--pm-h-btn-shadow, inset 0 0 0 1px var(--pm-h-card-edge));
+	color: var(--pm-h-ink);
+	font-size: 12.5px;
+	font-weight: 500;
+	line-height: 1;
+}
+html:root body.admin-theme-pursae-modern .media-modal .button:not(.button-primary, .button-link):is(:hover, :focus) { background: var(--pm-h-btn-hover, var(--pm-h-hover)); color: var(--pm-h-ink); outline: 0; }
+html:root body.admin-theme-pursae-modern .media-modal .button:not(.button-primary, .button-link):focus-visible { box-shadow: var(--pm-h-btn-shadow, none), 0 0 0 1.5px var(--pm-h-focus); }
+
+/* narrow: the details under the picture, one scroll */
+@media screen and (max-width: 900px) {
+	html:root body.admin-theme-pursae-modern .media-modal { top: 10px; right: 10px; bottom: 10px; left: 10px; border-radius: 14px; }
+	html:root body.admin-theme-pursae-modern .edit-attachment-frame .attachment-details { flex-direction: column; overflow-y: auto; }
+	html:root body.admin-theme-pursae-modern .edit-attachment-frame .attachment-media-view { flex: none; height: auto; overflow: visible; }
+	html:root body.admin-theme-pursae-modern .edit-attachment-frame .attachment-media-view .attachment-actions { bottom: 16px; }
+	html:root body.admin-theme-pursae-modern .edit-attachment-frame .attachment-media-view .thumbnail { height: auto; min-height: 0; padding: 16px 16px 72px; }
+	html:root body.admin-theme-pursae-modern .edit-attachment-frame .attachment-media-view .details-image { max-height: 50vh; }
+	html:root body.admin-theme-pursae-modern .edit-attachment-frame .attachment-info { flex: none; width: auto; height: auto; overflow: visible; border-left: 0; border-top: 1px solid var(--pm-h-card-edge); }
+}
+
+/* ── Every other frame (Add media, Featured image, Flipbook PDF): content, tabs, toolbar, upload area ──
+ * WordPress paints these white; on the tokens they follow dark mode too. */
+html:root body.admin-theme-pursae-modern .media-modal :is(.media-frame-content, .media-frame-toolbar .media-toolbar, .media-frame-router) { border-color: var(--pm-h-card-edge); background: var(--pm-h-panel); color: var(--pm-h-ink-2); }
+html:root body.admin-theme-pursae-modern .media-modal .media-router .media-menu-item { background: transparent; color: var(--pm-h-ink-3); }
+html:root body.admin-theme-pursae-modern .media-modal .media-router .media-menu-item:hover { color: var(--pm-h-ink); }
+html:root body.admin-theme-pursae-modern .media-modal .media-router .media-menu-item.active { color: var(--pm-h-ink); }
+html:root body.admin-theme-pursae-modern .media-modal .media-router .media-menu-item.active:after { background: var(--pm-h-ink); }
+html:root body.admin-theme-pursae-modern .media-modal .upload-ui .upload-instructions { color: var(--pm-h-ink); }
+html:root body.admin-theme-pursae-modern .media-modal :is(.upload-ui p, .post-upload-ui, .max-upload-size) { color: var(--pm-h-ink-3); }
+
+/* Upload tab in every frame: the Plugins upload drop area (dashed tray, upload icon), not a bare white page. */
+html:root body.admin-theme-pursae-modern .media-modal .uploader-inline { padding: 24px; }
+html:root body.admin-theme-pursae-modern .media-modal .uploader-inline .uploader-inline-content { position: absolute; inset: 24px; top: 24px; display: grid; place-items: center; border: 1.5px dashed var(--pm-h-card-edge); border-radius: 16px; background: var(--pm-h-tray); }
+html:root body.admin-theme-pursae-modern .media-modal .uploader-inline .upload-ui::before {
+	content: ""; display: block; width: 48px; height: 48px; margin: 0 auto 14px; border-radius: 12px;
+	background: var(--pm-h-panel) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23777' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 16V4M7 9l5-5 5 5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3'/%3E%3C/svg%3E") center / 22px no-repeat;
+	box-shadow: var(--pm-h-btn-shadow);
+}
+html:root body.admin-theme-pursae-modern .media-modal .uploader-inline .upload-instructions { font-size: 16px; font-weight: 500; letter-spacing: -.01em; }
+/* Primary button waiting for a choice: the same blue, faded, not a grey slab. */
+html:root body.admin-theme-pursae-modern .media-modal .media-toolbar .button-primary:disabled,
+html:root body.admin-theme-pursae-modern .media-modal .media-toolbar .button-primary[disabled] { border-color: transparent !important; background: linear-gradient(#3d68ff, #2c57f2) !important; color: #fff !important; opacity: .4; box-shadow: none !important; }
+
+/* Flipbook "Add New" opens only a PDF picker: a dialog of its own size, not the whole screen. */
+@media screen and (min-width: 901px) {
+	html:root body.admin-theme-pursae-modern:has(.pfb-admin) .media-modal { top: 50%; left: 50%; right: auto; bottom: auto; width: min(980px, calc(100vw - 80px)); height: min(640px, calc(100vh - 80px)); transform: translate(-50%, -50%); }
+}

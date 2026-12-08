@@ -1,0 +1,111 @@
+/**
+ * Pursae Modern › Categories, Tags and other taxonomies (edit-tags, body.edit-tags-php).
+ * The add form becomes a sticky card on the left, the list takes the rest; search sits in the page head
+ * beside Screen Options / Help; the long help texts turn into quiet hints.
+ */
+html:root body.admin-theme-pursae-modern.edit-tags-php #wpbody-content > .wrap { position: static; }
+
+/* Search in the head row, left of the Screen Options / Help buttons (screen-meta.js sets --pm-meta-w). */
+@media screen and (min-width: 783px) {
+	html:root body.admin-theme-pursae-modern.edit-tags-php #wpbody-content > .wrap > form.search-form { position: absolute; z-index: 4; top: 24px; right: calc(32px + var(--pm-meta-w, 0px)); margin: 0; }
+	html:root body.admin-theme-pursae-modern.edit-tags-php #wpbody-content > .wrap > form.search-form p.search-box { float: none; height: 32px; margin: 0; }
+	html:root body.admin-theme-pursae-modern.edit-tags-php #wpbody-content > .wrap > form.search-form input[type=search] { width: 200px; }
+}
+
+/* Two columns */
+html:root body.admin-theme-pursae-modern.edit-tags-php #col-container {
+	display: grid;
+	grid-template-columns: minmax(280px, 340px) minmax(0, 1fr);
+	align-items: start;
+	gap: 24px;
+	margin-top: 16px;
+}
+html:root body.admin-theme-pursae-modern.edit-tags-php #col-container::after { display: none; }
+html:root body.admin-theme-pursae-modern.edit-tags-php :is(#col-left, #col-right) { float: none; width: auto; min-width: 0; }
+html:root body.admin-theme-pursae-modern.edit-tags-php :is(#col-left, #col-right) .col-wrap { padding: 0; }
+
+/* The add form: a card */
+html:root body.admin-theme-pursae-modern.edit-tags-php #col-left { position: sticky; top: 56px; }
+html:root body.admin-theme-pursae-modern.edit-tags-php #col-left .form-wrap {
+	margin: 5px 0 0;
+	padding: 18px 18px 16px;
+	border-radius: 12px;
+	background: var(--pm-h-panel);
+	box-shadow: 0 0 0 .5px var(--pm-h-panel-edge), 0 0 0 5px var(--pm-h-tray), 0 0 0 5.5px var(--pm-h-tray-edge), var(--pm-h-shadow);
+}
+html:root body.admin-theme-pursae-modern.edit-tags-php #col-left .form-wrap h2 { margin: 0 0 14px; padding: 0; color: var(--pm-h-ink); font-size: 14px; font-weight: 500; letter-spacing: -.01em; line-height: 20px; }
+html:root body.admin-theme-pursae-modern.edit-tags-php #col-left .form-field { margin: 0 0 14px; padding: 0; }
+html:root body.admin-theme-pursae-modern.edit-tags-php #col-left .form-field > label { display: block; margin: 0 0 6px; color: var(--pm-h-ink-3); font-size: 12px; font-weight: 500; line-height: 16px; }
+html:root body.admin-theme-pursae-modern.edit-tags-php #col-left .form-field :is(input[type=text], textarea, select) {
+	box-sizing: border-box;
+	width: 100%;
+	max-width: none;
+	min-height: 34px;
+	margin: 0;
+	padding: 0 10px;
+	border: .5px solid var(--pm-h-field-edge);
+	border-radius: 8px;
+	background-color: var(--pm-h-field);
+	box-shadow: none;
+	color: var(--pm-h-ink);
+	font-size: 13px;
+	line-height: 20px;
+}
+html:root body.admin-theme-pursae-modern.edit-tags-php #col-left .form-field select { padding-right: 28px; }
+html:root body.admin-theme-pursae-modern.edit-tags-php #col-left .form-field textarea { height: 84px; padding: 8px 10px; resize: vertical; }
+html:root body.admin-theme-pursae-modern.edit-tags-php #col-left .form-field p { margin: 6px 0 0; color: var(--pm-h-muted); font-size: 11.5px; font-style: normal; line-height: 16px; }
+html:root body.admin-theme-pursae-modern.edit-tags-php #col-left p.submit { margin: 4px 0 0; padding: 0; }
+html:root body.admin-theme-pursae-modern.edit-tags-php #col-left p.submit .button { width: 100%; justify-content: center; }
+
+/* The notes under the list */
+html:root body.admin-theme-pursae-modern.edit-tags-php .edit-term-notes { max-width: 720px; margin: 14px 4px 0; }
+html:root body.admin-theme-pursae-modern.edit-tags-php .edit-term-notes p { margin: 0 0 6px; color: var(--pm-h-muted); font-size: 12px; line-height: 18px; }
+html:root body.admin-theme-pursae-modern.edit-tags-php .edit-term-notes strong { color: var(--pm-h-ink-3); font-weight: 500; }
+
+/* The list: quieter rows, no footer header */
+html:root body.admin-theme-pursae-modern.edit-tags-php #wpbody table.wp-list-table tfoot { display: none; }
+html:root body.admin-theme-pursae-modern.edit-tags-php #wpbody table.wp-list-table > tbody > tr > :is(th, td) { padding-top: 10px; padding-bottom: 10px; vertical-align: middle; }
+html:root body.admin-theme-pursae-modern.edit-tags-php #wpbody table.wp-list-table > tbody > tr > th.check-column { padding-top: 10px; }
+html:root body.admin-theme-pursae-modern.edit-tags-php #wpbody table.wp-list-table > tbody .row-title { font-size: 13.5px; }
+html:root body.admin-theme-pursae-modern.edit-tags-php #wpbody table.wp-list-table :is(.column-slug, .column-description) { color: var(--pm-h-muted); font-size: 12.5px; }
+html:root body.admin-theme-pursae-modern.edit-tags-php #wpbody table.wp-list-table .column-slug { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
+html:root body.admin-theme-pursae-modern.edit-tags-php #wpbody table.wp-list-table :is(td, th).column-posts { width: 76px; white-space: nowrap; text-align: right; font-variant-numeric: tabular-nums; }
+html:root body.admin-theme-pursae-modern.edit-tags-php #wpbody table.wp-list-table td.column-posts a {
+	display: inline-flex;
+	justify-content: center;
+	min-width: 22px;
+	padding: 0 7px;
+	border-radius: 999px;
+	background: var(--pm-h-hover);
+	color: var(--pm-h-ink-2);
+	font-size: 12px;
+	line-height: 20px;
+	text-decoration: none;
+}
+/* Language cells: the same round buttons as the posts list */
+html:root body.admin-theme-pursae-modern.edit-tags-php #wpbody table.wp-list-table :is(td, th)[class*="column-language_"] { width: 30px; padding-right: 0; padding-left: 0; text-align: center; }
+html:root body.admin-theme-pursae-modern.edit-tags-php #wpbody table.wp-list-table td[class*="column-language_"] a { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 6px; color: var(--pm-h-muted); text-decoration: none; }
+html:root body.admin-theme-pursae-modern.edit-tags-php #wpbody table.wp-list-table td[class*="column-language_"] a:hover { background: var(--pm-h-hover); color: var(--pm-h-ink); }
+html:root body.admin-theme-pursae-modern.edit-tags-php #wpbody table.wp-list-table td[class*="column-language_"] .dashicons { width: 16px; height: 16px; font-size: 16px; line-height: 16px; }
+html:root body.admin-theme-pursae-modern.edit-tags-php #wpbody table.wp-list-table td[class*="column-language_"] a.pll_icon_tick { background: rgb(0 163 42 / .1); color: #008a20; }
+html:root body.admin-theme-pursae-modern.edit-tags-php #wpbody table.wp-list-table td[class*="column-language_"] a.pll_icon_edit { background: var(--pm-h-hover); color: var(--pm-h-ink-2); }
+html:root body.admin-theme-pursae-modern.edit-tags-php #wpbody table.wp-list-table td[class*="column-language_"] a.pll_icon_add .dashicons { opacity: .55; }
+
+@media screen and (max-width: 1000px) {
+	html:root body.admin-theme-pursae-modern.edit-tags-php #col-container { grid-template-columns: minmax(0, 1fr); }
+	html:root body.admin-theme-pursae-modern.edit-tags-php #col-left { position: static; order: 2; }
+}
+
+/* Row actions: quiet links, Delete in red */
+html:root body.admin-theme-pursae-modern.edit-tags-php #wpbody table.wp-list-table > tbody .row-actions { padding-top: 2px; font-size: 12px; line-height: 18px; }
+html:root body.admin-theme-pursae-modern.edit-tags-php #wpbody table.wp-list-table > tbody .row-actions :is(a, .button-link) { color: var(--pm-h-ink-3); font-size: 12px; text-decoration: none; }
+html:root body.admin-theme-pursae-modern.edit-tags-php #wpbody table.wp-list-table > tbody .row-actions :is(a, .button-link):hover { color: var(--pm-h-ink); }
+html:root body.admin-theme-pursae-modern.edit-tags-php #wpbody table.wp-list-table > tbody .row-actions .delete :is(a, .button-link) { color: #d63638; }
+
+/* Quick Edit (card styles come from posts.css): Name and Slug side by side */
+html:root body.admin-theme-pursae-modern.edit-tags-php #wpbody .inline-edit-row .inline-edit-wrapper { grid-template-columns: minmax(0, 1fr); }
+html:root body.admin-theme-pursae-modern.edit-tags-php #wpbody .inline-edit-row fieldset .inline-edit-col { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 16px; }
+html:root body.admin-theme-pursae-modern.edit-tags-php #wpbody .inline-edit-row fieldset .inline-edit-col > label { margin: 0; }
+@media screen and (max-width: 782px) {
+	html:root body.admin-theme-pursae-modern.edit-tags-php #wpbody .inline-edit-row fieldset .inline-edit-col { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+}

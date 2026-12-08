@@ -1,0 +1,418 @@
+/**
+ * Pursae Modern › Posts and Pages lists (pages/posts-list.html, body.edit-php.post-type-post | .post-type-page).
+ * The WordPress table stays (Quick Edit, bulk actions and plugin columns keep working) but every row is
+ * laid out as a grid: a featured-image tile (postThumbs), the title with its state pills, a quiet
+ * "author · categories · tags" line and the row actions under it; then fixed-width cells on the right
+ * (one per language, the SEO score, comments, date) so the rows line up like columns.
+ * The title cell is display: contents so its thumbnail, title and actions become grid items of the row.
+ */
+
+/* the shared prefix: html:root body.admin-theme-pursae-modern.edit-php:is(.post-type-post, .post-type-page) #wpbody table.wp-list-table:is(.posts, .pages) */
+html:root body.admin-theme-pursae-modern.edit-php:is(.post-type-post, .post-type-page) #wpbody table.wp-list-table:is(.posts, .pages) { display: block; }
+html:root body.admin-theme-pursae-modern.edit-php:is(.post-type-post, .post-type-page) #wpbody table.wp-list-table:is(.posts, .pages) :is(thead, tbody) { display: block; }
+html:root body.admin-theme-pursae-modern.edit-php:is(.post-type-post, .post-type-page) #wpbody table.wp-list-table:is(.posts, .pages) tfoot { display: none; }
+html:root body.admin-theme-pursae-modern.edit-php:is(.post-type-post, .post-type-page) #wpbody table.wp-list-table:is(.posts, .pages) :is(thead, tbody) > tr:not(.inline-edit-row) {
+	display: grid;
+	grid-template-columns: 40px 64px auto auto minmax(0, 1fr);
+	grid-auto-columns: auto;
+	align-items: center;
+	padding: 0 20px 0 0;
+}
+html:root body.admin-theme-pursae-modern.edit-php:is(.post-type-post, .post-type-page) #wpbody table.wp-list-table:is(.posts, .pages) > tbody > tr:not(.inline-edit-row) { grid-template-rows: auto auto; padding-top: 12px; padding-bottom: 10px; border-top: .5px solid var(--pm-h-row); }
+html:root body.admin-theme-pursae-modern.edit-php:is(.post-type-post, .post-type-page) #wpbody table.wp-list-table:is(.posts, .pages) > tbody > tr:first-child { border-top: 0; }
+html:root body.admin-theme-pursae-modern.edit-php:is(.post-type-post, .post-type-page) #wpbody table.wp-list-table:is(.posts, .pages) > tbody > tr:not(.inline-edit-row) > :is(th, td) { padding: 0; border: 0; }
+html:root body.admin-theme-pursae-modern.edit-php:is(.post-type-post, .post-type-page) #wpbody table.wp-list-table:is(.posts, .pages) > tbody > tr.no-items { display: block; }
+html:root body.admin-theme-pursae-modern.edit-php:is(.post-type-post, .post-type-page) #wpbody table.wp-list-table:is(.posts, .pages) > tbody > tr.no-items > td { display: block; padding: 28px 12px; }
+
+/* Checkbox */
+html:root body.admin-theme-pursae-modern.edit-php:is(.post-type-post, .post-type-page) #wpbody table.wp-list-table:is(.posts, .pages) tr > .check-column { grid-column: 1; grid-row: 1 / 3; align-self: center; width: auto; padding: 0 0 0 14px; }
+html:root body.admin-theme-pursae-modern.edit-php:is(.post-type-post, .post-type-page) #wpbody table.wp-list-table:is(.posts, .pages) > tbody > tr > .check-column { align-self: start; padding-top: 12px; }
+
+/* WordPress stretches the checkbox's label over the cell and greys it on hover; in the grid that was a
+   grey block beside the tile. The label still covers the cell (a bigger click target), without the fill. */
+html:root body.admin-theme-pursae-modern.edit-php:is(.post-type-post, .post-type-page) #wpbody table.wp-list-table:is(.posts, .pages) tr > .check-column { position: relative; }
+html:root body.admin-theme-pursae-modern.edit-php:is(.post-type-post, .post-type-page) #wpbody table.wp-list-table:is(.posts, .pages) tr > .check-column label { position: absolute; inset: 0; display: block; margin: 0; padding: 0; background: none !important; }
+html:root body.admin-theme-pursae-modern.edit-php:is(.post-type-post, .post-type-page) #wpbody table.wp-list-table:is(.posts, .pages) tr > .check-column input[type=checkbox] { position: relative; z-index: 1; display: block; margin: 0; }
+html:root body.admin-theme-pursae-modern.edit-php:is(.post-type-post, .post-type-page) #wpbody table.wp-list-table:is(.posts, .pages) > tbody > tr > th.check-column { padding: 12px 0 0 14px; }
+
+/* Title cell → grid items */
+html:root body.admin-theme-pursae-modern.edit-php:is(.post-type-post, .post-type-page) #wpbody table.wp-list-table:is(.posts, .pages) > tbody > tr > td.column-title { display: contents; }
+html:root body.admin-theme-pursae-modern.edit-php:is(.post-type-post, .post-type-page) #wpbody table.wp-list-table:is(.posts, .pages) > tbody .locked-info,
+html:root body.admin-theme-pursae-modern.edit-php:is(.post-type-post, .post-type-page) #wpbody table.wp-list-table:is(.posts, .pages) > tbody .toggle-row { display: none; }
+html:root body.admin-theme-pursae-modern.edit-php:is(.post-type-post, .post-type-page) #wpbody table.wp-list-table:is(.posts, .pages) .pm-thumb {
+	grid-column: 2;
+	grid-row: 1 / 3;
+	align-self: start;
+	display: block;
+	width: 52px;
+	height: 40px;
+	overflow: hidden;
+	border-radius: 7px;
+	background: var(--pm-h-tray);
+	box-shadow: inset 0 0 0 .5px var(--pm-h-row);
+}
+html:root body.admin-theme-pursae-modern.edit-php:is(.post-type-post, .post-type-page) #wpbody table.wp-list-table:is(.posts, .pages) .pm-thumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
+html:root body.admin-theme-pursae-modern.edit-php:is(.post-type-post, .post-type-page) #wpbody table.wp-list-table:is(.posts, .pages) .pm-thumb.is-empty {
+	background:
+		linear-gradient(135deg, transparent 46%, var(--pm-h-row) 46% 54%, transparent 54%) center / 14px 14px no-repeat,
+		var(--pm-h-tray);
+}
+html:root body.admin-theme-pursae-modern.edit-php:is(.post-type-post, .post-type-page) #wpbody table.wp-list-table:is(.posts, .pages) > tbody td.column-title > strong {
+	grid-column: 3 / 6;
+	grid-row: 1;
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 2px 8px;
+	min-width: 0;
+	margin: 0;
+	font-size: 0;
+	line-height: 0;
+}
+html:root body.admin-theme-pursae-modern.edit-php:is(.post-type-post, .post-type-page) #wpbody table.wp-list-table:is(.posts, .pages) > tbody td.column-title > strong > :is(a, span[translate]) {
+	overflow: hidden;
+	min-width: 0;
+	max-width: 100%;
+	color: var(--pm-h-ink);
+	font-size: 14px;
+	font-weight: 500;
+	line-height: 21px;
+	letter-spacing: -.01em;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+html:root body.admin-theme-pursae-modern.edit-php:is(.post-type-post, .post-type-page) #wpbody table.wp-list-table:is(.posts, .pages) > tbody .post-state {
+	display: inline-flex;
+	align-items: center;
+	height: 18px;
+	padding: 0 7px;
+	border-radius: 999px;
+	background: var(--pm-h-hover);
+	box-shadow: inset 0 0 0 .5px var(--pm-h-row);
+	color: var(--pm-h-ink-3);
+	font-size: 11px;
+	font-weight: 500;
+	line-height: 18px;
+}
+html:root body.admin-theme-pursae-modern.edit-php:is(.post-type-post, .post-type-page) #wpbody table.wp-list-table:is(.posts, .pages) > tbody td.column-title > p { grid-column: 3 / 6; margin: 2px 0 0; color: var(--pm-h-muted); font-size: 12px; }
+html:root body.admin-theme-pursae-modern.edit-php:is(.post-type-post, .post-type-page) #wpbody table.wp-list-table:is(.posts, .pages) > tbody .row-actions {
+	grid-column: 3 / 6;
+	grid-row: 2;
+	overflow: hidden;
+	min-width: 0;
+	min-height: 18px;
+	padding: 0;
+	white-space: nowrap;
+	-webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 24px), transparent);
+	mask-image: linear-gradient(90deg, #000 calc(100% - 24px), transparent);
+	font-size: 12px;
+	line-height: 18px;
+}
+
+/* author · categories · tags; on hover (or keyboard focus) the row actions take their line. */
+html:root body.admin-theme-pursae-modern.edit-php:is(.post-type-post, .post-type-page) #wpbody table.wp-list-table:is(.posts, .pages) > tbody > tr:is(:hover, :focus-within) > :is(td.column-author, td.column-categories, td.column-tags) { visibility: hidden; }
+html:root body.admin-theme-pursae-modern.edit-php:is(.post-type-post, .post-type-page) #wpbody table.wp-list-table:is(.posts, .pages) > tbody > tr > :is(td.column-author, td.column-categories, td.column-tags) {
+	grid-row: 2;
+	overflow: hidden;
+	width: auto;
+	min-width: 0;
+	color: var(--pm-h-muted);
+	font-size: 12px;
+	line-height: 18px;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+html:root body.admin-theme-pursae-modern.edit-php:is(.post-type-post, .post-type-page) #wpbody table.wp-list-table:is(.posts, .pages) > tbody > tr > td.column-author { grid-column: 3; }
+html:root body.admin-theme-pursae-modern.edit-php:is(.post-type-post, .post-type-page) #wpbody table.wp-list-table:is(.posts, .pages) > tbody > tr > td.column-categories { grid-column: 4; }
+html:root body.admin-theme-pursae-modern.edit-php:is(.post-type-post, .post-type-page) #wpbody table.wp-list-table:is(.posts, .pages) > tbody > tr > td.column-tags { grid-column: 5; }
+html:root body.admin-theme-pursae-modern.edit-php:is(.post-type-post, .post-type-page) #wpbody table.wp-list-table:is(.posts, .pages) > tbody > tr > :is(td.column-categories, td.column-tags)::before { content: "·"; margin: 0 6px; color: var(--pm-h-muted); opacity: .7; }
+html:root body.admin-theme-pursae-modern.edit-php:is(.post-type-post, .post-type-page) #wpbody table.wp-list-table:is(.posts, .pages) > tbody > tr > td.column-tags::before { content: "#"; margin: 0 1px 0 6px; color: var(--pm-h-muted); opacity: .6; }
+html:root body.admin-theme-pursae-modern.edit-php:is(.post-type-post, .post-type-page) #wpbody table.wp-list-table:is(.posts, .pages) > tbody > tr > :is(td.column-author, td.column-categories, td.column-tags) a { color: var(--pm-h-ink-3); }
+html:root body.admin-theme-pursae-modern.edit-php:is(.post-type-post, .post-type-page) #wpbody table.wp-list-table:is(.posts, .pages) > tbody > tr > td.column-tags:has(> span[aria-hidden]) { visibility: hidden; }
+
+/* Right-hand cells: fixed widths so every row lines up with the header. */
+html:root body.admin-theme-pursae-modern.edit-php:is(.post-type-post, .post-type-page) #wpbody table.wp-list-table:is(.posts, .pages) tr > :is([class*="column-language_"], .column-seogo-details, .column-comments, .column-date) {
+	grid-row: 1 / 3;
+	align-self: center;
+	box-sizing: border-box;
+	padding: 0;
+	border: 0;
+}
+html:root body.admin-theme-pursae-modern.edit-php:is(.post-type-post, .post-type-page) #wpbody table.wp-list-table:is(.posts, .pages) tr > [class*="column-language_"] { width: 30px; text-align: center; }
+html:root body.admin-theme-pursae-modern.edit-php:is(.post-type-post, .post-type-page) #wpbody table.wp-list-table:is(.posts, .pages) tr > [class*="column-language_"]:first-of-type,
+html:root body.admin-theme-pursae-modern.edit-php:is(.post-type-post, .post-type-page) #wpbody table.wp-list-table:is(.posts, .pages) tr > .column-author + * + * + [class*="column-language_"] { margin-left: 16px; }
+html:root body.admin-theme-pursae-modern.edit-php:is(.post-type-post, .post-type-page) #wpbody table.wp-list-table:is(.posts, .pages) tr > .column-seogo-details { width: 268px !important; margin-left: 20px; }
+html:root body.admin-theme-pursae-modern.edit-php:is(.post-type-post, .post-type-page) #wpbody table.wp-list-table:is(.posts, .pages) tr > .column-comments { width: 56px; text-align: center; }
+html:root body.admin-theme-pursae-modern.edit-php:is(.post-type-post, .post-type-page) #wpbody table.wp-list-table:is(.posts, .pages) tr > .column-date { width: 150px; padding-left: 8px; }
+
+/* Languages: quiet round buttons; the item's own language is a filled tick. */
+html:root body.admin-theme-pursae-modern.edit-php:is(.post-type-post, .post-type-page) #wpbody table.wp-list-table:is(.posts, .pages) > tbody [class*="column-language_"] a {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 22px;
+	height: 22px;
+	border-radius: 6px;
+	color: var(--pm-h-muted);
+	text-decoration: none;
+}
+html:root body.admin-theme-pursae-modern.edit-php:is(.post-type-post, .post-type-page) #wpbody table.wp-list-table:is(.posts, .pages) > tbody [class*="column-language_"] a:hover { background: var(--pm-h-hover); color: var(--pm-h-ink); }
+html:root body.admin-theme-pursae-modern.edit-php:is(.post-type-post, .post-type-page) #wpbody table.wp-list-table:is(.posts, .pages) > tbody [class*="column-language_"] .dashicons { width: 16px; height: 16px; font-size: 16px; line-height: 16px; }
+html:root body.admin-theme-pursae-modern.edit-php:is(.post-type-post, .post-type-page) #wpbody table.wp-list-table:is(.posts, .pages) > tbody [class*="column-language_"] a.pll_icon_tick { background: rgb(0 163 42 / .1); color: #008a20; }
+html:root body.admin-theme-pursae-modern.edit-php:is(.post-type-post, .post-type-page) #wpbody table.wp-list-table:is(.posts, .pages) > tbody [class*="column-language_"] a.pll_icon_edit { background: var(--pm-h-hover); color: var(--pm-h-ink-2); }
+html:root body.admin-theme-pursae-modern.edit-php:is(.post-type-post, .post-type-page) #wpbody table.wp-list-table:is(.posts, .pages) > tbody [class*="column-language_"] a.pll_icon_add .dashicons { opacity: .55; }
+html:root body.admin-theme-pursae-modern.edit-php:is(.post-type-post, .post-type-page) #wpbody table.wp-list-table:is(.posts, .pages) > tbody [class*="column-language_"] a.pll_icon_outdated { background: rgb(219 166 23 / .14); color: #996800; }
+
+/* SEO: the score pill and the focus keyphrase; the rest of the details stay in the editor. */
+/* Score pill + keyphrase on the first line; schema · readability · links on the second. */
+html:root body.admin-theme-pursae-modern.edit-php:is(.post-type-post, .post-type-page) #wpbody table.wp-list-table:is(.posts, .pages) > tbody .column-seogo-details { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 0; }
+html:root body.admin-theme-pursae-modern.edit-php:is(.post-type-post, .post-type-page) #wpbody table.wp-list-table:is(.posts, .pages) > tbody .column-seogo-details > .seogo-detail:first-of-type { flex: 0 0 calc(100% - 92px); min-width: 0; margin-left: 8px !important; color: var(--pm-h-ink-3); }
+html:root body.admin-theme-pursae-modern.edit-php:is(.post-type-post, .post-type-page) #wpbody table.wp-list-table:is(.posts, .pages) > tbody .column-seogo-details > .seogo-score-badge { flex: 0 0 84px; box-sizing: border-box; justify-content: center; }
+html:root body.admin-theme-pursae-modern.edit-php:is(.post-type-post, .post-type-page) #wpbody table.wp-list-table:is(.posts, .pages) > tbody .seogo-score-badge { padding: 0 8px !important; border-radius: 999px !important; font-size: 11px; font-weight: 500 !important; line-height: 18px; }
+/* Soft pills (tinted fill, coloured text, a dot) instead of the plugin's solid badges. */
+html:root body.admin-theme-pursae-modern.edit-php:is(.post-type-post, .post-type-page) #wpbody table.wp-list-table:is(.posts, .pages) > tbody .seogo-score-badge { display: inline-flex !important; align-items: center; gap: 5px; font-variant-numeric: tabular-nums; }
+html:root body.admin-theme-pursae-modern.edit-php:is(.post-type-post, .post-type-page) #wpbody table.wp-list-table:is(.posts, .pages) > tbody .seogo-score-badge::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+html:root body.admin-theme-pursae-modern.edit-php:is(.post-type-post, .post-type-page) #wpbody table.wp-list-table:is(.posts, .pages) > tbody .seogo-score-badge.good { background: rgb(0 163 42 / .1) !important; color: #00751f !important; }
+html:root body.admin-theme-pursae-modern.edit-php:is(.post-type-post, .post-type-page) #wpbody table.wp-list-table:is(.posts, .pages) > tbody .seogo-score-badge.ok { background: rgb(219 166 23 / .14) !important; color: #8a5d00 !important; }
+html:root body.admin-theme-pursae-modern.edit-php:is(.post-type-post, .post-type-page) #wpbody table.wp-list-table:is(.posts, .pages) > tbody .seogo-score-badge.bad { background: rgb(214 54 56 / .1) !important; color: #b32d2e !important; }
+html:root body.admin-theme-pursae-modern.edit-php:is(.post-type-post, .post-type-page) #wpbody table.wp-list-table:is(.posts, .pages) > tbody .seogo-score-badge.na { background: var(--pm-h-hover) !important; color: var(--pm-h-muted) !important; }
+html.pm-content-dark body.admin-theme-pursae-modern.edit-php:is(.post-type-post, .post-type-page) #wpbody table.wp-list-table:is(.posts, .pages) > tbody .seogo-score-badge.good { background: rgb(52 199 89 / .14) !important; color: #5fd47f !important; }
+html.pm-content-dark body.admin-theme-pursae-modern.edit-php:is(.post-type-post, .post-type-page) #wpbody table.wp-list-table:is(.posts, .pages) > tbody .seogo-score-badge.ok { background: rgb(240 190 50 / .14) !important; color: #e8c15a !important; }
+html.pm-content-dark body.admin-theme-pursae-modern.edit-php:is(.post-type-post, .post-type-page) #wpbody table.wp-list-table:is(.posts, .pages) > tbody .seogo-score-badge.bad { background: rgb(255 90 90 / .14) !important; color: #ff8a8a !important; }
+html:root body.admin-theme-pursae-modern.edit-php:is(.post-type-post, .post-type-page) #wpbody table.wp-list-table:is(.posts, .pages) > tbody .seogo-detail { overflow: hidden; max-width: 100%; margin: 0 !important; color: var(--pm-h-muted); font-size: 11.5px; line-height: 16px; text-overflow: ellipsis; white-space: nowrap; }
+html:root body.admin-theme-pursae-modern.edit-php:is(.post-type-post, .post-type-page) #wpbody table.wp-list-table:is(.posts, .pages) > tbody .seogo-detail strong { display: none; }
+html:root body.admin-theme-pursae-modern.edit-php:is(.post-type-post, .post-type-page) #wpbody table.wp-list-table:is(.posts, .pages) > tbody .seogo-detail ~ .seogo-detail { display: inline-flex; align-items: center; gap: 4px; overflow: visible; font-size: 11px; }
+html:root body.admin-theme-pursae-modern.edit-php:is(.post-type-post, .post-type-page) #wpbody table.wp-list-table:is(.posts, .pages) > tbody .seogo-detail ~ .seogo-detail ~ .seogo-detail::before { content: "·"; margin: 0 5px 0 1px; opacity: .7; }
+html:root body.admin-theme-pursae-modern.edit-php:is(.post-type-post, .post-type-page) #wpbody table.wp-list-table:is(.posts, .pages) > tbody .seogo-detail span[style*="border-radius:50%"] { width: 7px !important; height: 7px !important; }
+html:root body.admin-theme-pursae-modern.edit-php:is(.post-type-post, .post-type-page) #wpbody table.wp-list-table:is(.posts, .pages) > tbody .seogo-detail span[style*="color:#c3c4c7"] { color: var(--pm-h-row) !important; }
+
+/* Comments and date */
+html:root body.admin-theme-pursae-modern.edit-php:is(.post-type-post, .post-type-page) #wpbody table.wp-list-table:is(.posts, .pages) > tbody .column-comments .post-com-count-wrapper { display: inline-flex; justify-content: center; }
+html:root body.admin-theme-pursae-modern.edit-php:is(.post-type-post, .post-type-page) #wpbody table.wp-list-table:is(.posts, .pages) > tbody .column-comments .post-com-count-pending { display: none; }
+html:root body.admin-theme-pursae-modern.edit-php:is(.post-type-post, .post-type-page) #wpbody table.wp-list-table:is(.posts, .pages) > tbody .column-date { white-space: nowrap; color: var(--pm-h-ink-2); font-size: 12.5px; line-height: 18px; font-variant-numeric: tabular-nums; }
+html:root body.admin-theme-pursae-modern.edit-php:is(.post-type-post, .post-type-page) #wpbody table.wp-list-table:is(.posts, .pages) > tbody .column-date::first-line { color: var(--pm-h-muted); font-size: 11.5px; }
+
+/* Header: the same grid; the meta columns live in the rows' second line, so their headings go. */
+html:root body.admin-theme-pursae-modern.edit-php:is(.post-type-post, .post-type-page) #wpbody table.wp-list-table:is(.posts, .pages) thead > tr > :is(th, td) { padding: 10px 0; border: 0; }
+html:root body.admin-theme-pursae-modern.edit-php:is(.post-type-post, .post-type-page) #wpbody table.wp-list-table:is(.posts, .pages) thead > tr { border-bottom: .5px solid var(--pm-h-row); }
+html:root body.admin-theme-pursae-modern.edit-php:is(.post-type-post, .post-type-page) #wpbody table.wp-list-table:is(.posts, .pages) thead > tr > .column-title { grid-column: 2 / 6; grid-row: 1; padding-left: 0; }
+html:root body.admin-theme-pursae-modern.edit-php:is(.post-type-post, .post-type-page) #wpbody table.wp-list-table:is(.posts, .pages) thead > tr > :is(.column-author, .column-categories, .column-tags) { display: none; }
+html:root body.admin-theme-pursae-modern.edit-php:is(.post-type-post, .post-type-page) #wpbody table.wp-list-table:is(.posts, .pages) thead > tr > :is([class*="column-language_"], .column-seogo-details, .column-comments, .column-date) { grid-row: 1; }
+html:root body.admin-theme-pursae-modern.edit-php:is(.post-type-post, .post-type-page) #wpbody table.wp-list-table:is(.posts, .pages) thead .seogo-col-title { font-size: 12px; }
+
+/* Quick / Bulk Edit keep WordPress's full-width row. */
+html:root body.admin-theme-pursae-modern.edit-php:is(.post-type-post, .post-type-page) #wpbody table.wp-list-table:is(.posts, .pages) tr.inline-edit-row { display: block; }
+html:root body.admin-theme-pursae-modern.edit-php:is(.post-type-post, .post-type-page) #wpbody table.wp-list-table:is(.posts, .pages) tr.inline-edit-row > td { display: block; }
+
+/* Medium: languages and tags give way first. */
+@media screen and (max-width: 1280px) {
+
+	html:root body.admin-theme-pursae-modern.edit-php:is(.post-type-post, .post-type-page) #wpbody table.wp-list-table:is(.posts, .pages) tr > .column-seogo-details { width: 210px !important; margin-left: 12px; }
+}
+@media screen and (max-width: 1100px) {
+	html:root body.admin-theme-pursae-modern.edit-php:is(.post-type-post, .post-type-page) #wpbody table.wp-list-table:is(.posts, .pages) tr > [class*="column-language_"] { display: none; }
+}
+/* Phones: one column — tile, title, meta, then SEO · comments · date on a line, actions always shown. */
+@media screen and (max-width: 782px) {
+	html:root body.admin-theme-pursae-modern.edit-php:is(.post-type-post, .post-type-page) #wpbody table.wp-list-table:is(.posts, .pages) thead { display: none; }
+	html:root body.admin-theme-pursae-modern.edit-php:is(.post-type-post, .post-type-page) #wpbody table.wp-list-table:is(.posts, .pages) > tbody > tr:not(.inline-edit-row) {
+		grid-template-columns: 36px 56px auto auto minmax(0, 1fr);
+		grid-template-rows: auto auto auto auto auto;
+		row-gap: 2px;
+		padding-right: 12px;
+	}
+	html:root body.admin-theme-pursae-modern.edit-php:is(.post-type-post, .post-type-page) #wpbody table.wp-list-table:is(.posts, .pages) > tbody > tr > .check-column { grid-row: 1 / 3; padding-left: 10px; }
+	html:root body.admin-theme-pursae-modern.edit-php:is(.post-type-post, .post-type-page) #wpbody table.wp-list-table:is(.posts, .pages) .pm-thumb { grid-row: 1 / 4; width: 46px; height: 46px; }
+	html:root body.admin-theme-pursae-modern.edit-php:is(.post-type-post, .post-type-page) #wpbody table.wp-list-table:is(.posts, .pages) > tbody td.column-title > strong > :is(a, span[translate]) { white-space: normal; }
+	html:root body.admin-theme-pursae-modern.edit-php:is(.post-type-post, .post-type-page) #wpbody table.wp-list-table:is(.posts, .pages) > tbody > tr > td.column-tags { display: none; }
+	html:root body.admin-theme-pursae-modern.edit-php:is(.post-type-post, .post-type-page) #wpbody table.wp-list-table:is(.posts, .pages) > tbody > tr > td.column-categories { grid-column: 4 / 6; }
+	html:root body.admin-theme-pursae-modern.edit-php:is(.post-type-post, .post-type-page) #wpbody table.wp-list-table:is(.posts, .pages) > tbody > tr > :is(.column-seogo-details, .column-comments, .column-date) {
+		display: flex !important;
+		grid-row: 3;
+		width: auto !important;
+		margin: 0;
+		padding: 0;
+		font-size: 12px;
+	}
+	html:root body.admin-theme-pursae-modern.edit-php:is(.post-type-post, .post-type-page) #wpbody table.wp-list-table:is(.posts, .pages) > tbody > tr > .column-seogo-details { grid-column: 3; flex-direction: row; margin-right: 8px; }
+	html:root body.admin-theme-pursae-modern.edit-php:is(.post-type-post, .post-type-page) #wpbody table.wp-list-table:is(.posts, .pages) > tbody > tr > .column-seogo-details .seogo-detail { display: none; }
+	html:root body.admin-theme-pursae-modern.edit-php:is(.post-type-post, .post-type-page) #wpbody table.wp-list-table:is(.posts, .pages) > tbody > tr > .column-comments { grid-column: 4; justify-content: flex-start; }
+	html:root body.admin-theme-pursae-modern.edit-php:is(.post-type-post, .post-type-page) #wpbody table.wp-list-table:is(.posts, .pages) > tbody > tr > .column-date { grid-column: 5; justify-content: flex-end; text-align: right; }
+	/* The date takes its own line under SEO · comments (status above, date below, as on desktop): it does not fit beside them at 390px. */
+	html:root body.admin-theme-pursae-modern.edit-php:is(.post-type-post, .post-type-page) #wpbody table.wp-list-table:is(.posts, .pages) > tbody > tr > .column-date { display: block !important; grid-row: 4; grid-column: 3 / 6; justify-content: flex-start; min-width: 0; text-align: left; white-space: normal; font-size: 11.5px; line-height: 16px; }
+	html:root body.admin-theme-pursae-modern.edit-php:is(.post-type-post, .post-type-page) #wpbody table.wp-list-table:is(.posts, .pages) > tbody > tr > :is(td.column-author, td.column-categories) { display: block !important; }
+	html:root body.admin-theme-pursae-modern.edit-php:is(.post-type-post, .post-type-page) #wpbody table.wp-list-table:is(.posts, .pages) > tbody > tr:is(:hover, :focus-within) > :is(td.column-author, td.column-categories) { visibility: visible; }
+	html:root body.admin-theme-pursae-modern.edit-php:is(.post-type-post, .post-type-page) #wpbody table.wp-list-table:is(.posts, .pages) > tbody .row-actions span { padding: 0; font-size: 12px; line-height: 20px; }
+	html:root body.admin-theme-pursae-modern.edit-php:is(.post-type-post, .post-type-page) #wpbody table.wp-list-table:is(.posts, .pages) > tbody .row-actions :is(a, .button-link) { display: inline; padding: 0; font-size: 12px; }
+	html:root body.admin-theme-pursae-modern.edit-php:is(.post-type-post, .post-type-page) #wpbody table.wp-list-table:is(.posts, .pages) > tbody .row-actions :is(.duplicate, .edit_with_web_builder, .pll_translate_visually, .classic) { display: none; }
+	html:root body.admin-theme-pursae-modern.edit-php:is(.post-type-post, .post-type-page) #wpbody table.wp-list-table:is(.posts, .pages) > tbody .row-actions { grid-row: 5; position: static; left: auto; padding-top: 6px; white-space: normal; -webkit-mask-image: none; mask-image: none; }
+	html:root body.admin-theme-pursae-modern.edit-php:is(.post-type-post, .post-type-page) #wpbody table.wp-list-table:is(.posts, .pages) > tbody > tr > :is(td, th)::before { position: static; display: inline; width: auto; height: auto; padding: 0; }
+	html:root body.admin-theme-pursae-modern.edit-php:is(.post-type-post, .post-type-page) #wpbody table.wp-list-table:is(.posts, .pages) > tbody > tr > :is(.column-author, .column-seogo-details, .column-comments, .column-date)::before { content: none; }
+}
+
+/* ── Quick Edit / Bulk Edit (any post type): a card in the row, fields stacked under their labels,
+   three columns (details · categories · tags and options), actions in a footer. ───────────────── */
+html:root body.admin-theme-pursae-modern:is(.edit-php, .edit-tags-php) #wpbody table.wp-list-table tr.inline-edit-row { background: transparent; }
+html:root body.admin-theme-pursae-modern:is(.edit-php, .edit-tags-php) #wpbody table.wp-list-table tr.inline-edit-row > td { padding: 10px 12px 12px !important; border: 0; background: var(--pm-h-tray); }
+html:root body.admin-theme-pursae-modern:is(.edit-php, .edit-tags-php) #wpbody .inline-edit-row .inline-edit-wrapper {
+	display: grid;
+	grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr) minmax(0, 1fr);
+	gap: 0 28px;
+	padding: 18px 20px 0;
+	border-radius: 12px;
+	background: var(--pm-h-panel);
+	box-shadow: 0 0 0 .5px var(--pm-h-panel-edge), var(--pm-h-shadow);
+}
+html:root body.admin-theme-pursae-modern:is(.edit-php, .edit-tags-php) #wpbody .inline-edit-row fieldset { float: none; width: auto; min-width: 0; margin: 0; padding: 0; border: 0; }
+html:root body.admin-theme-pursae-modern:is(.edit-php, .edit-tags-php) #wpbody .inline-edit-row fieldset .inline-edit-col { margin: 0; padding: 0; border: 0; }
+html:root body.admin-theme-pursae-modern:is(.edit-php, .edit-tags-php) #wpbody .inline-edit-row .inline-edit-legend {
+	display: block;
+	margin: 0 0 14px;
+	padding: 0;
+	color: var(--pm-h-ink);
+	font-size: 14px;
+	font-weight: 500;
+	letter-spacing: -.01em;
+	line-height: 20px;
+	text-transform: none;
+}
+html:root body.admin-theme-pursae-modern:is(.edit-php, .edit-tags-php) #wpbody .inline-edit-row br.clear { display: none; }
+
+/* Labels above fields */
+html:root body.admin-theme-pursae-modern:is(.edit-php, .edit-tags-php) #wpbody .inline-edit-row .inline-edit-col > label,
+html:root body.admin-theme-pursae-modern:is(.edit-php, .edit-tags-php) #wpbody .inline-edit-row .inline-edit-col .inline-edit-group > label:not(.alignleft) { display: block; float: none; width: auto; margin: 0 0 12px; }
+html:root body.admin-theme-pursae-modern:is(.edit-php, .edit-tags-php) #wpbody .inline-edit-row :is(.title, .inline-edit-categories-label, legend.screen-reader-text + span) {
+	display: block;
+	float: none;
+	width: auto;
+	margin: 0 0 6px;
+	color: var(--pm-h-ink-3);
+	font-size: 12px;
+	font-weight: 500;
+	line-height: 16px;
+}
+html:root body.admin-theme-pursae-modern:is(.edit-php, .edit-tags-php) #wpbody .inline-edit-row .input-text-wrap { display: block; margin: 0; }
+html:root body.admin-theme-pursae-modern:is(.edit-php, .edit-tags-php) #wpbody .inline-edit-row :is(input[type=text], input[type=password], input[type=number], select, textarea) {
+	box-sizing: border-box;
+	min-height: 34px;
+	margin: 0;
+	padding: 0 10px;
+	border: .5px solid var(--pm-h-field-edge);
+	border-radius: 8px;
+	background-color: var(--pm-h-field);
+	box-shadow: none;
+	color: var(--pm-h-ink);
+	font-size: 13px;
+	line-height: 20px;
+}
+html:root body.admin-theme-pursae-modern:is(.edit-php, .edit-tags-php) #wpbody .inline-edit-row .input-text-wrap :is(input, textarea) { width: 100%; }
+html:root body.admin-theme-pursae-modern:is(.edit-php, .edit-tags-php) #wpbody .inline-edit-row select { padding-right: 28px; }
+html:root body.admin-theme-pursae-modern:is(.edit-php, .edit-tags-php) #wpbody .inline-edit-row textarea { height: 76px; padding: 8px 10px; resize: vertical; }
+
+/* Date: one line of small fields */
+html:root body.admin-theme-pursae-modern:is(.edit-php, .edit-tags-php) #wpbody .inline-edit-row fieldset.inline-edit-date { margin: 0 0 12px; }
+html:root body.admin-theme-pursae-modern:is(.edit-php, .edit-tags-php) #wpbody .inline-edit-row fieldset.inline-edit-date legend { display: block; float: none; margin: 0 0 6px; padding: 0; color: var(--pm-h-ink-3); font-size: 12px; font-weight: 500; line-height: 16px; }
+html:root body.admin-theme-pursae-modern:is(.edit-php, .edit-tags-php) #wpbody .inline-edit-row fieldset .timestamp-wrap, html:root body.admin-theme-pursae-modern:is(.edit-php, .edit-tags-php) #wpbody .inline-edit-row .timestamp-wrap { display: flex; margin: 0 !important; padding: 0; flex-wrap: wrap; align-items: center; gap: 6px; color: var(--pm-h-muted); font-size: 12px; }
+html:root body.admin-theme-pursae-modern:is(.edit-php, .edit-tags-php) #wpbody .inline-edit-row .timestamp-wrap label { display: contents; }
+html:root body.admin-theme-pursae-modern:is(.edit-php, .edit-tags-php) #wpbody .inline-edit-row .timestamp-wrap :is(input, select) { width: auto; min-width: 0; padding: 0 8px; text-align: center; }
+html:root body.admin-theme-pursae-modern:is(.edit-php, .edit-tags-php) #wpbody .inline-edit-row .timestamp-wrap select { padding-right: 26px; text-align: left; }
+html:root body.admin-theme-pursae-modern:is(.edit-php, .edit-tags-php) #wpbody .inline-edit-row .timestamp-wrap :is(#jj, [name=jj], [name=hh], [name=mn]) { width: 44px; }
+html:root body.admin-theme-pursae-modern:is(.edit-php, .edit-tags-php) #wpbody .inline-edit-row .timestamp-wrap [name=aa] { width: 62px; }
+
+/* Password · or · Private */
+html:root body.admin-theme-pursae-modern:is(.edit-php, .edit-tags-php) #wpbody .inline-edit-row .inline-edit-col-left .inline-edit-group { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 10px; margin: 0 0 12px; }
+html:root body.admin-theme-pursae-modern:is(.edit-php, .edit-tags-php) #wpbody .inline-edit-row .inline-edit-col-left .inline-edit-group > label:not(.alignleft) { flex: 1 1 160px; margin: 0; }
+html:root body.admin-theme-pursae-modern:is(.edit-php, .edit-tags-php) #wpbody .inline-edit-row .inline-edit-or { align-self: center; margin: 22px 0 0; color: var(--pm-h-muted); font-size: 11px; font-style: normal; text-transform: uppercase; }
+
+/* Categories: a scrolling list in a soft box */
+html:root body.admin-theme-pursae-modern:is(.edit-php, .edit-tags-php) #wpbody .inline-edit-row ul.cat-checklist {
+	height: auto;
+	max-height: 188px;
+	margin: 0;
+	padding: 6px 4px;
+	overflow-y: auto;
+	border: .5px solid var(--pm-h-field-edge);
+	border-radius: 8px;
+	background: var(--pm-h-field);
+}
+html:root body.admin-theme-pursae-modern:is(.edit-php, .edit-tags-php) #wpbody .inline-edit-row ul.cat-checklist li { margin: 0; }
+html:root body.admin-theme-pursae-modern:is(.edit-php, .edit-tags-php) #wpbody .inline-edit-row ul.cat-checklist label { display: flex; align-items: center; gap: 8px; padding: 5px 8px; border-radius: 6px; color: var(--pm-h-ink-2); font-size: 13px; line-height: 18px; }
+html:root body.admin-theme-pursae-modern:is(.edit-php, .edit-tags-php) #wpbody .inline-edit-row ul.cat-checklist label:hover { background: var(--pm-h-hover); }
+html:root body.admin-theme-pursae-modern:is(.edit-php, .edit-tags-php) #wpbody .inline-edit-row ul.cat-checklist ul.children { margin: 0 0 0 18px; }
+
+/* Right column: tags, then the toggles and selects as compact rows */
+html:root body.admin-theme-pursae-modern:is(.edit-php, .edit-tags-php) #wpbody .inline-edit-row .inline-edit-col-right .inline-edit-col { display: flex; flex-direction: column; gap: 10px; }
+html:root body.admin-theme-pursae-modern:is(.edit-php, .edit-tags-php) #wpbody .inline-edit-row .inline-edit-col-right label.inline-edit-tags { margin: 0; }
+html:root body.admin-theme-pursae-modern:is(.edit-php, .edit-tags-php) #wpbody .inline-edit-row .inline-edit-col-right p.howto { margin: -4px 0 2px; color: var(--pm-h-muted); font-size: 11.5px; font-style: normal; }
+html:root body.admin-theme-pursae-modern:is(.edit-php, .edit-tags-php) #wpbody .inline-edit-row .inline-edit-col-right .inline-edit-group { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; margin: 0; }
+html:root body.admin-theme-pursae-modern:is(.edit-php, .edit-tags-php) #wpbody .inline-edit-row .inline-edit-col-right .inline-edit-group > label,
+html:root body.admin-theme-pursae-modern:is(.edit-php, .edit-tags-php) #wpbody .inline-edit-row .inline-edit-col-right > .inline-edit-col > label.alignleft { display: inline-flex; float: none; align-items: center; gap: 8px; width: auto; margin: 0; color: var(--pm-h-ink-2); font-size: 13px; }
+html:root body.admin-theme-pursae-modern:is(.edit-php, .edit-tags-php) #wpbody .inline-edit-row .inline-edit-col-right .inline-edit-group > label .title { display: inline; margin: 0; color: var(--pm-h-ink-3); font-size: 12px; }
+html:root body.admin-theme-pursae-modern:is(.edit-php, .edit-tags-php) #wpbody .inline-edit-row .inline-edit-col-right select { min-width: 140px; }
+html:root body.admin-theme-pursae-modern:is(.edit-php, .edit-tags-php) #wpbody .inline-edit-row :is(.checkbox-title, .inline-edit-group label span) { margin: 0; }
+
+/* Checkboxes: the theme's monochrome tick (no blue) */
+html:root body.admin-theme-pursae-modern:is(.edit-php, .edit-tags-php) #wpbody .inline-edit-row input[type=checkbox] {
+	flex: none;
+	width: 16px;
+	height: 16px;
+	min-height: 0;
+	margin: 0;
+	border: .5px solid var(--pm-h-field-edge);
+	border-radius: 4px;
+	background: var(--pm-h-field);
+	box-shadow: inset 0 1px 1px rgb(0 0 0 / .04);
+	-webkit-appearance: none;
+	appearance: none;
+}
+html:root body.admin-theme-pursae-modern:is(.edit-php, .edit-tags-php) #wpbody .inline-edit-row input[type=checkbox]:checked { border-color: var(--pm-h-ink); background: var(--pm-h-ink); }
+html:root body.admin-theme-pursae-modern:is(.edit-php, .edit-tags-php) #wpbody .inline-edit-row input[type=checkbox]:checked::before {
+	content: "";
+	display: block;
+	width: 100%;
+	height: 100%;
+	margin: 0;
+	background: var(--pm-h-panel);
+	-webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='m4.5 8.2 2.3 2.3 4.7-5' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 12px no-repeat;
+	mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='m4.5 8.2 2.3 2.3 4.7-5' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 12px no-repeat;
+}
+
+/* Footer: Cancel and Update on the right, under a hairline */
+html:root body.admin-theme-pursae-modern:is(.edit-php, .edit-tags-php) #wpbody .inline-edit-row .inline-edit-save {
+	display: flex;
+	flex-direction: row-reverse;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: flex-start;
+	grid-column: 1 / -1;
+	gap: 8px;
+	margin: 18px -20px 0;
+	padding: 12px 20px;
+	border-top: .5px solid var(--pm-h-row);
+}
+html:root body.admin-theme-pursae-modern:is(.edit-php, .edit-tags-php) #wpbody .inline-edit-row .inline-edit-save .spinner { float: none; margin: 0 4px 0 0; }
+html:root body.admin-theme-pursae-modern:is(.edit-php, .edit-tags-php) #wpbody .inline-edit-row .inline-edit-save .notice { flex: 1 0 100%; order: 9; margin: 4px 0 0; }
+
+/* Bulk Edit: the list of selected titles */
+html:root body.admin-theme-pursae-modern:is(.edit-php, .edit-tags-php) #wpbody .inline-edit-row #bulk-title-div { margin: 0 0 12px; }
+html:root body.admin-theme-pursae-modern:is(.edit-php, .edit-tags-php) #wpbody .inline-edit-row #bulk-titles { height: auto; max-height: 160px; border: .5px solid var(--pm-h-field-edge); border-radius: 8px; background: var(--pm-h-field); }
+
+@media screen and (max-width: 1100px) {
+	html:root body.admin-theme-pursae-modern:is(.edit-php, .edit-tags-php) #wpbody .inline-edit-row .inline-edit-wrapper { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+	html:root body.admin-theme-pursae-modern:is(.edit-php, .edit-tags-php) #wpbody .inline-edit-row .inline-edit-col-left { grid-column: 1 / -1; }
+}
+@media screen and (max-width: 782px) {
+	html:root body.admin-theme-pursae-modern:is(.edit-php, .edit-tags-php) #wpbody .inline-edit-row .inline-edit-wrapper { grid-template-columns: minmax(0, 1fr); gap: 16px; padding: 16px 14px 0; }
+	html:root body.admin-theme-pursae-modern:is(.edit-php, .edit-tags-php) #wpbody .inline-edit-row .inline-edit-save { margin: 2px -14px 0; padding: 12px 14px; }
+}
+
+/* Pages' Quick Edit has no categories column: two columns, and Parent / Template selects take the width */
+html:root body.admin-theme-pursae-modern.edit-php #wpbody .inline-edit-row .inline-edit-wrapper:not(:has(.inline-edit-col-center)) { grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); }
+html:root body.admin-theme-pursae-modern.edit-php #wpbody .inline-edit-row .inline-edit-col-right label:has(> select#post_parent, > select[name="page_template"], > select[name="post_parent"]) { display: block; }
+html:root body.admin-theme-pursae-modern.edit-php #wpbody .inline-edit-row .inline-edit-col-right :is(select#post_parent, select[name="post_parent"], select[name="page_template"]) { display: block; width: 100%; max-width: none; margin-top: 6px; }
+@media screen and (max-width: 782px) {
+	html:root body.admin-theme-pursae-modern.edit-php #wpbody .inline-edit-row .inline-edit-wrapper:not(:has(.inline-edit-col-center)) { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* Classic editor title: the field carries its own placeholder, so WordPress's prompt label would sit on top of it. */
+html:root body.admin-theme-pursae-modern #wpbody #titlewrap:has(> #title[placeholder]:not([placeholder=""])) #title-prompt-text { display: none; }

@@ -28,8 +28,11 @@
 {{range .Styles}}<link rel="stylesheet" href="{{.}}">
 {{end}}{{with .Color.CSS}}<link rel="stylesheet" id="colors-css" href="{{.}}">
 {{end}}
-<link rel="stylesheet" href="/wp-admin/assets/css/admin-overrides.css">
+<link rel="stylesheet" href="{{.Theme.CSS "admin-overrides.css"}}">
+{{range .Theme.Styles}}<link rel="stylesheet" href="{{$.Theme.CSS .}}?ver={{version}}">
+{{end}}
 <script {{cspNonce}} src="/wp-admin/assets/js/csp-actions.js?ver={{version}}"></script>
+{{if .Theme.Modern}}<script {{cspNonce}}>try{var s=localStorage.getItem('pm-content-scheme');if(s==='dark'||(s==='system'&&matchMedia('(prefers-color-scheme: dark)').matches))document.documentElement.classList.add('pm-content-dark');}catch(e){}</script>{{end}}
 <script {{cspNonce}}>
 var ajaxurl = '/wp-admin/admin-ajax',
 	pagenow = '{{.PageNow}}',
@@ -46,7 +49,7 @@ var _wpColorScheme = {{.Color.Icons}};
 <link rel="icon" href="/wp-includes/images/brand/admin-icon-192.png" sizes="192x192">
 <link rel="apple-touch-icon" href="/wp-includes/images/brand/admin-icon-180.png">
 </head>
-<body class="wp-admin wp-core-ui no-js {{.BodyClass}} auto-fold admin-bar branch-0-1 version-{{version}} admin-color-{{.Color.Slug}} locale-en-us svg">
+<body class="wp-admin wp-core-ui no-js {{.BodyClass}} auto-fold admin-bar branch-0-1 version-{{version}} admin-color-{{.Color.Slug}} admin-theme-{{.Theme.Slug}} locale-en-us svg">
 <script {{cspNonce}}>document.body.className = document.body.className.replace('no-js','js');</script>
 <div id="wpwrap">
 {{template "admin-menu" .}}
@@ -80,10 +83,19 @@ var _wpColorScheme = {{.Color.Icons}};
 		<button type="button" id="contextual-help-link" class="button button-compact show-settings" aria-controls="contextual-help-wrap" aria-expanded="false">Help</button>
 	</div>
 {{end}}</div>
-{{end}}{{if .HubOff}}<div class="notice notice-warning"><p><strong>Pursae updates are off.</strong> This site runs with <code>PURSAE_HUB=off</code>: it does not contact hub.pursae.com, so it gets no update notices or one-click updates (security fixes included), no plugin and theme marketplace and no licenses. To get updates, remove <code>PURSAE_HUB</code> from the environment and restart Pursae.</p></div>{{end}}{{with .CoreUpdate}}<div class="update-nag notice notice-warning inline"><strong>Pursae {{.}}</strong> is available! {{if $.CanUpdateCore}}<a href="/wp-admin/update-core" aria-label="Please update Pursae now">Please update now</a>.{{else}}Please notify the site administrator.{{end}}</div>
+{{end}}{{if and .HubOff .Theme.Modern}}<div class="notice notice-warning pm-announce" id="pm-hub-off" role="status" data-pm-tray>
+	<span class="pm-announce__icon" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M8 1.75 2.75 3.9v3.6c0 3.05 2.2 5.65 5.25 6.75 3.05-1.1 5.25-3.7 5.25-6.75V3.9L8 1.75Z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M8 5.25v3.1M8 10.6v.15" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></span>
+	<div class="pm-announce__body">
+		<p class="pm-announce__title">Pursae updates are off <span class="pm-pill pm-pill--warn"><span class="pm-pill__dot" aria-hidden="true"></span>Security fixes paused</span></p>
+		<p class="pm-announce__text">This site runs with <code>PURSAE_HUB=off</code>: no update notices or one-click updates (security fixes included), no plugin and theme marketplace and no licenses. To turn them on, remove <code>PURSAE_HUB</code> from the environment and restart Pursae.</p>
+	</div>
+	<a class="pm-announce__close" href="{{.HubOffDismiss}}" data-pm-dismiss aria-label="Dismiss this notice"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="m4 4 8 8M12 4l-8 8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></a>
+</div>
+<script {{cspNonce}}>(function(){var a=document.querySelector('#pm-hub-off [data-pm-dismiss]');if(!a||!window.fetch)return;a.addEventListener('click',function(e){e.preventDefault();var n=document.getElementById('pm-hub-off');n.classList.add('is-leaving');fetch(a.href,{credentials:'same-origin',headers:{'X-Requested-With':'fetch'}}).catch(function(){});setTimeout(function(){n.remove();},180);});})();</script>
+{{else if .HubOff}}<div class="notice notice-warning"><p><strong>Pursae updates are off.</strong> This site runs with <code>PURSAE_HUB=off</code>: it does not contact hub.pursae.com, so it gets no update notices or one-click updates (security fixes included), no plugin and theme marketplace and no licenses. To get updates, remove <code>PURSAE_HUB</code> from the environment and restart Pursae.</p></div>{{end}}{{with .CoreUpdate}}<div class="update-nag notice notice-warning inline" data-pm-tray><strong>Pursae {{.}}</strong> is available! {{if $.CanUpdateCore}}<a href="/wp-admin/update-core" aria-label="Please update Pursae now">Please update now</a>.{{else}}Please notify the site administrator.{{end}}</div>
 {{end}}{{end}}
 
-{{define "notices"}}{{range .Notices}}<div class="notice notice-{{.Type}}{{if .Dismissible}} is-dismissible{{end}}"><p>{{.Message}}</p></div>
+{{define "notices"}}{{range .Notices}}<div class="notice notice-{{.Type}}{{if .Dismissible}} is-dismissible{{end}}"{{if .Tray}} data-pm-tray{{end}}><p>{{.Message}}</p></div>
 {{end}}{{end}}
 
 {{define "admin-footer"}}
@@ -99,6 +111,23 @@ var _wpColorScheme = {{.Color.Icons}};
 	<div class="clear"></div>
 </div>
 </div><!-- wpwrap -->
+{{if .Theme.Modern}}<div id="pm-set-copy" hidden>
+	<p data-for="options-general-php">Name, address, language and how dates read on the site.</p>
+	<p data-for="options-writing-php">How new posts are written and published.</p>
+	<p data-for="options-reading-php">What the front page shows and how visitors and search engines read the site.</p>
+	<p data-for="options-discussion-php">Comments, moderation and avatars.</p>
+	<p data-for="options-media-php">Image sizes and how uploads are organised.</p>
+	<p data-for="options-permalink-php">How the addresses of posts and archives look.</p>
+	<p data-for="options-privacy-php">The privacy policy page and the data the site keeps.</p>
+	<p data-for="profile-php">Your name, how you sign in and how the admin looks to you.</p>
+	<p data-for="user-edit-php">This member&#8217;s name, role and how they sign in.</p>
+	<p data-for="user-new-php">Add someone to the site and choose what they can do.</p>
+</div>
+<script {{cspNonce}} src="/wp-admin/assets/themes/pursae-modern/js/pages.js?ver={{version}}"></script>
+<script {{cspNonce}} src="/wp-admin/assets/themes/pursae-modern/js/screen-meta.js?ver={{version}}"></script>
+<script {{cspNonce}} src="/wp-admin/assets/themes/pursae-modern/js/notify.js?ver={{version}}"></script>
+<script {{cspNonce}} src="/wp-admin/assets/themes/pursae-modern/js/editor-dark.js?ver={{version}}"></script>
+<script {{cspNonce}} src="/wp-admin/assets/themes/pursae-modern/js/user-menu.js?ver={{version}}"></script>{{end}}
 {{.ExtraBodyHTML}}{{.FooterScripts}}{{.LateFooterHTML}}
 <div class="clear"></div>
 </body>

@@ -39,3 +39,12 @@
 .wpgo-badge{display:inline-block;margin:0 4px;padding:0 6px;border-radius:2px;font-size:11px;font-weight:600;line-height:18px;vertical-align:middle;color:#fff;background:#2271b1}
 .wpgo-badge-private{background:#50575e}
 .wpgo-badge-beta{background:#dba617;color:#1d2327}
+
+/* Upload box extras and the empty marketplace (both admin themes; Pursae Modern restyles them in modern/plugin-install.css) */
+.upload-plugin .pi-upload-icon { display: none; }
+.upload-plugin .pi-upload-more { margin: 14px 0 0; text-align: center; color: #646970; }
+.pi-empty { display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; }
+.pi-empty__title { display: block; font-size: 16px; }
+.pi-empty__text { display: block; max-width: 560px; font-size: 14px; }
+.pi-empty__actions { display: flex; gap: 8px; margin-top: 6px; }
+.pi-empty__icon { opacity: .6; }

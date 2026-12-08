@@ -39,6 +39,7 @@
 <div class="seogo-modules">
 {{range .Modules}}<div class="seogo-module{{if .On}} is-active{{end}}">
 	<span class="dashicons {{.Icon}}" aria-hidden="true"></span>
+	<span class="dashicons {{.Icon}} seogo-module-bg" aria-hidden="true"></span>
 	<h3>{{.Name}}</h3><p>{{.Desc}}</p>
 	<form method="post" action="/wp-admin/seogo"><input type="hidden" name="_wpnonce" value="{{$.Data.Nonce}}" /><input type="hidden" name="module" value="{{.Key}}" />
 	<input type="hidden" name="state" value="{{if .On}}off{{else}}on{{end}}" />

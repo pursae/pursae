@@ -28,6 +28,7 @@ type loginView struct {
 	Captcha     template.HTML
 	// Passkey: Pursae Security offers "Log in with a passkey" (and the browser's passkey autofill).
 	Passkey bool
+	Theme   adminTheme // the admin theme last used in this browser (loginAdminTheme)
 }
 
 // login handles wp-login.php: the form, the POST and ?action=logout.
@@ -58,6 +59,7 @@ func (s *Server) login(c *gin.Context) {
 		Captcha:     s.loginCaptchaWidget(c),
 	}
 	v.Passkey = s.asPasskeysUsable(c)
+	v.Theme = s.loginAdminTheme(c)
 	switch action {
 	case "lostpassword", "retrievepassword":
 		if e := c.Query("error"); e == "invalidkey" || e == "expiredkey" {

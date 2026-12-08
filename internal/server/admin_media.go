@@ -277,6 +277,12 @@ type mediaNewData struct {
 }
 
 // mediaNew is media-new.php: the drag-and-drop uploader with the browser uploader fallback.
+// mediaUpload stands in for WordPress's legacy media-upload.php iframe. The editor opens the media modal
+// instead; a direct visit (an old plugin link, a bookmark) lands on Upload Media rather than a dead screen.
+func (s *Server) mediaUpload(c *gin.Context) {
+	c.Redirect(http.StatusFound, "/wp-admin/media-new")
+}
+
 func (s *Server) mediaNew(c *gin.Context) {
 	u := currentUser(c)
 	if !u.Can("upload_files", nil) {

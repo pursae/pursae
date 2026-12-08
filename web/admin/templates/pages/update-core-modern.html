@@ -1,0 +1,131 @@
+{{/* admin/update-core-modern: Pursae Updates in the Pursae Modern admin theme (admin_misc.go updateCore,
+modern/updates.css). The same forms, field names and actions as admin/update-core (misc.html), laid out as
+trays: Pursae and automatic updates side by side, then plugins, themes and translations in three columns,
+then the release notes. Reuses the dashboard's tray parts (modern/home.css). */}}
+{{define "admin/update-core-modern"}}{{template "admin-header" .}}{{with .Data}}
+<div class="wrap pm-home pm-updates">
+	<div class="pm-home-head pm-up-head">
+		<div>
+			<h1>Pursae Updates</h1>
+			<p>Last checked on {{.Checked}}.</p>
+		</div>
+		<a class="pm-btn" href="/wp-admin/update-core?force-check=1"><span class="dashicons dashicons-update" aria-hidden="true"></span>Check again</a>
+	</div>
+	<hr class="wp-header-end">
+	{{template "notices" $}}
+
+	<div class="pm-up-row pm-up-row--2">
+		<section class="pm-tray" aria-labelledby="pm-up-core">
+			<header class="pm-tray__head"><span class="dashicons dashicons-admin-home" aria-hidden="true"></span><h2 id="pm-up-core">Pursae</h2><span class="pm-grow"></span>{{if .Update}}<span class="pm-up-pill is-warn"><i></i>Update available</span>{{else}}<span class="pm-up-pill is-ok"><i></i>Up to date</span>{{end}}</header>
+			<div class="pm-tray__panel pm-up-panel">
+				<div class="pm-up-version">
+					<div><span class="pm-up-k">Installed</span><b>{{.Version}}</b></div>
+					{{if .Update}}<span class="pm-up-arrow" aria-hidden="true">&rarr;</span><div><span class="pm-up-k">Available</span><b>{{.Update.Latest}}{{if eq .Update.Channel "beta"}} <span class="pm-up-pill is-beta">Beta</span>{{end}}</b>{{if .Released}}<small>Released {{.Released}}</small>{{end}}</div>{{end}}
+				</div>
+				{{if .Update}}
+					{{if .Artifact}}{{if .CoreBlocked}}
+					<p class="pm-up-text pm-up-text--bad">This site cannot update itself: {{.CoreBlocked}}.</p>
+					{{if .Update.DownloadURL}}<div class="pm-up-actions"><a class="pm-btn" href="{{.Update.DownloadURL}}">Download {{.Update.Latest}}</a></div>{{end}}
+					{{else}}
+					<form method="post" action="/wp-admin/update-core?action=do-core-upgrade" name="upgrade" class="upgrade pm-up-actions">
+						<input type="hidden" name="_wpnonce" value="{{.Nonce}}" /><input name="version" value="{{.Update.Latest}}" type="hidden" />
+						<input type="submit" name="upgrade" id="upgrade" class="button button-primary regular" value="Update to version {{.Update.Latest}}" />
+						{{if .Update.NotesURL}}<a class="pm-up-link" href="{{.Update.NotesURL}}">Release notes</a>{{end}}
+					</form>
+					<p class="pm-up-text">The new {{.Artifact.OS}}/{{.Artifact.Arch}} binary is downloaded from Pursae Manager, its checksum and signature are verified, it replaces the running one and Pursae restarts. Database migrations run on start.</p>
+					{{end}}{{else}}
+					{{if .Update.DownloadURL}}<div class="pm-up-actions"><a class="button button-primary" href="{{.Update.DownloadURL}}">Download {{.Update.Latest}}</a></div>{{end}}
+					<p class="pm-up-text">Pursae {{.Version}} is a single binary with everything built in: core, admin, themes and the plugin sandbox. There is no build of this release for your platform on Pursae Manager, so replace the binary (or pull the new container image) and restart; database migrations run automatically on start.</p>
+					{{end}}
+				{{else}}
+					<p class="pm-up-text">You have the latest version of Pursae.</p>
+				{{end}}
+				{{if not .Hub}}<p class="pm-up-text pm-up-text--muted">Update checks are off: no Pursae Manager is configured.</p>{{end}}
+				{{if .Previous}}
+				<form method="post" action="/wp-admin/update-core?action=do-core-reinstall" name="reinstall" class="upgrade pm-up-sub" data-confirm="Reinstall Pursae {{.Previous}}? Database changes made by {{.Version}} are not undone, so features of {{.Version}} may stop working until you update again.">
+					<input type="hidden" name="_wpnonce" value="{{.Nonce}}" /><input name="version" value="{{.Previous}}" type="hidden" />
+					<div><strong>Previous version</strong><p>This site was updated from Pursae {{.Previous}}.{{if .PreviousKept}} Its binary is kept on this server until {{.PreviousKept}}, so going back needs no download.{{else}} Going back downloads its signed build from Pursae Manager again.{{end}} Database migrations of {{.Version}} are not undone.</p></div>
+					<input type="submit" name="reinstall" id="reinstall" class="button" value="Reinstall version {{.Previous}}" />
+				</form>
+				{{end}}
+			</div>
+		</section>
+
+		<section class="pm-tray" aria-labelledby="core-auto-updates">
+			<header class="pm-tray__head"><span class="dashicons dashicons-backup" aria-hidden="true"></span><h2 id="core-auto-updates">Automatic updates</h2><span class="pm-grow"></span>{{with .AutoUpdate}}{{if .On}}<span class="pm-up-pill is-ok"><i></i>On</span>{{else}}<span class="pm-up-pill"><i></i>Off</span>{{end}}{{end}}</header>
+			<div class="pm-tray__panel pm-up-panel">
+			{{with .AutoUpdate}}
+				<form method="post" action="/wp-admin/update-core?action=core-auto-update" name="core-auto-update" class="upgrade">
+					<input type="hidden" name="_wpnonce" value="{{$.Data.Nonce}}" />
+					{{if .On}}
+					<p class="pm-up-text auto-update-status">New patch releases of the running minor version (Pursae {{$.Data.Version}}) are installed by themselves during the daily update check, after a backup of the database (the newest 3 are kept in Backup Manager); if that backup fails, the update waits. A new minor version is installed only when you click &#8220;Update&#8221;. If a new version cannot start or does not become ready, the site goes back to the previous version automatically and that version is not tried again by itself.</p>
+					<div class="pm-up-actions"><input name="enable" value="0" type="hidden" /><input type="submit" id="core-auto-update-toggle" class="button" value="Disable automatic updates" /></div>
+					{{else}}
+					<p class="pm-up-text auto-update-status">New Pursae versions are installed only when you click &#8220;Update&#8221;. With automatic updates on, the daily update check installs patch releases of the running minor version after backing up the database; a version that cannot start or does not become ready is rolled back to the previous one automatically.</p>
+					<div class="pm-up-actions"><input name="enable" value="1" type="hidden" /><input type="submit" id="core-auto-update-toggle" class="button button-primary" value="Enable automatic updates" /></div>
+					{{end}}
+				</form>
+				{{if .Blocked}}<p class="pm-up-text pm-up-text--warn">Automatic updates cannot run on this site: {{.Blocked}}.</p>{{end}}
+				{{if .Skipped}}<p class="pm-up-text pm-up-text--muted">Pursae {{.Skipped}} was rolled back before, so it is not installed automatically; a newer release is, or you can update by hand.</p>{{end}}
+				{{with .Last}}<p class="pm-up-text pm-up-text--muted">Last automatic update: Pursae {{.Version}}, {{$.Data.AutoUpdate.LastAt}} &mdash; {{if $.Data.AutoUpdate.LastOK}}installed.{{else if eq .Status "failed"}}failed, nothing was changed ({{.Error}}).{{else if eq .Status "rolled_back"}}rolled back to the previous version.{{else if eq .Status "skipped"}}skipped, nothing was changed: the database backup before the update failed ({{.Error}}).{{else if eq .Status "manual"}}a new minor version, which is not installed automatically: update by hand above.{{else}}installing&hellip;{{end}}{{if and .Backup (ne .Status "skipped")}} A database backup was taken first: {{.Backup}} (Backup Manager).{{end}}</p>{{end}}
+			{{else}}
+				<p class="pm-empty">Automatic updates are not available on this site.</p>
+			{{end}}
+			</div>
+		</section>
+	</div>
+
+	<div class="pm-up-row pm-up-row--3">
+		<section class="pm-tray" aria-labelledby="pm-up-plugins">
+			<header class="pm-tray__head"><span class="dashicons dashicons-admin-plugins" aria-hidden="true"></span><h2 id="pm-up-plugins">Plugins</h2>{{if .PluginUpdates}}<span class="pm-tray__meta">{{len .PluginUpdates}}</span>{{end}}</header>
+			<div class="pm-tray__panel">
+			{{if .PluginUpdates}}
+				<form method="post" action="/wp-admin/update-core?action=do-plugin-upgrade" name="upgrade-plugins" class="upgrade">
+					<input type="hidden" name="_wpnonce" value="{{.Nonce}}" />
+					<ul class="pm-up-list">{{range .PluginUpdates}}<li>
+						<input type="checkbox" name="checked[]" id="checkbox_{{.Slug}}" value="{{.Slug}}" />
+						<label for="checkbox_{{.Slug}}"><strong>{{.Name}}</strong><span>{{.Version}} &rarr; {{.Update.Version}}{{if eq .Update.Channel "beta"}} <span class="pm-up-pill is-beta">Beta</span>{{end}}</span></label>
+						{{if .Update.Homepage}}<a class="pm-up-link" href="{{.Update.Homepage}}">Details</a>{{end}}
+					</li>{{end}}</ul>
+					{{if .CanUpdatePlugins}}<div class="pm-up-foot"><input id="upgrade-plugins" class="button button-primary" type="submit" value="Update Plugins" name="upgrade" /></div>{{end}}
+				</form>
+			{{else}}
+				<div class="pm-up-ok"><span class="pm-up-check" aria-hidden="true"></span><p>Your plugins are all up to date.</p></div>
+			{{end}}
+			</div>
+		</section>
+
+		<section class="pm-tray" aria-labelledby="pm-up-themes">
+			<header class="pm-tray__head"><span class="dashicons dashicons-admin-appearance" aria-hidden="true"></span><h2 id="pm-up-themes">Themes</h2>{{if .ThemeUpdates}}<span class="pm-tray__meta">{{len .ThemeUpdates}}</span>{{end}}</header>
+			<div class="pm-tray__panel">
+			{{if .ThemeUpdates}}
+				<form method="post" action="/wp-admin/update-core?action=do-theme-upgrade" name="upgrade-themes" class="upgrade">
+					<input type="hidden" name="_wpnonce" value="{{.Nonce}}" />
+					<ul class="pm-up-list">{{range .ThemeUpdates}}<li>
+						<input type="checkbox" name="checked[]" id="checkbox_{{.Slug}}" value="{{.Slug}}" />
+						<label for="checkbox_{{.Slug}}"><img src="{{.Screenshot}}" width="40" height="30" alt="" /><strong>{{.Name}}</strong><span>{{.Version}} &rarr; {{.Update.Version}}{{if eq .Update.Channel "beta"}} <span class="pm-up-pill is-beta">Beta</span>{{end}}</span></label>
+					</li>{{end}}</ul>
+					{{if .CanUpdateThemes}}<div class="pm-up-foot"><input id="upgrade-themes" class="button button-primary" type="submit" value="Update Themes" name="upgrade" /></div>{{end}}
+				</form>
+			{{else}}
+				<div class="pm-up-ok"><span class="pm-up-check" aria-hidden="true"></span><p>Your themes are all up to date.</p></div>
+			{{end}}
+			</div>
+		</section>
+
+		<section class="pm-tray" aria-labelledby="pm-up-translations">
+			<header class="pm-tray__head"><span class="dashicons dashicons-translation" aria-hidden="true"></span><h2 id="pm-up-translations">Translations</h2></header>
+			<div class="pm-tray__panel">
+				<div class="pm-up-ok"><span class="pm-up-check" aria-hidden="true"></span><p>Your translations are all up to date.</p></div>
+			</div>
+		</section>
+	</div>
+
+	{{if .Notes}}
+	<section class="pm-tray" aria-labelledby="release-notes">
+		<header class="pm-tray__head"><span class="dashicons dashicons-media-text" aria-hidden="true"></span><h2 id="release-notes">Pursae {{.NotesVersion}} release notes</h2><span class="pm-grow"></span>{{if .NotesURL}}<a class="pm-tray__link" href="{{.NotesURL}}" target="_blank" rel="noopener noreferrer">Read online<span class="screen-reader-text"> (opens in a new tab)</span> <span class="pm-chev" aria-hidden="true"></span></a>{{end}}</header>
+		<div class="pm-tray__panel pm-up-panel pursae-release-notes"><div class="pursae-release-notes-body" translate="no">{{.Notes}}</div></div>
+	</section>
+	{{end}}
+</div>
+{{end}}{{template "admin-footer" .}}{{end}}

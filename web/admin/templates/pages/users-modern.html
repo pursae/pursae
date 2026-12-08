@@ -1,0 +1,91 @@
+{{define "admin/users-list-modern"}}{{template "admin-header" .}}{{with .Data}}
+<div class="wrap pm-home pm-users pm-more-scope">
+<header class="pm-users__head">
+	<div>
+		<h1>Users</h1>
+		<p>Who’s on this site, and what they can do.</p>
+	</div>
+	{{if $.User.Can "create_users" nil}}<a href="/wp-admin/user-new" class="pm-btn pm-btn--primary pm-users__add"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M10.67 14v-1.33A2.67 2.67 0 0 0 8 10H4a2.67 2.67 0 0 0-2.67 2.67V14M8.67 4.67a2.67 2.67 0 1 1-5.34 0 2.67 2.67 0 0 1 5.34 0ZM12.67 5.33v4M14.67 7.33h-4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Add User</a>{{end}}
+</header>
+<hr class="wp-header-end">
+{{template "notices" $}}
+{{if .SecColumn}}<style>.adminsec-badge{display:inline-block;padding:0 7px;border-radius:6px;font-size:11px;font-weight:500;line-height:18px;background:var(--pm-h-hover);color:var(--pm-h-ink-2)}.adminsec-badge.is-2fa{color:var(--pm-h-live)}.adminsec-badge.is-mfa{color:var(--pm-h-blue)}.adminsec-required{color:var(--pm-h-down);font-size:12px}</style>{{end}}
+
+<section class="pm-tray pm-users__tray" id="members">
+	<header class="pm-tray__head">
+		<svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true" class="pm-users__ico"><path d="M8 8.87c3.13 0 5.67 1.86 5.67 4.6v.2a.87.87 0 0 1-.87.86H3.2a.87.87 0 0 1-.87-.86v-.2C2.33 10.73 4.87 8.87 8 8.87ZM8 2.13a3.07 3.07 0 1 1 0 6.13 3.07 3.07 0 0 1 0-6.13Z" fill="currentColor"/></svg>
+		<h2>{{if .Search}}Search results for “{{.Search}}”{{else}}Members{{end}}</h2>
+		<span class="pm-users__pill">{{.Pagination.Total}}</span>
+		<span class="pm-grow"></span>
+		<form class="pm-users__search" method="get" action="/wp-admin/users" role="search">
+			{{if .Role}}<input type="hidden" name="role" value="{{.Role}}" />{{end}}
+			<svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M12.67 7.33a5.33 5.33 0 1 1-10.67 0 5.33 5.33 0 0 1 10.67 0ZM14 14l-2.87-2.87" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+			<label class="screen-reader-text" for="user-search-input">Search Users:</label>
+			<input type="search" id="user-search-input" name="s" value="{{.Search}}" placeholder="Search users" autocomplete="off" />
+			<kbd aria-hidden="true">/</kbd>
+		</form>
+	</header>
+	<nav class="pm-users__roles" aria-label="Filter by role">
+		{{range .Views}}<a href="/wp-admin/users{{if .Slug}}?role={{.Slug}}{{end}}"{{if .Current}} class="is-current" aria-current="page"{{end}}>{{.Name}} <span>{{.Count}}</span></a>{{end}}
+	</nav>
+	<div class="pm-tray__panel">
+		<ul class="pm-members" id="the-list">
+		{{range .Rows}}
+			<li class="pm-member" id="user-{{.ID}}">
+				<span class="pm-member__ava" aria-hidden="true">{{.Initials}}</span>
+				<div class="pm-member__who">
+					<a class="pm-member__name" href="{{.EditURL}}"><span translate="no">{{.DisplayName}}</span>{{if .IsSelf}} <span class="pm-member__you">(you)</span>{{end}}</a>
+					<span class="pm-member__sub"><a href="mailto:{{.Email}}">{{.Email}}</a>{{if .Name}} · <span translate="no">@{{.Login}}</span>{{end}}</span>
+				</div>
+				{{if $.Data.SecColumn}}<span class="pm-member__sec">{{.Security}}</span>{{end}}
+				<a class="pm-member__posts" href="{{.PostsURL}}" title="{{.Posts}} posts by this author">{{.Posts}} <span>{{if eq .Posts 1}}post{{else}}posts{{end}}</span></a>
+				{{if and (not .IsSelf) ($.User.Can "promote_users" nil) $.Data.Roles}}
+				<form class="pm-member__role" method="post" action="/wp-admin/users">
+					<input type="hidden" name="_wpnonce" value="{{$.Data.BulkNonce}}" />
+					<input type="hidden" name="users[]" value="{{.ID}}" />
+					<input type="hidden" name="changeit" value="1" />
+					<label class="screen-reader-text" for="pm-role-{{.ID}}">Role for {{.DisplayName}}</label>
+					{{$rn := .RoleNames}}<select name="new_role" id="pm-role-{{.ID}}" data-pm-role>{{if not $rn}}<option value="" selected>None</option>{{end}}{{range $.Data.Roles}}<option value="{{.Slug}}"{{if eq .Name $rn}} selected{{end}}>{{.Name}}</option>{{end}}</select>
+					<noscript><button type="submit" class="pm-btn">Change</button></noscript>
+				</form>
+				{{else}}<span class="pm-member__badge">{{if .RoleNames}}{{.RoleNames}}{{else}}None{{end}}</span>{{end}}
+				<details class="pm-more">
+					<summary aria-label="More actions for {{.DisplayName}}"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="3.5" cy="8" r="1.25" fill="currentColor"/><circle cx="8" cy="8" r="1.25" fill="currentColor"/><circle cx="12.5" cy="8" r="1.25" fill="currentColor"/></svg></summary>
+					<div class="pm-more__menu" role="menu">
+						<a role="menuitem" href="{{.EditURL}}">{{if .IsSelf}}Edit your profile{{else}}Edit{{end}}</a>
+						{{if .Posts}}<a role="menuitem" href="{{.PostsURL}}">View posts</a>{{end}}
+						{{if .ResetURL}}<a role="menuitem" class="resetpassword" href="{{.ResetURL}}">Send password reset</a>{{end}}
+						{{if .DeleteURL}}<a role="menuitem" class="is-danger submitdelete" href="{{.DeleteURL}}">Delete</a>{{end}}
+					</div>
+				</details>
+			</li>
+		{{else}}
+			<li class="pm-members__empty">No users found.</li>
+		{{end}}
+		</ul>
+	</div>
+</section>
+{{if gt .Pagination.Pages 1}}<div class="tablenav bottom pm-users__pages">{{template "tablenav-pages" .Pagination}}</div>{{end}}
+
+{{if $.User.Can "create_users" nil}}<section class="pm-tray pm-users__tray">
+	<header class="pm-tray__head">
+		<svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true" class="pm-users__ico"><path d="M10.67 14v-1.33A2.67 2.67 0 0 0 8 10H4a2.67 2.67 0 0 0-2.67 2.67V14M8.67 4.67a2.67 2.67 0 1 1-5.34 0 2.67 2.67 0 0 1 5.34 0ZM12.67 5.33v4M14.67 7.33h-4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+		<h2>Add people</h2>
+		<span class="pm-tray__meta">Create an account and choose what they can do; they can get an email about it.</span>
+		<span class="pm-grow"></span>
+		<a class="pm-btn" href="/wp-admin/user-new">Add User</a>
+	</header>
+</section>{{end}}
+</div>
+<script {{cspNonce}}>
+(function(){
+	var input=document.getElementById('user-search-input');
+	if(input){document.addEventListener('keydown',function(e){if(e.key!=='/'||e.metaKey||e.ctrlKey||e.altKey)return;var t=e.target;if(t&&(t.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)))return;e.preventDefault();input.focus();input.select();});}
+	document.querySelectorAll('[data-pm-role]').forEach(function(s){var was=s.value;s.addEventListener('change',function(){if(!s.value){s.value=was;return;}s.form.submit();});});
+	var menus=[].slice.call(document.querySelectorAll('.pm-more'));
+	document.addEventListener('click',function(e){menus.forEach(function(m){if(m.open&&!m.contains(e.target))m.open=false;});});
+	document.addEventListener('keydown',function(e){if(e.key!=='Escape')return;menus.forEach(function(m){if(m.open){m.open=false;m.querySelector('summary').focus();}});});
+	menus.forEach(function(m){m.addEventListener('toggle',function(){if(m.open)menus.forEach(function(o){if(o!==m)o.open=false;});});});
+})();
+</script>
+{{end}}{{template "admin-footer" .}}{{end}}

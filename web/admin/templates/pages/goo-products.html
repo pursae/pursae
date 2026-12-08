@@ -97,7 +97,7 @@
 
 {{define "goo-products-row"}}{{$d := .D}}{{$h := .D.Hidden}}{{with .R}}<tr id="post-{{.ID}}" class="{{.Classes}}">
 		<th scope="row" class="check-column">{{if .CanEdit}}<input id="cb-select-{{.ID}}" type="checkbox" name="post[]" value="{{.ID}}" /><label for="cb-select-{{.ID}}"><span class="screen-reader-text">Select {{.Name}}</span></label>{{end}}</th>
-		<td class="thumb column-thumb{{if index $h "thumb"}} hidden{{end}}" data-colname="Image"><a href="{{.EditURL}}">{{if .Thumb}}<img width="150" height="150" src="{{.Thumb}}" class="attachment-thumbnail size-thumbnail" alt="" decoding="async" loading="lazy" />{{else}}<span class="goo-placeholder dashicons dashicons-format-image" aria-hidden="true"></span>{{end}}</a></td>
+		<td class="thumb column-thumb{{if index $h "thumb"}} hidden{{end}}" data-colname="Image"><a href="{{.EditURL}}" aria-label="Edit &#8220;{{.Name}}&#8221;">{{if .Thumb}}<img width="150" height="150" src="{{.Thumb}}" class="attachment-thumbnail size-thumbnail" alt="" decoding="async" loading="lazy" />{{else}}<span class="goo-placeholder dashicons dashicons-format-image" aria-hidden="true"></span>{{end}}</a></td>
 		<td class="name column-name has-row-actions column-primary" data-colname="Name">
 			<strong>{{if and .CanEdit (not .IsTrash)}}<a class="row-title" href="{{.EditURL}}">{{.Name}}</a>{{else}}<span>{{.Name}}</span>{{end}}{{range $i, $st := .States}}{{if eq $i 0}} &mdash; {{else}}, {{end}}<span class="post-state">{{$st}}</span>{{end}}</strong>
 			<div class="hidden" id="woocommerce_inline_{{.ID}}"><div class="sku">{{.SKU}}</div><div class="featured">{{if .Featured}}yes{{else}}no{{end}}</div><div class="product_type">{{.Type}}</div></div>

@@ -1,0 +1,122 @@
+{{define "pm-file-tree"}}{{range .}}{{if .Dir}}<li role="treeitem" aria-expanded="true" tabindex="-1" aria-level="{{.Level}}" aria-setsize="{{.Size}}" aria-posinset="{{.Pos}}" style="--lvl: {{.Level}}">
+	<span class="folder-label"><svg class="pm-tree__chev" width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="m4.5 6 3.5 3.5L11.5 6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg><svg class="pm-tree__icon" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.75 4.25c0-.83.67-1.5 1.5-1.5h3.1l1.5 1.6h4.9c.83 0 1.5.67 1.5 1.5v6.4c0 .83-.67 1.5-1.5 1.5h-9.5c-.83 0-1.5-.67-1.5-1.5Z" fill="currentColor"/></svg><span class="pm-tree__name">{{.Name}}</span> <span class="screen-reader-text">folder</span><span class="pm-tree__n">{{len .Children}}</span></span>
+	<ul role="group" class="tree-folder">{{template "pm-file-tree" .Children}}</ul>
+</li>
+{{else}}<li role="none" class="{{if .Current}}current-file{{end}}" style="--lvl: {{.Level}}">
+	<a role="treeitem" tabindex="{{if .Current}}0{{else}}-1{{end}}" href="{{.URL}}" aria-level="{{.Level}}" aria-setsize="{{.Size}}" aria-posinset="{{.Pos}}"{{if .Current}} aria-current="page"{{end}}{{if .Desc}} title="{{.Desc}}"{{end}}><svg class="pm-tree__icon" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.25 2.5c0-.69.56-1.25 1.25-1.25h4.4l3.85 3.85v8.4c0 .69-.56 1.25-1.25 1.25H4.5c-.69 0-1.25-.56-1.25-1.25Z" fill="currentColor" opacity=".9"/><path d="M8.75 1.4v3.1c0 .41.34.75.75.75h3" stroke="var(--pm-h-panel)" stroke-width="1.1"/></svg>{{if .Current}}<span class="notice pm-tree__name">{{.Name}}</span>{{else}}<span class="pm-tree__name">{{.Name}}</span>{{end}}</a>
+</li>
+{{end}}{{end}}{{end}}
+
+{{define "admin/file-editor-modern"}}{{template "admin-header" .}}{{with .Data}}
+<div class="wrap pm-home pm-code">
+<header class="pm-code__head">
+	<h1>{{if eq .Kind "theme"}}Theme File Editor{{else}}Plugin File Editor{{end}}</h1>
+	<p>{{if .Editable}}Editing <strong>{{.Name}}</strong> ({{.State}}). Saved changes apply immediately; nothing has to be rebuilt.{{else if .Name}}Browsing <strong>{{.Name}}</strong> ({{.State}}).{{end}}
+	{{if not .Editable}}{{if eq .Kind "theme"}}{{if not .Nonce}} Read-only: file editing is disabled on this site (<code>PURSAE_DISALLOW_FILE_EDIT</code>). Add custom CSS in the <a href="/wp-admin/customize">Customizer</a>.{{end}}{{else}} Read-only: plugins are signed WebAssembly packages, so their files can be browsed here but not changed.{{end}}{{end}}</p>
+</header>
+<hr class="wp-header-end">
+{{if .Restored}}<div id="message" class="notice notice-success is-dismissible"><p>The original file has been restored.</p></div>{{end}}
+{{template "notices" $}}
+{{if and (eq .Kind "plugin") (not .Choices)}}
+<p class="pm-empty">You do not appear to have any WebAssembly plugins installed. <a href="/wp-admin/plugin-install">Add a plugin</a>.</p>
+{{else}}
+<div class="pm-code__cols">
+	<section class="pm-tray pm-code__tray" aria-labelledby="{{.Kind}}-files-label">
+		<header class="pm-tray__head"><svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.75 4.25c0-.83.67-1.5 1.5-1.5h3.1l1.5 1.6h4.9c.83 0 1.5.67 1.5 1.5v6.4c0 .83-.67 1.5-1.5 1.5h-9.5c-.83 0-1.5-.67-1.5-1.5Z" fill="currentColor"/></svg><h2 id="{{.Kind}}-files-label">Files</h2><span class="pm-tray__meta" id="pm-file-count"></span><span class="pm-grow"></span><button type="button" class="pm-code__toggle" id="pm-tree-toggle" data-collapse="Collapse all" data-expand="Expand all">Expand all</button></header>
+		<div class="pm-tray__panel pm-code__panel">
+			<div id="templateside" class="pm-tree">
+				<ul role="tree" aria-labelledby="{{.Kind}}-files-label">
+					<li role="treeitem" tabindex="-1" aria-expanded="true" aria-level="1" aria-posinset="1" aria-setsize="1">
+						<ul role="group">{{template "pm-file-tree" .Tree}}</ul>
+					</li>
+				</ul>
+			</div>
+			{{if .NotFound}}<div class="pm-code__file"><p class="pm-empty">File does not exist! Please double check the name and try again.</p></div>
+			{{else}}
+			<form name="template" id="template" class="pm-code__file" action="/wp-admin/{{.Kind}}-editor" method="post">
+				<div class="pm-code__filehead">
+					<svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.25 2.5c0-.69.56-1.25 1.25-1.25h4.4l3.85 3.85v8.4c0 .69-.56 1.25-1.25 1.25H4.5c-.69 0-1.25-.56-1.25-1.25Z" fill="currentColor"/></svg>
+					<label for="newcontent" id="theme-plugin-editor-label" class="pm-code__path"><span>{{.FileDir}}</span>{{.FileBase}}{{if .Edited}} <span class="pm-code__edited">Edited</span>{{end}}</label>
+					<span class="pm-grow"></span>
+					<span class="pm-code__lines">{{plural .LineCount "%s line" "%s lines"}}</span>
+					<button type="button" class="pm-btn pm-btn--ghost" id="pm-code-copy" data-done="Copied"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><rect x="5.25" y="5.25" width="8.5" height="8.5" rx="1.75" stroke="currentColor" stroke-width="1.3"/><path d="M10.75 3.25v-.5c0-.83-.67-1.5-1.5-1.5h-6c-.83 0-1.5.67-1.5 1.5v6c0 .83.67 1.5 1.5 1.5h.5" stroke="currentColor" stroke-width="1.3"/></svg><span>Copy</span></button>
+					{{if .Editable}}<p class="submit"><span class="spinner"></span><input type="submit" name="submit" id="submit" class="pm-btn pm-btn--primary" value="Update File" /></p>{{end}}
+				</div>
+				<div class="pm-code__body">
+					{{if .Editable}}<input type="hidden" id="nonce" name="nonce" value="{{.Nonce}}" />{{end}}
+					<textarea cols="70" rows="30" name="newcontent" id="newcontent"{{if not .Editable}} readonly="readonly"{{end}} aria-describedby="editor-keyboard-trap-help-1 editor-keyboard-trap-help-2 editor-keyboard-trap-help-3 editor-keyboard-trap-help-4">{{.Content}}</textarea>
+					<input type="hidden" name="action" value="update" />
+					<input type="hidden" name="file" value="{{.File}}" />
+					<input type="hidden" name="{{.Kind}}" value="{{.Slug}}" />
+				</div>
+				<div class="editor-notices"></div>
+				<div id="editor-keyboard-trap-help-1" class="screen-reader-text">When using a keyboard to navigate:</div>
+				<ul class="screen-reader-text">
+					<li id="editor-keyboard-trap-help-2">In the editing area, the Tab key enters a tab character.</li>
+					<li id="editor-keyboard-trap-help-3">To move away from this area, press the Esc key followed by the Tab key.</li>
+					<li id="editor-keyboard-trap-help-4">Screen reader users: when in forms mode, you may need to press the Esc key twice.</li>
+				</ul>
+				{{safe `<script type="text/html" id="tmpl-wp-file-editor-notice">
+					<div class="notice inline notice-{{ data.type || 'info' }} {{ data.alt ? 'notice-alt' : '' }} {{ data.dismissible ? 'is-dismissible' : '' }} {{ data.classes || '' }}">
+						<p>{{ data.message || data.code }}</p>
+						<# if ( data.dismissible ) { #>
+							<button type="button" class="notice-dismiss"><span class="screen-reader-text">Dismiss</span></button>
+						<# } #>
+					</div>
+				</script>`}}
+			</form>
+			{{end}}
+		</div>
+	</section>
+
+	<aside class="pm-code__side" aria-label="File details">
+		<section class="pm-side">
+			<h2>{{if eq .Kind "theme"}}Theme{{else}}Plugin{{end}}</h2>
+			<form action="/wp-admin/{{.Kind}}-editor" method="get" class="pm-field">
+				<label for="{{.Kind}}" id="theme-plugin-editor-selector">{{if eq .Kind "theme"}}Select theme to edit:{{else}}Select plugin to edit:{{end}}</label>
+				<span class="pm-select"><svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 3.75c0-.69.56-1.25 1.25-1.25h8.5c.69 0 1.25.56 1.25 1.25v8.5c0 .69-.56 1.25-1.25 1.25h-8.5c-.69 0-1.25-.56-1.25-1.25Z" fill="currentColor" opacity=".3"/><path d="M2.5 6h11" stroke="currentColor" stroke-width="1.3"/></svg><select name="{{.Kind}}" id="{{.Kind}}" data-pm-autosubmit>{{range .Choices}}
+					<option value="{{.Value}}"{{if .Selected}} selected="selected"{{end}}>{{safe .Label}}</option>{{end}}
+				</select></span>
+				<input type="submit" name="Submit" id="Submit" class="pm-btn hide-if-js" value="Select" />
+			</form>
+			<div class="pm-field"><span class="pm-field__label">File</span><span class="pm-mono-box"><svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.25 2.5c0-.69.56-1.25 1.25-1.25h4.4l3.85 3.85v8.4c0 .69-.56 1.25-1.25 1.25H4.5c-.69 0-1.25-.56-1.25-1.25Z" fill="currentColor"/></svg>{{.File}}</span></div>
+			{{if .OverrideDir}}<div class="pm-field"><span class="pm-field__label">Edited copies</span><span class="pm-mono-box" title="{{.OverrideDir}}"><svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.75 4.25c0-.83.67-1.5 1.5-1.5h3.1l1.5 1.6h4.9c.83 0 1.5.67 1.5 1.5v6.4c0 .83-.67 1.5-1.5 1.5h-9.5c-.83 0-1.5-.67-1.5-1.5Z" fill="currentColor"/></svg>{{.OverrideDir}}</span></div>{{end}}
+			<p class="pm-side__note">{{if .Editable}}The edited copy is layered over the file bundled with Pursae. Template changes that do not parse or that break the site are rolled back.{{else if eq .Kind "theme"}}Theme file editing is disabled on this site.{{else}}This file is part of a signed plugin package and cannot be changed here. Rebuild and re-sign the package to change a plugin.{{end}}</p>
+			{{if .Edited}}<a class="pm-side__link" href="{{.RestoreURL}}" data-confirm="Restore the original file? Your changes to it will be lost."><svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M2.75 8a5.25 5.25 0 1 0 1.6-3.77M2.75 2.75v2.5h2.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Restore original</a>{{end}}
+		</section>
+		<section class="pm-side">
+			<h2>Good to know</h2>
+			<ul class="pm-side__list">
+				{{if eq .Kind "theme"}}<li><span class="pm-side__ico"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M8 2v12M2 8h12" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></span><span><strong>Go templates</strong>Files under templates/ take the place of WordPress's PHP template files.</span></li>
+				<li><span class="pm-side__ico"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3 8.5 6.5 12 13 4.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span><strong>Safe to try</strong>A change that breaks the site is rolled back, and every edited file can be restored.</span></li>
+				<li><span class="pm-side__ico"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M5.5 4 2 8l3.5 4M10.5 4 14 8l-3.5 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span><strong>Custom CSS</strong>For small style changes the <a href="/wp-admin/customize">Customizer</a> keeps them apart from the theme.</span></li>
+				{{else}}<li><span class="pm-side__ico"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M8 1.75 2.75 3.9v3.6c0 3.05 2.2 5.65 5.25 6.75 3.05-1.1 5.25-3.7 5.25-6.75V3.9Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg></span><span><strong>Signed packages</strong>Plugins run in a WebAssembly sandbox; their files are read-only here.</span></li>{{end}}
+			</ul>
+		</section>
+	</aside>
+</div>
+{{end}}
+</div>
+<script {{cspNonce}}>
+(function(){
+	var tree=document.getElementById('templateside');
+	var count=document.getElementById('pm-file-count');
+	if(tree&&count)count.textContent=tree.querySelectorAll('a[role=treeitem]').length;
+	var tog=document.getElementById('pm-tree-toggle');
+	if(tog&&tree)tog.addEventListener('click',function(){
+		var folders=tree.querySelectorAll('.tree-folder');var open=tog.textContent===tog.getAttribute('data-expand');
+		folders.forEach(function(ul){ul.parentElement.setAttribute('aria-expanded',open?'true':'false');});
+		tog.textContent=tog.getAttribute(open?'data-collapse':'data-expand');
+	});
+	var copy=document.getElementById('pm-code-copy');
+	if(copy)copy.addEventListener('click',function(){
+		var cm=document.querySelector('.pm-code .CodeMirror'),ta=document.getElementById('newcontent');
+		var text=cm&&cm.CodeMirror?cm.CodeMirror.getValue():(ta?ta.value:'');
+		var label=copy.querySelector('span'),was=label.textContent;
+		(navigator.clipboard?navigator.clipboard.writeText(text):Promise.reject()).then(function(){label.textContent=copy.getAttribute('data-done');setTimeout(function(){label.textContent=was;},1400);},function(){});
+	});
+	document.querySelectorAll('[data-pm-autosubmit]').forEach(function(s){s.addEventListener('change',function(){s.form.submit();});});
+	document.querySelectorAll('.pm-code [data-confirm]').forEach(function(a){a.addEventListener('click',function(e){if(!confirm(a.getAttribute('data-confirm')))e.preventDefault();});});
+})();
+</script>
+{{end}}{{template "admin-footer" .}}{{end}}

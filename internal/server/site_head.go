@@ -211,8 +211,16 @@ func (s *Server) frontAdminBar(c *gin.Context, q *siteQuery, lb *links.Builder, 
 	<a class="screen-reader-shortcut" href="#wp-toolbar" tabindex="1">Skip to toolbar</a>
 	<div class="quicklinks" id="wp-toolbar" role="navigation" aria-label="Toolbar">
 		<ul role='menu' id='wp-admin-bar-root-default' class="ab-top-menu">`)
-	sb.WriteString(`<li role='group' id='wp-admin-bar-wp-logo'><a class='ab-item' role="menuitem" href='/wp-admin/about'><span class="ab-icon" aria-hidden="true"></span><span class="screen-reader-text">About Pursae</span></a></li>`)
-	fmt.Fprintf(&sb, `<li role='group' id='wp-admin-bar-site-name' class="menupop"><a class='ab-item' role="menuitem" aria-expanded="false" href='/wp-admin/'>%s</a><div class="ab-sub-wrapper"><ul role='menu' id='wp-admin-bar-site-name-default' class="ab-submenu">`, site)
+	// Pursae Modern draws the site toolbar like its admin header (modern/topbar.css, body.pm-front).
+	barTheme := adminThemeFor(u)
+	modern := barTheme.Modern()
+	brand, initial := "", ""
+	if modern {
+		brand = `<span class="pm-brand-name" aria-hidden="true">Pursae</span>`
+		initial = `<span class="pm-site-initial" aria-hidden="true">` + esc(siteInitial(s.settings.String("blogname"))) + `</span>`
+	}
+	sb.WriteString(`<li role='group' id='wp-admin-bar-wp-logo'><a class='ab-item' role="menuitem" href='/wp-admin/about'><span class="ab-icon" aria-hidden="true"></span>` + brand + `<span class="screen-reader-text">About Pursae</span></a></li>`)
+	fmt.Fprintf(&sb, `<li role='group' id='wp-admin-bar-site-name' class="menupop"><a class='ab-item' role="menuitem" aria-expanded="false" href='/wp-admin/'>%s%s</a><div class="ab-sub-wrapper"><ul role='menu' id='wp-admin-bar-site-name-default' class="ab-submenu">`, initial, site)
 	if u.Can("read", nil) {
 		sb.WriteString(`<li role='group' id='wp-admin-bar-dashboard'><a class='ab-item' role="menuitem" href='/wp-admin/'>Dashboard</a></li>`)
 	}
@@ -279,5 +287,9 @@ func (s *Server) frontAdminBar(c *gin.Context, q *siteQuery, lb *links.Builder, 
 	// wp_customize_support_script(): swaps no-customize-support for customize-support on the body, which
 	// shows the toolbar's Customize link (the admin-bar CSS hides .hide-if-no-customize without it).
 	sb.WriteString(`<script` + cspNonceAttr() + `>(function(){var b=document.body,c=b.className.replace(/(^|\s)no-customize-support(\s|$)/,'$1$2');b.className=c+' customize-support';})();</script>`)
+	if modern {
+		sb.WriteString(`<link rel="stylesheet" id="pursae-modern-bar-css" href="` + barTheme.CSS("modern/topbar.css") + `?ver=` + Version + `" media="all" />`)
+		sb.WriteString(`<script` + cspNonceAttr() + `>document.body.classList.add('admin-theme-pursae-modern','pm-front');</script>`)
+	}
 	return template.HTML(sb.String())
 }

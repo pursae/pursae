@@ -635,6 +635,28 @@ func TestGooCatalogAttributes(t *testing.T) {
 	}
 }
 
+// The Count column of a product category list opens the product list filtered by that category,
+// not the Posts list; attribute terms show the count without a link (the list cannot filter by them).
+func TestGooTermCountLinks(t *testing.T) {
+	base, c, srv := gooSite(t)
+	gooCatTerm(t, srv, "product_cat", "Shoes")
+	_, body, _ := get(t, c, base+"/wp-admin/edit-tags?taxonomy=product_cat&post_type=product")
+	if !strings.Contains(body, "edit?post_type=product&amp;product_cat=shoes") {
+		t.Errorf("category count link lacks post_type=product: %.400s", body)
+	}
+	if strings.Contains(body, `"/wp-admin/edit?product_cat=`) {
+		t.Error("category count still links to the Posts list")
+	}
+	if err := srv.gooSaveAttribute(context.Background(), &gooAttribute{Name: "Size", Slug: "size"}); err != nil {
+		t.Fatal(err)
+	}
+	gooCatTerm(t, srv, "pa_size", "Large")
+	_, body, _ = get(t, c, base+"/wp-admin/edit-tags?taxonomy=pa_size&post_type=product")
+	if strings.Contains(body, "pa_size=large") {
+		t.Error("attribute term count links to an unfiltered list")
+	}
+}
+
 func TestGooCatalogReviews(t *testing.T) {
 	base, c, srv := gooSite(t)
 	ctx := context.Background()

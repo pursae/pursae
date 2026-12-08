@@ -23,15 +23,20 @@ import (
 type aiConnect struct {
 	Name, Password, Endpoint, Login string
 	ClaudeCode, Chat, Env           string
+	Line, Link, LinkLabel           string // the chosen app's own line and one-click link (admin_connect_ai.go)
+	Multiline                       bool
 }
 
 func (s *Server) aiConnectFor(c *gin.Context, login, name, plain string) *aiConnect {
 	endpoint := s.oauthIssuer(c) + oauthMCPPath
 	basic := base64.StdEncoding.EncodeToString([]byte(login + ":" + plain))
-	return &aiConnect{Name: name, Password: plain, Endpoint: endpoint, Login: login,
+	k := &aiConnect{Name: name, Password: plain, Endpoint: endpoint, Login: login,
 		ClaudeCode: "claude mcp add --transport http pursae " + endpoint + ` --header "Authorization: Basic ` + basic + `"`,
-		Chat:       "Pursae MCP: " + endpoint + "\nUser: " + login + "\nApplication Password: " + plain,
-		Env:        "export PURSAE_URL=" + s.oauthIssuer(c) + " PURSAE_USER=" + login + ` PURSAE_APP_PASSWORD="` + plain + `"`}
+		Chat: "Connect to my website through its MCP server and help me run it.\nPursae MCP: " + endpoint + " (Streamable HTTP)\n" +
+			"Header: Authorization: Basic " + basic + "\nUser: " + login + "\nApplication Password: " + plain,
+		Env: "export PURSAE_URL=" + s.oauthIssuer(c) + " PURSAE_USER=" + login + ` PURSAE_APP_PASSWORD="` + plain + `"`}
+	aiClientLine(k, "claude-code", basic)
+	return k
 }
 
 // aiAccessSkillZip sends the site-builder skill as pursae-site-builder.zip (unzip into ~/.claude/skills).
@@ -107,7 +112,7 @@ func (s *Server) aiAccessScreen(c *gin.Context) {
 		return
 	}
 	var connect *aiConnect
-	var connectErr string
+	var connectErr, connectFor string
 	if c.Request.Method == http.MethodPost && c.PostForm("do") == "connect" {
 		if !s.checkNonce(c, "ai-access") {
 			s.denyNonce(c)
@@ -116,8 +121,23 @@ func (s *Server) aiAccessScreen(c *gin.Context) {
 		// One Application Password with the user's full access (site building needs plugins, themes and
 		// settings), shown once together with the ready commands; nothing is redirected so it is never
 		// put in a URL.
+		// From an app's row (client=…) the password is named after the app, numbered when that name is
+		// taken; the free-form name under "For developers" is refused when taken, as on the profile.
 		name := strings.TrimSpace(c.PostForm("app_name"))
-		if name == "" {
+		cl := aiClientByKey(c.PostForm("client"))
+		if cl != nil {
+			taken := map[string]bool{}
+			if pw, err := s.appPasswords(c, u.ID); err == nil {
+				for _, p := range pw {
+					taken[strings.ToLower(p.Name)] = true
+				}
+			}
+			base := cl.Name
+			if cl.Key == "other" {
+				base = "AI app"
+			}
+			name = aiUniqueName(taken, base)
+		} else if name == "" {
 			name = "Claude"
 		}
 		plain, _, err := s.createAppPassword(c, u.ID, name, "", appScopeFullAccess)
@@ -125,6 +145,11 @@ func (s *Server) aiAccessScreen(c *gin.Context) {
 			connectErr = err.Error()
 		} else {
 			connect = s.aiConnectFor(c, u.Login, name, plain)
+			if cl != nil {
+				basic := base64.StdEncoding.EncodeToString([]byte(u.Login + ":" + plain))
+				aiClientLine(connect, cl.Key, basic)
+				connectFor = cl.Key
+			}
 		}
 	} else if c.Request.Method == http.MethodPost {
 		if !s.checkNonce(c, "ai-access") {
@@ -198,6 +223,20 @@ func (s *Server) aiAccessScreen(c *gin.Context) {
 		rows.Close()
 	}
 
+	passwords, _ := s.appPasswords(c, u.ID)
+	clients := s.aiClientRows(c, u.ID, passwords)
+	for i := range clients {
+		if connect != nil && clients[i].Key == connectFor && connectFor != "other" { // "other": the quick box on top
+			clients[i].Open, clients[i].Result, clients[i].Connected = true, connect, true
+		}
+	}
+	connected := 0
+	for _, r := range clients {
+		if r.Connected {
+			connected++
+		}
+	}
+
 	endpoint := s.oauthIssuer(c) + oauthMCPPath
 	remote, _ := json.MarshalIndent(map[string]any{"mcpServers": map[string]any{"pursae": map[string]any{"type": "http", "url": endpoint}}}, "", "  ")
 	bridge, _ := json.MarshalIndent(map[string]any{"mcpServers": map[string]any{"pursae": map[string]any{"command": "wpgo", "args": []string{"mcp", "--url", s.oauthIssuer(c)}}}}, "", "  ")
@@ -226,6 +265,10 @@ func (s *Server) aiAccessScreen(c *gin.Context) {
 		"KeepDays": int(mcpActivityKeep.Hours() / 24),
 		"Connect":  connect, "ConnectOAuth": "claude mcp add --transport http pursae " + endpoint,
 		"SkillURL": "/wp-admin/ai-access?download=skill", "SkillName": skills.SiteBuilderName, "Login": u.Login,
+		"Clients": clients, "ConnectedCount": connected, "Prompts": aiPrompts, "Abilities": aiAbilities,
+		// A connection made from "For developers" (no app chosen) shows its result there.
+		"ConnectOther": connect != nil && connectFor == "",
+		"Quick":        map[bool]*aiConnect{true: connect}[connect != nil && connectFor == "other"],
 	}
 	var notices []notice
 	if connectErr != "" {
@@ -237,5 +280,5 @@ func (s *Server) aiAccessScreen(c *gin.Context) {
 	case "clear-log":
 		notices = append(notices, notice{Type: "success", Message: template.HTML("Activity log cleared (" + template.HTMLEscapeString(c.Query("n")) + " entries)."), Dismissible: true})
 	}
-	s.adminPage(c, "ai-access", "AI Access", "tools_page_ai-access", "admin/ai-access", d, notices...)
+	s.adminPage(c, "ai-access", "Connect AI", "toplevel_page_connect-ai", "admin/ai-access", d, notices...)
 }

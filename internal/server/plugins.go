@@ -759,6 +759,8 @@ type pluginsData struct {
 	RuntimeErr       string
 	BulkNonce        string
 	CanDelete        bool
+	Running          []pluginRow // every active plugin, whatever the filter
+	Idle             []pluginRow // every inactive plugin, whatever the filter: Pursae Modern's side list
 }
 
 // installedPlugins are the rows of the Plugins screen: every plugin with its action links.
@@ -945,8 +947,10 @@ func (s *Server) pluginsScreen(c *gin.Context) {
 	for _, r := range all {
 		if r.Active {
 			d.Active++
+			d.Running = append(d.Running, r)
 		} else {
 			d.Inactive++
+			d.Idle = append(d.Idle, r)
 		}
 		if q != "" && !textfold.Contains(r.Name+" "+r.Description+" "+r.Author, q) { // "ışık" finds "IŞIK"
 			continue
@@ -1005,7 +1009,11 @@ func (s *Server) pluginsScreen(c *gin.Context) {
 		notices = append(notices, notice{Type: "warning", Message: template.HTML("Skipped: <strong>" + template.HTMLEscapeString(sk) +
 			"</strong>. Plugins that ask for permissions are activated one by one, from their own Activate link, so you can review what they may do; built-in and active plugins cannot be deleted."), Dismissible: true})
 	}
-	s.adminPage(c, "plugins", "Plugins", "plugins-php", "admin/plugins", d, notices...)
+	page := "admin/plugins"
+	if adminThemeFor(u).Modern() {
+		page = "admin/plugins-modern" // pages/plugins-modern.html: grouped trays like the reference's Integrations
+	}
+	s.adminPage(c, "plugins", "Plugins", "plugins-php", page, d, notices...)
 }
 
 func (s *Server) pluginAction(c *gin.Context, action, slug string) {
@@ -1841,4 +1849,14 @@ func statsLine(st map[string]any) string {
 		parts = append(parts, strings.ReplaceAll(k, "_", " ")+": "+fmt.Sprint(st[k]))
 	}
 	return strings.Join(parts, " · ")
+}
+
+// Initial is the letter on the plugin's tile in Pursae Modern: the first letter of its name, past a
+// leading "Pursae " so the built-ins don't all read "P".
+func (r pluginRow) Initial() string {
+	name := strings.TrimSpace(strings.TrimPrefix(r.Name, "Pursae "))
+	for _, ch := range name {
+		return strings.ToUpper(string(ch))
+	}
+	return "?"
 }

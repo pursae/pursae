@@ -102,11 +102,7 @@ func (s *Server) golylangAdminView(c *gin.Context, v *adminView) {
 			top.Current = top.Current || ms.Current
 			top.Sub = append(top.Sub, ms)
 		}
-		if n := len(v.Menu); n > 0 {
-			v.Menu[n-1].Last = false
-		}
-		top.Last = true
-		v.Menu = append(v.Menu, top)
+		v.Menu = menuAppendNative(v.Menu, top)
 	}
 	langs := s.pllLanguages(c)
 	if len(langs) > 0 && u.Can("edit_posts", nil) {
@@ -114,10 +110,12 @@ func (s *Server) golylangAdminView(c *gin.Context, v *adminView) {
 		var b strings.Builder
 		label := "Show all languages"
 		flag := `<span class="ab-icon dashicons dashicons-translation" aria-hidden="true"></span>`
+		// is-all: no language picked; a theme may show only the icon (the label stays for screen readers).
+		state := "is-all"
 		if cur != nil {
-			label, flag = cur.Name, string(cur.FlagHTML())+" "
+			label, flag, state = cur.Name, string(cur.FlagHTML())+" ", "is-lang"
 		}
-		fmt.Fprintf(&b, `<li role="group" id="wp-admin-bar-languages" class="menupop"><a class="ab-item" role="menuitem" aria-expanded="false" href="%s" title="Filters content by language">%s<span class="ab-label">%s</span></a><div class="ab-sub-wrapper"><ul role="menu" id="wp-admin-bar-languages-default" class="ab-submenu">`,
+		fmt.Fprintf(&b, `<li role="group" id="wp-admin-bar-languages" class="menupop `+state+`"><a class="ab-item" role="menuitem" aria-expanded="false" href="%s" title="Filters content by language">%s<span class="ab-label">%s</span></a><div class="ab-sub-wrapper"><ul role="menu" id="wp-admin-bar-languages-default" class="ab-submenu">`,
 			html.EscapeString(pllWithLang(c, "all")), flag, html.EscapeString(label))
 		fmt.Fprintf(&b, `<li role="group" id="wp-admin-bar-all"><a class="ab-item" role="menuitem" href="%s"><span class="ab-icon dashicons dashicons-translation" aria-hidden="true"></span>Show all languages</a></li>`, html.EscapeString(pllWithLang(c, "all")))
 		for _, l := range langs {
@@ -126,6 +124,13 @@ func (s *Server) golylangAdminView(c *gin.Context, v *adminView) {
 		}
 		b.WriteString(`</ul></div></li>`)
 		v.CacheBar += template.HTML(b.String())
+		// The filter is kept between visits (user meta): a list shows it, so a short or empty list
+		// is not mistaken for missing content.
+		if r := pllFrom(c); cur != nil && r != nil && r.Filter && c.Query("page") == "" && (c.Request.URL.Path == "/wp-admin/edit" || c.Request.URL.Path == "/wp-admin/edit-tags") {
+			v.Notices = append(v.Notices, notice{Type: "info", Message: template.HTML(fmt.Sprintf(
+				`<span class="pll-filter-note">Showing %s <strong>%s</strong> content only. <a href="%s">Show all languages</a></span>`,
+				cur.FlagHTML(), html.EscapeString(cur.Name), html.EscapeString(pllWithLang(c, "all"))))})
+		}
 	}
 	v.ExtraStyles += template.HTML(`<style id="golylang-admin-css">` + pllAdminCSS + `</style>`)
 }
@@ -135,6 +140,7 @@ const pllAdminCSS = `.pll-flag{font-size:16px;line-height:1;vertical-align:middl
 .wp-list-table th[class*=column-language_],.wp-list-table td[class*=column-language_]{width:2.2em;text-align:center;padding-left:2px;padding-right:2px}
 .wp-list-table td[class*=column-language_] .dashicons{color:#2271b1}.wp-list-table td[class*=column-language_] .pll_icon_tick{color:#00a32a}
 #pll-translations table,#ml_box table{width:100%}#ml_box td,#pll-translations td,#pll-translations th{padding:3px 2px;vertical-align:middle;text-align:left}#pll-translations .pll-column-icon{width:20px}
+#term-translations td{vertical-align:middle}@media screen and (max-width:782px){.form-table #term-translations td{display:table-cell;padding:8px 6px;width:auto}.form-table #term-translations td[style]{width:auto!important}.form-table #term-translations td.pll-translation-flag{width:24px}}
 #ml_box select,.pll-box-inner select{width:100%;max-width:100%}.pll-translation-flag{width:24px}.pll-language-list .default-lang .dashicons{color:#dba617}
 .languages_page_mlang_settings .pll-module td{vertical-align:top}.pll-configure{background:#f6f7f7}.pll-configure td{padding:12px 20px}
 .pll-strings-table textarea,.pll-strings-table input[type=text]{width:100%}.pll-strings-table .translation label{display:block;font-size:12px;color:#50575e}`

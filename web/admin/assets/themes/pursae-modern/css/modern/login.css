@@ -1,0 +1,438 @@
+/**
+ * Pursae Modern › login screens (pages/login.html: log in, lost password, reset, register, 2FA).
+ *
+ * The forms keep WordPress's markup and field names; this file only redraws them: the Pursae mark and
+ * name just above the title, a light/dark switch in the corner (html.pm-content-dark, as in the admin), a quiet title, borderless form, 36px fields and buttons, the "Lost your
+ * password?" link beside the Password label, and WordPress's own language switcher (i18n.go
+ * loginLanguageSwitcher) below. Scoped to body.admin-theme-pursae-modern so Classic is untouched.
+ */
+
+body.login.admin-theme-pursae-modern {
+	--pm-ground: #fff;
+	--pm-ink: #151515;
+	--pm-text: #0a0a0a;
+	--pm-muted: #6b6b66;
+	--pm-label: #4d4d4d;
+	--pm-border: #dadada;
+	--pm-border-hover: #c4c4c4;
+	--pm-field: #fff;
+	--pm-hover: #f5f5f5;
+	--pm-divider: #e6e6e6;
+	--pm-accent: #3361ff;
+	--pm-accent-hover: #2552f0;
+	--pm-ring: rgb(51 97 255 / .22);
+	--pm-notice: #fafafa;
+	--pm-error: #fdf6f6;
+	--pm-error-edge: #f1c8c8;
+	--pm-check: #ccc;
+
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	min-height: 100vh;
+	margin: 0;
+	padding: 56px 0;
+	box-sizing: border-box;
+	background: var(--pm-ground);
+	color: var(--pm-text);
+	font-size: 14px;
+	-webkit-font-smoothing: antialiased;
+}
+
+body.login.admin-theme-pursae-modern #login {
+	width: 100%;
+	max-width: 392px;
+	margin: 0;
+	padding: 0 24px;
+	box-sizing: border-box;
+}
+
+/* ---- Brand and title -------------------------------------------------------------------------- */
+
+body.login.admin-theme-pursae-modern .pm-login-brand {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 10px;
+	width: max-content;
+	margin: 0 auto 28px;
+	color: var(--pm-ink);
+	text-decoration: none;
+	font-size: 21px;
+	font-weight: 600;
+	line-height: 26px;
+	letter-spacing: -.03em;
+	border-radius: 5px;
+}
+body.login.admin-theme-pursae-modern .pm-login-brand .pursae-mascot,
+body.login.admin-theme-pursae-modern .pm-login-brand img {
+	display: block;
+	width: 28px;
+	height: 28px;
+}
+body.login.admin-theme-pursae-modern .pm-login-brand:focus-visible {
+	outline: 2px solid var(--pm-accent);
+	outline-offset: 4px;
+	box-shadow: none;
+}
+
+body.login.admin-theme-pursae-modern .pm-login-title {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 8px;
+	margin: 0 0 24px;
+	text-align: center;
+}
+body.login.admin-theme-pursae-modern .pm-login-heading {
+	margin: 0;
+	color: var(--pm-ink);
+	font-size: 20px;
+	font-weight: 600;
+	line-height: 28px;
+	letter-spacing: -.01em;
+}
+body.login.admin-theme-pursae-modern .pm-login-sub {
+	margin: 0;
+	color: var(--pm-muted);
+	font-size: 14px;
+	line-height: 21px;
+}
+
+/* ---- Notices ---------------------------------------------------------------------------------- */
+
+body.login.admin-theme-pursae-modern #login_error,
+body.login.admin-theme-pursae-modern .notice,
+body.login.admin-theme-pursae-modern .message,
+body.login.admin-theme-pursae-modern .success {
+	margin: 0 0 20px;
+	padding: 10px 12px;
+	border: 1px solid var(--pm-divider);
+	border-radius: 8px;
+	background: var(--pm-notice);
+	box-shadow: none;
+	color: var(--pm-text);
+	font-size: 13px;
+	line-height: 1.5;
+}
+body.login.admin-theme-pursae-modern #login_error,
+body.login.admin-theme-pursae-modern .notice-error {
+	border-color: var(--pm-error-edge);
+	background: var(--pm-error);
+}
+body.login.admin-theme-pursae-modern .notice p { margin: 0; font-size: 13px; }
+
+/* ---- Form ------------------------------------------------------------------------------------- */
+
+body.login.admin-theme-pursae-modern form {
+	margin: 0;
+	padding: 0;
+	overflow: visible;
+	border: 0;
+	background: transparent;
+	box-shadow: none;
+}
+body.login.admin-theme-pursae-modern #login form > p,
+body.login.admin-theme-pursae-modern #login form .user-pass-wrap {
+	margin: 0 0 24px;
+}
+body.login.admin-theme-pursae-modern label {
+	display: block;
+	margin: 0 0 8px;
+	color: var(--pm-label);
+	font-size: 13px;
+	font-weight: 500;
+	line-height: 1;
+}
+body.login.admin-theme-pursae-modern .pm-label-row {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	margin: 0 0 8px;
+}
+body.login.admin-theme-pursae-modern .pm-label-row label { margin: 0; }
+
+body.login.admin-theme-pursae-modern form .input,
+body.login.admin-theme-pursae-modern input[type="text"],
+body.login.admin-theme-pursae-modern input[type="email"],
+body.login.admin-theme-pursae-modern input[type="password"] {
+	width: 100%;
+	height: 36px;
+	min-height: 36px;
+	margin: 0;
+	padding: 0 12px;
+	box-sizing: border-box;
+	border: 1px solid var(--pm-border);
+	border-radius: 8px;
+	background: var(--pm-field);
+	box-shadow: none;
+	color: var(--pm-text);
+	font-size: 14px;
+	line-height: 34px;
+	transition: border-color .15s, box-shadow .15s;
+}
+body.login.admin-theme-pursae-modern form .input:hover { border-color: var(--pm-border-hover); }
+body.login.admin-theme-pursae-modern form .input:focus,
+body.login.admin-theme-pursae-modern input[type="text"]:focus,
+body.login.admin-theme-pursae-modern input[type="email"]:focus,
+body.login.admin-theme-pursae-modern input[type="password"]:focus {
+	border-color: var(--pm-accent);
+	box-shadow: 0 0 0 3px var(--pm-ring);
+	outline: 0;
+}
+
+/* Show/hide password: an icon inside the field. */
+body.login.admin-theme-pursae-modern .wp-pwd { position: relative; }
+body.login.admin-theme-pursae-modern .wp-pwd .input { padding-right: 40px; }
+body.login.admin-theme-pursae-modern .button.wp-hide-pw {
+	position: absolute;
+	top: 0;
+	right: 2px;
+	width: 34px;
+	height: 36px;
+	min-height: 36px;
+	padding: 0;
+	border: 0;
+	background: transparent;
+	box-shadow: none;
+	color: #8a8a8a;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+}
+body.login.admin-theme-pursae-modern .button.wp-hide-pw:hover,
+body.login.admin-theme-pursae-modern .button.wp-hide-pw:focus { color: var(--pm-text); background: transparent; }
+body.login.admin-theme-pursae-modern .button.wp-hide-pw .dashicons {
+	top: 0;
+	width: 16px;
+	height: 16px;
+	font-size: 16px;
+	line-height: 16px;
+}
+
+/* Remember me. */
+body.login.admin-theme-pursae-modern #login form p.forgetmenot {
+	float: none;
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	min-height: 16px;
+	margin: 0 0 24px;
+}
+body.login.admin-theme-pursae-modern .forgetmenot label {
+	margin: 0;
+	color: var(--pm-text);
+	font-size: 13px;
+	font-weight: 400;
+	line-height: 16px;
+}
+body.login.admin-theme-pursae-modern input[type="checkbox"] {
+	width: 16px;
+	height: 16px;
+	min-width: 16px;
+	margin: 0;
+	border: 1px solid var(--pm-check);
+	border-radius: 4px;
+	background: var(--pm-field);
+	box-shadow: none;
+}
+body.login.admin-theme-pursae-modern input[type="checkbox"]:checked {
+	border-color: var(--pm-accent);
+	background: var(--pm-accent);
+}
+body.login.admin-theme-pursae-modern input[type="checkbox"]:checked::before {
+	filter: brightness(0) invert(1);
+}
+
+/* Primary action: full width. */
+body.login.admin-theme-pursae-modern #login form p.submit { margin: 0; padding: 0; }
+body.login.admin-theme-pursae-modern .button-primary,
+body.login.admin-theme-pursae-modern #wp-submit {
+	float: none;
+	display: block;
+	width: 100%;
+	height: 36px;
+	min-height: 36px;
+	padding: 0 12px;
+	border: 0;
+	border-radius: 8px;
+	background: var(--pm-accent);
+	box-shadow: none;
+	color: #fff;
+	font-size: 14px;
+	font-weight: 500;
+	line-height: 36px;
+	text-shadow: none;
+	transition: background-color .15s, transform .15s;
+}
+body.login.admin-theme-pursae-modern .button-primary:hover,
+body.login.admin-theme-pursae-modern #wp-submit:hover { background: var(--pm-accent-hover); }
+body.login.admin-theme-pursae-modern .button-primary:active,
+body.login.admin-theme-pursae-modern #wp-submit:active { transform: scale(.97); }
+body.login.admin-theme-pursae-modern .button-primary:focus-visible,
+body.login.admin-theme-pursae-modern #wp-submit:focus-visible {
+	outline: 2px solid var(--pm-accent);
+	outline-offset: 2px;
+	box-shadow: none;
+}
+
+/* Secondary buttons (passkey, language "Change"). */
+body.login.admin-theme-pursae-modern .button:not(.button-primary):not(.wp-hide-pw) {
+	height: 36px;
+	min-height: 36px;
+	padding: 0 12px;
+	border: 1px solid var(--pm-border);
+	border-radius: 8px;
+	background: var(--pm-field);
+	box-shadow: none;
+	color: var(--pm-text);
+	font-size: 13px;
+	font-weight: 500;
+	line-height: 34px;
+}
+body.login.admin-theme-pursae-modern .button:not(.button-primary):not(.wp-hide-pw):hover {
+	border-color: var(--pm-border-hover);
+	background: var(--pm-hover);
+	color: var(--pm-text);
+}
+
+/* ---- Links below the form --------------------------------------------------------------------- */
+
+body.login.admin-theme-pursae-modern #nav,
+body.login.admin-theme-pursae-modern #backtoblog {
+	margin: 20px 0 0;
+	padding: 0;
+	color: var(--pm-muted);
+	font-size: 13px;
+	text-align: center;
+}
+body.login.admin-theme-pursae-modern #backtoblog { margin-top: 10px; }
+body.login.admin-theme-pursae-modern #nav a,
+body.login.admin-theme-pursae-modern #backtoblog a,
+body.login.admin-theme-pursae-modern .pm-lost-link {
+	color: var(--pm-text);
+	text-decoration: underline;
+	text-decoration-color: #d4d4d4;
+	text-underline-offset: 4px;
+	transition: text-decoration-color .3s ease-out;
+}
+body.login.admin-theme-pursae-modern #nav a:hover,
+body.login.admin-theme-pursae-modern #backtoblog a:hover,
+body.login.admin-theme-pursae-modern .pm-lost-link:hover {
+	color: var(--pm-text);
+	text-decoration-color: currentColor;
+}
+body.login.admin-theme-pursae-modern .pm-lost-link {
+	color: var(--pm-muted);
+	font-size: 12px;
+}
+/* The log-in screen has the link beside the Password label; #nav keeps only "Register". */
+body.login.login-action-login.admin-theme-pursae-modern #nav .wp-login-lost-password { display: none; }
+body.login.login-action-login.admin-theme-pursae-modern #nav:not(:has(.wp-login-register)) { display: none; }
+body.login.login-action-login.admin-theme-pursae-modern #nav { font-size: 0; }
+body.login.login-action-login.admin-theme-pursae-modern #nav a { font-size: 13px; }
+
+/* ---- WordPress's language switcher (shown when a language pack is installed) ------------------ */
+
+body.login.admin-theme-pursae-modern .language-switcher {
+	width: 100%;
+	max-width: 344px;
+	margin: 32px 0 0;
+	padding: 0;
+}
+body.login.admin-theme-pursae-modern #language-switcher {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 8px;
+	margin: 0;
+	padding: 0;
+}
+body.login.admin-theme-pursae-modern #language-switcher label {
+	display: flex;
+	margin: 0;
+	color: var(--pm-muted);
+}
+body.login.admin-theme-pursae-modern #language-switcher label .dashicons {
+	width: 18px;
+	height: 18px;
+	font-size: 18px;
+}
+body.login.admin-theme-pursae-modern #language-switcher select {
+	height: 36px;
+	min-height: 36px;
+	max-width: 220px;
+	padding: 0 28px 0 10px;
+	border: 1px solid var(--pm-border);
+	border-radius: 8px;
+	background-color: var(--pm-field);
+	box-shadow: none;
+	color: var(--pm-text);
+	font-size: 13px;
+}
+body.login.admin-theme-pursae-modern #language-switcher select:focus {
+	border-color: var(--pm-accent);
+	box-shadow: 0 0 0 3px var(--pm-ring);
+}
+
+/* ---- Light/dark switch ------------------------------------------------------------------------ */
+
+body.login.admin-theme-pursae-modern .pm-login-scheme {
+	position: fixed;
+	top: 16px;
+	right: 16px;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 34px;
+	height: 34px;
+	padding: 0;
+	border: 1px solid var(--pm-border);
+	border-radius: 9px;
+	background: var(--pm-field);
+	color: var(--pm-muted);
+	cursor: pointer;
+}
+body.login.admin-theme-pursae-modern .pm-login-scheme:hover { border-color: var(--pm-border-hover); color: var(--pm-text); }
+body.login.admin-theme-pursae-modern .pm-login-scheme:focus-visible { outline: 2px solid var(--pm-accent); outline-offset: 2px; }
+body.login.admin-theme-pursae-modern .pm-login-scheme :is(.pm-icon-sun, .pm-icon-moon) { position: absolute; top: 50%; left: 50%; display: block; width: 17px; height: 17px; margin: -8.5px 0 0 -8.5px; transition: opacity .25s, transform .35s cubic-bezier(.4, 0, .2, 1); }
+body.login.admin-theme-pursae-modern .pm-login-scheme .pm-icon-sun { opacity: 1; transform: rotate(0) scale(1); }
+body.login.admin-theme-pursae-modern .pm-login-scheme .pm-icon-moon { opacity: 0; transform: rotate(-90deg) scale(.6); }
+html.pm-content-dark body.login.admin-theme-pursae-modern .pm-login-scheme .pm-icon-sun { opacity: 0; transform: rotate(90deg) scale(.6); }
+html.pm-content-dark body.login.admin-theme-pursae-modern .pm-login-scheme .pm-icon-moon { opacity: 1; transform: rotate(0) scale(1); }
+@media (prefers-reduced-motion: reduce) { body.login.admin-theme-pursae-modern .pm-login-scheme :is(.pm-icon-sun, .pm-icon-moon) { transition: none; } }
+
+/* ---- Dark ------------------------------------------------------------------------------------- */
+
+html.pm-content-dark { background: #121212; color-scheme: dark; }
+html.pm-content-dark body.login.admin-theme-pursae-modern {
+	--pm-ground: #121212;
+	--pm-ink: #f2f2f2;
+	--pm-text: #ededed;
+	--pm-muted: #9a9a9a;
+	--pm-label: #c4c4c4;
+	--pm-border: #2e2e2e;
+	--pm-border-hover: #404040;
+	--pm-field: #1a1a1a;
+	--pm-hover: #222;
+	--pm-divider: #2a2a2a;
+	--pm-accent: #3d68ff;
+	--pm-accent-hover: #2f5cff;
+	--pm-ring: rgb(61 104 255 / .3);
+	--pm-notice: #1a1a1a;
+	--pm-error: #2a1616;
+	--pm-error-edge: #5a2626;
+	--pm-check: #474747;
+}
+html.pm-content-dark body.login.admin-theme-pursae-modern :is(#nav a, #backtoblog a, .pm-lost-link) { text-decoration-color: #4a4a4a; }
+html.pm-content-dark body.login.admin-theme-pursae-modern #language-switcher select {
+	background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 20 20'%3E%3Cpath d='M5 7.5l5 5 5-5' fill='none' stroke='%23bdbdbd' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+	background-size: 16px 16px;
+	background-position: right 8px center;
+	background-repeat: no-repeat;
+}
+
+@media screen and (max-width: 600px) {
+	body.login.admin-theme-pursae-modern { padding-top: 72px; justify-content: flex-start; }
+}

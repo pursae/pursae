@@ -45,6 +45,7 @@ type dashboardData struct {
 	MailSMTP                          template.HTML            // WPGO Mail SMTP widget
 	Plugin                            map[string]template.HTML // Wasm plugin widgets by id (plugins_ui.go)
 	News                              *dashboardNews           // Pursae News box: the latest release the Hub announced
+	Home                              *modernHome              // the Pursae Modern dashboard (admin_dashboard_modern.go)
 }
 
 // healthSummary is what the Site Health Status widget shows: the counts of the Site Health tests
@@ -203,9 +204,16 @@ func (s *Server) dashboard(c *gin.Context) {
 	var pluginIDs []string
 	pluginIDs, d.Plugin = s.pluginDashboardWidgets(c, u, d.Closed) // Wasm plugins (plugins_ui.go)
 	d.Normal, d.Side, d.Col3, d.Col4 = dashboardLayout(u, d.MailSMTP != "", pluginIDs...)
-	// Drag, collapse and move up/down of the boxes (postbox.js on top of jquery-ui-sortable).
-	s.pageAssets(c).Script("postbox").AddInline("postbox", `jQuery(function(){postboxes.add_postbox_toggles(pagenow);});`)
-	s.adminPage(c, "", "Dashboard", "index-php", "admin/dashboard", d, s.themeLoadNotices(c)...) // theme packages that failed to load (theme_safety.go)
+	page := "admin/dashboard"
+	if adminThemeFor(u).Modern() {
+		d.Home = s.modernHome(ctx, u, &d, postCounts["draft"])
+		page = "admin/dashboard-modern"
+		c.Set("wpgo.screenOptions", modernHomeScreenOptions)
+	} else {
+		// Drag, collapse and move up/down of the boxes (postbox.js on top of jquery-ui-sortable).
+		s.pageAssets(c).Script("postbox").AddInline("postbox", `jQuery(function(){postboxes.add_postbox_toggles(pagenow);});`)
+	}
+	s.adminPage(c, "", "Dashboard", "index-php", page, d, s.themeLoadNotices(c)...) // theme packages that failed to load (theme_safety.go)
 }
 
 // quickDraft saves the Quick Draft box (wp_dashboard_quick_press()).

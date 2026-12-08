@@ -3,4 +3,7 @@
 .editor-styles-wrapper{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-size:18px;line-height:1.7;color:#1e1e1e}
 .editor-styles-wrapper .is-root-container,.editor-styles-wrapper .wp-block-post-title,.editor-styles-wrapper .edit-post-visual-editor__post-title-wrapper{box-sizing:border-box;max-width:840px;margin-left:auto;margin-right:auto;padding-left:24px;padding-right:24px}
 .editor-styles-wrapper .wp-block-post-title{font-family:inherit;font-weight:600}
+/* The title sits inside the title wrapper, which already has the column and the side padding:
+   without this the title gets both and starts 24px right of the paragraphs. */
+.editor-styles-wrapper :is(.editor-visual-editor__post-title-wrapper,.edit-post-visual-editor__post-title-wrapper) .wp-block-post-title{max-width:none;padding-left:0;padding-right:0}
 .editor-styles-wrapper a{color:#2271b1}

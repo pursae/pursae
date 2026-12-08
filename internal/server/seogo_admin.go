@@ -1415,7 +1415,7 @@ func (s *Server) seogoDetailsCell(p *store.Post, o *seogoOptions, home string, i
 	if fk != "" {
 		row("Keyword", html.EscapeString(fk))
 	} else {
-		row("Keyword", `<span style="color:#a7aaad">Not set</span>`)
+		row("Keyword", `<span style="color:#646970">Not set</span>`)
 	}
 	if o.Modules["schema"] {
 		row("Schema", html.EscapeString(seogoPostSchemaLabel(p, o)))

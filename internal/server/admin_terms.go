@@ -185,6 +185,11 @@ func (s *Server) termRow(c *gin.Context, lab taxLabels, t *store.Term) termRow {
 	if lab.PostType != "" {
 		r.CountURL = "/wp-admin/edit?post_type=" + lab.PostType + "&" + lab.FilterParam + "=" + url.QueryEscape(t.Slug)
 	}
+	// The product list filters by category and tag only: for other product taxonomies (attributes,
+	// shipping classes) a link would list every product, so the count is shown without one.
+	if lab.PostType == "product" && lab.FilterParam != "product_cat" && lab.FilterParam != "product_tag" {
+		r.CountURL = ""
+	}
 	if lab.NoView {
 		r.ViewURL = ""
 	}

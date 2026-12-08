@@ -1,0 +1,316 @@
+/**
+ * Pursae Modern › the block editor (Pursae Editor) in dark mode.
+ *
+ * When the content area is dark (html.pm-content-dark, the header's light/dark switch) the editor follows:
+ * its header, sidebars, footer, popovers, menus, modals and fields turn dark. The writing canvas lives in
+ * an iframe; js/editor-dark.js gives it the matching style (the same rules as .pm-canvas-dark below, which
+ * also cover the canvas when the editor is not iframed). Light mode is left as WordPress draws it.
+ */
+
+html.pm-content-dark body.admin-theme-pursae-modern.block-editor-page {
+	--pm-ed-bg: #181818;
+	--pm-ed-raised: #1f1f1f;
+	--pm-ed-sunk: #101010;
+	--pm-ed-field: #121212;
+	--pm-ed-edge: #2b2b2b;
+	--pm-ed-edge-2: #383838;
+	--pm-ed-hover: #262626;
+	--pm-ed-ink: #ededed;
+	--pm-ed-ink-2: #b4b4b4;
+	--pm-ed-muted: #8a8a8a;
+	--pm-ed-link: #7d9bff;
+	/* the components' own theme variables (ThemeProvider) */
+	--wp-components-color-background: var(--pm-ed-bg);
+	--wp-components-color-foreground: var(--pm-ed-ink);
+	--wp-components-color-foreground-inverted: var(--pm-ed-bg);
+	--wp-components-color-gray-100: #222;
+	--wp-components-color-gray-200: #2b2b2b;
+	--wp-components-color-gray-300: #363636;
+	--wp-components-color-gray-400: #4a4a4a;
+	--wp-components-color-gray-600: #8a8a8a;
+	--wp-components-color-gray-700: #a6a6a6;
+	--wp-components-color-gray-800: #d0d0d0;
+	background: var(--pm-ed-sunk);
+	color-scheme: dark;
+}
+
+/* ── Surfaces ─────────────────────────────────────────────────────────────────────────────────────── */
+html.pm-content-dark body.admin-theme-pursae-modern.block-editor-page :is(
+	.interface-interface-skeleton__header,
+	.interface-interface-skeleton__sidebar,
+	.interface-interface-skeleton__secondary-sidebar,
+	.interface-interface-skeleton__footer,
+	.interface-interface-skeleton__actions,
+	.interface-complementary-area,
+	.interface-complementary-area-header,
+	.editor-header,
+	.edit-post-header,
+	.edit-widgets-header,
+	.components-panel__body-title,
+	.block-editor-block-breadcrumb,
+	.editor-layout__toggle-publish-panel,
+	.editor-layout__toggle-entities-saved-states-panel,
+	.editor-post-publish-panel,
+	.editor-post-publish-panel__header,
+	.editor-post-publish-panel__footer,
+	.editor-entities-saved-states__panel-header,
+	.components-panel,
+	.components-panel__header,
+	.components-panel__body,
+	.edit-post-meta-boxes-area,
+	.edit-post-meta-boxes-main,
+	.edit-post-layout__metaboxes,
+	.editor-list-view-sidebar,
+	.editor-inserter-sidebar,
+	.block-editor-inserter__main-area,
+	.block-editor-inserter__panel-header,
+	.block-editor-tabbed-sidebar,
+	.block-editor-tabbed-sidebar__tablist-and-close-button,
+	.block-editor-inserter__search,
+	.block-editor-inserter__tabs,
+	.edit-post-text-editor,
+	.editor-text-editor
+) {
+	border-color: var(--pm-ed-edge) !important;
+	background-color: var(--pm-ed-bg) !important;
+	color: var(--pm-ed-ink);
+}
+/* around the page */
+html.pm-content-dark body.admin-theme-pursae-modern.block-editor-page :is(.editor-visual-editor, .edit-post-visual-editor, .interface-interface-skeleton__content, .interface-interface-skeleton__body) {
+	background-color: var(--pm-ed-sunk) !important;
+}
+/* the title bar in the header */
+html.pm-content-dark body.admin-theme-pursae-modern.block-editor-page .editor-document-bar { background: var(--pm-ed-raised) !important; color: var(--pm-ed-ink-2); }
+html.pm-content-dark body.admin-theme-pursae-modern.block-editor-page .editor-document-bar:hover { background: var(--pm-ed-hover) !important; }
+
+/* floating parts: popovers, menus, the block toolbar, modals, snackbars stay as they are */
+html.pm-content-dark body.admin-theme-pursae-modern.block-editor-page :is(
+	.components-popover__content,
+	.components-dropdown-menu__menu,
+	.components-menu-group,
+	.components-modal__frame,
+	.components-modal__header,
+	.components-modal__content,
+	.block-editor-block-contextual-toolbar,
+	.block-editor-block-toolbar,
+	.components-toolbar,
+	.components-toolbar-group,
+	.block-editor-block-popover .components-toolbar,
+	.block-editor-inserter__quick-inserter,
+	.block-editor-inserter__preview-container,
+	.block-editor-inserter__menu,
+	.block-editor-link-control,
+	.block-editor-link-control__search-results-wrapper,
+	.block-editor-url-popover,
+	.components-autocomplete__results,
+	.editor-post-publish-panel__prepublish .components-panel__body,
+	.components-guide,
+	.components-guide__container
+) {
+	border-color: var(--pm-ed-edge-2) !important;
+	background-color: var(--pm-ed-raised) !important;
+	color: var(--pm-ed-ink);
+}
+html.pm-content-dark body.admin-theme-pursae-modern.block-editor-page :is(.components-popover__content, .components-modal__frame) {
+	box-shadow: 0 0 0 .5px var(--pm-ed-edge-2), 0 18px 48px rgb(0 0 0 / .55) !important;
+	outline-color: var(--pm-ed-edge-2) !important;
+}
+html.pm-content-dark body.admin-theme-pursae-modern.block-editor-page .components-modal__screen-overlay { background: rgb(0 0 0 / .55); }
+
+/* ── Text: black becomes white ───────────────────────────────────────────────────────────────────────
+   WordPress gives many labels and buttons a fixed #1e1e1e. Inside the editor's chrome everything takes the
+   surface's ink, except links, primary and destructive buttons and anything inside them. */
+html.pm-content-dark body.admin-theme-pursae-modern.block-editor-page :is(
+	.interface-interface-skeleton__header,
+	.interface-interface-skeleton__sidebar,
+	.interface-interface-skeleton__secondary-sidebar,
+	.interface-interface-skeleton__footer,
+	.interface-interface-skeleton__actions,
+	.components-popover,
+	.components-modal__frame,
+	.block-editor-block-contextual-toolbar,
+	.block-editor-block-toolbar
+) *:not(a, a *, .is-primary, .is-primary *, .is-destructive, .is-destructive *, .components-form-toggle *, .components-notice, .components-notice *, .editor-post-publish-button, .editor-post-publish-button *) {
+	color: inherit;
+}
+html.pm-content-dark body.admin-theme-pursae-modern.block-editor-page :is(.components-popover, .components-modal__frame) { color: var(--pm-ed-ink); }
+html.pm-content-dark body.admin-theme-pursae-modern.block-editor-page :is(
+	.components-base-control__help,
+	.components-form-token-field__help,
+	.block-editor-block-card__description,
+	.editor-post-panel__row-label,
+	.components-panel__body .components-base-control__label,
+	.block-editor-inserter__panel-title,
+	.block-editor-block-types-list__item-title,
+	.editor-post-last-revision__title,
+	.block-editor-inspector-controls-tabs__hint,
+	.components-menu-item__shortcut,
+	.components-menu-item__info,
+	.components-truncate.is-secondary,
+	.editor-post-url__panel-toggle,
+	.block-editor-block-breadcrumb__current,
+	.block-editor-block-breadcrumb__button
+) {
+	color: var(--pm-ed-ink-2) !important;
+}
+html.pm-content-dark body.admin-theme-pursae-modern.block-editor-page :is(.interface-interface-skeleton__sidebar, .components-popover, .components-modal__frame) a:not(.components-button, .block-editor-list-view-block-select-button, .pll_icon_add, .pll_icon_edit, .pll_icon_tick) { color: var(--pm-ed-link); }
+html.pm-content-dark body.admin-theme-pursae-modern.block-editor-page .components-button.is-link { color: var(--pm-ed-link); }
+
+/* ── Buttons, menus, tabs ─────────────────────────────────────────────────────────────────────────── */
+html.pm-content-dark body.admin-theme-pursae-modern.block-editor-page .components-button:not(.is-primary):not(.is-destructive):not(:disabled):not([aria-disabled="true"]):hover,
+html.pm-content-dark body.admin-theme-pursae-modern.block-editor-page .components-menu-item__button:hover,
+html.pm-content-dark body.admin-theme-pursae-modern.block-editor-page .block-editor-block-types-list__item:not(:disabled):hover,
+html.pm-content-dark body.admin-theme-pursae-modern.block-editor-page .components-panel__body-toggle:hover {
+	background: var(--pm-ed-hover) !important;
+	color: #fff !important;
+}
+html.pm-content-dark body.admin-theme-pursae-modern.block-editor-page .components-button.is-pressed:not(.is-primary),
+html.pm-content-dark body.admin-theme-pursae-modern.block-editor-page .components-button.is-pressed:not(.is-primary):hover {
+	background: #383838 !important;
+	color: #fff !important;
+}
+html.pm-content-dark body.admin-theme-pursae-modern.block-editor-page .components-button.is-secondary:not(:disabled) {
+	box-shadow: inset 0 0 0 1px var(--pm-ed-edge-2);
+	color: var(--pm-ed-ink);
+}
+html.pm-content-dark body.admin-theme-pursae-modern.block-editor-page .components-button.is-tertiary,
+html.pm-content-dark body.admin-theme-pursae-modern.block-editor-page .components-button.is-secondary:disabled { color: var(--pm-ed-ink-2); }
+html.pm-content-dark body.admin-theme-pursae-modern.block-editor-page .components-button:disabled:not(.is-primary),
+html.pm-content-dark body.admin-theme-pursae-modern.block-editor-page .components-button[aria-disabled="true"]:not(.is-primary) { opacity: .45; }
+html.pm-content-dark body.admin-theme-pursae-modern.block-editor-page :is(.components-panel__body, .components-panel__header, .components-menu-group + .components-menu-group, .block-editor-block-inspector .block-editor-block-card, .editor-post-publish-panel__prepublish .components-panel__body) {
+	border-color: var(--pm-ed-edge) !important;
+}
+html.pm-content-dark body.admin-theme-pursae-modern.block-editor-page :is(.components-tab-panel__tabs, [role="tablist"]) { border-color: var(--pm-ed-edge) !important; }
+html.pm-content-dark body.admin-theme-pursae-modern.block-editor-page [role="tab"] { color: var(--pm-ed-ink-2) !important; }
+html.pm-content-dark body.admin-theme-pursae-modern.block-editor-page [role="tab"][aria-selected="true"] { color: var(--pm-ed-ink) !important; }
+html.pm-content-dark body.admin-theme-pursae-modern.block-editor-page :is(.components-toolbar-group, .block-editor-block-toolbar__block-controls, .block-editor-block-toolbar .components-toolbar) { border-color: var(--pm-ed-edge-2) !important; }
+html.pm-content-dark body.admin-theme-pursae-modern.block-editor-page .block-editor-block-icon:not(.has-colors) { color: var(--pm-ed-ink) !important; }
+html.pm-content-dark body.admin-theme-pursae-modern.block-editor-page .components-menu-items-choice.is-selected,
+html.pm-content-dark body.admin-theme-pursae-modern.block-editor-page .components-menu-item__button.is-active { background: var(--pm-ed-hover) !important; }
+html.pm-content-dark body.admin-theme-pursae-modern.block-editor-page hr,
+html.pm-content-dark body.admin-theme-pursae-modern.block-editor-page .components-menu-group__label { border-color: var(--pm-ed-edge) !important; }
+
+/* ── Fields ───────────────────────────────────────────────────────────────────────────────────────── */
+html.pm-content-dark body.admin-theme-pursae-modern.block-editor-page :is(
+	.components-text-control__input,
+	.components-textarea-control__input,
+	.components-select-control__input,
+	.components-input-control__input,
+	.components-combobox-control__input,
+	.components-form-token-field__input-container,
+	.components-search-control__input,
+	.block-editor-inserter__search input,
+	.block-editor-url-input__input,
+	.components-base-control input[type="text"],
+	.components-base-control input[type="number"],
+	.components-base-control input[type="url"],
+	.components-base-control textarea,
+	.edit-post-meta-boxes-area input,
+	.edit-post-meta-boxes-area textarea,
+	.edit-post-meta-boxes-area select
+) {
+	border-color: var(--pm-ed-edge-2) !important;
+	background: var(--pm-ed-field) !important;
+	color: var(--pm-ed-ink) !important;
+}
+html.pm-content-dark body.admin-theme-pursae-modern.block-editor-page .components-input-control__backdrop { border-color: var(--pm-ed-edge-2) !important; }
+html.pm-content-dark body.admin-theme-pursae-modern.block-editor-page :is(.components-input-control__container, .components-select-control .components-input-control__container) { background: var(--pm-ed-field) !important; }
+html.pm-content-dark body.admin-theme-pursae-modern.block-editor-page :is(input, textarea)::placeholder { color: var(--pm-ed-muted) !important; }
+html.pm-content-dark body.admin-theme-pursae-modern.block-editor-page .components-checkbox-control__input:not(:checked),
+html.pm-content-dark body.admin-theme-pursae-modern.block-editor-page .components-radio-control__input:not(:checked) { border-color: var(--pm-ed-ink-2) !important; background: transparent !important; }
+html.pm-content-dark body.admin-theme-pursae-modern.block-editor-page .components-form-toggle:not(.is-checked) .components-form-toggle__track { border-color: var(--pm-ed-ink-2); background: transparent; }
+html.pm-content-dark body.admin-theme-pursae-modern.block-editor-page .components-form-toggle:not(.is-checked) .components-form-toggle__thumb { border-color: var(--pm-ed-ink-2); background: var(--pm-ed-ink-2); }
+
+/* ── The canvas when it is not in an iframe (meta boxes on): same rules as js/editor-dark.js ────────── */
+html.pm-content-dark body.admin-theme-pursae-modern.block-editor-page .editor-styles-wrapper {
+	--wp--preset--color--base: #181818;
+	--wp--preset--color--contrast: #ededed;
+	--wp--preset--color--background: #181818;
+	--wp--preset--color--foreground: #ededed;
+	background: #181818 !important;
+	color: #e6e6e6 !important;
+}
+html.pm-content-dark body.admin-theme-pursae-modern.block-editor-page .editor-styles-wrapper :is(h1, h2, h3, h4, h5, h6, .editor-post-title, .wp-block-post-title):not(.has-text-color) { color: #f2f2f2 !important; }
+html.pm-content-dark body.admin-theme-pursae-modern.block-editor-page .editor-styles-wrapper a:not(.has-text-color) { color: var(--pm-ed-link); }
+html.pm-content-dark body.admin-theme-pursae-modern.block-editor-page .editor-styles-wrapper [data-rich-text-placeholder]::after { color: rgb(255 255 255 / .42) !important; opacity: 1; }
+html.pm-content-dark body.admin-theme-pursae-modern.block-editor-page .editor-styles-wrapper :is(.is-root-container, .wp-block-post-content):not(.has-background) { background: transparent !important; color: inherit !important; }
+
+/* segmented controls (font size, alignment), bordered items (colour, gradient) */
+html.pm-content-dark body.admin-theme-pursae-modern.block-editor-page .components-toggle-group-control { border-color: var(--pm-ed-edge-2) !important; background: var(--pm-ed-field) !important; }
+html.pm-content-dark body.admin-theme-pursae-modern.block-editor-page .components-toggle-group-control-option-base { color: var(--pm-ed-ink-2) !important; }
+html.pm-content-dark body.admin-theme-pursae-modern.block-editor-page .components-toggle-group-control-option-base[aria-checked="true"],
+html.pm-content-dark body.admin-theme-pursae-modern.block-editor-page .components-toggle-group-control-option-base[data-active-item] { color: #fff !important; }
+html.pm-content-dark body.admin-theme-pursae-modern.block-editor-page .components-toggle-group-control > div:not([class*="option"]):empty { background: #383838 !important; }
+html.pm-content-dark body.admin-theme-pursae-modern.block-editor-page :is(.components-tools-panel-item, .components-item-group, .components-item, .block-editor-tools-panel-color-gradient-settings__item) { border-color: var(--pm-ed-edge-2) !important; }
+html.pm-content-dark body.admin-theme-pursae-modern.block-editor-page :is(.components-tools-panel, .components-tools-panel-header) { border-color: var(--pm-ed-edge) !important; }
+/* parts WordPress paints #fff by name */
+html.pm-content-dark body.admin-theme-pursae-modern.block-editor-page :is(
+	.block-editor-tabbed-sidebar__close-button,
+	.block-editor-inserter__panel-content,
+	.block-editor-inserter__category-panel,
+	.block-editor-block-patterns-explorer__sidebar,
+	.block-editor-inserter__media-tabs-container,
+	.editor-post-featured-image__toggle,
+	.editor-post-featured-image__preview,
+	.block-editor-block-switcher__popover__preview__parent .block-editor-block-switcher__preview,
+	.editor-post-publish-panel__content,
+	.editor-post-taxonomies__hierarchical-terms-list,
+	.components-form-token-field__suggestions-list
+) {
+	background-color: var(--pm-ed-bg) !important;
+	color: var(--pm-ed-ink);
+}
+html.pm-content-dark body.admin-theme-pursae-modern.block-editor-page :is(.editor-post-featured-image__toggle, .editor-post-featured-image__preview) { background-color: var(--pm-ed-raised) !important; }
+
+/* List View rows are links: they take the surface's ink, not the link colour */
+html.pm-content-dark body.admin-theme-pursae-modern.block-editor-page .block-editor-list-view-block-select-button { color: var(--pm-ed-ink) !important; }
+html.pm-content-dark body.admin-theme-pursae-modern.block-editor-page .block-editor-list-view-leaf:not(.is-selected) .block-editor-list-view-block-contents:hover { background: var(--pm-ed-hover) !important; }
+
+/* featured image: the hairline around the picture and the Replace / Remove buttons over it */
+html.pm-content-dark body.admin-theme-pursae-modern.block-editor-page .editor-post-featured-image__preview { border-color: var(--pm-ed-edge-2) !important; outline-color: var(--pm-ed-edge-2) !important; }
+html.pm-content-dark body.admin-theme-pursae-modern.block-editor-page .editor-post-featured-image__action { background: rgb(24 24 24 / .82) !important; color: var(--pm-ed-ink) !important; -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+
+/* plain checkboxes from plugins (Languages › Duplicate content): a visible edge */
+html.pm-content-dark body.admin-theme-pursae-modern.block-editor-page .interface-complementary-area input[type="checkbox"]:not(.components-checkbox-control__input):not(:checked) { border-color: var(--pm-ed-ink-2) !important; background: transparent !important; }
+
+/* Notices above the canvas ("The backup of this post in your browser is different…", save errors): WordPress
+   paints them pale yellow / red / green, which glares on the dark editor and its action button lost its label
+   (light text on the pale ground). Dark tints per status, light text, outline buttons. */
+html.pm-content-dark body.admin-theme-pursae-modern.block-editor-page #wpbody .components-notice {
+	--pm-ed-notice: 125 155 255;
+	margin: 0;
+	padding: 10px 14px 10px 16px;
+	border: 0;
+	border-bottom: 1px solid rgb(var(--pm-ed-notice) / .22);
+	background: color-mix(in srgb, rgb(var(--pm-ed-notice)) 10%, var(--pm-ed-bg));
+	color: var(--pm-ed-ink);
+}
+html.pm-content-dark body.admin-theme-pursae-modern.block-editor-page #wpbody .components-notice.is-warning { --pm-ed-notice: 240 176 64; }
+html.pm-content-dark body.admin-theme-pursae-modern.block-editor-page #wpbody .components-notice.is-error { --pm-ed-notice: 240 96 86; }
+html.pm-content-dark body.admin-theme-pursae-modern.block-editor-page #wpbody .components-notice.is-success { --pm-ed-notice: 70 190 120; }
+html.pm-content-dark body.admin-theme-pursae-modern.block-editor-page #wpbody .components-notice :is(.components-notice__content, .components-notice__content p) { color: var(--pm-ed-ink); }
+html.pm-content-dark body.admin-theme-pursae-modern.block-editor-page #wpbody .components-notice a:not(.components-button) { color: rgb(var(--pm-ed-notice)); }
+html.pm-content-dark body.admin-theme-pursae-modern.block-editor-page #wpbody .components-notice .components-button:not(.components-notice__dismiss) {
+	height: 30px;
+	padding: 0 12px;
+	border: 0;
+	border-radius: 8px;
+	background: rgb(255 255 255 / .04);
+	box-shadow: inset 0 0 0 1px rgb(var(--pm-ed-notice) / .45);
+	color: var(--pm-ed-ink);
+	font-weight: 500;
+}
+html.pm-content-dark body.admin-theme-pursae-modern.block-editor-page #wpbody .components-notice .components-button:not(.components-notice__dismiss):is(:hover, :focus-visible) {
+	background: rgb(var(--pm-ed-notice) / .16);
+	color: #fff;
+	outline: 0;
+}
+html.pm-content-dark body.admin-theme-pursae-modern.block-editor-page #wpbody .components-notice .components-notice__dismiss { color: var(--pm-ed-ink-2); }
+html.pm-content-dark body.admin-theme-pursae-modern.block-editor-page #wpbody .components-notice .components-notice__dismiss:hover { color: var(--pm-ed-ink); background: var(--pm-ed-hover); }
+
+/* ── Widgets screen: the widget-area panels sit in the page, not in the iframe; their title button kept
+ * WordPress's #1e1e1e (unreadable on the dark panel) and the appender a white edge. */
+html.pm-content-dark body.admin-theme-pursae-modern #wpbody .wp-block-widget-area > .components-panel__body { border-color: var(--pm-ed-edge, #2b2b2b); background: var(--pm-ed-raised, #1f1f1f); }
+html.pm-content-dark body.admin-theme-pursae-modern #wpbody .wp-block-widget-area .components-panel__body-toggle { color: var(--pm-ed-ink, #ededed); }
+html.pm-content-dark body.admin-theme-pursae-modern #wpbody .wp-block-widget-area .components-panel__body-toggle :is(svg, .components-panel__arrow) { color: var(--pm-ed-ink-2, #b4b4b4); fill: currentColor; }
+html.pm-content-dark body.admin-theme-pursae-modern #wpbody .wp-block-widget-area .block-editor-button-block-appender { box-shadow: inset 0 0 0 1px var(--pm-ed-edge-2, #383838); color: var(--pm-ed-ink-2, #b4b4b4); }

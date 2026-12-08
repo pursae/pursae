@@ -1,0 +1,710 @@
+/**
+ * Pursae Modern › top bar.
+ *
+ * WordPress's toolbar (#wpadminbar, partials/admin-bar.html) drawn as a 56px header: on the left, over
+ * the dark menu, the Pursae mark and name; then "site › screen" as a
+ * breadcrumb; on the right the toolbar's own items (comments, Cache, maintenance, any plugin node) as
+ * buttons, "New" as the primary button, and the account menu as an avatar. Every node, link and menu of
+ * the toolbar stays; only its drawing changes. From 783px up; on phones WordPress's toolbar is kept.
+ * Scoped to body.admin-theme-pursae-modern so it outranks the colour scheme's #wpadminbar rules.
+ */
+
+body.admin-theme-pursae-modern {
+	--pm-bar-h: 56px;
+	--pm-bar-bg: #181818;
+	--pm-bar-edge: #222;
+	--pm-bar-ink: #ededed;
+	--pm-bar-muted: #9a9a9a;
+	--pm-bar-faint: #5c5c5c;
+	--pm-bar-hover: #202020;
+	--pm-bar-btn: linear-gradient(#272727, #1d1d1d);
+	--pm-bar-btn-hover: linear-gradient(#2e2e2e, #232323);
+	--pm-bar-btn-shadow: inset 0 0 0 .5px rgb(255 255 255 / .06), inset 0 1px 0 rgb(255 255 255 / .05), 0 1px 1px rgb(0 0 0 / .3);
+	--pm-bar-accent: linear-gradient(#3d68ff, #2c57f2);
+	--pm-bar-accent-hover: linear-gradient(#4a72ff, #3361ff);
+	--pm-bar-accent-shadow: inset 0 1px 0 rgb(255 255 255 / .14), 0 1px 2px rgb(0 0 0 / .35);
+	--pm-bar-pop: #1a1a1a;
+	--pm-bar-pop-edge: #2a2a2a;
+	--pm-bar-pop-hover: #242424;
+}
+
+/* Shared with menu.css and the site toolbar. The reference's face, Geist (fonts/LICENSE-Geist.txt); characters it lacks fall back to the system font. */
+@font-face { font-family: "Geist"; font-weight: 400; font-display: swap; src: url(../../fonts/geist-400.woff2) format("woff2"); }
+@font-face { font-family: "Geist"; font-weight: 500; font-display: swap; src: url(../../fonts/geist-500.woff2) format("woff2"); }
+@font-face { font-family: "Geist"; font-weight: 600; font-display: swap; src: url(../../fonts/geist-600.woff2) format("woff2"); }
+body.admin-theme-pursae-modern #adminmenu,
+body.admin-theme-pursae-modern #wpadminbar {
+	font-family: "Geist", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+/* Phones keep WordPress's toolbar: hide what only the header uses. */
+body.admin-theme-pursae-modern #wpadminbar .pm-brand-name,
+body.admin-theme-pursae-modern #wpadminbar #wp-admin-bar-pm-crumb,
+body.admin-theme-pursae-modern #wpadminbar .pm-site-initial,
+body.admin-theme-pursae-modern #wpadminbar .pm-site-switch,
+body.admin-theme-pursae-modern #wpadminbar .pm-bar-icon,
+body.admin-theme-pursae-modern #wpadminbar #wp-admin-bar-pm-scheme {
+	display: none;
+}
+
+@media screen and (min-width: 783px) {
+
+	/* ---- Frame -------------------------------------------------------------------------------- */
+
+	/* WordPress pads html by its toolbar height variable; html cannot see body's --pm-bar-h, so the
+	   variable itself is set here (every other user of it follows). */
+	html.wp-toolbar:has(body.admin-theme-pursae-modern) { --wp-admin--admin-bar--height: 56px; }
+
+	body.admin-theme-pursae-modern #wpadminbar {
+		height: var(--pm-bar-h);
+		min-width: 0;
+		background: var(--pm-bar-bg);
+		border-bottom: .5px solid var(--pm-bar-edge);
+		box-sizing: border-box;
+		color: var(--pm-bar-ink);
+		font-size: 13px;
+	}
+	body.admin-theme-pursae-modern #wpadminbar .quicklinks {
+		display: flex;
+		align-items: center;
+		height: 100%;
+		padding-right: 16px;
+	}
+	body.admin-theme-pursae-modern #wpadminbar .quicklinks > ul {
+		display: flex;
+		align-items: center;
+		height: 100%;
+	}
+	body.admin-theme-pursae-modern #wpadminbar #wp-admin-bar-root-default { flex: 1; min-width: 0; }
+	body.admin-theme-pursae-modern #wpadminbar .quicklinks > ul > li#wp-admin-bar-menu-toggle { display: none; }
+	body.admin-theme-pursae-modern #wpadminbar #wp-admin-bar-top-secondary { flex: none; float: none; }
+	body.admin-theme-pursae-modern #wpadminbar .quicklinks > ul > li {
+		float: none;
+		display: flex;
+		align-items: center;
+		height: 100%;
+	}
+
+	/* Neutral items: no WordPress hover colours; the buttons below bring their own. */
+	body.admin-theme-pursae-modern #wpadminbar .ab-item,
+	body.admin-theme-pursae-modern #wpadminbar a.ab-item,
+	body.admin-theme-pursae-modern #wpadminbar > #wp-toolbar span.ab-label,
+	body.admin-theme-pursae-modern #wpadminbar > #wp-toolbar span.noticon {
+		color: var(--pm-bar-ink);
+	}
+	body.admin-theme-pursae-modern #wpadminbar .ab-icon,
+	body.admin-theme-pursae-modern #wpadminbar .ab-icon:before,
+	body.admin-theme-pursae-modern #wpadminbar .ab-item:before,
+	body.admin-theme-pursae-modern #wpadminbar .ab-item:after {
+		color: var(--pm-bar-muted);
+	}
+	body.admin-theme-pursae-modern #wpadminbar:not(.mobile) .ab-top-menu > li:hover > .ab-item,
+	body.admin-theme-pursae-modern #wpadminbar:not(.mobile) .ab-top-menu > li > .ab-item:focus,
+	body.admin-theme-pursae-modern #wpadminbar .ab-top-menu > li.menupop.hover > .ab-item,
+	body.admin-theme-pursae-modern #wpadminbar.nojq .quicklinks .ab-top-menu > li > .ab-item:focus,
+	body.admin-theme-pursae-modern #wpadminbar.nojs .ab-top-menu > li.menupop:hover > .ab-item {
+		background: transparent;
+		color: var(--pm-bar-ink);
+	}
+	body.admin-theme-pursae-modern #wpadminbar:not(.mobile) > #wp-toolbar li:hover span.ab-label,
+	body.admin-theme-pursae-modern #wpadminbar:not(.mobile) > #wp-toolbar li.hover span.ab-label,
+	body.admin-theme-pursae-modern #wpadminbar:not(.mobile) > #wp-toolbar a:focus span.ab-label {
+		color: inherit;
+	}
+	body.admin-theme-pursae-modern #wpadminbar:not(.mobile) li:hover .ab-icon:before,
+	body.admin-theme-pursae-modern #wpadminbar:not(.mobile) li:hover .ab-item:before,
+	body.admin-theme-pursae-modern #wpadminbar li.hover .ab-icon:before,
+	body.admin-theme-pursae-modern #wpadminbar li:hover .ab-icon:before,
+	body.admin-theme-pursae-modern #wpadminbar li .ab-item:focus .ab-icon:before {
+		color: var(--pm-bar-ink);
+	}
+
+	/* ---- Brand zone, over the dark menu ------------------------------------------------------- */
+
+	body.admin-theme-pursae-modern #wpadminbar #wp-admin-bar-wp-logo {
+		position: relative;
+		width: var(--pm-menu-w, 224px);
+		margin-bottom: -1px; /* covers the bar's light bottom edge */
+		height: calc(100% + 1px);
+		background: var(--pm-menu-bg, #141414);
+		border-right: .5px solid var(--pm-menu-edge, #222);
+		border-bottom: .5px solid var(--pm-menu-edge, #222);
+		box-sizing: border-box;
+	}
+	/* Dark mode in the block editor (no admin menu under the brand zone): the bar is one even colour end to end.
+	   Elsewhere the brand zone stays the menu's darker block. */
+	html.pm-content-dark body.admin-theme-pursae-modern.block-editor-page #wpadminbar #wp-admin-bar-wp-logo {
+		margin-bottom: 0;
+		height: 100%;
+		background: transparent;
+		border-right: 0;
+		border-bottom: 0;
+	}
+	body.admin-theme-pursae-modern #wpadminbar #wp-admin-bar-wp-logo > .ab-item,
+	body.admin-theme-pursae-modern #wpadminbar:not(.mobile) .ab-top-menu > li#wp-admin-bar-wp-logo:hover > .ab-item {
+		display: flex;
+		align-items: center;
+		gap: 12px;
+		width: 100%;
+		height: 100%;
+		padding: 0 0 0 22px;
+		box-sizing: border-box;
+		background: transparent;
+		color: #ededed;
+	}
+	html body.admin-theme-pursae-modern #wpadminbar #wp-toolbar #wp-admin-bar-root-default #wp-admin-bar-wp-logo > .ab-item span.ab-icon {
+		width: 20px !important;
+		height: 20px !important;
+		margin: 0 !important;
+		background-size: 20px 20px !important;
+		flex: none;
+	}
+	body.admin-theme-pursae-modern #wpadminbar #wp-admin-bar-wp-logo .pm-brand-name {
+		display: block;
+		color: #ededed;
+		font-size: 14px;
+		font-weight: 500;
+		line-height: 20px;
+		letter-spacing: -.015em;
+	}
+
+
+	/* Folded menu (by the user, or automatically up to 960px): only the mark. */
+	body.admin-theme-pursae-modern.folded #wpadminbar #wp-admin-bar-wp-logo { width: 36px; }
+	body.admin-theme-pursae-modern.folded #wpadminbar #wp-admin-bar-wp-logo > .ab-item { justify-content: center; padding: 0; }
+	body.admin-theme-pursae-modern.folded #wpadminbar #wp-admin-bar-wp-logo .pm-brand-name { display: none; }
+
+	/* Sidebar fold button at the right of the brand zone (it clicks WordPress's #collapse-button, which
+	   the header replaces: the menu's own "Collapse Menu" row is hidden). */
+	body.admin-theme-pursae-modern #adminmenu #collapse-menu { display: none; }
+	body.admin-theme-pursae-modern #wpadminbar .pm-bar-icon {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		width: 28px;
+		height: 28px;
+		padding: 0;
+		border: 0;
+		border-radius: 6px;
+		background: transparent;
+		color: var(--pm-bar-muted);
+		cursor: pointer;
+		transition: background-color .15s, color .15s;
+	}
+	body.admin-theme-pursae-modern #wpadminbar .pm-bar-icon:hover { background: var(--pm-bar-hover); color: var(--pm-bar-ink); }
+	/* No focus ring in the bar (it stayed on after a click): focus shows as the hover fill instead. */
+	body.admin-theme-pursae-modern #wpadminbar :is(.pm-bar-icon, .ab-item, button):is(:focus, :focus-visible) { outline: 0; box-shadow: none; }
+	body.admin-theme-pursae-modern #wpadminbar .pm-bar-icon:focus-visible { background: var(--pm-bar-hover); color: var(--pm-bar-ink); }
+	body.admin-theme-pursae-modern #wpadminbar .pm-bar-icon svg { display: block; flex: none; }
+	body.admin-theme-pursae-modern #wpadminbar #wp-admin-bar-wp-logo > .ab-item { width: auto; flex: 1; min-width: 0; }
+	body.admin-theme-pursae-modern #wpadminbar #pm-menu-fold {
+		position: absolute;
+		top: 50%;
+		right: 12px;
+		transform: translateY(-50%);
+	}
+	body.admin-theme-pursae-modern.folded #wpadminbar #wp-admin-bar-wp-logo > .ab-item { display: none; }
+	body.admin-theme-pursae-modern.folded #wpadminbar #pm-menu-fold { right: auto; left: 50%; transform: translate(-50%, -50%); }
+
+	/* Light/dark switch of the content area: the sun in light, the moon in dark. */
+	body.admin-theme-pursae-modern #wpadminbar #wp-admin-bar-pm-scheme { display: flex; margin-left: 2px; }
+	body.admin-theme-pursae-modern #wpadminbar #pm-scheme-toggle { width: 28px; height: 28px; border-radius: 7px; }
+	/* the icon group (bell, search, light/dark) stands a little apart from the buttons, its icons close together */
+	body.admin-theme-pursae-modern #wpadminbar #wp-admin-bar-top-secondary { display: flex; align-items: center; margin-left: 12px; }
+	/* a faint grey rule between the icons (bell | light/dark | account) */
+	body.admin-theme-pursae-modern #wpadminbar #wp-admin-bar-top-secondary > li:not([hidden]) ~ li:not([hidden]):not(#wp-admin-bar-pm-search) { display: flex; align-items: center; margin-left: 0 !important; }
+	body.admin-theme-pursae-modern #wpadminbar #wp-admin-bar-top-secondary > li:not([hidden]) ~ li:not([hidden]):not(#wp-admin-bar-pm-search)::before {
+		content: "";
+		display: block;
+		flex: none;
+		width: 1px;
+		height: 16px;
+		margin: 0 8px;
+		background: rgb(255 255 255 / .14);
+	}
+
+	/* ---- Breadcrumb: site › screen ------------------------------------------------------------ */
+
+	body.admin-theme-pursae-modern #wpadminbar #wp-admin-bar-site-name { margin-left: 20px; }
+	body.admin-theme-pursae-modern #wpadminbar #wp-admin-bar-site-name > .ab-item {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		height: 32px;
+		padding: 0 6px 0 4px;
+		border-radius: 8px;
+		color: var(--pm-bar-ink);
+		font-size: 13px;
+		font-weight: 500;
+		letter-spacing: -.01em;
+	}
+	body.admin-theme-pursae-modern #wpadminbar:not(.mobile) .ab-top-menu > li#wp-admin-bar-site-name:hover > .ab-item {
+		background: var(--pm-bar-hover);
+	}
+	/* WordPress puts a house icon before the site name. */
+	body.admin-theme-pursae-modern #wpadminbar #wp-admin-bar-site-name > .ab-item:before { display: none; }
+	body.admin-theme-pursae-modern #wpadminbar .pm-site-initial {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		width: 20px;
+		height: 20px;
+		border: .5px solid #3d3d3d;
+		border-radius: 5px;
+		box-sizing: border-box;
+		background: #2a2a2a;
+		box-shadow: 0 1px 2px rgb(0 0 0 / .5);
+		color: var(--pm-bar-ink);
+		font-size: 11px;
+		font-weight: 500;
+		line-height: 1;
+	}
+	body.admin-theme-pursae-modern #wpadminbar .pm-site-switch {
+		display: block;
+		flex: none;
+		margin-left: -2px;
+		color: var(--pm-bar-muted);
+	}
+	body.admin-theme-pursae-modern #wpadminbar #wp-admin-bar-pm-crumb {
+		display: flex;
+		gap: 10px;
+		margin-left: 4px;
+		min-width: 0;
+	}
+	body.admin-theme-pursae-modern #wpadminbar .pm-crumb-sep {
+		width: 6px;
+		height: 6px;
+		border: solid var(--pm-bar-faint);
+		border-width: 1.5px 1.5px 0 0;
+		transform: rotate(45deg);
+	}
+	body.admin-theme-pursae-modern #wpadminbar .pm-crumb-title {
+		overflow: hidden;
+		color: var(--pm-bar-ink);
+		font-size: 13px;
+		font-weight: 500;
+		letter-spacing: -.01em;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
+	/* ---- Actions on the right ----------------------------------------------------------------- */
+
+	body.admin-theme-pursae-modern #wpadminbar #wp-admin-bar-comments { margin-left: auto; }
+	body.admin-theme-pursae-modern #wpadminbar #wp-admin-bar-new-content { order: 20; }
+
+	/* Secondary buttons: comments, Cache, maintenance, plugin nodes. */
+	body.admin-theme-pursae-modern #wpadminbar #wp-admin-bar-root-default > li:not(#wp-admin-bar-wp-logo):not(#wp-admin-bar-site-name):not(#wp-admin-bar-pm-crumb):not(#wp-admin-bar-menu-toggle) {
+		margin-left: 6px;
+	}
+	body.admin-theme-pursae-modern #wpadminbar #wp-admin-bar-comments { margin-left: auto !important; }
+	body.admin-theme-pursae-modern #wpadminbar #wp-admin-bar-root-default > li:not(#wp-admin-bar-wp-logo):not(#wp-admin-bar-site-name) > .ab-item {
+		display: flex;
+		align-items: center;
+		gap: 6px;
+		height: 28px;
+		padding: 0 9px;
+		box-sizing: border-box;
+		border: 0;
+		border-radius: 7px;
+		background: var(--pm-bar-btn);
+		box-shadow: var(--pm-bar-btn-shadow);
+		color: var(--pm-bar-ink);
+		font-size: 12.5px;
+		font-weight: 500;
+		line-height: 1;
+	}
+	body.admin-theme-pursae-modern #wpadminbar:not(.mobile) #wp-admin-bar-root-default > li:not(#wp-admin-bar-wp-logo):not(#wp-admin-bar-site-name):hover > .ab-item,
+	body.admin-theme-pursae-modern #wpadminbar #wp-admin-bar-root-default > li:not(#wp-admin-bar-wp-logo):not(#wp-admin-bar-site-name).hover > .ab-item {
+		background: var(--pm-bar-btn-hover);
+	}
+	body.admin-theme-pursae-modern #wpadminbar #wp-admin-bar-root-default > li > .ab-item .ab-icon:before { color: var(--pm-bar-ink); }
+	body.admin-theme-pursae-modern #wpadminbar #wp-admin-bar-root-default > li > .ab-item .ab-icon,
+	body.admin-theme-pursae-modern #wpadminbar #wp-admin-bar-root-default > li > .ab-item .ab-icon:before {
+		position: static;
+		top: auto !important;
+		width: 14px;
+		height: 14px;
+		margin: 0;
+		padding: 0;
+		font-size: 14px;
+		line-height: 14px;
+	}
+	/* The site's admin-bar.css pads the icons (4px 0) and lifts their glyphs per node; in a 32px button
+	   that left them off centre. One 16px box, no padding, the glyph on a 16px line. */
+	body.admin-theme-pursae-modern #wpadminbar #wp-toolbar #wp-admin-bar-root-default > li > .ab-item > .ab-icon {
+		display: block;
+		flex: none;
+		width: 14px;
+		height: 14px;
+		margin: 0 !important;
+		padding: 0 !important;
+		line-height: 14px;
+	}
+	body.admin-theme-pursae-modern #wpadminbar #wp-toolbar #wp-admin-bar-root-default > li > .ab-item > .ab-icon:before {
+		display: block;
+		position: static;
+		top: auto !important;
+		width: 14px;
+		height: 14px;
+		padding: 0;
+		font-size: 14px;
+		line-height: 14px;
+	}
+	body.admin-theme-pursae-modern #wpadminbar #wp-toolbar #wp-admin-bar-root-default > li > .ab-item > .ab-label { height: auto; padding: 0; line-height: 14px; }
+	body.admin-theme-pursae-modern #wpadminbar #wp-admin-bar-comments .ab-label {
+		color: var(--pm-bar-muted);
+		font-weight: 500;
+	}
+	body.admin-theme-pursae-modern #wpadminbar #wp-toolbar #wp-admin-bar-comments .ab-label.count-0 { display: none; }
+
+	/* Primary: New. */
+	body.admin-theme-pursae-modern #wpadminbar #wp-toolbar #wp-admin-bar-root-default > li#wp-admin-bar-new-content > .ab-item,
+	body.admin-theme-pursae-modern #wpadminbar:not(.mobile) #wp-toolbar #wp-admin-bar-root-default > li#wp-admin-bar-new-content:hover > .ab-item,
+	body.admin-theme-pursae-modern #wpadminbar #wp-toolbar #wp-admin-bar-root-default > li#wp-admin-bar-new-content.hover > .ab-item {
+		border: 0;
+		background: var(--pm-bar-accent);
+		box-shadow: var(--pm-bar-accent-shadow);
+		color: #fff;
+	}
+	body.admin-theme-pursae-modern #wpadminbar:not(.mobile) #wp-toolbar #wp-admin-bar-root-default > li#wp-admin-bar-new-content:hover > .ab-item,
+	body.admin-theme-pursae-modern #wpadminbar #wp-toolbar #wp-admin-bar-root-default > li#wp-admin-bar-new-content.hover > .ab-item {
+		background: var(--pm-bar-accent-hover);
+	}
+	body.admin-theme-pursae-modern #wpadminbar #wp-toolbar #wp-admin-bar-new-content > .ab-item .ab-label,
+	body.admin-theme-pursae-modern #wpadminbar #wp-toolbar #wp-admin-bar-new-content > .ab-item .ab-icon:before,
+	body.admin-theme-pursae-modern #wpadminbar:not(.mobile) #wp-admin-bar-new-content:hover > .ab-item .ab-icon:before,
+	body.admin-theme-pursae-modern #wpadminbar:not(.mobile) > #wp-toolbar #wp-admin-bar-new-content:hover span.ab-label {
+		color: #fff;
+	}
+
+	/* Account: the avatar alone ("Howdy, name" stays for screen readers through the menu). */
+	body.admin-theme-pursae-modern #wpadminbar #wp-admin-bar-top-secondary > #wp-admin-bar-my-account { margin-left: 10px; }
+	body.admin-theme-pursae-modern #wpadminbar #wp-admin-bar-my-account > .ab-item,
+	body.admin-theme-pursae-modern #wpadminbar:not(.mobile) .ab-top-menu > li#wp-admin-bar-my-account:hover > .ab-item {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		width: 32px;
+		height: 32px;
+		padding: 0;
+		border: 0;
+		border-radius: 8px;
+		box-sizing: border-box;
+		background: transparent;
+		font-size: 0;
+	}
+	body.admin-theme-pursae-modern #wpadminbar:not(.mobile) .ab-top-menu > li#wp-admin-bar-my-account:hover > .ab-item {
+		background: var(--pm-bar-hover);
+	}
+	body.admin-theme-pursae-modern #wpadminbar #wp-admin-bar-my-account > .ab-item .display-name { display: none; }
+	body.admin-theme-pursae-modern #wpadminbar .quicklinks li#wp-admin-bar-my-account.with-avatar > a img {
+		position: static;
+		width: 20px;
+		height: 20px;
+		margin: 0;
+		border: 0;
+		border-radius: 50%;
+		background: none;
+	}
+
+	/* ---- Drop-down menus: light popovers ------------------------------------------------------ */
+
+	body.admin-theme-pursae-modern #wpadminbar .menupop .ab-sub-wrapper {
+		top: calc(50% + 20px);
+		min-width: 180px;
+		padding: 6px;
+		border: .5px solid var(--pm-bar-pop-edge);
+		border-radius: 10px;
+		background: var(--pm-bar-pop);
+		box-shadow: 0 10px 30px rgb(0 0 0 / .5), 0 2px 6px rgb(0 0 0 / .3);
+	}
+	body.admin-theme-pursae-modern #wpadminbar .ab-top-secondary .menupop .ab-sub-wrapper { right: 0; left: auto; }
+	body.admin-theme-pursae-modern #wpadminbar .menupop .ab-sub-wrapper .ab-submenu { padding: 0; }
+	body.admin-theme-pursae-modern #wpadminbar .quicklinks .menupop ul li a,
+	body.admin-theme-pursae-modern #wpadminbar .quicklinks .menupop.hover ul li a,
+	body.admin-theme-pursae-modern #wpadminbar .ab-submenu .ab-item {
+		height: auto;
+		padding: 7px 10px;
+		border-radius: 6px;
+		color: var(--pm-bar-ink);
+		font-size: 13px;
+		line-height: 18px;
+	}
+	body.admin-theme-pursae-modern #wpadminbar .quicklinks .menupop ul li a:hover,
+	body.admin-theme-pursae-modern #wpadminbar .quicklinks .menupop ul li a:focus,
+	body.admin-theme-pursae-modern #wpadminbar .quicklinks .menupop.hover ul li a:hover,
+	body.admin-theme-pursae-modern #wpadminbar .quicklinks .menupop.hover ul li a:focus,
+	body.admin-theme-pursae-modern #wpadminbar .quicklinks .menupop ul li a:hover strong {
+		background: var(--pm-bar-pop-hover);
+		color: var(--pm-bar-ink);
+	}
+	body.admin-theme-pursae-modern #wpadminbar #wp-admin-bar-user-info .display-name { color: var(--pm-bar-ink); }
+	body.admin-theme-pursae-modern #wpadminbar #wp-admin-bar-user-info .username,
+	body.admin-theme-pursae-modern #wpadminbar #wp-admin-bar-user-info .edit-profile { color: var(--pm-bar-muted); }
+	body.admin-theme-pursae-modern #wpadminbar #wp-admin-bar-user-info a:hover .display-name { color: var(--pm-bar-ink); }
+
+	/* ---- Language filter (Multilang): icon only while all languages show; compact menu rows ------- */
+	body.admin-theme-pursae-modern #wpadminbar #wp-admin-bar-languages.is-all > .ab-item .ab-label {
+		position: absolute;
+		overflow: hidden;
+		width: 1px;
+		height: 1px;
+		clip-path: inset(50%);
+		white-space: nowrap;
+	}
+	body.admin-theme-pursae-modern #wpadminbar #wp-admin-bar-languages.is-all > .ab-item .ab-icon { margin-right: 0; }
+	body.admin-theme-pursae-modern #wpadminbar #wp-admin-bar-languages .ab-submenu .ab-item {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		height: auto;
+		white-space: nowrap;
+	}
+	body.admin-theme-pursae-modern #wpadminbar #wp-admin-bar-languages .ab-submenu :is(.pll-flag, .ab-icon) {
+		display: inline-flex;
+		flex: 0 0 18px;
+		justify-content: center;
+		width: 18px;
+		height: 18px;
+		float: none;
+		margin: 0 !important;  /* the admin bar's own .ab-icon margin/padding win otherwise */
+		padding: 0 !important;
+		font-size: 14px;
+		line-height: 18px;
+	}
+	body.admin-theme-pursae-modern #wpadminbar #wp-admin-bar-languages .ab-submenu .ab-icon::before { top: 0; font-size: 16px; line-height: 18px; }
+
+	/* ---- Screens that place themselves under the 32px toolbar --------------------------------- */
+
+	body.admin-theme-pursae-modern .interface-interface-skeleton,
+	body.admin-theme-pursae-modern .editor-post-publish-panel { top: var(--pm-bar-h); }
+	body.admin-theme-pursae-modern .media-frame.mode-select .attachments-browser.fixed .media-toolbar { top: var(--pm-bar-h); }
+}
+
+/* The block editor's frame starts after the 224px menu (WordPress: 160px). */
+@media screen and (min-width: 961px) {
+	body.admin-theme-pursae-modern:not(.folded) .interface-interface-skeleton { left: var(--pm-menu-w, 224px); }
+}
+
+/* WordPress folds the menu by itself from 783 to 960px (body.auto-fold): the brand zone follows. */
+@media screen and (min-width: 783px) and (max-width: 960px) {
+	body.admin-theme-pursae-modern.auto-fold #wpadminbar #wp-admin-bar-wp-logo { width: 36px; }
+	body.admin-theme-pursae-modern.auto-fold #wpadminbar #wp-admin-bar-wp-logo > .ab-item { justify-content: center; padding: 0; }
+	body.admin-theme-pursae-modern.auto-fold #wpadminbar #wp-admin-bar-wp-logo .pm-brand-name { display: none; }
+	body.admin-theme-pursae-modern.auto-fold #wpadminbar #wp-admin-bar-wp-logo > .ab-item { display: none; }
+	body.admin-theme-pursae-modern.auto-fold #wpadminbar #pm-menu-fold { right: auto; left: 50%; transform: translate(-50%, -50%); }
+}
+
+/* ---- On the site (site_head.go frontAdminBar adds body.pm-front) ------------------------------ */
+
+@media screen and (min-width: 783px) {
+	html:has(body.pm-front) { margin-top: 56px !important; }
+	body.pm-front #wpadminbar #wp-admin-bar-wp-logo {
+		width: auto;
+		margin-bottom: 0;
+		height: 100%;
+		background: transparent;
+		border: 0;
+	}
+	body.pm-front #wpadminbar #wp-admin-bar-wp-logo > .ab-item,
+	body.pm-front #wpadminbar:not(.mobile) .ab-top-menu > li#wp-admin-bar-wp-logo:hover > .ab-item {
+		padding: 0 4px 0 20px;
+	}
+	body.pm-front #wpadminbar #wp-admin-bar-site-name { margin-left: 16px; }
+	/* Search: a 32px button-sized field next to the account. */
+	body.pm-front #wpadminbar #wp-admin-bar-search > .ab-item { height: 32px; padding: 0; background: transparent; }
+	body.pm-front #wpadminbar #adminbarsearch { height: 32px; display: flex; align-items: center; }
+	body.pm-front #wpadminbar #adminbarsearch:before { top: 6px; padding: 0; color: var(--pm-bar-muted); }
+	body.pm-front #wpadminbar #wp-admin-bar-search { margin-left: 8px; }
+	body.pm-front #wpadminbar > #wp-toolbar > #wp-admin-bar-top-secondary > #wp-admin-bar-search #adminbarsearch input.adminbar-input {
+		height: 32px;
+		border-radius: 8px;
+		color: var(--pm-bar-ink);
+		font-family: inherit;
+	}
+	body.pm-front #wpadminbar > #wp-toolbar > #wp-admin-bar-top-secondary > #wp-admin-bar-search #adminbarsearch input.adminbar-input:focus {
+		background: #202020;
+		box-shadow: 0 0 0 .5px #3d3d3d;
+	}
+}
+
+/* ── Notification tray (js/notify.js): standing notices move from the page into the bell ───────────────── */
+@media screen and (min-width: 783px) {
+	body.admin-theme-pursae-modern #wpadminbar #wp-admin-bar-pm-notify { position: relative; }
+	body.admin-theme-pursae-modern #wpadminbar #wp-admin-bar-pm-notify[hidden] { display: none; }
+	body.admin-theme-pursae-modern #wpadminbar #pm-notify-toggle { position: relative; }
+	body.admin-theme-pursae-modern #wpadminbar #wp-admin-bar-pm-notify.is-open #pm-notify-toggle { background: var(--pm-bar-hover); color: var(--pm-bar-ink); }
+	body.admin-theme-pursae-modern #wpadminbar .pm-notify-badge {
+		position: absolute;
+		top: -3px;
+		right: -4px;
+		display: none;
+		box-sizing: border-box;
+		min-width: 16px;
+		height: 16px;
+		padding: 0 4px;
+		border-radius: 8px;
+		box-shadow: 0 0 0 2px var(--pm-bar-bg);
+		font: 600 10px/16px -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", sans-serif;
+		text-align: center;
+		color: #fff;
+	}
+	body.admin-theme-pursae-modern #wpadminbar #pm-notify-toggle.has-items .pm-notify-badge { display: block; }
+	body.admin-theme-pursae-modern #wpadminbar #pm-notify-toggle.is-info .pm-notify-badge { background: #2c57f2; }
+	body.admin-theme-pursae-modern #wpadminbar #pm-notify-toggle.is-warning .pm-notify-badge { background: #f5b301; color: #1a1400; }
+	body.admin-theme-pursae-modern #wpadminbar #pm-notify-toggle.is-error .pm-notify-badge { background: #e5484d; }
+	body.admin-theme-pursae-modern #wpadminbar #pm-notify-toggle.is-warning { color: #f5c84a; }
+	body.admin-theme-pursae-modern #wpadminbar #pm-notify-toggle.is-error { color: #ff6b70; }
+
+	body.admin-theme-pursae-modern #wpadminbar .pm-notify {
+		position: absolute;
+		z-index: 99999;
+		top: calc(100% + 12px);
+		right: -8px;
+		box-sizing: border-box;
+		width: 400px;
+		max-height: min(70vh, 560px);
+		overflow: auto;
+		padding: 6px;
+		border: .5px solid var(--pm-bar-pop-edge);
+		border-radius: 12px;
+		background: var(--pm-bar-pop);
+		box-shadow: 0 18px 48px rgb(0 0 0 / .45);
+		color: var(--pm-bar-ink);
+		font: 400 13px/19px -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", sans-serif;
+		white-space: normal;
+		animation: pm-notify-in .14s ease-out;
+	}
+	body.admin-theme-pursae-modern #wpadminbar .pm-notify[hidden] { display: none; }
+	@keyframes pm-notify-in { from { opacity: 0; transform: translateY(-4px); } }
+	body.admin-theme-pursae-modern #wpadminbar .pm-notify__head { display: flex; align-items: center; gap: 8px; padding: 8px 10px 10px; }
+	body.admin-theme-pursae-modern #wpadminbar .pm-notify__title { font-size: 13px; font-weight: 600; line-height: 18px; color: var(--pm-bar-ink); }
+	body.admin-theme-pursae-modern #wpadminbar .pm-notify__count:not(:empty) { padding: 0 7px; border-radius: 9px; background: var(--pm-bar-pop-hover); color: var(--pm-bar-muted); font-size: 11.5px; line-height: 18px; }
+	body.admin-theme-pursae-modern #wpadminbar .pm-notify__list { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 0; list-style: none; }
+	body.admin-theme-pursae-modern #wpadminbar .pm-notify__item {
+		position: relative;
+		display: flex;
+		gap: 10px;
+		float: none;
+		height: auto;
+		margin: 0;
+		padding: 10px 34px 10px 12px;
+		border-radius: 8px;
+		background: transparent;
+	}
+	body.admin-theme-pursae-modern #wpadminbar .pm-notify__item:hover { background: var(--pm-bar-pop-hover); }
+	body.admin-theme-pursae-modern #wpadminbar .pm-notify__dot { flex: none; width: 8px; height: 8px; margin-top: 6px; border-radius: 50%; background: #2c57f2; box-shadow: 0 0 0 3px rgb(44 87 242 / .18); }
+	body.admin-theme-pursae-modern #wpadminbar .pm-notify__item.is-warning .pm-notify__dot { background: #f5b301; box-shadow: 0 0 0 3px rgb(245 179 1 / .18); }
+	body.admin-theme-pursae-modern #wpadminbar .pm-notify__item.is-error .pm-notify__dot { background: #e5484d; box-shadow: 0 0 0 3px rgb(229 72 77 / .2); }
+	body.admin-theme-pursae-modern #wpadminbar .pm-notify__item.is-success .pm-notify__dot { background: #30a46c; box-shadow: 0 0 0 3px rgb(48 164 108 / .18); }
+
+	/* the moved notice itself: no box, just its text */
+	body.admin-theme-pursae-modern #wpadminbar .pm-notify .notice.pm-notify__notice {
+		display: block;
+		flex: 1;
+		min-width: 0;
+		margin: 0;
+		padding: 0;
+		border: 0;
+		border-radius: 0;
+		background: none;
+		box-shadow: none;
+		color: var(--pm-bar-muted);
+		font-size: 12.5px;
+		line-height: 19px;
+		text-align: left;
+	}
+	body.admin-theme-pursae-modern #wpadminbar .pm-notify .notice.pm-notify__notice::before { content: none; display: none; }
+	body.admin-theme-pursae-modern #wpadminbar .pm-notify .pm-notify__notice :is(p, div) { margin: 0; padding: 0; color: inherit; font: inherit; line-height: inherit; }
+	body.admin-theme-pursae-modern #wpadminbar .pm-notify .pm-notify__notice p + p { margin-top: 6px; }
+	body.admin-theme-pursae-modern #wpadminbar .pm-notify .pm-notify__notice :is(strong, b) { color: var(--pm-bar-ink); font-weight: 600; }
+	body.admin-theme-pursae-modern #wpadminbar .pm-notify .pm-notify__notice a {
+		display: inline;
+		height: auto;
+		margin: 0;
+		padding: 0;
+		background: none;
+		color: #7d9bff;
+		font: inherit;
+		line-height: inherit;
+		text-decoration: none;
+	}
+	body.admin-theme-pursae-modern #wpadminbar .pm-notify .pm-notify__notice a:hover { color: #a9bcff; text-decoration: underline; }
+	body.admin-theme-pursae-modern #wpadminbar .pm-notify .pm-notify__notice code { padding: 1px 4px; border-radius: 4px; background: var(--pm-bar-pop-hover); color: var(--pm-bar-ink); font-size: 11.5px; }
+	body.admin-theme-pursae-modern #wpadminbar .pm-notify .pm-notify__notice .button { display: inline-flex; height: 26px; margin: 6px 6px 0 0; padding: 0 10px; border: 0; border-radius: 7px; background: var(--pm-bar-btn); box-shadow: var(--pm-bar-btn-shadow); color: var(--pm-bar-ink); font-size: 12px; line-height: 26px; }
+	/* the Pursae updates announcement keeps its layout but loses its card */
+	body.admin-theme-pursae-modern #wpadminbar .pm-notify .pm-announce.pm-notify__notice { display: block; }
+	body.admin-theme-pursae-modern #wpadminbar .pm-notify .pm-announce .pm-announce__icon { display: none; }
+	body.admin-theme-pursae-modern #wpadminbar .pm-notify .pm-announce .pm-announce__title { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; color: var(--pm-bar-ink); font-weight: 600; }
+	body.admin-theme-pursae-modern #wpadminbar .pm-notify .pm-announce .pm-announce__text { margin-top: 3px; }
+	body.admin-theme-pursae-modern #wpadminbar .pm-notify .pm-announce .pm-announce__close { position: absolute; top: 9px; right: 8px; display: flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 6px; color: var(--pm-bar-faint); }
+	body.admin-theme-pursae-modern #wpadminbar .pm-notify .pm-announce .pm-announce__close:hover { background: var(--pm-bar-hover); color: var(--pm-bar-ink); text-decoration: none; }
+	body.admin-theme-pursae-modern #wpadminbar .pm-notify .pm-announce .pm-announce__close svg { width: 12px; height: 12px; }
+	body.admin-theme-pursae-modern #wpadminbar .pm-notify__hide {
+		position: absolute;
+		top: 9px;
+		right: 8px;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		width: 22px;
+		height: 22px;
+		padding: 0;
+		border: 0;
+		border-radius: 6px;
+		background: transparent;
+		color: var(--pm-bar-faint);
+		cursor: pointer;
+	}
+	body.admin-theme-pursae-modern #wpadminbar .pm-notify__hide:hover { background: var(--pm-bar-hover); color: var(--pm-bar-ink); }
+	body.admin-theme-pursae-modern #wpadminbar .pm-notify__empty { display: none; margin: 0; padding: 18px 12px 22px; color: var(--pm-bar-muted); font-size: 12.5px; text-align: center; }
+	body.admin-theme-pursae-modern #wpadminbar .pm-notify.is-empty .pm-notify__empty { display: block; }
+	body.admin-theme-pursae-modern #wpadminbar .pm-notify.is-empty .pm-notify__list { display: none; }
+}
+
+/* The light/dark switch: sun in light, moon in dark, turning and fading into each other */
+body.admin-theme-pursae-modern #wpadminbar #pm-scheme-toggle { position: relative; }
+body.admin-theme-pursae-modern #wpadminbar #pm-scheme-toggle :is(.pm-icon-sun, .pm-icon-moon) { position: absolute; top: 50%; left: 50%; display: block; width: 17px; height: 17px; margin: -8.5px 0 0 -8.5px; transition: opacity .25s, transform .35s cubic-bezier(.4, 0, .2, 1); }
+body.admin-theme-pursae-modern #wpadminbar #pm-scheme-toggle .pm-icon-sun { opacity: 1; transform: rotate(0) scale(1); }
+body.admin-theme-pursae-modern #wpadminbar #pm-scheme-toggle .pm-icon-moon { opacity: 0; transform: rotate(-90deg) scale(.6); }
+html.pm-content-dark body.admin-theme-pursae-modern #wpadminbar #pm-scheme-toggle .pm-icon-sun { opacity: 0; transform: rotate(90deg) scale(.6); }
+html.pm-content-dark body.admin-theme-pursae-modern #wpadminbar #pm-scheme-toggle .pm-icon-moon { opacity: 1; transform: rotate(0) scale(1); }
+@media (prefers-reduced-motion: reduce) { body.admin-theme-pursae-modern #wpadminbar #pm-scheme-toggle :is(.pm-icon-sun, .pm-icon-moon) { transition: none; } }
+
+/* Notification tray in light mode: it holds page notices, so it takes the content's light panel (like the
+   Screen Options sheet and the content popovers), not the bar's black. Dark mode keeps the dark panel. */
+@media screen and (min-width: 783px) {
+	html:not(.pm-content-dark) body.admin-theme-pursae-modern #wpadminbar .pm-notify {
+		--pm-bar-pop: #fff;
+		--pm-bar-pop-edge: #e3e3e3;
+		--pm-bar-pop-hover: #f5f5f5;
+		--pm-bar-ink: #151515;
+		--pm-bar-muted: #5e5e5e;
+		--pm-bar-faint: #8a8a8a;
+		box-shadow: 0 18px 48px rgb(0 0 0 / .14), 0 1px 2px rgb(0 0 0 / .06);
+		font-family: "Geist", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+	}
+	html:not(.pm-content-dark) body.admin-theme-pursae-modern #wpadminbar .pm-notify .pm-notify__notice a { color: #2c57f2; }
+	html:not(.pm-content-dark) body.admin-theme-pursae-modern #wpadminbar .pm-notify .pm-notify__notice a:hover { color: #1f45d6; }
+	html:not(.pm-content-dark) body.admin-theme-pursae-modern #wpadminbar .pm-notify .pm-notify__notice .button { background: linear-gradient(#fff, #f6f6f6); box-shadow: inset 0 -1px 0 rgb(0 0 0 / .04), 0 1px 2px rgb(0 0 0 / .08), 0 0 0 .5px rgb(0 0 0 / .14); color: #151515; }
+}
+
+/* ---- Narrow desktop / tablet (783–1279px): the right-hand buttons turn into icons ---------------------
+ * Cache, Maintenance and the language filter keep their words for screen readers (font-size 0 keeps the
+ * text in the accessibility tree) and as a hover title; Maintenance's on/off dot sits on the icon's corner
+ * instead of wrapping under the word. Labels never wrap at any width. */
+@media screen and (min-width: 783px) {
+	body.admin-theme-pursae-modern #wpadminbar #wp-admin-bar-root-default > li > .ab-item .ab-label { white-space: nowrap; }
+}
+@media screen and (min-width: 783px) and (max-width: 1279px) {
+	body.admin-theme-pursae-modern #wpadminbar #wp-admin-bar-root-default > li:is(#wp-admin-bar-wpgo-cache, #wp-admin-bar-maintenance, #wp-admin-bar-languages) > .ab-item {
+		position: relative; width: 28px; padding: 0; justify-content: center; gap: 0;
+	}
+	body.admin-theme-pursae-modern #wpadminbar #wp-admin-bar-root-default > li:is(#wp-admin-bar-wpgo-cache, #wp-admin-bar-maintenance, #wp-admin-bar-languages) > .ab-item .ab-label { font-size: 0; line-height: 0; }
+	body.admin-theme-pursae-modern #wpadminbar #wp-admin-bar-maintenance > .ab-item .ab-label > span[style] {
+		position: absolute; top: 4px; right: 4px; width: 7px !important; height: 7px !important; margin: 0 !important; box-shadow: 0 0 0 1.5px var(--pm-bar-btn, #222);
+	}
+	body.admin-theme-pursae-modern #wpadminbar #wp-admin-bar-root-default > li:not(#wp-admin-bar-wp-logo):not(#wp-admin-bar-site-name):not(#wp-admin-bar-pm-crumb):not(#wp-admin-bar-menu-toggle) { margin-left: 4px; }
+	body.admin-theme-pursae-modern #wpadminbar #wp-admin-bar-comments { margin-left: auto !important; }
+}

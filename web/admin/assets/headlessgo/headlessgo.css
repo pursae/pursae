@@ -13,7 +13,7 @@
 .hg-wrap .hg-side li{margin:0}
 .hg-wrap .hg-side li a{display:block;padding:7px 20px;color:var(--hg-ink);text-decoration:none;font-size:13px;border-radius:0}
 .hg-wrap .hg-side li a:hover{color:var(--hg-accent)}
-.hg-wrap .hg-side li a.current{color:var(--hg-accent);font-weight:600;box-shadow:inset 3px 0 0 var(--hg-accent)}
+.hg-wrap .hg-side li a.current{color:var(--hg-accent);font-weight:600;background:color-mix(in srgb,currentColor 8%,transparent);border-radius:6px}
 .hg-wrap .hg-side li a:focus{box-shadow:inset 0 0 0 2px var(--hg-accent);outline:0}
 .hg-wrap .hg-side code{font-size:10px;padding:0 4px}
 .hg-wrap .hg-side .hg-side-foot{margin:18px 0 0;padding:14px 20px 0;border-top:1px solid var(--hg-line)}
@@ -233,7 +233,7 @@
 .hg-history-list { margin: 0; background: #fff; border: 1px solid #c3c4c7; }
 .hg-history-list li { margin: 0; border-bottom: 1px solid #f0f0f1; }
 .hg-history-list li a { display: block; padding: 8px 10px; text-decoration: none; }
-.hg-history-list li.current a { background: #f0f6fc; box-shadow: inset 3px 0 0 #2271b1; }
+.hg-history-list li.current a { background: #f0f0f0; font-weight: 600; }
 .hg-diff th[scope="row"] { width: 18%; }
 .hg-diff pre { margin: 0; white-space: pre-wrap; word-break: break-word; max-height: 240px; overflow: auto; font-size: 12px; }
 .hg-diff tr.hg-changed td, .hg-diff tr.hg-changed th { background: #fcf9e8; }

@@ -1,0 +1,295 @@
+/**
+ * Pursae Modern › Add Themes (pages/theme-install-modern.html): the Plugins page's tab strip and search
+ * row (plugins.css, through .pm-plugins), then the categories as a sticky side list beside the theme
+ * grid; under 1100px the list turns into one scrolling row of chips. Tokens from home.css.
+ */
+
+body.admin-theme-pursae-modern.theme-install-php #wpcontent { padding-left: 0; background: #f0f0f0; }
+body.admin-theme-pursae-modern.theme-install-php #wpbody-content { padding-bottom: 40px; }
+html:root body.admin-theme-pursae-modern.theme-install-php #screen-meta-links { display: none; }
+html.pm-content-dark body.admin-theme-pursae-modern.theme-install-php #wpcontent { background: #181818; }
+
+body.admin-theme-pursae-modern .pm-themes .pm-btn.is-on { border-color: var(--pm-h-card-edge); background: var(--pm-h-hover); }
+
+/* Body: side list + grid */
+body.admin-theme-pursae-modern .pm-themes__body { padding: 0 20px; }
+body.admin-theme-pursae-modern .pm-themes__body.has-cats {
+	display: grid;
+	grid-template-columns: 200px minmax(0, 1fr);
+	align-items: start;
+	gap: 24px;
+}
+body.admin-theme-pursae-modern .pm-themes__cats {
+	position: sticky;
+	top: 56px;
+	max-height: calc(100vh - 76px);
+	overflow-y: auto;
+	overscroll-behavior: contain;
+	scrollbar-width: thin;
+}
+body.admin-theme-pursae-modern .pm-themes__cats-title {
+	margin: 2px 0 6px;
+	padding: 0 10px;
+	color: var(--pm-h-muted);
+	font-size: 11px;
+	font-weight: 500;
+	letter-spacing: .04em;
+	line-height: 18px;
+	text-transform: uppercase;
+}
+body.admin-theme-pursae-modern .pm-themes__cats ul { display: flex; flex-direction: column; gap: 1px; margin: 0; padding: 0; list-style: none; }
+body.admin-theme-pursae-modern .pm-themes__cats li { margin: 0; }
+body.admin-theme-pursae-modern .pm-themes__cats a {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	height: 30px;
+	padding: 0 10px;
+	border: .5px solid transparent;
+	border-radius: 7px;
+	box-sizing: border-box;
+	color: var(--pm-h-ink-3);
+	font-size: 13px;
+	font-weight: 500;
+	line-height: 20px;
+	text-decoration: none;
+	white-space: nowrap;
+	transition: color .15s, background-color .15s;
+}
+body.admin-theme-pursae-modern .pm-themes__cats a span:first-child { overflow: hidden; text-overflow: ellipsis; }
+/* Hover and keyboard focus look like the current item (no focus ring). */
+body.admin-theme-pursae-modern #wpbody .pm-themes__cats a:is(:hover, :focus, :focus-visible, .is-current) {
+	border-color: var(--pm-h-card-edge);
+	background: var(--pm-h-panel);
+	box-shadow: var(--pm-h-shadow);
+	color: var(--pm-h-ink);
+	outline: 0;
+}
+html.pm-content-dark body.admin-theme-pursae-modern #wpbody .pm-themes__cats a:is(:hover, :focus, :focus-visible, .is-current) { border-color: #2e2e2e; background: #202020; }
+body.admin-theme-pursae-modern .pm-themes__n { flex: none; color: var(--pm-h-muted); font-size: 12px; font-weight: 400; font-variant-numeric: tabular-nums; }
+
+/* Main column */
+body.admin-theme-pursae-modern .pm-themes__main { min-width: 0; }
+body.admin-theme-pursae-modern #wpbody .pm-themes__help {
+	max-width: 760px;
+	margin: 0 0 16px;
+	color: var(--pm-h-muted);
+	font-size: 12.5px;
+	line-height: 19px;
+}
+body.admin-theme-pursae-modern #wpbody .pm-themes__help strong { color: var(--pm-h-ink-2); font-weight: 500; }
+body.admin-theme-pursae-modern .pm-themes__extras { display: flex; flex-wrap: wrap; gap: 8px 24px; margin: -6px 0 16px; }
+body.admin-theme-pursae-modern .pm-themes__extras form { display: flex; align-items: center; gap: 8px; margin: 0; }
+body.admin-theme-pursae-modern .pm-themes__extras .description { color: var(--pm-h-muted); font-size: 12.5px; }
+body.admin-theme-pursae-modern .pm-themes .wpgo-library-unavailable { margin: 0 0 16px; }
+body.admin-theme-pursae-modern #wpbody .pm-themes__empty { padding: 48px 0; color: var(--pm-h-muted); font-size: 13px; text-align: center; }
+
+/* The grid: WordPress's floated cards → a real grid. */
+body.admin-theme-pursae-modern #wpbody .pm-themes .theme-browser .themes {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+	gap: 20px;
+	padding: 0;
+}
+body.admin-theme-pursae-modern #wpbody .pm-themes .theme-browser .themes::before,
+body.admin-theme-pursae-modern #wpbody .pm-themes .theme-browser .themes::after { display: none; }
+body.admin-theme-pursae-modern #wpbody .pm-themes .theme-browser .theme {
+	float: none;
+	width: auto;
+	margin: 0;
+}
+
+/* Upload */
+body.admin-theme-pursae-modern .pm-themes__upload { margin: 20px; }
+body.admin-theme-pursae-modern .pm-themes__upload .pm-tray__panel { padding: 20px; }
+body.admin-theme-pursae-modern .pm-themes__upload .install-help { margin: 0 0 14px; color: var(--pm-h-ink-2); font-size: 13px; }
+body.admin-theme-pursae-modern .pm-themes__upform {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 12px;
+	margin: 0 0 12px;
+	padding: 28px 20px;
+	border: 1px dashed var(--pm-h-field-edge);
+	border-radius: 10px;
+	background: var(--pm-h-field);
+}
+body.admin-theme-pursae-modern .pm-themes__upform input[type=file] { flex: 1; min-width: 0; color: var(--pm-h-ink-2); font-size: 13px; }
+body.admin-theme-pursae-modern .pm-themes__upload .description { margin: 0; color: var(--pm-h-muted); font-size: 12px; }
+
+/* Narrow: categories become one scrolling row of chips above the grid. */
+@media screen and (max-width: 1100px) {
+	body.admin-theme-pursae-modern .pm-themes__body.has-cats { display: block; }
+	body.admin-theme-pursae-modern .pm-themes__cats {
+		position: static;
+		max-height: none;
+		margin: 0 -20px 14px;
+		padding: 0 20px 4px;
+		overflow-x: auto;
+		overflow-y: hidden;
+		-webkit-mask-image: linear-gradient(90deg, transparent, #000 20px, #000 calc(100% - 32px), transparent);
+		mask-image: linear-gradient(90deg, transparent, #000 20px, #000 calc(100% - 32px), transparent);
+		scrollbar-width: none;
+	}
+	body.admin-theme-pursae-modern .pm-themes__cats::-webkit-scrollbar { display: none; }
+	body.admin-theme-pursae-modern .pm-themes__cats-title { display: none; }
+	body.admin-theme-pursae-modern .pm-themes__cats ul { flex-direction: row; gap: 6px; width: max-content; }
+	body.admin-theme-pursae-modern .pm-themes__cats a { gap: 6px; height: 28px; padding: 0 10px; border-color: var(--pm-h-card-edge); border-radius: 999px; background: var(--pm-h-panel); }
+	body.admin-theme-pursae-modern #wpbody .pm-themes__cats a:is(:hover, :focus, :focus-visible) { box-shadow: none; }
+	body.admin-theme-pursae-modern #wpbody .pm-themes__cats a.is-current { border-color: var(--pm-h-ink); background: var(--pm-h-ink); color: var(--pm-h-panel); box-shadow: none; }
+	body.admin-theme-pursae-modern .pm-themes__cats a.is-current .pm-themes__n { color: inherit; opacity: .7; }
+	html.pm-content-dark body.admin-theme-pursae-modern #wpbody .pm-themes__cats a.is-current { border-color: #ededed; background: #ededed; color: #111; }
+}
+@media screen and (max-width: 782px) {
+	body.admin-theme-pursae-modern .pm-themes__body { padding: 0 12px; }
+	body.admin-theme-pursae-modern .pm-themes__cats { margin: 0 -12px 12px; padding: 0 12px 4px; }
+	body.admin-theme-pursae-modern #wpbody .pm-themes .theme-browser .themes { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+	body.admin-theme-pursae-modern .pm-themes__upload { margin: 12px; }
+	/* plugins.css hides the tab strip's button on phones; here it is the only way to Upload Theme. */
+	body.admin-theme-pursae-modern .pm-plugins.pm-themes .pm-tabs .pm-btn { display: inline-flex; flex: none; width: 32px; padding: 0; justify-content: center; font-size: 0; }
+}
+
+/* ── Theme details dialog (themes.php › .theme-overlay) ─────────────────────────────────────────
+ * WP draws a fixed white box with a bare icon strip on top and a grey action bar. Here: a centred card
+ * on a dimmed, blurred backdrop; round icon buttons; screenshot and details side by side; actions
+ * in a footer tray. Tokens from home.css, so dark mode follows. */
+html:root body.admin-theme-pursae-modern .theme-overlay .theme-backdrop {
+	position: fixed; inset: 0; z-index: 100000;
+	background: rgb(0 0 0 / .45);
+	backdrop-filter: blur(4px);
+	-webkit-backdrop-filter: blur(4px);
+}
+html:root body.admin-theme-pursae-modern .theme-overlay .theme-wrap {
+	position: fixed; z-index: 100001;
+	top: 50%; left: 50%; right: auto; bottom: auto;
+	transform: translate(-50%, -50%);
+	width: min(1120px, calc(100vw - 48px));
+	height: min(720px, calc(100vh - 48px));
+	padding: 0;
+	display: flex; flex-direction: column;
+	overflow: hidden;
+	border: 1px solid var(--pm-h-card-edge);
+	border-radius: 16px;
+	background: var(--pm-h-panel);
+	box-shadow: 0 24px 64px rgb(0 0 0 / .22), 0 2px 6px rgb(0 0 0 / .08);
+	color: var(--pm-h-ink);
+}
+html:root body.admin-theme-pursae-modern .theme-overlay .theme-header {
+	position: static; flex: none;
+	display: flex; align-items: center; gap: 4px;
+	height: 56px; padding: 0 12px;
+	border-bottom: 1px solid var(--pm-h-card-edge);
+	background: var(--pm-h-panel);
+}
+html:root body.admin-theme-pursae-modern .theme-overlay .theme-header button {
+	position: static; float: none;
+	display: inline-flex; align-items: center; justify-content: center;
+	width: 34px; height: 34px; padding: 0; margin: 0;
+	border: 0; border-radius: 9px;
+	background: transparent;
+	color: var(--pm-h-ink-2);
+	box-shadow: none;
+	font-size: 18px; line-height: 1;
+	cursor: pointer;
+}
+html:root body.admin-theme-pursae-modern .theme-overlay .theme-header button::before {
+	font: normal 18px/1 dashicons; color: inherit; padding: 0;
+}
+html:root body.admin-theme-pursae-modern .theme-overlay .theme-header .left::before { content: "\f341"; }
+html:root body.admin-theme-pursae-modern .theme-overlay .theme-header .right::before { content: "\f345"; }
+html:root body.admin-theme-pursae-modern .theme-overlay .theme-header .close { margin-left: auto; }
+html:root body.admin-theme-pursae-modern .theme-overlay .theme-header .close::before { content: "\f335"; font-size: 22px; }
+html:root body.admin-theme-pursae-modern .theme-overlay .theme-header button:focus { background: transparent; color: var(--pm-h-ink-2); box-shadow: none; outline: 0; }
+html:root body.admin-theme-pursae-modern .theme-overlay .theme-header button:is(:hover, :focus-visible) { background: var(--pm-h-hover); color: var(--pm-h-ink); outline: 0; }
+html:root body.admin-theme-pursae-modern .theme-overlay .theme-header button:focus-visible { box-shadow: 0 0 0 1.5px var(--pm-h-focus); }
+html:root body.admin-theme-pursae-modern .theme-overlay .theme-header button:is(.disabled, :disabled) { opacity: .35; background: transparent; cursor: default; }
+
+html:root body.admin-theme-pursae-modern .theme-overlay .theme-about {
+	position: static; flex: 1 1 auto; min-height: 0;
+	display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); gap: 32px; align-items: start;
+	padding: 28px; overflow-y: auto; overscroll-behavior: contain;
+	background: transparent;
+}
+html:root body.admin-theme-pursae-modern .theme-overlay .theme-about::before,
+html:root body.admin-theme-pursae-modern .theme-overlay .theme-about::after { content: none; }
+html:root body.admin-theme-pursae-modern .theme-overlay .theme-screenshots { float: none; width: auto; margin: 0; text-align: left; }
+html:root body.admin-theme-pursae-modern .theme-overlay .screenshot {
+	margin: 0; padding: 0;
+	border: 1px solid var(--pm-h-card-edge); border-radius: 12px;
+	overflow: hidden; box-shadow: none;
+	background: var(--pm-h-tray);
+	aspect-ratio: 4 / 3;
+}
+html:root body.admin-theme-pursae-modern .theme-overlay .screenshot img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top; }
+html:root body.admin-theme-pursae-modern .theme-overlay .theme-info { float: none; width: auto; margin: 0; }
+html:root body.admin-theme-pursae-modern .theme-overlay .current-label {
+	display: inline-flex; align-items: center; gap: 6px;
+	margin: 0 0 12px; padding: 4px 10px;
+	border-radius: 999px; background: var(--pm-h-tray); box-shadow: inset 0 0 0 1px var(--pm-h-card-edge);
+	color: var(--pm-h-ink-2); font-size: 12px; font-weight: 500; line-height: 1.3;
+	text-shadow: none;
+}
+html:root body.admin-theme-pursae-modern .theme-overlay .current-label::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: #1f9d55; }
+html:root body.admin-theme-pursae-modern .theme-overlay .theme-name {
+	display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px;
+	margin: 0 0 6px; padding: 0;
+	color: var(--pm-h-ink); font-size: 26px; font-weight: 600; line-height: 1.2; letter-spacing: -.01em;
+}
+html:root body.admin-theme-pursae-modern .theme-overlay .theme-version {
+	margin: 0; padding: 2px 8px; border-radius: 6px;
+	background: var(--pm-h-tray); color: var(--pm-h-muted);
+	font-size: 12px; font-weight: 500; line-height: 1.5;
+}
+html:root body.admin-theme-pursae-modern .theme-overlay .theme-author { margin: 0 0 20px; color: var(--pm-h-muted); font-size: 13px; }
+html:root body.admin-theme-pursae-modern .theme-overlay .theme-author a { color: var(--pm-h-ink); text-decoration: none; font-weight: 500; }
+html:root body.admin-theme-pursae-modern .theme-overlay .theme-author a:hover { text-decoration: underline; }
+html:root body.admin-theme-pursae-modern .theme-overlay .theme-description { margin: 0 0 20px; color: var(--pm-h-ink-2); font-size: 14px; line-height: 1.65; }
+html:root body.admin-theme-pursae-modern .theme-overlay .parent-theme { margin: 0 0 20px; padding: 10px 12px; border-radius: 10px; background: var(--pm-h-tray); color: var(--pm-h-ink-2); font-size: 13px; }
+html:root body.admin-theme-pursae-modern .theme-overlay .theme-tags {
+	margin: 0; padding: 16px 0 0;
+	border-top: 1px solid var(--pm-h-card-edge);
+	color: var(--pm-h-muted); font-size: 12.5px; line-height: 1.7;
+}
+html:root body.admin-theme-pursae-modern .theme-overlay .theme-tags span {
+	display: block; margin-bottom: 4px;
+	color: var(--pm-h-ink-3); font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase;
+}
+html:root body.admin-theme-pursae-modern .theme-overlay .theme-info .notice { margin: 0 0 20px; border: 1px solid var(--pm-h-card-edge); border-radius: 10px; }
+
+html:root body.admin-theme-pursae-modern .theme-overlay .theme-actions {
+	position: static; flex: none;
+	display: block; padding: 12px 20px;
+	border-top: 1px solid var(--pm-h-card-edge);
+	background: var(--pm-h-tray);
+	text-align: left;
+}
+html:root body.admin-theme-pursae-modern .theme-overlay .theme-actions :is(.active-theme, .inactive-theme) { display: none; flex-wrap: wrap; align-items: center; gap: 8px; float: none; }
+/* The template sits in an inner .theme-overlay that carries .active for the current theme. */
+html:root body.admin-theme-pursae-modern .theme-overlay > .theme-overlay.active .theme-actions .active-theme,
+html:root body.admin-theme-pursae-modern .theme-overlay > .theme-overlay:not(.active) .theme-actions .inactive-theme { display: flex; }
+html:root body.admin-theme-pursae-modern .theme-overlay .theme-actions .button {
+	display: inline-flex; align-items: center; height: 34px; min-height: 34px; margin: 0; padding: 0 14px;
+	border: 0; border-radius: 9px;
+	background: var(--pm-h-panel); box-shadow: inset 0 0 0 1px var(--pm-h-card-edge);
+	color: var(--pm-h-ink); font-size: 13px; font-weight: 500; line-height: 1;
+}
+html:root body.admin-theme-pursae-modern .theme-overlay .theme-actions .button:is(:hover, :focus-visible) { background: var(--pm-h-hover); outline: 0; }
+html:root body.admin-theme-pursae-modern .theme-overlay .theme-actions .button:focus-visible { box-shadow: inset 0 0 0 1px var(--pm-h-card-edge), 0 0 0 1.5px var(--pm-h-focus); }
+html:root body.admin-theme-pursae-modern .theme-overlay .theme-actions .button-primary { background: var(--pm-h-ink); color: var(--pm-h-panel); box-shadow: none; }
+html:root body.admin-theme-pursae-modern .theme-overlay .theme-actions .button-primary:is(:hover, :focus-visible) { background: var(--pm-h-ink); color: var(--pm-h-panel); opacity: .88; }
+html:root body.admin-theme-pursae-modern .theme-overlay .theme-actions .wpgo-delete-theme { position: static; margin-left: auto; background: transparent; box-shadow: none; color: #d63638; }
+html:root body.admin-theme-pursae-modern .theme-overlay .theme-actions .wpgo-delete-theme:is(:hover, :focus-visible) { background: #d63638; color: #fff; }
+
+@media screen and (max-width: 900px) {
+	html:root body.admin-theme-pursae-modern .theme-overlay .theme-wrap { width: calc(100vw - 24px); height: calc(100vh - 24px); border-radius: 14px; }
+	html:root body.admin-theme-pursae-modern .theme-overlay .theme-about { grid-template-columns: minmax(0, 1fr); gap: 20px; padding: 18px; }
+	html:root body.admin-theme-pursae-modern .theme-overlay .theme-name { font-size: 22px; }
+	html:root body.admin-theme-pursae-modern .theme-overlay .theme-actions { padding: 12px 14px; }
+}
+
+/* Theme Library: the gallery frame is a panel of the page (its inside follows the colour scheme). */
+html:root body.admin-theme-pursae-modern #wpbody #web-builder-library-frame {
+	border: .5px solid var(--pm-h-panel-edge) !important; border-radius: 12px !important;
+	background: var(--pm-h-panel) !important; box-shadow: var(--pm-h-shadow);
+}

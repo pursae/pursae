@@ -1,0 +1,84 @@
+{{/* admin/analytics-modern: the Pursae Analytics overview in the Pursae Modern admin theme (analytics_admin.go,
+analytics_worldmap.go, modern/analytics.css): the period control, the headline numbers in one tray, the chart, the
+world map of visitors beside the top countries, then every breakdown in two columns. The Settings tab keeps
+pages/analytics.html. Reuses the dashboard's tray parts (modern/home.css). */}}
+{{define "admin/analytics-modern"}}{{template "admin-header" .}}{{with .Data}}{{$d := .}}
+<div class="wrap pm-home pm-analytics">
+	<div class="pm-home-head pm-an-head">
+		<div>
+			<h1>Analytics</h1>
+			<p>Privacy-friendly statistics without cookies, and how fast your pages are for real visitors.</p>
+		</div>
+		<a class="pm-btn" href="/wp-admin/analytics?tab=settings"><span class="dashicons dashicons-admin-generic" aria-hidden="true"></span>Settings</a>
+	</div>
+	<hr class="wp-header-end">
+	{{template "notices" $}}
+
+	<div class="pm-an-bar">
+		<div class="pa-ranges" role="group" aria-label="Period">{{range .Ranges}}<a href="/wp-admin/analytics?range={{.Key}}"{{if eq .Key $d.Range.Key}} class="current" aria-current="true"{{end}}>{{.Label}}</a>{{end}}</div>
+		<span class="pm-an-live" title="Visitors in the last 5 minutes"><span class="pm-dot pm-dot--live" aria-hidden="true"></span><b>{{.Realtime}}</b> <span>{{if eq .Realtime 1}}current visitor{{else}}current visitors{{end}}</span></span>
+	</div>
+
+	{{if not .HasData}}<div class="pm-card pm-an-empty"><span class="dashicons dashicons-chart-area" aria-hidden="true"></span><p><strong>No visits recorded for {{.Range.Label}} yet.</strong> Visits are counted from the moment Pursae Analytics was activated. Signed-in users are not counted{{if not .Settings.ExcludeLoggedIn}} unless you change it in Settings{{end}}: open your site in a private window to see your own visit.</p></div>{{end}}
+
+	<div class="pm-an-row">
+	<section class="pm-tray" aria-labelledby="pm-an-overview">
+		<header class="pm-tray__head"><span class="dashicons dashicons-chart-bar" aria-hidden="true"></span><h2 id="pm-an-overview">Overview</h2><span class="pm-tray__meta">{{.Range.Label}}</span></header>
+		<div class="pm-tray__panel pm-an-panel">
+			<dl class="pm-an-cards">{{range .Cards}}<div class="pm-an-card">
+				<dt>{{.Label}}</dt>
+				<dd class="pm-an-card__value">{{.Value}}</dd>
+				<dd class="pm-an-card__change">{{if .Change}}<span class="pm-an-delta {{if .Flat}}is-flat{{else if .Good}}is-good{{else}}is-bad{{end}}">{{if not .Flat}}{{if .Up}}↑{{else}}↓{{end}} {{end}}{{.Change}}</span> <span class="screen-reader-text">compared with the previous period</span>{{else}}&nbsp;{{end}}</dd>
+			</div>{{end}}</dl>
+			{{if .Chart}}<div class="pm-an-chart">
+				<div class="pm-an-legend" aria-hidden="true"><span class="v">Unique visitors</span><span class="p">Page views</span></div>
+				{{.Chart}}
+			</div>{{end}}
+		</div>
+	</section>
+
+	<section class="pm-tray" aria-labelledby="pm-an-map">
+		<header class="pm-tray__head"><span class="dashicons dashicons-admin-site-alt3" aria-hidden="true"></span><h2 id="pm-an-map">Where visitors come from</h2>{{with .Map}}<span class="pm-tray__meta">{{if eq .Countries 1}}1 country{{else}}{{.Countries}} countries{{end}}</span>{{end}}</header>
+		<div class="pm-tray__panel pm-an-geo">
+			<div class="pm-an-geo__map">
+				{{with .Map}}<svg class="pm-an-map" viewBox="0 0 {{.W}} {{.H}}" role="img" aria-label="Visitors by country">{{range .Paths}}<path class="pa-l{{.Level}}" d="{{.D}}"><title>{{.Title}}</title></path>{{end}}</svg>
+				<div class="pm-an-map-legend" aria-hidden="true"><span>Fewer</span><i class="pa-l1"></i><i class="pa-l2"></i><i class="pa-l3"></i><i class="pa-l4"></i><i class="pa-l5"></i><span>More</span></div>
+				{{else}}<div class="pm-an-map-off"><span class="dashicons dashicons-admin-site-alt3" aria-hidden="true"></span><p>The map fills in as visits come in.</p></div>{{end}}
+			</div>
+			<div class="pm-an-geo__side">
+				<h3>Top countries</h3>
+				{{range $d.Tables}}{{if eq .ID "countries"}}{{if .Rows}}<ul class="pm-an-countries">{{range .Rows}}<li><span class="pm-an-countries__name">{{if .Flag}}<span class="pm-an-flag" aria-hidden="true">{{.Flag}}</span>{{end}}{{.Label}}</span><span class="pm-an-meter" aria-hidden="true"><i style="width:{{printf "%.1f" .Pct}}%"></i></span><b>{{.Visitors}}</b></li>{{end}}</ul>{{else}}<p class="pm-empty">Nothing recorded in this period.</p>{{end}}{{end}}{{end}}
+				{{if $d.CountryOff}}<p class="pm-an-note">Countries need a proxy or CDN that reports them, such as Cloudflare, or the country database. See <a href="/wp-admin/analytics?tab=settings">Settings</a> › Country database.</p>{{end}}
+			</div>
+		</div>
+	</section>
+
+	</div>
+
+	<section class="pm-tray" aria-labelledby="pm-an-vitals">
+		<header class="pm-tray__head"><span class="dashicons dashicons-performance" aria-hidden="true"></span><h2 id="pm-an-vitals">Core Web Vitals</h2><span class="pm-tray__meta">75th percentile of real visits</span></header>
+		<div class="pm-tray__panel pm-an-panel">
+			<div class="pm-an-vitals">{{range .Vitals}}<div class="pm-an-vital">
+				<span class="pm-an-vital__name">{{.Name}}</span>
+				<b class="pm-an-vital__value">{{.Value}}</b>
+				<span class="pm-an-pill is-{{.Rating}}">{{if eq .Rating "good"}}Good{{else if eq .Rating "needs-improvement"}}Needs improvement{{else if eq .Rating "poor"}}Poor{{else}}No data yet{{end}}</span>{{if .Samples}} <small>{{.Samples}} views</small>{{end}}
+				<p>{{.Help}}</p>
+			</div>{{end}}</div>
+			{{if .VitalPages}}<table class="pm-an-table"><thead><tr><th>Slowest pages (LCP)</th><th class="num">LCP</th><th class="num">INP</th><th class="num">CLS</th><th class="num">Views</th></tr></thead><tbody>
+			{{range .VitalPages}}<tr><td><a href="{{.Path}}" target="_blank" rel="noopener">{{.Path}}</a></td><td class="num pm-an-r is-{{.LCPR}}">{{.LCP}}</td><td class="num pm-an-r is-{{.INPR}}">{{.INP}}</td><td class="num pm-an-r is-{{.CLSR}}">{{.CLS}}</td><td class="num">{{.Samples}}</td></tr>{{end}}
+			</tbody></table>{{end}}
+		</div>
+	</section>
+
+	<div class="pm-an-grid">
+	{{range .Tables}}{{if ne .ID "countries"}}<section class="pm-tray" id="pa-{{.ID}}" aria-labelledby="pm-an-t-{{.ID}}">
+		<header class="pm-tray__head"><h2 id="pm-an-t-{{.ID}}">{{.Title}}</h2>{{if .Rows}}<span class="pm-tray__meta">{{len .Rows}}</span>{{end}}</header>
+		<div class="pm-tray__panel">
+		{{if .Rows}}<table class="pm-an-table"><thead><tr><th>{{.Col}}</th><th class="num">Visitors</th>{{if .ShowViews}}<th class="num">{{if eq .ID "pages"}}Views{{else}}Count{{end}}</th>{{end}}</tr></thead><tbody>
+		{{$t := .}}{{range .Rows}}<tr><td class="pm-an-bar"><i style="width:{{printf "%.1f" .Pct}}%"></i><span>{{if .Flag}}{{.Flag}} {{end}}{{if .Link}}<a href="{{.Link}}" target="_blank" rel="noopener">{{.Label}}</a>{{else}}{{.Label}}{{end}}{{if .Sub}}<small>{{.Sub}}</small>{{end}}</span></td><td class="num">{{.Visitors}}</td>{{if $t.ShowViews}}<td class="num">{{.Views}}</td>{{end}}</tr>{{end}}
+		</tbody></table>{{else}}<p class="pm-empty">{{if eq .ID "campaigns"}}No visits with UTM parameters (?utm_source=…) in this period.{{else}}Nothing recorded in this period.{{end}}</p>{{end}}
+		</div>
+	</section>{{end}}{{end}}
+	</div>
+</div>
+{{end}}{{template "admin-footer" .}}{{end}}

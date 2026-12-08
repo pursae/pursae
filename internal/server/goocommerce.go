@@ -324,7 +324,7 @@ var gooAdminPages = map[string]struct{ Title, Cap string }{
 	"marketing":  {"Marketing", "manage_woocommerce"},
 	"attributes": {"Attributes", "manage_product_terms"},
 	"reviews":    {"Reviews", "moderate_comments"},
-	"analytics":  {"Analytics", "view_woocommerce_reports"},
+	"analytics":  {"Commerce Analytics", "view_woocommerce_reports"},
 	"themes":     {"Store Themes", "manage_woocommerce"}, // goo_admin_themes.go
 }
 
@@ -380,7 +380,7 @@ func (s *Server) gooMenu(menu []*menuTop, u *store.User, screen string) []*menuT
 		tops = append(tops, top)
 	}
 	if u.Can("view_woocommerce_reports", nil) && s.gooOptBool("analytics_enabled") {
-		top := &menuTop{Slug: "goocommerce?page=analytics", Title: "Analytics", ID: "toplevel_page_goo-analytics", Icon: "dashicons-chart-bar"}
+		top := &menuTop{Slug: "goocommerce?page=analytics", Title: "Commerce Analytics", ID: "toplevel_page_goo-analytics", Icon: "dashicons-chart-bar"}
 		for _, r := range []struct{ Path, Title string }{{"", "Overview"}, {"products", "Products"}, {"revenue", "Revenue"}, {"orders", "Orders"},
 			{"variations", "Variations"}, {"categories", "Categories"}, {"coupons", "Coupons"}, {"taxes", "Taxes"}, {"downloads", "Downloads"},
 			{"stock", "Stock"}, {"customers", "Customers"}, {"subscriptions", "Subscriptions"}, {"bookings", "Bookings"}, {"gift-cards", "Gift Cards"}} {
@@ -539,13 +539,13 @@ func (s *Server) gooTaxLabels(ctx context.Context, tax string) (taxLabels, bool)
 		return taxLabels{Tax: tax, Name: "Product categories", Singular: "Category", AddNew: "Add new category", Search: "Search categories",
 			NotFound: "No categories found", ParentLabel: "Parent category", Screen: "edit-tags?taxonomy=product_cat&post_type=product",
 			Description:  "Product categories for your store can be managed here. To change the order of categories on the front-end you can drag and drop to sort them.",
-			Hierarchical: true, FilterParam: "product_cat"}, true
+			Hierarchical: true, FilterParam: "product_cat", PostType: "product"}, true
 	case tax == "product_tag":
 		return taxLabels{Tax: tax, Name: "Product tags", Singular: "Tag", AddNew: "Add new tag", Search: "Search tags", NotFound: "No tags found",
-			Screen: "edit-tags?taxonomy=product_tag&post_type=product", FilterParam: "product_tag"}, true
+			Screen: "edit-tags?taxonomy=product_tag&post_type=product", FilterParam: "product_tag", PostType: "product"}, true
 	case tax == "product_shipping_class":
 		return taxLabels{Tax: tax, Name: "Shipping classes", Singular: "Shipping class", AddNew: "Add new shipping class", Search: "Search shipping classes",
-			NotFound: "No shipping classes found.", Screen: "edit-tags?taxonomy=product_shipping_class&post_type=product"}, true
+			NotFound: "No shipping classes found.", Screen: "edit-tags?taxonomy=product_shipping_class&post_type=product", PostType: "product"}, true
 	case strings.HasPrefix(tax, "pa_"):
 		name := strings.TrimPrefix(tax, "pa_")
 		// An attribute taxonomy is pa_ + a sanitized slug (gooSaveAttribute); anything else is not one.
@@ -559,7 +559,7 @@ func (s *Server) gooTaxLabels(ctx context.Context, tax string) (taxLabels, bool)
 			return taxLabels{}, false
 		}
 		return taxLabels{Tax: a.Taxonomy(), Name: a.Name, Singular: a.Name, AddNew: "Add new " + a.Name, Search: "Search " + a.Name,
-			NotFound: "No terms found", Screen: "edit-tags?taxonomy=" + a.Taxonomy() + "&post_type=product", FilterParam: a.Taxonomy()}, true
+			NotFound: "No terms found", Screen: "edit-tags?taxonomy=" + a.Taxonomy() + "&post_type=product", FilterParam: a.Taxonomy(), PostType: "product"}, true
 	}
 	return taxLabels{}, false
 }

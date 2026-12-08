@@ -1,49 +1,103 @@
 {{define "admin/plugin-build"}}{{template "admin-header" .}}
-<div class="wrap">
-<h1 class="wp-heading-inline">Build your own plugin</h1>
-<a href="/wp-admin/plugins" class="page-title-action">Back to Plugins</a>
+<div class="wrap pb">
+<div class="pb-head">
+	<span class="pb-head__icon dashicons dashicons-admin-plugins" aria-hidden="true"></span>
+	<div class="pb-head__text">
+		<h1 class="wp-heading-inline">Build your own plugin</h1>
+		<p class="pb-lede">Anyone can build a plugin for their own site, also with an AI assistant such as Claude Code. The developer documentation is written so that an AI can follow it step by step, and Pursae also exposes it to AI agents over MCP.</p>
+	</div>
+	<a href="/wp-admin/plugins" class="page-title-action pb-back">Back to Plugins</a>
+</div>
 <hr class="wp-header-end">
-<p>Anyone can build a plugin for their own site, also with an AI assistant such as Claude Code.</p>
-<p>The developer documentation is written so that an AI can follow it step by step, and Pursae also exposes it to AI agents over MCP.</p>
-<div class="pursae-build-cards" style="display:flex;flex-wrap:wrap;gap:20px;margin:20px 0">
-<div class="card" style="flex:1 1 380px;max-width:none;margin:0">
-<h2 class="title">WebAssembly plugin (recommended)</h2>
-<p>A Go program compiled to WebAssembly. It runs in a sandbox, installs as a signed .zip package and survives core updates thanks to the stable plugin interface (ABI 1).</p>
-<ol>
-<li>Create the plugin and a signing key, then build the package:</li>
-</ol>
-<pre style="overflow-x:auto;white-space:pre-wrap;word-break:break-all"><code>pursae plugin new my-plugin
+
+<section class="pb-ai">
+	<div class="pb-ai__text">
+		<span class="pb-badge">Easiest</span>
+		<h2>Let your AI write it</h2>
+		<p>Connect Claude, Cursor, Gemini or another AI to this site, then tell it what the plugin should do, for example <em>“Build a Pursae plugin that adds a WhatsApp button to every page.”</em> It reads the guide below and does the steps for you.</p>
+	</div>
+	<a class="button button-primary pb-ai__btn" href="/wp-admin/ai-access">Connect AI</a>
+</section>
+
+<h2 class="pb-h2">Four steps to a WebAssembly plugin</h2>
+<ol class="pb-steps">
+	<li class="pb-step">
+		<span class="pb-step__n" aria-hidden="true">1</span>
+		<h3>Create and build</h3>
+		<p>Make the plugin and a signing key, then build the signed package.</p>
+		<div class="pb-code"><pre><code id="pb-cmd">pursae plugin new my-plugin
 pursae plugin keygen -out mykey
 pursae plugin build -dir . -key mykey.key -out my-plugin-1.0.0.zip</code></pre>
-<ol start="2">
-<li>Trust <code>mykey.pub</code> under <a href="/wp-admin/plugin-keys">Trusted Keys</a>.</li>
-<li>Upload the .zip under <a href="/wp-admin/plugin-install?tab=upload">Add Plugin › Upload Plugin</a>.</li>
-<li>Activate the plugin and approve its permissions.</li>
+		<button type="button" class="button-link pb-copy" data-copy-from="#pb-cmd">Copy</button></div>
+	</li>
+	<li class="pb-step">
+		<span class="pb-step__n" aria-hidden="true">2</span>
+		<h3>Trust your key</h3>
+		<p>Add <code>mykey.pub</code> so this site accepts packages you signed.</p>
+		<a class="button" href="/wp-admin/plugin-keys">Trusted Keys</a>
+	</li>
+	<li class="pb-step">
+		<span class="pb-step__n" aria-hidden="true">3</span>
+		<h3>Upload the .zip</h3>
+		<p>Upload the package like any other plugin.</p>
+		<a class="button" href="/wp-admin/plugin-install?tab=upload">Add Plugin › Upload Plugin</a>
+	</li>
+	<li class="pb-step">
+		<span class="pb-step__n" aria-hidden="true">4</span>
+		<h3>Activate</h3>
+		<p>Activate the plugin and approve the permissions it asks for. Done.</p>
+		<a class="button" href="/wp-admin/plugins">Go to Plugins</a>
+	</li>
 </ol>
+
+<h2 class="pb-h2">Which kind of plugin?</h2>
+<div class="pb-grid">
+	<div class="pb-card is-pick">
+		<h3><span class="dashicons dashicons-shield" aria-hidden="true"></span> WebAssembly plugin <span class="pb-badge">Recommended</span></h3>
+		<p>A Go program compiled to WebAssembly. It runs in a sandbox, installs as a signed .zip package and survives core updates thanks to the stable plugin interface (ABI 1).</p>
+		<ul class="pb-ticks">
+			<li>Installs and removes like any plugin</li>
+			<li>Can only do what you allow</li>
+			<li>Listed under <strong>Third-party plugins</strong></li>
+		</ul>
+	</div>
+	<div class="pb-card">
+		<h3><span class="dashicons dashicons-admin-generic" aria-hidden="true"></span> Native plugin</h3>
+		<p>Go code compiled into the Pursae core itself, like the built-in Cache, SEO and Commerce plugins.</p>
+		<p>A native plugin cannot be installed from a .zip. It ships only as part of Pursae, so it is either contributed to Pursae and released in a core update, or built into your own fork.</p>
+		<p><a href="https://pursae.com/docs/plugins/native-plugins/" target="_blank" rel="noopener">Native plugins documentation</a></p>
+	</div>
 </div>
-<div class="card" style="flex:1 1 380px;max-width:none;margin:0">
-<h2 class="title">Native plugin</h2>
-<p>Go code compiled into the Pursae core itself, like the built-in Cache, SEO and Commerce plugins.</p>
-<p>A native plugin cannot be installed from a .zip. It ships only as part of Pursae, so it is either contributed to Pursae and released in a core update, or built into your own fork.</p>
-<p><a href="https://pursae.com/docs/plugins/native-plugins/" target="_blank" rel="noopener">Native plugins documentation</a></p>
+
+<div class="pb-grid">
+	<div class="pb-card">
+		<h3><span class="dashicons dashicons-megaphone" aria-hidden="true"></span> Share it with everyone</h3>
+		<p>Send us the package (the .zip), a link to the source and a short description, then open a topic in the Pursae forum describing your plugin.</p>
+		<p class="pb-actions"><a class="button" href="mailto:hello@pursae.com?subject=Plugin%20submission%3A%20">Email hello@pursae.com</a>
+		<a class="button" href="https://pursae.com/forum/" target="_blank" rel="noopener">Open the Pursae forum</a></p>
+		<p class="pb-note">After review it is signed with the Pursae key and appears under Add Plugin as an official plugin. Native plugins go the same way: they are reviewed for inclusion in the core.</p>
+	</div>
+	<div class="pb-card">
+		<h3><span class="dashicons dashicons-admin-home" aria-hidden="true"></span> Just for my own site</h3>
+		<p>No submission is needed. Follow the documentation to write, sign and upload your plugin.</p>
+		<p class="pb-note">Core updates never change your installed plugins, because they live in the site's data folder and not in the Pursae binary. If a plugin cannot load after an update, you will be told on the Plugins screen.</p>
+	</div>
 </div>
-</div>
-<h2>Share it with everyone</h2>
-<p>Send us the package (the .zip), a link to the source and a short description:</p>
-<p><a href="mailto:hello@pursae.com?subject=Plugin%20submission%3A%20">Email hello@pursae.com</a></p>
-<p>Then open a topic in the Pursae forum describing your plugin:</p>
-<p><a href="https://pursae.com/forum/" target="_blank" rel="noopener">Open the Pursae forum</a></p>
-<p>After review it is signed with the Pursae key and appears under Add Plugin as an official plugin. Native plugins go the same way: they are reviewed for inclusion in the core.</p>
-<h2>Just for my own site</h2>
-<p>No submission is needed. Follow the documentation to write, sign and upload your plugin.</p>
-<p>Core updates never change your installed plugins, because they live in the site's data folder and not in the Pursae binary. If a plugin cannot load after an update, you will be told on the Plugins screen.</p>
-<h2>Documentation</h2>
-<ul>
-<li><a href="https://pursae.com/docs/plugins/" target="_blank" rel="noopener">Plugins overview</a></li>
-<li><a href="https://pursae.com/docs/plugins/your-first-plugin/" target="_blank" rel="noopener">Your first plugin</a></li>
-<li><a href="https://pursae.com/docs/plugins/packaging-and-signing/" target="_blank" rel="noopener">Packaging and signing</a></li>
-<li><a href="https://pursae.com/docs/plugins/native-plugins/" target="_blank" rel="noopener">Native plugins</a></li>
-<li><a href="https://pursae.com/docs/plugins/publishing/" target="_blank" rel="noopener">Publishing your plugin</a></li>
+
+<h2 class="pb-h2">Documentation</h2>
+<ul class="pb-docs">
+	<li><a href="https://pursae.com/docs/plugins/" target="_blank" rel="noopener"><span class="dashicons dashicons-book" aria-hidden="true"></span>Plugins overview</a></li>
+	<li><a href="https://pursae.com/docs/plugins/your-first-plugin/" target="_blank" rel="noopener"><span class="dashicons dashicons-lightbulb" aria-hidden="true"></span>Your first plugin</a></li>
+	<li><a href="https://pursae.com/docs/plugins/packaging-and-signing/" target="_blank" rel="noopener"><span class="dashicons dashicons-lock" aria-hidden="true"></span>Packaging and signing</a></li>
+	<li><a href="https://pursae.com/docs/plugins/native-plugins/" target="_blank" rel="noopener"><span class="dashicons dashicons-admin-generic" aria-hidden="true"></span>Native plugins</a></li>
+	<li><a href="https://pursae.com/docs/plugins/publishing/" target="_blank" rel="noopener"><span class="dashicons dashicons-upload" aria-hidden="true"></span>Publishing your plugin</a></li>
 </ul>
 </div>
+<script {{cspNonce}}>
+document.addEventListener('click', function (e) {
+	var b = e.target.closest('.pb-copy'); if (!b) return;
+	var el = document.querySelector(b.getAttribute('data-copy-from')); if (!el) return;
+	navigator.clipboard.writeText(el.textContent).then(function () { var t = b.textContent; b.textContent = 'Copied'; setTimeout(function () { b.textContent = t; }, 1500); });
+});
+</script>
 {{template "admin-footer" .}}{{end}}

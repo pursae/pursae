@@ -1,0 +1,75 @@
+/* Build your own plugin (/wp-admin/plugin-build): step-by-step guide. Shared by both admin themes:
+   the --pm-h-* tokens come from Pursae Modern; classic falls back to WordPress greys. */
+.pb { --pb-ink: var(--pm-h-ink, #1d2327); --pb-ink-2: var(--pm-h-ink-2, #3c434a); --pb-ink-3: var(--pm-h-ink-3, #646970);
+	--pb-card: var(--pm-h-panel, #fff); --pb-edge: var(--pm-h-panel-edge, #c3c4c7); --pb-tray: var(--pm-h-tray, #f6f7f7);
+	--pb-tray-edge: var(--pm-h-tray-edge, #dcdcde); --pb-row: var(--pm-h-row, #f0f0f1); --pb-shadow: var(--pm-h-shadow, 0 1px 1px rgba(0,0,0,.04));
+	--pb-live: var(--pm-h-live, #00a32a); --pb-radius: 12px; max-width: 1180px; }
+.pb .pb-head { display: flex; align-items: flex-start; gap: 14px; margin: 14px 0 4px; }
+.pb .pb-head__icon { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px;
+	background: var(--pb-tray); box-shadow: inset 0 0 0 .5px var(--pb-tray-edge); color: var(--pb-ink-2); font-size: 22px; }
+.pb .pb-head__icon::before { width: 22px; height: 22px; font-size: 22px; }
+.pb .pb-head__text { flex: 1; min-width: 0; }
+.pb .pb-head h1 { margin: 0; padding: 0; color: var(--pb-ink); }
+.pb .pb-lede { max-width: 760px; margin: 4px 0 0; color: var(--pb-ink-3); font-size: 13.5px; line-height: 1.6; }
+.pb .pb-back { flex: none; margin-top: 4px; }
+.pb .pb-h2 { margin: 28px 0 12px; color: var(--pb-ink); font-size: 15px; font-weight: 600; }
+
+.pb .pb-badge { display: inline-flex; align-items: center; padding: 2px 9px; border-radius: 999px; font-size: 11px; font-weight: 600;
+	background: color-mix(in srgb, var(--pb-live) 13%, transparent); color: var(--pb-live); vertical-align: middle; }
+
+.pb .pb-ai { display: flex; align-items: center; gap: 20px; margin: 18px 0 0; padding: 20px 22px; border-radius: 14px;
+	border: .5px solid var(--pb-edge); background:
+	radial-gradient(circle at 1px 1px, color-mix(in srgb, var(--pb-ink) 9%, transparent) 1px, transparent 0) 0 0 / 16px 16px, var(--pb-card);
+	box-shadow: var(--pb-shadow); }
+.pb .pb-ai__text { flex: 1; min-width: 0; }
+.pb .pb-ai h2 { margin: 8px 0 4px; color: var(--pb-ink); font-size: 17px; font-weight: 600; }
+.pb .pb-ai p { margin: 0; max-width: 720px; color: var(--pb-ink-2); line-height: 1.6; }
+.pb .pb-ai__btn { flex: none; }
+
+.pb .pb-steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; counter-reset: none; }
+.pb .pb-step { display: flex; flex-direction: column; align-items: flex-start; margin: 0; padding: 18px; border-radius: var(--pb-radius);
+	border: .5px solid var(--pb-edge); background: var(--pb-card); box-shadow: var(--pb-shadow); }
+.pb .pb-step:first-child { grid-column: span 2; }
+.pb .pb-step__n { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--pb-ink); color: var(--pb-card);
+	font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.pb .pb-step h3 { margin: 12px 0 4px; color: var(--pb-ink); font-size: 14px; font-weight: 600; }
+.pb .pb-step p { flex: 1; margin: 0 0 14px; color: var(--pb-ink-3); line-height: 1.55; }
+.pb .pb-step .button { margin-top: auto; }
+.pb .pb-code { position: relative; align-self: stretch; margin-top: auto; }
+.pb .pb-code pre { margin: 0; padding: 12px 70px 12px 14px; overflow-x: auto; border-radius: 10px; background: var(--pb-tray);
+	box-shadow: inset 0 0 0 .5px var(--pb-tray-edge); color: var(--pb-ink); font-size: 12.5px; line-height: 1.7; white-space: pre; }
+.pb .pb-code code { padding: 0; background: none; font-size: inherit; }
+.pb .pb-copy { position: absolute; top: 8px; right: 10px; color: var(--pb-ink-2) !important; font-size: 12px; text-decoration: none; }
+.pb .pb-copy:hover { color: var(--pb-ink) !important; text-decoration: underline; }
+
+.pb .pb-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 0 0 12px; }
+.pb .pb-card { padding: 18px 20px; border-radius: var(--pb-radius); border: .5px solid var(--pb-edge); background: var(--pb-card);
+	box-shadow: var(--pb-shadow); color: var(--pb-ink-2); }
+.pb .pb-card h3 { display: flex; align-items: center; gap: 10px; margin: 0 0 10px; color: var(--pb-ink); font-size: 14px; font-weight: 600; }
+.pb .pb-card h3 .dashicons { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 9px; background: var(--pb-tray);
+	box-shadow: inset 0 0 0 .5px var(--pb-tray-edge); color: var(--pb-ink-2); font-size: 16px; }
+.pb .pb-card h3 .dashicons::before { width: 16px; height: 16px; font-size: 16px; }
+.pb .pb-card p { margin: 0 0 10px; line-height: 1.6; }
+.pb .pb-card .pb-note { margin: 12px 0 0; padding-top: 12px; border-top: .5px solid var(--pb-row); color: var(--pb-ink-3); font-size: 12.5px; }
+.pb .pb-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.pb .pb-ticks { margin: 4px 0 0; padding: 0; list-style: none; }
+.pb .pb-ticks li { display: flex; align-items: center; gap: 8px; margin: 0; padding: 5px 0; }
+.pb .pb-ticks li::before { content: "\f147"; font: 18px/1 dashicons; color: var(--pb-live); }
+
+.pb .pb-docs { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; margin: 0 0 24px; padding: 0; list-style: none; }
+.pb .pb-docs li { margin: 0; }
+.pb .pb-docs a { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-radius: 10px; border: .5px solid var(--pb-edge);
+	background: var(--pb-card); color: var(--pb-ink); text-decoration: none; font-weight: 500; }
+.pb .pb-docs a:hover { background: var(--pb-tray); }
+.pb .pb-docs .dashicons { color: var(--pb-ink-3); }
+
+@media (max-width: 1100px) { .pb .pb-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 782px) {
+	.pb .pb-steps, .pb .pb-grid { grid-template-columns: 1fr; }
+	.pb .pb-step:first-child { grid-column: auto; }
+	.pb .pb-ai { flex-direction: column; align-items: flex-start; }
+	.pb .pb-head { flex-wrap: wrap; }
+	/* The text takes the row beside the icon; the back button drops below it instead of squeezing it. */
+	.pb .pb-head__text { flex-basis: calc(100% - 58px); }
+	.pb .pb-head > .page-title-action { margin-left: 58px; }
+}

@@ -74,6 +74,52 @@
   doc.addEventListener('focusin', selectText);
   doc.addEventListener('click', selectText);
 
+  // A copy-me field without a label is named for screen readers after its row heading (form-table th),
+  // else the nearest heading or strong text before it, else "Copyable value".
+  function nameCopyFields() {
+    var els = doc.querySelectorAll('[data-select-on-focus]');
+    for (var i = 0; i < els.length; i++) {
+      var el = els[i];
+      if (el.getAttribute('aria-label') || el.getAttribute('aria-labelledby') || (el.labels && el.labels.length)) { continue; }
+      var name = '', row = closest(el, 'tr'), th = row && row.querySelector('th');
+      if (th) { name = th.textContent; }
+      for (var n = el.parentNode, depth = 0; !name && n && depth < 4; n = n.parentNode, depth++) {
+        var h = n.querySelector && n.querySelector('h2, h3, h4, strong, label');
+        if (h && h.compareDocumentPosition(el) & 4) { name = h.textContent; }
+      }
+      name = (name || '').replace(/\s+/g, ' ').trim();
+      el.setAttribute('aria-label', name ? name + ' (copy)' : 'Copyable value');
+    }
+  }
+  // Fields some screens (plugins, Commerce filters, repeater rows) print with
+  // no label: name them from what a sighted user reads next to them, so a
+  // screen reader does not announce a bare "edit text" or "pop-up button".
+  function nameBareFields() {
+    var els = doc.querySelectorAll('#wpbody select, #wpbody textarea, #wpbody input:not([type=hidden]):not([type=submit]):not([type=button]):not([type=checkbox]):not([type=radio]):not([type=image]):not([type=reset])');
+    for (var i = 0; i < els.length; i++) {
+      var el = els[i];
+      if (el.getAttribute('aria-label') || el.getAttribute('aria-labelledby') || el.getAttribute('title') || (el.labels && el.labels.length)) { continue; }
+      var name = el.getAttribute('placeholder') || el.getAttribute('data-placeholder') || '';
+      var cell = !name && closest(el, 'td');
+      if (cell) {
+        var row = cell.parentNode, th = row.querySelector('th:not(.check-column)');
+        if (th && th.textContent.trim()) { name = th.textContent; }
+        var table = closest(row, 'table'), head = table && table.tHead && table.tHead.rows[0];
+        if (!name && head && head.cells[cell.cellIndex]) { name = head.cells[cell.cellIndex].textContent; }
+      }
+      for (var n = el.parentNode, depth = 0; !name && n && depth < 3; n = n.parentNode, depth++) {
+        var h = n.querySelector && n.querySelector('label, strong, h2, h3, h4');
+        if (h && h !== el && (h.compareDocumentPosition(el) & 4) && h.textContent.trim()) { name = h.textContent; }
+      }
+      if (!name && el.id) { name = el.id.replace(/[-_]+/g, ' ').replace(/\b(bottom|top)\b/g, ''); name = name.charAt(0).toUpperCase() + name.slice(1); }
+      if (!name && el.name) { name = el.name.replace(/\[\]$/, '').replace(/[\[\]_-]+/g, ' '); }
+      name = (name || '').replace(/[:*]\s*$/, '').replace(/\s+/g, ' ').trim();
+      if (name) { el.setAttribute('aria-label', name); }
+    }
+  }
+  function nameAll() { nameCopyFields(); nameBareFields(); }
+  if (doc.readyState === 'loading') { doc.addEventListener('DOMContentLoaded', nameAll); } else { nameAll(); }
+
   var rowCounter = 0;
   doc.addEventListener('click', function (e) {
     var el = closest(e.target, '[data-action]');
@@ -81,6 +127,16 @@
     var action = el.getAttribute('data-action');
     var target;
     switch (action) {
+      case 'open-dialog':
+        e.preventDefault();
+        target = doc.querySelector(el.getAttribute('data-target'));
+        if (target && target.showModal && !target.open) { target.showModal(); }
+        return;
+      case 'close-dialog':
+        e.preventDefault();
+        target = closest(el, 'dialog');
+        if (target) { target.close(); }
+        return;
       case 'remove':
         e.preventDefault();
         target = closest(el, el.getAttribute('data-target') || 'tr');

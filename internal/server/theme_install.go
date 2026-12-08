@@ -607,7 +607,11 @@ func (s *Server) themeInstall(c *gin.Context) {
 	if browse == "library" && canPreview(u, true) {
 		data["Previews"], data["PreviewsNonce"] = s.previewCount(c), s.nonce(c, "clear-theme-previews")
 	}
-	s.adminPage(c, "themes", "Add Themes", bodyClass, "admin/theme-install", data, notices...)
+	tpl := "admin/theme-install"
+	if adminThemeFor(u).Modern() {
+		tpl = "admin/theme-install-modern" // pages/theme-install-modern.html: the Plugins page's tabs and search, categories in a side list
+	}
+	s.adminPage(c, "themes", "Add Themes", bodyClass, tpl, data, notices...)
 }
 
 // themeInstallAction is Add Themes › Install (and Update, and Install & Import Demo): a deleted

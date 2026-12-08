@@ -1,0 +1,129 @@
+/**
+ * Pursae Modern › Plugins › Add Plugin (pages/plugin-install.html): the Hub's Wasm plugins and the native ones
+ * as panels in a grid (icon tile, name and action on top, description, facts on the tray colour), the upload
+ * box as a drop area, and a friendly empty state. Tokens: home.css (light and dark).
+ */
+html:root body.admin-theme-pursae-modern.plugin-install-php #wpbody .wrap > p:not(.wpgo-plugin-tab-intro) { max-width: 880px; color: var(--pm-h-ink-3); }
+html:root body.admin-theme-pursae-modern.plugin-install-php #wpbody .wrap > p a { color: var(--pm-h-ink-2); }
+html:root body.admin-theme-pursae-modern.plugin-install-php #wpbody .wpgo-plugin-tab-intro { color: var(--pm-h-ink-3); }
+html:root body.admin-theme-pursae-modern.plugin-install-php #wpbody .wrap > br { display: none; }
+
+/* Grid of cards */
+html:root body.admin-theme-pursae-modern.plugin-install-php #wpbody .wp-list-table.plugin-install { margin-top: 16px; border: 0; background: transparent; box-shadow: none; }
+html:root body.admin-theme-pursae-modern.plugin-install-php #wpbody #the-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); gap: 14px; }
+html:root body.admin-theme-pursae-modern.plugin-install-php #wpbody #the-list::before,
+html:root body.admin-theme-pursae-modern.plugin-install-php #wpbody #the-list::after { display: none; }
+html:root body.admin-theme-pursae-modern.plugin-install-php #wpbody .plugin-card {
+	display: flex;
+	flex-direction: column;
+	float: none;
+	width: auto;
+	margin: 0;
+	overflow: hidden;
+	border: .5px solid var(--pm-h-panel-edge);
+	border-radius: 14px;
+	background: var(--pm-h-panel);
+	box-shadow: var(--pm-h-shadow);
+	transition: border-color .15s;
+}
+html:root body.admin-theme-pursae-modern.plugin-install-php #wpbody .plugin-card:hover { border-color: var(--pm-h-card-edge); }
+html:root body.admin-theme-pursae-modern.plugin-install-php #wpbody .plugin-card-top { position: relative; flex: 1; min-height: 0; padding: 18px 18px 14px; }
+html:root body.admin-theme-pursae-modern.plugin-install-php #wpbody .plugin-card .plugin-icon {
+	position: absolute;
+	top: 18px;
+	left: 18px;
+	width: 52px;
+	height: 52px;
+	margin: 0;
+	border-radius: 12px;
+	box-shadow: inset 0 0 0 .5px rgb(0 0 0 / .08);
+	object-fit: cover;
+}
+html:root body.admin-theme-pursae-modern.plugin-install-php #wpbody .plugin-card .wpgo-plugin-icon .dashicons { width: 26px; height: 26px; font-size: 26px; }
+html:root body.admin-theme-pursae-modern.plugin-install-php #wpbody .plugin-card :is(.column-name, .column-description) { margin: 0 0 0 68px; }
+html:root body.admin-theme-pursae-modern.plugin-install-php #wpbody .plugin-card .column-name { min-height: 52px; margin-right: 120px; display: flex; align-items: center; }
+html:root body.admin-theme-pursae-modern.plugin-install-php #wpbody .plugin-card .column-name h3 { margin: 0; color: var(--pm-h-ink); font-size: 15px; font-weight: 600; line-height: 1.3; }
+html:root body.admin-theme-pursae-modern.plugin-install-php #wpbody .plugin-card .column-name h3 a { color: inherit; text-decoration: none; }
+html:root body.admin-theme-pursae-modern.plugin-install-php #wpbody .plugin-card .column-description { margin-top: 8px; margin-right: 0; color: var(--pm-h-ink-2); font-size: 13px; line-height: 1.55; }
+html:root body.admin-theme-pursae-modern.plugin-install-php #wpbody .plugin-card .column-description p { margin: 0 0 8px; }
+html:root body.admin-theme-pursae-modern.plugin-install-php #wpbody .plugin-card .authors { color: var(--pm-h-muted); }
+html:root body.admin-theme-pursae-modern.plugin-install-php #wpbody .plugin-card .authors cite { font-style: normal; }
+html:root body.admin-theme-pursae-modern.plugin-install-php #wpbody .plugin-card .action-links { position: absolute; top: 28px; right: 18px; width: auto; margin: 0; }
+html:root body.admin-theme-pursae-modern.plugin-install-php #wpbody .plugin-card .plugin-action-buttons { display: flex; align-items: center; gap: 10px; margin: 0; }
+html:root body.admin-theme-pursae-modern.plugin-install-php #wpbody .plugin-card .plugin-action-buttons li { margin: 0; }
+html:root body.admin-theme-pursae-modern.plugin-install-php #wpbody .plugin-card .plugin-action-buttons li a:not(.button) { color: var(--pm-h-ink-3); font-size: 12px; }
+html:root body.admin-theme-pursae-modern.plugin-install-php #wpbody .plugin-card .install-now.button { border: 0; background: linear-gradient(#3d68ff, #2c57f2); box-shadow: 0 1px 2px rgb(0 0 0 / .2); color: #fff; }
+html:root body.admin-theme-pursae-modern.plugin-install-php #wpbody .plugin-card .install-now.button:hover { background: linear-gradient(#4a72ff, #3361ff); color: #fff; }
+
+/* Facts at the foot */
+html:root body.admin-theme-pursae-modern.plugin-install-php #wpbody .plugin-card-bottom {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: 8px 16px;
+	padding: 12px 18px;
+	border-top: .5px solid var(--pm-h-row);
+	background: var(--pm-h-tray);
+	color: var(--pm-h-ink-3);
+	font-size: 12px;
+	line-height: 1.5;
+}
+html:root body.admin-theme-pursae-modern.plugin-install-php #wpbody .plugin-card-bottom > div { float: none; width: auto; margin: 0; text-align: left; clear: none; }
+html:root body.admin-theme-pursae-modern.plugin-install-php #wpbody .plugin-card-bottom strong { color: var(--pm-h-ink-2); font-weight: 500; }
+html:root body.admin-theme-pursae-modern.plugin-install-php #wpbody .plugin-card-bottom code { padding: 1px 6px; border-radius: 5px; background: var(--pm-h-panel); box-shadow: inset 0 0 0 .5px var(--pm-h-card-edge); color: var(--pm-h-ink-2); font-size: 11px; }
+html:root body.admin-theme-pursae-modern.plugin-install-php #wpbody .plugin-card-bottom .compatibility-compatible::before { color: var(--pm-h-live); }
+html:root body.admin-theme-pursae-modern.plugin-install-php #wpbody .wpgo-plugin-permissions { display: block; line-height: 22px; }
+html:root body.admin-theme-pursae-modern.plugin-install-php #wpbody .wpgo-badge { border-radius: 5px; }
+
+/* Upload: a drop area */
+html:root body.admin-theme-pursae-modern.plugin-install-php #wpbody .upload-plugin-wrap { margin: 8px 0 24px; }
+html:root body.admin-theme-pursae-modern.plugin-install-php #wpbody .upload-plugin { max-width: 640px; margin: 0 auto; padding: 0; }
+html:root body.admin-theme-pursae-modern.plugin-install-php #wpbody .upload-plugin .pi-upload-icon { display: grid; place-items: center; width: 48px; height: 48px; margin: 0 auto 12px; border-radius: 12px; background: var(--pm-h-panel); box-shadow: var(--pm-h-btn-shadow); color: var(--pm-h-ink); }
+html:root body.admin-theme-pursae-modern.plugin-install-php #wpbody .upload-plugin .install-help { margin: 0 0 16px; color: var(--pm-h-ink-2); font-size: 14px; text-align: center; }
+html:root body.admin-theme-pursae-modern.plugin-install-php #wpbody .upload-plugin .install-help code { padding: 1px 6px; border-radius: 5px; background: var(--pm-h-panel); color: var(--pm-h-ink); font-size: 12px; }
+html:root body.admin-theme-pursae-modern.plugin-install-php #wpbody .upload-plugin :is(.install-help, .pi-upload-icon, .pi-upload-more) { position: relative; z-index: 1; }
+html:root body.admin-theme-pursae-modern.plugin-install-php #wpbody .upload-plugin-wrap .upload-plugin {
+	position: relative;
+	box-sizing: border-box;
+	padding: 32px 28px 24px;
+	border: 1.5px dashed var(--pm-h-card-edge);
+	border-radius: 16px;
+	background: var(--pm-h-tray);
+}
+html:root body.admin-theme-pursae-modern.plugin-install-php #wpbody .upload-plugin .wp-upload-form {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	margin: 0;
+	padding: 8px 8px 8px 14px;
+	border: .5px solid var(--pm-h-panel-edge);
+	border-radius: 11px;
+	background: var(--pm-h-panel);
+	box-shadow: var(--pm-h-shadow);
+}
+html:root body.admin-theme-pursae-modern.plugin-install-php #wpbody .upload-plugin .wp-upload-form input[type=file] { flex: 1; min-width: 0; color: var(--pm-h-ink-2); font-size: 13px; }
+html:root body.admin-theme-pursae-modern.plugin-install-php #wpbody .upload-plugin .wp-upload-form input[type=file]::file-selector-button { margin-right: 10px; padding: 6px 12px; border: 0; border-radius: 7px; background: var(--pm-h-btn); box-shadow: var(--pm-h-btn-shadow); color: var(--pm-h-ink); font: 500 13px/1.2 inherit; cursor: pointer; }
+html:root body.admin-theme-pursae-modern.plugin-install-php #wpbody .upload-plugin #install-plugin-submit { border: 0; background: linear-gradient(#3d68ff, #2c57f2); box-shadow: 0 1px 2px rgb(0 0 0 / .2); color: #fff; }
+html:root body.admin-theme-pursae-modern.plugin-install-php #wpbody .upload-plugin #install-plugin-submit:disabled { opacity: .45; }
+html:root body.admin-theme-pursae-modern.plugin-install-php #wpbody .upload-plugin .pi-upload-more { margin: 14px 0 0; color: var(--pm-h-ink-3); font-size: 12.5px; }
+html:root body.admin-theme-pursae-modern.plugin-install-php #wpbody .upload-plugin .pi-upload-more a { color: var(--pm-h-ink-2); }
+
+/* Empty marketplace */
+html:root body.admin-theme-pursae-modern.plugin-install-php #wpbody #the-list > .pi-empty {
+	grid-column: 1 / -1;
+	padding: 44px 24px;
+	border: .5px solid var(--pm-h-panel-edge);
+	border-radius: 14px;
+	background: var(--pm-h-panel);
+	box-shadow: var(--pm-h-shadow);
+	color: var(--pm-h-ink-3);
+	font-size: 13px;
+	font-style: normal;
+}
+html:root body.admin-theme-pursae-modern.plugin-install-php #wpbody .pi-empty__icon { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 12px; background: var(--pm-h-tray); box-shadow: inset 0 0 0 .5px var(--pm-h-tray-edge); color: var(--pm-h-ink-2); opacity: 1; }
+html:root body.admin-theme-pursae-modern.plugin-install-php #wpbody .pi-empty__title { color: var(--pm-h-ink); font-size: 15px; font-weight: 600; }
+html:root body.admin-theme-pursae-modern.plugin-install-php #wpbody .pi-empty__text { color: var(--pm-h-ink-3); font-size: 13px; line-height: 1.55; }
+
+@media (max-width: 600px) {
+	html:root body.admin-theme-pursae-modern.plugin-install-php #wpbody #the-list { grid-template-columns: 1fr; }
+	html:root body.admin-theme-pursae-modern.plugin-install-php #wpbody .plugin-card-bottom { grid-template-columns: 1fr; }
+}

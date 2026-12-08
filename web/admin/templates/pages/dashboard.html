@@ -49,61 +49,7 @@
 	{{template "notices" .}}
 	{{with .Data}}
 	{{if $.User.Can "edit_theme_options" nil}}
-	<div id="welcome-panel" class="welcome-panel px{{if not .ShowWelcome}} hidden{{end}}">
-		<a class="welcome-panel-close" href="/wp-admin/?welcome=0" aria-label="Dismiss the welcome panel">Dismiss</a>
-		<div class="px-hero">
-			<div class="px-hero__logo">{{template "pursae-mark" 72}}</div>
-			<div>
-				<div class="px-hero__eyebrow"><span class="px-tag px-tag--sky"><i></i>Pursae {{version}}</span><span class="px-tag">Go &middot; PostgreSQL</span></div>
-				<h2>Welcome to Pursae</h2>
-				<p class="px-hero__lede">The WordPress you know, rebuilt in Go. Your site is ready: take a one-minute tour of the admin, or jump straight in below.</p>
-				<div class="px-hero__actions">
-					<button type="button" class="px-btn" data-ptour-start><svg viewBox="0 0 256 256" aria-hidden="true"><path d="M232.4 114.49 88.32 26.35a16 16 0 0 0-16.2-.3A15.86 15.86 0 0 0 64 39.87v176.26A15.94 15.94 0 0 0 80 232a16.07 16.07 0 0 0 8.36-2.35l144.04-88.14a15.81 15.81 0 0 0 0-27Z"/></svg>Take the tour</button>
-					<a class="px-btn px-btn--ghost" href="/wp-admin/about">What&#8217;s in Pursae</a>
-				</div>
-			</div>
-		</div>
-		<div class="px-cols">
-			<div class="px-col">
-				<span class="px-ico"><span class="dashicons dashicons-edit" aria-hidden="true"></span></span>
-				<div>
-					<h3>Write and publish</h3>
-					<p>Posts and pages in the block editor, with patterns to start from. The Classic Editor is built in too.</p>
-					<div class="px-col__links"><a href="/wp-admin/post-new?post_type=page">Add a new page</a><button type="button" data-ptour-start="1">Show me</button></div>
-				</div>
-			</div>
-			{{if siteEditorOn}}<div class="px-col">
-				<span class="px-ico px-ico--peach"><span class="dashicons dashicons-admin-appearance" aria-hidden="true"></span></span>
-				<div>
-					<h3>Make it yours</h3>
-					<p>Design your templates, header, footer, styles and navigation with blocks in the Site Editor, or pick another theme.</p>
-					<div class="px-col__links"><a href="/wp-admin/site-editor">Open the Site Editor</a><button type="button" data-ptour-start="4">Show me</button></div>
-				</div>
-			</div>{{else if customizerOn}}<div class="px-col">
-				<span class="px-ico px-ico--peach"><span class="dashicons dashicons-admin-appearance" aria-hidden="true"></span></span>
-				<div>
-					<h3>Make it yours</h3>
-					<p>Set your site&#8217;s logo, colours, header and menus in the Customizer, or pick another theme.</p>
-					<div class="px-col__links"><a class="load-customize hide-if-no-customize" href="/wp-admin/customize">Open the Customizer</a><button type="button" data-ptour-start="4">Show me</button></div>
-				</div>
-			</div>{{else}}<div class="px-col">
-				<span class="px-ico px-ico--peach"><span class="dashicons dashicons-layout" aria-hidden="true"></span></span>
-				<div>
-					<h3>Design with Web Builder</h3>
-					<p>Build your header, footer and page templates visually: drag, drop and publish fast static pages.</p>
-					<div class="px-col__links"><a href="{{wbThemeBuilderURL}}">Open the Theme Builder</a><button type="button" data-ptour-start="4">Show me</button></div>
-				</div>
-			</div>{{end}}
-			<div class="px-col">
-				<span class="px-ico px-ico--mint"><span class="dashicons dashicons-admin-plugins" aria-hidden="true"></span></span>
-				<div>
-					<h3>Switch on what you need</h3>
-					<p>A store, SEO, cache, forms, translations and more ship inside Pursae. Turn them on from Plugins.</p>
-					<div class="px-col__links"><a href="/wp-admin/plugins">Go to Plugins</a><button type="button" data-ptour-start="5">Show me</button></div>
-				</div>
-			</div>
-		</div>
-	</div>
+	{{template "pursae-welcome" .}}
 	{{template "pursae-tour" .}}
 	{{end}}
 
@@ -239,3 +185,60 @@
 			</p>
 		{{template "dashboard-postbox-end"}}{{end}}
 
+
+{{/* pursae-welcome: the "Welcome to Pursae" panel (pursae-brand.css), shared by the Classic dashboard and the
+Pursae Modern one (dashboard-modern.html, which restyles its buttons in modern/home.css). Its dot is dashboardData. */}}
+{{define "pursae-welcome"}}	<div id="welcome-panel" class="welcome-panel px{{if not .ShowWelcome}} hidden{{end}}">
+		<a class="welcome-panel-close" href="/wp-admin/?welcome=0" aria-label="Dismiss the welcome panel">Dismiss</a>
+		<div class="px-hero">
+			<div class="px-hero__brand">{{template "pursae-mark-white" 40}}<div><b translate="no">Pursae</b><span>1:1 WordPress clone, rewritten in Go.</span></div></div>
+			<h2 class="px-hero__title">Welcome to Pursae</h2>
+			<a class="px-hero__ver" href="https://github.com/pursae/pursae/releases/tag/v{{version}}" target="_blank" rel="noopener">Learn more about the {{version}} version</a>
+			<div class="px-hero__actions">
+				<button type="button" class="px-btn" data-ptour-start><svg viewBox="0 0 256 256" aria-hidden="true"><path d="M232.4 114.49 88.32 26.35a16 16 0 0 0-16.2-.3A15.86 15.86 0 0 0 64 39.87v176.26A15.94 15.94 0 0 0 80 232a16.07 16.07 0 0 0 8.36-2.35l144.04-88.14a15.81 15.81 0 0 0 0-27Z"/></svg>Take the tour</button>
+				<a class="px-btn px-btn--line" href="/wp-admin/about">What&#8217;s in Pursae</a>
+				{{template "pursae-eco" "px-eco--inline"}}
+			</div>
+		</div>
+		<div class="px-cols">
+			<div class="px-col">
+				<span class="px-ico px-ico--blu"><span class="dashicons dashicons-edit" aria-hidden="true"></span></span>
+				<div>
+					<h3>Write and publish</h3>
+					<p>Posts and pages in the block editor, with patterns to start from. The Classic Editor is built in too.</p>
+					<div class="px-col__links"><a href="/wp-admin/post-new?post_type=page">Add a new page</a><button type="button" data-ptour-start="1">Show me</button></div>
+				</div>
+			</div>
+			{{if siteEditorOn}}<div class="px-col">
+				<span class="px-ico px-ico--peach"><span class="dashicons dashicons-admin-appearance" aria-hidden="true"></span></span>
+				<div>
+					<h3>Make it yours</h3>
+					<p>Design your templates, header, footer, styles and navigation with blocks in the Site Editor, or pick another theme.</p>
+					<div class="px-col__links"><a href="/wp-admin/site-editor">Open the Site Editor</a><button type="button" data-ptour-start="4">Show me</button></div>
+				</div>
+			</div>{{else if customizerOn}}<div class="px-col">
+				<span class="px-ico px-ico--peach"><span class="dashicons dashicons-admin-appearance" aria-hidden="true"></span></span>
+				<div>
+					<h3>Make it yours</h3>
+					<p>Set your site&#8217;s logo, colours, header and menus in the Customizer, or pick another theme.</p>
+					<div class="px-col__links"><a class="load-customize hide-if-no-customize" href="/wp-admin/customize">Open the Customizer</a><button type="button" data-ptour-start="4">Show me</button></div>
+				</div>
+			</div>{{else}}<div class="px-col">
+				<span class="px-ico px-ico--peach"><span class="dashicons dashicons-layout" aria-hidden="true"></span></span>
+				<div>
+					<h3>Design with Web Builder</h3>
+					<p>Build your header, footer and page templates visually: drag, drop and publish fast static pages.</p>
+					<div class="px-col__links"><a href="{{wbThemeBuilderURL}}">Open the Theme Builder</a><button type="button" data-ptour-start="4">Show me</button></div>
+				</div>
+			</div>{{end}}
+			<div class="px-col">
+				<span class="px-ico px-ico--mint"><span class="dashicons dashicons-admin-plugins" aria-hidden="true"></span></span>
+				<div>
+					<h3>Switch on what you need</h3>
+					<p>A store, SEO, cache, forms, translations and more ship inside Pursae. Turn them on from Plugins.</p>
+					<div class="px-col__links"><a href="/wp-admin/plugins">Go to Plugins</a><button type="button" data-ptour-start="5">Show me</button></div>
+				</div>
+			</div>
+		</div>
+	</div>
+{{end}}

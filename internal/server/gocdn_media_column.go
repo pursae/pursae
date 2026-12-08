@@ -53,20 +53,22 @@ func (s *Server) gocdnMediaColumns(c *gin.Context, d *mediaListData, list []*sto
 		link := func(act, label string) string {
 			return fmt.Sprintf(`<a href="/wp-admin/gocdn?action=%s&amp;media=%d&amp;_wpnonce=%s">%s</a>`, act, a.ID, s.nonce(c, gocdnMediaNonce(a.ID)), label)
 		}
+		// The state sits in its own span (gocdn-state is-local|is-partial|is-bucket) so a theme can draw it as a pill.
 		var cell, acts string
 		switch {
 		case in == 0:
-			cell, acts = "Local only", link("media-offload", "Offload")
+			cell, acts = `<span class="gocdn-state is-local">Local only</span>`, link("media-offload", "Offload")
 		case in < len(files):
-			cell, acts = fmt.Sprintf("Partly in the bucket (%d of %d files)", in, len(files)), link("media-offload", "Offload the rest")
+			cell, acts = `<span class="gocdn-state is-partial">`+fmt.Sprintf("Partly in the bucket (%d of %d files)", in, len(files))+`</span>`, link("media-offload", "Offload the rest")
 		default:
-			cell = "In the bucket"
+			state := "In the bucket"
 			if removed == in {
-				cell += " (no local copy)"
+				state += " (no local copy)"
 				acts = link("media-download", "Download back")
 			} else {
 				acts = link("media-remove-local", "Remove local copy") + " | " + link("media-download", "Download back")
 			}
+			cell = `<span class="gocdn-state is-bucket">` + state + `</span>`
 			if bucket != "" {
 				cell += `<br><code translate="no">` + html.EscapeString(bucket+"/"+key) + `</code>`
 			}

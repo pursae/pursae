@@ -23,6 +23,7 @@ type adminView struct {
 	Avatar26    string
 	Avatar64    string
 	SiteName    string
+	SiteInitial string // first letter of SiteName, upper case (Pursae Modern's toolbar)
 	HomeURL     string
 	Notices     []notice
 	Pending     int // comments awaiting moderation
@@ -40,17 +41,31 @@ type adminView struct {
 	Help           *helpTab      // contextual Help panel (screen-meta), nil when the screen has none
 	ScreenOptions  template.HTML // the Screen Options tab (screen-options-wrap), empty when the screen has none
 	Color          adminColor    // the user's admin color scheme
+	Theme          adminTheme    // the user's admin theme (admin_themes.go): where the Pursae stylesheet layer comes from
 
 	CoreUpdate    string // a newer Pursae release for the "is available" notice (core_update_nag.go)
 	FooterUpdate  string // the same release for the footer's "Get Version X"
 	CanUpdateCore bool   // the user may run the update (update_core)
 	HubOff        bool   // PURSAE_HUB=off: the "updates are off" notice for those who may update
+	HubOffDismiss string // Pursae Modern: the notice's dismiss link (adminDismissHubOff)
 }
 
 type notice struct {
 	Type        string // success, error, warning, info
 	Message     template.HTML
 	Dismissible bool
+	// Tray marks a standing notice (plugin, licence, mail, security, update e-mail ones) rather than the
+	// result of what the user just did. Pursae Modern moves it from the page into the admin bar's
+	// notification tray (js/notify.js); everywhere else it is drawn in place as before.
+	Tray bool
+}
+
+// trayNotices marks standing notices for Pursae Modern's notification tray (notice.Tray).
+func trayNotices(ns []notice) []notice {
+	for i := range ns {
+		ns[i].Tray = true
+	}
+	return ns
 }
 
 type menuTop struct {
@@ -62,6 +77,8 @@ type menuTop struct {
 	Current     bool
 	Sub         []*menuSub
 	Separator   bool
+	Label       string // a separator's heading ("Native plugins", "Third-party plugins": pmMenuGroups)
+	ThirdParty  bool   // a Wasm plugin's page (plugins_ui.go)
 	First, Last bool
 }
 
@@ -142,10 +159,10 @@ func adminMenu(pending int, cache bool) []menuDef {
 			{slug: "export", title: "Export", cap: "export"},
 			{slug: "site-health", title: "Site Health", cap: "manage_options"},
 			{slug: "scheduled-actions", title: "Scheduled Actions", cap: "manage_options"},
-			{slug: "ai-access", title: "AI Access", cap: "manage_options"},
 			{slug: "export-personal-data", title: "Export Personal Data", cap: "manage_options"},
 			{slug: "erase-personal-data", title: "Erase Personal Data", cap: "manage_options"},
 		}},
+		{slug: "ai-access", title: "Connect AI", cap: "manage_options", id: "menu-connect-ai", icon: "pursae-icon-robot"},
 		{slug: "admin?page=wpgo-cache", title: "Pursae Cache", cap: "manage_options", id: "toplevel_page_wpgo-cache", icon: "dashicons-performance", sub: []subDef{
 			{slug: "admin?page=wpgo-cache", title: "Dashboard", cap: "manage_options"},
 			{slug: "admin?page=wpgo-cache-settings", title: "Cache", cap: "manage_options"},
@@ -244,11 +261,102 @@ func buildMenu(u *store.User, screen string, pending int, cache bool) []*menuTop
 	return cleaned
 }
 
+// pmMenuCore are the site-management menus that stay together under Appearance in Pursae Modern:
+// Appearance, Web Builder (designing the site), Plugins, Users, Tools and Settings.
+var pmMenuCore = map[string]bool{"menu-appearance": true, "toplevel_page_web-builder": true, "menu-plugins": true, "menu-users": true, "menu-tools": true, "menu-connect-ai": true, "menu-settings": true}
+
+// menuAppendNative adds a native plugin's menu after the menus are grouped (pmMenuGroups): at the end of
+// the "Native plugins" group, before the third-party plugins, or at the very end when there are none.
+func menuAppendNative(menu []*menuTop, top *menuTop) []*menuTop {
+	at := len(menu)
+	for i, m := range menu {
+		if m.Separator && m.Label == "Third-party plugins" {
+			at = i
+			break
+		}
+	}
+	if at > 0 && !menu[at-1].Separator {
+		menu[at-1].Last = false
+		top.Last = true
+	}
+	top.First = at == 0 || menu[at-1].Separator
+	out := append(append(append([]*menuTop{}, menu[:at]...), top), menu[at:]...)
+	return out
+}
+
+// pmMenuPluginsUp are built-in plugins' menus that sit among the content menus (Commerce after Comments,
+// Flipbook after Media, Forums, Contact) and move down to the "Native plugins" group as well.
+var pmMenuPluginsUp = map[string]bool{"toplevel_page_goocommerce": true, "menu-posts-product": true, "toplevel_page_goo-analytics": true,
+	"toplevel_page_goo-marketing": true, "toplevel_page_pursae-forum": true, "toplevel_page_wpcf7": true, "toplevel_page_" + flipbookSlug: true}
+
+// pmMenuGroups is the admin menu order in both admin themes: the content menus (Posts, Media, Pages, …)
+// on top, then the site's own screens (Appearance, Web Builder, Plugins, Users, Tools, Connect AI,
+// Settings), then the built-in plugins' menus (Pursae Commerce, Forum, Contact, Flipbook, Security, Cache,
+// Maintenance, Backup Manager, CDN, SEO, SMTP, ACF, Languages, …) under a "Native plugins" heading, and
+// last the Wasm plugins' pages under "Third-party plugins".
+func pmMenuGroups(menu []*menuTop) []*menuTop {
+	start := -1
+	for i, m := range menu {
+		if m.ID == "menu-appearance" {
+			start = i
+			break
+		}
+	}
+	if start < 0 {
+		return menu
+	}
+	var head, core, native, third []*menuTop
+	for i, m := range menu {
+		switch {
+		case m.ThirdParty:
+			third = append(third, m)
+		case i < start && pmMenuPluginsUp[m.ID]:
+			native = append(native, m)
+		case i < start:
+			head = append(head, m)
+		case m.Separator:
+		case pmMenuCore[m.ID]:
+			core = append(core, m)
+		default:
+			native = append(native, m)
+		}
+	}
+	// Separators left side by side at the end of the content menus (Commerce's block moved out).
+	var out []*menuTop
+	for _, m := range head {
+		if m.Separator && (len(out) == 0 || out[len(out)-1].Separator) {
+			continue
+		}
+		out = append(out, m)
+	}
+	if len(out) > 0 && !out[len(out)-1].Separator {
+		out = append(out, &menuTop{Separator: true})
+	}
+	out = append(out, core...)
+	if len(native) > 0 {
+		out = append(out, &menuTop{Separator: true, Label: "Native plugins"})
+		out = append(out, native...)
+	}
+	if len(third) > 0 {
+		out = append(out, &menuTop{Separator: true, Label: "Third-party plugins"})
+		out = append(out, third...)
+	}
+	for i, m := range out {
+		if m.Separator {
+			continue
+		}
+		m.First = i == 0 || out[i-1].Separator
+		m.Last = i == len(out)-1 || out[i+1].Separator
+	}
+	return out
+}
+
 // screenStyles lists the extra stylesheets a screen loads after WordPress's core admin bundle
 // (the wp-admin style handle: common, forms, list-tables, edit, media, themes, nav-menus, … — see
-// partials/layout.html). Paths are relative to /wp-admin/assets/css/ unless they start with "/".
+// partials/layout.html). Paths are relative to the admin theme's stylesheet layer (adminTheme.CSSBase, /wp-admin/assets/css/
+// for Classic) unless they start with "/".
 var screenStyles = map[string][]string{
-	"admin/dashboard":            {"/wp-admin/css/site-health.min.css", "wpgo/pursae-brand.css"},
+	"admin/dashboard":            {"/wp-admin/css/site-health.min.css", "/wp-admin/assets/css/wpgo/pursae-brand.css"},
 	"admin/posts-list":           {},
 	"admin/patterns-list":        {},
 	"admin/post-edit":            {},
@@ -267,17 +375,25 @@ var screenStyles = map[string][]string{
 	"admin/comments-list":        {"pages/comments.css"},
 	"admin/comment-edit":         {"pages/comments.css"},
 	"admin/users-list":           {"pages/users.css"},
+	"admin/users-list-modern":    {},
+	"admin/dashboard-modern":     {"/wp-admin/assets/css/wpgo/pursae-brand.css"},
 	"admin/user-new":             {"pages/users.css"},
 	"admin/user-delete":          {"pages/users.css"},
 	"admin/update-core":          {},
+	"admin/update-core-modern":   {},
 	"admin/update-core-restart":  {},
-	"admin/about":                {"wpgo/pursae-brand.css"},
+	"admin/about":                {"/wp-admin/assets/css/wpgo/pursae-brand.css"},
+	"admin/about-modern":         {"/wp-admin/assets/css/wpgo/pursae-brand.css"},
+	"admin/ai-access":            {"/wp-admin/assets/css/wpgo/connect-ai.css"},
+	"admin/plugin-build":         {"/wp-admin/assets/css/wpgo/plugin-build.css"},
+	"admin/theme-build":          {"/wp-admin/assets/css/wpgo/plugin-build.css"},
 	"admin/tools":                {},
 	"admin/options-privacy":      {},
 	"admin/options-license":      {},
 	"admin/options-security":     {},
 	"admin/privacy-policy-guide": {},
 	"admin/theme-install":        {"wpgo/theme-install.css"},
+	"admin/theme-install-modern": {"wpgo/theme-install.css"},
 	"admin/theme-preview":        {},
 	"admin/site-health":          {"/wp-admin/css/site-health.min.css"},
 	"admin/export":               {"wpgo/tools.css"},
@@ -303,17 +419,20 @@ func (s *Server) adminPage(c *gin.Context, screen, title, bodyClass, tmpl string
 		Avatar64:  s.avatarURL(c, u.Email, 64),
 		SiteName:  s.settings.String("blogname"),
 		HomeURL:   s.links(c).HomeURL("/"),
-		Notices:   append(append(append(flashNotices(c), s.pluginNotices(c)...), s.licenseNotices(c)...), append(s.updateEmailsNotices(c), notices...)...),
+		Notices:   append(append(append(flashNotices(c), trayNotices(s.pluginNotices(c))...), trayNotices(s.licenseNotices(c))...), append(trayNotices(s.updateEmailsNotices(c)), notices...)...),
 		Pending:   counts["pending"],
 		Data:      data,
 
 		LogoutNonce: s.nonce(c, "log-out"),
 	}
+	v.Theme = adminThemeFor(u)
+	v.SiteInitial = siteInitial(v.SiteName)
+	s.rememberAdminTheme(c, v.Theme)
 	for _, css := range screenStyles[tmpl] {
 		if strings.HasPrefix(css, "/") {
 			v.Styles = append(v.Styles, css)
 		} else {
-			v.Styles = append(v.Styles, "/wp-admin/assets/css/"+css)
+			v.Styles = append(v.Styles, v.Theme.CSS(css))
 		}
 	}
 	v.AdminPage = strings.Fields(bodyClass + " index-php")[0]
@@ -353,16 +472,16 @@ func (s *Server) adminPage(c *gin.Context, screen, title, bodyClass, tmpl string
 	}
 	v.CacheBar = s.cacheAdminBar(c, u) + s.maintAdminBar(c, u)
 	v.Menu = s.gontactMenu(v.Menu, u, screen)
-	s.pluginMenuEntries(v.Menu, screen)        // plugin settings pages under Settings (plugins_host.go)
-	v.Menu = s.pluginUIMenu(v.Menu, u, screen) // Wasm plugin admin pages (plugins_ui.go)
+	v.Menu = s.pluginMenuEntries(v.Menu, screen) // Wasm plugins' settings pages (plugins_host.go)
+	v.Menu = s.pluginUIMenu(v.Menu, u, screen)   // Wasm plugin admin pages (plugins_ui.go)
 	// the plugin's own top-level Web Builder menu (webbuilder_templates_admin.go)
 	v.Menu = s.wbMenu(v.Menu, screen, u)
 	v.Menu = s.wbHideCustomizer(v.Menu) // the builder's site settings replace the Customizer
 	v.Menu = s.maintMenu(v.Menu, u, screen)
 	v.Menu = s.bmgrMenu(v.Menu, u, screen)
 	v.Menu = s.mailSMTPMenu(c, v.Menu, screen)
-	v.Notices = append(v.Notices, s.mailSMTPNotices(c)...)
-	v.Notices = append(v.Notices, s.privateEndpointNotices(c)...) // private SMTP host / purge URL (private_endpoint_notice.go)
+	v.Notices = append(v.Notices, trayNotices(s.mailSMTPNotices(c))...)
+	v.Notices = append(v.Notices, trayNotices(s.privateEndpointNotices(c))...) // private SMTP host / purge URL (private_endpoint_notice.go)
 	// ACF-Go: its menu, options pages and post types (acfgo.go)
 	v.Menu = s.acfgoMenu(c, v.Menu, screen)
 	// Pursae SEO's menu (seogo.go)
@@ -377,9 +496,17 @@ func (s *Server) adminPage(c *gin.Context, screen, title, bodyClass, tmpl string
 	v.Menu = s.hgMenu(v.Menu, u, screen)        // HeadlessGo (headlessgo.go)
 	// AdminSecGo: its menu, Users › Security, the file editors and its notices (adminsec.go)
 	v.Menu = s.adminsecMenu(c, v.Menu, screen)
-	v.Notices = append(v.Notices, s.adminsecNotices(c)...)
+	v.Menu = pmMenuGroups(v.Menu)
+	v.Notices = append(v.Notices, trayNotices(s.adminsecNotices(c))...)
 	s.coreUpdateChrome(v, tmpl) // a newer Pursae release: notice, Updates count, footer link
 	v.HubOff = s.cfg.HubOff && tmpl != "admin/block-editor" && v.User.Can("update_core", nil)
+	if v.HubOff && v.Theme.Modern() { // Pursae Modern lets each user dismiss it for good (admin_themes.go)
+		if done, _ := v.User.Meta[hubOffDismissedMeta].(bool); done {
+			v.HubOff = false
+		} else {
+			v.HubOffDismiss = "/wp-admin/pm-dismiss?notice=hub_off&_wpnonce=" + s.nonce(c, "pm-dismiss-hub_off")
+		}
+	}
 	a := s.pageAssets(c)
 	a.Script("common", "admin-bar", "utils", "svg-painter")
 	v.ExtraStyles = s.styleTags(a) + s.pluginStyleTags("admin", screen)

@@ -323,7 +323,8 @@ func (s *Server) routes() *gin.Engine {
 	// Pursae Security) and after golylangRequest has put the saving user on the request.
 	admin := r.Group("/wp-admin", s.requireLogin(), s.acfgoMiddleware())
 	admin.GET("/", s.dashboard)
-	admin.GET("/wpgo-l10n.js", s.adminL10nScript) // translations of the admin scripts (i18n_adminjs.go)
+	admin.GET("/pm-dismiss", s.adminDismissNotice) // Pursae Modern: dismiss a notice for good (admin_themes.go)
+	admin.GET("/wpgo-l10n.js", s.adminL10nScript)  // translations of the admin scripts (i18n_adminjs.go)
 	admin.GET("/index", s.dashboard)
 	admin.POST("/index", s.quickDraft)
 	admin.GET("/edit", s.postsList)
@@ -352,6 +353,7 @@ func (s *Server) routes() *gin.Engine {
 	admin.POST("/profile", s.profileSave)
 	admin.GET("/upload", s.mediaLibrary)
 	admin.GET("/media-new", s.mediaNew)
+	admin.GET("/media-upload", s.mediaUpload)
 	admin.POST("/media-new", s.mediaNew)
 	admin.GET("/media-optimization", s.mediaOptimizationPage) // media_optimize.go
 	admin.POST("/media-optimization", s.mediaOptimizationPage)

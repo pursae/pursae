@@ -17,7 +17,11 @@
 <p><label for="classic-editor-user-classic"><input type="radio" name="classic-editor-user-settings" id="classic-editor-user-classic" value="classic"{{if eq .DefaultEditor "classic"}} checked="checked"{{end}} /> Classic editor</label></p>
 <p><label for="classic-editor-user-block"><input type="radio" name="classic-editor-user-settings" id="classic-editor-user-block" value="block"{{if ne .DefaultEditor "classic"}} checked="checked"{{end}} /> Pursae Editor (block editor)</label></p>
 <p class="description">Used for posts and pages that have not been opened in an editor yet.</p></fieldset></td></tr>
-{{end}}<tr class="user-admin-color-wrap"><th scope="row">Administration Color Scheme</th>
+{{end}}<tr class="user-admin-theme-wrap"><th scope="row">Admin Theme</th>
+<td><fieldset id="admin-theme-picker"><legend class="screen-reader-text"><span>Admin Theme</span></legend>
+{{$curTheme := .Theme}}{{range .Themes}}<p><label for="pursae_admin_theme_{{.Slug}}"><input type="radio" name="pursae_admin_theme" id="pursae_admin_theme_{{.Slug}}" value="{{.Slug}}"{{if eq .Slug $curTheme}} checked="checked"{{end}} /> {{.Name}}</label> <span class="description">{{.Description}}</span></p>
+{{end}}</fieldset></td></tr>
+<tr class="user-admin-color-wrap"><th scope="row">Administration Color Scheme</th>
 <td><fieldset id="color-picker" class="scheme-list">
 	<legend class="screen-reader-text"><span>Administration Color Scheme</span></legend>
 	{{$cur := .Color}}{{range .Colors}}<div class="color-option{{if eq .Slug $cur}} selected{{end}}">
@@ -139,7 +143,7 @@
 <h2>Application Passwords</h2>
 <p>Application passwords allow authentication via non-interactive systems, such as XML-RPC or the REST API, without providing your actual password. Application passwords can be easily revoked. They cannot be used for traditional logins to your website.</p>
 {{if not .AppPasswordsOn}}<p><em>Application passwords are not available for this account: its role only uses the site's front end.</em></p>{{end}}
-{{if .CanAIAccess}}<p>Connecting Claude or another AI tool? <a href="/wp-admin/ai-access">Tools &rsaquo; AI Access</a> creates the password together with the ready-made MCP command.</p>{{end}}
+{{if .CanAIAccess}}<p>Connecting Claude or another AI tool? <a href="/wp-admin/ai-access">Connect AI</a> creates the password together with the ready-made MCP command.</p>{{end}}
 {{with .NewAppPassword}}<div class="notice notice-success is-dismissible new-application-password-notice" role="alert" tabindex="-1">
 	<p class="application-password-display"><label for="new-application-password-value">Your new password for <strong>{{.Name}}</strong> is:</label>
 	<input id="new-application-password-value" type="text" class="code" readonly="readonly" value="{{.Password}}" /></p>

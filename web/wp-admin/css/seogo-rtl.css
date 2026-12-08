@@ -14,6 +14,7 @@
 .seogo-module { background: #fff; border: 1px solid #c3c4c7; border-radius: 4px; padding: 16px; position: relative; display: flex; flex-direction: column; }
 .seogo-module.is-active { border-color: #2271b1; box-shadow: inset -3px 0 0 #2271b1; }
 .seogo-module > .dashicons { font-size: 28px; width: 28px; height: 28px; color: #2271b1; }
+.seogo-module > .seogo-module-bg { display: none; }
 .seogo-module h3 { margin: 8px 0 4px; font-size: 14px; }
 .seogo-module p { color: #50575e; margin: 0 0 12px; flex: 1; }
 .seogo-module form { display: flex; align-items: center; gap: 10px; }

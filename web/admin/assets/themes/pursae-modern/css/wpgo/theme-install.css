@@ -1,0 +1,115 @@
+/**
+ * Pursae additions to theme-install.php. Cards, filter bar and grid come from
+ * WordPress's themes.css; this styles the link form of "Details & Preview" and the
+ * Upload Theme form.
+ */
+.theme-install-php .theme-browser .theme .more-details,
+.theme-install-php .theme-browser .theme .more-details:hover,
+.theme-install-php .theme-browser .theme .more-details:focus {
+	color: #fff;
+	text-decoration: none;
+}
+.theme-install-php .theme-browser {
+	clear: both;
+}
+.wpgo-theme-install-help {
+	margin: 0 0 20px;
+}
+
+/* The Upload Theme form (markup and base styles from WordPress's themes.css): shown on ?browse=upload. */
+.show-upload-view .upload-view-toggle .upload {
+	display: none;
+}
+.show-upload-view .upload-view-toggle .browse {
+	display: inline;
+}
+.upload-theme .description {
+	margin: 0;
+	color: #646970;
+}
+
+/* Library tab: category filters and the category/style line under the theme name. */
+.wpgo-theme-categories {
+	float: none;
+	margin: 0 0 12px;
+}
+.theme-install-php .theme-browser .theme .theme-name .wpgo-theme-meta {
+	display: block;
+	margin-top: 2px;
+	font-size: 13px;
+	font-weight: 400;
+	color: #646970;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.theme-install-php .theme-browser .theme .update-message {
+	position: absolute;
+	top: 0;
+	left: 0;
+	right: 0;
+	margin: 0;
+}
+
+/* Library tab: the theme previews kept for Live Preview (theme_preview.go). */
+.wpgo-clear-previews {
+	margin: -12px 0 20px;
+}
+.wpgo-clear-previews .button-link {
+	color: #b32d2e;
+}
+
+/* Library tab: Pursae Manager's recommended themes (theme_library.go). */
+.wpgo-install-recommended {
+	margin: -12px 0 20px;
+}
+.wpgo-install-recommended .button {
+	vertical-align: middle;
+}
+
+/* Library cards: one footer of the same height on every card, the name above its category/style line.
+   Both lines are cut with an ellipsis instead of running out of the card, and the buttons take their own
+   place at the end of the row on hover instead of covering the name. */
+.theme-install-php .theme-browser .theme .theme-id-container {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	min-height: 66px;
+	border-top: 1px solid rgb(0 0 0 / 10%);
+	background: #fff;
+}
+.theme-install-php .theme-browser .theme .theme-name {
+	flex: 1 1 auto;
+	min-width: 0;
+	height: auto;
+	padding: 12px 15px;
+	border-top: 0;
+	background: transparent;
+	line-height: 1.35;
+}
+.theme-install-php .theme-browser .theme .theme-actions {
+	position: static;
+	transform: none;
+	flex: none;
+	display: none;
+	gap: 6px;
+	padding: 0;
+	padding-inline-end: 12px;
+	background: transparent;
+	border: 0;
+}
+.theme-install-php .theme-browser .theme:is(:hover, .focus, :focus-within) .theme-actions {
+	display: flex;
+	opacity: 1;
+}
+.theme-install-php .theme-browser .theme:is(:hover, .focus, :focus-within) .theme-name {
+	padding-inline-end: 0;
+}
+.theme-install-php .theme-browser .theme .theme-actions .button {
+	margin: 0;
+}
+@media (hover: none) {
+	.theme-install-php .theme-browser .theme .theme-actions {
+		display: flex;
+	}
+}

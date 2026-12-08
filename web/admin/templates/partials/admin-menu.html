@@ -3,9 +3,30 @@
 <a href="#wp-toolbar" class="screen-reader-shortcut">Skip to toolbar</a>
 <div id="adminmenuback"></div>
 <div id="adminmenuwrap">
+{{if .Theme.Modern}}<div class="pm-drawer-head">
+	<a class="pm-drawer-brand" href="/wp-admin/"><img src="/wp-includes/images/brand/pursae-mark-white.svg" width="20" height="20" alt="">Pursae</a>
+	<button type="button" class="pm-drawer-close" id="pm-drawer-close" aria-label="Close menu"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="m4 4 8 8M12 4l-8 8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></button>
+</div>
+<div class="pm-menu-search">
+	<button type="button" class="pm-menu-search__box" id="pm-palette-open" aria-haspopup="dialog" aria-controls="pm-palette" aria-keyshortcuts="Meta+K Control+K">
+		<svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M7 2.4a4.6 4.6 0 1 0 0 9.2 4.6 4.6 0 0 0 0-9.2ZM10.35 10.35 13.6 13.6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+		<span class="pm-menu-search__label">Search</span>
+		<kbd aria-hidden="true">⌘K</kbd>
+	</button>
+</div>
+<dialog class="pm-palette" id="pm-palette" aria-label="Search the admin">
+	<div class="pm-palette__head">
+		<svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M7 2.4a4.6 4.6 0 1 0 0 9.2 4.6 4.6 0 0 0 0-9.2ZM10.35 10.35 13.6 13.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+		<input type="text" class="pm-palette__input" placeholder="Search pages, settings and tools…" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="true" aria-controls="pm-palette-list" aria-autocomplete="list" aria-label="Search the admin">
+		<kbd aria-hidden="true">esc</kbd>
+	</div>
+	<ul class="pm-palette__list" id="pm-palette-list" role="listbox" aria-label="Pages"></ul>
+	<p class="pm-palette__empty" hidden>No matches.</p>
+	<span class="pm-palette__go" hidden>Navigate</span>
+</dialog>{{end}}
 <ul id="adminmenu">
 {{range .Menu}}{{if .Separator}}
-	<li class="wp-not-current-submenu wp-menu-separator" aria-hidden="true"><div class="separator"></div></li>
+	<li class="wp-not-current-submenu wp-menu-separator{{if .Label}} pm-menu-label{{end}}"{{if not .Label}} aria-hidden="true"{{end}}><div class="separator"></div>{{with .Label}}<span class="pm-menu-label__text">{{.}}</span>{{end}}</li>
 {{else}}{{$cls := printf "%s%s%s menu-top%s%s" (or (and .First "wp-first-item ") "") (or (and .Sub "wp-has-submenu ") "") (or (and .Current "wp-has-current-submenu wp-menu-open") "wp-not-current-submenu") (or (and .First " menu-top-first") "") (or (and .Last " menu-top-last") "")}}
 	<li class="{{$cls}} {{.ID}}" id="{{.ID}}">
 	<a href="/wp-admin/{{.Slug}}" class="{{$cls}}"{{if and .Current (not .Sub)}} aria-current="page"{{end}}><div class="wp-menu-image dashicons-before {{.Icon}}" aria-hidden="true"><br /></div><div class="wp-menu-name">{{.Title}}</div></a>
@@ -13,6 +34,80 @@
 {{end}}{{end}}
 	<li id="collapse-menu" class="hide-if-no-js"><button type="button" id="collapse-button" aria-label="Collapse Main menu" aria-expanded="true"><span class="collapse-button-icon" aria-hidden="true"></span><span class="collapse-button-label">Collapse Menu</span></button></li>
 </ul>
+{{if .Theme.Modern}}<div class="pm-menu-foot">
+	<div class="pm-help-card" id="pm-help-card">
+		<button type="button" class="pm-help-card__close" aria-label="Dismiss"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="m4 4 8 8M12 4l-8 8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></button>
+		<p class="pm-help-card__title">Need help?</p>
+		<p class="pm-help-card__text">Guides and answers for every part of Pursae are in the documentation.</p>
+		<a class="pm-help-card__btn" href="https://pursae.com/docs/" target="_blank" rel="noopener">Read the docs</a>
+	</div>
+	<div class="pm-user-menu" id="pm-user-menu" role="menu" aria-label="Account" hidden>
+		<div class="pm-user-menu__who"><span class="pm-user-menu__name" translate="no">{{.User.DisplayName}}</span><span class="pm-user-menu__mail" translate="no">{{.User.Email}}</span></div>
+		<div class="pm-user-menu__group">
+			<a role="menuitem" href="/wp-admin/profile"><span class="dashicons dashicons-admin-users" aria-hidden="true"></span>Profile</a>
+			<a role="menuitem" href="/wp-admin/profile#admin-theme-picker"><span class="dashicons dashicons-admin-appearance" aria-hidden="true"></span>Admin theme</a>
+			<a role="menuitem" href="/wp-admin/profile#password"><span class="dashicons dashicons-lock" aria-hidden="true"></span>Password and security</a>
+			<a role="menuitem" href="{{.HomeURL}}" target="_blank" rel="noopener"><span class="dashicons dashicons-admin-home" aria-hidden="true"></span>Visit site</a>
+		</div>
+		<div class="pm-user-menu__scheme" role="group" aria-label="Colour scheme">
+			<button type="button" data-pm-scheme="light">Light</button><button type="button" data-pm-scheme="dark">Dark</button><button type="button" data-pm-scheme="system">System</button>
+		</div>
+		<div class="pm-user-menu__group">
+			<a role="menuitem" href="{{loginURL}}?action=logout&amp;_wpnonce={{.LogoutNonce}}"><span class="dashicons dashicons-exit" aria-hidden="true"></span>Log Out</a>
+		</div>
+	</div>
+	<button type="button" class="pm-menu-user" id="pm-menu-user" aria-haspopup="menu" aria-expanded="false" aria-controls="pm-user-menu">
+		<img class="pm-menu-user__avatar" src="{{.Avatar64}}" alt="" width="32" height="32" decoding="async">
+		<span class="pm-menu-user__text"><span class="pm-menu-user__name" translate="no">{{.User.DisplayName}}</span><span class="pm-menu-user__mail" translate="no">{{.User.Email}}</span></span>
+		<svg class="pm-menu-user__chev" width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M4.7 10 8 13.3 11.3 10M4.7 6 8 2.7 11.3 6" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+	</button>
+</div>
+<script {{cspNonce}}>(function(){
+	/* Phones: the drawer's close button and Esc close the menu like the toolbar's toggle does (chrome.js). */
+	function shut(){var wrap=document.getElementById('wpwrap'),tog=document.querySelector('#wp-admin-bar-menu-toggle > a');if(wrap&&wrap.classList.contains('wp-responsive-open')&&tog)tog.click();}
+	var x=document.getElementById('pm-drawer-close');if(x)x.addEventListener('click',shut);
+	document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!document.querySelector('dialog[open]'))shut();});
+	/* A tapped section (chrome.js marks it "selected") opens its pages as the current section's tree. */
+	var mm=document.getElementById('adminmenu'),mq=window.matchMedia('(max-width: 782px)');
+	if(mm)mm.addEventListener('click',function(){if(!mq.matches)return;setTimeout(function(){
+		mm.querySelectorAll('li.pm-tapped').forEach(function(li){if(!li.classList.contains('selected')){li.classList.remove('pm-tapped','wp-has-current-submenu');li.classList.add('wp-not-current-submenu');}});
+		var li=mm.querySelector('li.selected.wp-not-current-submenu');if(li){li.classList.remove('wp-not-current-submenu');li.classList.add('wp-has-current-submenu','pm-tapped');}
+	},0);});
+})();</script>
+<script {{cspNonce}}>(function(){
+	/* Command palette: every menu page (sections and their pages, read from #adminmenu), filtered as you
+	   type; arrows move, Enter opens, Esc or a click outside closes; Cmd/Ctrl+K or the menu's Search opens it. */
+	var dlg=document.getElementById('pm-palette'),btn=document.getElementById('pm-palette-open'),menu=document.getElementById('adminmenu');
+	if(!dlg||!menu||!dlg.showModal)return;
+	var input=dlg.querySelector('input'),list=dlg.querySelector('ul'),empty=dlg.querySelector('.pm-palette__empty'),items=[],shown=[],active=0;
+	var mac=/Mac|iPhone|iPad/.test(navigator.platform);if(!mac&&btn){var k=btn.querySelector('kbd');if(k)k.textContent='Ctrl K';}
+	function txt(el){var c=el.cloneNode(true);c.querySelectorAll('.awaiting-mod,.update-plugins,.count,.plugin-count,.screen-reader-text').forEach(function(x){x.remove();});return c.textContent.replace(/\s+/g,' ').trim();}
+	var goEl=dlg.querySelector('.pm-palette__go'),go=goEl?goEl.textContent:'Navigate';
+	function icon(li){var img=li.querySelector(':scope > a .wp-menu-image'),el=document.createElement('span');el.className='pm-palette__icon';el.setAttribute('aria-hidden','true');if(!img)return el;
+		var dash=[].slice.call(img.classList).filter(function(c){return c.indexOf('dashicons-')===0&&c!=='dashicons-before';})[0];
+		if(dash){el.className+=' dashicons '+dash;}else if(img.style.backgroundImage){el.style.backgroundImage=img.style.backgroundImage;el.className+=' is-svg';}else{var i=img.querySelector('img');if(i){var c=i.cloneNode();c.alt='';el.appendChild(c);}}return el;}
+	function build(){items=[];menu.querySelectorAll(':scope > li.menu-top').forEach(function(li){var a=li.querySelector(':scope > a'),name=li.querySelector('.wp-menu-name');if(!a||!name)return;
+		var title=txt(name);items.push({label:title,hint:go,href:a.href,li:li});
+		li.querySelectorAll('.wp-submenu li:not(.wp-submenu-head) > a').forEach(function(s){if(s.href===a.href)return;items.push({label:txt(s),hint:title,href:s.href,li:li,sub:true});});});
+		/* A sub-page named like another entry (Products under Products and under Commerce Analytics) carries its menu's name. */
+		var seen={};items.forEach(function(it){seen[it.label]=(seen[it.label]||0)+1;});items.forEach(function(it){if(it.sub&&seen[it.label]>1)it.label=it.hint+' › '+it.label;});}
+	function render(){var v=input.value.toLocaleLowerCase().trim();list.textContent='';shown=items.filter(function(it){return !v||(it.label+' '+it.hint).toLocaleLowerCase().indexOf(v)>-1;});
+		shown.forEach(function(it,i){var li=document.createElement('li'),a=document.createElement('a');li.setAttribute('role','presentation');a.href=it.href;a.id='pm-pal-'+i;a.setAttribute('role','option');a.className='pm-palette__item';
+			var l=document.createElement('span');l.className='pm-palette__label';l.textContent=it.label;var h=document.createElement('span');h.className='pm-palette__hint';h.textContent=it.hint;
+			a.appendChild(icon(it.li));a.appendChild(l);a.appendChild(h);a.addEventListener('mousemove',function(){if(active!==i)setActive(i,false);});li.appendChild(a);list.appendChild(li);});
+		empty.hidden=shown.length>0;setActive(0,true);}
+	function setActive(i,scroll){var els=list.querySelectorAll('.pm-palette__item');if(!els.length){input.removeAttribute('aria-activedescendant');return;}active=Math.max(0,Math.min(i,els.length-1));
+		els.forEach(function(e,j){var on=j===active;e.classList.toggle('is-active',on);e.setAttribute('aria-selected',on?'true':'false');});input.setAttribute('aria-activedescendant','pm-pal-'+active);if(scroll)els[active].scrollIntoView({block:'nearest'});}
+	function open(){build();input.value='';render();dlg.showModal();input.focus();}
+	if(btn)btn.addEventListener('click',open);
+	input.addEventListener('input',render);
+	input.addEventListener('keydown',function(e){if(e.key==='ArrowDown'){e.preventDefault();setActive(active+1,true);}else if(e.key==='ArrowUp'){e.preventDefault();setActive(active-1,true);}
+		else if(e.key==='Enter'){var el=list.querySelectorAll('.pm-palette__item')[active];if(el){e.preventDefault();location.href=el.href;}}});
+	dlg.addEventListener('click',function(e){if(e.target===dlg)dlg.close();});
+	document.addEventListener('keydown',function(e){if((e.metaKey||e.ctrlKey)&&!e.altKey&&e.key.toLowerCase()==='k'){e.preventDefault();if(dlg.open)dlg.close();else open();}});
+})();
+(function(){var c=document.getElementById('pm-help-card');if(!c)return;try{if(localStorage.getItem('pm-help-card')==='hidden'){c.remove();return;}}catch(e){}
+c.querySelector('.pm-help-card__close').addEventListener('click',function(){c.remove();try{localStorage.setItem('pm-help-card','hidden');}catch(e){}});})();</script>{{end}}
 </div>
 </div>
 {{end}}

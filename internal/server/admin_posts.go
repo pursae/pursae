@@ -73,6 +73,7 @@ type postRow struct {
 	Excerpt              string // shown in the Extended view
 	Inline               inlineData
 	PluginCols           []template.HTML // cells of plugin columns (Golylang's languages), before Comments
+	Thumb                string          // Pursae Modern: the featured image's small variant (postThumbs)
 }
 
 // inlineData is get_inline_data(): the hidden values inline-edit-post.js copies into the Quick Edit row.
@@ -111,6 +112,7 @@ type postsListData struct {
 	ColCount      int  // visible columns, for the inline editor's colspan
 
 	PluginHeads []template.HTML // headers of plugin columns (Golylang's languages), before Comments
+	Thumbs      bool            // Pursae Modern: rows start with a featured-image tile (postThumbs)
 	BulkExtra   []pllBulkOption // bulk actions of Pursae Multi Language ("Translate to…", XLIFF export)
 	BulkLangs   []pllBulkLang   // their target language select
 	// Quick Edit / Bulk Edit (inline_edit()).
@@ -354,6 +356,9 @@ func (s *Server) postsList(c *gin.Context) {
 	}
 
 	s.postRows(c, &d, posts, base)
+	if adminThemeFor(u).Modern() {
+		s.postThumbs(c, &d, posts)
+	}
 
 	if typ == "post" {
 		months, _ := s.store.MonthlyArchives(ctx, s.loc())
@@ -1137,6 +1142,12 @@ func (s *Server) postRowHTML(c *gin.Context, p *store.Post, mode string) string 
 	d := postsListData{Labels: labelsFor(p.Type), ShowCatCols: p.Type == "post", EditorSwitch: s.classicSwitchAllowed(),
 		Hidden: s.hiddenColumns(u, "edit-"+p.Type), Mode: defaultStr(mode, "list")}
 	s.postRows(c, &d, []*store.Post{p}, base)
+	if adminThemeFor(u).Modern() {
+		s.postThumbs(c, &d, []*store.Post{p})
+	}
+	// The plugin cells too, or the saved row comes back shorter than the others (languages, SEO).
+	s.golylangPostColumns(c, &d, []*store.Post{p})
+	s.seogoPostColumns(c, &d, []*store.Post{p}, p.Type, base, "")
 	var buf bytes.Buffer
 	if err := s.tmpl.get(false).ExecuteTemplate(&buf, "posts-row", map[string]any{"R": d.Rows[0], "D": d}); err != nil {
 		return err.Error()
@@ -2320,4 +2331,34 @@ func sanitizeKey(v string) string {
 		}
 	}
 	return b.String()
+}
+
+// postThumbs gives Pursae Modern's post rows their featured image: the smallest variant at least as large
+// as the 56×40 tile, read for the whole page in one query. Classic keeps WordPress's text-only rows.
+func (s *Server) postThumbs(c *gin.Context, d *postsListData, posts []*store.Post) {
+	d.Thumbs = true
+	ids := make([]int64, 0, len(posts))
+	for _, p := range posts {
+		if p.FeaturedMediaID > 0 {
+			ids = append(ids, p.FeaturedMediaID)
+		}
+	}
+	atts, err := s.store.GetAttachments(c.Request.Context(), ids)
+	if err != nil || len(atts) == 0 {
+		return
+	}
+	for i := 0; i < len(d.Rows) && i < len(posts); i++ {
+		a := atts[posts[i].FeaturedMediaID]
+		if a == nil || !strings.HasPrefix(a.Mime, "image/") {
+			continue
+		}
+		src := a.FilePath
+		for _, n := range []string{"thumbnail", "medium"} {
+			if v := a.Variant(n); v != nil {
+				src = v.FilePath
+				break
+			}
+		}
+		d.Rows[i].Thumb = s.uploadURL(c, src)
+	}
 }

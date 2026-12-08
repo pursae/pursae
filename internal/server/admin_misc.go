@@ -130,12 +130,20 @@ func (s *Server) updateCore(c *gin.Context) {
 			coreupdate.Clear(exe)
 		}
 	}
-	s.adminPage(c, "update-core", "Pursae Updates", "update-core-php", "admin/update-core", d, notices...)
+	tpl := "admin/update-core"
+	if adminThemeFor(currentUser(c)).Modern() {
+		tpl = "admin/update-core-modern" // pages/update-core-modern.html: the same forms in trays and columns
+	}
+	s.adminPage(c, "update-core", "Pursae Updates", "update-core-php", tpl, d, notices...)
 }
 
 // about is about.php: what is new in WordPress Go.
 func (s *Server) about(c *gin.Context) {
-	s.adminPage(c, "about", "About Pursae", "about-php", "admin/about", map[string]any{"Version": Version, "Go": runtime.Version(), "WebBuilder": s.wbOn()})
+	tpl := "admin/about"
+	if adminThemeFor(currentUser(c)).Modern() {
+		tpl = "admin/about-modern" // pages/about-modern.html: the same copy in the dashboard's trays
+	}
+	s.adminPage(c, "about", "About Pursae", "about-php", tpl, map[string]any{"Version": Version, "Go": runtime.Version(), "SQLite": db.IsSQLite(s.store.Pool), "WebBuilder": s.wbOn()})
 }
 
 // tools is tools.php.

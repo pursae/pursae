@@ -255,7 +255,14 @@ func TestGolylangMultilingualSite(t *testing.T) {
 	if !strings.Contains(body, "Bonjour France") || strings.Contains(body, "Hello English") || !strings.Contains(body, `id="wp-admin-bar-languages"`) {
 		t.Error("the admin language filter does not narrow the posts list")
 	}
+	// The kept filter is shown on the list, with a way back to every language.
+	if !strings.Contains(body, "pll-filter-note") || !strings.Contains(body, "lang=all") {
+		t.Error("the filtered list does not say it is filtered")
+	}
 	get(t, c, base+"/wp-admin/edit?lang=all")
+	if _, body, _ = get(t, c, base+"/wp-admin/edit"); strings.Contains(body, "pll-filter-note") {
+		t.Error("the filter note stays after Show all languages")
+	}
 
 	// A new translation from the plus icon, with Duplicate content on.
 	other, _ := pllCreatePost(t, c, base, "", "Only English")

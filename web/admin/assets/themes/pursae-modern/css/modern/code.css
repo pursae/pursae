@@ -1,0 +1,284 @@
+/**
+ * Pursae Modern › Theme and Plugin File Editor (pages/file-editor-modern.html), after the reference
+ * panel's Code page: a header, a "Files" tray holding the tree and the open file (head with path, line
+ * count, Copy and Update File; CodeMirror below) and a side column with the theme, the file and notes.
+ * Uses the dashboard's --pm-h-* tokens (home.css).
+ */
+
+body.admin-theme-pursae-modern.theme-editor-php #wpcontent,
+body.admin-theme-pursae-modern.plugin-editor-php #wpcontent { padding-left: 0; }
+html:root body.admin-theme-pursae-modern.theme-editor-php #screen-meta-links,
+html:root body.admin-theme-pursae-modern.plugin-editor-php #screen-meta-links { display: none; }
+body.admin-theme-pursae-modern.theme-editor-php #wpbody-content,
+body.admin-theme-pursae-modern.plugin-editor-php #wpbody-content { padding-bottom: 0; }
+body.admin-theme-pursae-modern.theme-editor-php #wpfooter,
+body.admin-theme-pursae-modern.plugin-editor-php #wpfooter { display: none; }
+
+body.admin-theme-pursae-modern .pm-code { gap: 0; margin: 0; padding: 0; }
+body.admin-theme-pursae-modern .pm-code__head { padding: 20px 24px 18px; border-bottom: .5px solid var(--pm-h-row); }
+body.admin-theme-pursae-modern .pm-code__head h1 { margin: 0; padding: 0; color: var(--pm-h-ink); font-size: 20px; font-weight: 500; line-height: 28px; letter-spacing: -.015em; }
+body.admin-theme-pursae-modern .pm-code__head p { margin: 4px 0 0; color: var(--pm-h-ink-3); font-size: 13px; line-height: 20px; }
+body.admin-theme-pursae-modern .pm-code__head strong { color: var(--pm-h-ink-2); font-weight: 500; }
+body.admin-theme-pursae-modern .pm-code__head code,
+body.admin-theme-pursae-modern .pm-code__side code { padding: 1px 5px; border-radius: 5px; background: var(--pm-h-hover); color: var(--pm-h-ink-2); font-size: 12px; }
+body.admin-theme-pursae-modern .pm-code__head a,
+body.admin-theme-pursae-modern .pm-code__side p a,
+body.admin-theme-pursae-modern .pm-code__side li a { color: var(--pm-h-ink); text-decoration: underline; text-underline-offset: 2px; }
+body.admin-theme-pursae-modern #wpbody .pm-code > .notice { margin: 16px 24px 0; }
+
+body.admin-theme-pursae-modern .pm-code__cols {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) 300px;
+	align-items: start;
+	gap: 44px;
+	padding: 24px;
+}
+
+/* Files tray: tree | file, filling the window. */
+body.admin-theme-pursae-modern .pm-code__tray { height: calc(100vh - var(--pm-bar-h, 56px) - 140px); min-height: 480px; }
+body.admin-theme-pursae-modern .pm-code .pm-tray__head svg { flex: none; color: var(--pm-h-muted); }
+body.admin-theme-pursae-modern .pm-code__toggle { padding: 0; border: 0; background: none; color: var(--pm-h-ink-2); font: 500 12px/16px inherit; font-family: inherit; cursor: pointer; }
+body.admin-theme-pursae-modern .pm-code__toggle:hover { color: var(--pm-h-ink); }
+body.admin-theme-pursae-modern .pm-code__panel { display: flex; min-height: 0; }
+
+/* Tree */
+body.admin-theme-pursae-modern .pm-code .pm-tree {
+	flex: none;
+	width: 232px;
+	margin: 0;
+	padding: 8px;
+	overflow-y: auto;
+	border-right: .5px solid var(--pm-h-row);
+	box-sizing: border-box;
+	background: transparent;
+	float: none;
+}
+body.admin-theme-pursae-modern .pm-tree ul { margin: 0; padding: 0; list-style: none; }
+body.admin-theme-pursae-modern .pm-tree li { margin: 0; padding: 0; }
+body.admin-theme-pursae-modern .pm-tree li:focus { outline: 0; box-shadow: none; }
+body.admin-theme-pursae-modern .pm-tree ul[role=group] { display: flex; flex-direction: column; gap: 2px; }
+body.admin-theme-pursae-modern .pm-tree [aria-expanded="false"] > ul[role=group] { display: none; }
+body.admin-theme-pursae-modern .pm-tree .folder-label,
+body.admin-theme-pursae-modern .pm-tree a[role=treeitem] {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	height: 30px;
+	padding: 0 10px 0 calc(8px + (var(--lvl, 2) - 2) * 22px);
+	box-sizing: border-box;
+	border-radius: 6px;
+	background: transparent;
+	color: var(--pm-h-ink-2);
+	font-size: 13px;
+	line-height: 20px;
+	text-decoration: none;
+	cursor: pointer;
+	transition: background-color .12s, color .12s;
+}
+body.admin-theme-pursae-modern .pm-tree a[role=treeitem] { padding-left: calc(30px + (var(--lvl, 2) - 2) * 22px); }
+body.admin-theme-pursae-modern .pm-tree .folder-label:hover,
+body.admin-theme-pursae-modern .pm-tree a[role=treeitem]:hover { background: var(--pm-h-hover); color: var(--pm-h-ink); }
+body.admin-theme-pursae-modern .pm-tree a[role=treeitem]:focus,
+body.admin-theme-pursae-modern .pm-tree li[role=treeitem]:focus > .folder-label { box-shadow: inset 0 0 0 1.5px var(--pm-h-focus); outline: 0; }
+body.admin-theme-pursae-modern .pm-tree .current-file > a[role=treeitem] { background: var(--pm-h-row); color: var(--pm-h-ink); }
+html.pm-content-dark body.admin-theme-pursae-modern .pm-tree .current-file > a[role=treeitem] { background: #262626; }
+body.admin-theme-pursae-modern .pm-tree__chev { flex: none; color: var(--pm-h-muted); transition: transform .15s; }
+body.admin-theme-pursae-modern .pm-tree [aria-expanded="false"] > .folder-label .pm-tree__chev { transform: rotate(-90deg); }
+body.admin-theme-pursae-modern .pm-tree__icon { flex: none; color: var(--pm-h-muted); }
+body.admin-theme-pursae-modern .pm-tree__name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+body.admin-theme-pursae-modern #wpbody .pm-tree .notice { display: block; margin: 0; padding: 0; border: 0; background: none; box-shadow: none; color: inherit; font-size: inherit; }
+body.admin-theme-pursae-modern .pm-tree__n { flex: none; color: var(--pm-h-muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+
+/* Open file */
+body.admin-theme-pursae-modern .pm-code__file { display: flex; flex: 1; flex-direction: column; min-width: 0; margin: 0; }
+body.admin-theme-pursae-modern .pm-code__filehead {
+	display: flex;
+	flex: none;
+	align-items: center;
+	gap: 8px;
+	min-height: 48px;
+	padding: 8px 10px 8px 18px;
+	box-sizing: border-box;
+	border-bottom: .5px solid var(--pm-h-row);
+	color: var(--pm-h-muted);
+}
+body.admin-theme-pursae-modern .pm-code__path { min-width: 0; overflow: hidden; color: var(--pm-h-ink); font: 12.5px/18px ui-monospace, "SF Mono", Menlo, monospace; text-overflow: ellipsis; white-space: nowrap; cursor: default; }
+body.admin-theme-pursae-modern .pm-code__path > span:first-child { color: var(--pm-h-muted); }
+body.admin-theme-pursae-modern .pm-code__edited { margin-left: 6px; padding: 1px 6px; border-radius: 5px; background: color-mix(in srgb, var(--pm-h-warn) 12%, transparent); color: var(--pm-h-warn); font: 500 11px/16px "Geist", ui-sans-serif, system-ui, sans-serif; }
+body.admin-theme-pursae-modern .pm-code__lines { flex: none; color: #a3a3a3; font-size: 12px; line-height: 16px; }
+html.pm-content-dark body.admin-theme-pursae-modern .pm-code__lines { color: #5c5c5c; }
+body.admin-theme-pursae-modern .pm-code .pm-btn { gap: 6px; height: 30px; padding: 0 11px; border-radius: 8px; }
+body.admin-theme-pursae-modern .pm-code .pm-btn--primary { padding: 0 12px; }
+body.admin-theme-pursae-modern .pm-code input.pm-btn { line-height: 30px; }
+body.admin-theme-pursae-modern .pm-code__filehead .submit { display: flex; align-items: center; gap: 6px; margin: 0; padding: 0; }
+body.admin-theme-pursae-modern .pm-code__filehead .spinner { float: none; margin: 0; }
+body.admin-theme-pursae-modern .pm-code .editor-notices:empty { display: none; }
+body.admin-theme-pursae-modern .pm-code .editor-notices { padding: 8px 12px; border-top: .5px solid var(--pm-h-row); }
+body.admin-theme-pursae-modern .pm-code .editor-notices .notice { margin: 0; }
+
+body.admin-theme-pursae-modern .pm-code__body { position: relative; flex: 1; min-height: 0; }
+body.admin-theme-pursae-modern .pm-code__body > textarea {
+	width: 100%;
+	height: 100%;
+	margin: 0;
+	padding: 14px 16px;
+	box-sizing: border-box;
+	border: 0;
+	border-radius: 0;
+	background: transparent;
+	box-shadow: none;
+	color: var(--pm-h-ink);
+	font: 12px/20px ui-monospace, "SF Mono", Menlo, monospace;
+	resize: none;
+}
+
+/* CodeMirror, drawn like the reference's file view: muted gutter, monochrome tokens. */
+body.admin-theme-pursae-modern .pm-code .CodeMirror {
+	position: absolute;
+	inset: 0;
+	height: auto;
+	border: 0;
+	background: transparent;
+	color: var(--pm-h-ink);
+	font: 12px/20px ui-monospace, "SF Mono", Menlo, monospace;
+}
+body.admin-theme-pursae-modern .pm-code .CodeMirror-lines { padding: 14px 0; }
+body.admin-theme-pursae-modern .pm-code .CodeMirror pre.CodeMirror-line,
+body.admin-theme-pursae-modern .pm-code .CodeMirror pre.CodeMirror-line-like { padding: 0 16px 0 4px; }
+body.admin-theme-pursae-modern .pm-code .CodeMirror-gutters { border-right: 0; background: transparent; }
+body.admin-theme-pursae-modern .pm-code .CodeMirror-linenumber { min-width: 32px; padding: 0 16px 0 0; color: #a3a3a3; font-size: 11px; }
+html.pm-content-dark body.admin-theme-pursae-modern .pm-code .CodeMirror-linenumber { color: #5c5c5c; }
+body.admin-theme-pursae-modern .pm-code .CodeMirror-cursor { border-left-color: var(--pm-h-ink); }
+body.admin-theme-pursae-modern .pm-code .CodeMirror-activeline-background { background: var(--pm-h-hover); }
+body.admin-theme-pursae-modern .pm-code .CodeMirror-selected,
+body.admin-theme-pursae-modern .pm-code .CodeMirror-focused .CodeMirror-selected { background: rgb(51 97 255 / .18); }
+body.admin-theme-pursae-modern .pm-code .CodeMirror-matchingbracket { color: var(--pm-h-ink) !important; background: rgb(51 97 255 / .14); }
+body.admin-theme-pursae-modern .pm-code .cm-s-default .cm-comment { color: #a3a3a3; }
+body.admin-theme-pursae-modern .pm-code .cm-s-default .cm-tag,
+body.admin-theme-pursae-modern .pm-code .cm-s-default .cm-keyword,
+body.admin-theme-pursae-modern .pm-code .cm-s-default .cm-property,
+body.admin-theme-pursae-modern .pm-code .cm-s-default .cm-qualifier,
+body.admin-theme-pursae-modern .pm-code .cm-s-default .cm-def { color: #6b6b6b; }
+body.admin-theme-pursae-modern .pm-code .cm-s-default .cm-attribute,
+body.admin-theme-pursae-modern .pm-code .cm-s-default .cm-variable-2,
+body.admin-theme-pursae-modern .pm-code .cm-s-default .cm-builtin { color: #2a54e6; }
+body.admin-theme-pursae-modern .pm-code .cm-s-default .cm-string,
+body.admin-theme-pursae-modern .pm-code .cm-s-default .cm-number,
+body.admin-theme-pursae-modern .pm-code .cm-s-default .cm-atom { color: #151515; }
+html.pm-content-dark body.admin-theme-pursae-modern .pm-code .cm-s-default .cm-comment { color: #5c5c5c; }
+html.pm-content-dark body.admin-theme-pursae-modern .pm-code .cm-s-default .cm-tag,
+html.pm-content-dark body.admin-theme-pursae-modern .pm-code .cm-s-default .cm-keyword,
+html.pm-content-dark body.admin-theme-pursae-modern .pm-code .cm-s-default .cm-property,
+html.pm-content-dark body.admin-theme-pursae-modern .pm-code .cm-s-default .cm-qualifier,
+html.pm-content-dark body.admin-theme-pursae-modern .pm-code .cm-s-default .cm-def { color: #9a9a9a; }
+html.pm-content-dark body.admin-theme-pursae-modern .pm-code .cm-s-default .cm-attribute,
+html.pm-content-dark body.admin-theme-pursae-modern .pm-code .cm-s-default .cm-variable-2,
+html.pm-content-dark body.admin-theme-pursae-modern .pm-code .cm-s-default .cm-builtin { color: #8fa8ff; }
+html.pm-content-dark body.admin-theme-pursae-modern .pm-code .cm-s-default .cm-string,
+html.pm-content-dark body.admin-theme-pursae-modern .pm-code .cm-s-default .cm-number,
+html.pm-content-dark body.admin-theme-pursae-modern .pm-code .cm-s-default .cm-atom,
+html.pm-content-dark body.admin-theme-pursae-modern .pm-code .cm-s-default .cm-variable,
+html.pm-content-dark body.admin-theme-pursae-modern .pm-code .cm-s-default .cm-bracket { color: #ededed; }
+
+/* Side column */
+body.admin-theme-pursae-modern .pm-code__side { display: flex; flex-direction: column; gap: 36px; padding-top: 4px; }
+body.admin-theme-pursae-modern .pm-code .pm-side h2 { display: flex; align-items: center; height: 26px; margin: 0 0 8px; padding: 0; color: var(--pm-h-ink); font-size: 13px; font-weight: 500; line-height: 20px; }
+body.admin-theme-pursae-modern .pm-code .pm-field { display: flex; flex-direction: column; gap: 6px; margin: 0 0 14px; }
+body.admin-theme-pursae-modern .pm-code .pm-field label,
+body.admin-theme-pursae-modern .pm-code .pm-field__label { color: var(--pm-h-ink-3); font-size: 12px; font-weight: 500; line-height: 16px; }
+body.admin-theme-pursae-modern .pm-code .pm-select { position: relative; display: block; color: var(--pm-h-muted); }
+body.admin-theme-pursae-modern .pm-code .pm-select > svg { position: absolute; top: 10px; left: 11px; pointer-events: none; }
+body.admin-theme-pursae-modern .pm-code .pm-select select {
+	width: 100%;
+	max-width: none;
+	height: 34px;
+	min-height: 0;
+	margin: 0;
+	padding: 0 30px 0 32px;
+	border: .5px solid var(--pm-h-field-edge);
+	border-radius: 7px;
+	background-color: var(--pm-h-field);
+	box-shadow: none;
+	color: var(--pm-h-ink);
+	font: 13px/20px inherit;
+	font-family: inherit;
+}
+body.admin-theme-pursae-modern .pm-code .pm-select select:focus { border-color: var(--pm-h-focus); box-shadow: none; outline: 0; }
+body.admin-theme-pursae-modern .pm-code .pm-mono-box {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	min-height: 34px;
+	padding: 6px 11px;
+	box-sizing: border-box;
+	overflow: hidden;
+	border: .5px solid var(--pm-h-field-edge);
+	border-radius: 7px;
+	background: var(--pm-h-field);
+	color: var(--pm-h-ink);
+	font: 12px/18px ui-monospace, "SF Mono", Menlo, monospace;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+}
+body.admin-theme-pursae-modern .pm-code .pm-mono-box svg { flex: none; color: var(--pm-h-muted); }
+body.admin-theme-pursae-modern .pm-code .pm-side__note { margin: 4px 0 0; color: var(--pm-h-ink-3); font-size: 12px; line-height: 20px; }
+body.admin-theme-pursae-modern .pm-code .pm-side__link { display: inline-flex; align-items: center; gap: 7px; margin-top: 12px; color: var(--pm-h-ink); font-size: 13px; line-height: 18px; text-decoration: none; }
+body.admin-theme-pursae-modern .pm-code .pm-side__link:hover { text-decoration: underline; text-underline-offset: 3px; }
+body.admin-theme-pursae-modern .pm-code .pm-side__list { display: flex; flex-direction: column; gap: 14px; margin: 0; }
+body.admin-theme-pursae-modern .pm-code .pm-side__list li { display: flex; gap: 10px; margin: 0; }
+body.admin-theme-pursae-modern .pm-code .pm-side__ico {
+	display: flex;
+	flex: none;
+	align-items: center;
+	justify-content: center;
+	width: 22px;
+	height: 22px;
+	margin-top: -1px;
+	border-radius: 50%;
+	background: var(--pm-h-hover);
+	color: var(--pm-h-ink-3);
+}
+html.pm-content-dark body.admin-theme-pursae-modern .pm-code .pm-side__ico { background: #262626; }
+body.admin-theme-pursae-modern .pm-code .pm-side__list li > span:last-child { display: flex; flex-direction: column; gap: 2px; color: var(--pm-h-ink-3); font-size: 12px; line-height: 20px; }
+body.admin-theme-pursae-modern .pm-code .pm-side__list strong { color: var(--pm-h-ink); font-size: 13px; font-weight: 400; line-height: 20px; }
+
+@media (max-width: 1280px) {
+	body.admin-theme-pursae-modern .pm-code__cols { grid-template-columns: minmax(0, 1fr); gap: 28px; }
+	body.admin-theme-pursae-modern .pm-code__side { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 28px; }
+}
+@media (max-width: 782px) {
+	body.admin-theme-pursae-modern .pm-code__head { padding: 16px 12px; }
+	body.admin-theme-pursae-modern .pm-code__cols { padding: 16px 12px; }
+	body.admin-theme-pursae-modern .pm-code__tray { height: auto; }
+	body.admin-theme-pursae-modern .pm-code__panel { flex-direction: column; }
+	body.admin-theme-pursae-modern .pm-code .pm-tree { width: auto; max-height: 240px; border-right: 0; border-bottom: .5px solid var(--pm-h-row); }
+	body.admin-theme-pursae-modern .pm-code__body { min-height: 60vh; }
+	body.admin-theme-pursae-modern .pm-code__filehead { flex-wrap: wrap; }
+}
+
+/* WordPress's editor layout (common.css: #template > div 16em margin, bordered textarea/CodeMirror,
+   floated #templateside with its own box and tree lines) gives way to the tray. */
+body.admin-theme-pursae-modern .pm-code #template > div { margin-right: 0; }
+body.admin-theme-pursae-modern .pm-code #template p { width: auto; }
+body.admin-theme-pursae-modern .pm-code #template .submit { margin: 0; }
+body.admin-theme-pursae-modern .pm-code #template textarea,
+body.admin-theme-pursae-modern .pm-code #template .CodeMirror { min-height: 0; height: 100%; border: 0; background: transparent; font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 12px; }
+body.admin-theme-pursae-modern .pm-code #template .CodeMirror { height: auto; }
+body.admin-theme-pursae-modern .pm-code #theme-plugin-editor-label { display: block; margin: 0; font-weight: 400; }
+body.admin-theme-pursae-modern .pm-code #theme-plugin-editor-selector { font-weight: 500; }
+body.admin-theme-pursae-modern .pm-code #templateside { float: none; width: 232px; word-wrap: normal; }
+body.admin-theme-pursae-modern .pm-code #templateside > ul { min-height: 0; height: auto; overflow: visible; border: 0; background: transparent; }
+body.admin-theme-pursae-modern .pm-code #templateside ul ul { padding-left: 0; }
+body.admin-theme-pursae-modern .pm-code #templateside li { margin: 0; }
+body.admin-theme-pursae-modern .pm-code #templateside .current-file { margin: 0; }
+body.admin-theme-pursae-modern .pm-code #templateside li:not(.howto) a,
+body.admin-theme-pursae-modern .pm-code #templateside li:not(.howto) > a:first-of-type,
+body.admin-theme-pursae-modern .pm-code #templateside li.current-file > a { display: flex; padding-top: 0; padding-bottom: 0; }
+body.admin-theme-pursae-modern .pm-code .tree-folder li:before,
+body.admin-theme-pursae-modern .pm-code .tree-folder li:after,
+body.admin-theme-pursae-modern .pm-code .tree-folder:after,
+body.admin-theme-pursae-modern .pm-code .tree-folder:before { display: none; content: none; }
+body.admin-theme-pursae-modern .pm-code .folder-label .icon { display: none; }
+body.admin-theme-pursae-modern .pm-code .wrap #templateside .notice,
+body.admin-theme-pursae-modern .pm-code #templateside span.notice { margin: 0; padding: 0; border: 0; background: none; box-shadow: none; }
+body.admin-theme-pursae-modern .pm-code .pm-field #Submit { display: none; }

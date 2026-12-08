@@ -1,0 +1,101 @@
+{{/* admin/dashboard-modern: the Pursae Modern dashboard (admin_dashboard_modern.go, modern/home.css). */}}
+{{define "admin/dashboard-modern"}}{{template "admin-header" .}}
+<div class="wrap pm-home">
+	{{with .Data}}{{$h := .Home}}
+	<div class="pm-home-head">
+		<h1>Dashboard</h1>
+		{{if not (and .ShowWelcome ($.User.Can "edit_theme_options" nil))}}<p>{{if $h.Attention}}{{plural (len $h.Attention) "Here’s how your site is doing. %s thing needs a look." "Here’s how your site is doing. %s things need a look."}}{{else}}Here’s how your site is doing. Nothing needs a look.{{end}}</p>{{end}}
+	</div>
+	<hr class="wp-header-end">
+	{{template "notices" $}}
+
+	{{if and .ShowWelcome ($.User.Can "edit_theme_options" nil)}}
+	<div class="pm-welcome">{{template "pursae-welcome" .}}</div>
+	{{template "pursae-tour" .}}
+	{{end}}
+
+	{{with .News}}{{if .Newer}}
+	<a class="pm-card pm-home-notice" href="/wp-admin/update-core">
+		<span class="pm-ring" aria-hidden="true"></span>
+		<span class="pm-home-notice__text"><strong>Update available</strong> <span>· Pursae {{.Version}} is available. You’re on {{version}}.</span></span>
+		<span class="pm-home-notice__go">Update <span class="pm-chev" aria-hidden="true"></span></span>
+	</a>
+	{{end}}{{end}}
+
+	<section class="pm-tray" aria-labelledby="pm-tray-overview" data-pm-box="overview">
+		<header class="pm-tray__head"><span class="dashicons dashicons-admin-home" aria-hidden="true"></span><h2 id="pm-tray-overview">Overview</h2><span class="pm-tray__meta">now</span></header>
+		<div class="pm-tray__panel">
+			<dl class="pm-stats">
+				{{range $h.Overview}}<div class="pm-stat">
+					<dt><span class="dashicons {{.Icon}}" aria-hidden="true"></span><a href="{{.URL}}">{{.Label}}</a></dt>
+					<dd class="pm-stat__value">{{if .Text}}<span class="pm-stat__num pm-stat__word">{{.Text}}</span>{{else}}<span class="pm-stat__num">{{num .Value}}</span>{{if .Unit}}<span class="pm-stat__unit">{{.Unit}}</span>{{end}}{{end}}</dd>
+					<dd class="pm-stat__note">{{if .Dot}}<span class="pm-dot pm-dot--{{.Dot}}" aria-hidden="true"></span>{{end}}<span>{{if .Note}}{{.Note}}{{else}}&nbsp;{{end}}</span></dd>
+				</div>{{end}}
+			</dl>
+		</div>
+	</section>
+
+	<div class="pm-home-row">
+		<section class="pm-tray pm-tray--grow" aria-labelledby="pm-tray-attention" data-pm-box="attention">
+			<header class="pm-tray__head"><span class="dashicons dashicons-info" aria-hidden="true"></span><h2 id="pm-tray-attention">Needs a look</h2><span class="pm-tray__meta">{{len $h.Attention}}</span><span class="pm-grow"></span>{{if $.User.Can "manage_options" nil}}<a class="pm-tray__link" href="/wp-admin/site-health">Site Health <span class="pm-chev" aria-hidden="true"></span></a>{{end}}</header>
+			<div class="pm-tray__panel">
+				{{if $h.Attention}}<ul class="pm-issues">
+					{{range $h.Attention}}<li>
+						<span class="pm-dot pm-dot--{{.Level}}" aria-hidden="true"></span>
+						<div class="pm-issues__text"><strong>{{.Title}}</strong><span>{{.Detail}}</span></div>
+						<a class="pm-btn" href="{{.URL}}">{{.Action}}</a>
+					</li>{{end}}
+				</ul>{{else}}<p class="pm-empty"><span class="pm-dot pm-dot--live" aria-hidden="true"></span>All good: nothing needs your attention.</p>{{end}}
+			</div>
+		</section>
+
+		<section class="pm-tray pm-tray--side" aria-labelledby="pm-tray-months" data-pm-box="months">
+			<header class="pm-tray__head"><span class="dashicons dashicons-chart-bar" aria-hidden="true"></span><h2 id="pm-tray-months">Posts by month</h2><span class="pm-tray__meta">{{plural $h.MonthsTotal "%s in 6 months" "%s in 6 months"}}</span></header>
+			<div class="pm-tray__panel pm-chart">
+				<ol class="pm-bars" aria-label="Published posts per month">
+					{{range $i, $m := $h.Months}}<li><a href="{{$m.URL}}" title="{{$m.Count}}"><span class="pm-bars__n">{{$m.Count}}</span><span class="pm-bars__bar{{if eq $i 5}} is-now{{end}}" style="height: {{$m.Pct}}%"></span></a><span class="pm-bars__label">{{$m.Label}}</span></li>{{end}}
+				</ol>
+			</div>
+		</section>
+	</div>
+
+	<div class="pm-home-row pm-home-row--half">
+		<section class="pm-tray pm-tray--grow" aria-labelledby="pm-tray-recent" data-pm-box="recent">
+			<header class="pm-tray__head"><span class="dashicons dashicons-admin-post" aria-hidden="true"></span><h2 id="pm-tray-recent">Recently published</h2><span class="pm-grow"></span><a class="pm-tray__link" href="/wp-admin/edit">View all <span class="pm-chev" aria-hidden="true"></span></a></header>
+			<div class="pm-tray__panel">
+				{{if .Published}}<ul class="pm-rows">
+					{{range .Published}}<li><a href="{{.EditURL}}" translate="no">{{.Title}}</a><span>{{.When}}</span></li>{{end}}
+				</ul>{{else}}<p class="pm-empty">No posts yet.</p>{{end}}
+				{{if .Future}}<div class="pm-rows__foot">{{plural (len .Future) "%s post scheduled" "%s posts scheduled"}}</div>{{end}}
+			</div>
+		</section>
+
+		<section class="pm-tray pm-tray--grow" aria-labelledby="pm-tray-draft" data-pm-box="draft">
+			<header class="pm-tray__head"><span class="dashicons dashicons-edit" aria-hidden="true"></span><h2 id="pm-tray-draft">Quick Draft</h2>{{if .Drafts}}<span class="pm-grow"></span><a class="pm-tray__link" href="/wp-admin/edit?post_status=draft">Drafts <span class="pm-chev" aria-hidden="true"></span></a>{{end}}</header>
+			<div class="pm-tray__panel">
+				<form name="post" action="/wp-admin/index" method="post" class="pm-draft">
+					<label class="screen-reader-text" for="pm-draft-title">Title</label>
+					<input type="text" name="post_title" id="pm-draft-title" placeholder="Title" autocomplete="off">
+					<label class="screen-reader-text" for="pm-draft-content">Content</label>
+					<textarea name="content" id="pm-draft-content" rows="3" placeholder="What’s on your mind?" autocomplete="off"></textarea>
+					<div class="pm-draft__foot">
+						<input type="hidden" name="action" value="post-quickdraft-save">
+						<input type="hidden" name="_wpnonce" value="{{.QuickDraftNonce}}">
+						<button type="submit" class="pm-btn pm-btn--primary">Save Draft</button>
+					</div>
+				</form>
+			</div>
+		</section>
+	</div>
+	{{end}}
+</div>
+<script {{cspNonce}}>
+/* Screen Options: show or hide the dashboard's boxes; the choice is kept in this browser. */
+(function(){var key='pm-home-hidden',hidden={};try{hidden=JSON.parse(localStorage.getItem(key)||'{}')||{};}catch(e){}
+function apply(){document.querySelectorAll('.pm-home [data-pm-box]').forEach(function(b){b.hidden=!!hidden[b.getAttribute('data-pm-box')];});
+document.querySelectorAll('.pm-home-row').forEach(function(r){r.hidden=![].some.call(r.querySelectorAll('[data-pm-box]'),function(b){return !b.hidden;});});}
+document.querySelectorAll('input[data-pm-home-box]').forEach(function(i){var k=i.getAttribute('data-pm-home-box');i.checked=!hidden[k];
+i.addEventListener('change',function(){if(i.checked)delete hidden[k];else hidden[k]=true;try{localStorage.setItem(key,JSON.stringify(hidden));}catch(e){}apply();});});
+apply();})();
+</script>
+{{template "admin-footer" .}}{{end}}

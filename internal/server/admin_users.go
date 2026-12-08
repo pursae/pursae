@@ -200,7 +200,34 @@ func (s *Server) usersScreen(c *gin.Context) {
 	case "err_admin_reset":
 		notices = append(notices, notice{Type: "error", Message: "Sorry, you are not allowed to send a password reset link for that user.", Dismissible: true})
 	}
-	s.adminPage(c, "users", "Users", "users-php", "admin/users-list", d, notices...)
+	tpl := "admin/users-list"
+	if adminThemeFor(u).Modern() {
+		tpl = "admin/users-list-modern" // pages/users-modern.html: member rows like the reference's Members settings
+	}
+	s.adminPage(c, "users", "Users", "users-php", tpl, d, notices...)
+}
+
+// DisplayName is the row's name, or its login when the profile has none.
+func (r userRow) DisplayName() string {
+	if r.Name != "" {
+		return r.Name
+	}
+	return r.Login
+}
+
+// Initials are up to two letters of the display name, for the avatar fallback.
+func (r userRow) Initials() string {
+	var out []rune
+	for _, f := range strings.Fields(r.DisplayName()) {
+		for _, ch := range f {
+			out = append(out, ch)
+			break
+		}
+		if len(out) == 2 {
+			break
+		}
+	}
+	return strings.ToUpper(string(out))
 }
 
 type userDeleteData struct {

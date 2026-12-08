@@ -1,0 +1,11 @@
+/*! This file is auto-generated */
+/**
+ * Pursae admin overrides.
+ *
+ * The admin loads WordPress 7.1's own stylesheets unmodified (see partials/layout.html), so
+ * screens look exactly like WordPress. Keep this file empty unless a Pursae-only feature
+ * needs a rule; screen-specific additions live in assets/css/wpgo/<screen>.css.
+ */
+
+/* Edit Post: the permalink line starts flush with the title box above it (core pads it 10px). */
+#titlediv #edit-slug-box { padding-right: 0; padding-left: 0; }

@@ -132,6 +132,7 @@ type analyticsData struct {
 	Saved      bool
 	CountryOff bool // no visit had a country and there is no IP database: explain where countries come from
 	GeoIP      geoipStatus
+	Map        *worldMap // visitors per country on a world map (Pursae Modern)
 }
 
 // analyticsAdmin is /wp-admin/analytics: the overview, or ?tab=settings.
@@ -195,7 +196,14 @@ func (s *Server) analyticsAdmin(c *gin.Context) {
 			notices = append(notices, notice{Type: "error", Message: template.HTML(template.HTMLEscapeString("The statistics could not be read: " + err.Error()))})
 		}
 	}
-	s.adminPage(c, analyticsMenuScreen(tab), "Analytics", "toplevel_page_pursae-analytics", "admin/analytics", d, notices...)
+	tpl := "admin/analytics"
+	if adminThemeFor(u).Modern() && d.Tab != "settings" {
+		tpl = "admin/analytics-modern"
+		if d.HasData {
+			d.Map = s.analyticsWorldMap(c, d.Range.From, d.Range.To)
+		}
+	}
+	s.adminPage(c, analyticsMenuScreen(tab), "Analytics", "toplevel_page_pursae-analytics", tpl, d, notices...)
 }
 
 // analyticsOverview fills the reports of a period.

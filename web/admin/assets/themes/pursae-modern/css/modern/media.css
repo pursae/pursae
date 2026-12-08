@@ -1,0 +1,241 @@
+/**
+ * Pursae Modern › Media Library, list mode (upload.php?mode=list).
+ *
+ * WordPress gives every row a 60px picture floated beside a link, a file name under it and seven row actions
+ * that wrap, so a row is ~120px tall. Here: a 44px rounded thumbnail on the left of the File cell, title and
+ * file name beside it, the actions on one masked line on hover; author, attachment and date muted; storage
+ * as a pill; the comments column narrow.
+ */
+html:root body.admin-theme-pursae-modern.upload-php #wpbody table.wp-list-table.media { table-layout: auto; }
+html:root body.admin-theme-pursae-modern.upload-php #wpbody table.wp-list-table.media tfoot { display: none; }
+html:root body.admin-theme-pursae-modern.upload-php #wpbody table.wp-list-table.media > tbody > tr > :is(th, td) { padding-top: 10px; padding-bottom: 10px; vertical-align: middle; }
+html:root body.admin-theme-pursae-modern.upload-php #wpbody table.wp-list-table.media > tbody > tr > th.check-column { padding-top: 10px; vertical-align: middle; }
+
+/* File: thumbnail · title / file name / actions */
+html:root body.admin-theme-pursae-modern.upload-php #wpbody table.wp-list-table.media :is(td, th).column-title { width: auto; min-width: 280px; }
+html:root body.admin-theme-pursae-modern.upload-php #wpbody table.wp-list-table.media > tbody td.column-title { position: relative; padding-left: 70px; }
+html:root body.admin-theme-pursae-modern.upload-php #wpbody table.wp-list-table.media > tbody td.column-title strong.has-media-icon { display: block; margin: 0; overflow: hidden; font-size: 13.5px; font-weight: 500; line-height: 20px; text-overflow: ellipsis; white-space: nowrap; }
+html:root body.admin-theme-pursae-modern.upload-php #wpbody table.wp-list-table.media > tbody td.column-title strong.has-media-icon > a { color: var(--pm-h-ink); text-decoration: none; }
+html:root body.admin-theme-pursae-modern.upload-php #wpbody table.wp-list-table.media > tbody td.column-title strong.has-media-icon > a:hover { text-decoration: underline; text-underline-offset: 2px; }
+html:root body.admin-theme-pursae-modern.upload-php #wpbody table.wp-list-table.media > tbody .media-icon {
+	position: absolute;
+	top: 50%;
+	left: 12px;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	float: none;
+	overflow: hidden;
+	width: 44px;
+	height: 44px;
+	margin: -22px 0 0;
+	border-radius: 8px;
+	background: var(--pm-h-tray);
+	box-shadow: inset 0 0 0 .5px var(--pm-h-card-edge, rgb(0 0 0 / .08));
+	text-align: center;
+}
+html:root body.admin-theme-pursae-modern.upload-php #wpbody table.wp-list-table.media > tbody .media-icon img { width: 100%; height: 100%; max-width: none; max-height: none; border: 0; border-radius: 8px; object-fit: cover; }
+/* non-images: the type icon, smaller, on the tray */
+html:root body.admin-theme-pursae-modern.upload-php #wpbody table.wp-list-table.media > tbody .media-icon:not(.image-icon) img { width: 22px; height: auto; border-radius: 0; object-fit: contain; opacity: .7; }
+html:root body.admin-theme-pursae-modern.upload-php #wpbody table.wp-list-table.media > tbody td.column-title p.filename { margin: 1px 0 0; overflow: hidden; color: var(--pm-h-muted); font-size: 12px; line-height: 16px; text-overflow: ellipsis; white-space: nowrap; }
+html:root body.admin-theme-pursae-modern.upload-php #wpbody table.wp-list-table.media > tbody td.column-title .row-actions {
+	overflow: hidden;
+	padding-top: 3px;
+	white-space: nowrap;
+	-webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 24px), transparent);
+	mask-image: linear-gradient(90deg, #000 calc(100% - 24px), transparent);
+	font-size: 12px;
+	line-height: 16px;
+}
+html:root body.admin-theme-pursae-modern.upload-php #wpbody table.wp-list-table.media > tbody .row-actions :is(a, .button-link) { color: var(--pm-h-ink-3); font-size: 12px; text-decoration: none; }
+html:root body.admin-theme-pursae-modern.upload-php #wpbody table.wp-list-table.media > tbody .row-actions :is(a, .button-link):hover { color: var(--pm-h-ink); }
+html:root body.admin-theme-pursae-modern.upload-php #wpbody table.wp-list-table.media > tbody .row-actions .delete a { color: #d63638; }
+html:root body.admin-theme-pursae-modern.upload-php #wpbody table.wp-list-table.media > tbody .row-actions .copy .success { color: var(--pm-h-live, #15803d); }
+
+/* the other columns: quiet */
+html:root body.admin-theme-pursae-modern.upload-php #wpbody table.wp-list-table.media > tbody td:is(.column-author, .column-parent, .column-date) { color: var(--pm-h-muted); font-size: 12.5px; }
+html:root body.admin-theme-pursae-modern.upload-php #wpbody table.wp-list-table.media > tbody td.column-author a { color: var(--pm-h-ink-2); text-decoration: none; }
+html:root body.admin-theme-pursae-modern.upload-php #wpbody table.wp-list-table.media > tbody td.column-parent :is(strong, a) { color: var(--pm-h-ink-2); font-weight: 500; text-decoration: none; }
+html:root body.admin-theme-pursae-modern.upload-php #wpbody table.wp-list-table.media > tbody td.column-parent .row-actions { display: none; }
+html:root body.admin-theme-pursae-modern.upload-php #wpbody table.wp-list-table.media :is(td, th).column-author { width: 120px; }
+html:root body.admin-theme-pursae-modern.upload-php #wpbody table.wp-list-table.media :is(td, th).column-parent { width: 18%; }
+html:root body.admin-theme-pursae-modern.upload-php #wpbody table.wp-list-table.media :is(td, th).column-date { width: 110px; white-space: nowrap; }
+html:root body.admin-theme-pursae-modern.upload-php #wpbody table.wp-list-table.media :is(td, th).column-comments { width: 44px; text-align: center; }
+html:root body.admin-theme-pursae-modern.upload-php #wpbody table.wp-list-table.media > tbody td.column-comments { color: var(--pm-h-muted); }
+
+/* Storage: the state as a pill (gocdn-state), its actions on hover under it, the bucket path small */
+html:root body.admin-theme-pursae-modern.upload-php #wpbody table.wp-list-table.media :is(td, th).column-gocdn { width: 190px; }
+html:root body.admin-theme-pursae-modern.upload-php #wpbody table.wp-list-table.media > tbody td.column-gocdn br { display: none; }
+html:root body.admin-theme-pursae-modern.upload-php #wpbody table.wp-list-table.media > tbody .gocdn-state {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	padding: 0 9px;
+	border-radius: 999px;
+	background: var(--pm-h-hover);
+	color: var(--pm-h-ink-2);
+	font-size: 12px;
+	font-weight: 500;
+	line-height: 22px;
+	white-space: nowrap;
+}
+html:root body.admin-theme-pursae-modern.upload-php #wpbody table.wp-list-table.media > tbody .gocdn-state::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--pm-h-muted); }
+html:root body.admin-theme-pursae-modern.upload-php #wpbody table.wp-list-table.media > tbody .gocdn-state.is-bucket { background: rgb(31 157 79 / .1); color: #17803f; }
+html:root body.admin-theme-pursae-modern.upload-php #wpbody table.wp-list-table.media > tbody .gocdn-state.is-bucket::before { background: #15803d; }
+html:root body.admin-theme-pursae-modern.upload-php #wpbody table.wp-list-table.media > tbody .gocdn-state.is-partial { background: rgb(197 106 18 / .1); color: #a85a0e; }
+html:root body.admin-theme-pursae-modern.upload-php #wpbody table.wp-list-table.media > tbody .gocdn-state.is-partial::before { background: #c56a12; }
+html.pm-content-dark body.admin-theme-pursae-modern.upload-php #wpbody table.wp-list-table.media > tbody .gocdn-state.is-bucket { background: rgb(52 199 89 / .14); color: #6fdc8c; }
+html.pm-content-dark body.admin-theme-pursae-modern.upload-php #wpbody table.wp-list-table.media > tbody .gocdn-state.is-partial { background: rgb(255 159 10 / .14); color: #ffb54d; }
+html:root body.admin-theme-pursae-modern.upload-php #wpbody table.wp-list-table.media > tbody td.column-gocdn code { display: block; overflow: hidden; margin: 4px 0 0; padding: 0; background: none; color: var(--pm-h-muted); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+html:root body.admin-theme-pursae-modern.upload-php #wpbody table.wp-list-table.media > tbody td.column-gocdn .row-actions { padding-top: 3px; font-size: 12px; line-height: 16px; white-space: nowrap; }
+
+@media screen and (max-width: 1100px) {
+	html:root body.admin-theme-pursae-modern.upload-php #wpbody table.wp-list-table.media :is(td, th):is(.column-author, .column-comments) { display: none; }
+}
+@media screen and (max-width: 782px) {
+	html:root body.admin-theme-pursae-modern.upload-php #wpbody table.wp-list-table.media > tbody td.column-title { padding-left: 66px; }
+	html:root body.admin-theme-pursae-modern.upload-php #wpbody table.wp-list-table.media > tbody .media-icon { top: 10px; margin-top: 0; }
+	html:root body.admin-theme-pursae-modern.upload-php #wpbody table.wp-list-table.media > tbody td.column-title .row-actions { white-space: normal; -webkit-mask-image: none; mask-image: none; }
+	/* fewer row actions on a phone (the rest are in Edit), the toolbar wraps, the title clears the Help button */
+	html:root body.admin-theme-pursae-modern.upload-php #wpbody table.wp-list-table.media > tbody .row-actions :is(.private, .view, .download) { display: none !important; }
+	html:root body.admin-theme-pursae-modern.upload-php #wpbody .tablenav.top .actions { display: flex; flex-wrap: wrap; gap: 8px; height: auto; }
+	html:root body.admin-theme-pursae-modern.upload-php #wpbody .tablenav.top .actions > * { margin: 0; }
+	html:root body.admin-theme-pursae-modern.upload-php #wpbody-content > .wrap > h1.wp-heading-inline { display: block; padding-right: 96px; }
+	html:root body.admin-theme-pursae-modern.upload-php #wpbody-content > .wrap > .page-title-action { margin: 6px 0 0; }
+	/* rows are flex on phones: the checkbox keeps its slot beside the file, expanded details go full width */
+	html:root body.admin-theme-pursae-modern.upload-php #wpbody table.wp-list-table.media { width: 100%; }
+	html:root body.admin-theme-pursae-modern.upload-php #wpbody table.wp-list-table.media > :is(thead, tbody) > tr { flex-wrap: wrap; align-items: center; }
+	html:root body.admin-theme-pursae-modern.upload-php #wpbody table.wp-list-table.media > :is(thead, tbody) > tr > .check-column { flex: 0 0 36px; width: 36px; }
+	html:root body.admin-theme-pursae-modern.upload-php #wpbody table.wp-list-table.media > :is(thead, tbody) > tr > .column-title { flex: 1 1 0; width: auto; min-width: 0; }
+	html:root body.admin-theme-pursae-modern.upload-php #wpbody table.wp-list-table.media > thead th.column-title { padding-left: 66px; }
+	html:root body.admin-theme-pursae-modern.upload-php #wpbody table.wp-list-table.media > tbody td:not(.column-title):not(.check-column) { flex: 1 0 100%; box-sizing: border-box; padding-left: 102px !important; }
+}
+
+/* WordPress pushes the actions right of the old 60px picture; the header lines up with the titles */
+html:root body.admin-theme-pursae-modern.upload-php #wpbody table.wp-list-table.media > tbody td.column-title .row-actions { margin-left: 0; padding-left: 0; }
+html:root body.admin-theme-pursae-modern.upload-php #wpbody table.wp-list-table.media > thead th.column-title { padding-left: 70px; }
+
+/* ── List / grid switch: the current view in ink (WordPress's dark grey vanishes in dark mode) ──────── */
+html:root body.admin-theme-pursae-modern.upload-php #wpbody .view-switch a::before { color: var(--pm-h-muted); }
+html:root body.admin-theme-pursae-modern.upload-php #wpbody .view-switch a:hover::before { color: var(--pm-h-ink-2); }
+html:root body.admin-theme-pursae-modern.upload-php #wpbody .view-switch a.current::before { color: var(--pm-h-ink); }
+html:root body.admin-theme-pursae-modern.upload-php #wpbody .view-switch a:focus { box-shadow: none; }
+
+/* ── Grid mode (upload.php?mode=grid) ───────────────────────────────────────────────────────────────
+   Bigger tiles in a CSS grid, rounded, no frame; the name WordPress lays over every picture shows only on
+   hover, as a soft gradient; Delete permanently stays hidden until Bulk select, and is red, not blue. */
+html:root body.admin-theme-pursae-modern.upload-php #wpbody .media-frame.mode-grid .media-toolbar :is(label.media-search-input-label) { white-space: nowrap; }
+html:root body.admin-theme-pursae-modern.upload-php #wpbody .media-frame.mode-grid .media-toolbar .delete-selected-button.hidden { display: none !important; }
+html:root body.admin-theme-pursae-modern.upload-php #wpbody .media-frame.mode-grid .media-toolbar .delete-selected-button:not(.hidden) {
+	border-color: transparent;
+	background: #d63638;
+	box-shadow: none;
+	color: #fff;
+}
+html:root body.admin-theme-pursae-modern.upload-php #wpbody .media-frame.mode-grid .media-toolbar .delete-selected-button:disabled { opacity: .45; }
+
+html:root body.admin-theme-pursae-modern.upload-php #wpbody .media-frame.mode-grid .attachments-browser ul.attachments {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
+	gap: 14px;
+	padding: 2px 0 24px;
+}
+html:root body.admin-theme-pursae-modern.upload-php #wpbody .media-frame.mode-grid .attachments-browser ul.attachments::after { content: none; }
+html:root body.admin-theme-pursae-modern.upload-php #wpbody .media-frame.mode-grid li.attachment { float: none; width: auto; margin: 0; padding: 0; border-radius: 12px; }
+html:root body.admin-theme-pursae-modern.upload-php #wpbody .media-frame.mode-grid li.attachment .attachment-preview {
+	overflow: hidden;
+	border-radius: 12px;
+	background: var(--pm-h-tray);
+	box-shadow: inset 0 0 0 .5px var(--pm-h-card-edge, rgb(0 0 0 / .08));
+	transition: box-shadow .15s, transform .15s;
+}
+html:root body.admin-theme-pursae-modern.upload-php #wpbody .media-frame.mode-grid li.attachment .attachment-preview .thumbnail { opacity: 1; }
+html:root body.admin-theme-pursae-modern.upload-php #wpbody .media-frame.mode-grid li.attachment .attachment-preview .thumbnail::after { box-shadow: none; }
+html:root body.admin-theme-pursae-modern.upload-php #wpbody .media-frame.mode-grid li.attachment:hover .attachment-preview { box-shadow: inset 0 0 0 .5px var(--pm-h-card-edge, rgb(0 0 0 / .08)), 0 6px 18px rgb(0 0 0 / .12); }
+html:root body.admin-theme-pursae-modern.upload-php #wpbody .media-frame.mode-grid li.attachment:focus { box-shadow: none; outline: 2px solid var(--pm-h-focus); outline-offset: 2px; }
+html:root body.admin-theme-pursae-modern.upload-php #wpbody .media-frame.mode-grid li.attachment.selected,
+html:root body.admin-theme-pursae-modern.upload-php #wpbody .media-frame.mode-grid li.attachment.details { box-shadow: 0 0 0 2px var(--pm-h-ink); }
+html:root body.admin-theme-pursae-modern.upload-php #wpbody .media-frame.mode-grid li.attachment :is(.check, .check:hover) { top: 8px; right: 8px; border-radius: 6px; background: var(--pm-h-ink); box-shadow: none; }
+html:root body.admin-theme-pursae-modern.upload-php #wpbody .media-frame.mode-grid li.attachment .check .media-modal-icon { filter: invert(var(--pm-check-invert, 0)); }
+html.pm-content-dark body.admin-theme-pursae-modern.upload-php { --pm-check-invert: 1; }
+/* the name over pictures: hidden until hover, on a gradient */
+html:root body.admin-theme-pursae-modern.upload-php #wpbody .media-frame.mode-grid li.attachment:not(:has(.filename))::after {
+	bottom: 0;
+	left: 0;
+	width: 100%;
+	padding: 22px 12px 9px;
+	border-radius: 0 0 12px 12px;
+	background: linear-gradient(transparent, rgb(0 0 0 / .62));
+	box-shadow: none;
+	color: #fff;
+	font-size: 12px;
+	font-weight: 500;
+	line-height: 16px;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+	opacity: 0;
+	transition: opacity .15s;
+	pointer-events: none;
+}
+html:root body.admin-theme-pursae-modern.upload-php #wpbody .media-frame.mode-grid li.attachment:not(:has(.filename)):is(:hover, :focus-visible)::after { opacity: 1; }
+/* documents: the type icon and the name, quiet */
+html:root body.admin-theme-pursae-modern.upload-php #wpbody .media-frame.mode-grid li.attachment .attachment-preview .icon { opacity: .55; }
+html.pm-content-dark body.admin-theme-pursae-modern.upload-php #wpbody .media-frame.mode-grid li.attachment .attachment-preview .icon { filter: invert(1); }
+html:root body.admin-theme-pursae-modern.upload-php #wpbody .media-frame.mode-grid li.attachment .filename { background: transparent; box-shadow: none; }
+html:root body.admin-theme-pursae-modern.upload-php #wpbody .media-frame.mode-grid li.attachment .filename div { padding: 6px 10px; background: transparent; color: var(--pm-h-ink-2); font-size: 12px; font-weight: 500; line-height: 16px; }
+@media screen and (max-width: 782px) {
+	html:root body.admin-theme-pursae-modern.upload-php #wpbody .media-frame.mode-grid .attachments-browser ul.attachments { grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 10px; }
+}
+
+/* ── Toolbar selects (both modes): WordPress's 10px right padding lets "All media items" run under the chevron ── */
+html:root body.admin-theme-pursae-modern.upload-php #wpbody :is(#attachment-filter, #filter-by-date, select.attachment-filters, #media-attachment-filters, #media-attachment-date-filters) {
+	max-width: none;
+	padding-right: 30px;
+	background-position: right 10px center;
+}
+
+/* ── List rows: one steady height ─────────────────────────────────────────────────────────────────────
+   On hover (or keyboard focus) the row actions take the file name's line instead of adding a third line,
+   so rows no longer grow and jump; the storage actions sit beside the pill for the same reason. The
+   comments column (almost always "—" for media) stays in Screen Options but is hidden here. */
+html:root body.admin-theme-pursae-modern.upload-php #wpbody table.wp-list-table.media > tbody > tr > :is(th, td) { padding-top: 12px; padding-bottom: 12px; }
+html:root body.admin-theme-pursae-modern.upload-php #wpbody table.wp-list-table.media > tbody td.column-title .row-actions {
+	position: absolute;
+	right: 10px;
+	bottom: 12px;
+	left: 70px;
+	padding: 0;
+	background: inherit;
+	opacity: 0;
+	pointer-events: none;
+	transition: opacity .12s;
+	left: 70px !important; /* WordPress parks hidden row actions at left:-9999em */
+}
+html:root body.admin-theme-pursae-modern.upload-php #wpbody table.wp-list-table.media > tbody tr:is(:hover, :focus-within) td.column-title .row-actions { opacity: 1; pointer-events: auto; }
+html:root body.admin-theme-pursae-modern.upload-php #wpbody table.wp-list-table.media > tbody tr:is(:hover, :focus-within) td.column-title p.filename { visibility: hidden; }
+html:root body.admin-theme-pursae-modern.upload-php #wpbody table.wp-list-table.media > tbody td.column-title { padding-right: 10px; }
+html:root body.admin-theme-pursae-modern.upload-php #wpbody table.wp-list-table.media > tbody td.column-gocdn { white-space: nowrap; }
+html:root body.admin-theme-pursae-modern.upload-php #wpbody table.wp-list-table.media > tbody td.column-gocdn .row-actions {
+	position: static;
+	display: inline-block;
+	margin-left: 8px;
+	padding: 0;
+	vertical-align: middle;
+	opacity: 0;
+	transition: opacity .12s;
+	left: auto !important;
+}
+html:root body.admin-theme-pursae-modern.upload-php #wpbody table.wp-list-table.media > tbody tr:is(:hover, :focus-within) td.column-gocdn .row-actions { opacity: 1; }
+html:root body.admin-theme-pursae-modern.upload-php #wpbody table.wp-list-table.media :is(td, th).column-comments { display: none; }
+@media screen and (max-width: 782px) {
+	/* phones have no hover: the actions stay on their own line, as before */
+	html:root body.admin-theme-pursae-modern.upload-php #wpbody table.wp-list-table.media > tbody td.column-title .row-actions { position: static; opacity: 1; pointer-events: auto; padding-top: 3px; }
+	html:root body.admin-theme-pursae-modern.upload-php #wpbody table.wp-list-table.media > tbody tr td.column-title p.filename { visibility: visible; }
+	html:root body.admin-theme-pursae-modern.upload-php #wpbody table.wp-list-table.media > tbody td.column-gocdn .row-actions { opacity: 1; }
+	/* The table keeps to the column instead of the width of its widest row. */
+	html:root body.admin-theme-pursae-modern.upload-php #wpbody table.wp-list-table.media,
+	html:root body.admin-theme-pursae-modern.upload-php #wpbody table.wp-list-table.media > :is(thead, tbody, tfoot) { display: block; width: 100%; box-sizing: border-box; }
+	html:root body.admin-theme-pursae-modern.upload-php #wpbody table.wp-list-table.media > tbody td.column-title { min-width: 0; }
+	html:root body.admin-theme-pursae-modern.upload-php #wpbody table.wp-list-table.media > tbody td.column-title :is(strong, p.filename) { overflow: hidden; text-overflow: ellipsis; }
+	html:root body.admin-theme-pursae-modern.upload-php #wpbody table.wp-list-table.media > tbody td.column-title .row-actions { gap: 2px 12px; }
+}

@@ -1,0 +1,279 @@
+/**
+ * Pursae Modern › phones (up to 782px), after the reference panel's mobile layout.
+ *
+ * The toolbar becomes a slim header: the menu button, the site, the light/dark switch and search
+ * (it opens the command palette). The menu opens as a drawer over the page, with its own head
+ * (mark, name, close), search, sections, help card and account row (partials/admin-menu.html).
+ * chrome.js still drives it: #wpwrap.wp-responsive-open and #wp-responsive-overlay.
+ */
+
+body.admin-theme-pursae-modern .pm-drawer-head { display: none; }
+body.admin-theme-pursae-modern #wpadminbar #wp-admin-bar-pm-search { display: none; }
+
+@media screen and (max-width: 782px) {
+
+	/* ---- Header ------------------------------------------------------------------------------- */
+
+	html.wp-toolbar:has(body.admin-theme-pursae-modern) { --wp-admin--admin-bar--height: 56px; padding-top: 56px; }
+	body.admin-theme-pursae-modern #wpadminbar {
+		position: fixed;
+		height: 56px;
+		background: var(--pm-bar-bg);
+		border-bottom: .5px solid var(--pm-bar-edge);
+		box-sizing: border-box;
+		font-family: "Geist", ui-sans-serif, system-ui, -apple-system, sans-serif;
+	}
+	body.admin-theme-pursae-modern #wpadminbar .quicklinks { display: flex; align-items: center; height: 100%; padding: 0 10px 0 8px; box-sizing: border-box; }
+	body.admin-theme-pursae-modern #wpadminbar .quicklinks > ul { display: flex; align-items: center; height: 100%; }
+	body.admin-theme-pursae-modern #wpadminbar #wp-admin-bar-root-default { flex: 1; min-width: 0; }
+	body.admin-theme-pursae-modern #wpadminbar #wp-admin-bar-top-secondary { flex: none; float: none; gap: 2px; }
+	body.admin-theme-pursae-modern #wpadminbar .quicklinks > ul > li { float: none; display: flex !important; align-items: center; height: 100%; position: static; }
+	body.admin-theme-pursae-modern #wpbody { padding-top: 0; }
+	body.admin-theme-pursae-modern #wpadminbar #wp-admin-bar-root-default > li:not(#wp-admin-bar-menu-toggle):not(#wp-admin-bar-site-name),
+	body.admin-theme-pursae-modern #wpadminbar #wp-admin-bar-top-secondary > li:not(#wp-admin-bar-pm-scheme):not(#wp-admin-bar-pm-search) {
+		display: none !important;
+	}
+
+	/* Menu button: three thin lines. */
+	body.admin-theme-pursae-modern #wpadminbar #wp-admin-bar-menu-toggle > .ab-item {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		width: 36px;
+		height: 36px;
+		padding: 0;
+		border-radius: 8px;
+		background: transparent;
+	}
+	body.admin-theme-pursae-modern #wpadminbar #wp-admin-bar-menu-toggle > .ab-item:hover,
+	body.admin-theme-pursae-modern #wpadminbar #wp-admin-bar-menu-toggle > .ab-item:focus { background: var(--pm-bar-hover); }
+	body.admin-theme-pursae-modern #wpadminbar #wp-admin-bar-menu-toggle .ab-icon { width: 18px; height: 18px; margin: 0; padding: 0; }
+	body.admin-theme-pursae-modern #wpadminbar #wp-admin-bar-menu-toggle .ab-icon:before {
+		content: "";
+		display: block;
+		width: 18px;
+		height: 18px;
+		background: var(--pm-bar-muted);
+		-webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18'%3E%3Cpath d='M3 5h12M3 9h12M3 13h12' stroke='%23000' stroke-width='1.5' stroke-linecap='round'/%3E%3C/svg%3E") no-repeat center / 18px;
+		mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18'%3E%3Cpath d='M3 5h12M3 9h12M3 13h12' stroke='%23000' stroke-width='1.5' stroke-linecap='round'/%3E%3C/svg%3E") no-repeat center / 18px;
+	}
+
+	/* Site: initial, name, switch chevrons. */
+	body.admin-theme-pursae-modern #wpadminbar #wp-admin-bar-site-name { min-width: 0; margin-left: 6px; }
+	body.admin-theme-pursae-modern #wpadminbar #wp-admin-bar-site-name > .ab-item {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		width: auto;
+		min-width: 0;
+		height: 32px;
+		padding: 0 6px 0 4px;
+		overflow: hidden;
+		border-radius: 8px;
+		background: transparent;
+		color: var(--pm-bar-ink);
+		font-size: 13px;
+		font-weight: 500;
+		line-height: 20px;
+		letter-spacing: -.01em;
+		text-indent: 0;
+		white-space: nowrap;
+		text-overflow: ellipsis;
+	}
+	body.admin-theme-pursae-modern #wpadminbar #wp-admin-bar-site-name > .ab-item:before { display: none; }
+	body.admin-theme-pursae-modern #wpadminbar #wp-admin-bar-site-name .ab-sub-wrapper { display: none !important; }
+	body.admin-theme-pursae-modern #wpadminbar .pm-site-initial {
+		display: inline-flex;
+		flex: none;
+		align-items: center;
+		justify-content: center;
+		width: 20px;
+		height: 20px;
+		border: .5px solid #3d3d3d;
+		border-radius: 5px;
+		box-sizing: border-box;
+		background: #2a2a2a;
+		color: var(--pm-bar-ink);
+		font-size: 11px;
+		line-height: 1;
+	}
+	body.admin-theme-pursae-modern #wpadminbar .pm-site-switch { display: block; flex: none; color: var(--pm-bar-faint); }
+
+	/* Right: light/dark and search. */
+	body.admin-theme-pursae-modern #wpadminbar #wp-admin-bar-pm-scheme,
+	body.admin-theme-pursae-modern #wpadminbar #wp-admin-bar-pm-search { display: flex; }
+	body.admin-theme-pursae-modern #wpadminbar .pm-bar-icon {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		width: 36px;
+		height: 36px;
+		padding: 0;
+		border: 0;
+		border-radius: 8px;
+		background: transparent;
+		color: var(--pm-bar-muted);
+		cursor: pointer;
+	}
+	body.admin-theme-pursae-modern #wpadminbar .pm-bar-icon:hover { background: var(--pm-bar-hover); color: var(--pm-bar-ink); }
+	body.admin-theme-pursae-modern #wpadminbar #pm-menu-fold { display: none; }
+
+	/* ---- Drawer ------------------------------------------------------------------------------- */
+
+	body.admin-theme-pursae-modern #wpcontent,
+	body.admin-theme-pursae-modern #wpfooter { margin-left: 0; }
+	body.admin-theme-pursae-modern #wpwrap.wp-responsive-open #wpbody { right: 0; }
+	body.admin-theme-pursae-modern #adminmenuback { display: none !important; }
+	body.admin-theme-pursae-modern #adminmenuwrap {
+		position: fixed !important;
+		z-index: 100001;
+		top: 0 !important;
+		bottom: 0;
+		left: 0;
+		display: flex !important;
+		flex-direction: column;
+		width: min(264px, 86vw);
+		height: auto;
+		margin: 0 !important;
+		border-right: .5px solid var(--pm-menu-edge);
+		box-sizing: border-box;
+		background: var(--pm-menu-bg);
+		visibility: hidden;
+		transform: translateX(-100%);
+		transition: transform .22s cubic-bezier(.32, .72, 0, 1), visibility 0s linear .22s;
+	}
+	body.admin-theme-pursae-modern #wpwrap.wp-responsive-open #adminmenuwrap {
+		visibility: visible;
+		transform: none;
+		transition: transform .22s cubic-bezier(.32, .72, 0, 1);
+	}
+	body.admin-theme-pursae-modern #wpwrap #wp-responsive-overlay {
+		position: fixed;
+		z-index: 100000;
+		inset: 0;
+		display: block;
+		background: rgb(0 0 0 / .55);
+		opacity: 0;
+		pointer-events: none;
+		transition: opacity .2s;
+	}
+	body.admin-theme-pursae-modern #wpwrap.wp-responsive-open #wp-responsive-overlay { opacity: 1; pointer-events: auto; }
+	body.admin-theme-pursae-modern #wpwrap.wp-responsive-open { overflow: hidden; }
+
+	body.admin-theme-pursae-modern .pm-drawer-head {
+		display: flex;
+		flex: none;
+		align-items: center;
+		justify-content: space-between;
+		height: 56px;
+		padding: 0 12px 0 22px;
+		border-bottom: .5px solid var(--pm-menu-edge);
+	}
+	body.admin-theme-pursae-modern .pm-drawer-brand {
+		display: flex;
+		align-items: center;
+		gap: 12px;
+		color: #ededed;
+		font: 500 14px/20px "Geist", ui-sans-serif, system-ui, sans-serif;
+		letter-spacing: -.015em;
+		text-decoration: none;
+	}
+	body.admin-theme-pursae-modern .pm-drawer-brand:hover,
+	body.admin-theme-pursae-modern .pm-drawer-brand:focus { color: #ededed; box-shadow: none; }
+	body.admin-theme-pursae-modern .pm-drawer-close {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		width: 32px;
+		height: 32px;
+		padding: 0;
+		border: 0;
+		border-radius: 8px;
+		background: transparent;
+		color: var(--pm-menu-text);
+		cursor: pointer;
+	}
+	body.admin-theme-pursae-modern .pm-drawer-close:hover { background: #1e1e1e; color: #ededed; }
+
+	body.admin-theme-pursae-modern .pm-menu-search { display: block; flex: none; padding: 10px 12px 0; }
+	body.admin-theme-pursae-modern #adminmenu {
+		position: static;
+		flex: 1;
+		width: auto !important;
+		min-height: 0;
+		margin: 0;
+		overflow-y: auto;
+		overscroll-behavior: contain;
+	}
+	body.admin-theme-pursae-modern .pm-menu-foot { display: block; flex: none; }
+
+	/* WordPress's phone menu draws bigger rows and fly-outs; keep the desktop rows. */
+	body.admin-theme-pursae-modern #adminmenu li.menu-top,
+	body.admin-theme-pursae-modern.auto-fold #adminmenu li.menu-top { width: auto; }
+	body.admin-theme-pursae-modern.auto-fold #adminmenu .wp-submenu,
+	body.admin-theme-pursae-modern #adminmenu .wp-submenu { position: static; box-shadow: none; }
+	body.admin-theme-pursae-modern #adminmenu li:not(.wp-has-current-submenu):not(.wp-menu-open) > .wp-submenu { display: none; }
+}
+
+@media screen and (max-width: 782px) {
+	/* Over the header too, like the reference's drawer; menu.css pins the desktop column under it. */
+	html body.admin-theme-pursae-modern:not(.folded) #adminmenuwrap,
+	html body.admin-theme-pursae-modern #adminmenuwrap { top: 0 !important; }
+	html body.admin-theme-pursae-modern #wpwrap #wp-responsive-overlay { display: block !important; width: auto; height: auto; }
+	/* WordPress's phone menu pins the icon to the left of the row; the desktop row lays it out. */
+	html body.admin-theme-pursae-modern #adminmenu div.wp-menu-image { position: static; left: auto; top: auto; }
+	html body.admin-theme-pursae-modern #adminmenu .wp-menu-name { position: static; padding: 0; margin: 0; }
+	/* A tapped section opens its pages in place (chrome.js marks it wp-menu-open). */
+	html body.admin-theme-pursae-modern:not(.folded) #adminmenu li.wp-menu-open > .wp-submenu,
+	html body.admin-theme-pursae-modern:not(.folded) #adminmenu li.selected > .wp-submenu { display: block; }
+}
+
+/* ---- Content on phones -------------------------------------------------------------------------
+ * Nothing may push the page sideways at 390px: action rows wrap, one-column grids stop growing to
+ * their widest child, fields fit the column and wide data tables scroll inside their own box. */
+@media screen and (max-width: 782px) {
+	/* List table bulk actions and filters: the selects share the row and wrap under each other. */
+	html:root body.admin-theme-pursae-modern #wpbody .tablenav .actions { flex-wrap: wrap; gap: 6px; max-width: 100%; min-width: 0; }
+	html:root body.admin-theme-pursae-modern #wpbody .tablenav .actions select { flex: 1 1 120px; width: auto; min-width: 0; max-width: 100%; margin: 0; float: none; }
+	html:root body.admin-theme-pursae-modern #wpbody .tablenav .actions :is(.button, input[type=submit]) { flex: none; margin: 0; }
+
+	/* One-column grids sized by their content, not their widest child. */
+	html:root body.admin-theme-pursae-modern #wpbody :is(.psg-body, ol.pb-steps, .goo-leaders, .goo-home-grid, .pfb-edit) { grid-template-columns: minmax(0, 1fr); }
+	html:root body.admin-theme-pursae-modern #wpbody :is(.psg-body, ol.pb-steps, .goo-leaders, .goo-home-grid, .pfb-edit) > * { min-width: 0; max-width: 100%; }
+	html:root body.admin-theme-pursae-modern #wpbody .pm-set-cols > .pm-set-col > .pm-tray { min-width: 0; max-width: 100%; }
+
+	/* Screen Options / Help: a small row above the page head instead of pinned over its Add button. */
+	html:root body.admin-theme-pursae-modern #screen-meta-links { position: static; justify-content: flex-end; margin: 12px 12px -6px; }
+	html:root body.admin-theme-pursae-modern #wpbody-content > .wrap > :is(.pm-home-head, h1, h2):first-of-type { padding-right: 0; }
+
+	/* Page heads with several buttons wrap them under the title. */
+	html:root body.admin-theme-pursae-modern #wpbody .pm-plugins__head { flex-wrap: wrap; gap: 8px; }
+
+	/* Fields never wider than their column. */
+	html:root body.admin-theme-pursae-modern #wpbody :is(input:not([type=checkbox], [type=radio]), select, textarea) { max-width: 100%; }
+	html:root body.admin-theme-pursae-modern #wpbody input[type=file] { width: 100%; min-width: 0; }
+
+	/* Data tables that are not list tables scroll in their own box. */
+	html:root body.admin-theme-pursae-modern #wpbody table:is(.widefat, .form-table, .woocommerce-table__table):not(.wp-list-table) { display: block; max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+
+	/* Commerce coupon / product data: tabs above the panel instead of beside it. */
+	html:root body.admin-theme-pursae-modern #wpbody .panel-wrap:is(.coupon_data, .product_data) { flex-direction: column; }
+	html:root body.admin-theme-pursae-modern #wpbody .panel-wrap:is(.coupon_data, .product_data) > ul.wc-tabs { width: auto; min-width: 0; float: none; }
+	html:root body.admin-theme-pursae-modern #wpbody .panel-wrap:is(.coupon_data, .product_data) > .panel { min-width: 0; }
+}
+
+/* Security › role table (role × sign-in method): fits the phone instead of scrolling sideways. */
+@media screen and (max-width: 782px) {
+	html:root body.admin-theme-pursae-modern #wpbody table.asg-roles { display: table; table-layout: fixed; width: 100%; overflow: visible; }
+	html:root body.admin-theme-pursae-modern #wpbody table.asg-roles :is(th, td) { padding: 8px 3px; font-size: 10.5px; line-height: 14px; text-align: center; overflow-wrap: normal; word-break: normal; hyphens: auto; }
+	html:root body.admin-theme-pursae-modern #wpbody table.asg-roles :is(th, td):first-child { width: 34%; padding-left: 8px; text-align: left; font-size: 12px; }
+}
+/* Security overview › recent activity (a table without a header row): each event wraps into two lines. */
+@media screen and (max-width: 782px) {
+	html:root body.admin-theme-pursae-modern #wpbody .adminsecgo-admin table.widefat:not(:has(thead)) { display: block; overflow: visible; }
+	html:root body.admin-theme-pursae-modern #wpbody .adminsecgo-admin table.widefat:not(:has(thead)) tbody { display: block; }
+	html:root body.admin-theme-pursae-modern #wpbody .adminsecgo-admin table.widefat:not(:has(thead)) tr { display: flex; flex-wrap: wrap; gap: 0 10px; padding: 8px 10px; }
+	html:root body.admin-theme-pursae-modern #wpbody .adminsecgo-admin table.widefat:not(:has(thead)) td { display: block; padding: 0; font-size: 12.5px; }
+	html:root body.admin-theme-pursae-modern #wpbody .adminsecgo-admin table.widefat:not(:has(thead)) td:first-child { color: var(--pm-h-ink-3); }
+	html:root body.admin-theme-pursae-modern #wpbody .adminsecgo-admin table.widefat:not(:has(thead)) td:last-child { flex-basis: 100%; color: var(--pm-h-ink-2); }
+}

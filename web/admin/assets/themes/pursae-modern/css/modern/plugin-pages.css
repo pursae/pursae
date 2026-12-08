@@ -1,0 +1,603 @@
+/**
+ * Pursae Modern › the built-in plugins' own screen parts (Analytics, Commerce, Forum, Cookie, Pixel, SEO,
+ * SMTP, CDN, Headless, Backup, Maintenance, Flipbook, Contact Form) and the WordPress screens with parts of
+ * their own (Themes, Menus, Privacy). Each plugin draws cards, chips and tiles with light colours of its own;
+ * here they take the panel's tokens, so they read the same in light and dark: cards are panels (0.5px edge,
+ * 12px corners), chips are quiet pills, a chosen tile has an ink edge (never blue), and no box keeps a coloured left
+ * stripe. List of classes from a scan of every admin screen in dark mode (light backgrounds, left stripes).
+ * Tokens: home.css. Selectors start with html:root … #wpbody to win over the plugins' and content-dark.css.
+ */
+
+/* ── Cards → panels ───────────────────────────────────────── */
+html:root body.admin-theme-pursae-modern #wpbody :is(
+	.pa-card, .pa-chart, .pa-box, .pa-notice,
+	.pfb-empty, .pfb-card,
+	.goo-ext-card, .goo-theme-card, ul.woocommerce-summary > li, .goo-gw-card,
+	.woocommerce-exporter, .wc-progress-form-content,
+	.pf-admin-stat, .pf-admin-card, .pf-admin-queue, .pf-admin-iconpick__panel,
+	.contact-form-editor-panel,
+	.gc-card, .gc-job,
+	.hg-panel,
+	.gk-card, .gk-theme, .gk-service,
+	.px-card,
+	.seogo-module,
+	.wpms-section, .wpms-wizard, .wpms-route,
+	.manage-menus
+) {
+	border: .5px solid var(--pm-h-panel-edge);
+	border-radius: 12px;
+	background: var(--pm-h-panel);
+	box-shadow: var(--pm-h-shadow);
+	color: var(--pm-h-ink-2);
+}
+html:root body.admin-theme-pursae-modern #wpbody ul.woocommerce-summary {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+	gap: 12px;
+	border: 0;
+	background: transparent;
+	box-shadow: none;
+}
+html:root body.admin-theme-pursae-modern #wpbody ul.woocommerce-summary > li { margin: 0; overflow: hidden; }
+html:root body.admin-theme-pursae-modern #wpbody ul.woocommerce-summary > li > a { color: inherit; background: transparent; }
+html:root body.admin-theme-pursae-modern #wpbody ul.woocommerce-summary > li > a:hover { background: var(--pm-h-hover); }
+html:root body.admin-theme-pursae-modern #wpbody :is(.pa-card, .pa-box, .gk-card, .px-card, .pf-admin-stat, .goo-ext-card, .seogo-module, .gc-card, .wpms-section, .hg-panel, ul.woocommerce-summary > li) :is(h2, h3, h4, strong, .woocommerce-summary__item-label) { color: var(--pm-h-ink); }
+html:root body.admin-theme-pursae-modern #wpbody :is(.pa-card, .pa-box, .gk-card, .px-card, .pf-admin-stat, .goo-ext-card, .seogo-module, .gc-card, .wpms-section, .hg-panel) :is(p, small, .description) { color: var(--pm-h-ink-3); }
+html:root body.admin-theme-pursae-modern #wpbody a.pf-admin-stat:hover { background: var(--pm-h-hover); }
+
+/* Boxes that only frame things on a card: no fill of their own */
+html:root body.admin-theme-pursae-modern #wpbody :is(.pf-admin-box__more, .theme-id-container, .gk-thumb, .goo-theme-shot, .pf-admin-icon-grid) { background: transparent; }
+
+/* ── Chips and states → quiet pills ───────────────────────── */
+html:root body.admin-theme-pursae-modern #wpbody :is(.goo-ext-badge, .pf-admin-state, .px-badge, .mtnc-state, .woocommerce-summary__item-delta, .pf-admin-stat__icon, .pf-admin-swatch__chip) {
+	border-color: transparent;
+	border-radius: 6px;
+	background: var(--pm-h-hover);
+	color: var(--pm-h-ink-2);
+}
+
+/* ── Chosen tiles → ink edge ─────────────────────────────── */
+html:root body.admin-theme-pursae-modern #wpbody :is(.wpms-mailer-tile, .pf-admin-icon-cell) {
+	border: .5px solid var(--pm-h-panel-edge);
+	border-radius: 10px;
+	background: var(--pm-h-panel);
+	color: var(--pm-h-ink-2);
+}
+html:root body.admin-theme-pursae-modern #wpbody :is(.wpms-mailer-tile.is-selected, .gk-theme.active, .pf-admin-icon-cell:has(input:checked)) {
+	border-color: var(--pm-h-ink);
+	box-shadow: 0 0 0 .5px var(--pm-h-ink), var(--pm-h-shadow);
+}
+
+/* ── No coloured left stripes (Analytics notice, vitals, Forum queue) ── */
+html:root body.admin-theme-pursae-modern #wpbody :is(.pa-notice, .pa-vital, .pf-admin-queue, .goo-gw-card, .wpms-group) { border-left-width: .5px; border-left-color: var(--pm-h-panel-edge); }
+
+/* ── Commerce reports range tabs ──────────────────────────── */
+html:root body.admin-theme-pursae-modern #wpbody .stats_range {
+	border: .5px solid var(--pm-h-panel-edge);
+	border-radius: 10px 10px 0 0;
+	background: var(--pm-h-tray);
+}
+html:root body.admin-theme-pursae-modern #wpbody .stats_range li a { color: var(--pm-h-ink-3); }
+html:root body.admin-theme-pursae-modern #wpbody .stats_range li.active { background: var(--pm-h-panel); }
+html:root body.admin-theme-pursae-modern #wpbody .stats_range li.active a { color: var(--pm-h-ink); }
+
+/* ── CDN progress bar ─────────────────────────────────────── */
+html:root body.admin-theme-pursae-modern #wpbody .gc-progress { border-radius: 999px; background: var(--pm-h-hover); }
+
+/* ── Forum badge table cells ──────────────────────────────── */
+html:root body.admin-theme-pursae-modern #wpbody .wp-list-table td:is(.column-preview, .column-lname, .column-min, .column-icon, .column-image) { background: transparent; }
+html:root body.admin-theme-pursae-modern #wpbody .pf-admin-iconpick summary { border-radius: 7px; background: var(--pm-h-btn); color: var(--pm-h-ink); }
+
+/* ── WordPress: Themes grid ───────────────────────────────── */
+html:root body.admin-theme-pursae-modern #wpbody .themes .theme {
+	overflow: hidden;
+	border: .5px solid var(--pm-h-panel-edge);
+	border-radius: 12px;
+	background: var(--pm-h-panel);
+	box-shadow: var(--pm-h-shadow);
+}
+html:root body.admin-theme-pursae-modern #wpbody .themes .theme .theme-name { background: var(--pm-h-panel); box-shadow: inset 0 .5px 0 var(--pm-h-row); color: var(--pm-h-ink); font-size: 14px; font-weight: 500; }
+html:root body.admin-theme-pursae-modern #wpbody .themes .theme.active .theme-name { background: var(--pm-h-tray); color: var(--pm-h-ink); }
+html:root body.admin-theme-pursae-modern #wpbody .themes .theme.active .theme-name span { color: var(--pm-h-muted); font-weight: 400; }
+html:root body.admin-theme-pursae-modern #wpbody .themes .theme .theme-actions { background: transparent; }
+html:root body.admin-theme-pursae-modern #wpbody .themes .add-new-theme a { border-radius: 12px; }
+/* Add Theme tile: a quiet dashed tray with a small plus. WordPress fills the whole tile blue on hover;
+   here the edge firms up, the tile lifts a little and only the plus disc turns ink. */
+html:root body.admin-theme-pursae-modern #wpbody .themes .theme.add-new-theme { container-type: inline-size; border: 0; background: transparent; box-shadow: none; }
+html:root body.admin-theme-pursae-modern #wpbody .themes .theme.add-new-theme a {
+	display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; box-sizing: border-box;
+	height: calc(66.666cqw + 54.5px); /* same height as a theme card: 3:2 screenshot + name bar */
+	border: 1px dashed var(--pm-h-card-edge); border-radius: 12px; background: var(--pm-h-tray); box-shadow: none;
+	transition: background-color .18s ease, border-color .18s ease, box-shadow .18s ease, transform .18s ease;
+}
+html:root body.admin-theme-pursae-modern #wpbody .themes .theme.add-new-theme a::after { display: none; }
+html:root body.admin-theme-pursae-modern #wpbody .themes .theme.add-new-theme .theme-screenshot,
+html:root body.admin-theme-pursae-modern #wpbody .themes .theme.add-new-theme a:is(:hover, :focus) .theme-screenshot {
+	position: static; display: grid; place-items: center; width: auto; height: auto; padding: 0; background: none !important; overflow: visible;
+}
+html:root body.admin-theme-pursae-modern #wpbody .themes .theme.add-new-theme .theme-screenshot::after { display: none; }
+html:root body.admin-theme-pursae-modern #wpbody .themes .theme.add-new-theme span,
+html:root body.admin-theme-pursae-modern #wpbody .themes .theme.add-new-theme span::after { position: static; transform: none; margin: 0; }
+html:root body.admin-theme-pursae-modern #wpbody .themes .theme.add-new-theme span::after {
+	content: "\f132"; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%;
+	background: var(--pm-h-panel); box-shadow: var(--pm-h-btn-shadow); color: var(--pm-h-ink-2); font: 22px/1 dashicons; text-indent: 0;
+	transition: background-color .18s ease, color .18s ease;
+}
+html:root body.admin-theme-pursae-modern #wpbody .themes .theme.add-new-theme .theme-name,
+html:root body.admin-theme-pursae-modern #wpbody .themes .theme.add-new-theme a:is(:hover, :focus) .theme-name {
+	position: static; flex: none; height: auto; min-height: 0; margin: 0; padding: 0; background: none; box-shadow: none; color: var(--pm-h-ink-2); font-size: 13.5px; font-weight: 500; line-height: 1.4; text-align: center;
+}
+html:root body.admin-theme-pursae-modern #wpbody .themes .theme.add-new-theme a:is(:hover, :focus-visible) {
+	border-style: solid; border-color: var(--pm-h-focus); background: var(--pm-h-panel); box-shadow: var(--pm-h-shadow); transform: translateY(-1px);
+}
+html:root body.admin-theme-pursae-modern #wpbody .themes .theme.add-new-theme a:is(:hover, :focus-visible) span::after { background: var(--pm-h-ink); box-shadow: none; color: var(--pm-h-panel); }
+html:root body.admin-theme-pursae-modern #wpbody .themes .theme.add-new-theme a:is(:hover, :focus-visible) .theme-name { color: var(--pm-h-ink); }
+@media (prefers-reduced-motion: reduce) { html:root body.admin-theme-pursae-modern #wpbody .themes .theme.add-new-theme a { transition: none; transform: none !important; } }
+
+/* ── WordPress: Menus ─────────────────────────────────────── */
+html:root body.admin-theme-pursae-modern #wpbody .manage-menus { padding: 12px 14px; }
+html:root body.admin-theme-pursae-modern #wpbody #nav-menu-meta .accordion-container { border-radius: 12px; overflow: hidden; border: .5px solid var(--pm-h-panel-edge); }
+html:root body.admin-theme-pursae-modern #wpbody #nav-menu-meta :is(.accordion-section-title, .accordion-trigger) { background: var(--pm-h-panel); color: var(--pm-h-ink); border-color: var(--pm-h-row); }
+html:root body.admin-theme-pursae-modern #wpbody #nav-menu-meta :is(.accordion-section-title, .accordion-trigger):hover { background: var(--pm-h-hover); }
+html:root body.admin-theme-pursae-modern #wpbody #nav-menu-meta .accordion-section-content { background: var(--pm-h-panel); color: var(--pm-h-ink-2); }
+html:root body.admin-theme-pursae-modern #wpbody :is(.tabs-panel, .tabs-panel-active, .category-tabs li.tabs, .wp-tab-active) { border-color: var(--pm-h-row); background: var(--pm-h-panel); color: var(--pm-h-ink-2); }
+html:root body.admin-theme-pursae-modern #wpbody #menu-management .menu-edit { border: .5px solid var(--pm-h-panel-edge); border-radius: 12px; background: var(--pm-h-panel); box-shadow: var(--pm-h-shadow); overflow: hidden; }
+html:root body.admin-theme-pursae-modern #wpbody #menu-management :is(#nav-menu-header, #nav-menu-footer) { border-color: var(--pm-h-row); background: var(--pm-h-tray); }
+html:root body.admin-theme-pursae-modern #wpbody .menu-item-bar .menu-item-handle { border: .5px solid var(--pm-h-panel-edge); border-radius: 8px; background: var(--pm-h-tray); color: var(--pm-h-ink); }
+html:root body.admin-theme-pursae-modern #wpbody .menu-item-settings { border: .5px solid var(--pm-h-panel-edge); border-top: 0; border-radius: 0 0 8px 8px; background: var(--pm-h-panel); }
+
+/* ── WordPress: Privacy, Site Health, personal data ───────── */
+html:root body.admin-theme-pursae-modern #wpbody .privacy-settings-header { margin: 0 0 20px; border-bottom: .5px solid var(--pm-h-row); background: transparent; }
+html:root body.admin-theme-pursae-modern #wpbody .privacy-settings-header h1 { color: var(--pm-h-ink); font-size: 20px; font-weight: 500; }
+html:root body.admin-theme-pursae-modern #wpbody :is(.privacy-settings-tab, .privacy-settings-tabs-wrapper a) { color: var(--pm-h-ink-3); }
+html:root body.admin-theme-pursae-modern #wpbody .privacy-settings-tab.active { color: var(--pm-h-ink); box-shadow: inset 0 -2px var(--pm-h-ink); }
+html:root body.admin-theme-pursae-modern #wpbody .health-check-accordion-trigger { background: var(--pm-h-panel); }
+html:root body.admin-theme-pursae-modern #wpbody td.colspanchange { background: transparent; }
+
+/* ── Contact form editor tabs ─────────────────────────────── */
+html:root body.admin-theme-pursae-modern #wpbody #contact-form-editor-tabs li { border: .5px solid transparent; border-radius: 7px 7px 0 0; background: transparent; }
+html:root body.admin-theme-pursae-modern #wpbody #contact-form-editor-tabs li a { color: var(--pm-h-ink-3); }
+html:root body.admin-theme-pursae-modern #wpbody #contact-form-editor-tabs li.active { border-color: var(--pm-h-panel-edge); border-bottom-color: var(--pm-h-panel); background: var(--pm-h-panel); }
+html:root body.admin-theme-pursae-modern #wpbody #contact-form-editor-tabs li.active a { color: var(--pm-h-ink); }
+html:root body.admin-theme-pursae-modern #wpbody .contact-form-editor-panel { padding: 16px 18px; border-radius: 0 12px 12px 12px; }
+
+/* ── Second pass (scan of every screen in dark mode): text and fills the plugins set themselves ── */
+/* Labels and numbers drawn in a fixed dark grey */
+html:root body.admin-theme-pursae-modern #wpbody :is(.lbl, .pa-live, .pa-label, .pf-admin-stat__label, .pf-admin-threshold, .importer-title, .infobox) { color: var(--pm-h-ink-3); }
+html:root body.admin-theme-pursae-modern #wpbody :is(.pa-value, .pa-value .v, .pf-badge-chip__name, .woocommerce-summary__item-value, .woocommerce-Price-amount bdi) { color: var(--pm-h-ink); }
+/* Analytics date ranges → segmented control */
+html:root body.admin-theme-pursae-modern #wpbody .pa-ranges { display: inline-flex; gap: 2px; padding: 3px; border: .5px solid var(--pm-h-panel-edge); border-radius: 9px; background: var(--pm-h-tray); }
+html:root body.admin-theme-pursae-modern #wpbody .pa-ranges a { padding: 3px 10px; border: 0; border-radius: 6px; background: transparent; box-shadow: none; color: var(--pm-h-ink-3); font-size: 12px; font-weight: 500; text-decoration: none; }
+html:root body.admin-theme-pursae-modern #wpbody .pa-ranges a:hover { color: var(--pm-h-ink); }
+html:root body.admin-theme-pursae-modern #wpbody .pa-ranges a:is(.current, .active, [aria-current]) { background: var(--pm-h-panel); box-shadow: var(--pm-h-btn-shadow); color: var(--pm-h-ink); }
+/* SEO title separators, Forum icon options: tiles */
+html:root body.admin-theme-pursae-modern #wpbody :is(.seogo-separators label > span, .pf-admin-iconopt > span) { border: .5px solid var(--pm-h-panel-edge); border-radius: 7px; background: var(--pm-h-panel); color: var(--pm-h-ink); }
+html:root body.admin-theme-pursae-modern #wpbody :is(.seogo-separators input:checked + span, .pf-admin-iconopt input:checked + span) { border-color: #3361ff; background: #3361ff; color: #fff; }
+/* Maintenance switch track */
+html:root body.admin-theme-pursae-modern #wpbody .mtnc-switch > span { background: var(--pm-h-hover); }
+html:root body.admin-theme-pursae-modern #wpbody .mtnc-switch input:checked + span { background: #3361ff; }
+/* Table heads and boxes left white */
+html:root body.admin-theme-pursae-modern #wpbody :is(table thead tr, .submitbox > div, .posttype-tabs li.tabs, .menu-edit > div) { background: transparent; }
+html:root body.admin-theme-pursae-modern #wpbody .posttype-tabs li.tabs { border-color: var(--pm-h-row); border-radius: 7px 7px 0 0; }
+html:root body.admin-theme-pursae-modern #wpbody .posttype-tabs li.tabs a { color: var(--pm-h-ink); }
+html:root body.admin-theme-pursae-modern #wpbody #contact-form-editor input:not([type=checkbox], [type=radio], [type=submit], [type=button]) { border: .5px solid var(--pm-h-field-edge); border-radius: 7px; background: var(--pm-h-field); color: var(--pm-h-ink); }
+/* WordPress keeps a disabled primary button grey with !important; keep it blue, only fainter */
+html:root body.admin-theme-pursae-modern #wpbody .button-primary:is(:disabled, .disabled) { border-color: transparent !important; background: linear-gradient(#3d68ff, #2c57f2) !important; color: #fff !important; opacity: .45; }
+/* Title field on editor-like plugin screens (Contact form, ACF, …) */
+html:root body.admin-theme-pursae-modern #wpbody #titlediv #title { height: 40px; padding: 0 12px; border: .5px solid var(--pm-h-field-edge); border-radius: 9px; background: var(--pm-h-field); color: var(--pm-h-ink); font-size: 16px; }
+/* Striped plugin tables: no light stripe */
+html:root body.admin-theme-pursae-modern #wpbody table.striped > tbody > :nth-child(odd) :is(td, th) { background: transparent; }
+
+/* ── Plugin setup guide and welcome (pages/plugin-setup.html, .psg): panels in a tray, theme colours ── */
+html:root body.admin-theme-pursae-modern #wpbody .psg { max-width: 1080px; }
+html:root body.admin-theme-pursae-modern #wpbody .psg-welcome-head { gap: 12px; margin: 4px 0 2px; }
+html:root body.admin-theme-pursae-modern #wpbody .psg-welcome-head h1 { padding: 0; }
+html:root body.admin-theme-pursae-modern #wpbody .psg-badge { width: 30px; height: 30px; background: color-mix(in srgb, #1f9d55 16%, transparent); color: #1f9d55; }
+html:root body.admin-theme-pursae-modern #wpbody .psg-badge .dashicons { font-size: 20px; width: 20px; height: 20px; }
+html:root body.admin-theme-pursae-modern #wpbody :is(.psg-intro, .psg-progress) { color: var(--pm-h-ink-3); }
+html:root body.admin-theme-pursae-modern #wpbody .psg-intro { margin: 8px 0 18px; }
+html:root body.admin-theme-pursae-modern #wpbody .psg-card {
+	border: 0;
+	border-radius: 14px;
+	background: var(--pm-h-panel);
+	box-shadow: 0 0 0 .5px var(--pm-h-panel-edge), 0 0 0 5px var(--pm-h-tray), 0 0 0 5.5px var(--pm-h-tray-edge);
+	color: var(--pm-h-ink);
+}
+html:root body.admin-theme-pursae-modern #wpbody .psg-welcome { padding: 22px; }
+html:root body.admin-theme-pursae-modern #wpbody .psg-choice button {
+	gap: 8px;
+	padding: 18px 20px;
+	border: .5px solid var(--pm-h-panel-edge);
+	border-radius: 11px;
+	background: var(--pm-h-tray);
+	color: var(--pm-h-ink);
+}
+html:root body.admin-theme-pursae-modern #wpbody .psg-choice button:is(:hover, :focus-visible) { border-color: var(--pm-h-focus); box-shadow: 0 0 0 3px color-mix(in srgb, var(--pm-h-focus) 20%, transparent); outline: 0; }
+html:root body.admin-theme-pursae-modern #wpbody .psg-choice.primary button { border-color: color-mix(in srgb, #3361ff 55%, transparent); background: color-mix(in srgb, #3361ff 9%, var(--pm-h-panel)); }
+html:root body.admin-theme-pursae-modern #wpbody .psg-choice .dashicons { color: #3361ff; font-size: 22px; width: 22px; height: 22px; }
+html.pm-content-dark:root body.admin-theme-pursae-modern #wpbody :is(.psg-choice .dashicons, .psg-steps li.active .psg-num) { color: var(--pm-c-link); }
+html:root body.admin-theme-pursae-modern #wpbody .psg-choice b { font-size: 15px; font-weight: 600; }
+html:root body.admin-theme-pursae-modern #wpbody :is(.psg-choice span.d, .psg-note, .psg-foot, .psg-panel .psg-k) { color: var(--pm-h-ink-3); }
+html:root body.admin-theme-pursae-modern #wpbody .psg-note { margin: 18px 2px 0; }
+/* Progress */
+html:root body.admin-theme-pursae-modern #wpbody .psg-bar { height: 6px; border-radius: 6px; background: var(--pm-h-hover); }
+html:root body.admin-theme-pursae-modern #wpbody .psg-bar i { border-radius: 6px; background: #1f9d55; }
+/* Steps list */
+html:root body.admin-theme-pursae-modern #wpbody .psg-body { gap: 24px; }
+html:root body.admin-theme-pursae-modern #wpbody .psg-steps { padding: 6px; }
+html:root body.admin-theme-pursae-modern #wpbody .psg-steps a { align-items: center; padding: 9px 10px; border-radius: 9px; color: var(--pm-h-ink-2); font-size: 13px; }
+html:root body.admin-theme-pursae-modern #wpbody .psg-steps a:hover { background: var(--pm-h-hover); color: var(--pm-h-ink); }
+html:root body.admin-theme-pursae-modern #wpbody .psg-steps li.active a { background: var(--pm-h-hover); color: var(--pm-h-ink); font-weight: 500; }
+html:root body.admin-theme-pursae-modern #wpbody .psg-num { width: 22px; height: 22px; border: 1.5px solid var(--pm-h-panel-edge); color: var(--pm-h-ink-3); font-size: 11px; }
+html:root body.admin-theme-pursae-modern #wpbody .psg-steps li.active .psg-num { border-color: #3361ff; color: #3361ff; }
+html:root body.admin-theme-pursae-modern #wpbody .psg-steps li.done .psg-num { border-color: #1f9d55; background: #1f9d55; color: #fff; }
+/* Step panel */
+html:root body.admin-theme-pursae-modern #wpbody .psg-panel { padding: 24px 26px; }
+html:root body.admin-theme-pursae-modern #wpbody .psg-panel .psg-k { font-size: 11px; font-weight: 500; }
+html:root body.admin-theme-pursae-modern #wpbody .psg-panel h2 { margin: 0 0 8px; color: var(--pm-h-ink); font-size: 18px; font-weight: 600; }
+html:root body.admin-theme-pursae-modern #wpbody .psg-panel .psg-text { color: var(--pm-h-ink-2); }
+html:root body.admin-theme-pursae-modern #wpbody .psg-done-tag { color: #1f9d55; font-size: 13px; font-weight: 500; }
+html:root body.admin-theme-pursae-modern #wpbody .psg-nav { margin-top: 24px; padding-top: 16px; border-top: .5px solid var(--pm-h-row); }
+html:root body.admin-theme-pursae-modern #wpbody .psg-finished h2 { color: var(--pm-h-ink); }
+html:root body.admin-theme-pursae-modern #wpbody .psg-finished .dashicons { color: #1f9d55; }
+html:root body.admin-theme-pursae-modern #wpbody .psg-linkbtn { color: #2c57f2; }
+html.pm-content-dark:root body.admin-theme-pursae-modern #wpbody .psg-linkbtn { color: var(--pm-c-link); }
+
+/* ── Pursae SEO › Modules: monochrome icons, no blue edge; the module's icon sits large and faint in the
+   card's corner and rises a little on hover ── */
+html:root body.admin-theme-pursae-modern #wpbody .seogo-modules { gap: 12px; }
+html:root body.admin-theme-pursae-modern #wpbody .seogo-module { position: relative; overflow: hidden; isolation: isolate; padding: 18px; transition: border-color .15s, box-shadow .15s; }
+html:root body.admin-theme-pursae-modern #wpbody .seogo-module.is-active { border-color: var(--pm-h-panel-edge); box-shadow: var(--pm-h-shadow); }
+html:root body.admin-theme-pursae-modern #wpbody .seogo-module:hover { border-color: var(--pm-h-card-edge); }
+html:root body.admin-theme-pursae-modern #wpbody .seogo-module > .dashicons:not(.seogo-module-bg) {
+	display: grid; place-items: center; width: 34px; height: 34px; border-radius: 9px;
+	background: var(--pm-h-tray); box-shadow: inset 0 0 0 .5px var(--pm-h-tray-edge);
+	color: var(--pm-h-ink-2); font-size: 18px; line-height: 34px;
+}
+html:root body.admin-theme-pursae-modern #wpbody .seogo-module > .dashicons:not(.seogo-module-bg)::before { width: auto; height: auto; }
+html:root body.admin-theme-pursae-modern #wpbody .seogo-module.is-active > .dashicons:not(.seogo-module-bg) { color: var(--pm-h-ink); }
+html:root body.admin-theme-pursae-modern #wpbody .seogo-module > .seogo-module-bg {
+	display: block; position: absolute; z-index: -1; right: -14px; bottom: -26px;
+	width: 132px; height: 132px; font-size: 132px; line-height: 1;
+	color: var(--pm-h-ink); opacity: .045; pointer-events: none;
+	transform: translateY(14px) rotate(-8deg);
+	transition: transform .45s cubic-bezier(.2,.7,.2,1), opacity .3s;
+}
+html:root body.admin-theme-pursae-modern #wpbody .seogo-module:hover > .seogo-module-bg { transform: translateY(0) rotate(-4deg); opacity: .08; }
+html:root body.admin-theme-pursae-modern #wpbody .seogo-module h3 { margin: 12px 0 4px; font-size: 14px; font-weight: 500; }
+html:root body.admin-theme-pursae-modern #wpbody .seogo-module p { font-size: 13px; line-height: 1.5; }
+html:root body.admin-theme-pursae-modern #wpbody .seogo-module-status { display: inline-flex; align-items: center; gap: 6px; color: var(--pm-h-muted); font-size: 12px; }
+html:root body.admin-theme-pursae-modern #wpbody .seogo-module-status::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; opacity: .6; }
+html:root body.admin-theme-pursae-modern #wpbody .seogo-module.is-active .seogo-module-status { color: var(--pm-h-live, #1f9d55); }
+html:root body.admin-theme-pursae-modern #wpbody .seogo-module.is-active .seogo-module-status::before { opacity: 1; }
+@media (prefers-reduced-motion: reduce) { html:root body.admin-theme-pursae-modern #wpbody .seogo-module > .seogo-module-bg { transition: none; } }
+
+/* ── Pursae SEO › Setup wizard: full width, steps as a segmented track, the form as a panel ── */
+html:root body.admin-theme-pursae-modern #wpbody .seogo-wizard { max-width: none; }
+html:root body.admin-theme-pursae-modern #wpbody .seogo-steps {
+	display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; margin: 16px 0 14px; padding: 4px;
+	border: .5px solid var(--pm-h-tray-edge); border-radius: 12px; background: var(--pm-h-tray);
+}
+html:root body.admin-theme-pursae-modern #wpbody .seogo-steps li {
+	display: flex; align-items: center; justify-content: center; gap: 8px; padding: 8px 6px;
+	border-radius: 9px; background: transparent; color: var(--pm-h-ink-3); font-size: 13px; font-weight: 500;
+}
+html:root body.admin-theme-pursae-modern #wpbody .seogo-steps li::before {
+	content: counter(step); display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%;
+	box-shadow: inset 0 0 0 1px var(--pm-h-card-edge); font-size: 11px; font-variant-numeric: tabular-nums;
+}
+html:root body.admin-theme-pursae-modern #wpbody .seogo-steps li.current { background: var(--pm-h-panel); box-shadow: var(--pm-h-btn-shadow); color: var(--pm-h-ink); }
+html:root body.admin-theme-pursae-modern #wpbody .seogo-steps li.current::before { background: var(--pm-h-ink); box-shadow: none; color: var(--pm-h-panel); }
+html:root body.admin-theme-pursae-modern #wpbody .seogo-steps li.done { background: transparent; color: var(--pm-h-ink-2); }
+html:root body.admin-theme-pursae-modern #wpbody .seogo-steps li.done::before { content: "\2713"; background: var(--pm-h-hover); box-shadow: none; color: var(--pm-h-ink-2); }
+html:root body.admin-theme-pursae-modern #wpbody .seogo-wizard .postbox { margin: 0; border: .5px solid var(--pm-h-panel-edge); border-radius: 14px; background: var(--pm-h-panel); box-shadow: var(--pm-h-shadow); }
+html:root body.admin-theme-pursae-modern #wpbody .seogo-wizard .postbox .inside { margin: 0; padding: 22px 26px 20px; }
+html:root body.admin-theme-pursae-modern #wpbody .seogo-wizard .inside > form > h2 { margin: 0 0 6px; padding: 0; color: var(--pm-h-ink); font-size: 17px; font-weight: 500; }
+html:root body.admin-theme-pursae-modern #wpbody .seogo-wizard .inside > form > p:not(.submit) { margin: 0 0 8px; color: var(--pm-h-ink-3); }
+html:root body.admin-theme-pursae-modern #wpbody .seogo-wizard .form-table th { width: 220px; color: var(--pm-h-ink); font-weight: 500; }
+html:root body.admin-theme-pursae-modern #wpbody .seogo-wizard .form-table tr { border-top: .5px solid var(--pm-h-row); }
+html:root body.admin-theme-pursae-modern #wpbody .seogo-wizard .form-table tr:first-child { border-top: 0; }
+html:root body.admin-theme-pursae-modern #wpbody .seogo-wizard p.submit { display: flex; align-items: center; gap: 4px; margin: 8px 0 0; padding: 16px 0 0; border-top: .5px solid var(--pm-h-row); }
+html:root body.admin-theme-pursae-modern #wpbody .seogo-wizard .seogo-skip { color: var(--pm-h-ink-3); text-decoration: none; }
+html:root body.admin-theme-pursae-modern #wpbody .seogo-wizard .seogo-skip:hover { color: var(--pm-h-ink); }
+@media (max-width: 782px) {
+	html:root body.admin-theme-pursae-modern #wpbody .seogo-steps { grid-template-columns: 1fr; }
+	html:root body.admin-theme-pursae-modern #wpbody .seogo-steps li { justify-content: flex-start; }
+}
+html:root body.admin-theme-pursae-modern #wpbody .seogo-wizard select { min-width: 220px; padding-right: 30px; }
+
+/* Security (adminsecgo) — account page cards: panel cards, icon tile, status pill on the right,
+   stacked full-width fields and the action pinned to the bottom so the row of cards lines up. */
+html:root body.admin-theme-pursae-modern #wpbody .adminsecgo-admin .asg-lede { max-width: 780px; margin: 4px 0 6px; color: var(--pm-h-ink-3); font-size: 13.5px; line-height: 1.6; }
+html:root body.admin-theme-pursae-modern #wpbody .adminsecgo-admin .asg-lede strong { color: var(--pm-h-ink); font-weight: 500; }
+html:root body.admin-theme-pursae-modern #wpbody .adminsecgo-admin .asg-cards { grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px; margin: 20px 0 16px; }
+html:root body.admin-theme-pursae-modern #wpbody .adminsecgo-admin .asg-card {
+	position: relative; display: flex; flex-direction: column; padding: 18px 20px 20px;
+	border: .5px solid var(--pm-h-panel-edge); border-radius: 14px; background: var(--pm-h-panel);
+	box-shadow: var(--pm-h-shadow); color: var(--pm-h-ink-2);
+}
+html:root body.admin-theme-pursae-modern #wpbody .adminsecgo-admin .asg-card.asg-disabled { opacity: 1; background: var(--pm-h-tray); box-shadow: none; border-color: var(--pm-h-tray-edge); }
+html:root body.admin-theme-pursae-modern #wpbody .adminsecgo-admin .asg-card.asg-disabled > :not(h2) { opacity: .72; }
+html:root body.admin-theme-pursae-modern #wpbody .adminsecgo-admin .asg-card h2 {
+	margin: 0 0 12px; padding: 0 0 14px; border-bottom: .5px solid var(--pm-h-row);
+	gap: 10px; color: var(--pm-h-ink); font-size: 14px; font-weight: 500; line-height: 1.3;
+}
+html:root body.admin-theme-pursae-modern #wpbody .adminsecgo-admin .asg-card h2 > .dashicons {
+	flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 10px;
+	background: var(--pm-h-tray); box-shadow: inset 0 0 0 .5px var(--pm-h-tray-edge); color: var(--pm-h-ink-2); font-size: 18px;
+}
+html:root body.admin-theme-pursae-modern #wpbody .adminsecgo-admin .asg-card h2 > .dashicons::before { width: 18px; height: 18px; font-size: 18px; }
+html:root body.admin-theme-pursae-modern #wpbody .adminsecgo-admin .asg-card h2 .asg-pill { margin-left: auto; }
+html:root body.admin-theme-pursae-modern #wpbody .adminsecgo-admin .asg-pill {
+	display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px 3px 8px; border-radius: 999px;
+	background: var(--pm-h-hover); box-shadow: inset 0 0 0 .5px var(--pm-h-card-edge); color: var(--pm-h-ink-3); font-size: 11.5px; font-weight: 500;
+}
+html:root body.admin-theme-pursae-modern #wpbody .adminsecgo-admin .asg-pill::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--pm-h-muted); }
+html:root body.admin-theme-pursae-modern #wpbody .adminsecgo-admin .asg-pill.on { background: color-mix(in srgb, var(--pm-h-live) 12%, transparent); box-shadow: none; color: var(--pm-h-live); }
+html:root body.admin-theme-pursae-modern #wpbody .adminsecgo-admin .asg-pill.on::before { background: var(--pm-h-live); }
+html:root body.admin-theme-pursae-modern #wpbody .adminsecgo-admin .asg-pill.off { background: color-mix(in srgb, var(--pm-h-down) 12%, transparent); box-shadow: none; color: var(--pm-h-down); }
+html:root body.admin-theme-pursae-modern #wpbody .adminsecgo-admin .asg-pill.off::before { background: var(--pm-h-down); }
+html:root body.admin-theme-pursae-modern #wpbody .adminsecgo-admin .asg-pill.warn { background: color-mix(in srgb, var(--pm-h-warn) 12%, transparent); box-shadow: none; color: var(--pm-h-warn); }
+html:root body.admin-theme-pursae-modern #wpbody .adminsecgo-admin .asg-pill.warn::before { background: var(--pm-h-warn); }
+html:root body.admin-theme-pursae-modern #wpbody .adminsecgo-admin .asg-card p { margin: 0 0 10px; font-size: 13px; line-height: 1.55; }
+html:root body.admin-theme-pursae-modern #wpbody .adminsecgo-admin .asg-card p strong { color: var(--pm-h-ink); font-weight: 500; }
+html:root body.admin-theme-pursae-modern #wpbody .adminsecgo-admin .asg-card .description { color: var(--pm-h-muted); font-size: 12.5px; }
+/* forms fill the rest of the card; the button row sits at the bottom */
+html:root body.admin-theme-pursae-modern #wpbody .adminsecgo-admin .asg-cards > .asg-card > form:last-of-type,
+html:root body.admin-theme-pursae-modern #wpbody .adminsecgo-admin .asg-cards > .asg-card > p:last-child:has(> .button, > a.button) { margin-top: 4px; }
+/* Cards hug their own content: stretched to the tallest card they left a dead band above their button. */
+html:root body.admin-theme-pursae-modern #wpbody .adminsecgo-admin .asg-cards { align-items: start; }
+html:root body.admin-theme-pursae-modern #wpbody .adminsecgo-admin .asg-cards > .asg-card > form { display: flex; flex-direction: column; }
+html:root body.admin-theme-pursae-modern #wpbody .adminsecgo-admin .asg-cards > .asg-card > form > p:has(> .button) { margin: 4px 0 0; }
+html:root body.admin-theme-pursae-modern #wpbody .adminsecgo-admin .asg-card label { display: grid; gap: 6px; color: var(--pm-h-ink-2); font-size: 12.5px; font-weight: 500; }
+html:root body.admin-theme-pursae-modern #wpbody .adminsecgo-admin .asg-card label[for] { display: block; margin-bottom: 6px; }
+html:root body.admin-theme-pursae-modern #wpbody .adminsecgo-admin .asg-card label[for] + br { display: none; }
+html:root body.admin-theme-pursae-modern #wpbody .adminsecgo-admin .asg-cards .asg-card :is(input[type=text], input[type=email], input[type=password]) {
+	box-sizing: border-box; width: 100%; max-width: none; min-height: 36px; margin: 0; padding: 0 12px; border-radius: 9px; font-weight: 400;
+}
+html:root body.admin-theme-pursae-modern #wpbody .adminsecgo-admin .asg-cards .asg-card .button { min-height: 34px; }
+html:root body.admin-theme-pursae-modern #wpbody .adminsecgo-admin .asg-cards .asg-card .button:disabled { opacity: 1; background: var(--pm-h-hover) !important; box-shadow: inset 0 0 0 .5px var(--pm-h-card-edge) !important; color: var(--pm-h-muted) !important; }
+html:root body.admin-theme-pursae-modern #wpbody .adminsecgo-admin .asg-card table.widefat { margin: 0 0 12px; border: .5px solid var(--pm-h-row); border-radius: 10px; overflow: hidden; background: transparent; box-shadow: none; }
+html:root body.admin-theme-pursae-modern #wpbody .adminsecgo-admin .asg-card table.widefat td { padding: 10px 12px; border-top: .5px solid var(--pm-h-row); background: transparent; color: var(--pm-h-ink); vertical-align: middle; }
+html:root body.admin-theme-pursae-modern #wpbody .adminsecgo-admin .asg-card table.widefat tr:first-child td { border-top: 0; }
+html:root body.admin-theme-pursae-modern #wpbody .adminsecgo-admin .asg-passkey-manage summary { color: var(--pm-h-ink-3); font-size: 12.5px; }
+html:root body.admin-theme-pursae-modern #wpbody .adminsecgo-admin .asg-passkey-manage summary:hover { color: var(--pm-h-ink); }
+html:root body.admin-theme-pursae-modern #wpbody .adminsecgo-admin .asg-pk-status { color: var(--pm-h-down); }
+html:root body.admin-theme-pursae-modern #wpbody .adminsecgo-admin .asg-foot {
+	display: flex; align-items: center; gap: 8px; margin: 0; padding: 12px 16px; border-radius: 12px;
+	background: var(--pm-h-tray); box-shadow: inset 0 0 0 .5px var(--pm-h-tray-edge); color: var(--pm-h-ink-3); font-size: 12.5px; font-style: normal;
+}
+html:root body.admin-theme-pursae-modern #wpbody .adminsecgo-admin .asg-foot::before { content: "\f160"; font: 16px/1 dashicons; color: var(--pm-h-muted); }
+html:root body.admin-theme-pursae-modern #wpbody .adminsecgo-admin .asg-foot a { color: var(--pm-h-ink); }
+/* single-step screens (codes, e-mail confirm, app setup) */
+html:root body.admin-theme-pursae-modern #wpbody .adminsecgo-admin > .asg-card { margin-top: 18px; }
+html:root body.admin-theme-pursae-modern #wpbody .adminsecgo-admin .asg-codes { border: .5px dashed var(--pm-h-card-edge); border-radius: 12px; background: var(--pm-h-tray); color: var(--pm-h-ink); }
+html:root body.admin-theme-pursae-modern #wpbody .adminsecgo-admin .asg-qr svg { border: .5px solid var(--pm-h-card-edge); border-radius: 12px; background: #fff; padding: 8px; }
+html:root body.admin-theme-pursae-modern #wpbody .adminsecgo-admin code.asg-key { border-radius: 8px; background: var(--pm-h-tray); color: var(--pm-h-ink); }
+html:root body.admin-theme-pursae-modern #wpbody .adminsecgo-admin .asg-code-input { min-height: 44px; border-radius: 10px; text-align: center; }
+
+/* Order actions: the select shares the row with Apply instead of pushing it out. */
+html:root body.admin-theme-pursae-modern #wpbody #woocommerce-order-actions li#actions { display: flex; gap: 6px; align-items: center; }
+html:root body.admin-theme-pursae-modern #wpbody #woocommerce-order-actions li#actions select { flex: 1 1 auto; width: auto; min-width: 0; max-width: none; }
+html:root body.admin-theme-pursae-modern #wpbody #woocommerce-order-actions li#actions .wc-reload { flex: none; }
+
+/* ── SMTP: one card per section, quiet heading, Plugins-style tabs ── */
+html:root body.admin-theme-pursae-modern #wpbody .wpms-wrap .wpms-logo .dashicons { display: none; }
+html:root body.admin-theme-pursae-modern #wpbody .wpms-wrap .nav-tab { text-decoration: none; }
+html:root body.admin-theme-pursae-modern #wpbody .wpms-section { max-width: none; }
+html:root body.admin-theme-pursae-modern #wpbody .wpms-section:has(> .pm-tray) { padding: 0; border: 0; background: transparent; box-shadow: none; }
+
+/* ── SEO Bulk Editor: fields grow with their text instead of cutting it ── */
+@media (min-width: 783px) {
+	html:root body.admin-theme-pursae-modern #wpbody table.seogo-bulk thead th:nth-child(1) { width: 18%; }
+	html:root body.admin-theme-pursae-modern #wpbody table.seogo-bulk thead th:nth-child(2) { width: 13%; }
+	html:root body.admin-theme-pursae-modern #wpbody table.seogo-bulk thead th:nth-child(3) { width: 24%; }
+	html:root body.admin-theme-pursae-modern #wpbody table.seogo-bulk thead th:nth-child(4) { width: 31%; }
+	html:root body.admin-theme-pursae-modern #wpbody table.seogo-bulk thead th:nth-child(n+5) { width: 7%; }
+}
+html:root body.admin-theme-pursae-modern #wpbody table.seogo-bulk :is(input[type="text"], textarea) { width: 100%; max-width: 100%; box-sizing: border-box; }
+html:root body.admin-theme-pursae-modern #wpbody table.seogo-bulk textarea { field-sizing: content; min-height: 34px; max-height: 160px; resize: vertical; line-height: 20px; padding-top: 6px; padding-bottom: 6px; }
+
+/* ── Product data box: tabs are a quiet side menu (ink, no underline); the chosen one sits on the hover tint ── */
+html:root body.admin-theme-pursae-modern #wpbody #woocommerce-product-data ul.wc-tabs li a { color: var(--pm-h-ink-2); text-decoration: none; }
+html:root body.admin-theme-pursae-modern #wpbody #woocommerce-product-data ul.wc-tabs li a:hover { color: var(--pm-h-ink); }
+html:root body.admin-theme-pursae-modern #wpbody #woocommerce-product-data ul.wc-tabs li.active a { color: var(--pm-h-ink); font-weight: 500; }
+html:root body.admin-theme-pursae-modern #wpbody #woocommerce-product-data a:is(.sale_schedule, .cancel_sale_schedule) { color: var(--pm-h-ink-2); text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 30%, transparent); text-underline-offset: 2.5px; }
+
+/* ── Commerce reports: summary list on the panel, series colour as a dot (Woo draws it as a 5px right edge) ── */
+html:root body.admin-theme-pursae-modern #wpbody .woocommerce-reports-wide .chart-legend,
+html:root body.admin-theme-pursae-modern #wpbody .woocommerce-reports-wrap .chart-legend { border: 0; background: transparent; box-shadow: none; }
+html:root body.admin-theme-pursae-modern #wpbody ul.chart-legend > li {
+	position: relative; padding: 12px 16px 12px 32px; border-style: solid !important; border-width: 0 0 .5px !important; border-bottom-color: var(--pm-h-row) !important;
+	background: var(--pm-h-panel); box-shadow: none; color: var(--pm-h-ink-3);
+}
+html:root body.admin-theme-pursae-modern #wpbody ul.chart-legend > li::before {
+	content: ""; position: absolute; top: 20px; left: 14px; box-sizing: border-box; width: 8px; height: 8px; border-top: 8px solid; border-top-color: inherit; border-radius: 50%;
+}
+html:root body.admin-theme-pursae-modern #wpbody ul.chart-legend > li strong { color: var(--pm-h-ink); font-weight: 500; letter-spacing: -.01em; }
+html:root body.admin-theme-pursae-modern #wpbody ul.chart-legend > li:hover { background: var(--pm-h-hover); }
+html:root body.admin-theme-pursae-modern #wpbody .stats_range li a { text-decoration: none; }
+
+/* ── More left stripes → neutral edge (CDN steps, ACF error, Theme Builder condition rows, Forum queue rows,
+ * the Plugins page notice card that sets its stripe inline). The row kind keeps its colour as a dot. */
+html:root body.admin-theme-pursae-modern #wpbody :is(.gc-steps, .acf-notice, .web-builder-condition-row, .card[style*="border-left"]) {
+	border: .5px solid var(--pm-h-panel-edge) !important; border-radius: 10px; background: var(--pm-h-panel); box-shadow: var(--pm-h-shadow);
+}
+html:root body.admin-theme-pursae-modern #wpbody .acf-notice.-error { background: color-mix(in srgb, var(--pm-h-down) 7%, var(--pm-h-panel)); }
+html:root body.admin-theme-pursae-modern #wpbody .web-builder-condition-row:is(.is-include, .is-exclude) { position: relative; padding-left: 26px; }
+html:root body.admin-theme-pursae-modern #wpbody .web-builder-condition-row:is(.is-include, .is-exclude)::before { content: ""; position: absolute; top: 50%; left: 11px; width: 7px; height: 7px; margin-top: -3.5px; border-radius: 50%; background: var(--pm-h-live); }
+html:root body.admin-theme-pursae-modern #wpbody .web-builder-condition-row.is-exclude::before { background: var(--pm-h-down); }
+html:root body.admin-theme-pursae-modern #wpbody .pf-admin tr.unapproved th.check-column { border-left: 0; }
+
+/* ── Custom Fields (ACF): the navy toolbar → a panel bar of pill tabs (the section switcher sits in one
+ * white bar with the card edge and shadow, like the dashboard's range switcher) ── */
+html:root body.admin-theme-pursae-modern #wpbody .acf-admin-toolbar {
+	display: flex; flex-wrap: wrap; align-items: center; gap: 2px; width: fit-content; max-width: calc(100% - 40px); box-sizing: border-box;
+	margin: 20px 20px 0; padding: 4px; min-height: 0;
+	border: .5px solid var(--pm-h-panel-edge); border-radius: 12px;
+	background: var(--pm-h-panel); box-shadow: var(--pm-h-shadow);
+}
+html:root body.admin-theme-pursae-modern #wpbody .acf-admin-toolbar h2 { display: none; }
+html:root body.admin-theme-pursae-modern #wpbody .acf-admin-toolbar .acf-tab {
+	display: inline-flex; align-items: center; gap: 7px; height: 32px; margin: 0; padding: 0 12px;
+	border: 0; border-radius: 8px; background: transparent; box-shadow: none;
+	color: var(--pm-h-ink-3); font-size: 13px; font-weight: 500; line-height: 20px; text-decoration: none; white-space: nowrap;
+}
+html:root body.admin-theme-pursae-modern #wpbody .acf-admin-toolbar .acf-tab .dashicons { width: 16px; height: 16px; font-size: 16px; color: inherit; }
+html:root body.admin-theme-pursae-modern #wpbody .acf-admin-toolbar .acf-tab:hover { color: var(--pm-h-ink); background: var(--pm-h-hover); }
+html:root body.admin-theme-pursae-modern #wpbody .acf-admin-toolbar .acf-tab.is-active { background: var(--pm-h-hover); color: var(--pm-h-ink); box-shadow: inset 0 0 0 .5px var(--pm-h-card-edge); }
+html.pm-content-dark:root body.admin-theme-pursae-modern #wpbody .acf-admin-toolbar .acf-tab.is-active { background: #262626; box-shadow: inset 0 0 0 .5px #333; }
+@media (max-width: 782px) {
+	html:root body.admin-theme-pursae-modern #wpbody .acf-admin-toolbar { width: auto; max-width: none; margin: 12px 12px 0; overflow-x: auto; flex-wrap: nowrap; }
+}
+/* A field's label opens its settings: an ink name like a list row title, not a blue link. */
+html:root body.admin-theme-pursae-modern #wpbody a.edit-field { color: var(--pm-h-ink); font-weight: 600; text-decoration: none; }
+html:root body.admin-theme-pursae-modern #wpbody a.edit-field:hover { text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 30%, transparent); text-underline-offset: 2.5px; }
+
+/* SMTP › Email Reports: the day chart in the Analytics colours (brand blue sent, red failed, quiet grid). */
+html:root body.admin-theme-pursae-modern #wpbody svg.wpms-chart rect[fill="#00a32a"] { fill: var(--pm-h-blue); rx: 3px; }
+html:root body.admin-theme-pursae-modern #wpbody svg.wpms-chart rect[fill="#d63638"] { fill: var(--pm-h-down); rx: 3px; }
+html:root body.admin-theme-pursae-modern #wpbody svg.wpms-chart line { stroke: var(--pm-h-row); }
+html:root body.admin-theme-pursae-modern #wpbody svg.wpms-chart text { fill: var(--pm-h-muted); font-family: inherit; }
+html:root body.admin-theme-pursae-modern #wpbody .postbox:has(> svg.wpms-chart) { max-width: none !important; }
+
+/* Contrast pass (audit v4): plugin and Commerce text that sat below 4.5:1
+   is moved onto the panel's own tones. Status words keep their colour as a
+   dot inside a neutral pill, like the dashboard, instead of tinted text. */
+body.admin-theme-pursae-modern #wpbody mark.order-status {
+	display: inline-flex; align-items: center; gap: 6px; background: var(--pm-h-row, #f2f2f2); color: var(--pm-h-ink, #0a0a0a);
+	border-radius: 999px; padding: 0 10px; line-height: 22px; font-weight: 500;
+}
+body.admin-theme-pursae-modern #wpbody mark.order-status > span { margin: 0; line-height: inherit; }
+body.admin-theme-pursae-modern #wpbody mark.order-status::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--pm-h-muted); flex: none; }
+body.admin-theme-pursae-modern #wpbody mark.order-status.status-processing::before,
+body.admin-theme-pursae-modern #wpbody mark.order-status.status-completed::before { background: var(--pm-h-live); }
+body.admin-theme-pursae-modern #wpbody mark.order-status.status-on-hold::before,
+body.admin-theme-pursae-modern #wpbody mark.order-status.status-pending::before { background: #d97706; }
+body.admin-theme-pursae-modern #wpbody mark.order-status.status-failed::before { background: var(--pm-h-down); }
+
+body.admin-theme-pursae-modern #wpbody :is(.wp-list-table span.id, .goo-home .goo-progress, .woocommerce-task-list p, .woocommerce-task-list strong,
+	#order_data label, #order_data p.order_number, #order_data p.none_set, #order_data p.none_set strong, .wc-order-item-sku, .wc-order-item-sku strong,
+	#woocommerce-order-items th, #woocommerce-order-notes p.meta, #woocommerce-order-notes .exact-date, .pf-admin-muted,
+	h2.woocommerce-BlankState-message, .wc-progress-steps li:not(.active):not(.done)) { color: var(--pm-h-muted) !important; }
+body.admin-theme-pursae-modern #wpbody :is(mark.yes, mark.instock, .gk-ok, .px-ok, em.woocommerce-review__verified, .verified) { color: var(--pm-h-live) !important; }
+body.admin-theme-pursae-modern #wpbody .gk-badge.green { background: var(--pm-h-live); color: #fff; }
+body.admin-theme-pursae-modern #wpbody .wpms-badge { background: #b45309; color: #fff; }
+body.admin-theme-pursae-modern #wpbody :is(.vim-destructive, .submitdelete.menu-delete, .row-actions .spam a, .row-actions .trash a) { color: var(--pm-h-down); }
+body.admin-theme-pursae-modern #wpbody .pf-avatar--initials { background-image: linear-gradient(rgba(0,0,0,.24), rgba(0,0,0,.24)); }
+
+/* ── Commerce reports laid out like Analytics (audit v4 #40): the range is a pill group,
+ * the totals are a row of stat cells above the chart, all inside one panel card. */
+html:root body.admin-theme-pursae-modern #wpbody .woocommerce-reports-wide > .postbox {
+	border: .5px solid var(--pm-h-panel-edge); border-radius: 12px; background: var(--pm-h-panel); box-shadow: var(--pm-h-shadow); overflow: hidden;
+}
+html:root body.admin-theme-pursae-modern #wpbody .woocommerce-reports-wide .stats_range {
+	border: 0; border-bottom: .5px solid var(--pm-h-row); border-radius: 0; background: transparent; padding: 10px 12px;
+}
+html:root body.admin-theme-pursae-modern #wpbody .woocommerce-reports-wide .stats_range ul { gap: 2px; align-items: center; }
+html:root body.admin-theme-pursae-modern #wpbody .woocommerce-reports-wide .stats_range li { border: 0; border-radius: 999px; background: transparent; box-shadow: none; }
+html:root body.admin-theme-pursae-modern #wpbody .woocommerce-reports-wide .stats_range li a { padding: 5px 12px; border-radius: 999px; font-weight: 500; }
+html:root body.admin-theme-pursae-modern #wpbody .woocommerce-reports-wide .stats_range li:not(.custom) a:hover { background: var(--pm-h-hover); color: var(--pm-h-ink); }
+html:root body.admin-theme-pursae-modern #wpbody .woocommerce-reports-wide .stats_range li.active { background: var(--pm-h-hover); box-shadow: none; }
+html:root body.admin-theme-pursae-modern #wpbody .woocommerce-reports-wide .stats_range li.custom { margin-left: auto; padding: 0; color: var(--pm-h-muted); }
+@media screen and (min-width: 783px) {
+	html:root body.admin-theme-pursae-modern #wpbody .woocommerce-reports-wide .chart-with-sidebar { flex-direction: column; }
+	html:root body.admin-theme-pursae-modern #wpbody .woocommerce-reports-wide .chart-sidebar { width: auto; border: 0; border-bottom: .5px solid var(--pm-h-row); }
+	html:root body.admin-theme-pursae-modern #wpbody .woocommerce-reports-wide ul.chart-legend { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+	html:root body.admin-theme-pursae-modern #wpbody .woocommerce-reports-wide ul.chart-legend > li { border-width: 0 .5px 0 0 !important; border-right-color: var(--pm-h-row) !important; padding: 14px 16px 14px 30px; font-size: 12.5px; }
+	html:root body.admin-theme-pursae-modern #wpbody .woocommerce-reports-wide ul.chart-legend > li:last-child { border-right-width: 0 !important; }
+	html:root body.admin-theme-pursae-modern #wpbody .woocommerce-reports-wide ul.chart-legend > li strong { font-size: 20px; font-weight: 600; margin-bottom: 2px; }
+	html:root body.admin-theme-pursae-modern #wpbody .woocommerce-reports-wide ul.chart-legend > li::before { top: 22px; }
+	html:root body.admin-theme-pursae-modern #wpbody .woocommerce-reports-wide .chart-with-sidebar .main { padding: 16px 18px; }
+}
+
+/* ── Backup Manager (audit 2026-12-08): the page used the full content width only up to 900px.
+ * In Modern the categories are a tray of white cards (two columns where there is room), the size is a
+ * pill, the user picker is an inset row of the tray, and every other block drops the 900px cap. */
+html:root body.admin-theme-pursae-modern #wpbody .bmgr :is(.bmgr-job, .bmgr-steps, .bmgr-warn, p.description, [style*="max-width:900px"], [style*="max-width:1100px"]) { max-width: none !important; }
+html:root body.admin-theme-pursae-modern #wpbody .bmgr .bmgr-cats {
+	display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 6px;
+	max-width: none; margin: 14px 0 18px; padding: 6px; border: 0; border-radius: 14px; background: var(--pm-h-tray); box-shadow: none;
+}
+html:root body.admin-theme-pursae-modern #wpbody .bmgr .bmgr-cat {
+	display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; column-gap: 12px; row-gap: 8px; align-items: start;
+	padding: 14px 16px; border: .5px solid var(--pm-h-panel-edge); border-radius: 10px; background: var(--pm-h-panel); box-shadow: var(--pm-h-shadow);
+}
+html:root body.admin-theme-pursae-modern #wpbody .bmgr .bmgr-cat input[type=checkbox] { grid-row: 1 / span 2; margin: 2px 0 0; }
+html:root body.admin-theme-pursae-modern #wpbody .bmgr .bmgr-cat label { grid-column: 2; }
+html:root body.admin-theme-pursae-modern #wpbody .bmgr .bmgr-cat b { color: var(--pm-h-ink); font-weight: 600; }
+html:root body.admin-theme-pursae-modern #wpbody .bmgr .bmgr-cat span.d { color: var(--pm-h-ink-3); font-size: 12.5px; line-height: 1.5; }
+html:root body.admin-theme-pursae-modern #wpbody .bmgr .bmgr-cat em {
+	grid-column: 2; justify-self: start; padding: 2px 9px; border-radius: 999px; background: var(--pm-h-hover); color: var(--pm-h-ink-2); font-size: 11.5px; font-weight: 500;
+}
+html:root body.admin-theme-pursae-modern #wpbody .bmgr .bmgr-cat em:empty { display: none; }
+html:root body.admin-theme-pursae-modern #wpbody .bmgr .bmgr-cat:has(input:not(:checked)) :is(b, span.d) { color: var(--pm-h-muted); }
+/* Users carries its picker: the card and the picker take a full row, the picker reads as the card's lower half. */
+html:root body.admin-theme-pursae-modern #wpbody .bmgr .bmgr-cat:has(#cat-users) { grid-column: 1 / -1; }
+html:root body.admin-theme-pursae-modern #wpbody .bmgr .bmgr-cat:has(#cat-users):has(+ .bmgr-sub.on) { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+html:root body.admin-theme-pursae-modern #wpbody .bmgr .bmgr-sub {
+	grid-column: 1 / -1; margin: -6px 0 0; padding: 12px 16px 14px 44px; border: .5px solid var(--pm-h-panel-edge); border-top: .5px solid var(--pm-h-row);
+	border-radius: 0 0 10px 10px; background: var(--pm-h-panel); box-shadow: var(--pm-h-shadow); color: var(--pm-h-ink-2);
+}
+html:root body.admin-theme-pursae-modern #wpbody .bmgr .bmgr-sub p { margin: 6px 0 0; color: var(--pm-h-ink-3); font-size: 12.5px; }
+html:root body.admin-theme-pursae-modern #wpbody .bmgr .bmgr-sub strong { color: var(--pm-h-ink); font-weight: 600; }
+html:root body.admin-theme-pursae-modern #wpbody .bmgr .bmgr-list { border: .5px solid var(--pm-h-panel-edge); border-radius: 8px; background: var(--pm-h-panel); }
+html:root body.admin-theme-pursae-modern #wpbody .bmgr :is(.bmgr-job, .bmgr-steps div) {
+	border: .5px solid var(--pm-h-panel-edge); border-radius: 12px; background: var(--pm-h-panel); box-shadow: var(--pm-h-shadow); padding: 16px 18px;
+}
+html:root body.admin-theme-pursae-modern #wpbody .bmgr .bmgr-steps { gap: 6px; padding: 6px; border-radius: 14px; background: var(--pm-h-tray); }
+html:root body.admin-theme-pursae-modern #wpbody .bmgr .bmgr-steps div { border-radius: 10px; padding: 14px 16px; }
+html:root body.admin-theme-pursae-modern #wpbody .bmgr .bmgr-steps b { color: var(--pm-h-ink); font-weight: 600; }
+html:root body.admin-theme-pursae-modern #wpbody .bmgr .bmgr-bar { height: 8px; border-radius: 999px; background: var(--pm-h-hover); }
+html:root body.admin-theme-pursae-modern #wpbody .bmgr .bmgr-bar i { background: var(--pm-h-ink); border-radius: inherit; }
+html:root body.admin-theme-pursae-modern #wpbody .bmgr .bmgr-log { border-radius: 10px; background: #111; padding: 12px 14px; }
+html:root body.admin-theme-pursae-modern #wpbody .bmgr .bmgr-tag { border-radius: 999px; background: var(--pm-h-hover); color: var(--pm-h-ink-2); }
+html:root body.admin-theme-pursae-modern #wpbody .bmgr h1 .dashicons { color: var(--pm-h-ink) !important; }
+html:root body.admin-theme-pursae-modern #wpbody .woocommerce-reports-wide .inside.chart-with-sidebar { margin: 0 !important; border: 0; border-radius: 0; box-shadow: none; }
+@media screen and (min-width: 783px) {
+	/* 8 totals: two even rows of four instead of seven and an orphan. */
+	html:root body.admin-theme-pursae-modern #wpbody .woocommerce-reports-wide ul.chart-legend { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+	html:root body.admin-theme-pursae-modern #wpbody .woocommerce-reports-wide ul.chart-legend > li { border-bottom-width: .5px !important; }
+	html:root body.admin-theme-pursae-modern #wpbody .woocommerce-reports-wide ul.chart-legend > li:nth-child(4n) { border-right-width: 0 !important; }
+	html:root body.admin-theme-pursae-modern #wpbody .woocommerce-reports-wide ul.chart-legend > li:nth-last-child(-n+4):nth-child(4n+1),
+	html:root body.admin-theme-pursae-modern #wpbody .woocommerce-reports-wide ul.chart-legend > li:nth-child(4n+1):nth-last-child(-n+4) ~ li { border-bottom-width: 0 !important; }
+}
+@media screen and (min-width: 783px) and (max-width: 1100px) {
+	html:root body.admin-theme-pursae-modern #wpbody .woocommerce-reports-wide ul.chart-legend { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+	html:root body.admin-theme-pursae-modern #wpbody .woocommerce-reports-wide ul.chart-legend > li:nth-child(n) { border-right-width: .5px !important; border-bottom-width: .5px !important; }
+	html:root body.admin-theme-pursae-modern #wpbody .woocommerce-reports-wide ul.chart-legend > li:nth-child(2n) { border-right-width: 0 !important; }
+}
+
+/* ── Pursae Security › Dashboard (2026-12-08 review): two narrow cards left most of the row empty and the
+ * five counts stood in a tall column. The score card and the counts now share the full row (1 : 2); the
+ * counts are a row of stat cells like the Analytics overview, the login URL a quiet footer line. */
+html:root body.admin-theme-pursae-modern.toplevel_page_adminsecgo #wpbody .adminsecgo-admin > .asg-cards:first-of-type {
+	grid-template-columns: minmax(280px, 1fr) minmax(0, 2fr); align-items: stretch;
+}
+html:root body.admin-theme-pursae-modern.toplevel_page_adminsecgo #wpbody .asg-card .asg-score { display: flex; flex-direction: row !important; flex-wrap: nowrap !important; align-items: center; gap: 20px; }
+html:root body.admin-theme-pursae-modern.toplevel_page_adminsecgo #wpbody .asg-card .asg-score > div:not(.asg-ring) { flex: 1; min-width: 0; }
+html:root body.admin-theme-pursae-modern.toplevel_page_adminsecgo #wpbody .asg-card .asg-score > .asg-ring { flex: none; }
+html:root body.admin-theme-pursae-modern.toplevel_page_adminsecgo #wpbody .asg-score p { margin: 0 0 4px; }
+html:root body.admin-theme-pursae-modern.toplevel_page_adminsecgo #wpbody .asg-score p:first-child { color: var(--pm-h-ink); font-weight: 500; }
+html:root body.admin-theme-pursae-modern.toplevel_page_adminsecgo #wpbody .asg-stats {
+	display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 0; margin: 0;
+	border: .5px solid var(--pm-h-row); border-radius: 10px; overflow: hidden;
+}
+html:root body.admin-theme-pursae-modern.toplevel_page_adminsecgo #wpbody .asg-stats > div {
+	margin: 0; padding: 14px 16px; border: 0; border-right: .5px solid var(--pm-h-row); border-radius: 0; background: transparent;
+	color: var(--pm-h-muted); font-size: 12.5px; line-height: 1.4;
+}
+html:root body.admin-theme-pursae-modern.toplevel_page_adminsecgo #wpbody .asg-stats > div:last-child { border-right: 0; }
+html:root body.admin-theme-pursae-modern.toplevel_page_adminsecgo #wpbody .asg-stats b { display: block; margin-bottom: 4px; color: var(--pm-h-ink); font-size: 24px; font-weight: 600; line-height: 1.1; letter-spacing: -.02em; }
+html:root body.admin-theme-pursae-modern.toplevel_page_adminsecgo #wpbody .asg-stats + p { margin: 14px 0 0; color: var(--pm-h-muted); font-size: 12.5px; }
+@media screen and (max-width: 1100px) {
+	html:root body.admin-theme-pursae-modern.toplevel_page_adminsecgo #wpbody .adminsecgo-admin > .asg-cards:first-of-type { grid-template-columns: 1fr; }
+}
+@media screen and (max-width: 782px) {
+	/* Reports on phones: the custom range takes its own full row; the two dates share it. */
+	html:root body.admin-theme-pursae-modern #wpbody .stats_range li.custom { flex: 1 0 100%; flex-wrap: wrap; margin: 6px 0 0; max-width: 100%; box-sizing: border-box; min-width: 0; }
+	html:root body.admin-theme-pursae-modern #wpbody .stats_range li.custom form { flex: 1 0 100%; }
+	html:root body.admin-theme-pursae-modern #wpbody .stats_range li.custom form,
+	html:root body.admin-theme-pursae-modern #wpbody .stats_range li.custom form div { display: flex; flex: 1; min-width: 0; gap: 6px; }
+	html:root body.admin-theme-pursae-modern #wpbody .stats_range li.custom input[type=date] { flex: 1; min-width: 0; width: auto; }
+}

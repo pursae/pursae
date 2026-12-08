@@ -82,6 +82,8 @@ var screenHelp = map[string]helpTab{
 		"Documentation on Theme Development", "https://pursae.com/docs/themes/"},
 	"plugin-editor-php": {`<p>You can browse the files inside your installed plugin packages here. Plugins are signed WebAssembly packages, so the file editor is read-only.</p><p>Choose a plugin to view from the dropdown menu and click the Select button. Click once on any file name in the file tree on the right to view it.</p>`,
 		"Documentation on Plugin Development", "https://pursae.com/docs/plugins/"},
+	"index-php": {`<p>The Dashboard is the first screen you see after logging in. Overview shows your site's numbers, Needs a look lists what wants your attention (updates, comments waiting, Site Health), Posts by month charts what you published and Quick Draft saves an idea as a draft.</p><p>Screen Options shows or hides each box.</p>`,
+		"Getting started with Pursae", "https://pursae.com/docs/getting-started/"},
 	"update-core-php": {`<p>On this screen, you can check which version of Pursae you are running. Pursae is a single compiled binary. When a newer release is published on Pursae Hub, Update Now downloads it, verifies its signature, replaces the binary and restarts the site; development builds do not receive updates from Pursae Hub.</p>`,
 		"Documentation on Updating Pursae", "https://pursae.com/docs/getting-started/upgrading/"},
 }

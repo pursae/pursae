@@ -42,6 +42,7 @@ var Defaults = map[string]any{
 	"siteurl":                    "",
 	"home":                       "",
 	"admin_email":                "",
+	"pursae_login_admin_theme":   "", // admin theme of the login screens when the browser has no theme cookie (set by an administrator's profile)
 	"users_can_register":         false,
 	"default_role":               "subscriber",
 	"WPLANG":                     "",

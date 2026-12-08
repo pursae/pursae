@@ -1,0 +1,114 @@
+/**
+ * Pursae Modern › the block editor (Pursae Editor), light and dark.
+ *
+ * The editor's accent (--wp-admin-theme-color, blue) stays on primary buttons such as Publish. Focus rings,
+ * focused fields, the selected List View row, ticked checkboxes and switched-on toggles are neutral, like
+ * the rest of the Modern admin (--pm-h-focus, --pm-h-ink). Secondary buttons get a grey edge, not a blue one.
+ * modern/editor-dark.css darkens the surfaces; this file only sets what both schemes share.
+ */
+body.admin-theme-pursae-modern.block-editor-page {
+	--pm-ed-sel: #e9e9e9;
+	--pm-ed-sel-ink: #1e1e1e;
+	--pm-ed-sec-edge: #d0d0d0;
+	--pm-ed-check: var(--pm-h-ink, #1e1e1e);
+	--pm-ed-check-mark: #fff;
+}
+html.pm-content-dark body.admin-theme-pursae-modern.block-editor-page {
+	--pm-ed-sel: #383838;
+	--pm-ed-sel-ink: #fff;
+	--pm-ed-sec-edge: #383838;
+	--pm-ed-check: #ededed;
+	--pm-ed-check-mark: #181818;
+}
+
+/* ── Focus: a grey ring for the keyboard, nothing after a click ─────────────────────────────────────── */
+body.admin-theme-pursae-modern.block-editor-page .components-button:focus:not(:focus-visible):not(.is-secondary) { box-shadow: none !important; outline: 0; }
+body.admin-theme-pursae-modern.block-editor-page .components-button.is-secondary:focus:not(:focus-visible) { box-shadow: inset 0 0 0 1px var(--pm-ed-sec-edge) !important; outline: 0; }
+body.admin-theme-pursae-modern.block-editor-page :is(
+	.components-button,
+	.components-menu-item__button,
+	.components-panel__body-toggle,
+	.block-editor-block-types-list__item,
+	.block-editor-list-view-block-select-button,
+	.components-circular-option-picker__option,
+	.components-toggle-group-control-option-base,
+	[role="tab"],
+	.editor-document-bar__command
+):focus-visible {
+	box-shadow: 0 0 0 1.5px var(--pm-h-focus) !important;
+	outline: 0 !important;
+}
+body.admin-theme-pursae-modern.block-editor-page .components-button.is-primary:focus-visible { box-shadow: inset 0 0 0 1px #fff, 0 0 0 1.5px var(--pm-h-focus) !important; }
+
+/* fields */
+body.admin-theme-pursae-modern.block-editor-page :is(
+	.components-text-control__input,
+	.components-textarea-control__input,
+	.components-select-control__input,
+	.components-search-control__input,
+	.block-editor-url-input__input,
+	.components-base-control input[type="text"],
+	.components-base-control input[type="number"],
+	.components-base-control input[type="url"],
+	.components-base-control textarea,
+	.interface-complementary-area select,
+	.interface-complementary-area input[type="text"],
+	.edit-post-meta-boxes-area :is(input, textarea, select)
+):focus {
+	border-color: var(--pm-h-focus) !important;
+	box-shadow: 0 0 0 .5px var(--pm-h-focus) !important;
+	outline: 0 !important;
+}
+body.admin-theme-pursae-modern.block-editor-page :is(.components-input-control__container, .components-form-token-field__input-container):focus-within :is(.components-input-control__backdrop),
+body.admin-theme-pursae-modern.block-editor-page .components-form-token-field__input-container.is-active {
+	border-color: var(--pm-h-focus) !important;
+	box-shadow: 0 0 0 .5px var(--pm-h-focus) !important;
+}
+body.admin-theme-pursae-modern.block-editor-page :is(input[type="checkbox"], input[type="radio"]):focus-visible { box-shadow: none !important; outline: 2px solid var(--pm-h-focus) !important; outline-offset: 2px; }
+body.admin-theme-pursae-modern.block-editor-page :is(input[type="checkbox"], input[type="radio"]):focus:not(:focus-visible) { box-shadow: none !important; outline: 0 !important; }
+
+/* secondary buttons: a grey edge */
+body.admin-theme-pursae-modern.block-editor-page .components-button.is-secondary:not(:disabled):not(.is-destructive) { border-color: transparent; box-shadow: inset 0 0 0 1px var(--pm-ed-sec-edge); color: var(--pm-h-ink, #1e1e1e); }
+body.admin-theme-pursae-modern.block-editor-page .components-button.is-secondary:not(:disabled):not(.is-destructive):hover { box-shadow: inset 0 0 0 1px var(--pm-h-focus); color: var(--pm-h-ink, #1e1e1e); }
+body.admin-theme-pursae-modern.block-editor-page .components-button.is-tertiary:not(.is-destructive):not(:disabled) { color: var(--pm-h-ink, #1e1e1e); }
+
+/* ── Checkboxes, radios and toggles: ink, not blue ──────────────────────────────────────────────────── */
+body.admin-theme-pursae-modern.block-editor-page :is(.components-checkbox-control__input, .components-radio-control__input):checked,
+body.admin-theme-pursae-modern.block-editor-page .components-checkbox-control__input[aria-checked="mixed"] {
+	border-color: var(--pm-ed-check) !important;
+	background: var(--pm-ed-check) !important;
+}
+body.admin-theme-pursae-modern.block-editor-page :is(.components-checkbox-control__checked, .components-checkbox-control__indeterminate) { fill: var(--pm-ed-check-mark); }
+body.admin-theme-pursae-modern.block-editor-page .components-radio-control__input:checked::before { background: var(--pm-ed-check-mark); }
+body.admin-theme-pursae-modern.block-editor-page .components-form-toggle.is-checked .components-form-toggle__track { border-color: var(--pm-ed-check); background: var(--pm-ed-check); }
+body.admin-theme-pursae-modern.block-editor-page .components-form-toggle.is-checked .components-form-toggle__thumb { border-color: transparent; background: var(--pm-ed-check-mark); }
+/* the plain checkboxes and radios plugins put in their panels (Languages › Duplicate content, Pursae SEO); components.css makes
+   admin checkboxes blue with an #wpbody rule, so this one needs the id too. The tick is components.css's. */
+html:root body.admin-theme-pursae-modern.block-editor-page #wpbody .interface-complementary-area input:is([type="checkbox"], [type="radio"]):not(.components-checkbox-control__input, .components-radio-control__input):checked {
+	border-color: var(--pm-ed-check);
+	background: var(--pm-ed-check);
+}
+html:root body.admin-theme-pursae-modern.block-editor-page #wpbody .interface-complementary-area input:is([type="checkbox"], [type="radio"]):not(.components-checkbox-control__input, .components-radio-control__input):checked::before { background: var(--pm-ed-check-mark); }
+
+/* ── List View: the selected row is a grey tint ─────────────────────────────────────────────────────── */
+body.admin-theme-pursae-modern.block-editor-page .block-editor-list-view-leaf.is-selected td,
+body.admin-theme-pursae-modern.block-editor-page .block-editor-list-view-leaf.is-selected .block-editor-list-view-block-contents { background: var(--pm-ed-sel) !important; }
+body.admin-theme-pursae-modern.block-editor-page .block-editor-list-view-leaf.is-selected :is(.block-editor-list-view-block-contents, .block-editor-list-view-block-select-button__title, .block-editor-block-icon, .components-button) { color: var(--pm-ed-sel-ink) !important; }
+body.admin-theme-pursae-modern.block-editor-page .block-editor-list-view-leaf.is-selected .block-editor-list-view-block-contents:focus-visible::after { box-shadow: none !important; }
+body.admin-theme-pursae-modern.block-editor-page .block-editor-list-view-leaf.is-branch-selected:not(.is-selected) td { background: color-mix(in srgb, var(--pm-ed-sel) 45%, transparent) !important; }
+
+/* ── Languages panel: the add-translation links as small round buttons ───────────────────────────────── */
+body.admin-theme-pursae-modern.block-editor-page #ml_box_inner .pll-column-icon a {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 24px;
+	height: 24px;
+	border-radius: 6px;
+	background: transparent;
+	box-shadow: none;
+	color: var(--pm-h-ink-3, #5a5a5a) !important;
+	text-decoration: none;
+}
+body.admin-theme-pursae-modern.block-editor-page #ml_box_inner .pll-column-icon a:hover { background: var(--pm-h-hover, #f0f0f0); color: var(--pm-h-ink, #1e1e1e) !important; }
+body.admin-theme-pursae-modern.block-editor-page #ml_box_inner .pll-column-icon .dashicons { width: 16px; height: 16px; font-size: 16px; line-height: 16px; }

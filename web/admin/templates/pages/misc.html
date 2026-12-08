@@ -207,34 +207,54 @@
 {{define "admin/about"}}{{template "admin-header" .}}{{with .Data}}
 <div class="wrap px px-about">
 	<h1 class="screen-reader-text">About Pursae</h1>
+	<div class="px-about__page">
 	<header class="px-about__hero">
-		<div class="px-about__glow"></div>
-		<div class="px-about__big">{{template "pursae-mark" 112}}</div>
-		<div class="px-about__brand">{{template "pursae-mark" 32}}Pursae <span class="px-tag px-tag--sky"><i></i>Version {{.Version}}</span></div>
+		<div class="px-about__big" aria-hidden="true"><div class="px-about__float"><span class="px-about__tilt">{{template "pursae-mark-white" 170}}</span></div></div>
+		<div class="px-hero__brand">{{template "pursae-mark-white" 40}}<div><b translate="no">Pursae</b><span>1:1 WordPress clone, rewritten in Go.</span></div></div>
 		<h2 class="px-about__title">The WordPress you know, <span>rebuilt in Go.</span></h2>
-		<p class="px-about__lede">Rewritten from the ground up: one fast binary, PostgreSQL, the real admin, the block editor, a page builder and sandboxed plugins.</p>
-		<div class="px-about__actions"><a class="px-btn" href="/wp-admin/">Back to the Dashboard</a><a class="px-btn px-btn--ghost" href="/wp-admin/plugins">Browse plugins</a></div>
+		<p class="px-about__lede">Rewritten from the ground up: one fast binary, PostgreSQL or SQLite, the real admin, the block editor, a page builder and sandboxed plugins.</p>
+		<a class="px-hero__ver" href="https://github.com/pursae/pursae/releases/tag/v{{.Version}}" target="_blank" rel="noopener">What&#8217;s new in {{.Version}}</a>
+		<div class="px-hero__actions"><a class="px-btn" href="/wp-admin/">Back to the Dashboard</a><a class="px-btn px-btn--line" href="/wp-admin/plugins">Browse plugins</a>{{template "pursae-eco" ""}}</div>
 	</header>
 	<div class="px-stats">
 		<div class="px-stat"><b>{{.Version}}</b><span>Pursae version</span></div>
 		<div class="px-stat"><b>{{.Go}}</b><span>Go runtime</span></div>
-		<div class="px-stat"><b>PostgreSQL 17</b><span>Database</span></div>
-		<div class="px-stat"><b>GPL</b><span>License</span></div>
+		<div class="px-stat">{{if .SQLite}}<b translate="no">SQLite<small>Beta</small></b>{{else}}<b translate="no">PostgreSQL 17</b>{{end}}<span>Database</span></div>
+		<div class="px-stat"><b translate="no">WebAssembly</b><span>Sandboxed plugins</span></div>
+		<div class="px-stat"><b translate="no">GPL</b><span>License</span></div>
 	</div>
 
-	<section class="px-sec">
-		<div class="px-sec__head"><h2>Core</h2><p>What you get out of the box.</p></div>
-		<div class="px-grid">
-			<div class="px-card"><span class="px-ico"><span class="dashicons dashicons-admin-generic" aria-hidden="true"></span></span><h3>One binary</h3><p>Admin, REST API, themes, media and cron compiled into a single Go binary with its assets embedded. No PHP, no extensions, no FPM pool.</p></div>
-			<div class="px-card"><span class="px-ico px-ico--peach"><span class="dashicons dashicons-database" aria-hidden="true"></span></span><h3>PostgreSQL 17</h3><p>Typed tables with JSONB where flexibility helps, and full-text search on a generated tsvector.</p></div>
-			<div class="px-card"><span class="px-ico px-ico--mint"><span class="dashicons dashicons-admin-appearance" aria-hidden="true"></span></span><h3>The real WordPress admin</h3><p>The WordPress admin markup and CSS you already know, ported 1:1, running on a Go server.</p></div>
-			<div class="px-card"><span class="px-ico px-ico--lilac"><span class="dashicons dashicons-shield-alt" aria-hidden="true"></span></span><h3>Secure by default</h3><p>Protections live in the core and are on from the first request. Multi-role capabilities with per-user allow and deny.</p></div>
-			<div class="px-card"><span class="px-ico"><span class="dashicons dashicons-lock" aria-hidden="true"></span></span><h3>Sandboxed plugins</h3><p>Plugins are signed WebAssembly modules that ask for permissions on activation. A misbehaving plugin is stopped, not your site.</p></div>
-			<div class="px-card"><span class="px-ico px-ico--peach"><span class="dashicons dashicons-admin-users" aria-hidden="true"></span></span><h3>No Gravatar</h3><p>Avatars come from your own Media Library. Nothing about your visitors is sent to a third party.</p></div>
+	<section class="px-sec px-sec--light">
+		<div class="px-sec__head"><h2>Feels like WordPress. Runs like Go.</h2><p>Pursae and WordPress on the same machine, measured 9 November 2026.</p></div>
+		<div class="px-bench">
+			<div class="px-bench__card"><div class="px-bench__top"><h3>Single post, no cache</h3><em>6.8&times; faster</em></div>
+				<div class="px-bar px-bar--px"><span translate="no">Pursae</span><i class="px-bar__w100"></i><b>394 req/s</b></div>
+				<div class="px-bar"><span translate="no">WordPress</span><i class="px-bar__w15"></i><b>58 req/s</b></div></div>
+			<div class="px-bench__card"><div class="px-bench__top"><h3>With common plugins</h3><em>12&times; faster</em></div>
+				<div class="px-bar px-bar--px"><span translate="no">Pursae</span><i class="px-bar__w100"></i><b>232 req/s</b></div>
+				<div class="px-bar"><span translate="no">WordPress</span><i class="px-bar__w8"></i><b>19 req/s</b></div></div>
+			<div class="px-bench__card"><div class="px-bench__top"><h3>Home page database queries</h3><em>8.7&times; fewer</em></div>
+				<div class="px-bar px-bar--px"><span translate="no">Pursae</span><i class="px-bar__w12"></i><b>16</b></div>
+				<div class="px-bar"><span translate="no">WordPress</span><i class="px-bar__w100"></i><b>139</b></div></div>
+			<div class="px-bench__card"><div class="px-bench__top"><h3>Idle memory</h3><em>2.5&times; less</em></div>
+				<div class="px-bar px-bar--px"><span translate="no">Pursae</span><i class="px-bar__w41"></i><b>95 MiB</b></div>
+				<div class="px-bar"><span translate="no">WordPress</span><i class="px-bar__w100"></i><b>233 MiB</b></div></div>
 		</div>
 	</section>
 
 	<section class="px-sec">
+		<div class="px-sec__head"><h2>Core</h2><p>What you get out of the box.</p></div>
+		<div class="px-grid">
+			<div class="px-card"><span class="px-ico px-ico--blu"><span class="dashicons dashicons-admin-generic" aria-hidden="true"></span></span><h3>One binary</h3><p>Admin, REST API, themes, media and cron compiled into a single Go binary with its assets embedded. No PHP, no extensions, no FPM pool.</p></div>
+			<div class="px-card"><span class="px-ico px-ico--peach"><span class="dashicons dashicons-database" aria-hidden="true"></span></span><h3>PostgreSQL or SQLite</h3><p>Typed tables with JSONB and full-text search on PostgreSQL 17, or a single SQLite file for small sites (beta).</p></div>
+			<div class="px-card"><span class="px-ico px-ico--mint"><span class="dashicons dashicons-admin-appearance" aria-hidden="true"></span></span><h3>The real WordPress admin</h3><p>The WordPress admin markup and CSS you already know, ported 1:1, running on a Go server.</p></div>
+			<div class="px-card"><span class="px-ico px-ico--lilac"><span class="dashicons dashicons-shield-alt" aria-hidden="true"></span></span><h3>Secure by default</h3><p>Protections live in the core and are on from the first request. Multi-role capabilities with per-user allow and deny.</p></div>
+			<div class="px-card"><span class="px-ico"><span class="dashicons dashicons-lock" aria-hidden="true"></span></span><h3>Sandboxed plugins</h3><p>Plugins are signed WebAssembly modules that ask for permissions on activation. A misbehaving plugin is stopped, not your site.</p></div>
+			<div class="px-card"><span class="px-ico px-ico--peach"><span class="dashicons dashicons-format-chat" aria-hidden="true"></span></span><h3>Built-in MCP server</h3><p>Let AI assistants manage your site through the Model Context Protocol, signed in with OAuth 2.1 or an Application Password.</p></div>
+		</div>
+	</section>
+
+	<section class="px-sec px-sec--light">
 		<div class="px-sec__head"><h2>Plugins and features</h2><p>Built into the binary. Switch on what you need from the Plugins screen.</p></div>
 		<div class="px-list">
 			<div class="px-row"><span class="px-ico"><span class="dashicons dashicons-edit" aria-hidden="true"></span></span><div><h3>Pursae Editor</h3><p>The block editor on Pursae&#8217;s REST API. The Classic Editor is built in too.</p></div></div>
@@ -248,21 +268,23 @@
 			<div class="px-row"><span class="px-ico"><span class="dashicons dashicons-cloud" aria-hidden="true"></span></span><div><h3>Pursae CDN</h3><p>Rewrite assets to a pull CDN and purge Pursae Cache and your CDNs together.</p></div></div>
 			<div class="px-row"><span class="px-ico px-ico--peach"><span class="dashicons dashicons-rest-api" aria-hidden="true"></span></span><div><h3>Pursae Headless</h3><p>Use Pursae as a content backend for your own front end.</p></div></div>
 			<div class="px-row"><span class="px-ico px-ico--mint"><span class="dashicons dashicons-privacy" aria-hidden="true"></span></span><div><h3>Pursae Security</h3><p>Login protection, two-factor authentication, sessions and an audit log.</p></div></div>
-			<div class="px-row"><span class="px-ico px-ico--lilac"><span class="dashicons dashicons-hammer" aria-hidden="true"></span></span><div><h3>Pursae Maintenance</h3><p>Maintenance and coming-soon modes that never get cached.</p></div></div>
-			<div class="px-row"><span class="px-ico"><span class="dashicons dashicons-email" aria-hidden="true"></span></span><div><h3>Pursae SMTP</h3><p>Reliable email delivery with logs and a dashboard report.</p></div></div>
-			<div class="px-row"><span class="px-ico px-ico--peach"><span class="dashicons dashicons-megaphone" aria-hidden="true"></span></span><div><h3>Pursae Cookie</h3><p>Consent banner and cookie controls.</p></div></div>
+			<div class="px-row"><span class="px-ico px-ico--lilac"><span class="dashicons dashicons-groups" aria-hidden="true"></span></span><div><h3>Pursae Forum</h3><p>Forums, topics and replies on your own site, with templates you can edit.</p></div></div>
+			<div class="px-row"><span class="px-ico"><span class="dashicons dashicons-hammer" aria-hidden="true"></span></span><div><h3>Pursae Maintenance</h3><p>Maintenance and coming-soon modes that never get cached.</p></div></div>
+			<div class="px-row"><span class="px-ico px-ico--peach"><span class="dashicons dashicons-email" aria-hidden="true"></span></span><div><h3>Pursae SMTP</h3><p>Reliable email delivery with logs and a dashboard report.</p></div></div>
+			<div class="px-row"><span class="px-ico px-ico--mint"><span class="dashicons dashicons-megaphone" aria-hidden="true"></span></span><div><h3>Pursae Cookie</h3><p>Consent banner and cookie controls.</p></div></div>
+			<div class="px-row"><span class="px-ico px-ico--lilac"><span class="dashicons dashicons-admin-users" aria-hidden="true"></span></span><div><h3>No Gravatar</h3><p>Avatars come from your own Media Library. Nothing about your visitors is sent to a third party.</p></div></div>
 		</div>
 	</section>
 
 	<section class="px-sec">
-		<div class="px-sec__head"><h2>Ecosystem</h2><p>Everything around the core: marketplace, packages, SDK, themes and docs.</p></div>
+		<div class="px-sec__head"><h2>Ecosystem</h2><p>Community, marketplace, hosting and docs around the core.</p></div>
 		<div class="px-grid">
-			<div class="px-card"><span class="px-ico px-ico--mint"><span class="dashicons dashicons-store" aria-hidden="true"></span></span><h3>Pursae Manager</h3><p>The marketplace for plugins and themes, licenses, channels, statistics and core releases.</p></div>
-			<div class="px-card"><span class="px-ico px-ico--lilac"><span class="dashicons dashicons-download" aria-hidden="true"></span></span><h3>Signed packages</h3><p>Plugins and themes install from the Manager after their checksum and signature are verified.</p></div>
-			<div class="px-card"><span class="px-ico"><span class="dashicons dashicons-admin-plugins" aria-hidden="true"></span></span><h3>Plugin SDK</h3><p>Write plugins in Go (or any language that compiles to Wasm) with the Pursae SDK and example plugins.</p></div>
-			<div class="px-card"><span class="px-ico px-ico--peach"><span class="dashicons dashicons-admin-customizer" aria-hidden="true"></span></span><h3>Themes</h3><p>Twenty Twenty-Five, the blank-canvas Hello Pursae, and a growing library of theme packages with one-click demo import.</p></div>
-			<div class="px-card"><span class="px-ico px-ico--mint"><span class="dashicons dashicons-book-alt" aria-hidden="true"></span></span><h3>Developer docs</h3><p>Guides for plugins, themes, the REST API, hooks and operations, all open and searchable.</p></div>
-			<div class="px-card"><span class="px-ico px-ico--lilac"><span class="dashicons dashicons-update" aria-hidden="true"></span></span><h3>Self-updating core</h3><p>Update from the dashboard: the new binary is verified, replaces the running one, and rolls back if it does not start.</p></div>
+			<a class="px-ecard" href="https://pursae.com/forum/" target="_blank" rel="noopener"><span class="px-ecard__go" translate="no">pursae.com/forum</span><span class="px-ico"><span class="dashicons dashicons-format-chat" aria-hidden="true"></span></span><h3><span translate="no">Pursae Forum</span></h3><p>Ask questions, report bugs and share what you built with the community.</p></a>
+			<a class="px-ecard" href="https://pursae.com/market/" target="_blank" rel="noopener"><span class="px-ecard__go" translate="no">pursae.com/market</span><span class="px-ico px-ico--mint"><span class="dashicons dashicons-store" aria-hidden="true"></span></span><h3><span translate="no">Pursae Market</span></h3><p>Signed plugins and themes, checked by checksum and signature before they install.</p></a>
+			<a class="px-ecard" href="https://mypursae.com/" target="_blank" rel="noopener"><span class="px-ecard__go" translate="no">mypursae.com</span><span class="px-ico px-ico--blu"><span class="dashicons dashicons-cloud" aria-hidden="true"></span></span><h3><span translate="no">Pursae Hosting</span> <span class="px-ecard__tag px-ecard__tag--new">New</span></h3><p>Managed Pursae sites with SSL. Beta users get the first three months free, then $5 a month.</p></a>
+			<a class="px-ecard" aria-disabled="true"><span class="px-ecard__go">Soon</span><span class="px-ico px-ico--lilac"><span class="dashicons dashicons-groups" aria-hidden="true"></span></span><h3>Discord channel <span class="px-ecard__tag">Soon</span></h3><p>Chat with the team and other Pursae builders.</p></a>
+			<a class="px-ecard" href="https://pitch.pursae.com/" target="_blank" rel="noopener"><span class="px-ecard__go" translate="no">pitch.pursae.com</span><span class="px-ico px-ico--peach"><span class="dashicons dashicons-slides" aria-hidden="true"></span></span><h3><span translate="no">Pursae Pitch</span></h3><p>Where Pursae is going: the vision, the product and the roadmap in one deck.</p></a>
+			<a class="px-ecard" href="https://pursae.com/docs/" target="_blank" rel="noopener"><span class="px-ecard__go" translate="no">pursae.com/docs</span><span class="px-ico"><span class="dashicons dashicons-book-alt" aria-hidden="true"></span></span><h3>Developer docs</h3><p>Plugins in Go with the Pursae SDK, themes, the REST API, hooks and operations.</p></a>
 		</div>
 	</section>
 
@@ -271,15 +293,17 @@
 		<ul class="pursae-team__grid">
 			<li class="pursae-team-card pursae-team-card--bora"><div class="pursae-team-card__photo"><img src="/wp-admin/assets/images/team/bora-480.webp" srcset="/wp-admin/assets/images/team/bora-480.webp 1x, /wp-admin/assets/images/team/bora-720.webp 2x" width="480" height="480" loading="lazy" decoding="async" alt="Bora Ata Türkoğlu" /></div><h3 translate="no">Bora Ata Türkoğlu</h3><p>Co-Founder, Engineering</p><div class="pursae-team-card__links"><a href="https://www.linkedin.com/in/boracomet/" target="_blank" rel="noopener" aria-label="Bora Ata Türkoğlu · LinkedIn" title="LinkedIn">{{template "pursae-team-icon" "linkedin"}}</a><a href="https://github.com/boracomet" target="_blank" rel="noopener" aria-label="Bora Ata Türkoğlu · GitHub" title="GitHub">{{template "pursae-team-icon" "github"}}</a><a href="https://www.instagram.com/bora4dev/" target="_blank" rel="noopener" aria-label="Bora Ata Türkoğlu · Instagram" title="Instagram">{{template "pursae-team-icon" "instagram"}}</a><a href="https://x.com/ataturkoglubora" target="_blank" rel="noopener" aria-label="Bora Ata Türkoğlu · X" title="X">{{template "pursae-team-icon" "x"}}</a></div></li>
 			<li class="pursae-team-card pursae-team-card--aleyna"><div class="pursae-team-card__photo"><img src="/wp-admin/assets/images/team/aleyna-480.webp" srcset="/wp-admin/assets/images/team/aleyna-480.webp 1x, /wp-admin/assets/images/team/aleyna-720.webp 2x" width="480" height="480" loading="lazy" decoding="async" alt="Aleyna Özyaman" /></div><h3 translate="no">Aleyna Özyaman</h3><p>Co-Founder, Design &amp; Strategy</p><div class="pursae-team-card__links"><a href="https://www.linkedin.com/in/aleynaozyaman/" target="_blank" rel="noopener" aria-label="Aleyna Özyaman · LinkedIn" title="LinkedIn">{{template "pursae-team-icon" "linkedin"}}</a><a href="https://www.instagram.com/aleynaozyaman/" target="_blank" rel="noopener" aria-label="Aleyna Özyaman · Instagram" title="Instagram">{{template "pursae-team-icon" "instagram"}}</a><a href="https://byumbral.studio/" target="_blank" rel="noopener" aria-label="Aleyna Özyaman · Web" title="Web">{{template "pursae-team-icon" "web"}}</a></div></li>
-			<li class="pursae-team-card pursae-team-card--davut"><div class="pursae-team-card__photo"><img src="/wp-admin/assets/images/team/davut-480.webp" srcset="/wp-admin/assets/images/team/davut-480.webp 1x, /wp-admin/assets/images/team/davut-720.webp 2x" width="480" height="480" loading="lazy" decoding="async" alt="Davut İlbak" /></div><h3 translate="no">Davut İlbak</h3><p>AI System Architect</p><div class="pursae-team-card__links"><a href="https://www.linkedin.com/in/davutilbak/" target="_blank" rel="noopener" aria-label="Davut İlbak · LinkedIn" title="LinkedIn">{{template "pursae-team-icon" "linkedin"}}</a><a href="https://davutilbak.com/" target="_blank" rel="noopener" aria-label="Davut İlbak · Web" title="Web">{{template "pursae-team-icon" "web"}}</a></div></li>
+			<li class="pursae-team-card pursae-team-card--davut"><div class="pursae-team-card__photo"><img src="/wp-admin/assets/images/team/davut-480.webp" srcset="/wp-admin/assets/images/team/davut-480.webp 1x, /wp-admin/assets/images/team/davut-720.webp 2x" width="480" height="480" loading="lazy" decoding="async" alt="Davut İlbak" /></div><h3 translate="no">Davut İlbak</h3><p>AI &amp; System Architect</p><div class="pursae-team-card__links"><a href="https://www.linkedin.com/in/davutilbak/" target="_blank" rel="noopener" aria-label="Davut İlbak · LinkedIn" title="LinkedIn">{{template "pursae-team-icon" "linkedin"}}</a><a href="https://davutilbak.com/" target="_blank" rel="noopener" aria-label="Davut İlbak · Web" title="Web">{{template "pursae-team-icon" "web"}}</a></div></li>
+			<li class="pursae-team-card pursae-team-card--talha"><div class="pursae-team-card__photo"><img src="/wp-admin/assets/images/team/talha-480.webp" srcset="/wp-admin/assets/images/team/talha-480.webp 1x, /wp-admin/assets/images/team/talha-720.webp 2x" width="480" height="480" loading="lazy" decoding="async" alt="Selim Talha Aksoy" /></div><h3 translate="no">Selim Talha Aksoy</h3><p>Web Developer</p><div class="pursae-team-card__links"><a href="https://www.linkedin.com/in/selim-talha-aksoy-1b1649233/" target="_blank" rel="noopener" aria-label="Selim Talha Aksoy · LinkedIn" title="LinkedIn">{{template "pursae-team-icon" "linkedin"}}</a><a href="https://github.com/TalhaAksoy" target="_blank" rel="noopener" aria-label="Selim Talha Aksoy · GitHub" title="GitHub">{{template "pursae-team-icon" "github"}}</a><a href="https://talhaaksoy.me/" target="_blank" rel="noopener" aria-label="Selim Talha Aksoy · Web" title="Web">{{template "pursae-team-icon" "web"}}</a></div></li>
 			<li class="pursae-team-card pursae-team-card--open"><div class="pursae-team-card__photo"><img src="/wp-admin/assets/images/team/open-480.webp" srcset="/wp-admin/assets/images/team/open-480.webp 1x, /wp-admin/assets/images/team/open-720.webp 2x" width="480" height="480" loading="lazy" decoding="async" alt="" /></div><h3>Could it be you?</h3><p>Frontend Developer wanted</p><a class="pursae-team-card__apply" href="https://pursae.com/forum/register/" target="_blank" rel="noopener">Apply →</a></li>
 		</ul>
 	</section>
 	<p class="px-foot">Pursae builds on WordPress by the WordPress contributors, released under the GPL. Third-party attributions are listed in the NOTICE file.</p>
+	</div>
 </div>
+<script {{cspNonce}} src="/wp-admin/assets/js/pursae-about.js?ver={{version}}" defer></script>
 {{end}}{{template "admin-footer" .}}{{end}}
 
-{{/* Social icons of the About Pursae team cards (24x24, currentColor). */}}
 {{define "pursae-team-icon"}}{{if eq . "linkedin"}}<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433c-1.144 0-2.063-.926-2.063-2.065 0-1.138.92-2.063 2.063-2.063 1.14 0 2.064.925 2.064 2.063 0 1.139-.925 2.065-2.064 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z"/></svg>{{else if eq . "github"}}<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg>{{else if eq . "instagram"}}<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill-rule="evenodd" d="M7 1.5h10A5.5 5.5 0 0 1 22.5 7v10a5.5 5.5 0 0 1-5.5 5.5H7A5.5 5.5 0 0 1 1.5 17V7A5.5 5.5 0 0 1 7 1.5Zm0 2.1A3.4 3.4 0 0 0 3.6 7v10A3.4 3.4 0 0 0 7 20.4h10a3.4 3.4 0 0 0 3.4-3.4V7A3.4 3.4 0 0 0 17 3.6H7Zm5 3.15a5.25 5.25 0 1 1 0 10.5 5.25 5.25 0 0 1 0-10.5Zm0 2.1a3.15 3.15 0 1 0 0 6.3 3.15 3.15 0 0 0 0-6.3Z"/><circle cx="17.6" cy="6.4" r="1.35"/></svg>{{else if eq . "x"}}<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>{{else}}<svg class="is-stroke" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9.5"/><path d="M2.5 12h19M12 2.5c2.6 2.6 3.9 5.8 3.9 9.5s-1.3 6.9-3.9 9.5c-2.6-2.6-3.9-5.8-3.9-9.5s1.3-6.9 3.9-9.5Z"/></svg>{{end}}{{end}}
 
 {{define "admin/tools"}}{{template "admin-header" .}}
@@ -979,46 +1003,142 @@
 {{end}}{{template "admin-footer" .}}{{end}}
 
 {{define "admin/ai-access"}}{{template "admin-header" .}}{{with .Data}}
-<div class="wrap">
-<h1 class="wp-heading-inline">AI Access</h1>
+<div class="wrap cai">
+<div class="cai-head">
+<span class="cai-head__icon" aria-hidden="true"><svg viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="7" width="16" height="12" rx="3.5"/><path d="M12 7V4.3"/><path d="M2 11.5v4M22 11.5v4"/><path d="M9.5 16h5"/></g><circle cx="12" cy="3.5" r="1" fill="currentColor"/><circle cx="9" cy="12.5" r="1.4" fill="currentColor"/><circle cx="15" cy="12.5" r="1.4" fill="currentColor"/></svg></span>
+<div><h1 class="wp-heading-inline">Connect AI</h1>
+<p class="cai-head__lede">Let Claude, ChatGPT, Cursor or Gemini run this site for you. You ask in plain words; they build pages, write posts, set up the store, fix SEO and keep the site tidy.</p></div>
+</div>
 <hr class="wp-header-end" />
 {{template "notices" $}}
-<p>AI tools such as Claude, ChatGPT or Cursor reach this site through its MCP server. Every tool call runs as the signed-in user, with that user&#8217;s capabilities and the scopes granted to the connection.</p>
 
-<h2>Connect Claude in one step</h2>
-<p>An AI agent connected here can build and run the whole site for you: pages in Pursae Web Builder (published at once and still editable by drag and drop), menus, an online store, a forum, contact forms, SEO and settings. It asks before turning plugins on.</p>
-{{with .Connect}}<div class="notice notice-success inline ai-connect-result" role="alert" style="padding-bottom:8px">
+<ol class="cai-steps">
+<li><span class="cai-steps__n">1</span><div><strong>Pick your AI app</strong><span>Claude, ChatGPT, Cursor, Gemini, VS Code…</span></div></li>
+<li><span class="cai-steps__n">2</span><div><strong>Copy one line</strong><span>Paste it where the app tells you. Done once.</span></div></li>
+<li><span class="cai-steps__n">3</span><div><strong>Ask in plain words</strong><span>“Build me a home page for my bakery.”</span></div></li>
+</ol>
+
+<section class="cai-quick" id="cai-quick" aria-labelledby="cai-quick-title">
+<div class="cai-quick__main">
+<span class="cai-quick__badge">Easiest · works with any AI</span>
+<h2 id="cai-quick-title">Make a key, paste one message into your AI chat</h2>
+<p>Whichever AI you use, click the button, copy the message it gives you and paste it into the chat. Your AI then knows how to reach this site and can start working.</p>
+{{with .Quick}}
+<p class="cai-once"><strong>Ready. Copy this message and paste it into your AI chat.</strong> It is shown only now.</p>
+<div class="cai-line"><textarea class="code" readonly rows="5" data-select-on-focus>{{.Line}}</textarea>
+<div class="cai-line__actions"><button type="button" class="button button-primary cai-copy" data-copy-prev>Copy</button></div></div>
+<p class="cai-where"><span class="cai-where__n">Then</span> Ask it something, for example: <em>“Show me an overview of my site.”</em></p>
+<p class="cai-manage">The key is named &#8220;{{.Name}}&#8221;. Revoke it any time under <a href="/wp-admin/profile#application-passwords-section">Profile &rsaquo; Application Passwords</a>.</p>
+{{else}}
+<form method="post" action="/wp-admin/ai-access#cai-quick" class="cai-make"><input type="hidden" name="_wpnonce" value="{{.Nonce}}" /><input type="hidden" name="do" value="connect" /><input type="hidden" name="client" value="other" />
+<button type="submit" class="button button-primary button-hero">Create my AI key</button>
+<span class="description">A key with your permissions, shown once. Or pick your app below for its own one-line setup.</span>
+</form>
+{{end}}
+</div>
+<ul class="cai-quick__logos" aria-hidden="true">{{range .Clients}}{{if and (ne .Key "other") (ne .Key "claude-code")}}<li class="cai-logo cai-logo--{{.Key}}">{{.Logo}}</li>{{end}}{{end}}</ul>
+</section>
+
+<section class="cai-tray" aria-labelledby="cai-apps-title">
+<header class="cai-tray__head">
+<span class="cai-tray__icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M12 2.5c.5 4.6 2.9 7 7.5 7.5-4.6.5-7 2.9-7.5 7.5-.5-4.6-2.9-7-7.5-7.5 4.6-.5 7-2.9 7.5-7.5Zm6.5 11c.2 2 1.2 3 3 3.2-1.8.2-2.8 1.2-3 3.3-.2-2.1-1.2-3.1-3-3.3 1.8-.2 2.8-1.2 3-3.2Z"/></svg></span>
+<div><h2 id="cai-apps-title">Your AI apps</h2>
+<p>Open an app to connect it. Every app works as <strong>{{.Login}}</strong>, with your permissions.{{if .ConnectedCount}} <span class="cai-count">{{.ConnectedCount}} connected</span>{{end}}</p></div>
+</header>
+<div class="cai-list">
+{{range .Clients}}<details class="cai-app{{if .Connected}} is-connected{{end}}" id="cai-{{.Key}}"{{if .Open}} open{{end}}>
+<summary>
+<span class="cai-logo cai-logo--{{.Key}}">{{.Logo}}</span>
+<span class="cai-app__text"><strong>{{.Name}}</strong><span>{{.Desc}}</span></span>
+{{if .Connected}}<span class="cai-status">Connected</span>{{end}}
+<span class="button cai-app__btn"><span class="cai-app__btn-open">{{if .Connected}}Manage{{else}}Connect{{end}}</span><span class="cai-app__btn-close">Close</span></span>
+</summary>
+<div class="cai-app__body">
+{{if .Result}}{{with .Result}}
+<p class="cai-once"><strong>Ready. Copy this {{if $.Data.ConnectOther}}line{{else}}{{if .Multiline}}block{{else}}line{{end}}{{end}}</strong>, it is shown only now.</p>
+<div class="cai-line"><textarea class="code" readonly rows="{{if .Multiline}}8{{else}}3{{end}}" data-select-on-focus>{{.Line}}</textarea>
+<div class="cai-line__actions"><button type="button" class="button button-primary cai-copy" data-copy-prev>Copy</button>{{if .Link}}<a class="button" href="{{.Link}}">{{.LinkLabel}}</a>{{end}}</div></div>
+{{end}}
+<p class="cai-where"><span class="cai-where__n">Next</span> {{if .OAuth}}Paste it into a new {{.Name}} chat and send it.{{else}}{{.Where}}{{end}}</p>
+<p class="cai-where"><span class="cai-where__n">Then</span> Ask it something, for example: <em>“Show me an overview of my site.”</em></p>
+<details class="cai-more"><summary>Show the password and other ways to use it</summary>
+<p class="description">Application Password &#8220;{{.Result.Name}}&#8221;. Revoke it any time under <a href="/wp-admin/profile#application-passwords-section">Profile &rsaquo; Application Passwords</a>.</p>
+<textarea class="large-text code" rows="3" readonly data-select-on-focus>{{.Result.Chat}}</textarea>
+<input type="text" class="large-text code" readonly value="{{.Result.Env}}" data-select-on-focus />
+</details>
+{{else if .OAuth}}
+<ol class="cai-how">
+<li><span>Copy this site’s address:</span>
+<div class="cai-line cai-line--one"><input type="text" class="code" readonly value="{{$.Data.Endpoint}}" aria-label="MCP endpoint" data-select-on-focus /><button type="button" class="button button-primary cai-copy" data-copy-prev>Copy</button></div></li>
+<li><span>{{.Where}}</span></li>
+<li><span>This site asks you to approve the connection. Choose what it may do and click Approve.</span></li>
+</ol>
+<form method="post" action="/wp-admin/ai-access#cai-{{.Key}}" class="cai-make cai-make--alt"><input type="hidden" name="_wpnonce" value="{{$.Data.Nonce}}" /><input type="hidden" name="do" value="connect" /><input type="hidden" name="client" value="{{.Key}}" />
+<span class="description">No connectors in your plan?</span> <button type="submit" class="button">Make a key and a message for the chat</button>
+</form>
+{{else}}
+<form method="post" action="/wp-admin/ai-access#cai-{{.Key}}" class="cai-make"><input type="hidden" name="_wpnonce" value="{{$.Data.Nonce}}" /><input type="hidden" name="do" value="connect" /><input type="hidden" name="client" value="{{.Key}}" />
+<button type="submit" class="button button-primary">Create my {{.Name}} line</button>
+<span class="description">Makes a key named after the app with your permissions and the line to paste. {{.Where}}</span>
+</form>
+{{end}}
+{{if and .Connected (not .Result)}}<p class="cai-manage">{{if .OAuth}}It is connected. Remove it under <a href="#cai-grants">Connected applications</a>.{{else}}It has a key. Keys are listed under <a href="/wp-admin/profile#application-passwords-section">Profile &rsaquo; Application Passwords</a>, where you can revoke them.{{end}}</p>{{end}}
+</div>
+</details>
+{{end}}</div>
+<footer class="cai-tray__foot"><span>MCP address</span><code>{{.Endpoint}}</code><button type="button" class="button-link cai-copy" data-copy="{{.Endpoint}}">Copy</button></footer>
+</section>
+
+<div class="cai-grid">
+<section class="cai-card">
+<h2>What you can ask</h2>
+<p class="cai-card__lede">Write the way you would to a person. Copy one to try it:</p>
+<ul class="cai-prompts">{{range .Prompts}}<li><span>{{.}}</span><button type="button" class="button-link cai-copy" data-copy="{{.}}">Copy</button></li>{{end}}</ul>
+<div class="cai-chips" aria-label="What it can work on">{{range .Abilities}}<span>{{.}}</span>{{end}}</div>
+</section>
+<section class="cai-card">
+<h2>Safe by design</h2>
+<ul class="cai-safe">
+<li><strong>Works as you.</strong> It can do only what your account can do.</li>
+<li><strong>Asks first.</strong> It checks with you before turning plugins on or off.</li>
+<li><strong>Everything is logged.</strong> Every change shows under Activity below.</li>
+<li><strong>Revoke any time.</strong> Remove a key or a connection and it stops at once.</li>
+</ul>
+<h3>Site builder skill</h3>
+<p class="cai-card__lede">Playbooks for company sites, stores and forums. Unzip into <code>~/.claude/skills/</code> or upload it as a skill in Claude.</p>
+<p><a class="button" href="{{.SkillURL}}">Download {{.SkillName}}.zip</a></p>
+</section>
+</div>
+
+<details class="cai-dev"{{if .ConnectOther}} open{{end}}>
+<summary>For developers</summary>
+{{if .ConnectOther}}{{with .Connect}}<div class="notice notice-success inline ai-connect-result" role="alert">
 <p><strong>Application Password &#8220;{{.Name}}&#8221; created.</strong> It is shown only now: copy what you need before leaving this page. Revoke it any time under <a href="/wp-admin/profile#application-passwords-section">Profile &rsaquo; Application Passwords</a>.</p>
 <p><label for="ai-cc"><strong>Claude Code</strong> &#8212; run once in a terminal; the pursae tools load in new sessions:</label></p>
-<textarea id="ai-cc" class="large-text code" rows="3" readonly onclick="this.select()">{{.ClaudeCode}}</textarea>
-<p><label for="ai-chat"><strong>Or paste into the chat</strong> &#8212; with the <em>pursae-site-builder</em> skill installed, Claude connects from these lines (it also works in a session that is already running):</label></p>
-<textarea id="ai-chat" class="large-text code" rows="3" readonly onclick="this.select()">{{.Chat}}</textarea>
+<textarea id="ai-cc" class="large-text code" rows="3" readonly data-select-on-focus>{{.ClaudeCode}}</textarea>
+<p><label for="ai-chat"><strong>Or paste into the chat</strong> &#8212; with the <em>pursae-site-builder</em> skill installed, Claude connects from these lines:</label></p>
+<textarea id="ai-chat" class="large-text code" rows="3" readonly data-select-on-focus>{{.Chat}}</textarea>
 <p><label for="ai-env"><strong>Scripts and the skill&#8217;s harness</strong> (<code>scripts/pursae_mcp.py</code>):</label></p>
-<input id="ai-env" type="text" class="large-text code" readonly value="{{.Env}}" onclick="this.select()" />
-</div>{{end}}
+<input id="ai-env" type="text" class="large-text code" readonly value="{{.Env}}" data-select-on-focus />
+</div>{{end}}{{end}}
 <form method="post" action="/wp-admin/ai-access"><input type="hidden" name="_wpnonce" value="{{.Nonce}}" /><input type="hidden" name="do" value="connect" />
 <table class="form-table" role="presentation"><tbody>
 <tr><th scope="row"><label for="ai-app-name">Connection name</label></th><td><input type="text" id="ai-app-name" name="app_name" class="regular-text" value="Claude" />
-<p class="description">Creates an Application Password for <strong>{{.Login}}</strong> with all of your permissions and shows the ready-made <code>claude mcp add</code> command. For narrower access, create a password with scopes on your <a href="/wp-admin/profile#application-passwords-section">profile</a>.</p>
-<p><input type="submit" class="button button-primary" value="Create password and command" /></p></td></tr>
-<tr><th scope="row">Site builder skill</th><td><p><a class="button" href="{{.SkillURL}}">Download {{.SkillName}}.zip</a></p>
-<p class="description">Playbooks for company sites, stores and forums, the section cheat sheet and a small harness that calls this MCP server without a client. Unzip into <code>~/.claude/skills/</code> (Claude Code) or upload it as a skill in Claude. MCP clients also find it as <code>pursae-skill://</code> resources and as the <code>build_site</code> prompt.</p></td></tr>
-<tr><th scope="row">With OAuth instead</th><td><input type="text" class="large-text code" readonly value="{{.ConnectOAuth}}" onclick="this.select()" />
-<p class="description">No password to copy: run it, then <code>/mcp</code> in Claude Code and choose Authenticate; approve the consent screen with the scopes you want.</p></td></tr>
-</tbody></table>
-</form>
-
-<h2>Connect an AI tool</h2>
-<table class="form-table" role="presentation"><tbody>
-<tr><th scope="row">MCP endpoint</th><td><input type="text" class="large-text code" readonly value="{{.Endpoint}}" data-select-on-focus /><p class="description">Streamable HTTP. Clients that support remote servers sign in with OAuth on their own: add the endpoint and approve the consent screen.</p></td></tr>
+<p class="description">Creates a full-access Application Password for <strong>{{.Login}}</strong> with the <code>claude mcp add</code> command. For narrower access, create a password with scopes on your <a href="/wp-admin/profile#application-passwords-section">profile</a>.</p>
+<p><input type="submit" class="button" value="Create password and command" /></p></td></tr>
+<tr><th scope="row">With OAuth instead</th><td><input type="text" class="large-text code" readonly value="{{.ConnectOAuth}}" data-select-on-focus />
+<p class="description">No password to copy: run it, then <code>/mcp</code> in Claude Code and choose Authenticate.</p></td></tr>
+<tr><th scope="row">MCP endpoint</th><td><input type="text" class="large-text code" readonly value="{{.Endpoint}}" data-select-on-focus /><p class="description">Streamable HTTP. Clients that support remote servers sign in with OAuth on their own.</p></td></tr>
 <tr><th scope="row">Remote server config</th><td><textarea class="large-text code" rows="8" readonly data-select-on-focus>{{.RemoteConfig}}</textarea></td></tr>
 <tr><th scope="row">Local bridge</th><td><p>For clients that only start local (stdio) servers, sign in once on this computer, then use the bridge:</p>
 <p><input type="text" class="large-text code" readonly value="wpgo mcp login --url {{.SiteURL}}" data-select-on-focus /></p>
-<textarea class="large-text code" rows="8" readonly data-select-on-focus>{{.BridgeConfig}}</textarea>
-<p class="description">Or create an <a href="/wp-admin/profile#application-passwords-section">Application Password</a> with only the scopes the tool needs and pass <code>--user</code> and <code>--password</code>.</p></td></tr>
+<textarea class="large-text code" rows="8" readonly data-select-on-focus>{{.BridgeConfig}}</textarea></td></tr>
+<tr><th scope="row">Resources</th><td><p class="description">MCP clients also find the skill as <code>pursae-skill://</code> resources and as the <code>build_site</code> prompt.</p></td></tr>
 </tbody></table>
+</form>
+</details>
 
-<h2>Connected applications</h2>
+<h2 id="cai-grants">Connected applications</h2>
 <form method="post" action="/wp-admin/ai-access"><input type="hidden" name="_wpnonce" value="{{.Nonce}}" /><input type="hidden" name="do" value="revoke" />
 <table class="wp-list-table widefat fixed striped table-view-list">
 <thead><tr><th scope="col" class="manage-column column-primary">Application</th><th scope="col">User</th><th scope="col">Authorized</th><th scope="col">Last used</th><th scope="col">Scopes</th><th scope="col">Actions</th></tr></thead>
@@ -1046,4 +1166,5 @@
 <tbody>{{range .Activity}}<tr><td class="column-primary"><strong>{{.Tool}}</strong></td><td>{{.At}}</td><td>{{.User}}</td><td>{{.Client}}</td><td><code>{{.Method}} {{.Route}}</code></td><td>{{if ge .Status 400}}<span style="color:#d63638">{{.Status}}</span>{{else}}{{.Status}}{{end}}</td><td>{{.Duration}} ms</td><td>{{.IP}}</td></tr>
 {{else}}<tr class="no-items"><td class="colspanchange" colspan="8">No activity recorded.</td></tr>{{end}}</tbody></table>
 </div>
+<script>document.addEventListener("click",function(e){var b=e.target.closest(".cai-copy");if(!b)return;var t=b.getAttribute("data-copy");if(t===null){var f=b.closest(".cai-line").querySelector("textarea,input");t=f.value;f.select()}navigator.clipboard.writeText(t).then(function(){var o=b.textContent;b.textContent="Copied";b.classList.add("is-copied");setTimeout(function(){b.textContent=o;b.classList.remove("is-copied")},1600)})});</script>
 {{end}}{{template "admin-footer" .}}{{end}}

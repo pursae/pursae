@@ -1,0 +1,92 @@
+{{define "admin/theme-install-modern"}}{{template "admin-header" .}}{{with .Data}}
+<div class="wrap pm-home pm-plugins pm-themes">
+<h1 class="screen-reader-text">Add Themes</h1>
+<nav class="pm-tabs" aria-label="Filter themes list">
+	<a class="pm-tab{{if eq .Browse "library"}} is-current{{end}}" href="/wp-admin/theme-install"{{if eq .Browse "library"}} aria-current="page"{{end}}><span class="pm-tab__in"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><rect x="2" y="2" width="5" height="5" rx="1.4" fill="currentColor" opacity=".25"/><rect x="2.7" y="2.7" width="4" height="4" rx="1" stroke="currentColor" stroke-width="1.4"/><rect x="9.3" y="2.7" width="4" height="4" rx="1" stroke="currentColor" stroke-width="1.4"/><rect x="2.7" y="9.3" width="4" height="4" rx="1" stroke="currentColor" stroke-width="1.4"/><rect x="9.3" y="9.3" width="4" height="4" rx="1" stroke="currentColor" stroke-width="1.4"/></svg>Library</span></a>
+	<a class="pm-tab{{if eq .Browse "all"}} is-current{{end}}" href="/wp-admin/theme-install?browse=all"{{if eq .Browse "all"}} aria-current="page"{{end}}><span class="pm-tab__in">All</span></a>
+	<a class="pm-tab{{if eq .Browse "bundled"}} is-current{{end}}" href="/wp-admin/theme-install?browse=bundled"{{if eq .Browse "bundled"}} aria-current="page"{{end}}><span class="pm-tab__in">Bundled</span></a>
+	<a class="pm-tab{{if eq .Browse "uploaded"}} is-current{{end}}" href="/wp-admin/theme-install?browse=uploaded"{{if eq .Browse "uploaded"}} aria-current="page"{{end}}><span class="pm-tab__in">Uploaded</span></a>
+	<span class="pm-grow"></span>
+	<a class="pm-btn{{if eq .Browse "upload"}} is-on{{end}}" href="{{if eq .Browse "upload"}}/wp-admin/theme-install{{else}}/wp-admin/theme-install?browse=upload{{end}}"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M8 10.5V2.5M4.8 5.6 8 2.4l3.2 3.2M2.5 10v2.2c0 .7.6 1.3 1.3 1.3h8.4c.7 0 1.3-.6 1.3-1.3V10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>{{if eq .Browse "upload"}}Browse Themes{{else}}Upload Theme{{end}}</a>
+</nav>
+<hr class="wp-header-end">
+{{template "notices" $}}
+
+{{if eq .Browse "upload"}}
+<section class="pm-tray pm-themes__upload" aria-labelledby="pm-themes-upload">
+	<header class="pm-tray__head"><h2 id="pm-themes-upload">Upload Theme</h2></header>
+	<div class="pm-tray__panel">
+		<p class="install-help">If you have a theme package (a .zip with <code>theme.json</code>, <code>templates/</code> and <code>assets/</code>), you may install it by uploading it here.</p>
+		<form method="post" enctype="multipart/form-data" class="wp-upload-form pm-themes__upform" action="/wp-admin/theme-install">
+			<input type="hidden" name="_wpnonce" value="{{.UploadNonce}}" />
+			<label class="screen-reader-text" for="themezip">Theme zip file</label>
+			<input type="file" id="themezip" name="themezip" accept=".zip" />
+			<input type="submit" name="install-theme-submit" id="install-theme-submit" class="pm-btn pm-btn--primary" value="Install Now" />
+		</form>
+		<p class="description">Packages up to {{.MaxSize}}. An uploaded theme with the same slug is replaced when the package is a newer version. See <code>docs/theme-package.md</code> for the format.</p>
+	</div>
+</section>
+{{else}}
+<div class="pm-plugins__bar pm-themes__bar">
+	<form class="pm-search" method="get" action="/wp-admin/theme-install" role="search">
+		<input type="hidden" name="browse" value="{{.Browse}}" />{{if .Category}}<input type="hidden" name="category" value="{{.Category}}" />{{end}}
+		<label class="pm-search__box"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="7" cy="7" r="4.6" stroke="currentColor" stroke-width="1.5"/><path d="m10.5 10.5 3 3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg><span class="screen-reader-text">Search Themes</span><input type="search" name="search" value="{{.Search}}" id="wp-filter-search-input" placeholder="Search themes" autocomplete="off" spellcheck="false" /></label>
+	</form>
+	<span class="pm-plugins__count">{{.Count}} themes</span>
+</div>
+
+<div class="pm-themes__body{{if and (eq .Browse "library") (gt (len .Categories) 1)}} has-cats{{end}}">
+	{{if and (eq .Browse "library") (gt (len .Categories) 1)}}
+	<nav class="pm-themes__cats" aria-label="Filter themes by category">
+		<h2 class="pm-themes__cats-title">Categories</h2>
+		<ul>{{range .Categories}}<li><a href="{{.URL}}"{{if .Current}} class="is-current" aria-current="page"{{end}}><span>{{.Label}}</span><span class="pm-themes__n">{{.Count}}</span></a></li>{{end}}</ul>
+	</nav>
+	{{end}}
+	<div class="pm-themes__main">
+		{{if eq .Browse "library"}}
+		{{if .LibraryNotice}}<div class="notice notice-warning inline wpgo-library-unavailable"><p>{{.LibraryNotice}}</p></div>{{end}}
+		<p class="pm-themes__help">{{if .FromManager}}Ready-made themes from Pursae Manager. <strong>Install</strong> adds a theme to Appearance &rsaquo; Themes like an uploaded package; themes with demo content can be installed, activated and filled with their sample pages, posts, menus and widgets in one step. <strong>Live Preview</strong> shows a theme with its demo content before you install anything.{{else}}Ready-made themes. <strong>Install</strong> adds a theme to Appearance &rsaquo; Themes like an uploaded package; themes with demo content can be installed, activated and filled with their sample pages, posts, menus and widgets in one step. <strong>Live Preview</strong> shows a theme with its demo content before you install anything.{{end}}</p>
+		{{if or .Recommended .Previews}}<div class="pm-themes__extras">
+		{{if .Recommended}}<form method="post" action="/wp-admin/theme-install?action=install-recommended" class="wpgo-install-recommended"><input type="hidden" name="_wpnonce" value="{{.RecommendedNonce}}" /><span class="description">{{.Recommended}} recommended theme{{if ne .Recommended 1}}s are{{else}} is{{end}} not installed yet.</span> <input type="submit" class="pm-btn" value="Install recommended themes" /></form>{{end}}
+		{{if .Previews}}<form method="post" action="/wp-admin/theme-preview" class="wpgo-clear-previews"><input type="hidden" name="_wpnonce" value="{{.PreviewsNonce}}" /><input type="hidden" name="action" value="clear" /><span class="description">{{.Previews}} theme preview{{if ne .Previews 1}}s are{{else}} is{{end}} kept for quick viewing.</span> <button type="submit" class="button-link">Clear theme previews</button></form>{{end}}
+		</div>{{end}}
+		{{else}}
+		<p class="pm-themes__help">Bundled themes are compiled into Pursae, and theme packages (a zip of <code>theme.json</code>, templates and assets, no code) are installed from the <a href="/wp-admin/theme-install">Library</a> or with <strong>Upload Theme</strong>.</p>
+		{{end}}
+		{{if .Cards}}
+		<div class="theme-browser content-filterable rendered">
+			<div class="themes wp-clearfix">
+			{{range .Cards}}
+			<div class="theme{{if .Active}} active{{end}}" data-slug="{{.Slug}}" tabindex="0">
+				<div class="theme-screenshot">
+					{{if .Screenshot}}<img src="{{.Screenshot}}" alt="" loading="lazy" />{{end}}
+				</div>
+				{{if .UpdateURL}}<div class="update-message notice inline notice-warning notice-alt"><p>New version available. <a class="button-link" href="{{.UpdateURL}}" aria-label="Update {{.Name}} now">Update now</a></p></div>
+				{{else if .Installed}}<div class="notice notice-success notice-alt inline"><p>Installed{{if and .Package (not .Library)}} &middot; uploaded package{{end}}</p></div>{{end}}
+				{{if .Installed}}<a class="more-details" href="/wp-admin/themes?theme={{.Slug}}">Details &amp; Preview</a>{{else if .DemoPreviewURL}}<a class="more-details wpgo-live-preview" href="{{.DemoPreviewURL}}" aria-label="Live Preview {{.Name}} with its demo content">Live Preview</a>{{end}}
+				<div class="theme-author">By {{.Author}}</div>
+				<div class="theme-id-container">
+					<h3 class="theme-name" title="{{.Name}}">{{.Name}}{{if or .CategoryLabel .Style}}<span class="wpgo-theme-meta">{{.CategoryLabel}}{{if and .CategoryLabel .Style}} &middot; {{end}}{{.Style}}</span>{{end}}</h3>
+					<div class="theme-actions">
+					{{if .InstallURL}}<a class="button button-primary button-compact theme-install" data-slug="{{.Slug}}" href="{{.InstallURL}}" aria-label="Install {{.Name}}">Install</a>
+						{{if .DemoURL}}<a class="button button-compact theme-install wpgo-install-demo" href="{{.DemoURL}}" aria-label="Install {{.Name}}, activate it and import its demo content">Install &amp; Import Demo</a>{{end}}
+						{{if and .DemoPreviewURL (not .DemoURL)}}<a class="button button-compact preview install-theme-preview" href="{{.DemoPreviewURL}}" aria-label="Live Preview {{.Name}}">Live Preview</a>{{end}}
+					{{else if .UpdateURL}}<a class="button button-primary button-compact theme-install update" href="{{.UpdateURL}}" aria-label="Update {{.Name}} to version {{.NewVersion}}">Update</a>
+						{{if not .Active}}<a class="button button-compact activate" href="{{.ActivateURL}}" aria-label="Activate {{.Name}}">Activate</a>{{end}}
+						{{if .DemoPreviewURL}}<a class="button button-compact preview install-theme-preview" href="{{.DemoPreviewURL}}" aria-label="Live Preview {{.Name}} {{.NewVersion}}">Live Preview</a>{{end}}
+					{{else if .Active}}<button class="button button-primary button-compact disabled">Activated</button>
+						<a class="button button-compact load-customize" href="{{customizeURL}}">Customize</a>
+					{{else}}<a class="button button-primary button-compact activate" href="{{.ActivateURL}}" aria-label="Activate {{.Name}}">Activate</a>
+						<a class="button button-compact preview install-theme-preview" href="{{if .DemoPreviewURL}}{{.DemoPreviewURL}}{{else}}{{.PreviewURL}}{{end}}" aria-label="Live Preview {{.Name}}">Live Preview</a>{{end}}
+					</div>
+				</div>
+			</div>
+			{{end}}
+			</div>
+		</div>
+		{{else}}<p class="no-themes pm-themes__empty">No themes found. Try a different search.</p>{{end}}
+	</div>
+</div>
+{{end}}
+</div>
+{{end}}{{template "admin-footer" .}}{{end}}

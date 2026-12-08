@@ -1,0 +1,721 @@
+/**
+ * Pursae Modern › left menu.
+ *
+ * A dark sidebar on top of WordPress's own #adminmenu markup (partials/admin-menu.html): 224px wide,
+ * 32px rows with rounded hover/current states, the open section's submenu drawn as a tree. The icons
+ * are the Classic ones (dashicons and plugin SVGs); only their size and colour change. The toolbar
+ * (#wpadminbar) stays fixed at the top on every width. Every rule is scoped to
+ * body.admin-theme-pursae-modern so it also outranks the colour scheme's #adminmenu rules.
+ */
+
+body.admin-theme-pursae-modern {
+	--pm-menu-w: 224px;
+	--pm-menu-bg: #141414;
+	--pm-menu-edge: #222;
+	--pm-menu-hover: #1c1c1c;
+	--pm-menu-current: #202020;
+	--pm-menu-text: #9a9a9a;
+	--pm-menu-text-hover: #b4b4b4;
+	--pm-menu-text-sub: #b4b4b4;
+	--pm-menu-text-current: #ededed;
+	--pm-menu-tree: #333;
+}
+
+
+/* The thin toolbar stays fixed at the top, also below 600px where WordPress lets it scroll away. */
+@media screen and (max-width: 600px) {
+	body.admin-theme-pursae-modern #wpadminbar { position: fixed; }
+}
+
+/* ---- Frame ------------------------------------------------------------------------------------ */
+
+body.admin-theme-pursae-modern #adminmenuback,
+body.admin-theme-pursae-modern #adminmenuwrap,
+body.admin-theme-pursae-modern #adminmenu {
+	background: var(--pm-menu-bg);
+}
+body.admin-theme-pursae-modern #adminmenuback {
+	border-right: .5px solid var(--pm-menu-edge);
+	box-sizing: border-box;
+}
+
+@media screen and (min-width: 961px) {
+	body.admin-theme-pursae-modern:not(.folded) #adminmenuback,
+	body.admin-theme-pursae-modern:not(.folded) #adminmenuwrap,
+	body.admin-theme-pursae-modern:not(.folded) #adminmenu {
+		width: var(--pm-menu-w);
+	}
+	body.admin-theme-pursae-modern:not(.folded) #wpcontent,
+	body.admin-theme-pursae-modern:not(.folded) #wpfooter {
+		margin-left: var(--pm-menu-w);
+	}
+}
+
+@media screen and (min-width: 961px), screen and (max-width: 782px) {
+body.admin-theme-pursae-modern:not(.folded) #adminmenu {
+	margin: 0;
+	padding: 10px 12px 14px;
+	box-sizing: border-box;
+}
+
+/* ---- Top-level rows --------------------------------------------------------------------------- */
+
+body.admin-theme-pursae-modern:not(.folded) #adminmenu li.menu-top {
+	min-height: 0; /* WordPress: 34px, which made the rows 2px taller apart than the reference */
+	margin: 0 0 2px;
+	border: 0;
+	border-radius: 8px;
+	background: transparent;
+}
+body.admin-theme-pursae-modern:not(.folded) #adminmenu a.menu-top {
+	display: flex;
+	align-items: center;
+	gap: 11px;
+	height: 30px;
+	padding: 0 10px;
+	box-sizing: border-box;
+	border-radius: 8px;
+	background: transparent;
+	color: var(--pm-menu-text);
+	font-size: 13px;
+	line-height: 20px;
+	letter-spacing: -.01em;
+	transition: background-color .15s, color .15s;
+}
+body.admin-theme-pursae-modern:not(.folded) #adminmenu .wp-menu-name {
+	flex: 1;
+	min-width: 0;
+	padding: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+/* Classic icons, 18px and muted. */
+body.admin-theme-pursae-modern:not(.folded) #adminmenu div.wp-menu-image {
+	float: none;
+	flex: none;
+	width: 18px;
+	height: 18px;
+	background-size: 18px auto;
+	background-position: center;
+	opacity: 1;
+}
+body.admin-theme-pursae-modern:not(.folded) #adminmenu div.wp-menu-image:before {
+	width: 18px;
+	height: 18px;
+	padding: 0;
+	font-size: 18px;
+	line-height: 18px;
+	color: var(--pm-menu-text);
+	transition: color .15s;
+}
+body.admin-theme-pursae-modern:not(.folded) #adminmenu div.wp-menu-image img {
+	width: 18px;
+	height: 18px;
+	padding: 0;
+	opacity: .7;
+}
+body.admin-theme-pursae-modern:not(.folded) #adminmenu div.wp-menu-image.svg {
+	filter: grayscale(1);
+	opacity: .65;
+}
+
+}
+
+/* Hover and keyboard focus. */
+/* The hover colour goes on the row (a.menu-top) only, never on the li: the li also holds the open
+   submenu, whose background would then show a lighter strip beside it. */
+body.admin-theme-pursae-modern #adminmenu li.menu-top,
+body.admin-theme-pursae-modern #adminmenu li.menu-top:hover,
+body.admin-theme-pursae-modern #adminmenu li.opensub {
+	background: transparent;
+}
+body.admin-theme-pursae-modern #adminmenu li.menu-top:not(.current):not(.wp-has-current-submenu):hover > a.menu-top,
+body.admin-theme-pursae-modern #adminmenu li.opensub > a.menu-top,
+body.admin-theme-pursae-modern #adminmenu li > a.menu-top:focus,
+body.admin-theme-pursae-modern #adminmenu a.menu-top:hover {
+	background: var(--pm-menu-hover);
+	color: var(--pm-menu-text-hover);
+}
+body.admin-theme-pursae-modern #adminmenu li.menu-top:hover div.wp-menu-image:before,
+body.admin-theme-pursae-modern #adminmenu li.opensub div.wp-menu-image:before,
+body.admin-theme-pursae-modern #adminmenu li a:focus div.wp-menu-image:before {
+	color: var(--pm-menu-text-hover);
+}
+/* WordPress marks a hovered or focused link with a 4px white inset bar on the left; Modern shows the
+   row background instead (and an outline for keyboard focus). */
+body.admin-theme-pursae-modern #adminmenu a:hover,
+body.admin-theme-pursae-modern #adminmenu a:focus,
+body.admin-theme-pursae-modern.folded #adminmenu .wp-submenu-head:hover {
+	box-shadow: none;
+}
+body.admin-theme-pursae-modern #adminmenu .wp-submenu a:focus-visible {
+	outline: 2px solid #3858e9;
+	outline-offset: -2px;
+}
+body.admin-theme-pursae-modern #adminmenu li > a.menu-top:focus-visible {
+	outline: 2px solid #3858e9;
+	outline-offset: 1px;
+	box-shadow: none;
+}
+
+/* The current section. */
+body.admin-theme-pursae-modern #adminmenu li.current a.menu-top,
+body.admin-theme-pursae-modern #adminmenu li.wp-has-current-submenu a.wp-has-current-submenu,
+body.admin-theme-pursae-modern.folded #adminmenu li.current.menu-top {
+	background: var(--pm-menu-current);
+	color: var(--pm-menu-text-current);
+	font-weight: 500;
+}
+body.admin-theme-pursae-modern #adminmenu li.current div.wp-menu-image:before,
+body.admin-theme-pursae-modern #adminmenu li.wp-has-current-submenu div.wp-menu-image:before,
+body.admin-theme-pursae-modern #adminmenu a.current:hover div.wp-menu-image:before {
+	color: var(--pm-menu-text-current);
+}
+body.admin-theme-pursae-modern #adminmenu li.wp-has-current-submenu div.wp-menu-image.svg,
+body.admin-theme-pursae-modern #adminmenu li.current div.wp-menu-image.svg {
+	opacity: 1;
+}
+/* No arrow pointing into the content. */
+body.admin-theme-pursae-modern ul#adminmenu a.wp-has-current-submenu:after,
+body.admin-theme-pursae-modern ul#adminmenu > li.current > a.current:after,
+body.admin-theme-pursae-modern #adminmenu li.wp-has-submenu.wp-not-current-submenu.opensub:hover:after,
+body.admin-theme-pursae-modern #adminmenu li.wp-has-submenu.wp-not-current-submenu:focus-within:after {
+	display: none;
+}
+
+@media screen and (min-width: 961px), screen and (max-width: 782px) {
+/* ---- The open section's submenu, drawn as a tree ---------------------------------------------- */
+
+body.admin-theme-pursae-modern:not(.folded) #adminmenu .wp-has-current-submenu .wp-submenu,
+body.admin-theme-pursae-modern:not(.folded) #adminmenu .wp-has-current-submenu.opensub .wp-submenu {
+	position: static;
+	width: auto;
+	margin: 4px 0 0;
+	padding: 0;
+	background: transparent;
+	box-shadow: none;
+}
+body.admin-theme-pursae-modern:not(.folded) #adminmenu .wp-has-current-submenu .wp-submenu .wp-submenu-head {
+	display: none;
+}
+body.admin-theme-pursae-modern:not(.folded) #adminmenu .wp-has-current-submenu .wp-submenu li {
+	position: relative;
+	margin: 0;
+}
+body.admin-theme-pursae-modern:not(.folded) #adminmenu .wp-has-current-submenu .wp-submenu li:before {
+	content: "";
+	position: absolute;
+	top: -11px;
+	left: 0;
+	width: 40px;
+	height: 39.5px;
+	pointer-events: none;
+	background: no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='40.5' viewBox='0 0 40 40.5' fill='none'%3E%3Cpath d='M19.5 0.5V40M19.5 19C19.5 23 21.5 25 25.5 25H33' stroke='%23333' stroke-linecap='round'/%3E%3C/svg%3E");
+}
+body.admin-theme-pursae-modern:not(.folded) #adminmenu .wp-has-current-submenu .wp-submenu li:last-child:before {
+	height: 38px;
+	background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='40' viewBox='0 0 40 40' fill='none'%3E%3Cpath d='M19.5 0.5V19C19.5 23 21.5 25 25.5 25H33' stroke='%23333' stroke-linecap='round'/%3E%3C/svg%3E");
+}
+body.admin-theme-pursae-modern:not(.folded) #adminmenu .wp-has-current-submenu .wp-submenu a {
+	display: flex;
+	align-items: center;
+	height: 28px;
+	padding: 0 10px 0 39px;
+	box-sizing: border-box;
+	border-radius: 8px;
+	color: var(--pm-menu-text-sub);
+	font-size: 13px;
+	line-height: 20px;
+	letter-spacing: -.005em;
+	transition: background-color .15s, color .15s;
+}
+/* Hover: no row background, a thin white line under the text only. */
+body.admin-theme-pursae-modern:not(.folded) #adminmenu .wp-has-current-submenu .wp-submenu a:hover,
+body.admin-theme-pursae-modern:not(.folded) #adminmenu .wp-has-current-submenu .wp-submenu a:focus,
+body.admin-theme-pursae-modern:not(.folded) #adminmenu .wp-has-current-submenu .wp-submenu li.current a:hover {
+	background: transparent;
+	color: var(--pm-menu-text-current);
+	box-shadow: none;
+	text-decoration: underline;
+	text-decoration-color: #ededed;
+	text-decoration-thickness: 1px;
+	text-underline-offset: 5px;
+}
+body.admin-theme-pursae-modern:not(.folded) #adminmenu .wp-has-current-submenu .wp-submenu li.current a,
+body.admin-theme-pursae-modern:not(.folded) #adminmenu .wp-has-current-submenu .wp-submenu li.current a:hover {
+	color: var(--pm-menu-text-current);
+	font-weight: 500;
+}
+
+}
+
+/* ---- Fly-out submenus of the other sections --------------------------------------------------- */
+
+body.admin-theme-pursae-modern #adminmenu .wp-not-current-submenu .wp-submenu,
+body.admin-theme-pursae-modern.folded #adminmenu .wp-has-current-submenu .wp-submenu {
+	min-width: 180px;
+	padding: 6px;
+	border: .5px solid #2a2a2a;
+	border-radius: 10px;
+	background: #1a1a1a;
+	box-shadow: 0 8px 24px rgb(0 0 0 / .45);
+}
+@media screen and (min-width: 961px), screen and (max-width: 782px) {
+	body.admin-theme-pursae-modern:not(.folded) #adminmenu .wp-not-current-submenu .wp-submenu {
+		left: calc(100% + 6px);
+	}
+}
+body.admin-theme-pursae-modern #adminmenu .wp-not-current-submenu .wp-submenu .wp-submenu-head,
+body.admin-theme-pursae-modern.folded #adminmenu .wp-submenu .wp-submenu-head {
+	padding: 6px 10px 4px;
+	color: var(--pm-menu-text);
+	font-size: 11px;
+	font-weight: 500;
+	background: transparent;
+}
+body.admin-theme-pursae-modern #adminmenu .wp-not-current-submenu .wp-submenu a,
+body.admin-theme-pursae-modern.folded #adminmenu .wp-submenu a {
+	padding: 6px 10px;
+	border-radius: 6px;
+	color: var(--pm-menu-text-sub);
+	font-size: 13px;
+	line-height: 18px;
+}
+body.admin-theme-pursae-modern #adminmenu .wp-not-current-submenu .wp-submenu a:hover,
+body.admin-theme-pursae-modern #adminmenu .wp-not-current-submenu .wp-submenu a:focus,
+body.admin-theme-pursae-modern.folded #adminmenu .wp-submenu a:hover {
+	background: transparent;
+	color: var(--pm-menu-text-current);
+	box-shadow: none;
+	text-decoration: underline;
+	text-decoration-color: #ededed;
+	text-decoration-thickness: 1px;
+	text-underline-offset: 4px;
+}
+
+/* ---- Separators, counters, collapse button ---------------------------------------------------- */
+
+body.admin-theme-pursae-modern #adminmenu li.wp-menu-separator {
+	height: 1px;
+	margin: 8px 10px 12px;
+	background: var(--pm-menu-edge);
+}
+body.admin-theme-pursae-modern #adminmenu div.separator { display: none; }
+/* "Native plugins" / "Third-party plugins": the plugins' menus under Settings (pmMenuGroups, admin.go) */
+body.admin-theme-pursae-modern #adminmenu li.wp-menu-separator.pm-menu-label {
+	display: flex;
+	align-items: flex-end;
+	height: auto;
+	margin: 14px 10px 6px;
+	padding: 12px 8px 2px;
+	border-top: 1px solid var(--pm-menu-edge);
+	background: transparent;
+}
+body.admin-theme-pursae-modern #adminmenu .pm-menu-label__text {
+	color: #666;
+	font-size: 11px;
+	font-weight: 500;
+	line-height: 14px;
+	letter-spacing: .04em;
+	text-transform: uppercase;
+}
+body.admin-theme-pursae-modern.folded #adminmenu .pm-menu-label__text { display: none; }
+body.admin-theme-pursae-modern.folded #adminmenu li.wp-menu-separator.pm-menu-label { padding: 0; margin: 8px 10px 12px; }
+/* Tablet (783–960px) folds the menu with .auto-fold instead of .folded: the group label must fold too, or it spills out of the icon rail. */
+@media screen and (min-width: 783px) and (max-width: 960px) {
+	body.admin-theme-pursae-modern.auto-fold #adminmenu .pm-menu-label__text { display: none; }
+	body.admin-theme-pursae-modern.auto-fold #adminmenu li.wp-menu-separator.pm-menu-label { height: 1px; padding: 0; margin: 8px 10px 12px; border-top: 0; background: var(--pm-menu-edge); }
+}
+
+body.admin-theme-pursae-modern #adminmenu .awaiting-mod,
+body.admin-theme-pursae-modern #adminmenu .update-plugins,
+body.admin-theme-pursae-modern #adminmenu .menu-counter,
+body.admin-theme-pursae-modern #adminmenu li a.wp-has-current-submenu .update-plugins,
+body.admin-theme-pursae-modern #adminmenu li.current a .awaiting-mod,
+body.admin-theme-pursae-modern #adminmenu li.menu-top:hover > a .update-plugins,
+body.admin-theme-pursae-modern #adminmenu li:hover a .awaiting-mod {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	min-width: 20px;
+	height: 18px;
+	margin: 0 0 0 4px;
+	padding: 0 5px;
+	box-sizing: border-box;
+	border: .5px solid #333;
+	border-radius: 6px;
+	background: #242424;
+	color: var(--pm-menu-text-sub);
+	font-size: 11px;
+	font-weight: 500;
+	line-height: 1;
+	vertical-align: middle;
+}
+/* An empty counter stays hidden, also in the hover/current states above (same specificity, later rule). */
+body.admin-theme-pursae-modern #adminmenu .awaiting-mod.count-0,
+body.admin-theme-pursae-modern #adminmenu .update-plugins.count-0,
+body.admin-theme-pursae-modern #adminmenu li.current a .awaiting-mod.count-0,
+body.admin-theme-pursae-modern #adminmenu li:hover a .awaiting-mod.count-0,
+body.admin-theme-pursae-modern #adminmenu li a.wp-has-current-submenu .update-plugins.count-0,
+body.admin-theme-pursae-modern #adminmenu li.menu-top:hover > a .update-plugins.count-0 { display: none; }
+
+body.admin-theme-pursae-modern #collapse-button {
+	height: 32px;
+	margin-top: 8px;
+	border-radius: 8px;
+	color: var(--pm-menu-text);
+	font-size: 13px;
+}
+body.admin-theme-pursae-modern #collapse-button:hover,
+body.admin-theme-pursae-modern #collapse-button:focus {
+	background: var(--pm-menu-hover);
+	color: var(--pm-menu-text-hover);
+	box-shadow: none; /* WordPress's 4px inset bar, as on the menu links */
+}
+body.admin-theme-pursae-modern #collapse-button:focus-visible {
+	outline: 2px solid #3858e9;
+	outline-offset: 1px;
+}
+
+/* ---- Foot of the menu: help card and the signed-in user (partials/admin-menu.html) ------------- */
+
+body.admin-theme-pursae-modern .pm-menu-foot { display: none; }
+@media screen and (min-width: 961px), screen and (max-width: 782px) {
+	/* The menu is a column the height of the window: the rows scroll, the foot stays at the bottom. */
+	body.admin-theme-pursae-modern:not(.folded) #adminmenuwrap {
+		position: fixed !important;
+		top: var(--pm-bar-h, 56px) !important;
+		bottom: 0;
+		display: flex;
+		flex-direction: column;
+	}
+	body.admin-theme-pursae-modern:not(.folded) #adminmenu {
+		flex: 1 1 auto;
+		min-height: 0;
+		overflow-y: auto;
+		scrollbar-width: none;
+	}
+	body.admin-theme-pursae-modern:not(.folded) #adminmenu::-webkit-scrollbar { display: none; }
+	/* Fly-outs of a scrolling list would be clipped: only the open section's tree shows. */
+	body.admin-theme-pursae-modern:not(.folded) #adminmenu .wp-not-current-submenu .wp-submenu { display: none; }
+	body.admin-theme-pursae-modern:not(.folded) .pm-menu-foot { display: block; flex: none; }
+}
+body.admin-theme-pursae-modern .pm-help-card {
+	position: relative;
+	margin: 8px 12px 12px;
+	padding: 13px 14px 14px;
+	border: .5px solid #2a2a2a;
+	border-radius: 12px;
+	background: #1a1a1a;
+	box-shadow: 0 1px 2px rgb(0 0 0 / .5);
+	font-family: "Geist", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+body.admin-theme-pursae-modern .pm-help-card p { margin: 0; padding: 0; }
+body.admin-theme-pursae-modern .pm-help-card__title { padding-right: 24px !important; color: #ededed; font-size: 13px; font-weight: 500; line-height: 20px; letter-spacing: -.005em; }
+body.admin-theme-pursae-modern .pm-help-card__text { margin-top: 6px !important; color: #9a9a9a; font-size: 12px; line-height: 17px; }
+body.admin-theme-pursae-modern .pm-help-card__close {
+	position: absolute;
+	top: 9px;
+	right: 9px;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 22px;
+	height: 22px;
+	padding: 0;
+	border: 0;
+	border-radius: 6px;
+	background: transparent;
+	color: #808080;
+	cursor: pointer;
+}
+body.admin-theme-pursae-modern .pm-help-card__close:hover { background: #242424; color: #ededed; }
+body.admin-theme-pursae-modern .pm-help-card__btn,
+body.admin-theme-pursae-modern .pm-help-card__btn:focus {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	height: 30px;
+	margin-top: 12px;
+	border-radius: 8px;
+	background: linear-gradient(#272727, #1d1d1d);
+	box-shadow: inset 0 -1px 0 rgb(0 0 0 / .25), inset 0 1px 0 rgb(255 255 255 / .08), 0 2px 2px rgb(0 0 0 / .35);
+	color: #ededed;
+	font-size: 13px;
+	font-weight: 500;
+	text-decoration: none;
+}
+body.admin-theme-pursae-modern .pm-help-card__btn:hover { background: linear-gradient(#2d2d2d, #222); color: #fff; }
+body.admin-theme-pursae-modern .pm-help-card :focus-visible { outline: 2px solid var(--pm-h-focus); outline-offset: 1px; box-shadow: none; }
+
+body.admin-theme-pursae-modern .pm-menu-user,
+body.admin-theme-pursae-modern .pm-menu-user:focus {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	margin: 0;
+	padding: 12px 16px 14px;
+	border-top: .5px solid var(--pm-menu-edge, #222);
+	color: #ededed;
+	font-family: "Geist", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+	text-decoration: none;
+	transition: background-color .15s;
+}
+body.admin-theme-pursae-modern .pm-menu-user:hover { background: #1a1a1a; color: #ededed; }
+body.admin-theme-pursae-modern .pm-menu-user:focus-visible { outline: 2px solid var(--pm-h-focus); outline-offset: -2px; box-shadow: none; }
+body.admin-theme-pursae-modern .pm-menu-user__avatar { flex: none; width: 32px; height: 32px; border-radius: 50%; background: #222; }
+body.admin-theme-pursae-modern .pm-menu-user__text { display: flex; flex: 1; flex-direction: column; min-width: 0; }
+body.admin-theme-pursae-modern .pm-menu-user__name,
+body.admin-theme-pursae-modern .pm-menu-user__mail { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+body.admin-theme-pursae-modern .pm-menu-user__name { color: #ededed; font-size: 13px; font-weight: 500; line-height: 18px; }
+body.admin-theme-pursae-modern .pm-menu-user__mail { color: #808080; font-size: 12px; line-height: 16px; }
+body.admin-theme-pursae-modern .pm-menu-user__chev { flex: none; color: #808080; }
+body.admin-theme-pursae-modern button.pm-menu-user { box-sizing: border-box; width: 100%; border-right: 0; border-bottom: 0; border-left: 0; background: transparent; text-align: left; cursor: pointer; }
+body.admin-theme-pursae-modern button.pm-menu-user.is-open { background: #1a1a1a; }
+
+/* The account menu above the user row (js/user-menu.js) */
+body.admin-theme-pursae-modern .pm-menu-foot { position: relative; }
+body.admin-theme-pursae-modern .pm-user-menu {
+	position: absolute;
+	z-index: 30;
+	right: 10px;
+	bottom: 66px; /* just above the user row */
+	left: 10px;
+	box-sizing: border-box;
+	padding: 4px;
+	border: .5px solid #2a2a2a;
+	border-radius: 12px;
+	background: #191919;
+	box-shadow: 0 18px 40px rgb(0 0 0 / .5), inset 0 1px 0 rgb(255 255 255 / .03);
+	color: #ededed;
+	font-family: "Geist", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+	animation: pm-user-menu-in .14s ease-out;
+}
+body.admin-theme-pursae-modern .pm-user-menu[hidden] { display: none; }
+@keyframes pm-user-menu-in { from { opacity: 0; transform: translateY(4px); } }
+body.admin-theme-pursae-modern .pm-user-menu__who { display: flex; flex-direction: column; padding: 10px 10px 11px; border-bottom: .5px solid #262626; }
+body.admin-theme-pursae-modern .pm-user-menu__name { overflow: hidden; color: #ededed; font-size: 13px; font-weight: 600; line-height: 18px; text-overflow: ellipsis; white-space: nowrap; }
+body.admin-theme-pursae-modern .pm-user-menu__mail { overflow: hidden; color: #808080; font-size: 12px; line-height: 17px; text-overflow: ellipsis; white-space: nowrap; }
+body.admin-theme-pursae-modern .pm-user-menu__group { display: flex; flex-direction: column; gap: 1px; padding: 4px 0; }
+body.admin-theme-pursae-modern .pm-user-menu__group + .pm-user-menu__group,
+body.admin-theme-pursae-modern .pm-user-menu__scheme + .pm-user-menu__group { border-top: .5px solid #262626; }
+body.admin-theme-pursae-modern .pm-user-menu__group a {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	height: 32px;
+	padding: 0 8px;
+	border-radius: 7px;
+	color: #b4b4b4;
+	font-size: 13px;
+	text-decoration: none;
+	outline: 0;
+}
+body.admin-theme-pursae-modern .pm-user-menu__group a:is(:hover, :focus-visible) { background: #232323; color: #ededed; }
+body.admin-theme-pursae-modern .pm-user-menu__group .dashicons { width: 16px; height: 16px; color: #8a8a8a; font-size: 16px; line-height: 1; }
+body.admin-theme-pursae-modern .pm-user-menu__group a:hover .dashicons { color: #ededed; }
+body.admin-theme-pursae-modern .pm-user-menu__scheme { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; padding: 6px 4px; border-top: .5px solid #262626; }
+body.admin-theme-pursae-modern .pm-user-menu__scheme button {
+	height: 28px;
+	padding: 0;
+	border: 0;
+	border-radius: 7px;
+	background: transparent;
+	color: #8a8a8a;
+	font: inherit;
+	font-size: 12.5px;
+	cursor: pointer;
+}
+body.admin-theme-pursae-modern .pm-user-menu__scheme button:hover { color: #ededed; }
+body.admin-theme-pursae-modern .pm-user-menu__scheme button.is-active { background: #262626; box-shadow: inset 0 1px 0 rgb(255 255 255 / .05); color: #ededed; }
+body.admin-theme-pursae-modern .pm-user-menu__scheme button:focus-visible { outline: 2px solid var(--pm-h-focus); outline-offset: -2px; }
+
+/* ---- Search at the top of the menu (partials/admin-menu.html) --------------------------------- */
+
+body.admin-theme-pursae-modern .pm-menu-search { display: none; }
+@media screen and (min-width: 961px), screen and (max-width: 782px) {
+	body.admin-theme-pursae-modern:not(.folded) .pm-menu-search { display: block; flex: none; padding: 10px 12px 0; }
+	body.admin-theme-pursae-modern:not(.folded) #adminmenu { padding-top: 10px; }
+}
+body.admin-theme-pursae-modern .pm-menu-search__box {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	width: 100%;
+	height: 32px;
+	margin: 0;
+	padding: 0 7px 0 9px;
+	box-sizing: border-box;
+	border: .5px solid #262626;
+	border-radius: 7px;
+	background: #141414;
+	box-shadow: inset 0 1px 2px rgb(0 0 0 / .4);
+	color: #808080;
+	font: 12.5px/16px "Geist", ui-sans-serif, system-ui, sans-serif;
+	letter-spacing: -.005em;
+	text-align: left;
+	cursor: pointer;
+	transition: border-color .15s;
+}
+body.admin-theme-pursae-modern .pm-menu-search__box:hover { border-color: #2e2e2e; }
+body.admin-theme-pursae-modern .pm-menu-search__box:focus-visible { outline: 2px solid var(--pm-h-focus); outline-offset: 1px; }
+body.admin-theme-pursae-modern .pm-menu-search__box svg { flex: none; }
+body.admin-theme-pursae-modern .pm-menu-search__label { flex: 1; min-width: 0; overflow: hidden; color: #5c5c5c; text-overflow: ellipsis; white-space: nowrap; }
+body.admin-theme-pursae-modern .pm-menu-search kbd,
+body.admin-theme-pursae-modern .pm-palette kbd {
+	display: flex;
+	flex: none;
+	align-items: center;
+	height: 18px;
+	margin: 0;
+	padding: 0 5px;
+	box-sizing: border-box;
+	border: .5px solid #2e2e2e;
+	border-radius: 4px;
+	background: #1f1f1f;
+	color: #9a9a9a;
+	font: 11px/14px ui-monospace, "SF Mono", Menlo, monospace;
+}
+
+/* ---- Command palette (#pm-palette): light or dark with the content area ---------------------- */
+
+body.admin-theme-pursae-modern .pm-palette {
+	width: min(560px, calc(100vw - 32px));
+	max-width: none;
+	max-height: none;
+	margin: 12vh auto auto;
+	padding: 0;
+	overflow: hidden;
+	border: .5px solid var(--pm-h-card-edge, #e3e3e3);
+	border-radius: 12px;
+	background: var(--pm-h-card, #fff);
+	box-shadow: 0 20px 60px rgb(0 0 0 / .25);
+	color: var(--pm-h-ink, #151515);
+	font-family: "Geist", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+	letter-spacing: -.005em;
+	-webkit-font-smoothing: antialiased;
+	-moz-osx-font-smoothing: grayscale;
+}
+body.admin-theme-pursae-modern .pm-palette[open] { animation: pm-pal-in .14s ease-out; }
+body.admin-theme-pursae-modern .pm-palette::backdrop { background: rgb(0 0 0 / .6); }
+@keyframes pm-pal-in { from { opacity: 0; transform: translateY(-6px) scale(.985); } }
+@media (prefers-reduced-motion: reduce) { body.admin-theme-pursae-modern .pm-palette[open] { animation: none; } }
+body.admin-theme-pursae-modern .pm-palette__head {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	height: 48px;
+	padding: 0 16px;
+	border-bottom: .5px solid var(--pm-h-card-edge, #e3e3e3);
+	color: var(--pm-h-muted, #767676);
+}
+body.admin-theme-pursae-modern .pm-palette__head svg { flex: none; }
+body.admin-theme-pursae-modern .pm-palette input.pm-palette__input {
+	flex: 1;
+	min-width: 0;
+	height: 100%;
+	min-height: 0;
+	margin: 0;
+	padding: 0;
+	border: 0;
+	border-radius: 0;
+	background: transparent;
+	box-shadow: none;
+	color: var(--pm-h-ink, #151515);
+	font: 14px/21px inherit;
+	font-family: inherit;
+	outline: 0;
+}
+body.admin-theme-pursae-modern .pm-palette input.pm-palette__input::placeholder { color: var(--pm-h-muted, #767676); opacity: 1; }
+body.admin-theme-pursae-modern .pm-palette kbd { background: transparent; border-color: var(--pm-h-card-edge, #e3e3e3); color: var(--pm-h-ink-3, #5e5e5e); }
+body.admin-theme-pursae-modern .pm-palette__list { max-height: 50vh; margin: 0; padding: 6px; overflow-y: auto; list-style: none; }
+body.admin-theme-pursae-modern .pm-palette__list li { margin: 0; }
+body.admin-theme-pursae-modern .pm-palette__item,
+body.admin-theme-pursae-modern .pm-palette__item:focus {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	height: 36px;
+	padding: 0 10px;
+	border-radius: 7px;
+	box-shadow: none;
+	color: var(--pm-h-ink-2, #3d3d3d);
+	font-size: 13px;
+	line-height: 19.5px;
+	text-decoration: none;
+	outline: 0;
+}
+body.admin-theme-pursae-modern .pm-palette__item.is-active { background: var(--pm-h-hover, #f5f5f5); color: var(--pm-h-ink, #151515); }
+html.pm-content-dark body.admin-theme-pursae-modern .pm-palette__item.is-active { background: #202020; }
+body.admin-theme-pursae-modern .pm-palette__icon {
+	flex: none;
+	width: 16px;
+	height: 16px;
+	color: var(--pm-h-ink-3, #5e5e5e);
+	background: no-repeat center / 16px auto;
+}
+body.admin-theme-pursae-modern .pm-palette__icon.dashicons:before { width: 16px; height: 16px; font-size: 16px; line-height: 16px; }
+body.admin-theme-pursae-modern .pm-palette__icon.is-svg { filter: grayscale(1); opacity: .7; }
+body.admin-theme-pursae-modern .pm-palette__icon img { width: 16px; height: 16px; }
+body.admin-theme-pursae-modern .pm-palette__label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+body.admin-theme-pursae-modern .pm-palette__hint { flex: none; color: #a3a3a3; font-size: 12px; line-height: 18px; }
+html.pm-content-dark body.admin-theme-pursae-modern .pm-palette__hint { color: #5c5c5c; }
+body.admin-theme-pursae-modern .pm-palette__empty { margin: 0; padding: 24px 16px; color: var(--pm-h-muted, #767676); font-size: 13px; text-align: center; }
+
+/* ---- Text rendering and the current row's icon, as in the reference --------------------------- */
+
+body.admin-theme-pursae-modern #adminmenuwrap,
+body.admin-theme-pursae-modern #wpadminbar,
+body.admin-theme-pursae-modern .pm-home {
+	-webkit-font-smoothing: antialiased;
+	-moz-osx-font-smoothing: grayscale;
+}
+body.admin-theme-pursae-modern #adminmenu li.current div.wp-menu-image:before,
+body.admin-theme-pursae-modern #adminmenu li.wp-has-current-submenu div.wp-menu-image:before,
+body.admin-theme-pursae-modern #adminmenu a.current:hover div.wp-menu-image:before {
+	color: var(--pm-menu-text);
+}
+
+/* ---- Reference icons (serveros home.html), drawn with currentColor through a mask ------------ */
+
+body.admin-theme-pursae-modern {
+	--pm-ico-home: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='%23000' fill-rule='evenodd' d='M1.66669 6.80015C1.66637 6.60427 1.70922 6.41072 1.79218 6.23328C1.87514 6.05583 1.99618 5.89885 2.14669 5.77348L7.14669 1.57348C7.38627 1.37393 7.68822 1.26465 8.00002 1.26465C8.31183 1.26465 8.61377 1.37393 8.85336 1.57348L13.8534 5.77348C14.0039 5.89885 14.1249 6.05583 14.2079 6.23328C14.2908 6.41072 14.3337 6.60427 14.3334 6.80015V13.0001C14.3334 13.3538 14.1929 13.6929 13.9428 13.943C13.6928 14.193 13.3536 14.3335 13 14.3335H10V10.6668C10 10.2248 9.82443 9.80087 9.51187 9.4883C9.19931 9.17574 8.77538 9.00015 8.33336 9.00015C7.89133 9.00015 7.46741 9.17574 7.15484 9.4883C6.84228 9.80087 6.66669 10.2248 6.66669 10.6668V14.3335H3.00002C2.6464 14.3335 2.30726 14.193 2.05721 13.943C1.80716 13.6929 1.66669 13.3538 1.66669 13.0001V6.80015Z'/%3E%3C/svg%3E");
+	--pm-ico-package: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cg fill='%23000' stroke='%23000' stroke-width='.7' stroke-linejoin='round'%3E%3Cpath d='M8 1.5 13.5 4.6 8 7.6 2.5 4.6Z'/%3E%3Cpath d='M1.9 5.7 7.3 8.7v5.9l-5.4-3Z'/%3E%3Cpath d='M14.1 5.7 8.7 8.7v5.9l5.4-3Z'/%3E%3C/g%3E%3C/svg%3E");
+}
+body.admin-theme-pursae-modern #adminmenu #menu-plugins div.wp-menu-image:before,
+body.admin-theme-pursae-modern .pm-palette__icon.dashicons-admin-plugins:before {
+	content: "";
+	display: block;
+	background: currentColor;
+	-webkit-mask: var(--pm-ico-package) no-repeat center / 16px 16px;
+	mask: var(--pm-ico-package) no-repeat center / 16px 16px;
+}
+body.admin-theme-pursae-modern #adminmenu #menu-plugins div.wp-menu-image:before { width: 18px; height: 18px; padding: 0; margin: 0 auto; }
+body.admin-theme-pursae-modern #adminmenu #menu-dashboard div.wp-menu-image:before,
+body.admin-theme-pursae-modern .pm-palette__icon.dashicons-dashboard:before {
+	content: "";
+	display: block;
+	background: currentColor;
+	-webkit-mask: var(--pm-ico-home) no-repeat center / 16px 16px;
+	mask: var(--pm-ico-home) no-repeat center / 16px 16px;
+}
+body.admin-theme-pursae-modern #adminmenu #menu-dashboard div.wp-menu-image:before { width: 18px; height: 18px; padding: 0; margin: 0 auto; }
+
+/* The admin is drawn at 105%, like the browser's own zoom, so every px-sized control, font and gap grows together.
+   Not in the block editor, Site Editor or Customizer: their popovers (floating-ui) are placed off screen under a CSS zoom. */
+html:has(body.admin-theme-pursae-modern:not(.block-editor-page, .site-editor-php, .wp-customizer)) { zoom: 1.05; }
+/* The block editor and Widgets screens keep their editor at 100% (popovers), but the sidebar and the top bar
+   are drawn at 105% there too, so the frame does not change size between screens. The editor's left edge
+   and the toolbar height follow the zoomed frame (224px × 1.05, 56px × 1.05). */
+@media screen and (min-width: 961px) {
+	body.admin-theme-pursae-modern.block-editor-page:not(.folded) :is(#adminmenuback, #adminmenuwrap) { zoom: 1.05; }
+	body.admin-theme-pursae-modern.block-editor-page:not(.folded) :is(#wpcontent, #wpfooter) { margin-left: 235.2px; }
+	body.admin-theme-pursae-modern.block-editor-page:not(.folded) .interface-interface-skeleton { left: 235.2px; }
+}
+@media screen and (min-width: 783px) {
+	body.admin-theme-pursae-modern.block-editor-page #wpadminbar { zoom: 1.05; }
+	html.wp-toolbar:has(body.admin-theme-pursae-modern.block-editor-page) { --wp-admin--admin-bar--height: 58.8px; }
+	body.admin-theme-pursae-modern.block-editor-page :is(.interface-interface-skeleton, .editor-post-publish-panel) { top: 58.8px; }
+}

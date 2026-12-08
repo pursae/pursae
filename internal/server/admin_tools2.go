@@ -223,7 +223,7 @@ func (s *Server) themeEditor(c *gin.Context) {
 		d.Choices = append(d.Choices, menuChoice{Value: t.Slug, Label: template.HTMLEscapeString(t.Name), Selected: t.Slug == theme.Slug})
 	}
 	s.fileEditorAssets(c, d)
-	s.adminPage(c, "theme-editor", "Edit Themes", "theme-editor-php", "admin/file-editor", d, s.themeEditorStaleNotice(c, theme.Slug)...)
+	s.adminPage(c, "theme-editor", "Edit Themes", "theme-editor-php", fileEditorPage(c), d, s.themeEditorStaleNotice(c, theme.Slug)...)
 }
 
 // themeFileList is the theme's editable files, as the Theme File Editor names them: paths under
@@ -265,7 +265,7 @@ func (s *Server) pluginEditor(c *gin.Context) {
 	}
 	d := &fileEditorData{Kind: "plugin"}
 	if len(rows) == 0 {
-		s.adminPage(c, "plugin-editor", "Edit Plugins", "plugin-editor-php", "admin/file-editor", d)
+		s.adminPage(c, "plugin-editor", "Edit Plugins", "plugin-editor-php", fileEditorPage(c), d)
 		return
 	}
 	sel := rows[0]
@@ -326,7 +326,7 @@ func (s *Server) pluginEditor(c *gin.Context) {
 		return "/wp-admin/plugin-editor?file=" + url.QueryEscape(sel.Slug+"/"+p) + "&plugin=" + url.QueryEscape(sel.Slug)
 	})
 	s.fileEditorAssets(c, d)
-	s.adminPage(c, "plugin-editor", "Edit Plugins", "plugin-editor-php", "admin/file-editor", d)
+	s.adminPage(c, "plugin-editor", "Edit Plugins", "plugin-editor-php", fileEditorPage(c), d)
 }
 
 // Personal data (export-personal-data.php / erase-personal-data.php) ------------------
@@ -1046,3 +1046,29 @@ func (s *Server) privacyDeleteOldExports(ctx context.Context) error {
 	}
 	return nil
 }
+
+// fileEditorPage is the Theme/Plugin File Editor's template: Pursae Modern draws it after the reference
+// panel's Code page (pages/file-editor-modern.html), with the same form, tree and ids the editor script uses.
+func fileEditorPage(c *gin.Context) string {
+	if adminThemeFor(currentUser(c)).Modern() {
+		return "admin/file-editor-modern"
+	}
+	return "admin/file-editor"
+}
+
+// LineCount, FileDir and FileBase label the Modern editor's file head ("templates/" + "single.html", 20 lines).
+func (d *fileEditorData) LineCount() int {
+	if d.Content == "" {
+		return 0
+	}
+	return strings.Count(strings.TrimSuffix(d.Content, "\n"), "\n") + 1
+}
+
+func (d *fileEditorData) FileDir() string {
+	if i := strings.LastIndex(d.File, "/"); i >= 0 {
+		return d.File[:i+1]
+	}
+	return ""
+}
+
+func (d *fileEditorData) FileBase() string { return path.Base(d.File) }

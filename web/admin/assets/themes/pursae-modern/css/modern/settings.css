@@ -1,0 +1,319 @@
+/**
+ * Pursae Modern › settings screens (Settings › *, Profile, Edit User, Add User), after the reference
+ * panel's settings pages: a centred column, a title with a line under it, and trays (heading, then a
+ * panel of stacked label/field rows); checkboxes are switches; Save sits in the last tray's foot.
+ * The trays are built by the script in partials/layout.html (body.pm-settings); --pm-h-* from home.css.
+ */
+
+body.admin-theme-pursae-modern.pm-settings #wpcontent { padding-left: 0; }
+html:root body.admin-theme-pursae-modern.pm-settings #screen-meta-links { display: none; }
+body.admin-theme-pursae-modern.pm-settings #wpbody-content > .wrap {
+	max-width: 1200px;
+	margin: 0 auto;
+	display: block;
+	padding: 48px 24px 72px;
+	box-sizing: border-box;
+	color: var(--pm-h-ink);
+	font-family: "Geist", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+	letter-spacing: -.005em;
+	-webkit-font-smoothing: antialiased;
+}
+body.admin-theme-pursae-modern.pm-settings .wrap a { color: var(--pm-h-ink); text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 35%, transparent); text-underline-offset: 2px; }
+body.admin-theme-pursae-modern.pm-settings .wrap a:hover { text-decoration-color: currentColor; }
+
+/* Title */
+body.admin-theme-pursae-modern .pm-set-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin: 0 0 32px; padding: 0 0 18px; border-bottom: .5px solid var(--pm-h-row); }
+body.admin-theme-pursae-modern .pm-set-head h1 { margin: 0; padding: 0; color: var(--pm-h-ink); font-size: 20px; font-weight: 500; line-height: 28px; letter-spacing: -.015em; }
+body.admin-theme-pursae-modern .pm-set-head p { flex-basis: 100%; order: 3; margin: 0; color: var(--pm-h-ink-3); font-size: 13px; line-height: 20px; }
+body.admin-theme-pursae-modern.pm-settings .pm-set-head .page-title-action { order: 2; top: 0; margin: 0; }
+body.admin-theme-pursae-modern.pm-settings .wrap > .notice,
+body.admin-theme-pursae-modern.pm-settings #wpbody .wrap > .notice.pm-announce { margin: 0 0 24px; }
+
+/* Trays */
+body.admin-theme-pursae-modern.pm-settings .pm-set { margin: 0 0 40px; }
+body.admin-theme-pursae-modern.pm-settings .pm-set .pm-tray__head { gap: 9px; }
+body.admin-theme-pursae-modern.pm-settings .pm-set .pm-tray__head h2,
+body.admin-theme-pursae-modern.pm-settings .pm-set .pm-tray__head h3 { margin: 0; padding: 0; color: var(--pm-h-ink); font-size: 13px; font-weight: 500; line-height: 20px; }
+body.admin-theme-pursae-modern.pm-settings .pm-set .pm-tray__meta { overflow: hidden; color: var(--pm-h-muted); font-size: 13px; line-height: 20px; text-overflow: ellipsis; white-space: nowrap; }
+body.admin-theme-pursae-modern.pm-settings .pm-set .pm-tray__panel { overflow: visible; }
+body.admin-theme-pursae-modern.pm-settings .pm-set__intro { margin: 0; padding: 14px 18px; border-bottom: .5px solid var(--pm-h-row); color: var(--pm-h-ink-3); font-size: 13px; line-height: 20px; }
+
+/* Rows: label above its field, two to a line; .pm-wide rows (set by the layout script) take the full width.
+   The hairlines between cells are the grid gap showing the row colour behind the cells. */
+body.admin-theme-pursae-modern.pm-settings .pm-set table.form-table { display: block; width: 100%; margin: 0; border: 0; }
+body.admin-theme-pursae-modern.pm-settings .pm-set table.form-table > tbody {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	grid-auto-flow: row dense;
+	gap: .5px;
+	background: var(--pm-h-row);
+}
+body.admin-theme-pursae-modern.pm-settings .pm-set table.form-table textarea { width: 100%; }
+body.admin-theme-pursae-modern.pm-settings .pm-set table.form-table > tbody > tr {
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+	padding: 18px 18px;
+	background: var(--pm-h-panel);
+}
+body.admin-theme-pursae-modern.pm-settings .pm-set table.form-table > tbody > tr.pm-wide { grid-column: 1 / -1; }
+@media screen and (max-width: 960px) {
+	body.admin-theme-pursae-modern.pm-settings .pm-set table.form-table > tbody { grid-template-columns: minmax(0, 1fr); }
+}
+body.admin-theme-pursae-modern.pm-settings .pm-set table.form-table > tbody > tr:first-child { border-top: 0; }
+body.admin-theme-pursae-modern.pm-settings .pm-set table.form-table > tbody > tr[hidden],
+body.admin-theme-pursae-modern.pm-settings .pm-set table.form-table > tbody > tr.hidden { display: none; }
+body.admin-theme-pursae-modern.pm-settings .pm-set table.form-table > tbody > tr > th {
+	width: auto;
+	margin: 0;
+	padding: 0;
+	color: var(--pm-h-ink);
+	font-size: 13px;
+	font-weight: 500;
+	line-height: 20px;
+	text-align: left;
+}
+body.admin-theme-pursae-modern.pm-settings .pm-set table.form-table > tbody > tr > th:empty { display: none; }
+body.admin-theme-pursae-modern.pm-settings .pm-set table.form-table > tbody > tr > th label { color: inherit; font-weight: inherit; }
+body.admin-theme-pursae-modern.pm-settings .pm-set table.form-table > tbody > tr > td {
+	margin: 0;
+	padding: 0;
+	color: var(--pm-h-ink-2);
+	font-size: 13px;
+	line-height: 20px;
+}
+body.admin-theme-pursae-modern.pm-settings .pm-set table.form-table > tbody > tr > td p { margin: 8px 0 0; font-size: 13px; line-height: 20px; }
+body.admin-theme-pursae-modern.pm-settings .pm-set table.form-table > tbody > tr > td > p:first-child { margin-top: 0; }
+body.admin-theme-pursae-modern.pm-settings .pm-set .description,
+body.admin-theme-pursae-modern.pm-settings .pm-set p.description,
+body.admin-theme-pursae-modern.pm-settings .pm-set .howto { margin-top: 8px; color: var(--pm-h-muted); font-size: 12px; font-style: normal; line-height: 18px; }
+body.admin-theme-pursae-modern.pm-settings .pm-set fieldset:not([class]) { display: block; margin: 0; padding: 0; }
+body.admin-theme-pursae-modern.pm-settings .pm-set fieldset:not([class]) br { display: none; }
+body.admin-theme-pursae-modern.pm-settings .pm-set fieldset:not([class]) > label,
+body.admin-theme-pursae-modern.pm-settings .pm-set td > label { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin: 0 0 10px; color: var(--pm-h-ink-2); font-size: 13px; line-height: 20px; }
+body.admin-theme-pursae-modern.pm-settings .pm-set fieldset:not([class]) > label:last-child { margin-bottom: 0; }
+/* A bare checkbox followed by its own label (WordPress markup) stays on one line. */
+body.admin-theme-pursae-modern.pm-settings .pm-set fieldset:not([class]) > input[type=checkbox],
+body.admin-theme-pursae-modern.pm-settings .pm-set fieldset:not([class]) > input[type=radio] { margin: 0 10px 10px 0; vertical-align: top; }
+body.admin-theme-pursae-modern.pm-settings .pm-set fieldset:not([class]) > input + label { display: inline-block; width: calc(100% - 50px); margin: 0 0 10px; line-height: 20px; color: var(--pm-h-ink-2); vertical-align: top; }
+body.admin-theme-pursae-modern.pm-settings .pm-set fieldset:not([class]) ul { margin: 0 0 12px 44px; padding: 0; list-style: none; }
+body.admin-theme-pursae-modern.pm-settings .pm-set fieldset:not([class]) ul li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin: 0; }
+body.admin-theme-pursae-modern.pm-settings .pm-set fieldset:not([class]) > p { margin: 0 0 10px; }
+/* The admin colour schemes belong to the Classic theme; Pursae Modern has its own light/dark switch. */
+body.admin-theme-pursae-modern.pm-settings .pm-set table.form-table > tbody > tr.user-admin-color-wrap { display: none; }
+body.admin-theme-pursae-modern.pm-settings .pm-set legend.screen-reader-text + label { margin-top: 0; }
+body.admin-theme-pursae-modern.pm-settings .pm-set code { padding: 1px 5px; border-radius: 5px; background: var(--pm-h-hover); color: var(--pm-h-ink-2); font-size: 12px; }
+
+/* Fields */
+body.admin-theme-pursae-modern.pm-settings .pm-set input[type=text],
+body.admin-theme-pursae-modern.pm-settings .pm-set input[type=email],
+body.admin-theme-pursae-modern.pm-settings .pm-set input[type=url],
+body.admin-theme-pursae-modern.pm-settings .pm-set input[type=password],
+body.admin-theme-pursae-modern.pm-settings .pm-set input[type=number],
+body.admin-theme-pursae-modern.pm-settings .pm-set input[type=search],
+body.admin-theme-pursae-modern.pm-settings .pm-set input[type=tel],
+body.admin-theme-pursae-modern.pm-settings .pm-set select,
+body.admin-theme-pursae-modern.pm-settings .pm-set textarea {
+	min-height: 34px;
+	margin: 0;
+	padding: 0 10px;
+	box-sizing: border-box;
+	border: .5px solid var(--pm-h-field-edge);
+	border-radius: 7px;
+	background-color: var(--pm-h-field);
+	box-shadow: inset 0 1px 2px rgb(0 0 0 / .04);
+	color: var(--pm-h-ink);
+	font: 13px/20px "Geist", ui-sans-serif, system-ui, sans-serif;
+	transition: border-color .15s;
+}
+html.pm-content-dark body.admin-theme-pursae-modern.pm-settings .pm-set :is(input[type=text], input[type=email], input[type=url], input[type=password], input[type=number], input[type=search], input[type=tel], select, textarea) { box-shadow: inset 0 1px 2px rgb(0 0 0 / .4); }
+body.admin-theme-pursae-modern.pm-settings .pm-set textarea { padding: 8px 10px; }
+body.admin-theme-pursae-modern.pm-settings .pm-set select { padding-right: 28px; }
+body.admin-theme-pursae-modern.pm-settings .pm-set :is(input, select, textarea):focus { border-color: var(--pm-h-focus); box-shadow: none; outline: 0; }
+body.admin-theme-pursae-modern.pm-settings .pm-set :is(input, select, textarea)[readonly],
+body.admin-theme-pursae-modern.pm-settings .pm-set :is(input, select, textarea):disabled { background-color: transparent; color: var(--pm-h-muted); }
+body.admin-theme-pursae-modern.pm-settings .pm-set .regular-text,
+body.admin-theme-pursae-modern.pm-settings .pm-set .large-text,
+body.admin-theme-pursae-modern.pm-settings .pm-set td > input[type=text]:only-child,
+body.admin-theme-pursae-modern.pm-settings .pm-set td > input[type=url],
+body.admin-theme-pursae-modern.pm-settings .pm-set td > input[type=email],
+body.admin-theme-pursae-modern.pm-settings .pm-set td > select:only-of-type,
+body.admin-theme-pursae-modern.pm-settings .pm-set td > textarea { width: 100%; max-width: none; }
+body.admin-theme-pursae-modern.pm-settings .pm-set .small-text { width: 72px; }
+body.admin-theme-pursae-modern.pm-settings .pm-set input::placeholder { color: var(--pm-h-muted); }
+
+/* Checkboxes as switches, radios in the accent. */
+body.admin-theme-pursae-modern.pm-settings .pm-set input[type=checkbox] {
+	position: relative;
+	flex: none;
+	width: 34px;
+	height: 20px;
+	min-width: 0;
+	margin: 0;
+	padding: 0;
+	border: 0;
+	border-radius: 999px;
+	background: #d4d4d4;
+	box-shadow: none;
+	cursor: pointer;
+	transition: background-color .2s;
+	-webkit-appearance: none;
+	appearance: none;
+}
+html.pm-content-dark body.admin-theme-pursae-modern.pm-settings .pm-set input[type=checkbox]:not(:checked) { background: #333; box-shadow: inset 0 0 0 .5px #424242; }
+body.admin-theme-pursae-modern.pm-settings .pm-set input[type=checkbox]:before {
+	content: "";
+	position: absolute;
+	top: 2px;
+	left: 2px;
+	width: 16px;
+	height: 16px;
+	margin: 0;
+	border-radius: 50%;
+	background: #fff;
+	box-shadow: 0 1px 2px rgb(0 0 0 / .2);
+	transition: transform .2s ease-out;
+}
+body.admin-theme-pursae-modern.pm-settings .pm-set input[type=checkbox]:checked { background: #3361ff; box-shadow: none; }
+body.admin-theme-pursae-modern.pm-settings .pm-set input[type=checkbox]:checked:before { content: ""; transform: translateX(14px); }
+body.admin-theme-pursae-modern.pm-settings .pm-set input[type=checkbox]:focus-visible { outline: 2px solid var(--pm-h-focus); outline-offset: 2px; }
+body.admin-theme-pursae-modern.pm-settings .pm-set input[type=radio] { margin: 0; accent-color: #3361ff; }
+
+/* Buttons */
+body.admin-theme-pursae-modern.pm-settings .pm-set .button,
+body.admin-theme-pursae-modern.pm-settings .pm-set .button-secondary {
+	display: inline-flex;
+	align-items: center;
+	min-height: 32px;
+	height: 32px;
+	padding: 0 12px;
+	border: 0;
+	border-radius: 8px;
+	background: var(--pm-h-btn);
+	box-shadow: var(--pm-h-btn-shadow);
+	color: var(--pm-h-ink);
+	font: 500 13px/1 "Geist", ui-sans-serif, system-ui, sans-serif;
+	text-decoration: none;
+	vertical-align: middle;
+}
+body.admin-theme-pursae-modern.pm-settings .pm-set .button:hover { background: var(--pm-h-btn-hover); color: var(--pm-h-ink); }
+body.admin-theme-pursae-modern.pm-settings .pm-set__foot { display: flex; justify-content: flex-end; padding: 10px 12px; border-top: .5px solid var(--pm-h-row); }
+body.admin-theme-pursae-modern.pm-settings .pm-set__foot p.submit { display: flex; align-items: center; gap: 8px; margin: 0; padding: 0; }
+body.admin-theme-pursae-modern.pm-settings .pm-set .button-primary,
+body.admin-theme-pursae-modern.pm-settings .pm-set__foot .button-primary {
+	height: 32px;
+	min-height: 32px;
+	padding: 0 12px;
+	border: 0;
+	border-radius: 8px;
+	background: linear-gradient(#3d68ff, #2c57f2);
+	box-shadow: inset 0 1px 0 rgb(255 255 255 / .14), 0 1px 2px rgb(0 0 0 / .2);
+	color: #fff;
+	font: 500 13px/32px "Geist", ui-sans-serif, system-ui, sans-serif;
+	text-shadow: none;
+}
+body.admin-theme-pursae-modern.pm-settings .pm-set .button-primary:hover { background: linear-gradient(#4a73ff, #3561f7); color: #fff; }
+
+@media (max-width: 782px) {
+	body.admin-theme-pursae-modern.pm-settings #wpbody-content > .wrap { padding: 24px 12px 48px; }
+	body.admin-theme-pursae-modern.pm-settings .pm-set table.form-table > tbody > tr { padding: 14px; }
+}
+
+/* Several trays: two columns of trays (built by the layout script), rows inside them one per line. */
+body.admin-theme-pursae-modern.pm-settings #wpbody-content > .wrap.pm-settings--cols { max-width: 1400px; }
+body.admin-theme-pursae-modern .pm-set-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 24px; align-items: start; }
+body.admin-theme-pursae-modern .pm-set-col { display: flex; flex-direction: column; min-width: 0; }
+body.admin-theme-pursae-modern.pm-settings .pm-set-cols .pm-set { margin: 0 0 24px; }
+body.admin-theme-pursae-modern.pm-settings .pm-set-cols .pm-set table.form-table > tbody { grid-template-columns: minmax(0, 1fr); }
+body.admin-theme-pursae-modern.pm-settings .pm-set__foot--page { display: flex; justify-content: flex-end; padding: 8px 0 0; border-top: .5px solid var(--pm-h-row); }
+body.admin-theme-pursae-modern.pm-settings .pm-set__foot--page p.submit { margin: 0; padding: 12px 0 0; }
+@media screen and (max-width: 1180px) {
+	body.admin-theme-pursae-modern .pm-set-cols { display: flex; flex-direction: column; }
+	body.admin-theme-pursae-modern .pm-set-col { display: contents; }
+}
+
+/* Application Passwords tray */
+body.admin-theme-pursae-modern.pm-settings .pm-set--full { margin-top: 32px; }
+body.admin-theme-pursae-modern.pm-settings .pm-set--full .pm-tray__panel { padding: 16px 18px; }
+body.admin-theme-pursae-modern.pm-settings .pm-set--full .pm-tray__panel > p { margin: 0 0 10px; color: var(--pm-h-ink-3); font-size: 13px; line-height: 20px; }
+body.admin-theme-pursae-modern.pm-settings .pm-set--full .create-application-password { margin-top: 16px; }
+body.admin-theme-pursae-modern.pm-settings .pm-set--full .form-field label { display: block; margin: 0 0 8px; color: var(--pm-h-ink); font-size: 13px; font-weight: 500; }
+body.admin-theme-pursae-modern.pm-settings .pm-set--full table { width: 100%; border: .5px solid var(--pm-h-row); border-radius: 8px; border-spacing: 0; background: transparent; box-shadow: none; }
+body.admin-theme-pursae-modern.pm-settings .pm-set--full table th,
+body.admin-theme-pursae-modern.pm-settings .pm-set--full table td { padding: 8px 12px; border-top: .5px solid var(--pm-h-row); background: transparent; color: var(--pm-h-ink-2); font-size: 13px; line-height: 20px; text-align: left; }
+body.admin-theme-pursae-modern.pm-settings .pm-set--full table thead th,
+body.admin-theme-pursae-modern.pm-settings .pm-set--full table thead td { border-top: 0; color: var(--pm-h-muted); font-weight: 500; }
+body.admin-theme-pursae-modern.pm-settings .pm-set--full table tr,
+body.admin-theme-pursae-modern.pm-settings .pm-set--full table.striped > tbody > :nth-child(odd) { background: transparent; }
+body.admin-theme-pursae-modern.pm-settings .pm-set--full table tbody tr:hover,
+body.admin-theme-pursae-modern.pm-settings .pm-set--full table tbody tr:hover td { background: var(--pm-h-hover); color: var(--pm-h-ink-2); }
+
+/* Plugin screens turned into trays keep the full width of the page. */
+body.admin-theme-pursae-modern.pm-settings #wpbody-content > .wrap.pm-settings--wide { max-width: none; margin: 0; padding: 24px 28px 72px; }
+body.admin-theme-pursae-modern.pm-settings .wrap.pm-settings--wide .pm-set-head { margin-bottom: 20px; padding-bottom: 14px; }
+body.admin-theme-pursae-modern.pm-settings .wrap.pm-settings--wide .pm-set-head + .nav-tab-wrapper,
+body.admin-theme-pursae-modern.pm-settings .wrap.pm-settings--wide .pm-set-head ~ .nav-tab-wrapper { margin-top: 0; }
+
+/* Profile › Active sessions: a compact list, one session per row: device and badge on the first line,
+   IP · last activity · started (labelled from each cell's translated title) under it, Log out on the right. */
+body.admin-theme-pursae-modern #adminsec-sessions {
+	display: block;
+	width: 100%;
+	max-width: none !important;
+	border: .5px solid var(--pm-h-row);
+	border-radius: 10px;
+	overflow: hidden;
+	background: var(--pm-h-panel);
+	box-shadow: none;
+}
+body.admin-theme-pursae-modern #adminsec-sessions thead { display: none; }
+body.admin-theme-pursae-modern #adminsec-sessions tbody { display: block; }
+body.admin-theme-pursae-modern #adminsec-sessions tbody tr {
+	display: grid;
+	grid-template-columns: auto auto minmax(0, 1fr) auto;
+	align-items: center;
+	gap: 2px 14px;
+	padding: 10px 14px;
+	border-top: .5px solid var(--pm-h-row);
+	background: transparent;
+}
+body.admin-theme-pursae-modern #adminsec-sessions tbody tr:first-child { border-top: 0; }
+body.admin-theme-pursae-modern #wpbody #adminsec-sessions tbody td {
+	display: block;
+	margin: 0;
+	padding: 0;
+	border: 0;
+	background: transparent;
+	color: var(--pm-h-muted);
+	font-size: 12px;
+	line-height: 18px;
+	white-space: nowrap;
+}
+body.admin-theme-pursae-modern #wpbody #adminsec-sessions tbody td:first-child { grid-column: 1 / 4; color: var(--pm-h-ink); font-size: 13px; font-weight: 500; line-height: 20px; white-space: normal; }
+body.admin-theme-pursae-modern #wpbody #adminsec-sessions tbody td[colspan] { grid-column: 1 / -1; font-weight: 400; color: var(--pm-h-muted); }
+body.admin-theme-pursae-modern #wpbody #adminsec-sessions tbody td:last-child:not(:first-child) { grid-column: 4; grid-row: 1 / 3; text-align: right; }
+body.admin-theme-pursae-modern #wpbody #adminsec-sessions tbody td[title]::before { content: attr(title) " "; color: var(--pm-h-muted); opacity: .75; }
+body.admin-theme-pursae-modern #wpbody #adminsec-sessions tbody td[title="IP address"]::before,
+body.admin-theme-pursae-modern #wpbody #adminsec-sessions tbody td:nth-child(2)::before { content: none; }
+body.admin-theme-pursae-modern #wpbody #adminsec-sessions code { padding: 0; background: none; color: inherit; font-size: 12px; }
+body.admin-theme-pursae-modern #adminsec-sessions .adminsec-badge { margin-left: 6px; vertical-align: 1px; font-weight: 500; }
+body.admin-theme-pursae-modern #adminsec-sessions .button-link { color: #d63638; font-size: 12px; text-decoration: none; }
+body.admin-theme-pursae-modern #adminsec-sessions .button-link:hover { text-decoration: underline; }
+@media screen and (max-width: 600px) {
+	body.admin-theme-pursae-modern #adminsec-sessions tbody tr { grid-template-columns: minmax(0, 1fr) auto; }
+	body.admin-theme-pursae-modern #adminsec-sessions tbody td:first-child { grid-column: 1; }
+	body.admin-theme-pursae-modern #adminsec-sessions tbody td:not(:first-child):not(:last-child) { grid-column: 1; }
+	body.admin-theme-pursae-modern #adminsec-sessions tbody td:last-child:not(:first-child) { grid-column: 2; grid-row: 1; }
+}
+html.pm-content-dark body.admin-theme-pursae-modern #adminsec-sessions .adminsec-badge { background: #2a2a2a; color: #d4d4d4; }
+
+/* Application passwords › Full access: WordPress caps every .form-field here at 25em (meant for the Name
+   field), which folds the Full access sentence into three short lines; that row may run wider. */
+body.admin-theme-pursae-modern.pm-settings .create-application-password .form-field:has(input[name="full_access"]) { max-width: none; }
+
+/* Form screens (Settings, Profile, Add/Edit User) are a centred column: on a wide screen a left-pinned
+   900px column left a dead band on the right (2026-12-08 review). Inputs fill their cell of the tray. */
+@media screen and (min-width: 783px) {
+	body.admin-theme-pursae-modern.pm-settings #wpbody-content > .wrap:not(.pm-settings--wide) { margin: 0 auto; padding-left: 40px; padding-right: 40px; }
+}
+body.admin-theme-pursae-modern.pm-settings #wpbody-content > .wrap :is(input[type=text], input[type=email], input[type=url], input[type=password], input[type=number]:not(.small-text), select):not(.small-text):not(.tiny-text) { width: 100%; max-width: 100%; box-sizing: border-box; }

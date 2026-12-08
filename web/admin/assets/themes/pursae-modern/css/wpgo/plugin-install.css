@@ -1,0 +1,41 @@
+/**
+ * Pursae additions to plugin-install.php. Layout comes from WordPress's own
+ * list-tables.css / themes.css; this only styles what WordPress gets from the
+ * plugin directory (icons).
+ */
+
+/* Generated icon in place of the directory's 128x128 icon image. */
+.plugin-card .wpgo-plugin-icon {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	border-radius: 2px;
+	color: #fff;
+	background: #2271b1;
+}
+.plugin-card .wpgo-plugin-icon .dashicons {
+	width: 64px;
+	height: 64px;
+	font-size: 64px;
+}
+.wpgo-plugin-icon-teal { background: linear-gradient(135deg, #00a0b0 0%, #007c89 100%) !important; }
+.wpgo-plugin-icon-blue { background: linear-gradient(135deg, #3858e9 0%, #1d35b4 100%) !important; }
+.wpgo-plugin-icon-green { background: linear-gradient(135deg, #00a32a 0%, #007017 100%) !important; }
+.wpgo-plugin-icon-purple { background: linear-gradient(135deg, #8c5fd9 0%, #5b2db3 100%) !important; }
+
+.plugin-card-bottom .column-rating .dashicons-yes-alt {
+	color: #00a32a;
+	vertical-align: text-bottom;
+}
+.wpgo-plugin-permissions code {
+	font-size: 12px;
+	padding: 1px 4px;
+}
+.wpgo-plugin-tab-intro {
+	margin: 16px 0 0;
+}
+
+/* Pursae Manager access and channel badges (Pro, Private, Beta) */
+.wpgo-badge{display:inline-block;margin:0 4px;padding:0 6px;border-radius:2px;font-size:11px;font-weight:600;line-height:18px;vertical-align:middle;color:#fff;background:#2271b1}
+.wpgo-badge-private{background:#50575e}
+.wpgo-badge-beta{background:#dba617;color:#1d2327}

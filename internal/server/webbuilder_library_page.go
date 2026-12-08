@@ -90,9 +90,32 @@ func wbLibraryHTML(lang, base string, entry webbuilder.ManifestEntry, boot, flag
 	for _, css := range entry.CSS {
 		b.WriteString("<link rel=\"stylesheet\" href=\"" + html.EscapeString(base+css) + "\">\n")
 	}
+	if flag == "__WEB_BUILDER_LIBRARY__" {
+		b.WriteString("<style>" + wbLibraryFrameCSS + "</style>\n")
+		b.WriteString("<script" + cspNonceAttr() + ">" + wbLibraryFrameJS + "</script>\n")
+	}
 	b.WriteString("</head>\n<body>\n<div id=\"root\"></div>\n<noscript>Pursae Web Builder needs JavaScript.</noscript>\n")
 	b.WriteString("<script" + cspNonceAttr() + ">window." + flag + " = true; window." + webbuilder.BootGlobal + " = " + boot + ";</script>\n")
 	b.WriteString("<script" + cspNonceAttr() + " type=\"module\" src=\"" + html.EscapeString(base+entry.JS) + "\"></script>\n")
 	b.WriteString("</body>\n</html>\n")
 	return b.String()
 }
+
+// wbLibraryFrameCSS fits the library frame into the admin page around it. The admin screen already has
+// the title and the description, so the gallery's own list header is left out (a chosen theme keeps
+// its header: it carries the theme's name). Under Pursae Modern in light mode the gallery takes the
+// page's light surface: the editor bundle draws with Tailwind colour variables, remapped here.
+const wbLibraryFrameCSS = `[role=region]>header:has(>p){display:none}
+html.pm-light{color-scheme:light;--color-ink-950:#f6f6f6;--color-ink-900:#fff;--color-ink-850:#fff;--color-ink-800:#f4f4f4;
+--color-ink-700:#e3e3e3;--color-ink-600:#d4d4d4;--color-ink-500:#6b6b6b;--color-ink-400:#5c5c5c;--color-ink-300:#454545;
+--color-ink-200:#2a2a2a;--color-ink-100:#151515}
+html.pm-light body{background:#fff}
+html.pm-light :is(.border-white\/10,.border-white\/15){border-color:#e3e3e3}
+html.pm-light .hover\:bg-white\/5:hover{background:#f4f4f4}
+html.pm-light .hover\:text-white:hover{color:#151515}
+html.pm-light .text-emerald-300{color:#157a3c}html.pm-light .text-amber-200{color:#7a5200}html.pm-light .text-red-300{color:#b3261e}`
+
+// wbLibraryFrameJS follows the admin page's colour scheme (Pursae Modern's content-dark class) live.
+const wbLibraryFrameJS = `(function(){try{var p=parent.document,h=p.documentElement;if(!p.body||!p.body.classList.contains("admin-theme-pursae-modern"))return;
+function sync(){document.documentElement.classList.toggle("pm-light",!h.classList.contains("pm-content-dark"))}sync();
+new MutationObserver(sync).observe(h,{attributes:true,attributeFilter:["class"]})}catch(e){}})();`

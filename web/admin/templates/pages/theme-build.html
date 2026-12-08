@@ -1,15 +1,31 @@
 {{define "admin/theme-build"}}{{template "admin-header" .}}
-<div class="wrap">
-<h1 class="wp-heading-inline">Build your own theme</h1>
-<a href="/wp-admin/themes" class="page-title-action">Back to Themes</a>
+<div class="wrap pb">
+<div class="pb-head">
+	<span class="pb-head__icon dashicons dashicons-admin-appearance" aria-hidden="true"></span>
+	<div class="pb-head__text">
+		<h1 class="wp-heading-inline">Build your own theme</h1>
+		<p class="pb-lede">Anyone can build a theme for their own site, also with an AI assistant such as Claude Code. The developer documentation is written so that an AI can follow it step by step, and Pursae also exposes it to AI agents over MCP.</p>
+	</div>
+	<a href="/wp-admin/themes" class="page-title-action pb-back">Back to Themes</a>
+</div>
 <hr class="wp-header-end">
-<p>Anyone can build a theme for their own site, also with an AI assistant such as Claude Code.</p>
-<p>The developer documentation is written so that an AI can follow it step by step, and Pursae also exposes it to AI agents over MCP.</p>
-<div style="display:flex;flex-wrap:wrap;gap:20px;margin:20px 0">
-<div class="card" style="flex:1 1 380px;max-width:none;margin:0">
-<h2 class="title">Theme package (native theme)</h2>
-<p>A theme.json file, Go html/template files and assets, zipped and uploaded. No code runs and the package is not signed: it is checked by its SHA-256 hash.</p>
-<pre style="overflow-x:auto;white-space:pre-wrap;word-break:break-all"><code>my-theme/
+
+<section class="pb-ai">
+	<div class="pb-ai__text">
+		<span class="pb-badge">Easiest</span>
+		<h2>Let your AI write it</h2>
+		<p>Connect Claude, Cursor, Gemini or another AI to this site, then tell it how the theme should look, for example <em>“Build a Pursae theme for a small bakery: warm colours, a big photo on the home page and the opening hours in the footer.”</em> It reads the guide below and does the steps for you.</p>
+	</div>
+	<a class="button button-primary pb-ai__btn" href="/wp-admin/ai-access">Connect AI</a>
+</section>
+
+<h2 class="pb-h2">Four steps to a theme package</h2>
+<ol class="pb-steps">
+	<li class="pb-step">
+		<span class="pb-step__n" aria-hidden="true">1</span>
+		<h3>Start from the starter</h3>
+		<p>A theme.json file, Go html/template files and assets. Copy the starter example in the documentation.</p>
+		<div class="pb-code"><pre><code id="pb-tree">my-theme/
   theme.json
   templates/
     index.html
@@ -17,32 +33,76 @@
     footer.html
   assets/
     style.css</code></pre>
-<p>Start from the starter example in the documentation. Set PURSAE_THEMES_DIR for a live development loop.</p>
-<p><a href="/wp-admin/theme-install">Upload Theme</a></p>
+		<button type="button" class="button-link pb-copy" data-copy-from="#pb-tree">Copy</button></div>
+	</li>
+	<li class="pb-step">
+		<span class="pb-step__n" aria-hidden="true">2</span>
+		<h3>Work on it live</h3>
+		<p>Set <code>PURSAE_THEMES_DIR</code> to your themes folder: every save shows on the site at once.</p>
+		<a class="button" href="https://pursae.com/docs/themes/your-first-theme/" target="_blank" rel="noopener">Your first theme</a>
+	</li>
+	<li class="pb-step">
+		<span class="pb-step__n" aria-hidden="true">3</span>
+		<h3>Zip and upload</h3>
+		<p>Zip the folder and upload it. No code runs and the package is not signed: it is checked by its SHA-256 hash.</p>
+		<a class="button" href="/wp-admin/theme-install">Upload Theme</a>
+	</li>
+	<li class="pb-step">
+		<span class="pb-step__n" aria-hidden="true">4</span>
+		<h3>Activate</h3>
+		<p>Activate the theme on the Themes screen. Done.</p>
+		<a class="button" href="/wp-admin/themes">Go to Themes</a>
+	</li>
+</ol>
+
+<h2 class="pb-h2">Which kind of theme?</h2>
+<div class="pb-grid">
+	<div class="pb-card is-pick">
+		<h3><span class="dashicons dashicons-media-code" aria-hidden="true"></span> Theme package <span class="pb-badge">Native</span></h3>
+		<p>A theme.json file, Go html/template files and assets, zipped and uploaded. It is the fastest kind of theme and works without Pursae Web Builder.</p>
+		<ul class="pb-ticks">
+			<li>Installs and removes like any theme</li>
+			<li>No code runs on the server</li>
+			<li>Checked by its SHA-256 hash</li>
+		</ul>
+	</div>
+	<div class="pb-card">
+		<h3><span class="dashicons dashicons-layout" aria-hidden="true"></span> Web Builder theme</h3>
+		<p>Design the header, footer and templates visually with Pursae Web Builder (Theme Builder), shown by the bundled Hello Pursae theme.</p>
+		<p>You can also import your own HTML design or a theme kit.</p>
+		<p><a href="https://pursae.com/docs/themes/builder-themes/" target="_blank" rel="noopener">Web Builder themes documentation</a></p>
+	</div>
 </div>
-<div class="card" style="flex:1 1 380px;max-width:none;margin:0">
-<h2 class="title">Web Builder theme</h2>
-<p>Design the header, footer and templates visually with Pursae Web Builder (Theme Builder), shown by the bundled Hello Pursae theme.</p>
-<p>You can also import your own HTML design or a theme kit.</p>
-<p><a href="https://pursae.com/docs/themes/builder-themes/" target="_blank" rel="noopener">Web Builder themes documentation</a></p>
+
+<div class="pb-grid">
+	<div class="pb-card">
+		<h3><span class="dashicons dashicons-megaphone" aria-hidden="true"></span> Share it with everyone</h3>
+		<p>Send us the package (the .zip), a link to the source and a short description, then open a topic in the Pursae forum describing your theme.</p>
+		<p class="pb-actions"><a class="button" href="mailto:hello@pursae.com?subject=Theme%20submission%3A%20">Email hello@pursae.com</a>
+		<a class="button" href="https://pursae.com/forum/" target="_blank" rel="noopener">Open the Pursae forum</a></p>
+		<p class="pb-note">After review it appears under Add Theme as an official theme.</p>
+	</div>
+	<div class="pb-card">
+		<h3><span class="dashicons dashicons-admin-home" aria-hidden="true"></span> Just for my own site</h3>
+		<p>No submission is needed. Follow the documentation to write, zip and upload your theme.</p>
+		<p class="pb-note">Core updates never change uploaded theme packages. Edit a copy instead of editing a bundled theme in place, so updates of the bundled theme still reach you.</p>
+	</div>
 </div>
-</div>
-<h2>Share it with everyone</h2>
-<p>Send us the package (the .zip), a link to the source and a short description:</p>
-<p><a href="mailto:hello@pursae.com?subject=Theme%20submission%3A%20">Email hello@pursae.com</a></p>
-<p>Then open a topic in the Pursae forum describing your theme:</p>
-<p><a href="https://pursae.com/forum/" target="_blank" rel="noopener">Open the Pursae forum</a></p>
-<p>After review it appears under Add Theme as an official theme.</p>
-<h2>Just for my own site</h2>
-<p>No submission is needed. Follow the documentation to write, zip and upload your theme.</p>
-<p>Core updates never change uploaded theme packages. Edit a copy instead of editing a bundled theme in place, so updates of the bundled theme still reach you.</p>
-<h2>Documentation</h2>
-<ul>
-<li><a href="https://pursae.com/docs/themes/" target="_blank" rel="noopener">Themes overview</a></li>
-<li><a href="https://pursae.com/docs/themes/your-first-theme/" target="_blank" rel="noopener">Your first theme</a></li>
-<li><a href="https://pursae.com/docs/themes/builder-themes/" target="_blank" rel="noopener">Web Builder themes</a></li>
-<li><a href="https://pursae.com/docs/themes/publishing/" target="_blank" rel="noopener">Publishing your theme</a></li>
-<li><a href="https://pursae.com/docs/themes/hello-pursae/" target="_blank" rel="noopener">Hello Pursae theme</a></li>
+
+<h2 class="pb-h2">Documentation</h2>
+<ul class="pb-docs">
+	<li><a href="https://pursae.com/docs/themes/" target="_blank" rel="noopener"><span class="dashicons dashicons-book" aria-hidden="true"></span>Themes overview</a></li>
+	<li><a href="https://pursae.com/docs/themes/your-first-theme/" target="_blank" rel="noopener"><span class="dashicons dashicons-lightbulb" aria-hidden="true"></span>Your first theme</a></li>
+	<li><a href="https://pursae.com/docs/themes/builder-themes/" target="_blank" rel="noopener"><span class="dashicons dashicons-layout" aria-hidden="true"></span>Web Builder themes</a></li>
+	<li><a href="https://pursae.com/docs/themes/publishing/" target="_blank" rel="noopener"><span class="dashicons dashicons-upload" aria-hidden="true"></span>Publishing your theme</a></li>
+	<li><a href="https://pursae.com/docs/themes/hello-pursae/" target="_blank" rel="noopener"><span class="dashicons dashicons-admin-appearance" aria-hidden="true"></span>Hello Pursae theme</a></li>
 </ul>
 </div>
+<script {{cspNonce}}>
+document.addEventListener('click', function (e) {
+	var b = e.target.closest('.pb-copy'); if (!b) return;
+	var el = document.querySelector(b.getAttribute('data-copy-from')); if (!el) return;
+	navigator.clipboard.writeText(el.textContent).then(function () { var t = b.textContent; b.textContent = 'Copied'; setTimeout(function () { b.textContent = t; }, 1500); });
+});
+</script>
 {{template "admin-footer" .}}{{end}}

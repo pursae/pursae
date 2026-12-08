@@ -109,7 +109,7 @@
 		<td class="description column-description{{if index $d.Hidden "description"}} hidden{{end}}" data-colname="Description">{{if .Description}}<p>{{.Description}}</p>{{else}}<span aria-hidden="true">&#8212;</span><span class="screen-reader-text">No description</span>{{end}}</td>
 		<td class="slug column-slug{{if index $d.Hidden "slug"}} hidden{{end}}" data-colname="Slug">{{.Slug}}</td>
 		{{range .PluginCols}}{{.}}{{end}}
-		<td class="posts column-posts{{if index $d.Hidden "posts"}} hidden{{end}}" data-colname="Count"><a href="{{.CountURL}}">{{.Count}}</a></td>
+		<td class="posts column-posts{{if index $d.Hidden "posts"}} hidden{{end}}" data-colname="Count">{{if .CountURL}}<a href="{{.CountURL}}">{{.Count}}</a>{{else}}{{.Count}}{{end}}</td>
 	</tr>{{end}}{{end}}
 
 {{define "terms-head"}}<tr>

@@ -57,7 +57,7 @@ func (s *Server) pluginUIMenu(menu []*menuTop, u *store.User, screen string) []*
 		if icon == "" {
 			icon = "dashicons-admin-plugins"
 		}
-		top := &menuTop{Slug: slug, Title: template.HTML(html.EscapeString(a.Page.MenuTitle)), ID: "toplevel_page_" + a.ID(), Icon: icon, Current: screen == slug}
+		top := &menuTop{Slug: slug, Title: template.HTML(html.EscapeString(a.Page.MenuTitle)), ID: "toplevel_page_" + a.ID(), Icon: icon, Current: screen == slug, ThirdParty: true}
 		menu = append(menu, top)
 		if a.Page.Slug == "" {
 			tops[a.Plugin.Slug()] = top

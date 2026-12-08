@@ -1,0 +1,66 @@
+/**
+ * Pursae admin overrides.
+ *
+ * The admin loads WordPress 7.1's own stylesheets unmodified (see partials/layout.html), so
+ * screens look exactly like WordPress. Keep this file empty unless a Pursae-only feature
+ * needs a rule; screen-specific additions live in assets/css/wpgo/<screen>.css.
+ */
+
+/* Edit Post: the permalink line starts flush with the title box above it (core pads it 10px). */
+#titlediv #edit-slug-box { padding-left: 0; padding-right: 0; }
+
+/* Dashboard › Pursae News and Dashboard › Updates: the release notes of the latest Pursae
+   (release_notes.go). Colours are the default admin's. */
+#dashboard_primary .pursae-news { padding: 0 12px; }
+.pursae-news-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 12px 0 2px; }
+.pursae-news-title { font-size: 14px; font-weight: 600; text-decoration: none; }
+.pursae-news-badge { display: inline-block; padding: 0 7px; border-radius: 9px; font-size: 11px; font-weight: 600; line-height: 18px; }
+.pursae-news-badge.is-update { background: #dba617; color: #1d2327; }
+.pursae-news-badge.is-new { background: #00a32a; color: #fff; }
+.pursae-news-meta { margin: 0 0 10px; color: #646970; font-size: 12px; }
+.pursae-news-meta time { cursor: help; }
+.pursae-news-summary { margin: 0 0 12px; font-size: 13px; line-height: 1.55; }
+.pursae-news-digest { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px 10px; align-items: start; margin: 0 0 10px; }
+.pursae-news-group { display: contents; }
+.pursae-news-group ul { margin: 0; padding: 0; list-style: none; }
+.pursae-news-group li { margin: 0 0 6px; line-height: 1.5; overflow-wrap: anywhere; }
+.pursae-news-group li:last-child { margin-bottom: 0; }
+.pursae-news-label { justify-self: stretch; margin-top: 1px; padding: 0 6px; border-radius: 3px; font-size: 10px; font-weight: 600; line-height: 18px; letter-spacing: .04em; text-align: center; text-transform: uppercase; color: #50575e; background: color-mix(in srgb, currentColor 13%, transparent); }
+.is-added > .pursae-news-label { color: #007017; }
+.is-changed > .pursae-news-label { color: #2271b1; }
+.is-fixed > .pursae-news-label { color: #7a3fc2; }
+.is-deprecated > .pursae-news-label, .is-removed > .pursae-news-label { color: #996800; }
+.is-security > .pursae-news-label { color: #fff; background: #d63638; }
+.pursae-news-more { margin: 0 0 12px; color: #646970; font-size: 12px; }
+.pursae-news-empty { margin: 12px 0; }
+.pursae-news code, .pursae-release-notes code { padding: 1px 4px; border-radius: 3px; font-size: 12px; background: #f0f0f1; color: inherit; overflow-wrap: anywhere; }
+#dashboard_primary .pursae-news-footer { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.pursae-news-footer .dashicons-external, .pursae-release-notes .dashicons-external { font-size: 14px; width: 14px; height: 14px; margin-inline-start: 2px; vertical-align: -2px; text-decoration: none; }
+#dashboard_primary .pursae-news-update { margin-inline-start: auto; }
+.pursae-release-notes-body { max-width: 52em; }
+.pursae-release-notes-body > :first-child { margin-top: 0; }
+.pursae-release-notes h3 { margin: 1.4em 0 .5em; font-size: 14px; }
+.pursae-release-notes h4 { margin: 1.2em 0 .4em; font-size: 13px; }
+.pursae-release-notes ul { margin: 0 0 1em; padding-inline-start: 20px; list-style: disc; }
+.pursae-release-notes li { margin-bottom: 6px; line-height: 1.55; }
+/* Section headings with the digest's colours; their items as cards, closed until clicked */
+.pursae-release-notes h3.pursae-notes-section { margin: 1.4em 0 .6em; }
+.pursae-release-notes h3.pursae-notes-section .pursae-news-label { display: inline-block; padding: 0 8px; font-size: 11px; line-height: 20px; }
+.pursae-release-notes ul.pursae-notes-cards { padding: 0; list-style: none; }
+.pursae-notes-cards { --pn-c: #646970; }
+.pursae-notes-cards.is-added { --pn-c: #007017; }
+.pursae-notes-cards.is-changed { --pn-c: #2271b1; }
+.pursae-notes-cards.is-fixed { --pn-c: #7a3fc2; }
+.pursae-notes-cards.is-deprecated, .pursae-notes-cards.is-removed { --pn-c: #996800; }
+.pursae-notes-cards.is-security { --pn-c: #d63638; }
+.pursae-release-notes ul.pursae-notes-cards > li { margin: 0 0 6px; padding: 8px 12px; border: 1px solid #dcdcde; border-inline-start: 3px solid var(--pn-c); border-radius: 4px; background: color-mix(in srgb, var(--pn-c) 5%, #fff); overflow-wrap: anywhere; }
+.pursae-note > summary { position: relative; padding-inline-start: 18px; cursor: pointer; list-style: none; }
+.pursae-note > summary::-webkit-details-marker { display: none; }
+.pursae-note > summary::before { content: ""; position: absolute; inset-inline-start: 2px; top: .5em; width: 6px; height: 6px; border: solid var(--pn-c); border-width: 0 2px 2px 0; transform: rotate(-45deg); transition: transform .15s; }
+.pursae-note[open] > summary::before { top: .4em; transform: rotate(45deg); }
+[dir="rtl"] .pursae-note:not([open]) > summary::before { transform: rotate(135deg); }
+.pursae-note > summary:hover strong { color: var(--pn-c); }
+.pursae-note > summary:focus-visible { outline: 2px solid var(--pn-c); outline-offset: 2px; border-radius: 2px; }
+.pursae-note-body { margin: 6px 0 2px; padding-inline-start: 18px; }
+.pursae-release-notes pre { overflow: auto; padding: 8px 10px; background: #f0f0f1; }
+.pursae-release-notes pre code { padding: 0; background: none; }

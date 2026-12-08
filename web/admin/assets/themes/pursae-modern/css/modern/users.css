@@ -1,0 +1,142 @@
+/**
+ * Pursae Modern › Users (pages/users-modern.html), after the reference panel's Members settings:
+ * a centred column, a title, a "Members" tray (role filter, search, one row per member with an
+ * initials avatar, name and email, posts, a role select and a ⋯ menu) and an "Add people" tray.
+ * --pm-h-* tokens and the tray styles come from home.css; the ⋯ menu from plugins.css.
+ */
+
+body.admin-theme-pursae-modern.users-php #wpcontent { padding-left: 0; }
+html:root body.admin-theme-pursae-modern.users-php #screen-meta-links { display: none; }
+body.admin-theme-pursae-modern #wpbody-content > .pm-users {
+	display: block;
+	max-width: 1200px;
+	margin: 0 auto;
+	padding: 36px 40px 72px;
+	box-sizing: border-box;
+	color: var(--pm-h-ink-2);
+	font-family: "Geist", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+	letter-spacing: -.005em;
+	-webkit-font-smoothing: antialiased;
+}
+body.admin-theme-pursae-modern .pm-users .wp-header-end { display: none; }
+body.admin-theme-pursae-modern #wpbody .pm-users > .notice,
+body.admin-theme-pursae-modern #wpbody .pm-users > .notice.pm-announce { margin: 0 0 24px; }
+
+/* Title */
+body.admin-theme-pursae-modern .pm-users__head { display: flex; align-items: flex-start; gap: 16px; padding: 0 0 20px; border-bottom: .5px solid var(--pm-h-row); margin: 0 0 20px; }
+body.admin-theme-pursae-modern .pm-users__head > div { flex: 1; min-width: 0; }
+body.admin-theme-pursae-modern .pm-users__head h1 { margin: 0 0 4px; padding: 0; color: var(--pm-h-ink); font-size: 20px; font-weight: 500; line-height: 28px; letter-spacing: -.015em; }
+body.admin-theme-pursae-modern .pm-users__head p { margin: 0; color: var(--pm-h-ink-3); font-size: 13px; line-height: 20px; }
+body.admin-theme-pursae-modern .pm-users__head .pm-users__add { flex-shrink: 0; gap: 6px; margin: 0; }
+
+/* Trays */
+body.admin-theme-pursae-modern .pm-users__tray { margin: 0 0 28px; }
+body.admin-theme-pursae-modern .pm-users__tray .pm-tray__head { gap: 9px; }
+body.admin-theme-pursae-modern .pm-users__tray .pm-tray__head h2 { flex-shrink: 0; margin: 0; padding: 0; color: var(--pm-h-ink); font-size: 13px; font-weight: 500; line-height: 20px; }
+body.admin-theme-pursae-modern .pm-users__tray .pm-tray__meta { overflow: hidden; color: var(--pm-h-muted); font-size: 13px; line-height: 20px; text-overflow: ellipsis; white-space: nowrap; }
+body.admin-theme-pursae-modern .pm-users__ico { flex-shrink: 0; color: var(--pm-h-muted); }
+body.admin-theme-pursae-modern .pm-users__pill { padding: 1px 7px; border-radius: 6px; background: var(--pm-h-hover); color: var(--pm-h-ink-2); font-size: 12px; font-weight: 500; line-height: 18px; font-variant-numeric: tabular-nums; }
+
+body.admin-theme-pursae-modern .pm-users__tray .pm-tray__panel { overflow: visible; }
+
+/* Search */
+body.admin-theme-pursae-modern .pm-users__search { position: relative; display: flex; align-items: center; width: 240px; margin: 0; }
+body.admin-theme-pursae-modern .pm-users__search svg { position: absolute; left: 9px; color: var(--pm-h-muted); pointer-events: none; }
+body.admin-theme-pursae-modern .pm-users__search input[type=search] {
+	width: 100%;
+	height: 30px;
+	min-height: 30px;
+	margin: 0;
+	padding: 0 28px 0 30px;
+	border: .5px solid var(--pm-h-field-edge);
+	border-radius: 8px;
+	background: var(--pm-h-field);
+	box-shadow: none;
+	color: var(--pm-h-ink);
+	font-size: 13px;
+	line-height: 20px;
+}
+body.admin-theme-pursae-modern .pm-users__search input[type=search]:focus { border-color: var(--pm-h-focus); box-shadow: 0 0 0 3px var(--pm-h-focus-halo); outline: 0; }
+body.admin-theme-pursae-modern .pm-users__search kbd { position: absolute; right: 7px; padding: 0 5px; border-radius: 4px; background: var(--pm-h-hover); color: var(--pm-h-muted); font: 500 11px/16px "Geist Mono", ui-monospace, monospace; }
+
+/* Role filter */
+body.admin-theme-pursae-modern .pm-users__roles { display: flex; flex-wrap: wrap; gap: 4px; padding: 0 9px 9px; }
+body.admin-theme-pursae-modern .pm-users__roles a {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	height: 26px;
+	padding: 0 9px;
+	border-radius: 7px;
+	color: var(--pm-h-ink-3);
+	font-size: 13px;
+	line-height: 20px;
+	text-decoration: none;
+	box-shadow: none;
+}
+body.admin-theme-pursae-modern .pm-users__roles a span { color: var(--pm-h-muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+body.admin-theme-pursae-modern .pm-users__roles a:hover { background: var(--pm-h-hover); color: var(--pm-h-ink); }
+body.admin-theme-pursae-modern .pm-users__roles a.is-current { background: var(--pm-h-panel); color: var(--pm-h-ink); box-shadow: 0 0 0 .5px var(--pm-h-panel-edge); }
+
+/* Rows */
+body.admin-theme-pursae-modern .pm-members { margin: 0; padding: 0; list-style: none; }
+body.admin-theme-pursae-modern .pm-member { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 0; padding: 12px 20px; border-top: .5px solid var(--pm-h-row); }
+body.admin-theme-pursae-modern .pm-member:first-child { border-top: 0; }
+body.admin-theme-pursae-modern .pm-member__ava { display: flex; flex-shrink: 0; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 50%; background: var(--pm-h-hover); color: var(--pm-h-ink-2); font-size: 12px; font-weight: 500; }
+body.admin-theme-pursae-modern .pm-member__who { display: flex; flex: 1; flex-direction: column; min-width: 0; }
+body.admin-theme-pursae-modern .pm-member__name { overflow: hidden; color: var(--pm-h-ink); font-size: 13px; font-weight: 500; line-height: 20px; text-decoration: none; text-overflow: ellipsis; white-space: nowrap; box-shadow: none; }
+body.admin-theme-pursae-modern .pm-member__name:hover { text-decoration: underline; text-underline-offset: 2px; }
+body.admin-theme-pursae-modern .pm-member__you { color: var(--pm-h-muted); font-weight: 400; }
+body.admin-theme-pursae-modern .pm-member__sub { overflow: hidden; color: var(--pm-h-muted); font-size: 12px; line-height: 16px; text-overflow: ellipsis; white-space: nowrap; }
+body.admin-theme-pursae-modern .pm-member__sub a { color: inherit; text-decoration: none; box-shadow: none; }
+body.admin-theme-pursae-modern .pm-member__sub a:hover { color: var(--pm-h-ink-2); text-decoration: underline; }
+body.admin-theme-pursae-modern .pm-member__sec { color: var(--pm-h-muted); font-size: 12px; line-height: 18px; }
+body.admin-theme-pursae-modern .pm-member__posts { min-width: 56px; color: var(--pm-h-ink-3); font-size: 12px; line-height: 18px; text-align: right; text-decoration: none; font-variant-numeric: tabular-nums; box-shadow: none; }
+body.admin-theme-pursae-modern .pm-member__posts span { color: var(--pm-h-muted); }
+body.admin-theme-pursae-modern .pm-member__posts:hover { color: var(--pm-h-ink); }
+body.admin-theme-pursae-modern .pm-member__badge { padding: 1px 7px; border-radius: 6px; background: var(--pm-h-hover); color: var(--pm-h-ink-2); font-size: 12px; font-weight: 500; line-height: 18px; }
+body.admin-theme-pursae-modern .pm-member__role { margin: 0; }
+body.admin-theme-pursae-modern .pm-member__role select {
+	min-width: 128px;
+	height: 32px;
+	min-height: 32px;
+	margin: 0;
+	padding: 0 28px 0 10px;
+	border: .5px solid var(--pm-h-field-edge);
+	border-radius: 7px;
+	background-color: var(--pm-h-field);
+	box-shadow: none;
+	color: var(--pm-h-ink);
+	font-size: 13px;
+	line-height: 20px;
+	cursor: pointer;
+}
+body.admin-theme-pursae-modern .pm-member__role select:focus { border-color: var(--pm-h-focus); box-shadow: 0 0 0 3px var(--pm-h-focus-halo); outline: 0; }
+body.admin-theme-pursae-modern .pm-members__empty { padding: 28px 20px; color: var(--pm-h-muted); font-size: 13px; text-align: center; }
+body.admin-theme-pursae-modern .pm-users .pm-more__menu { right: 0; left: auto; }
+
+/* Pagination */
+body.admin-theme-pursae-modern .pm-users__pages { float: none; height: auto; margin: -12px 0 28px; padding: 0; }
+body.admin-theme-pursae-modern .pm-users__pages .tablenav-pages { float: right; margin: 0; color: var(--pm-h-muted); }
+
+@media screen and (max-width: 782px) {
+	body.admin-theme-pursae-modern #wpbody-content > .pm-users { padding: 20px 16px 48px; }
+	body.admin-theme-pursae-modern .pm-users__head { padding-bottom: 20px; margin-bottom: 20px; }
+	body.admin-theme-pursae-modern .pm-users__tray .pm-tray__head { flex-wrap: wrap; }
+	body.admin-theme-pursae-modern .pm-users__search { width: 100%; }
+	body.admin-theme-pursae-modern .pm-users__tray .pm-tray__meta { display: none; }
+	body.admin-theme-pursae-modern .pm-member { padding: 12px 14px; }
+	body.admin-theme-pursae-modern .pm-member__posts { display: none; }
+	/* The name keeps the first line; the role picker and its menu wrap under it, lined up with the name. */
+	body.admin-theme-pursae-modern .pm-member { gap: 8px 10px; }
+	body.admin-theme-pursae-modern .pm-member__who { flex: 1 1 calc(100% - 42px); }
+	body.admin-theme-pursae-modern .pm-member__sec { display: none; }
+	body.admin-theme-pursae-modern .pm-member__role { margin-left: 42px; }
+	body.admin-theme-pursae-modern .pm-member__role ~ * { margin-left: auto; }
+	body.admin-theme-pursae-modern .pm-member__badge { margin-left: 42px; }
+}
+
+/* Same left edge as the list screens, not centred (settings.css does the same for settings pages). */
+@media screen and (min-width: 783px) {
+	body.admin-theme-pursae-modern #wpbody-content > .pm-users { margin: 0 auto; padding-left: 40px; padding-right: 40px; }
+}

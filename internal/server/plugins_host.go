@@ -669,28 +669,19 @@ func (s *Server) pluginSettingsPage(slug string) *plugins.SettingsPage {
 	return nil
 }
 
-// pluginMenuEntries adds the plugins' settings pages under Settings.
-func (s *Server) pluginMenuEntries(menu []*menuTop, screen string) {
+// pluginMenuEntries adds the Wasm plugins' settings pages to the admin menu.
+func (s *Server) pluginMenuEntries(menu []*menuTop, screen string) []*menuTop {
 	if s.plugins == nil || s.plugins.rt == nil {
-		return
+		return menu
 	}
-	pages := s.plugins.rt.SettingsPages()
-	if len(pages) == 0 {
-		return
+	// Each Wasm plugin's settings page is its own top-level entry; pmMenuGroups puts it at the foot of the
+	// menu under "Third-party plugins", apart from Settings and the native plugins.
+	for _, ps := range s.plugins.rt.SettingsPages() {
+		slug := "options-general?page=" + ps.Plugin
+		menu = append(menu, &menuTop{Slug: slug, Title: template.HTML(template.HTMLEscapeString(ps.Page.MenuTitle)),
+			ID: "toplevel_page_plugin-" + ps.Plugin, Icon: "dashicons-admin-plugins", Current: slug == screen, ThirdParty: true})
 	}
-	for _, top := range menu {
-		if top.ID != "menu-settings" {
-			continue
-		}
-		for _, ps := range pages {
-			slug := "options-general?page=" + ps.Plugin
-			sub := &menuSub{Slug: slug, Title: template.HTML(template.HTMLEscapeString(ps.Page.MenuTitle)), Current: slug == screen}
-			if sub.Current {
-				top.Current = true
-			}
-			top.Sub = append(top.Sub, sub)
-		}
-	}
+	return menu
 }
 
 // settingValue renders the saved (or default) value of a field for its input.

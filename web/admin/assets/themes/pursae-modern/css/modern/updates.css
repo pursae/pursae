@@ -1,0 +1,73 @@
+/**
+ * Pursae Modern › Pursae Updates (pages/update-core-modern.html). Trays from home.css; Pursae and automatic
+ * updates side by side, plugins / themes / translations in three columns, one column on narrow screens.
+ */
+body.admin-theme-pursae-modern .pm-updates .pm-up-head { flex-direction: row; align-items: flex-start; justify-content: space-between; gap: 16px; }
+body.admin-theme-pursae-modern .pm-updates .pm-up-head > div { display: flex; flex-direction: column; gap: 4px; }
+body.admin-theme-pursae-modern .pm-updates .pm-up-head .pm-btn { gap: 6px; text-decoration: none; }
+body.admin-theme-pursae-modern .pm-updates .pm-up-head .pm-btn .dashicons { width: 15px; height: 15px; font-size: 15px; color: var(--pm-h-ink-3); }
+body.admin-theme-pursae-modern .pm-updates .pm-up-row { display: grid; gap: 12px; align-items: stretch; }
+body.admin-theme-pursae-modern .pm-updates .pm-up-row--2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+body.admin-theme-pursae-modern .pm-updates .pm-up-row--3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+body.admin-theme-pursae-modern .pm-updates .pm-up-panel { padding: 18px 20px; }
+
+/* Status pills */
+body.admin-theme-pursae-modern .pm-updates .pm-up-pill { display: inline-flex; align-items: center; gap: 6px; padding: 1px 9px; border-radius: 99px; background: var(--pm-h-hover); color: var(--pm-h-ink-3); font-size: 11.5px; font-weight: 500; line-height: 18px; vertical-align: middle; }
+body.admin-theme-pursae-modern .pm-updates .pm-up-pill i { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+body.admin-theme-pursae-modern .pm-updates .pm-up-pill.is-ok { background: color-mix(in srgb, var(--pm-h-live) 14%, transparent); color: var(--pm-h-live); }
+body.admin-theme-pursae-modern .pm-updates .pm-up-pill.is-warn { background: color-mix(in srgb, var(--pm-h-warn) 15%, transparent); color: var(--pm-h-warn); }
+body.admin-theme-pursae-modern .pm-updates .pm-up-pill.is-beta { background: color-mix(in srgb, var(--pm-h-warn) 15%, transparent); color: var(--pm-h-warn); font-size: 10.5px; }
+
+/* Version strip */
+body.admin-theme-pursae-modern .pm-updates .pm-up-version { display: flex; align-items: flex-end; gap: 18px; margin: 0 0 14px; }
+body.admin-theme-pursae-modern .pm-updates .pm-up-version > div { display: flex; flex-direction: column; gap: 2px; }
+body.admin-theme-pursae-modern .pm-updates .pm-up-k { color: var(--pm-h-muted); font-size: 12px; }
+body.admin-theme-pursae-modern .pm-updates .pm-up-version b { color: var(--pm-h-ink); font-size: 26px; font-weight: 600; line-height: 32px; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+body.admin-theme-pursae-modern .pm-updates .pm-up-version small { color: var(--pm-h-muted); font-size: 12px; }
+body.admin-theme-pursae-modern .pm-updates .pm-up-arrow { padding-bottom: 4px; color: var(--pm-h-muted); font-size: 18px; }
+
+body.admin-theme-pursae-modern .pm-updates .pm-up-text { margin: 0 0 12px; color: var(--pm-h-ink-2); font-size: 13px; line-height: 20px; }
+body.admin-theme-pursae-modern .pm-updates .pm-up-text:last-child { margin-bottom: 0; }
+body.admin-theme-pursae-modern .pm-updates .pm-up-text--muted { color: var(--pm-h-muted); font-size: 12.5px; }
+body.admin-theme-pursae-modern .pm-updates .pm-up-text--warn { color: var(--pm-h-warn); }
+body.admin-theme-pursae-modern .pm-updates .pm-up-text--bad { color: var(--pm-h-down); }
+body.admin-theme-pursae-modern .pm-updates .pm-up-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0 0 12px; }
+body.admin-theme-pursae-modern .pm-updates .pm-up-link { color: #2c57f2; font-size: 13px; }
+html.pm-content-dark body.admin-theme-pursae-modern .pm-updates .pm-up-link { color: var(--pm-c-link); }
+body.admin-theme-pursae-modern .pm-updates .pm-up-sub { display: flex; align-items: center; gap: 14px; margin: 14px 0 0; padding: 14px 0 0; border-top: .5px solid var(--pm-h-row); }
+body.admin-theme-pursae-modern .pm-updates .pm-up-sub > div { flex: 1; min-width: 0; }
+body.admin-theme-pursae-modern .pm-updates .pm-up-sub strong { color: var(--pm-h-ink); font-size: 13px; font-weight: 600; }
+body.admin-theme-pursae-modern .pm-updates .pm-up-sub p { margin: 2px 0 0; color: var(--pm-h-muted); font-size: 12.5px; line-height: 18px; }
+
+/* All up to date */
+body.admin-theme-pursae-modern .pm-updates .pm-up-ok { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; min-height: 132px; padding: 18px; text-align: center; }
+body.admin-theme-pursae-modern .pm-updates .pm-up-ok p { margin: 0; color: var(--pm-h-ink-3); font-size: 13px; }
+body.admin-theme-pursae-modern .pm-updates .pm-up-check { width: 32px; height: 32px; border-radius: 50%; background: color-mix(in srgb, var(--pm-h-live) 14%, transparent) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231f9d4f' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 12.5 4 4 8-9'/%3E%3C/svg%3E") center / 16px no-repeat; }
+
+/* Plugin and theme update lists */
+body.admin-theme-pursae-modern .pm-updates .pm-up-list { margin: 0; padding: 4px 0; list-style: none; }
+body.admin-theme-pursae-modern .pm-updates .pm-up-list li { display: flex; align-items: center; gap: 10px; margin: 0; padding: 9px 16px; border-top: .5px solid var(--pm-h-row); }
+body.admin-theme-pursae-modern .pm-updates .pm-up-list li:first-child { border-top: 0; }
+body.admin-theme-pursae-modern .pm-updates .pm-up-list label { display: flex; flex: 1; flex-wrap: wrap; align-items: center; gap: 2px 10px; min-width: 0; margin: 0; color: var(--pm-h-ink-3); font-size: 12.5px; }
+body.admin-theme-pursae-modern .pm-updates .pm-up-list label img { border-radius: 4px; }
+body.admin-theme-pursae-modern .pm-updates .pm-up-list strong { color: var(--pm-h-ink); font-size: 13px; font-weight: 500; }
+body.admin-theme-pursae-modern .pm-updates .pm-up-foot { display: flex; justify-content: flex-end; padding: 12px 16px; border-top: .5px solid var(--pm-h-row); }
+
+/* Release notes */
+body.admin-theme-pursae-modern .pm-updates .pursae-release-notes { margin: 0; border: .5px solid var(--pm-h-panel-edge); background: var(--pm-h-panel); color: var(--pm-h-ink-2); }
+body.admin-theme-pursae-modern .pm-updates .pursae-release-notes-body { max-width: 860px; font-size: 13.5px; line-height: 1.65; }
+body.admin-theme-pursae-modern .pm-updates .pursae-release-notes-body :is(h2, h3, h4) { color: var(--pm-h-ink); }
+
+@media screen and (max-width: 1180px) { body.admin-theme-pursae-modern .pm-updates .pm-up-row--3 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media screen and (max-width: 960px) { body.admin-theme-pursae-modern .pm-updates :is(.pm-up-row--2, .pm-up-row--3) { grid-template-columns: 1fr; } }
+@media screen and (max-width: 782px) { body.admin-theme-pursae-modern .pm-updates .pm-up-head { flex-direction: column; } }
+
+/* Release-note cards: the kind (security, fixed, changed…) is a coloured dot, not a coloured left edge. */
+html:root body.admin-theme-pursae-modern #wpbody .pursae-release-notes ul.pursae-notes-cards > li {
+	position: relative; padding: 9px 12px 9px 30px;
+	border: .5px solid var(--pm-h-panel-edge); border-radius: 10px;
+	background: var(--pm-h-panel); box-shadow: var(--pm-h-shadow); color: var(--pm-h-ink-2);
+}
+html:root body.admin-theme-pursae-modern #wpbody .pursae-release-notes ul.pursae-notes-cards > li::before {
+	content: ""; position: absolute; top: 16px; left: 13px; width: 7px; height: 7px; border-radius: 50%; background: var(--pn-c);
+}

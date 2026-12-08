@@ -26,8 +26,8 @@
 .adminsecgo-admin .asg-stats{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;margin:0}
 .adminsecgo-admin .asg-stats div{background:#f6f7f7;border-radius:4px;padding:12px}
 .adminsecgo-admin .asg-stats b{display:block;font-size:22px}
-.adminsecgo-admin .asg-sev-warning td:first-child,.adminsecgo-admin .asg-sev-critical td:first-child{box-shadow:inset 3px 0 0 #d63638}
-.adminsecgo-admin .asg-sev-notice td:first-child{box-shadow:inset 3px 0 0 #dba617}
+.adminsecgo-admin :is(.asg-sev-warning,.asg-sev-critical,.asg-sev-notice) td:first-child::before{content:"";display:inline-block;width:7px;height:7px;margin-right:8px;border-radius:50%;background:#d63638;vertical-align:1px}
+.adminsecgo-admin .asg-sev-notice td:first-child::before{background:#dba617}
 .adminsecgo-admin .asg-filters{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:8px 0}
 .adminsecgo-admin .asg-filters input[type=text],.adminsecgo-admin .asg-filters input[type=date]{width:auto}
 .adminsecgo-admin table.asg-roles td,.adminsecgo-admin table.asg-roles th{padding:8px 10px}
@@ -40,7 +40,7 @@
 <h1 class="wp-heading-inline">Security</h1>
 <hr class="wp-header-end">
 {{template "notices" $}}
-<p>Two-step login protects your account even if someone learns your password. <strong>E-mailed codes (MFA)</strong> can be used on their own; the <strong>authenticator app (2FA)</strong> is the stronger option and keeps e-mailed codes as its fallback. Backup codes get you in when neither is at hand.</p>
+<p class="asg-lede">Two-step login protects your account even if someone learns your password. <strong>E-mailed codes (MFA)</strong> can be used on their own; the <strong>authenticator app (2FA)</strong> is the stronger option and keeps e-mailed codes as its fallback. Backup codes get you in when neither is at hand.</p>
 
 {{if eq .Step "codes"}}
 <div class="asg-card" style="max-width:640px">
@@ -173,7 +173,7 @@
 		{{else}}<p>{{if .RememberOn}}No device is remembered. Tick “Remember this device” when you log in to skip the code on that browser.{{else}}Remembering devices is switched off on this site.{{end}}</p>{{end}}
 	</div>
 </div>
-<p class="description">Applications using the REST API sign in with <a href="/wp-admin/profile#application-passwords-section">Application Passwords</a>, which don't ask for a second factor.</p>
+<p class="description asg-foot">Applications using the REST API sign in with <a href="/wp-admin/profile#application-passwords-section">Application Passwords</a>, which don't ask for a second factor.</p>
 {{end}}
 
 {{else if eq .Page "dashboard"}}
@@ -406,12 +406,19 @@
 </td></tr>
 <tr><th>Active sessions</th><td>
 	<table class="widefat striped" style="max-width:760px" id="adminsec-sessions"><thead><tr><th>Device</th><th>IP address</th><th>Last activity</th><th>Started</th><th></th></tr></thead><tbody>
-	{{range .Sessions}}<tr><td>{{.Device}}{{if .Current}} <span class="adminsec-badge">This session</span>{{end}}</td><td><code>{{.IP}}</code></td><td>{{date .LastSeen "Y-m-d H:i"}}</td><td>{{date .Created "Y-m-d H:i"}}</td>
-		<td>{{if not .Current}}<button type="submit" class="button-link" name="adminsec_action" value="revoke-session:{{.ID}}">Log out</button>{{end}}</td></tr>
+	{{range $i, $s := .Sessions}}{{if lt $i 5}}{{with $s}}<tr><td>{{.Device}}{{if .Current}} <span class="adminsec-badge">This session</span>{{end}}</td><td title="IP address"><code>{{.IP}}</code></td><td title="Last activity">{{date .LastSeen "Y-m-d H:i"}}</td><td title="Started">{{date .Created "Y-m-d H:i"}}</td>
+		<td>{{if not .Current}}<button type="submit" class="button-link" name="adminsec_action" value="revoke-session:{{.ID}}">Log out</button>{{end}}</td></tr>{{end}}{{end}}
 	{{else}}<tr><td colspan="5">No active sessions.</td></tr>{{end}}</tbody></table>
+	{{if gt (len .Sessions) 5}}<p class="adminsec-sessions-more"><button type="button" class="button" data-action="open-dialog" data-target="#adminsec-sessions-all">See all {{len .Sessions}} sessions</button></p>
+	<dialog id="adminsec-sessions-all" class="adminsec-dialog" aria-labelledby="adminsec-sessions-all-title">
+		<div class="adminsec-dialog__head"><h2 id="adminsec-sessions-all-title">Active sessions <span class="adminsec-badge">{{len .Sessions}}</span></h2><button type="button" class="button-link adminsec-dialog__close" data-action="close-dialog" aria-label="Close">&times;</button></div>
+		<div class="adminsec-dialog__body"><table class="widefat striped"><thead><tr><th>Device</th><th>IP address</th><th>Last activity</th><th>Started</th><th></th></tr></thead><tbody>
+		{{range .Sessions}}<tr><td>{{.Device}}{{if .Current}} <span class="adminsec-badge">This session</span>{{end}}</td><td title="IP address"><code>{{.IP}}</code></td><td title="Last activity">{{date .LastSeen "Y-m-d H:i"}}</td><td title="Started">{{date .Created "Y-m-d H:i"}}</td>
+		<td>{{if not .Current}}<button type="submit" class="button-link" name="adminsec_action" value="revoke-session:{{.ID}}">Log out</button>{{end}}</td></tr>{{end}}</tbody></table></div>
+	</dialog>{{end}}
 	{{if .CanManage}}{{if .Sessions}}<p><button type="submit" class="button" name="adminsec_action" value="logout-all">Log out all sessions</button></p>{{end}}{{end}}
 	{{if .IdleMinutes}}<p class="description">Sessions end after {{.IdleMinutes}} minutes without activity.</p>{{end}}
 </td></tr>
 </table>
-<style>.adminsec-badge{display:inline-block;padding:1px 8px;border-radius:999px;font-size:11px;font-weight:600;background:#f0f0f1;color:#50575e}.adminsec-badge.is-2fa{background:#edfaef;color:#007017}.adminsec-badge.is-mfa{background:#f0f6fc;color:#0a4b78}.adminsec-badge.is-passkey{background:#f6f0fc;color:#5b2a86}</style>
+<style>.adminsec-badge{display:inline-block;padding:1px 8px;border-radius:999px;font-size:11px;font-weight:600;background:#f0f0f1;color:#50575e}.adminsec-badge.is-2fa{background:#edfaef;color:#007017}.adminsec-badge.is-mfa{background:#f0f6fc;color:#0a4b78}.adminsec-badge.is-passkey{background:#f6f0fc;color:#5b2a86}.adminsec-dialog{width:min(760px,calc(100vw - 32px));max-height:min(80vh,720px);padding:0;border:1px solid #dcdcde;border-radius:12px;box-shadow:0 20px 50px rgba(0,0,0,.2)}.adminsec-dialog::backdrop{background:rgba(0,0,0,.4)}.adminsec-dialog__head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 18px;border-bottom:1px solid #f0f0f1}.adminsec-dialog__head h2{margin:0;font-size:15px}.adminsec-dialog__close{font-size:22px;line-height:1;text-decoration:none}.adminsec-dialog__body{max-height:calc(min(80vh,720px) - 60px);overflow:auto;padding:8px 12px 12px}.adminsec-dialog__body table{border:0}</style>
 {{end}}
