@@ -60,6 +60,8 @@ type Server struct {
 	rest        *restAPI
 	// staticRoots are the URL prefixes of the embedded asset directories (rtlStylesheets).
 	staticRoots []staticRoot
+	// assetHashes caches the content hash of embedded admin assets by URL path (asset_version.go).
+	assetHashes sync.Map
 
 	// onPostSaved runs after any post or comment change (cache purge, plugin hooks).
 	onPostSaved func(ctx context.Context, p *store.Post)

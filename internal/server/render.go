@@ -145,6 +145,7 @@ func (s *Server) renderTemplateFiltered(c *gin.Context, status int, set *templat
 		out = s.gooikeFilterPage(c, out) // Gooike: YouTube, Vimeo and Maps iframes wait for consent
 	} else {
 		out = s.translateAdminPage(c, out) // the admin in the user's language (i18n.go)
+		out = s.versionAssets(out)         // ?ver=<content hash> on the page's own CSS and JS (asset_version.go)
 	}
 	c.Data(status, "text/html; charset=UTF-8", s.asStripVersion(c, s.golylangHTML(c, out)))
 }

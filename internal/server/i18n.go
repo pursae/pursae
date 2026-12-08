@@ -433,7 +433,7 @@ func (s *Server) adminHTML(c *gin.Context, status int, page string) {
 			out = s.rtlStylesheets(setDocumentLanguage(cat.TranslateHTML(out), loc), loc)
 		}
 	}
-	c.Data(status, "text/html; charset=utf-8", out)
+	c.Data(status, "text/html; charset=utf-8", s.versionAssets(out))
 }
 
 // siteDate is date_i18n() for front-end output: t in a PHP date format with the month and weekday
