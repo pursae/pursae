@@ -525,3 +525,25 @@ func TestSignedNumericTranslationPattern(t *testing.T) {
 		t.Errorf("translated = %q", got)
 	}
 }
+
+// A short pattern does not swallow the rest of an English sentence: "Select %s" translates
+// "Select Header", but "Select a default language" (the install screen's own heading, untranslated
+// in this catalog) stays English instead of "a default language bloğunu seç".
+func TestTranslateHTMLShortPatternSkipsPhrase(t *testing.T) {
+	dir := t.TempDir()
+	data := writeMO(map[string]string{"Select %s": "%s bloğunu seç", "Search results for: %s": "Arama sonuçları: %s"})
+	if err := os.WriteFile(filepath.Join(dir, "admin-tr_TR.mo"), data, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	c := NewManager(dir, nil).Catalog("tr_TR")
+	for _, tc := range []struct{ input, want string }{
+		{`<h1>Select Header</h1>`, `<h1>Header bloğunu seç</h1>`},
+		{`<h1>Select a default language</h1>`, `<h1>Select a default language</h1>`},
+		{`<h1>Select the theme</h1>`, `<h1>Select the theme</h1>`},
+		{`<h1>Search results for: the cat</h1>`, `<h1>Arama sonuçları: the cat</h1>`}, // a long pattern keeps any argument
+	} {
+		if got := string(c.TranslateHTML([]byte(tc.input))); got != tc.want {
+			t.Errorf("%s: got %q, want %q", tc.input, got, tc.want)
+		}
+	}
+}

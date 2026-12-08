@@ -739,7 +739,7 @@ func matchIn(index map[string][]*pattern, text string, raw bool) (string, bool) 
 			if m == nil {
 				continue
 			}
-			if !raw && sentenceArg(m[1:]) {
+			if !raw && (sentenceArg(m[1:]) || phraseArg(p, m[1:])) {
 				continue
 			}
 			best, bestM = p, m
@@ -781,6 +781,26 @@ func sentenceArg(args []string) bool {
 	}
 	return false
 }
+
+// phraseArg reports whether a short pattern ("Select %s": a few letters of literal text) caught the
+// rest of an English sentence as its argument: "Select a default language" is its own message, not
+// "Select" + "a default language" (Turkish rendered it "a default language bloğunu seç"). An argument
+// that opens with an article or determiner and runs on is prose, not a name or value.
+func phraseArg(p *pattern, args []string) bool {
+	if p.lit >= 12 {
+		return false
+	}
+	for _, a := range args {
+		f := strings.Fields(a)
+		if len(f) >= 2 && phraseOpeners[f[0]] {
+			return true
+		}
+	}
+	return false
+}
+
+var phraseOpeners = map[string]bool{"a": true, "an": true, "the": true, "your": true, "this": true, "these": true,
+	"those": true, "my": true, "our": true, "its": true, "their": true, "any": true, "some": true, "each": true}
 
 // Sprintf fills a WordPress-style format ("via %s", "%2$s of %1$s") with args, as written:
 // sprintf() of a translated message.

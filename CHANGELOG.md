@@ -23,6 +23,10 @@ under a new `## [x.y.z] - YYYY-MM-DD` heading, which `tools/release.sh` publishe
 - **The admin favicon stays the white Pursae mark on a black circle.** A logo announced by Pursae Hub
   replaced every file under `/wp-includes/images/brand/`, the admin favicons (`admin-icon*`) included, so
   the browser tab showed the Hub's dark logo instead. The favicons now always come from the release.
+- **Short translation patterns no longer swallow English sentences.** With a language pack installed,
+  "Select %s" matched the install screen's "Select a default language" and the heading came out half
+  translated (Turkish: "a default language bloğunu seç"). A short pattern now refuses an argument that
+  reads as the rest of a sentence (it opens with "a", "the", "your" …).
 
 ## [0.7.6] - 2026-12-08
 
