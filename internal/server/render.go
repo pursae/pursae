@@ -186,8 +186,8 @@ func (t *templates) adminFuncs() template.FuncMap {
 // coreFuncs are the functions every template set shares; setting* read the public settings only.
 func (t *templates) coreFuncs(s *Server) template.FuncMap {
 	m := template.FuncMap{
-		"customizerOn":      func() bool { return !s.wbOn() },                                         // the Customizer is hidden while the Web Builder is active
-		"siteEditorOn":      func() bool { return !s.wbOn() && s.useBlockTemplates(s.activeTheme()) }, // a block theme: Appearance › Editor
+		"customizerOn":      func() bool { return !s.wbOn() },                            // the Customizer is hidden while the Web Builder is active
+		"siteEditorOn":      func() bool { return s.useBlockTemplates(s.activeTheme()) }, // a block theme: Appearance › Editor (Web Builder on or off)
 		"customizeURL":      s.customizeURL,
 		"wbThemeBuilderURL": wbThemeBuilderURL,
 		"safe":              func(v string) template.HTML { return template.HTML(v) },

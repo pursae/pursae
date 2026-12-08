@@ -220,7 +220,7 @@ func (s *Server) frontAdminBar(c *gin.Context, q *siteQuery, lb *links.Builder, 
 	// A block theme rendered from block templates has no widgets, classic menus or Customizer; the
 	// toolbar links the Site Editor at the page's template instead (wp_admin_bar_edit_site_menu()).
 	theme := s.activeTheme()
-	blockTheme := !s.wbOn() && s.useBlockTemplates(theme)
+	blockTheme := s.useBlockTemplates(theme) // with the Web Builder on too (#317)
 	if u.Can("switch_themes", nil) {
 		sb.WriteString(`<ul role='menu' id='wp-admin-bar-appearance' class="ab-submenu"><li role='group' id='wp-admin-bar-themes'><a class='ab-item' role="menuitem" href='/wp-admin/themes'>Themes</a></li>`)
 		if !blockTheme {

@@ -381,8 +381,9 @@ func (s *Server) customizeScreen(c *gin.Context) {
 	u := currentUser(c)
 	if s.wbOn() && c.Query("theme") == "" && u.Can("edit_theme_options", nil) {
 		// While the Pursae Web Builder is active it manages the site settings (Site settings in the
-		// builder menu): open its Theme Builder instead.
-		c.Redirect(http.StatusFound, s.customizeURL())
+		// builder menu): open its Theme Builder instead (a block theme's Customize button goes to the
+		// Site Editor, customizeURL; the Customizer screen itself stays the builder's).
+		c.Redirect(http.StatusFound, wbThemeBuilderURL())
 		return
 	}
 	if !u.Can("edit_theme_options", nil) {

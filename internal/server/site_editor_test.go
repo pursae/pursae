@@ -169,9 +169,10 @@ func TestTT5ColorSchemeBecomesUserStyles(t *testing.T) {
 	}
 }
 
-// While Pursae Web Builder is active it designs the site: the Site Editor rests (screen, menu, toolbar)
-// even on a theme that renders from block templates.
-func TestSiteEditorRestsWithWebBuilder(t *testing.T) {
+// A block theme keeps its Site Editor while Pursae Web Builder is active (#317): its block templates
+// still render the site, so the screen, Appearance › Editor, Customize and the toolbar's Edit Site stay.
+// A classic theme with the builder on still goes to the builder's Theme Builder.
+func TestSiteEditorStaysWithWebBuilder(t *testing.T) {
 	ts, c, srv := testServerBuilderOff(t)
 	installAndLogin(t, ts, c)
 	ctx := context.Background()
@@ -184,13 +185,21 @@ func TestSiteEditorRestsWithWebBuilder(t *testing.T) {
 	if err := srv.settings.Set(ctx, map[string]any{webbuilder.PluginOption: true}); err != nil {
 		t.Fatal(err)
 	}
-	if code, _, loc := get(t, c, ts.URL+"/wp-admin/site-editor?p=%2F"); code != http.StatusFound || strings.Contains(loc, "site-editor") {
+	if code, _, loc := get(t, c, ts.URL+"/wp-admin/site-editor?p=%2F"); code != http.StatusOK {
 		t.Errorf("site editor with the builder: %d %s", code, loc)
 	}
-	if _, dash, _ := get(t, c, ts.URL+"/wp-admin/"); strings.Contains(dash, `href="/wp-admin/site-editor"`) {
-		t.Errorf("the admin links the Site Editor while the builder is on")
+	if _, dash, _ := get(t, c, ts.URL+"/wp-admin/"); !strings.Contains(dash, `href="/wp-admin/site-editor"`) {
+		t.Errorf("the admin does not link the Site Editor while the builder is on")
 	}
-	if _, front, _ := get(t, c, ts.URL+"/"); strings.Contains(front, "wp-admin-bar-site-editor") {
-		t.Errorf("the toolbar links the Site Editor while the builder is on")
+	if got := srv.customizeURL(); got != "/wp-admin/site-editor" {
+		t.Errorf("customize with a block theme and the builder: %q", got)
+	}
+	if _, front, _ := get(t, c, ts.URL+"/"); !strings.Contains(front, "wp-admin-bar-site-editor") {
+		t.Errorf("the toolbar does not link the Site Editor while the builder is on")
+	}
+	// A classic theme has no Site Editor: the builder's Theme Builder takes Customize.
+	installLibraryTheme(t, c, ts.URL, "byte-notes", true)
+	if code, _, loc := get(t, c, ts.URL+"/wp-admin/site-editor"); code != http.StatusFound || !strings.Contains(loc, "page="+webbuilder.ThemeBuilderPage) {
+		t.Errorf("site editor with a classic theme and the builder: %d %s", code, loc)
 	}
 }

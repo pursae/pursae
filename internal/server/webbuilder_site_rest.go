@@ -196,15 +196,16 @@ func (s *Server) wbRESTSiteSettingsSave(c *gin.Context, r *restRequest) {
 	c.JSON(http.StatusOK, s.wbSiteSettingsView(c, u))
 }
 
-// customizeURL is where "Customize" leads: the Customizer, the Pursae Web Builder's Theme Builder
-// while the builder is active (its menu has the site settings), or the Site Editor for a block theme
-// rendered from its block templates (wp_prepare_themes_for_js()'s customize action).
+// customizeURL is where "Customize" leads: the Site Editor for a block theme rendered from its block
+// templates (wp_prepare_themes_for_js()'s customize action), even with the Web Builder on (#317); else
+// the Pursae Web Builder's Theme Builder while the builder is active (its menu has the site settings),
+// or the Customizer.
 func (s *Server) customizeURL() string {
-	if s.wbOn() {
-		return "/wp-admin/themes?page=" + webbuilder.ThemeBuilderPage
-	}
 	if s.useBlockTemplates(s.activeTheme()) {
 		return "/wp-admin/site-editor"
+	}
+	if s.wbOn() {
+		return "/wp-admin/themes?page=" + webbuilder.ThemeBuilderPage
 	}
 	return "/wp-admin/customize"
 }
