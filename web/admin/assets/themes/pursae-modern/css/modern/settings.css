@@ -91,6 +91,9 @@ body.admin-theme-pursae-modern.pm-settings .pm-set fieldset:not([class]) { displ
 body.admin-theme-pursae-modern.pm-settings .pm-set fieldset:not([class]) br { display: none; }
 body.admin-theme-pursae-modern.pm-settings .pm-set fieldset:not([class]) > label,
 body.admin-theme-pursae-modern.pm-settings .pm-set td > label { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin: 0 0 10px; color: var(--pm-h-ink-2); font-size: 13px; line-height: 20px; }
+/* A switch with a long label: the text wraps beside the switch, not onto a line of its own. */
+body.admin-theme-pursae-modern.pm-settings .pm-set :is(td, fieldset:not([class])) > label:has(> input:is([type=checkbox], [type=radio])) { flex-wrap: nowrap; align-items: flex-start; }
+body.admin-theme-pursae-modern.pm-settings .pm-set :is(td, fieldset:not([class])) > label > input:is([type=checkbox], [type=radio]) { flex: none; }
 body.admin-theme-pursae-modern.pm-settings .pm-set fieldset:not([class]) > label:last-child { margin-bottom: 0; }
 /* A bare checkbox followed by its own label (WordPress markup) stays on one line. */
 body.admin-theme-pursae-modern.pm-settings .pm-set fieldset:not([class]) > input[type=checkbox],
