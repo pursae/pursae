@@ -65,7 +65,7 @@ func TestVersionAssets(t *testing.T) {
 
 var localStylesheetRe = regexp.MustCompile(`<link rel="stylesheet"[^>]*? href="(/wp-[^"?]+\.css)(\?[^"]*)?"`)
 
-// The Dashboard welcome panel and About Pursae in both admin themes load the brand stylesheet (the dark hero)
+// The Dashboard welcome panel (both admin themes) and Pursae Modern's About load the brand stylesheet (the dark hero)
 // under a URL that changes with its content, and every local stylesheet on those pages is versioned the
 // same way: after 0.7.5 a CDN kept the unversioned pre-0.7.0 pursae-brand.css and the hero came up white.
 func TestAdminStylesheetsContentVersioned(t *testing.T) {
@@ -86,7 +86,8 @@ func TestAdminStylesheetsContentVersioned(t *testing.T) {
 		}
 		for _, page := range []string{"/wp-admin/", "/wp-admin/about"} {
 			_, body, _ := get(t, c, base+page)
-			if !strings.Contains(body, `href="`+brandURL+`"`) {
+			// Classic's About is a plain WordPress page (about-classic.css); the rest show the brand hero.
+			if !(theme == "classic" && page == "/wp-admin/about") && !strings.Contains(body, `href="`+brandURL+`"`) {
 				t.Errorf("%s %s: no %s", theme, page, brandURL)
 			}
 			for _, m := range localStylesheetRe.FindAllStringSubmatch(body, -1) {

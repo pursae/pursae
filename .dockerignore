@@ -2,7 +2,14 @@ bin
 data
 .git
 web/editor/node_modules
-library
+# The theme library ships through Pursae Hub; only the Go package and the five Web Builder themes it embeds
+# (library/embed.go) go into the image.
+library/themes/*
+!library/themes/fernwood
+!library/themes/good-boy-supply
+!library/themes/kite-and-crayon
+!library/themes/guild-hall
+!library/themes/study-circle
 builder/upstream
 builder/node_modules
 builder/.work
