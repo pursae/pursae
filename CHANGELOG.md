@@ -10,6 +10,23 @@ under a new `## [x.y.z] - YYYY-MM-DD` heading, which `tools/release.sh` publishe
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-09
+
+### Fixed
+
+- **Classic admin in dark mode: no white boxes or unreadable text left.** A scan of every Classic admin
+  screen in dark mode (the admin menu and the tabs inside each screen, every built-in plugin on) found
+  pieces that kept a white or pale ground under the light text of dark mode. Settings forms, Menus,
+  Updates and its release notes, Add Themes, Profile, Commerce (summaries, payment cards, shipping
+  methods, store pages), Forum (stats, badges, member profile), Analytics, Cookie, Pixel, SEO, Custom
+  Fields, Backup and Maintenance now use the dark surfaces; notices take dark tints and fixed dark grey
+  labels are readable. Light mode is unchanged.
+
+### Changed
+
+- The GitHub repository's language statistics count only the Go code (`.gitattributes`); the theme
+  library's pre-rendered pages had made it show as an HTML project.
+
 ## [0.7.9] - 2026-12-09
 
 0.7.7 and 0.7.8 were not published; their changes are in this release.
