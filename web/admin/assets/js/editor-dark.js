@@ -1,5 +1,5 @@
 /**
- * Pursae Modern › the block editor's writing canvas in dark mode (layout.html loads it for Modern only;
+ * Admin (both themes) › the block editor's writing canvas in dark mode (layout.html loads it for both admin themes;
  * modern/editor-dark.css darkens the rest of the editor).
  *
  * The canvas is an iframe (iframe[name="editor-canvas"]) the block editor creates, and re-creates when the

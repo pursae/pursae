@@ -79,7 +79,8 @@ func TestRemovedModernThemeFallsBackToClassic(t *testing.T) {
 		}
 		// The removed theme's meta (admin_theme) must not switch anything on: no Pursae Modern body class or
 		// stylesheet layer. The current theme is chosen with pursae_admin_theme, and the profile lists it.
-		for _, bad := range []string{"admin-theme-pursae-modern", "/themes/pursae-modern/", "pm-bar", "pm-dash", "pm-plugin", "data-pm-sort"} {
+		// (The admin bar's search, bell and light/dark buttons, pm-bar-*, are in both themes.)
+		for _, bad := range []string{"admin-theme-pursae-modern", "/themes/pursae-modern/", "pm-brand-name", "pm-crumb", "pm-menu-foot", "pm-dash", "pm-plugin", "data-pm-sort"} {
 			if strings.Contains(body, bad) {
 				t.Errorf("%s still carries %q", path, bad)
 			}

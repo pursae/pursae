@@ -1,5 +1,5 @@
 /**
- * Pursae Modern › notification tray in the admin bar (layout.html loads it for Modern only).
+ * Admin (both themes) › notification tray in the admin bar (layout.html loads it for both admin themes).
  *
  * Standing notices (plugin, licence, mail, security and update ones, marked data-pm-tray by the server:
  * notice.Tray in admin.go) move from the page into a bell in the top bar. The bell's badge shows how many

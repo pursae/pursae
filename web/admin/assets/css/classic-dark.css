@@ -1,0 +1,525 @@
+/**
+ * Classic › dark content area and dark block editor.
+ *
+ * The admin bar's light/dark switch (partials/admin-bar.html, #pm-scheme-toggle) sets html.pm-content-dark
+ * and keeps the choice in this browser (localStorage pm-content-scheme), the same switch Pursae Modern has.
+ * Only the content area changes: Classic's menu and admin bar are dark already. The rules are Pursae
+ * Modern's (modern/content-dark.css, modern/editor-dark.css) scoped to body.admin-theme-classic, followed
+ * by Classic's own pieces: its white boxes, plugin screens and square corners.
+ */
+html.pm-content-dark body.admin-theme-classic { --pm-h-focus: #4f94d4; }
+
+
+/* ---- The block editor ---------------------------------------------------------------------- */
+
+html.pm-content-dark body.admin-theme-classic {
+	--pm-c-bg: #181818;
+	--pm-c-card: #1a1a1a;
+	--pm-c-tray: #1f1f1f;
+	--pm-c-raised: #202020;
+	--pm-c-hover: #1e1e1e;
+	--pm-c-field: #121212;
+	--pm-c-edge: #282828;
+	--pm-c-edge-row: #262626;
+	--pm-c-edge-field: #2a2a2a;
+	--pm-c-ink: #ededed;
+	--pm-c-ink-2: #b4b4b4;
+	--pm-c-ink-3: #9a9a9a;
+	--pm-c-muted: #808080;
+	--pm-c-link: #7d9bff;
+	background: var(--pm-c-bg);
+	color: var(--pm-c-ink-2);
+	color-scheme: dark;
+}
+html.pm-content-dark:has(body.admin-theme-classic) { background: #181818; }
+
+html.pm-content-dark body.admin-theme-classic #wpcontent,
+html.pm-content-dark body.admin-theme-classic #wpfooter {
+	background: var(--pm-c-bg);
+	color: var(--pm-c-ink-2);
+}
+
+/* Text */
+html.pm-content-dark body.admin-theme-classic #wpbody :where(h1, h2, h3, h4, h5, h6, .wp-heading-inline, legend, th, strong, dt) { color: var(--pm-c-ink); }
+html.pm-content-dark body.admin-theme-classic #wpbody :where(p, li, td, dd, label, .description, .howto) { color: inherit; }
+html.pm-content-dark body.admin-theme-classic #wpbody .description,
+html.pm-content-dark body.admin-theme-classic #wpbody p.description,
+html.pm-content-dark body.admin-theme-classic #wpfooter,
+html.pm-content-dark body.admin-theme-classic #wpbody .subsubsub,
+html.pm-content-dark body.admin-theme-classic #wpbody .count { color: var(--pm-c-muted); }
+/* Links (the dashboard draws its own, modern/home.css). */
+html.pm-content-dark body.admin-theme-classic #wpbody a:where(:not(.pm-home *)),
+html.pm-content-dark body.admin-theme-classic #wpfooter a { color: var(--pm-c-link); }
+html.pm-content-dark body.admin-theme-classic #wpbody a:where(:not(.pm-home *)):hover { color: #a3b8ff; }
+html.pm-content-dark body.admin-theme-classic #wpbody .subsubsub a.current { color: var(--pm-c-ink); }
+html.pm-content-dark body.admin-theme-classic #wpbody code,
+html.pm-content-dark body.admin-theme-classic #wpbody kbd { background: var(--pm-c-raised); color: var(--pm-c-ink); }
+html.pm-content-dark body.admin-theme-classic #wpbody hr { border-color: var(--pm-c-edge); }
+
+/* Boxes */
+html.pm-content-dark body.admin-theme-classic #wpbody :is(.postbox, .card, .stuffbox, .welcome-panel, .widefat, .wp-editor-container, .health-check-body .health-check-accordion, .feature-filter, .theme-overlay .theme-wrap, .plugin-card, .wp-filter, .tablenav .actions select) {
+	background: var(--pm-c-card);
+	border-color: var(--pm-c-edge);
+	color: var(--pm-c-ink-2);
+	box-shadow: 0 1px 2px rgb(0 0 0 / .5);
+}
+html.pm-content-dark body.admin-theme-classic #wpbody .postbox .postbox-header,
+html.pm-content-dark body.admin-theme-classic #wpbody .postbox .hndle,
+html.pm-content-dark body.admin-theme-classic #wpbody .plugin-card-bottom {
+	background: var(--pm-c-tray);
+	border-color: var(--pm-c-edge);
+}
+html.pm-content-dark body.admin-theme-classic #wpbody .postbox .handle-actions button,
+html.pm-content-dark body.admin-theme-classic #wpbody .postbox .toggle-indicator { color: var(--pm-c-muted); }
+
+/* Tables */
+html.pm-content-dark body.admin-theme-classic #wpbody .widefat :is(thead, tfoot) :is(th, td) { color: var(--pm-c-ink); border-color: var(--pm-c-edge); }
+html.pm-content-dark body.admin-theme-classic #wpbody .widefat :is(td, th) { color: var(--pm-c-ink-2); }
+html.pm-content-dark body.admin-theme-classic #wpbody .striped > tbody > :nth-child(odd),
+html.pm-content-dark body.admin-theme-classic #wpbody ul.striped > :nth-child(odd),
+html.pm-content-dark body.admin-theme-classic #wpbody .alternate { background: #1d1d1d; }
+html.pm-content-dark body.admin-theme-classic #wpbody .widefat tbody tr:hover { background: var(--pm-c-hover); }
+html.pm-content-dark body.admin-theme-classic #wpbody .widefat .row-title,
+html.pm-content-dark body.admin-theme-classic #wpbody .widefat .column-primary strong a { color: var(--pm-c-ink); }
+html.pm-content-dark body.admin-theme-classic #wpbody .form-table th { color: var(--pm-c-ink); }
+html.pm-content-dark body.admin-theme-classic #wpbody .form-table,
+html.pm-content-dark body.admin-theme-classic #wpbody .form-table td { color: var(--pm-c-ink-2); }
+
+/* Fields */
+html.pm-content-dark body.admin-theme-classic #wpbody :is(input[type=text], input[type=search], input[type=email], input[type=url], input[type=password], input[type=number], input[type=tel], input[type=date], input[type=datetime-local], input[type=time], textarea, select) {
+	background-color: var(--pm-c-field);
+	border-color: var(--pm-c-edge-field);
+	color: var(--pm-c-ink);
+	box-shadow: inset 0 1px 2px rgb(0 0 0 / .45);
+}
+html.pm-content-dark body.admin-theme-classic #wpbody :is(input, textarea, select):focus { border-color: var(--pm-h-focus); box-shadow: 0 0 0 1px var(--pm-h-focus); }
+html.pm-content-dark body.admin-theme-classic #wpbody ::placeholder { color: #5c5c5c; }
+html.pm-content-dark body.admin-theme-classic #wpbody :is(input[type=checkbox], input[type=radio]) {
+	background: #1c1c1c;
+	border-color: #3a3a3a;
+}
+
+/* Buttons: secondary as the panel's dark buttons; primary stays blue. */
+html.pm-content-dark body.admin-theme-classic #wpbody :is(.button, .button-secondary, .page-title-action, .tablenav .tablenav-pages a, .tablenav-pages-navspan) {
+	background: linear-gradient(#272727, #1d1d1d);
+	border-color: transparent;
+	color: var(--pm-c-ink);
+	box-shadow: inset 0 -1px 0 rgb(0 0 0 / .25), inset 0 1px 0 rgb(255 255 255 / .08), 0 2px 2px rgb(0 0 0 / .35);
+}
+html.pm-content-dark body.admin-theme-classic #wpbody :is(.button, .button-secondary, .page-title-action):hover {
+	background: linear-gradient(#2d2d2d, #222);
+	color: var(--pm-c-ink);
+}
+html.pm-content-dark body.admin-theme-classic #wpbody .button-primary {
+	background: linear-gradient(#3d68ff, #2c57f2);
+	border-color: transparent;
+	color: #fff;
+}
+html.pm-content-dark body.admin-theme-classic #wpbody .button-link { color: var(--pm-c-link); }
+
+/* Notices: modern/home.css draws them in both modes. */
+
+/* Tabs, help, screen options */
+html.pm-content-dark body.admin-theme-classic #wpbody .nav-tab-wrapper,
+html.pm-content-dark body.admin-theme-classic #wpbody .wrap h2.nav-tab-wrapper { border-color: var(--pm-c-edge); }
+html.pm-content-dark body.admin-theme-classic #wpbody .nav-tab { background: var(--pm-c-tray); border-color: var(--pm-c-edge); color: var(--pm-c-ink-3); }
+html.pm-content-dark body.admin-theme-classic #wpbody .nav-tab-active,
+html.pm-content-dark body.admin-theme-classic #wpbody .nav-tab-active:hover { background: var(--pm-c-bg); border-bottom-color: var(--pm-c-bg); color: var(--pm-c-ink); }
+html.pm-content-dark body.admin-theme-classic #screen-meta,
+html.pm-content-dark body.admin-theme-classic #screen-meta-links .show-settings {
+	background: var(--pm-c-card);
+	border-color: var(--pm-c-edge);
+	color: var(--pm-c-ink-2);
+}
+
+/* ── Screens with their own light styling ─────────────────────────────────────────────────────────────
+ * Found by the 2026-12-08 dark-mode sweep: pieces that kept a white box or dark text. */
+html.pm-content-dark body.admin-theme-classic #wpbody {
+	--pm-c-tint-warn: color-mix(in srgb, #c56a12 12%, var(--pm-c-card));
+	--pm-c-tint-blue: color-mix(in srgb, #7d9bff 14%, var(--pm-c-tray));
+	--pm-c-tint-violet: color-mix(in srgb, #b98cff 14%, var(--pm-c-tray));
+}
+
+/* Unticked boxes and radios: a visible ring on dark cards (list tables draw their own). */
+html.pm-content-dark:root body.admin-theme-classic #wpbody input:is([type=checkbox], [type=radio]):not(:checked):not(.pm-set *, .check-column *, .pm-users *) {
+	border: 1px solid #4a4a4a;
+	background: var(--pm-c-field);
+}
+
+/* Commerce › product data box (General, Inventory, Attributes, Variations…) */
+html.pm-content-dark body.admin-theme-classic #wpbody #woocommerce-product-data :is(.panel-wrap, .wc-metabox, .woocommerce_options_panel) { background: var(--pm-c-card); }
+html.pm-content-dark body.admin-theme-classic #wpbody #woocommerce-product-data * { border-color: var(--pm-c-edge); }
+html.pm-content-dark body.admin-theme-classic #wpbody #woocommerce-product-data ul.wc-tabs,
+html.pm-content-dark body.admin-theme-classic #wpbody #woocommerce-product-data ul.wc-tabs::after { background-color: var(--pm-c-tray); border-color: var(--pm-c-edge); }
+html.pm-content-dark body.admin-theme-classic #wpbody :is(#woocommerce-product-data, #woocommerce-order-items, .woocommerce_order_items_wrapper) :is(a.remove_row, a.delete, a.remove_variation, .delete_note, a.delete_refund) { color: #ff8a80; }
+html.pm-content-dark body.admin-theme-classic #wpbody #woocommerce-product-data ul.wc-tabs li a { color: var(--pm-c-ink-3); }
+html.pm-content-dark body.admin-theme-classic #wpbody #woocommerce-product-data ul.wc-tabs li a:hover { color: var(--pm-c-ink); }
+html.pm-content-dark body.admin-theme-classic #wpbody #woocommerce-product-data ul.wc-tabs li.active a { background-color: var(--pm-c-raised); color: var(--pm-c-ink); }
+html.pm-content-dark body.admin-theme-classic #wpbody #woocommerce-product-data :is(.wc-metabox table, .woocommerce_variation .data, .wc-metabox-sortable-placeholder) { background-color: var(--pm-c-tray); }
+html.pm-content-dark body.admin-theme-classic #wpbody #woocommerce-product-data :is(label, legend, .wc-metabox h3, .wc-metabox h3 strong, .form-field, .attribute_name) { color: var(--pm-c-ink-2); }
+html.pm-content-dark body.admin-theme-classic #wpbody #woocommerce-product-data :is(.description, .woocommerce-help-tip) { color: var(--pm-c-muted); }
+html.pm-content-dark body.admin-theme-classic #wpbody #woocommerce-product-data select[multiple] option:checked { background: var(--pm-c-raised); color: var(--pm-c-ink); }
+html.pm-content-dark body.admin-theme-classic #wpbody :is(#product_images_container ul li.image, .goo-product-search, .goo-product-search .goo-results) { background: var(--pm-c-field); border-color: var(--pm-c-edge-field); color: var(--pm-c-ink); }
+html.pm-content-dark body.admin-theme-classic #wpbody .goo-product-search .goo-token { background: var(--pm-c-raised); border-color: var(--pm-c-edge); }
+html.pm-content-dark body.admin-theme-classic #wpbody .goo-bulk-edit { background: var(--pm-c-card); border-color: var(--pm-c-edge); }
+html.pm-content-dark body.admin-theme-classic #wpbody .goo-bulk-edit #bulk-titles-list { background: var(--pm-c-tray); border-color: var(--pm-c-edge); }
+
+/* Commerce › order edit: items, totals, notes */
+html.pm-content-dark body.admin-theme-classic #wpbody table.woocommerce_order_items { background: var(--pm-c-card); }
+html.pm-content-dark body.admin-theme-classic #wpbody table.woocommerce_order_items thead th { background: var(--pm-c-tray); border-color: var(--pm-c-edge); color: var(--pm-c-muted); }
+html.pm-content-dark body.admin-theme-classic #wpbody table.woocommerce_order_items :is(td, th) { border-color: var(--pm-c-edge); }
+html.pm-content-dark body.admin-theme-classic #wpbody table.woocommerce_order_items tr.refund td { background: var(--pm-c-tray); }
+html.pm-content-dark body.admin-theme-classic #wpbody table.woocommerce_order_items :is(.wc-order-item-thumbnail, .split-input) { background: var(--pm-c-tray); border-color: var(--pm-c-edge); }
+html.pm-content-dark body.admin-theme-classic #wpbody table.woocommerce_order_items .split-input label { color: var(--pm-c-muted); }
+html.pm-content-dark body.admin-theme-classic #wpbody .wc-order-data-row { background: var(--pm-c-tray); border-color: var(--pm-c-edge); }
+html.pm-content-dark body.admin-theme-classic #wpbody :is(#order_data p.order_number, .order_data_column .form-field label, .order_data_column p.none_set, .wc-order-item-meta) { color: var(--pm-c-muted); }
+html.pm-content-dark body.admin-theme-classic #wpbody ul.order_notes li .note_content { background: var(--pm-c-raised); color: var(--pm-c-ink-2); }
+html.pm-content-dark body.admin-theme-classic #wpbody ul.order_notes li .note_content:after { border-color: var(--pm-c-raised) transparent; }
+html.pm-content-dark body.admin-theme-classic #wpbody ul.order_notes li.customer-note .note_content { background: var(--pm-c-tint-blue); }
+html.pm-content-dark body.admin-theme-classic #wpbody ul.order_notes li.customer-note .note_content:after { border-color: var(--pm-c-tint-blue) transparent; }
+html.pm-content-dark body.admin-theme-classic #wpbody ul.order_notes li.system-note .note_content { background: var(--pm-c-tint-violet); }
+html.pm-content-dark body.admin-theme-classic #wpbody ul.order_notes li.system-note .note_content:after { border-color: var(--pm-c-tint-violet) transparent; }
+html.pm-content-dark body.admin-theme-classic #wpbody ul.order_notes li .note_content :is(p, a) { color: inherit; }
+html.pm-content-dark body.admin-theme-classic #wpbody ul.order_notes li p.meta { color: var(--pm-c-muted); }
+
+/* Commerce › Payments (gateway cards, checkout order) */
+html.pm-content-dark body.admin-theme-classic #wpbody :is(.goo-gw-order li) { background: var(--pm-c-card); border-color: var(--pm-c-edge); color: var(--pm-c-ink-2); box-shadow: 0 1px 2px rgb(0 0 0 / .5); }
+html.pm-content-dark body.admin-theme-classic #wpbody .goo-gw-tab { color: var(--pm-c-ink-3); }
+html.pm-content-dark body.admin-theme-classic #wpbody :is(.goo-gw-tab:hover, .goo-gw-tab[aria-selected=true], .goo-gw-summary) { color: var(--pm-c-ink); }
+html.pm-content-dark body.admin-theme-classic #wpbody .goo-gw-count { background: var(--pm-c-raised); color: var(--pm-c-ink-2); }
+html.pm-content-dark body.admin-theme-classic #wpbody :is(.goo-gw-hint, .goo-gw-section-title) { color: var(--pm-c-muted); }
+
+/* Commerce › import / export products */
+html.pm-content-dark body.admin-theme-classic #wpbody .wc-actions { background: var(--pm-c-tray); border-color: var(--pm-c-edge); }
+html.pm-content-dark body.admin-theme-classic #wpbody :is(.woocommerce-exporter, .wc-progress-form-content) * { border-color: var(--pm-c-edge); }
+
+/* SMTP › setup wizard, settings sections */
+html.pm-content-dark body.admin-theme-classic #wpbody :is(.wpms-mailer-tile) { background: var(--pm-c-card); border-color: var(--pm-c-edge); color: var(--pm-c-ink-2); }
+html.pm-content-dark body.admin-theme-classic #wpbody :is(.wpms-debug, .wpms-group) { background: var(--pm-c-tray); border-color: var(--pm-c-edge); color: var(--pm-c-ink-2); }
+
+/* Pending comments and reviews: a warm tint, no white or cream rows */
+html.pm-content-dark body.admin-theme-classic #wpbody .product-reviews tr.unapproved :is(th, td) { background: var(--pm-c-tint-warn); }
+/* Privacy requests (Export / Erase Personal Data) */
+html.pm-content-dark body.admin-theme-classic #wpbody .privacy_requests tbody :is(th, td) { background: transparent; box-shadow: inset 0 -1px 0 var(--pm-c-edge-row); }
+
+/* SEO box on the edit screens */
+html.pm-content-dark body.admin-theme-classic #wpbody .seogo-tab { color: var(--pm-c-ink-3); }
+html.pm-content-dark body.admin-theme-classic #wpbody :is(.seogo-tab:hover, .seogo-tab.is-active, .seogo-tab[aria-selected=true]) { color: var(--pm-c-ink); }
+html.pm-content-dark body.admin-theme-classic #wpbody .seogo-progress { background: var(--pm-c-raised); }
+
+/* Bulk Edit's list of chosen posts, Theme Builder's condition chips, the comment reply toolbar */
+html.pm-content-dark body.admin-theme-classic #wpbody #bulk-titles-list :is(li, .ntdeltitle) { color: var(--pm-c-ink-2); }
+html.pm-content-dark body.admin-theme-classic #wpbody :is(#bulk-titles, #bulk-titles-list) { background: var(--pm-c-tray); border-color: var(--pm-c-edge); }
+html.pm-content-dark body.admin-theme-classic #wpbody .web-builder-condition { background: var(--pm-c-raised); color: var(--pm-c-ink-2); }
+html.pm-content-dark body.admin-theme-classic #wpbody .quicktags-toolbar { background: var(--pm-c-tray); border-color: var(--pm-c-edge); }
+html.pm-content-dark body.admin-theme-classic #wpbody .quicktags-toolbar input.ed_button { background: var(--pm-c-raised); border-color: var(--pm-c-edge); color: var(--pm-c-ink-2); }
+
+/* ---- The block editor ---------------------------------------------------------------------- */
+
+html.pm-content-dark body.admin-theme-classic.block-editor-page {
+	--pm-ed-bg: #181818;
+	--pm-ed-raised: #1f1f1f;
+	--pm-ed-sunk: #101010;
+	--pm-ed-field: #121212;
+	--pm-ed-edge: #2b2b2b;
+	--pm-ed-edge-2: #383838;
+	--pm-ed-hover: #262626;
+	--pm-ed-ink: #ededed;
+	--pm-ed-ink-2: #b4b4b4;
+	--pm-ed-muted: #8a8a8a;
+	--pm-ed-link: #7d9bff;
+	/* the components' own theme variables (ThemeProvider) */
+	--wp-components-color-background: var(--pm-ed-bg);
+	--wp-components-color-foreground: var(--pm-ed-ink);
+	--wp-components-color-foreground-inverted: var(--pm-ed-bg);
+	--wp-components-color-gray-100: #222;
+	--wp-components-color-gray-200: #2b2b2b;
+	--wp-components-color-gray-300: #363636;
+	--wp-components-color-gray-400: #4a4a4a;
+	--wp-components-color-gray-600: #8a8a8a;
+	--wp-components-color-gray-700: #a6a6a6;
+	--wp-components-color-gray-800: #d0d0d0;
+	background: var(--pm-ed-sunk);
+	color-scheme: dark;
+}
+
+/* ── Surfaces ─────────────────────────────────────────────────────────────────────────────────────── */
+html.pm-content-dark body.admin-theme-classic.block-editor-page :is(
+	.interface-interface-skeleton__header,
+	.interface-interface-skeleton__sidebar,
+	.interface-interface-skeleton__secondary-sidebar,
+	.interface-interface-skeleton__footer,
+	.interface-interface-skeleton__actions,
+	.interface-complementary-area,
+	.interface-complementary-area-header,
+	.editor-header,
+	.edit-post-header,
+	.edit-widgets-header,
+	.components-panel__body-title,
+	.block-editor-block-breadcrumb,
+	.editor-layout__toggle-publish-panel,
+	.editor-layout__toggle-entities-saved-states-panel,
+	.editor-post-publish-panel,
+	.editor-post-publish-panel__header,
+	.editor-post-publish-panel__footer,
+	.editor-entities-saved-states__panel-header,
+	.components-panel,
+	.components-panel__header,
+	.components-panel__body,
+	.edit-post-meta-boxes-area,
+	.edit-post-meta-boxes-main,
+	.edit-post-layout__metaboxes,
+	.editor-list-view-sidebar,
+	.editor-inserter-sidebar,
+	.block-editor-inserter__main-area,
+	.block-editor-inserter__panel-header,
+	.block-editor-tabbed-sidebar,
+	.block-editor-tabbed-sidebar__tablist-and-close-button,
+	.block-editor-inserter__search,
+	.block-editor-inserter__tabs,
+	.edit-post-text-editor,
+	.editor-text-editor
+) {
+	border-color: var(--pm-ed-edge) !important;
+	background-color: var(--pm-ed-bg) !important;
+	color: var(--pm-ed-ink);
+}
+/* around the page */
+html.pm-content-dark body.admin-theme-classic.block-editor-page :is(.editor-visual-editor, .edit-post-visual-editor, .interface-interface-skeleton__content, .interface-interface-skeleton__body) {
+	background-color: var(--pm-ed-sunk) !important;
+}
+/* the title bar in the header */
+html.pm-content-dark body.admin-theme-classic.block-editor-page .editor-document-bar { background: var(--pm-ed-raised) !important; color: var(--pm-ed-ink-2); }
+html.pm-content-dark body.admin-theme-classic.block-editor-page .editor-document-bar:hover { background: var(--pm-ed-hover) !important; }
+
+/* floating parts: popovers, menus, the block toolbar, modals, snackbars stay as they are */
+html.pm-content-dark body.admin-theme-classic.block-editor-page :is(
+	.components-popover__content,
+	.components-dropdown-menu__menu,
+	.components-menu-group,
+	.components-modal__frame,
+	.components-modal__header,
+	.components-modal__content,
+	.block-editor-block-contextual-toolbar,
+	.block-editor-block-toolbar,
+	.components-toolbar,
+	.components-toolbar-group,
+	.block-editor-block-popover .components-toolbar,
+	.block-editor-inserter__quick-inserter,
+	.block-editor-inserter__preview-container,
+	.block-editor-inserter__menu,
+	.block-editor-link-control,
+	.block-editor-link-control__search-results-wrapper,
+	.block-editor-url-popover,
+	.components-autocomplete__results,
+	.editor-post-publish-panel__prepublish .components-panel__body,
+	.components-guide,
+	.components-guide__container
+) {
+	border-color: var(--pm-ed-edge-2) !important;
+	background-color: var(--pm-ed-raised) !important;
+	color: var(--pm-ed-ink);
+}
+html.pm-content-dark body.admin-theme-classic.block-editor-page :is(.components-popover__content, .components-modal__frame) {
+	box-shadow: 0 0 0 .5px var(--pm-ed-edge-2), 0 18px 48px rgb(0 0 0 / .55) !important;
+	outline-color: var(--pm-ed-edge-2) !important;
+}
+html.pm-content-dark body.admin-theme-classic.block-editor-page .components-modal__screen-overlay { background: rgb(0 0 0 / .55); }
+
+/* ── Text: black becomes white ───────────────────────────────────────────────────────────────────────
+   WordPress gives many labels and buttons a fixed #1e1e1e. Inside the editor's chrome everything takes the
+   surface's ink, except links, primary and destructive buttons and anything inside them. */
+html.pm-content-dark body.admin-theme-classic.block-editor-page :is(
+	.interface-interface-skeleton__header,
+	.interface-interface-skeleton__sidebar,
+	.interface-interface-skeleton__secondary-sidebar,
+	.interface-interface-skeleton__footer,
+	.interface-interface-skeleton__actions,
+	.components-popover,
+	.components-modal__frame,
+	.block-editor-block-contextual-toolbar,
+	.block-editor-block-toolbar
+) *:not(a, a *, .is-primary, .is-primary *, .is-destructive, .is-destructive *, .components-form-toggle *, .components-notice, .components-notice *, .editor-post-publish-button, .editor-post-publish-button *) {
+	color: inherit;
+}
+html.pm-content-dark body.admin-theme-classic.block-editor-page :is(.components-popover, .components-modal__frame) { color: var(--pm-ed-ink); }
+html.pm-content-dark body.admin-theme-classic.block-editor-page :is(
+	.components-base-control__help,
+	.components-form-token-field__help,
+	.block-editor-block-card__description,
+	.editor-post-panel__row-label,
+	.components-panel__body .components-base-control__label,
+	.block-editor-inserter__panel-title,
+	.block-editor-block-types-list__item-title,
+	.editor-post-last-revision__title,
+	.block-editor-inspector-controls-tabs__hint,
+	.components-menu-item__shortcut,
+	.components-menu-item__info,
+	.components-truncate.is-secondary,
+	.editor-post-url__panel-toggle,
+	.block-editor-block-breadcrumb__current,
+	.block-editor-block-breadcrumb__button
+) {
+	color: var(--pm-ed-ink-2) !important;
+}
+html.pm-content-dark body.admin-theme-classic.block-editor-page :is(.interface-interface-skeleton__sidebar, .components-popover, .components-modal__frame) a:not(.components-button, .block-editor-list-view-block-select-button, .pll_icon_add, .pll_icon_edit, .pll_icon_tick) { color: var(--pm-ed-link); }
+html.pm-content-dark body.admin-theme-classic.block-editor-page .components-button.is-link { color: var(--pm-ed-link); }
+
+/* ── Buttons, menus, tabs ─────────────────────────────────────────────────────────────────────────── */
+html.pm-content-dark body.admin-theme-classic.block-editor-page .components-button:not(.is-primary):not(.is-destructive):not(:disabled):not([aria-disabled="true"]):hover,
+html.pm-content-dark body.admin-theme-classic.block-editor-page .components-menu-item__button:hover,
+html.pm-content-dark body.admin-theme-classic.block-editor-page .block-editor-block-types-list__item:not(:disabled):hover,
+html.pm-content-dark body.admin-theme-classic.block-editor-page .components-panel__body-toggle:hover {
+	background: var(--pm-ed-hover) !important;
+	color: #fff !important;
+}
+html.pm-content-dark body.admin-theme-classic.block-editor-page .components-button.is-pressed:not(.is-primary),
+html.pm-content-dark body.admin-theme-classic.block-editor-page .components-button.is-pressed:not(.is-primary):hover {
+	background: #383838 !important;
+	color: #fff !important;
+}
+html.pm-content-dark body.admin-theme-classic.block-editor-page .components-button.is-secondary:not(:disabled) {
+	box-shadow: inset 0 0 0 1px var(--pm-ed-edge-2);
+	color: var(--pm-ed-ink);
+}
+html.pm-content-dark body.admin-theme-classic.block-editor-page .components-button.is-tertiary,
+html.pm-content-dark body.admin-theme-classic.block-editor-page .components-button.is-secondary:disabled { color: var(--pm-ed-ink-2); }
+html.pm-content-dark body.admin-theme-classic.block-editor-page .components-button:disabled:not(.is-primary),
+html.pm-content-dark body.admin-theme-classic.block-editor-page .components-button[aria-disabled="true"]:not(.is-primary) { opacity: .45; }
+html.pm-content-dark body.admin-theme-classic.block-editor-page :is(.components-panel__body, .components-panel__header, .components-menu-group + .components-menu-group, .block-editor-block-inspector .block-editor-block-card, .editor-post-publish-panel__prepublish .components-panel__body) {
+	border-color: var(--pm-ed-edge) !important;
+}
+html.pm-content-dark body.admin-theme-classic.block-editor-page :is(.components-tab-panel__tabs, [role="tablist"]) { border-color: var(--pm-ed-edge) !important; }
+html.pm-content-dark body.admin-theme-classic.block-editor-page [role="tab"] { color: var(--pm-ed-ink-2) !important; }
+html.pm-content-dark body.admin-theme-classic.block-editor-page [role="tab"][aria-selected="true"] { color: var(--pm-ed-ink) !important; }
+html.pm-content-dark body.admin-theme-classic.block-editor-page :is(.components-toolbar-group, .block-editor-block-toolbar__block-controls, .block-editor-block-toolbar .components-toolbar) { border-color: var(--pm-ed-edge-2) !important; }
+html.pm-content-dark body.admin-theme-classic.block-editor-page .block-editor-block-icon:not(.has-colors) { color: var(--pm-ed-ink) !important; }
+html.pm-content-dark body.admin-theme-classic.block-editor-page .components-menu-items-choice.is-selected,
+html.pm-content-dark body.admin-theme-classic.block-editor-page .components-menu-item__button.is-active { background: var(--pm-ed-hover) !important; }
+html.pm-content-dark body.admin-theme-classic.block-editor-page hr,
+html.pm-content-dark body.admin-theme-classic.block-editor-page .components-menu-group__label { border-color: var(--pm-ed-edge) !important; }
+
+/* ── Fields ───────────────────────────────────────────────────────────────────────────────────────── */
+html.pm-content-dark body.admin-theme-classic.block-editor-page :is(
+	.components-text-control__input,
+	.components-textarea-control__input,
+	.components-select-control__input,
+	.components-input-control__input,
+	.components-combobox-control__input,
+	.components-form-token-field__input-container,
+	.components-search-control__input,
+	.block-editor-inserter__search input,
+	.block-editor-url-input__input,
+	.components-base-control input[type="text"],
+	.components-base-control input[type="number"],
+	.components-base-control input[type="url"],
+	.components-base-control textarea,
+	.edit-post-meta-boxes-area input,
+	.edit-post-meta-boxes-area textarea,
+	.edit-post-meta-boxes-area select
+) {
+	border-color: var(--pm-ed-edge-2) !important;
+	background: var(--pm-ed-field) !important;
+	color: var(--pm-ed-ink) !important;
+}
+html.pm-content-dark body.admin-theme-classic.block-editor-page .components-input-control__backdrop { border-color: var(--pm-ed-edge-2) !important; }
+html.pm-content-dark body.admin-theme-classic.block-editor-page :is(.components-input-control__container, .components-select-control .components-input-control__container) { background: var(--pm-ed-field) !important; }
+html.pm-content-dark body.admin-theme-classic.block-editor-page :is(input, textarea)::placeholder { color: var(--pm-ed-muted) !important; }
+html.pm-content-dark body.admin-theme-classic.block-editor-page .components-checkbox-control__input:not(:checked),
+html.pm-content-dark body.admin-theme-classic.block-editor-page .components-radio-control__input:not(:checked) { border-color: var(--pm-ed-ink-2) !important; background: transparent !important; }
+html.pm-content-dark body.admin-theme-classic.block-editor-page .components-form-toggle:not(.is-checked) .components-form-toggle__track { border-color: var(--pm-ed-ink-2); background: transparent; }
+html.pm-content-dark body.admin-theme-classic.block-editor-page .components-form-toggle:not(.is-checked) .components-form-toggle__thumb { border-color: var(--pm-ed-ink-2); background: var(--pm-ed-ink-2); }
+
+/* ── The canvas when it is not in an iframe (meta boxes on): same rules as js/editor-dark.js ────────── */
+html.pm-content-dark body.admin-theme-classic.block-editor-page .editor-styles-wrapper {
+	--wp--preset--color--base: #181818;
+	--wp--preset--color--contrast: #ededed;
+	--wp--preset--color--background: #181818;
+	--wp--preset--color--foreground: #ededed;
+	background: #181818 !important;
+	color: #e6e6e6 !important;
+}
+html.pm-content-dark body.admin-theme-classic.block-editor-page .editor-styles-wrapper :is(h1, h2, h3, h4, h5, h6, .editor-post-title, .wp-block-post-title):not(.has-text-color) { color: #f2f2f2 !important; }
+html.pm-content-dark body.admin-theme-classic.block-editor-page .editor-styles-wrapper a:not(.has-text-color) { color: var(--pm-ed-link); }
+html.pm-content-dark body.admin-theme-classic.block-editor-page .editor-styles-wrapper [data-rich-text-placeholder]::after { color: rgb(255 255 255 / .42) !important; opacity: 1; }
+html.pm-content-dark body.admin-theme-classic.block-editor-page .editor-styles-wrapper :is(.is-root-container, .wp-block-post-content):not(.has-background) { background: transparent !important; color: inherit !important; }
+
+/* segmented controls (font size, alignment), bordered items (colour, gradient) */
+html.pm-content-dark body.admin-theme-classic.block-editor-page .components-toggle-group-control { border-color: var(--pm-ed-edge-2) !important; background: var(--pm-ed-field) !important; }
+html.pm-content-dark body.admin-theme-classic.block-editor-page .components-toggle-group-control-option-base { color: var(--pm-ed-ink-2) !important; }
+html.pm-content-dark body.admin-theme-classic.block-editor-page .components-toggle-group-control-option-base[aria-checked="true"],
+html.pm-content-dark body.admin-theme-classic.block-editor-page .components-toggle-group-control-option-base[data-active-item] { color: #fff !important; }
+html.pm-content-dark body.admin-theme-classic.block-editor-page .components-toggle-group-control > div:not([class*="option"]):empty { background: #383838 !important; }
+html.pm-content-dark body.admin-theme-classic.block-editor-page :is(.components-tools-panel-item, .components-item-group, .components-item, .block-editor-tools-panel-color-gradient-settings__item) { border-color: var(--pm-ed-edge-2) !important; }
+html.pm-content-dark body.admin-theme-classic.block-editor-page :is(.components-tools-panel, .components-tools-panel-header) { border-color: var(--pm-ed-edge) !important; }
+/* parts WordPress paints #fff by name */
+html.pm-content-dark body.admin-theme-classic.block-editor-page :is(
+	.block-editor-tabbed-sidebar__close-button,
+	.block-editor-inserter__panel-content,
+	.block-editor-inserter__category-panel,
+	.block-editor-block-patterns-explorer__sidebar,
+	.block-editor-inserter__media-tabs-container,
+	.editor-post-featured-image__toggle,
+	.editor-post-featured-image__preview,
+	.block-editor-block-switcher__popover__preview__parent .block-editor-block-switcher__preview,
+	.editor-post-publish-panel__content,
+	.editor-post-taxonomies__hierarchical-terms-list,
+	.components-form-token-field__suggestions-list
+) {
+	background-color: var(--pm-ed-bg) !important;
+	color: var(--pm-ed-ink);
+}
+html.pm-content-dark body.admin-theme-classic.block-editor-page :is(.editor-post-featured-image__toggle, .editor-post-featured-image__preview) { background-color: var(--pm-ed-raised) !important; }
+
+/* List View rows are links: they take the surface's ink, not the link colour */
+html.pm-content-dark body.admin-theme-classic.block-editor-page .block-editor-list-view-block-select-button { color: var(--pm-ed-ink) !important; }
+html.pm-content-dark body.admin-theme-classic.block-editor-page .block-editor-list-view-leaf:not(.is-selected) .block-editor-list-view-block-contents:hover { background: var(--pm-ed-hover) !important; }
+
+/* featured image: the hairline around the picture and the Replace / Remove buttons over it */
+html.pm-content-dark body.admin-theme-classic.block-editor-page .editor-post-featured-image__preview { border-color: var(--pm-ed-edge-2) !important; outline-color: var(--pm-ed-edge-2) !important; }
+html.pm-content-dark body.admin-theme-classic.block-editor-page .editor-post-featured-image__action { background: rgb(24 24 24 / .82) !important; color: var(--pm-ed-ink) !important; -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+
+/* plain checkboxes from plugins (Languages › Duplicate content): a visible edge */
+html.pm-content-dark body.admin-theme-classic.block-editor-page .interface-complementary-area input[type="checkbox"]:not(.components-checkbox-control__input):not(:checked) { border-color: var(--pm-ed-ink-2) !important; background: transparent !important; }
+
+/* Notices above the canvas ("The backup of this post in your browser is different…", save errors): WordPress
+   paints them pale yellow / red / green, which glares on the dark editor and its action button lost its label
+   (light text on the pale ground). Dark tints per status, light text, outline buttons. */
+html.pm-content-dark body.admin-theme-classic.block-editor-page #wpbody .components-notice {
+	--pm-ed-notice: 125 155 255;
+	margin: 0;
+	padding: 10px 14px 10px 16px;
+	border: 0;
+	border-bottom: 1px solid rgb(var(--pm-ed-notice) / .22);
+	background: color-mix(in srgb, rgb(var(--pm-ed-notice)) 10%, var(--pm-ed-bg));
+	color: var(--pm-ed-ink);
+}
+html.pm-content-dark body.admin-theme-classic.block-editor-page #wpbody .components-notice.is-warning { --pm-ed-notice: 240 176 64; }
+html.pm-content-dark body.admin-theme-classic.block-editor-page #wpbody .components-notice.is-error { --pm-ed-notice: 240 96 86; }
+html.pm-content-dark body.admin-theme-classic.block-editor-page #wpbody .components-notice.is-success { --pm-ed-notice: 70 190 120; }
+html.pm-content-dark body.admin-theme-classic.block-editor-page #wpbody .components-notice :is(.components-notice__content, .components-notice__content p) { color: var(--pm-ed-ink); }
+html.pm-content-dark body.admin-theme-classic.block-editor-page #wpbody .components-notice a:not(.components-button) { color: rgb(var(--pm-ed-notice)); }
+html.pm-content-dark body.admin-theme-classic.block-editor-page #wpbody .components-notice .components-button:not(.components-notice__dismiss) {
+	height: 30px;
+	padding: 0 12px;
+	border: 0;
+	border-radius: 8px;
+	background: rgb(255 255 255 / .04);
+	box-shadow: inset 0 0 0 1px rgb(var(--pm-ed-notice) / .45);
+	color: var(--pm-ed-ink);
+	font-weight: 500;
+}
+html.pm-content-dark body.admin-theme-classic.block-editor-page #wpbody .components-notice .components-button:not(.components-notice__dismiss):is(:hover, :focus-visible) {
+	background: rgb(var(--pm-ed-notice) / .16);
+	color: #fff;
+	outline: 0;
+}
+html.pm-content-dark body.admin-theme-classic.block-editor-page #wpbody .components-notice .components-notice__dismiss { color: var(--pm-ed-ink-2); }
+html.pm-content-dark body.admin-theme-classic.block-editor-page #wpbody .components-notice .components-notice__dismiss:hover { color: var(--pm-ed-ink); background: var(--pm-ed-hover); }
+
+/* ── Widgets screen: the widget-area panels sit in the page, not in the iframe; their title button kept
+ * WordPress's #1e1e1e (unreadable on the dark panel) and the appender a white edge. */
+html.pm-content-dark body.admin-theme-classic #wpbody .wp-block-widget-area > .components-panel__body { border-color: var(--pm-ed-edge, #2b2b2b); background: var(--pm-ed-raised, #1f1f1f); }
+html.pm-content-dark body.admin-theme-classic #wpbody .wp-block-widget-area .components-panel__body-toggle { color: var(--pm-ed-ink, #ededed); }
+html.pm-content-dark body.admin-theme-classic #wpbody .wp-block-widget-area .components-panel__body-toggle :is(svg, .components-panel__arrow) { color: var(--pm-ed-ink-2, #b4b4b4); fill: currentColor; }
+html.pm-content-dark body.admin-theme-classic #wpbody .wp-block-widget-area .block-editor-button-block-appender { box-shadow: inset 0 0 0 1px var(--pm-ed-edge-2, #383838); color: var(--pm-ed-ink-2, #b4b4b4); }

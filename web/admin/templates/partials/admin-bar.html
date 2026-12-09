@@ -26,14 +26,14 @@
 			{{.CacheBar}}
 		</ul>
 		<ul role="menu" id="wp-admin-bar-top-secondary" class="ab-top-secondary ab-top-menu">
-			{{if .Theme.Modern}}<li role="group" id="wp-admin-bar-pm-notify" hidden><button type="button" class="pm-bar-icon" id="pm-notify-toggle" aria-label="Notifications" aria-haspopup="true" aria-expanded="false" aria-controls="pm-notify"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8.5a6 6 0 0 1 12 0c0 6.5 2.5 8 2.5 8h-17S6 15 6 8.5Z"/><path d="M10.3 20a1.9 1.9 0 0 0 3.4 0"/></svg><span class="pm-notify-badge" aria-hidden="true"></span></button>
+			<li role="group" id="wp-admin-bar-pm-notify" hidden><button type="button" class="pm-bar-icon" id="pm-notify-toggle" aria-label="Notifications" aria-haspopup="true" aria-expanded="false" aria-controls="pm-notify"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8.5a6 6 0 0 1 12 0c0 6.5 2.5 8 2.5 8h-17S6 15 6 8.5Z"/><path d="M10.3 20a1.9 1.9 0 0 0 3.4 0"/></svg><span class="pm-notify-badge" aria-hidden="true"></span></button>
 				<div class="pm-notify" id="pm-notify" role="region" aria-label="Notifications" hidden>
 					<div class="pm-notify__head"><span class="pm-notify__title">Notifications</span><span class="pm-notify__count"></span></div>
 					<ul class="pm-notify__list"></ul>
 					<p class="pm-notify__empty">You&rsquo;re all caught up.</p>
-				</div></li>{{end}}
-			{{if .Theme.Modern}}<li role="group" id="wp-admin-bar-pm-search"><button type="button" class="pm-bar-icon" id="pm-bar-search" aria-label="Search the admin" aria-haspopup="dialog" aria-controls="pm-palette"><svg width="18" height="18" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="7" cy="7" r="4.6" stroke="currentColor" stroke-width="1.4"/><path d="m10.5 10.5 3 3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg></button></li>{{end}}
-			{{if .Theme.Modern}}<li role="group" id="wp-admin-bar-pm-scheme"><button type="button" class="pm-bar-icon" id="pm-scheme-toggle" aria-label="Toggle dark mode" aria-pressed="false"><svg class="pm-icon-sun" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg><svg class="pm-icon-moon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg></button></li>{{end}}
+				</div></li>
+			<li role="group" id="wp-admin-bar-pm-search"><button type="button" class="pm-bar-icon" id="pm-bar-search" aria-label="Search the admin" aria-haspopup="dialog" aria-controls="pm-palette"><svg width="18" height="18" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="7" cy="7" r="4.6" stroke="currentColor" stroke-width="1.4"/><path d="m10.5 10.5 3 3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg></button></li>
+			<li role="group" id="wp-admin-bar-pm-scheme"><button type="button" class="pm-bar-icon" id="pm-scheme-toggle" aria-label="Toggle dark mode" aria-pressed="false"><svg class="pm-icon-sun" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg><svg class="pm-icon-moon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg></button></li>
 			<li role="group" id="wp-admin-bar-my-account" class="menupop with-avatar"><a class="ab-item" role="menuitem" aria-expanded="false" href="/wp-admin/profile">Howdy, <span class="display-name">{{.User.DisplayName}}</span><img alt="" src="{{.Avatar26}}" class="avatar avatar-26 photo" height="26" width="26" decoding="async"></a>
 				<div class="ab-sub-wrapper">
 					<ul role="menu" id="wp-admin-bar-user-actions" class="ab-submenu">
@@ -45,12 +45,12 @@
 		</ul>
 	</div>
 </div>
-{{if .Theme.Modern}}<script {{cspNonce}}>(function(){
-	/* Pursae Modern: the sidebar fold button drives WordPress's own collapse button (common.js saves the state);
+<script {{cspNonce}}>(function(){
+	/* The sidebar fold button (Pursae Modern) drives WordPress's own collapse button (common.js saves the state);
 	   the light/dark switch changes only the content area and is kept in this browser. */
 	var fold=document.getElementById('pm-menu-fold'),scheme=document.getElementById('pm-scheme-toggle'),root=document.documentElement;
 	if(fold)fold.addEventListener('click',function(e){e.preventDefault();var b=document.getElementById('collapse-button');if(b)b.click();});
 	function sync(){var d=root.classList.contains('pm-content-dark');scheme.setAttribute('aria-pressed',d?'true':'false');scheme.setAttribute('aria-label',d?'Switch to light mode':'Switch to dark mode');}
-	var bs=document.getElementById('pm-bar-search');if(bs)bs.addEventListener('click',function(){var o=document.getElementById('pm-palette-open');if(o)o.click();});
+	var bs=document.getElementById('pm-bar-search');if(bs)bs.addEventListener('click',function(){if(window.pmPaletteOpen)window.pmPaletteOpen();});
 	if(scheme){sync();scheme.addEventListener('click',function(){var d=root.classList.toggle('pm-content-dark');try{localStorage.setItem('pm-content-scheme',d?'dark':'light');}catch(e){}sync();});}
-})();</script>{{end}}{{end}}
+})();</script>{{end}}

@@ -13,7 +13,7 @@
 		<span class="pm-menu-search__label">Search</span>
 		<kbd aria-hidden="true">⌘K</kbd>
 	</button>
-</div>
+</div>{{end}}
 <dialog class="pm-palette" id="pm-palette" aria-label="Search the admin">
 	<div class="pm-palette__head">
 		<svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M7 2.4a4.6 4.6 0 1 0 0 9.2 4.6 4.6 0 0 0 0-9.2ZM10.35 10.35 13.6 13.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
@@ -23,7 +23,7 @@
 	<ul class="pm-palette__list" id="pm-palette-list" role="listbox" aria-label="Pages"></ul>
 	<p class="pm-palette__empty" hidden>No matches.</p>
 	<span class="pm-palette__go" hidden>Navigate</span>
-</dialog>{{end}}
+</dialog>
 <ul id="adminmenu">
 {{range .Menu}}{{if .Separator}}
 	<li class="wp-not-current-submenu wp-menu-separator{{if .Label}} pm-menu-label{{end}}"{{if not .Label}} aria-hidden="true"{{end}}><div class="separator"></div>{{with .Label}}<span class="pm-menu-label__text">{{.}}</span>{{end}}</li>
@@ -74,6 +74,7 @@
 		var li=mm.querySelector('li.selected.wp-not-current-submenu');if(li){li.classList.remove('wp-not-current-submenu');li.classList.add('wp-has-current-submenu','pm-tapped');}
 	},0);});
 })();</script>
+{{end}}
 <script {{cspNonce}}>(function(){
 	/* Command palette: every menu page (sections and their pages, read from #adminmenu), filtered as you
 	   type; arrows move, Enter opens, Esc or a click outside closes; Cmd/Ctrl+K or the menu's Search opens it. */
@@ -99,6 +100,7 @@
 	function setActive(i,scroll){var els=list.querySelectorAll('.pm-palette__item');if(!els.length){input.removeAttribute('aria-activedescendant');return;}active=Math.max(0,Math.min(i,els.length-1));
 		els.forEach(function(e,j){var on=j===active;e.classList.toggle('is-active',on);e.setAttribute('aria-selected',on?'true':'false');});input.setAttribute('aria-activedescendant','pm-pal-'+active);if(scroll)els[active].scrollIntoView({block:'nearest'});}
 	function open(){build();input.value='';render();dlg.showModal();input.focus();}
+	window.pmPaletteOpen=open; /* the admin bar's search button (both admin themes) */
 	if(btn)btn.addEventListener('click',open);
 	input.addEventListener('input',render);
 	input.addEventListener('keydown',function(e){if(e.key==='ArrowDown'){e.preventDefault();setActive(active+1,true);}else if(e.key==='ArrowUp'){e.preventDefault();setActive(active-1,true);}
@@ -107,7 +109,7 @@
 	document.addEventListener('keydown',function(e){if((e.metaKey||e.ctrlKey)&&!e.altKey&&e.key.toLowerCase()==='k'){e.preventDefault();if(dlg.open)dlg.close();else open();}});
 })();
 (function(){var c=document.getElementById('pm-help-card');if(!c)return;try{if(localStorage.getItem('pm-help-card')==='hidden'){c.remove();return;}}catch(e){}
-c.querySelector('.pm-help-card__close').addEventListener('click',function(){c.remove();try{localStorage.setItem('pm-help-card','hidden');}catch(e){}});})();</script>{{end}}
+c.querySelector('.pm-help-card__close').addEventListener('click',function(){c.remove();try{localStorage.setItem('pm-help-card','hidden');}catch(e){}});})();</script>
 </div>
 </div>
 {{end}}

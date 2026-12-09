@@ -32,7 +32,7 @@
 {{range .Theme.Styles}}<link rel="stylesheet" href="{{$.Theme.CSS .}}?ver={{version}}">
 {{end}}
 <script {{cspNonce}} src="/wp-admin/assets/js/csp-actions.js?ver={{version}}"></script>
-{{if .Theme.Modern}}<script {{cspNonce}}>try{var s=localStorage.getItem('pm-content-scheme');if(s==='dark'||(s==='system'&&matchMedia('(prefers-color-scheme: dark)').matches))document.documentElement.classList.add('pm-content-dark');}catch(e){}</script>{{end}}
+<script {{cspNonce}}>try{var s=localStorage.getItem('pm-content-scheme');if(s==='dark'||(s==='system'&&matchMedia('(prefers-color-scheme: dark)').matches))document.documentElement.classList.add('pm-content-dark');}catch(e){}</script>
 <script {{cspNonce}}>
 var ajaxurl = '/wp-admin/admin-ajax',
 	pagenow = '{{.PageNow}}',
@@ -92,7 +92,8 @@ var _wpColorScheme = {{.Color.Icons}};
 	<a class="pm-announce__close" href="{{.HubOffDismiss}}" data-pm-dismiss aria-label="Dismiss this notice"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="m4 4 8 8M12 4l-8 8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></a>
 </div>
 <script {{cspNonce}}>(function(){var a=document.querySelector('#pm-hub-off [data-pm-dismiss]');if(!a||!window.fetch)return;a.addEventListener('click',function(e){e.preventDefault();var n=document.getElementById('pm-hub-off');n.classList.add('is-leaving');fetch(a.href,{credentials:'same-origin',headers:{'X-Requested-With':'fetch'}}).catch(function(){});setTimeout(function(){n.remove();},180);});})();</script>
-{{else if .HubOff}}<div class="notice notice-warning"><p><strong>Pursae updates are off.</strong> This site runs with <code>PURSAE_HUB=off</code>: it does not contact hub.pursae.com, so it gets no update notices or one-click updates (security fixes included), no plugin and theme marketplace and no licenses. To get updates, remove <code>PURSAE_HUB</code> from the environment and restart Pursae.</p></div>{{end}}{{with .CoreUpdate}}<div class="update-nag notice notice-warning inline" data-pm-tray><strong>Pursae {{.}}</strong> is available! {{if $.CanUpdateCore}}<a href="/wp-admin/update-core" aria-label="Please update Pursae now">Please update now</a>.{{else}}Please notify the site administrator.{{end}}</div>
+{{else if .HubOff}}<div class="notice notice-warning{{if .HubOffDismiss}} pm-hub-off-classic{{end}}" id="pm-hub-off" data-pm-tray><p><strong>Pursae updates are off.</strong> This site runs with <code>PURSAE_HUB=off</code>: it does not contact hub.pursae.com, so it gets no update notices or one-click updates (security fixes included), no plugin and theme marketplace and no licenses. To get updates, remove <code>PURSAE_HUB</code> from the environment and restart Pursae.</p>{{if .HubOffDismiss}}<a class="notice-dismiss pm-hub-off-dismiss" href="{{.HubOffDismiss}}" data-pm-dismiss><span class="screen-reader-text">Dismiss this notice.</span></a>{{end}}</div>
+{{if .HubOffDismiss}}<script {{cspNonce}}>(function(){var a=document.querySelector('#pm-hub-off [data-pm-dismiss]');if(!a||!window.fetch)return;a.addEventListener('click',function(e){e.preventDefault();fetch(a.href,{credentials:'same-origin',headers:{'X-Requested-With':'fetch'}}).catch(function(){});document.getElementById('pm-hub-off').remove();});})();</script>{{end}}{{end}}{{with .CoreUpdate}}<div class="update-nag notice notice-warning inline" data-pm-tray><strong>Pursae {{.}}</strong> is available! {{if $.CanUpdateCore}}<a href="/wp-admin/update-core" aria-label="Please update Pursae now">Please update now</a>.{{else}}Please notify the site administrator.{{end}}</div>
 {{end}}{{end}}
 
 {{define "notices"}}{{range .Notices}}<div class="notice notice-{{.Type}}{{if .Dismissible}} is-dismissible{{end}}"{{if .Tray}} data-pm-tray{{end}}><p>{{.Message}}</p></div>
@@ -125,9 +126,9 @@ var _wpColorScheme = {{.Color.Icons}};
 </div>
 <script {{cspNonce}} src="/wp-admin/assets/themes/pursae-modern/js/pages.js?ver={{version}}"></script>
 <script {{cspNonce}} src="/wp-admin/assets/themes/pursae-modern/js/screen-meta.js?ver={{version}}"></script>
-<script {{cspNonce}} src="/wp-admin/assets/themes/pursae-modern/js/notify.js?ver={{version}}"></script>
-<script {{cspNonce}} src="/wp-admin/assets/themes/pursae-modern/js/editor-dark.js?ver={{version}}"></script>
 <script {{cspNonce}} src="/wp-admin/assets/themes/pursae-modern/js/user-menu.js?ver={{version}}"></script>{{end}}
+{{/* Both admin themes: the notification bell, and the block editor canvas in dark mode. */}}<script {{cspNonce}} src="/wp-admin/assets/js/notify.js?ver={{version}}"></script>
+<script {{cspNonce}} src="/wp-admin/assets/js/editor-dark.js?ver={{version}}"></script>
 {{.ExtraBodyHTML}}{{.FooterScripts}}{{.LateFooterHTML}}
 <div class="clear"></div>
 </body>
