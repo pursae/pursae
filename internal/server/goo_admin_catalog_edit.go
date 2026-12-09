@@ -151,13 +151,13 @@ func (s *Server) gooProductEditor(c *gin.Context, id int64) {
 		}
 		post, err := s.store.CreateAutoDraft(ctx, "product", u.ID)
 		if err != nil {
-			c.String(http.StatusInternalServerError, err.Error())
+			c.String(http.StatusInternalServerError, internalError(c, err))
 			return
 		}
 		post.CommentStatus = "open"
 		p, err := s.gooGetProduct(ctx, post.ID)
 		if err != nil {
-			c.String(http.StatusInternalServerError, err.Error())
+			c.String(http.StatusInternalServerError, internalError(c, err))
 			return
 		}
 		if c.Query("from_post") != "" || c.Query("new_lang") != "" { // Golylang: a new translation (goo_golylang.go)
@@ -191,7 +191,7 @@ func (s *Server) gooProductEditor(c *gin.Context, id int64) {
 			return
 		}
 		if err := s.gooTrashAction(ctx, p, action); err != nil {
-			c.String(http.StatusInternalServerError, err.Error())
+			c.String(http.StatusInternalServerError, internalError(c, err))
 			return
 		}
 		key := map[string]string{"trash": "trashed", "untrash": "untrashed", "delete": "deleted"}[action]
@@ -912,7 +912,7 @@ func (s *Server) gooProductSave(c *gin.Context, id int64) {
 
 	s.seogoClassicSave(c, post) // Pursae SEO box fields
 	if err := s.gooSaveProduct(ctx, p, u.ID); err != nil {
-		c.String(http.StatusInternalServerError, err.Error())
+		c.String(http.StatusInternalServerError, internalError(c, err))
 		return
 	}
 	s.seogoRescoreSaved(c, post) // the scores again, now with the saved title, slug and status

@@ -872,7 +872,7 @@ func (s *Server) forumAdminSettings(c *gin.Context, d *forumAdminData) bool {
 				st.GoogleClientSecret = ""
 				st.GoogleEnabled = false
 				if err := s.settings.Set(ctx, map[string]any{forumOptions: st}); err != nil {
-					c.String(http.StatusInternalServerError, err.Error())
+					c.String(http.StatusInternalServerError, internalError(c, err))
 					return false
 				}
 				s.purgeAll(ctx)
@@ -880,7 +880,7 @@ func (s *Server) forumAdminSettings(c *gin.Context, d *forumAdminData) bool {
 				return false
 			}
 			if err := s.forumSave(ctx, st); err != nil {
-				c.String(http.StatusInternalServerError, err.Error())
+				c.String(http.StatusInternalServerError, internalError(c, err))
 				return false
 			}
 			c.Redirect(http.StatusFound, forumAdminURL("google", "msg", "google_saved"))
@@ -906,7 +906,7 @@ func (s *Server) forumAdminSettings(c *gin.Context, d *forumAdminData) bool {
 		}
 		st.GoogleClientSecret = "" // keep the stored secret
 		if err := s.forumSave(ctx, st); err != nil {
-			c.String(http.StatusInternalServerError, err.Error())
+			c.String(http.StatusInternalServerError, internalError(c, err))
 			return false
 		}
 		c.Redirect(http.StatusFound, forumAdminURL("settings", "settings-updated", "true"))

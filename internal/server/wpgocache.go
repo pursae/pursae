@@ -541,7 +541,7 @@ func (s *Server) cacheAction(c *gin.Context, page string) {
 			}
 		}
 		if err := s.settings.Set(c, values); err != nil {
-			c.String(http.StatusInternalServerError, err.Error())
+			c.String(http.StatusInternalServerError, internalError(c, err))
 			return
 		}
 		s.configureCache()

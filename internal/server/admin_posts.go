@@ -291,7 +291,7 @@ func (s *Server) postsList(c *gin.Context) {
 	q.NoContent = !(mode == "excerpt" && typ == "post")
 	posts, total, err := s.store.QueryPosts(ctx, q)
 	if err != nil {
-		c.String(http.StatusInternalServerError, err.Error())
+		c.String(http.StatusInternalServerError, internalError(c, err))
 		return
 	}
 
@@ -1703,7 +1703,7 @@ func (s *Server) postNew(c *gin.Context) {
 	}
 	p, err := s.store.CreateAutoDraft(c, typ, u.ID)
 	if err != nil {
-		c.String(http.StatusInternalServerError, err.Error())
+		c.String(http.StatusInternalServerError, internalError(c, err))
 		return
 	}
 	if typ == "post" { // Settings > Writing > Default Post Format
@@ -1757,7 +1757,7 @@ func (s *Server) postEdit(c *gin.Context) {
 		return
 	}
 	if err != nil {
-		c.String(http.StatusInternalServerError, err.Error())
+		c.String(http.StatusInternalServerError, internalError(c, err))
 		return
 	}
 	if s.wbTemplatePostScreen(c, p) { // Theme Builder templates: edit_theme_options, the builder only
@@ -1790,7 +1790,7 @@ func (s *Server) postEdit(c *gin.Context) {
 			err, key = s.store.DeletePost(c, p.ID), "deleted"
 		}
 		if err != nil {
-			c.String(http.StatusInternalServerError, err.Error())
+			c.String(http.StatusInternalServerError, internalError(c, err))
 			return
 		}
 		s.pluginPostMoved(c, action, p) // Wasm plugins: transition_post_status, trashed_post, … (plugins_hooks.go)
@@ -2216,7 +2216,7 @@ func (s *Server) postSave(c *gin.Context) {
 	}
 
 	if err := s.store.UpdatePost(ctx, p, u.ID); err != nil {
-		c.String(http.StatusInternalServerError, err.Error())
+		c.String(http.StatusInternalServerError, internalError(c, err))
 		return
 	}
 	s.pluginMetaBoxesSave(c, p) // Wasm plugin meta boxes (plugins_ui.go)

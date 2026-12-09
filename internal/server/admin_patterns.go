@@ -120,7 +120,7 @@ func (s *Server) patternsList(c *gin.Context) {
 	}
 	posts, total, err := s.store.QueryPosts(ctx, q)
 	if err != nil {
-		c.String(http.StatusInternalServerError, err.Error())
+		c.String(http.StatusInternalServerError, internalError(c, err))
 		return
 	}
 

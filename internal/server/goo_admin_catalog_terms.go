@@ -105,7 +105,7 @@ func (s *Server) gooAttributesScreen(c *gin.Context) {
 			return
 		}
 		if err := s.gooDeleteAttribute(ctx, del); err != nil {
-			c.String(http.StatusInternalServerError, err.Error())
+			c.String(http.StatusInternalServerError, internalError(c, err))
 			return
 		}
 		s.purgeAll(ctx)
@@ -123,7 +123,7 @@ func (s *Server) gooAttributesScreen(c *gin.Context) {
 
 	attrs, err := s.gooAttributes(ctx)
 	if err != nil {
-		c.String(http.StatusInternalServerError, err.Error())
+		c.String(http.StatusInternalServerError, internalError(c, err))
 		return
 	}
 	if editID > 0 {
@@ -277,7 +277,7 @@ func (s *Server) gooReviewsScreen(c *gin.Context) {
 	from := ` FROM comments c JOIN posts p ON p.id = c.post_id LEFT JOIN goo_products gp ON gp.post_id = p.id WHERE ` + strings.Join(conds, " AND ")
 	var total int
 	if err := s.store.Pool.QueryRow(ctx, `SELECT count(*)`+from, args...).Scan(&total); err != nil {
-		c.String(http.StatusInternalServerError, err.Error())
+		c.String(http.StatusInternalServerError, internalError(c, err))
 		return
 	}
 	order := "c.created_at DESC, c.id DESC"
@@ -296,7 +296,7 @@ func (s *Server) gooReviewsScreen(c *gin.Context) {
 	}
 	rows, err := s.store.Pool.Query(ctx, `SELECT c.id`+from+` ORDER BY `+order+fmt.Sprintf(" LIMIT %d OFFSET %d", perPage, (page-1)*perPage), args...)
 	if err != nil {
-		c.String(http.StatusInternalServerError, err.Error())
+		c.String(http.StatusInternalServerError, internalError(c, err))
 		return
 	}
 	var ids []int64

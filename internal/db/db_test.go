@@ -431,11 +431,19 @@ func TestApplyMigrationRetriesLockTimeout(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer holder.Rollback(ctx)
 	if _, err := holder.Exec(ctx, `LOCK TABLE locked_t IN ACCESS SHARE MODE`); err != nil {
+		_ = holder.Rollback(ctx)
 		t.Fatal(err)
 	}
-	time.AfterFunc(300*time.Millisecond, func() { _ = holder.Rollback(context.Background()) })
+	// Only this goroutine touches holder from here on (a pgx Tx is not safe for concurrent use); the test
+	// waits for it before returning, so the transaction is always ended.
+	released := make(chan struct{})
+	go func() {
+		defer close(released)
+		time.Sleep(300 * time.Millisecond)
+		_ = holder.Rollback(context.Background())
+	}()
+	defer func() { <-released }()
 
 	conn, err := pool.Acquire(ctx)
 	if err != nil {

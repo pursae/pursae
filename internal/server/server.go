@@ -525,6 +525,9 @@ func (s *Server) static(r *gin.Engine, prefix, dir string, guards ...gin.Handler
 	r.HEAD(prefix+"/*filepath", append(guards[:len(guards):len(guards)], handler)...)
 }
 
+// defaultPermissionsPolicy is the Permissions-Policy every response carries (securityHeaders).
+const defaultPermissionsPolicy = "camera=(), microphone=(), geolocation=(), usb=()"
+
 // securityHeaders sets the default headers from the spec's security section.
 func (s *Server) securityHeaders() gin.HandlerFunc {
 	return func(c *gin.Context) {
@@ -532,6 +535,10 @@ func (s *Server) securityHeaders() gin.HandlerFunc {
 		h.Set("X-Content-Type-Options", "nosniff")
 		h.Set("X-Frame-Options", "SAMEORIGIN")
 		h.Set("Referrer-Policy", "strict-origin-when-cross-origin")
+		// Powerful browser features the site does not use stay off, for embedded frames too. payment stays
+		// allowed: hosted payment pages and wallet buttons run in providers' frames. Pursae Security's
+		// own Permissions-Policy setting replaces this one when its security headers are on.
+		h.Set("Permissions-Policy", defaultPermissionsPolicy)
 		p := c.Request.URL.Path
 		mode := s.cspMode()
 		// Whole segments: /wp-adminx or /wp-loginfoo are site pages and keep the stricter site policy (#34).

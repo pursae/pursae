@@ -139,7 +139,7 @@ func (s *Server) renderTerms(c *gin.Context, lab taxLabels, form *store.Term, no
 	if lab.Hierarchical && search == "" && c.Query("orderby") == "" {
 		all, err := s.store.HierarchicalTerms(ctx, lab.Tax, false)
 		if err != nil {
-			c.String(http.StatusInternalServerError, err.Error())
+			c.String(http.StatusInternalServerError, internalError(c, err))
 			return
 		}
 		total = len(all)
@@ -156,7 +156,7 @@ func (s *Server) renderTerms(c *gin.Context, lab taxLabels, form *store.Term, no
 		terms, total, err = s.store.QueryTerms(ctx, store.TermQuery{Taxonomy: lab.Tax, Search: search,
 			OrderBy: c.Query("orderby"), Order: c.DefaultQuery("order", "asc"), Page: page, PerPage: perPage})
 		if err != nil {
-			c.String(http.StatusInternalServerError, err.Error())
+			c.String(http.StatusInternalServerError, internalError(c, err))
 			return
 		}
 	}
@@ -441,7 +441,7 @@ func (s *Server) termSave(c *gin.Context) {
 	}
 	s.seogoTermSave(c, t) // Pursae SEO term fields
 	if err := s.store.UpdateTerm(ctx, t); err != nil {
-		c.String(http.StatusInternalServerError, err.Error())
+		c.String(http.StatusInternalServerError, internalError(c, err))
 		return
 	}
 	s.golylangTermSaved(c, t)          // Golylang: language and translations from the form

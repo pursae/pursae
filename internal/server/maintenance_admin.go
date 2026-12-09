@@ -134,7 +134,7 @@ func (s *Server) maintAdmin(c *gin.Context) {
 		}
 		_, closed := s.maintClosed(c)
 		if err := s.maintSetMode(c, !closed); err != nil {
-			c.String(http.StatusInternalServerError, err.Error())
+			c.String(http.StatusInternalServerError, internalError(c, err))
 			return
 		}
 		msg := "off"
@@ -409,7 +409,7 @@ func (s *Server) maintAdminPost(c *gin.Context) {
 		return
 	}
 	if err := s.maintSave(c, st); err != nil {
-		c.String(http.StatusInternalServerError, err.Error())
+		c.String(http.StatusInternalServerError, internalError(c, err))
 		return
 	}
 	if !strings.Contains(back, "mtnc-msg") {
@@ -466,7 +466,7 @@ func (s *Server) maintAdminAction(c *gin.Context, action string) {
 	case "export_subscribers":
 		subs, err := s.maintSubscribers(c)
 		if err != nil {
-			c.String(http.StatusInternalServerError, err.Error())
+			c.String(http.StatusInternalServerError, internalError(c, err))
 			return
 		}
 		var buf bytes.Buffer
@@ -482,7 +482,7 @@ func (s *Server) maintAdminAction(c *gin.Context, action string) {
 		st := maintDefaults()
 		st.Enabled = s.maintLoad().Enabled // reset changes the page, not whether the site is closed
 		if err := s.maintSave(c, st); err != nil {
-			c.String(http.StatusInternalServerError, err.Error())
+			c.String(http.StatusInternalServerError, internalError(c, err))
 			return
 		}
 		c.Redirect(http.StatusFound, "/wp-admin/admin?page=maintenance&tab=advanced&mtnc-msg=reset")

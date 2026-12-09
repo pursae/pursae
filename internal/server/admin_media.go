@@ -152,7 +152,7 @@ func (s *Server) mediaLibrary(c *gin.Context) {
 	}
 	list, total, err := s.store.QueryAttachments(ctx, q)
 	if err != nil {
-		c.String(http.StatusInternalServerError, err.Error())
+		c.String(http.StatusInternalServerError, internalError(c, err))
 		return
 	}
 	d := mediaListData{Search: q.Search, Filter: filter, Month: c.Query("m"), BulkNonce: s.nonce(c, "bulk-media")}
@@ -380,14 +380,14 @@ func (s *Server) attachmentSave(c *gin.Context, a *store.Attachment) {
 	a.Alt = c.PostForm("_wp_attachment_image_alt")
 	ksesAttachmentText(u, a)
 	if err := s.store.UpdateAttachment(c, a); err != nil {
-		c.String(http.StatusInternalServerError, err.Error())
+		c.String(http.StatusInternalServerError, internalError(c, err))
 		return
 	}
 	s.golylangMediaSaved(c, a)                       // pll_i18n[lang][field]
 	if raw, ok := c.GetPostForm("focal_point"); ok { // Focal point box (media_replace_admin.go)
 		if f, valid := parseFocal(raw); valid {
 			if err := s.setAttachmentFocal(c, a, f); err != nil {
-				c.String(http.StatusInternalServerError, err.Error())
+				c.String(http.StatusInternalServerError, internalError(c, err))
 				return
 			}
 		}

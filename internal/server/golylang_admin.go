@@ -752,7 +752,7 @@ func (s *Server) pllSettingsSave(c *gin.Context) {
 		}
 	}
 	if err := s.pllSaveOpts(ctx, o); err != nil {
-		c.String(http.StatusInternalServerError, err.Error())
+		c.String(http.StatusInternalServerError, internalError(c, err))
 		return
 	}
 	s.pllFlush()

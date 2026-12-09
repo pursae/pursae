@@ -90,7 +90,7 @@ func (s *Server) wbSubmissionsAction(c *gin.Context) {
 		return
 	}
 	if err != nil {
-		c.String(http.StatusInternalServerError, err.Error())
+		c.String(http.StatusInternalServerError, internalError(c, err))
 		return
 	}
 	c.Redirect(http.StatusFound, wbSettingsURL+"&submissions-deleted=1")

@@ -172,7 +172,7 @@ func (s *Server) analyticsAdmin(c *gin.Context) {
 			Vitals: c.PostForm("vitals") == "1", VitalsSample: analyticsAtoi(c.PostForm("vitals_sample"), 100),
 		}
 		if err := s.analyticsSave(c, st); err != nil {
-			c.String(http.StatusInternalServerError, err.Error())
+			c.String(http.StatusInternalServerError, internalError(c, err))
 			return
 		}
 		c.Redirect(http.StatusFound, "/wp-admin/analytics?tab=settings&saved=1")

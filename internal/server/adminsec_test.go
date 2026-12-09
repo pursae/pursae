@@ -278,7 +278,7 @@ func TestAdminSecOffUnchanged(t *testing.T) {
 		t.Fatal(err)
 	}
 	resp.Body.Close()
-	if resp.Header.Get("Permissions-Policy") != "" || resp.Header.Get("X-Frame-Options") != "SAMEORIGIN" {
+	if resp.Header.Get("Permissions-Policy") != defaultPermissionsPolicy || resp.Header.Get("X-Frame-Options") != "SAMEORIGIN" {
 		t.Error("headers changed while off")
 	}
 	if _, body, _ := get(t, c, base+"/"); !strings.Contains(body, `<meta name="generator" content="Pursae `+Version) {
