@@ -10,9 +10,61 @@ under a new `## [x.y.z] - YYYY-MM-DD` heading, which `tools/release.sh` publishe
 
 ## [Unreleased]
 
-## [0.7.7] - 2026-12-08
+## [0.7.9] - 2026-12-09
+
+0.7.7 and 0.7.8 were not published; their changes are in this release.
+
+### Added
+
+- **Classic themes in Pursae Web Builder, 1:1.** Every classic theme of the theme library also shows in
+  Web Builder › Theme Library (marked 1:1). Importing one goes through the HTML site import: its analysis
+  page shows what will be created, then the theme's own pages, posts and 404 page become code sections
+  with the theme's markup, CSS, fonts and scripts, the header and footer become Theme Builder templates,
+  the header menu becomes a Pursae menu, and every text, image and link stays editable in place. Image
+  sizes are made from the package's originals the way the classic theme's demo import makes them, and
+  WordPress menu current-item classes become active-link rules, so the pages draw what the classic theme
+  draws. The classic theme itself is not touched; one click removes the import. The package key is
+  `web_builder_site` ([docs](docs/developer/web-builder-theme-library.md)); `tools/themesite/build.sh`
+  makes the folder.
+- **Web Builder first run.** Activating Web Builder sets up a header and footer template and a "Main
+  menu" (the first six pages; new pages join it) in the site's language and publishes them. A Get
+  Started screen offers building with AI or by hand, and until the site has a design the front page shows
+  administrators how to start and visitors a "this site is being prepared" page (`noindex`).
+- **Web Builder: new blocks and designs.** Photo gallery with a keyboard-accessible lightbox, spacer and
+  divider, shape dividers (wave, curve, slant, triangle, zigzag, cloud) above and below a section, a
+  carousel (scrolls without JavaScript; autoplay off by default), custom fonts (.woff2/.woff uploads,
+  checked by signature; `@font-face` written by the server), 29 more section designs and a sector filter
+  (restaurant, café, law, health, agency, portfolio, e-commerce, events, education) in the design library.
+- **Pursae Hub is a choice at install.** The install screen asks whether to connect to Pursae Hub (on by
+  default: security, plugin and theme updates) and whether to email the owner about updates (off by
+  default). Off stops every request to the Manager, like `PURSAE_HUB=off`; Settings › License turns it
+  back on.
+- **Classic admin: search, notifications and a light/dark switch,** drawn the WordPress way in the admin
+  bar, and Classic styles for Connect AI, plugin setup, Tools, Updates, Pursae SEO, Custom Fields,
+  Analytics and the product editor (Pursae Modern keeps its design).
+
+### Security
+
+- **No raw errors in 500 responses.** 69 handlers (admin screens, Commerce exports, the wishlist)
+  answered an unexpected failure with the error text, which can name tables, columns and values. The
+  error now goes to the server log (path and error quoted) and the response says only that something
+  went wrong, as the REST API already did.
+- **Default `Permissions-Policy`:** `camera=(), microphone=(), geolocation=(), usb=()` on every response
+  (`payment` stays allowed for payment providers). Pursae Security's own setting replaces it.
 
 ### Fixed
+
+- **Web Builder:** new pages open empty instead of with sample sections
+  ([#312](https://github.com/pursae/pursae/issues/312)); Publish is enabled after a restored draft; the
+  "Add template" button, template part names and the site name follow the site's language; header and
+  footer templates offer "change the design" instead of page tools; menu previews in the design library
+  are cropped to the menu bar; the HTML site import keeps a page's `color-scheme` meta, so dark designs
+  keep dark form controls.
+- **Plugins:** Apply with no bulk action chosen, or with no plugin ticked, shows WordPress' notice instead
+  of the "link you followed has expired" page.
+- **Connect AI** uses the full width of the screen; the block editor's welcome guide reads plainly and
+  links to the Pursae docs.
+- A migration test no longer races (`-race`).
 
 - **Admin stylesheets and scripts are versioned by their content.** Every admin page links its local CSS
   and JS with `?ver=<hash of the file>` instead of the release number, and the per-screen stylesheets
