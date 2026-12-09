@@ -48,6 +48,18 @@ func TestPluginsBulkActions(t *testing.T) {
 	if loc = send("delete-selected", "classic-editor"); !strings.Contains(loc, "skipped=Classic+Editor") {
 		t.Errorf("bulk delete of a built-in plugin: %s", loc)
 	}
+	// Apply with "Bulk actions" left selected, or with nothing ticked, says what is missing instead
+	// of the "link you followed has expired" page.
+	if loc = send("-1", "classic-editor"); !strings.Contains(loc, "bulk-error=action") {
+		t.Errorf("no bulk action chosen: %s", loc)
+	} else if _, b, _ := get(t, c, base+loc); !strings.Contains(b, "Please select a bulk action to perform.") {
+		t.Error("no notice for a missing bulk action")
+	}
+	if loc = send("deactivate-selected"); !strings.Contains(loc, "bulk-error=items") {
+		t.Errorf("no plugin ticked: %s", loc)
+	} else if _, b, _ := get(t, c, base+loc); !strings.Contains(b, "Please select at least one item to perform this action on.") {
+		t.Error("no notice for no ticked plugin")
+	}
 	if code, _, _ := post(t, c, base+"/wp-admin/plugins", url.Values{"_wpnonce": {"bad"}, "action": {"activate-selected"}, "checked[]": {"classic-editor"}}); code == http.StatusFound {
 		t.Error("bulk action accepted a bad nonce")
 	}

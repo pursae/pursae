@@ -977,6 +977,12 @@ func (s *Server) pluginsScreen(c *gin.Context) {
 			s.pluginsBulk(c, bulk)
 			return
 		}
+		// Apply with "Bulk actions" still selected (or nothing ticked) posts the list form without a
+		// plugin: say what is missing instead of failing the per-plugin nonce ("link has expired").
+		if c.PostForm("plugin") == "" && (c.PostForm("_wpnonce") != "" || len(c.PostFormArray("checked[]")) > 0) {
+			c.Redirect(http.StatusFound, "/wp-admin/plugins?bulk-error=action")
+			return
+		}
 		s.pluginAction(c, c.PostForm("action"), pluginSlugFromURL(c.PostForm("plugin")))
 		return
 	}
@@ -1046,6 +1052,10 @@ func (s *Server) pluginsScreen(c *gin.Context) {
 		notices = append(notices, notice{Type: "success", Message: template.HTML("Plugin <strong>" + template.HTMLEscapeString(c.Query("installed")) + "</strong> installed. Activate it to review and grant its permissions."), Dismissible: true})
 	case c.Query("error") != "":
 		notices = append(notices, notice{Type: "error", Message: template.HTML(template.HTMLEscapeString(c.Query("error")))})
+	case c.Query("bulk-error") == "action":
+		notices = append(notices, notice{Type: "warning", Message: "Please select a bulk action to perform.", Dismissible: true})
+	case c.Query("bulk-error") == "items":
+		notices = append(notices, notice{Type: "warning", Message: "Please select at least one item to perform this action on.", Dismissible: true})
 	}
 	if slug := c.Query("replace"); slug != "" && plugins.ValidSlug(slug) && u.Can("install_plugins", nil) {
 		if _, err := os.Stat(s.pluginPendingPath(slug)); err == nil {

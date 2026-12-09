@@ -24,7 +24,7 @@ func (s *Server) pluginsBulk(c *gin.Context, action string) {
 	u := currentUser(c)
 	slugs := c.PostFormArray("checked[]")
 	if len(slugs) == 0 {
-		c.Redirect(http.StatusFound, "/wp-admin/plugins")
+		c.Redirect(http.StatusFound, "/wp-admin/plugins?bulk-error=items")
 		return
 	}
 	rows := map[string]pluginRow{}
