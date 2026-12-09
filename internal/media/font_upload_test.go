@@ -2,6 +2,7 @@ package media
 
 import (
 	"bytes"
+	"errors"
 	"os"
 	"path/filepath"
 	"testing"
@@ -30,7 +31,7 @@ func TestUploadFontsNeedTheirSignature(t *testing.T) {
 		"png.woff2":   []byte("\x89PNG\r\n\x1a\n...."),
 		"empty.woff2": {},
 	} {
-		if _, err := Save(dir, true, now, name, bytes.NewReader(body)); err != ErrType {
+		if _, err := Save(dir, true, now, name, bytes.NewReader(body)); !errors.Is(err, ErrType) {
 			t.Errorf("%s: err=%v, want ErrType", name, err)
 		}
 		if _, err := os.Stat(filepath.Join(dir, "2026/12", name)); err == nil {
