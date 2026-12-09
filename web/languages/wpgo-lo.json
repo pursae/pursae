@@ -4947,5 +4947,16 @@
  "The directory for the SQLite file cannot be created:": "ບໍ່ສາມາດສ້າງໂຟນເດີສຳລັບໄຟລ໌ SQLite ໄດ້:",
  "That path is a directory. Name the database file in it, like site.db.": "ເສັ້ນທາງນັ້ນເປັນໂຟນເດີ. ຕັ້ງຊື່ໄຟລ໌ຖານຂໍ້ມູນໄວ້ໃນນັ້ນ, ເຊັ່ນ site.db.",
  "Enter a PostgreSQL address that starts with postgres://.": "ປ້ອນທີ່ຢູ່ PostgreSQL ທີ່ເລີ່ມຕົ້ນດ້ວຍ postgres://.",
- "Choose SQLite or PostgreSQL.": "ເລືອກ SQLite ຫຼື PostgreSQL."
+ "Choose SQLite or PostgreSQL.": "ເລືອກ SQLite ຫຼື PostgreSQL.",
+ "Connect to Pursae Hub": "ເຊື່ອມຕໍ່ກັບ Pursae Hub",
+ "Used only for security updates and plugin and theme updates. Without it this site gets none. You can change this later in Settings › License.": "ໃຊ້ສະເພາະສຳລັບການອັບເດດຄວາມປອດໄພ ແລະ ການອັບເດດປລັກອິນ ແລະ ທີມເທົ່ານັ້ນ. ຖ້າບໍ່ມີມັນ ເວັບໄຊນີ້ຈະບໍ່ໄດ້ຮັບອັບເດດໃດໆ. ທ່ານສາມາດປ່ຽນໄດ້ພາຍຫຼັງໃນ ການຕັ້ງຄ່າ › ໃບອະນຸຍາດ.",
+ "Email me about these updates": "ສົ່ງອີເມວຫາຂ້ອຍກ່ຽວກັບການອັບເດດເຫຼົ່ານີ້",
+ "Only about security, plugin and theme updates. Pursae Hub keeps your email address only if you tick this box. You can change this later in your user profile.": "ສະເພາະກ່ຽວກັບການອັບເດດຄວາມປອດໄພ, ປລັກອິນ ແລະ ທີມ. Pursae Hub ເກັບທີ່ຢູ່ອີເມວຂອງທ່ານສະເພາະເມື່ອທ່ານໝາຍຖືກໃສ່ກ່ອງນີ້. ທ່ານສາມາດປ່ຽນໄດ້ພາຍຫຼັງໃນໂປຣໄຟລ໌ຜູ້ໃຊ້ຂອງທ່ານ.",
+ "Email me about Pursae security, plugin and theme updates": "ສົ່ງອີເມວຫາຂ້ອຍກ່ຽວກັບການອັບເດດຄວາມປອດໄພ, ປລັກອິນ ແລະ ທີມຂອງ Pursae",
+ "Off unless you turn it on. When on, Pursae Hub keeps this account’s email address only to send news about security, plugin and theme updates; untick to stop them and the address is removed from Pursae within a day.": "ປິດຢູ່ ຈົນກວ່າທ່ານຈະເປີດ. ເມື່ອເປີດ, Pursae Hub ຈະເກັບທີ່ຢູ່ອີເມວຂອງບັນຊີນີ້ໄວ້ສະເພາະເພື່ອສົ່ງຂ່າວກ່ຽວກັບການອັບເດດຄວາມປອດໄພ, ປລັກອິນ ແລະ ທີມ; ເອົາເຄື່ອງໝາຍອອກເພື່ອຢຸດ ແລະ ທີ່ຢູ່ຈະຖືກລຶບອອກຈາກ Pursae ພາຍໃນໜຶ່ງວັນ.",
+ "Used only for security updates and plugin and theme updates. Off: this site sends nothing to Pursae Hub and gets no security, plugin or theme updates, marketplace or license checks.": "ໃຊ້ສະເພາະສຳລັບການອັບເດດຄວາມປອດໄພ ແລະ ການອັບເດດປລັກອິນ ແລະ ທີມເທົ່ານັ້ນ. ປິດ: ເວັບໄຊນີ້ບໍ່ສົ່ງຫຍັງໄປຫາ Pursae Hub ແລະ ບໍ່ໄດ້ຮັບການອັບເດດຄວາມປອດໄພ, ປລັກອິນ ຫຼື ທີມ, ຫຼື ການກວດສອບຕະຫຼາດ ຫຼື ໃບອະນຸຍາດ.",
+ "Updates are off: Pursae Hub is disconnected. Connect it in Settings › License.": "ການອັບເດດປິດຢູ່: Pursae Hub ຖືກຕັດການເຊື່ອມຕໍ່. ເຊື່ອມຕໍ່ມັນໃນ ການຕັ້ງຄ່າ › ໃບອະນຸຍາດ.",
+ "Pursae Hub is disconnected, so the license cannot be checked.": "Pursae Hub ຖືກຕັດການເຊື່ອມຕໍ່ ດັ່ງນັ້ນຈຶ່ງບໍ່ສາມາດກວດສອບໃບອະນຸຍາດໄດ້.",
+ "Want e-mails about Pursae security, plugin and theme updates at <code>%s</code>? They stay off until you turn them on.": "ຕ້ອງການຮັບອີເມວກ່ຽວກັບການອັບເດດຄວາມປອດໄພ, ປລັກອິນ ແລະ ທີມຂອງ Pursae ທີ່ <code>%s</code> ບໍ? ມັນຈະປິດຢູ່ຈົນກວ່າທ່ານຈະເປີດ.",
+ "Pursae Hub": "Pursae Hub"
 }

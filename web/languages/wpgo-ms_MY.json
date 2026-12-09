@@ -4947,5 +4947,16 @@
  "The directory for the SQLite file cannot be created:": "Direktori untuk fail SQLite tidak dapat dicipta:",
  "That path is a directory. Name the database file in it, like site.db.": "Laluan itu ialah direktori. Namakan fail pangkalan data di dalamnya, seperti site.db.",
  "Enter a PostgreSQL address that starts with postgres://.": "Masukkan alamat PostgreSQL yang bermula dengan postgres://.",
- "Choose SQLite or PostgreSQL.": "Pilih SQLite atau PostgreSQL."
+ "Choose SQLite or PostgreSQL.": "Pilih SQLite atau PostgreSQL.",
+ "Connect to Pursae Hub": "Sambung ke Pursae Hub",
+ "Used only for security updates and plugin and theme updates. Without it this site gets none. You can change this later in Settings › License.": "Digunakan hanya untuk kemas kini keselamatan dan kemas kini pemalam dan tema. Tanpanya, laman ini tidak menerima sebarang kemas kini. Anda boleh mengubah ini kemudian dalam Tetapan › Lesen.",
+ "Email me about these updates": "E-melkan saya tentang kemas kini ini",
+ "Only about security, plugin and theme updates. Pursae Hub keeps your email address only if you tick this box. You can change this later in your user profile.": "Hanya tentang kemas kini keselamatan, pemalam dan tema. Pursae Hub menyimpan alamat e-mel anda hanya jika anda menanda kotak ini. Anda boleh mengubah ini kemudian dalam profil pengguna anda.",
+ "Email me about Pursae security, plugin and theme updates": "E-melkan saya tentang kemas kini keselamatan, pemalam dan tema Pursae",
+ "Off unless you turn it on. When on, Pursae Hub keeps this account’s email address only to send news about security, plugin and theme updates; untick to stop them and the address is removed from Pursae within a day.": "Dimatikan melainkan anda menghidupkannya. Apabila dihidupkan, Pursae Hub menyimpan alamat e-mel akaun ini hanya untuk menghantar berita tentang kemas kini keselamatan, pemalam dan tema; nyahtanda untuk menghentikannya dan alamat itu dipadam daripada Pursae dalam masa sehari.",
+ "Used only for security updates and plugin and theme updates. Off: this site sends nothing to Pursae Hub and gets no security, plugin or theme updates, marketplace or license checks.": "Digunakan hanya untuk kemas kini keselamatan dan kemas kini pemalam dan tema. Dimatikan: laman ini tidak menghantar apa-apa ke Pursae Hub dan tidak menerima kemas kini keselamatan, pemalam atau tema, atau semakan pasaran atau lesen.",
+ "Updates are off: Pursae Hub is disconnected. Connect it in Settings › License.": "Kemas kini dimatikan: Pursae Hub terputus. Sambungkannya dalam Tetapan › Lesen.",
+ "Pursae Hub is disconnected, so the license cannot be checked.": "Pursae Hub terputus, jadi lesen tidak dapat disemak.",
+ "Want e-mails about Pursae security, plugin and theme updates at <code>%s</code>? They stay off until you turn them on.": "Mahu e-mel tentang kemas kini keselamatan, pemalam dan tema Pursae di <code>%s</code>? E-mel ini kekal dimatikan sehingga anda menghidupkannya.",
+ "Pursae Hub": "Pursae Hub"
 }

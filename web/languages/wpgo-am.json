@@ -4954,5 +4954,16 @@
  "The directory for the SQLite file cannot be created:": "ለSQLite ፋይሉ ማውጫውን መፍጠር አይቻልም፦",
  "That path is a directory. Name the database file in it, like site.db.": "ያ ዱካ ማውጫ ነው። በውስጡ ያለውን የውሂብ ጎታ ፋይል ይሰይሙ፣ ለምሳሌ site.db።",
  "Enter a PostgreSQL address that starts with postgres://.": "በpostgres:// የሚጀምር የPostgreSQL አድራሻ ያስገቡ።",
- "Choose SQLite or PostgreSQL.": "SQLite ወይም PostgreSQL ይምረጡ።"
+ "Choose SQLite or PostgreSQL.": "SQLite ወይም PostgreSQL ይምረጡ።",
+ "Connect to Pursae Hub": "ከPursae Hub ጋር ያገናኙ",
+ "Used only for security updates and plugin and theme updates. Without it this site gets none. You can change this later in Settings › License.": "ለደህንነት ዝማኔዎች እና ለተሰኪ እና ገጽታ ዝማኔዎች ብቻ ጥቅም ላይ ይውላል። ያለዚህ ይህ ጣቢያ ምንም ዝማኔ አያገኝም። ይህን በኋላ በቅንብሮች › ፈቃድ ውስጥ መቀየር ይችላሉ።",
+ "Email me about these updates": "ስለእነዚህ ዝማኔዎች ኢሜይል ላኩልኝ",
+ "Only about security, plugin and theme updates. Pursae Hub keeps your email address only if you tick this box. You can change this later in your user profile.": "ስለ ደህንነት፣ ተሰኪ እና ገጽታ ዝማኔዎች ብቻ። Pursae Hub የኢሜይል አድራሻዎን የሚያስቀምጠው ይህን ሳጥን ምልክት ካደረጉ ብቻ ነው። ይህን በኋላ በተጠቃሚ መገለጫዎ ውስጥ መቀየር ይችላሉ።",
+ "Email me about Pursae security, plugin and theme updates": "ስለ Pursae ደህንነት፣ ተሰኪ እና ገጽታ ዝማኔዎች ኢሜይል ላኩልኝ",
+ "Off unless you turn it on. When on, Pursae Hub keeps this account’s email address only to send news about security, plugin and theme updates; untick to stop them and the address is removed from Pursae within a day.": "እርስዎ ካላበሩት በስተቀር ጠፍቷል። ሲበራ Pursae Hub የዚህን መለያ ኢሜይል አድራሻ የሚያስቀምጠው ስለ ደህንነት፣ ተሰኪ እና ገጽታ ዝማኔዎች ዜና ለመላክ ብቻ ነው፤ ለማቆም ምልክቱን ያስወግዱ፣ አድራሻውም በአንድ ቀን ውስጥ ከPursae ይወገዳል።",
+ "Used only for security updates and plugin and theme updates. Off: this site sends nothing to Pursae Hub and gets no security, plugin or theme updates, marketplace or license checks.": "ለደህንነት ዝማኔዎች እና ለተሰኪ እና ገጽታ ዝማኔዎች ብቻ ጥቅም ላይ ይውላል። ጠፍቶ ሲሆን፦ ይህ ጣቢያ ወደ Pursae Hub ምንም አይልክም፣ እንዲሁም የደህንነት፣ ተሰኪ ወይም ገጽታ ዝማኔዎችን፣ የገበያ ቦታ ወይም የፈቃድ ፍተሻዎችን አያገኝም።",
+ "Updates are off: Pursae Hub is disconnected. Connect it in Settings › License.": "ዝማኔዎች ጠፍተዋል፦ Pursae Hub ተቋርጧል። በቅንብሮች › ፈቃድ ውስጥ ያገናኙት።",
+ "Pursae Hub is disconnected, so the license cannot be checked.": "Pursae Hub ተቋርጧል፣ ስለዚህ ፈቃዱ ሊረጋገጥ አይችልም።",
+ "Want e-mails about Pursae security, plugin and theme updates at <code>%s</code>? They stay off until you turn them on.": "ስለ Pursae ደህንነት፣ ተሰኪ እና ገጽታ ዝማኔዎች ኢሜይሎችን በ<code>%s</code> መቀበል ይፈልጋሉ? እርስዎ እስኪያበሯቸው ድረስ ጠፍተው ይቆያሉ።",
+ "Pursae Hub": "Pursae Hub"
 }

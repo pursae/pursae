@@ -4961,5 +4961,16 @@
  "The directory for the SQLite file cannot be created:": "Directorul pentru fișierul SQLite nu poate fi creat:",
  "That path is a directory. Name the database file in it, like site.db.": "Calea este un director. Denumește fișierul bazei de date din el, de exemplu site.db.",
  "Enter a PostgreSQL address that starts with postgres://.": "Introdu o adresă PostgreSQL care începe cu postgres://.",
- "Choose SQLite or PostgreSQL.": "Alege SQLite sau PostgreSQL."
+ "Choose SQLite or PostgreSQL.": "Alege SQLite sau PostgreSQL.",
+ "Connect to Pursae Hub": "Conectare la Pursae Hub",
+ "Used only for security updates and plugin and theme updates. Without it this site gets none. You can change this later in Settings › License.": "Folosit doar pentru actualizări de securitate și actualizări de module și teme. Fără el, acest site nu primește niciuna. Puteți schimba asta mai târziu în Setări › Licență.",
+ "Email me about these updates": "Trimiteți-mi e-mailuri despre aceste actualizări",
+ "Only about security, plugin and theme updates. Pursae Hub keeps your email address only if you tick this box. You can change this later in your user profile.": "Doar despre actualizări de securitate, module și teme. Pursae Hub vă păstrează adresa de e-mail doar dacă bifați această casetă. Puteți schimba asta mai târziu în profilul dvs. de utilizator.",
+ "Email me about Pursae security, plugin and theme updates": "Trimiteți-mi e-mailuri despre actualizările de securitate, module și teme Pursae",
+ "Off unless you turn it on. When on, Pursae Hub keeps this account’s email address only to send news about security, plugin and theme updates; untick to stop them and the address is removed from Pursae within a day.": "Dezactivat până când îl activați. Când este activat, Pursae Hub păstrează adresa de e-mail a acestui cont doar pentru a trimite noutăți despre actualizările de securitate, module și teme; debifați pentru a le opri, iar adresa este eliminată din Pursae în decurs de o zi.",
+ "Used only for security updates and plugin and theme updates. Off: this site sends nothing to Pursae Hub and gets no security, plugin or theme updates, marketplace or license checks.": "Folosit doar pentru actualizări de securitate și actualizări de module și teme. Dezactivat: acest site nu trimite nimic către Pursae Hub și nu primește actualizări de securitate, module sau teme, nici verificări ale magazinului sau ale licenței.",
+ "Updates are off: Pursae Hub is disconnected. Connect it in Settings › License.": "Actualizările sunt dezactivate: Pursae Hub este deconectat. Conectați-l în Setări › Licență.",
+ "Pursae Hub is disconnected, so the license cannot be checked.": "Pursae Hub este deconectat, deci licența nu poate fi verificată.",
+ "Want e-mails about Pursae security, plugin and theme updates at <code>%s</code>? They stay off until you turn them on.": "Doriți e-mailuri despre actualizările de securitate, module și teme Pursae la <code>%s</code>? Rămân dezactivate până când le activați.",
+ "Pursae Hub": "Pursae Hub"
 }

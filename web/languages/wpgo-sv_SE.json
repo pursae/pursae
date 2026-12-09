@@ -4966,5 +4966,16 @@
  "The directory for the SQLite file cannot be created:": "Katalogen för SQLite-filen kan inte skapas:",
  "That path is a directory. Name the database file in it, like site.db.": "Sökvägen är en katalog. Ange ett namn på databasfilen i den, till exempel site.db.",
  "Enter a PostgreSQL address that starts with postgres://.": "Ange en PostgreSQL-adress som börjar med postgres://.",
- "Choose SQLite or PostgreSQL.": "Välj SQLite eller PostgreSQL."
+ "Choose SQLite or PostgreSQL.": "Välj SQLite eller PostgreSQL.",
+ "Connect to Pursae Hub": "Anslut till Pursae Hub",
+ "Used only for security updates and plugin and theme updates. Without it this site gets none. You can change this later in Settings › License.": "Används bara för säkerhetsuppdateringar och uppdateringar av tillägg och teman. Utan den får den här webbplatsen inga. Du kan ändra detta senare under Inställningar › Licens.",
+ "Email me about these updates": "Mejla mig om de här uppdateringarna",
+ "Only about security, plugin and theme updates. Pursae Hub keeps your email address only if you tick this box. You can change this later in your user profile.": "Bara om säkerhets-, tilläggs- och temauppdateringar. Pursae Hub sparar bara din e-postadress om du kryssar i den här rutan. Du kan ändra detta senare i din användarprofil.",
+ "Email me about Pursae security, plugin and theme updates": "Mejla mig om säkerhets-, tilläggs- och temauppdateringar från Pursae",
+ "Off unless you turn it on. When on, Pursae Hub keeps this account’s email address only to send news about security, plugin and theme updates; untick to stop them and the address is removed from Pursae within a day.": "Av om du inte slår på det. När det är på sparar Pursae Hub kontots e-postadress bara för att skicka nyheter om säkerhets-, tilläggs- och temauppdateringar; avmarkera för att sluta få dem, så tas adressen bort från Pursae inom ett dygn.",
+ "Used only for security updates and plugin and theme updates. Off: this site sends nothing to Pursae Hub and gets no security, plugin or theme updates, marketplace or license checks.": "Används bara för säkerhetsuppdateringar och uppdateringar av tillägg och teman. Av: den här webbplatsen skickar inget till Pursae Hub och får inga säkerhets-, tilläggs- eller temauppdateringar, och inga marknadsplats- eller licenskontroller.",
+ "Updates are off: Pursae Hub is disconnected. Connect it in Settings › License.": "Uppdateringar är avstängda: Pursae Hub är frånkopplad. Anslut den under Inställningar › Licens.",
+ "Pursae Hub is disconnected, so the license cannot be checked.": "Pursae Hub är frånkopplad, så licensen kan inte kontrolleras.",
+ "Want e-mails about Pursae security, plugin and theme updates at <code>%s</code>? They stay off until you turn them on.": "Vill du ha mejl om säkerhets-, tilläggs- och temauppdateringar från Pursae till <code>%s</code>? De är avstängda tills du slår på dem.",
+ "Pursae Hub": "Pursae Hub"
 }

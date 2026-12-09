@@ -4954,5 +4954,16 @@
  "The directory for the SQLite file cannot be created:": "De map foar it SQLite-bestân kin net oanmakke wurde:",
  "That path is a directory. Name the database file in it, like site.db.": "Dat paad is in map. Jou it databasebestân dêryn in namme, lykas site.db.",
  "Enter a PostgreSQL address that starts with postgres://.": "Fier in PostgreSQL-adres yn dat begjint mei postgres://.",
- "Choose SQLite or PostgreSQL.": "Kies SQLite of PostgreSQL."
+ "Choose SQLite or PostgreSQL.": "Kies SQLite of PostgreSQL.",
+ "Connect to Pursae Hub": "Ferbine mei Pursae Hub",
+ "Used only for security updates and plugin and theme updates. Without it this site gets none. You can change this later in Settings › License.": "Wurdt allinnich brûkt foar feilichheidsupdates en updates fan plugins en tema's. Sûnder dit krijt dizze side gjin inkelde. Jo kinne dit letter wizigje yn Ynstellingen › Lisinsje.",
+ "Email me about these updates": "Stjoer my e-mails oer dizze updates",
+ "Only about security, plugin and theme updates. Pursae Hub keeps your email address only if you tick this box. You can change this later in your user profile.": "Allinnich oer feilichheids-, plugin- en temaupdates. Pursae Hub bewarret jo e-mailadres allinnich as jo dit fakje oanfinkje. Jo kinne dit letter wizigje yn jo brûkersprofyl.",
+ "Email me about Pursae security, plugin and theme updates": "Stjoer my e-mails oer feilichheids-, plugin- en temaupdates fan Pursae",
+ "Off unless you turn it on. When on, Pursae Hub keeps this account’s email address only to send news about security, plugin and theme updates; untick to stop them and the address is removed from Pursae within a day.": "Út, útsein as jo it ynskeakelje. As it oan stiet, bewarret Pursae Hub it e-mailadres fan dit account allinnich om nijs oer feilichheids-, plugin- en temaupdates te stjoeren; wiskje it finkje om se te stopjen, en it adres wurdt binnen in dei by Pursae fuortsmiten.",
+ "Used only for security updates and plugin and theme updates. Off: this site sends nothing to Pursae Hub and gets no security, plugin or theme updates, marketplace or license checks.": "Wurdt allinnich brûkt foar feilichheidsupdates en updates fan plugins en tema's. Út: dizze side stjoert neat nei Pursae Hub en krijt gjin feilichheids-, plugin- of temaupdates, merkplak- of lisinsjekontrôles.",
+ "Updates are off: Pursae Hub is disconnected. Connect it in Settings › License.": "Updates steane út: Pursae Hub is net ferbûn. Ferbine it yn Ynstellingen › Lisinsje.",
+ "Pursae Hub is disconnected, so the license cannot be checked.": "Pursae Hub is net ferbûn, dus de lisinsje kin net kontrolearre wurde.",
+ "Want e-mails about Pursae security, plugin and theme updates at <code>%s</code>? They stay off until you turn them on.": "Wolle jo e-mails oer feilichheids-, plugin- en temaupdates fan Pursae op <code>%s</code>? Se bliuwe út oant jo se ynskeakelje.",
+ "Pursae Hub": "Pursae Hub"
 }

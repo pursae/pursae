@@ -4947,5 +4947,16 @@
  "The directory for the SQLite file cannot be created:": "SQLite билэтигэр каталог оҥоһуллар кыаҕа суох:",
  "That path is a directory. Name the database file in it, like site.db.": "Бу суол — каталог. Иһигэр дааннайдар базатын билэтин аатын суруй, холобур site.db.",
  "Enter a PostgreSQL address that starts with postgres://.": "postgres:// диэнтэн саҕаланар PostgreSQL аадырыһын киллэр.",
- "Choose SQLite or PostgreSQL.": "SQLite эбэтэр PostgreSQL тал."
+ "Choose SQLite or PostgreSQL.": "SQLite эбэтэр PostgreSQL тал.",
+ "Connect to Pursae Hub": "Pursae Hub-ка холбонуу",
+ "Used only for security updates and plugin and theme updates. Without it this site gets none. You can change this later in Settings › License.": "Көмүскэл саҥардыыларыгар уонна плагин уонна тиэмэ саҥардыыларыгар эрэ туттуллар. Ол суох буоллаҕына бу саайт биир да саҥардыыны ылбат. Маны кэлин Туруоруулар › Лицензия салааҕа уларытыаххытын сөп.",
+ "Email me about these updates": "Бу саҥардыылар тустарынан миэхэ сурук ыытыҥ",
+ "Only about security, plugin and theme updates. Pursae Hub keeps your email address only if you tick this box. You can change this later in your user profile.": "Көмүскэл, плагин уонна тиэмэ саҥардыыларын туһунан эрэ. Pursae Hub эһиги электроннай аадырыскытын бу бэлиэни туруордаххытына эрэ харайар. Маны кэлин кыттааччы профилгытыгар уларытыаххытын сөп.",
+ "Email me about Pursae security, plugin and theme updates": "Pursae көмүскэл, плагин уонна тиэмэ саҥардыыларын туһунан миэхэ сурук ыытыҥ",
+ "Off unless you turn it on. When on, Pursae Hub keeps this account’s email address only to send news about security, plugin and theme updates; untick to stop them and the address is removed from Pursae within a day.": "Бэйэҕит холбооботоххутуна араарыллыбыт. Холбонноҕуна, Pursae Hub бу аккаунт электроннай аадырыһын көмүскэл, плагин уонна тиэмэ саҥардыыларын туһунан сонуннары ыытарга эрэ харайар; тохтотору баҕарар буоллаххытына, бэлиэни сотуҥ, оччоҕо аадырыс Pursae-ттан биир сууккаҕа тиийэ сотуллар.",
+ "Used only for security updates and plugin and theme updates. Off: this site sends nothing to Pursae Hub and gets no security, plugin or theme updates, marketplace or license checks.": "Көмүскэл саҥардыыларыгар уонна плагин уонна тиэмэ саҥардыыларыгар эрэ туттуллар. Араарыллыбыт: бу саайт Pursae Hub-ка туох да ыыппат уонна көмүскэл, плагин эбэтэр тиэмэ саҥардыыларын, маркетплейс эбэтэр лицензия бэрэбиэркэлэрин ылбат.",
+ "Updates are off: Pursae Hub is disconnected. Connect it in Settings › License.": "Саҥардыылар араарыллыбыттар: Pursae Hub араарыллыбыт. Кинини Туруоруулар › Лицензия салааҕа холбооҥ.",
+ "Pursae Hub is disconnected, so the license cannot be checked.": "Pursae Hub араарыллыбыт, онон лицензияны бэрэбиэркэлиир кыах суох.",
+ "Want e-mails about Pursae security, plugin and theme updates at <code>%s</code>? They stay off until you turn them on.": "Pursae көмүскэл, плагин уонна тиэмэ саҥардыыларын туһунан суруктары <code>%s</code> аадырыска ылыаххытын баҕараҕыт дуо? Бэйэҕит холбуоххутугар дылы араарыллыбыт буолаллар.",
+ "Pursae Hub": "Pursae Hub"
 }

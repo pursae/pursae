@@ -4954,5 +4954,16 @@
  "The directory for the SQLite file cannot be created:": "ناتوانرێت بوخچە بۆ فایلی SQLite دروست بکرێت:",
  "That path is a directory. Name the database file in it, like site.db.": "ئەو ڕێڕەوە بوخچەیە. ناوێک بۆ فایلی بنکەدراوە تێیدا بنووسە، وەک site.db.",
  "Enter a PostgreSQL address that starts with postgres://.": "ناونیشانێکی PostgreSQL بنووسە کە بە postgres:// دەست پێبکات.",
- "Choose SQLite or PostgreSQL.": "SQLite یان PostgreSQL هەڵبژێرە."
+ "Choose SQLite or PostgreSQL.": "SQLite یان PostgreSQL هەڵبژێرە.",
+ "Connect to Pursae Hub": "پەیوەستبوون بە Pursae Hub",
+ "Used only for security updates and plugin and theme updates. Without it this site gets none. You can change this later in Settings › License.": "تەنها بۆ نوێکارییەکانی ئاسایش و نوێکارییەکانی پێوەکراو و ڕووکار بەکاردێت. بەبێ ئەمە ئەم ماڵپەڕە هیچ نوێکارییەک وەرناگرێت. دەتوانیت دواتر لە ڕێکخستنەکان › مۆڵەتنامە بیگۆڕیت.",
+ "Email me about these updates": "دەربارەی ئەم نوێکارییانە ئیمەیڵم بۆ بنێرە",
+ "Only about security, plugin and theme updates. Pursae Hub keeps your email address only if you tick this box. You can change this later in your user profile.": "تەنها دەربارەی نوێکارییەکانی ئاسایش، پێوەکراو و ڕووکار. Pursae Hub ناونیشانی ئیمەیڵەکەت تەنها ئەگەر ئەم خانەیە نیشانە بکەیت هەڵدەگرێت. دەتوانیت دواتر لە پرۆفایلی بەکارهێنەرەکەت بیگۆڕیت.",
+ "Email me about Pursae security, plugin and theme updates": "دەربارەی نوێکارییەکانی ئاسایش، پێوەکراو و ڕووکاری Pursae ئیمەیڵم بۆ بنێرە",
+ "Off unless you turn it on. When on, Pursae Hub keeps this account’s email address only to send news about security, plugin and theme updates; untick to stop them and the address is removed from Pursae within a day.": "کوژاوەیە تا خۆت هەڵیدەکەیت. کاتێک هەڵکراوە، Pursae Hub ناونیشانی ئیمەیڵی ئەم هەژمارە تەنها بۆ ناردنی هەواڵی نوێکارییەکانی ئاسایش، پێوەکراو و ڕووکار هەڵدەگرێت؛ نیشانەکە لاببە بۆ وەستاندنیان و ناونیشانەکە لە ماوەی ڕۆژێکدا لە Pursae لادەبرێت.",
+ "Used only for security updates and plugin and theme updates. Off: this site sends nothing to Pursae Hub and gets no security, plugin or theme updates, marketplace or license checks.": "تەنها بۆ نوێکارییەکانی ئاسایش و نوێکارییەکانی پێوەکراو و ڕووکار بەکاردێت. کوژاوە: ئەم ماڵپەڕە هیچ شتێک بۆ Pursae Hub نانێرێت و هیچ نوێکارییەکی ئاسایش، پێوەکراو یان ڕووکار، یان پشکنینی بازاڕ یان مۆڵەتنامە وەرناگرێت.",
+ "Updates are off: Pursae Hub is disconnected. Connect it in Settings › License.": "نوێکارییەکان کوژاونەتەوە: پەیوەندی Pursae Hub پچڕاوە. لە ڕێکخستنەکان › مۆڵەتنامە پەیوەستی بکە.",
+ "Pursae Hub is disconnected, so the license cannot be checked.": "پەیوەندی Pursae Hub پچڕاوە، بۆیە مۆڵەتنامەکە ناپشکنرێت.",
+ "Want e-mails about Pursae security, plugin and theme updates at <code>%s</code>? They stay off until you turn them on.": "دەتەوێت ئیمەیڵ دەربارەی نوێکارییەکانی ئاسایش، پێوەکراو و ڕووکاری Pursae لە <code>%s</code> وەربگریت؟ کوژاوە دەمێننەوە تا خۆت هەڵیانبکەیت.",
+ "Pursae Hub": "Pursae Hub"
 }

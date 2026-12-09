@@ -4947,5 +4947,16 @@
  "The directory for the SQLite file cannot be created:": "無法建立 SQLite 檔案的目錄：",
  "That path is a directory. Name the database file in it, like site.db.": "這個路徑是目錄，請在其中為資料庫檔案命名，例如 site.db。",
  "Enter a PostgreSQL address that starts with postgres://.": "請輸入以 postgres:// 開頭的 PostgreSQL 位址。",
- "Choose SQLite or PostgreSQL.": "請選擇 SQLite 或 PostgreSQL。"
+ "Choose SQLite or PostgreSQL.": "請選擇 SQLite 或 PostgreSQL。",
+ "Connect to Pursae Hub": "連線至 Pursae Hub",
+ "Used only for security updates and plugin and theme updates. Without it this site gets none. You can change this later in Settings › License.": "僅用於安全性更新以及外掛和佈景主題更新。若不連線，此網站將不會收到任何更新。之後可在「設定 › 授權」中變更。",
+ "Email me about these updates": "以電子郵件通知我這些更新",
+ "Only about security, plugin and theme updates. Pursae Hub keeps your email address only if you tick this box. You can change this later in your user profile.": "僅限安全性、外掛和佈景主題更新。只有勾選此方塊，Pursae Hub 才會保留你的電子郵件地址。之後可在你的個人資料中變更。",
+ "Email me about Pursae security, plugin and theme updates": "以電子郵件通知我 Pursae 的安全性、外掛和佈景主題更新",
+ "Off unless you turn it on. When on, Pursae Hub keeps this account’s email address only to send news about security, plugin and theme updates; untick to stop them and the address is removed from Pursae within a day.": "除非你開啟，否則保持關閉。開啟後，Pursae Hub 只會為了寄送安全性、外掛和佈景主題更新的消息而保留此帳號的電子郵件地址；取消勾選即可停止接收，該地址會在一天內從 Pursae 移除。",
+ "Used only for security updates and plugin and theme updates. Off: this site sends nothing to Pursae Hub and gets no security, plugin or theme updates, marketplace or license checks.": "僅用於安全性更新以及外掛和佈景主題更新。關閉時：此網站不會傳送任何內容至 Pursae Hub，也不會取得安全性、外掛或佈景主題更新，以及市集或授權檢查。",
+ "Updates are off: Pursae Hub is disconnected. Connect it in Settings › License.": "更新已關閉：Pursae Hub 已中斷連線。請在「設定 › 授權」中連線。",
+ "Pursae Hub is disconnected, so the license cannot be checked.": "Pursae Hub 已中斷連線，因此無法檢查授權。",
+ "Want e-mails about Pursae security, plugin and theme updates at <code>%s</code>? They stay off until you turn them on.": "要在 <code>%s</code> 收到 Pursae 安全性、外掛和佈景主題更新的電子郵件嗎？在你開啟之前會保持關閉。",
+ "Pursae Hub": "Pursae Hub"
 }

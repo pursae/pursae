@@ -4954,5 +4954,16 @@
  "The directory for the SQLite file cannot be created:": "SQLite fayli uchun katalog yaratib bo‘lmaydi:",
  "That path is a directory. Name the database file in it, like site.db.": "Bu yo‘l katalog. Uning ichidagi ma’lumotlar bazasi fayliga nom bering, masalan site.db.",
  "Enter a PostgreSQL address that starts with postgres://.": "postgres:// bilan boshlanadigan PostgreSQL manzilini kiriting.",
- "Choose SQLite or PostgreSQL.": "SQLite yoki PostgreSQL’ni tanlang."
+ "Choose SQLite or PostgreSQL.": "SQLite yoki PostgreSQL’ni tanlang.",
+ "Connect to Pursae Hub": "Pursae Hub’ga ulanish",
+ "Used only for security updates and plugin and theme updates. Without it this site gets none. You can change this later in Settings › License.": "Faqat xavfsizlik yangilanishlari hamda plagin va mavzu yangilanishlari uchun ishlatiladi. Usiz bu sayt hech qanday yangilanish olmaydi. Buni keyinroq Sozlamalar › Litsenziya bo‘limida o‘zgartirishingiz mumkin.",
+ "Email me about these updates": "Bu yangilanishlar haqida menga xat yuborish",
+ "Only about security, plugin and theme updates. Pursae Hub keeps your email address only if you tick this box. You can change this later in your user profile.": "Faqat xavfsizlik, plagin va mavzu yangilanishlari haqida. Pursae Hub elektron pochta manzilingizni faqat shu katakchani belgilasangiz saqlaydi. Buni keyinroq foydalanuvchi profilingizda o‘zgartirishingiz mumkin.",
+ "Email me about Pursae security, plugin and theme updates": "Pursae xavfsizlik, plagin va mavzu yangilanishlari haqida menga xat yuborish",
+ "Off unless you turn it on. When on, Pursae Hub keeps this account’s email address only to send news about security, plugin and theme updates; untick to stop them and the address is removed from Pursae within a day.": "Siz yoqmaguningizcha o‘chiq turadi. Yoqilganda Pursae Hub ushbu hisobning elektron pochta manzilini faqat xavfsizlik, plagin va mavzu yangilanishlari haqidagi yangiliklarni yuborish uchun saqlaydi; ularni to‘xtatish uchun belgini olib tashlang va manzil bir kun ichida Pursae’dan o‘chiriladi.",
+ "Used only for security updates and plugin and theme updates. Off: this site sends nothing to Pursae Hub and gets no security, plugin or theme updates, marketplace or license checks.": "Faqat xavfsizlik yangilanishlari hamda plagin va mavzu yangilanishlari uchun ishlatiladi. O‘chiq: bu sayt Pursae Hub’ga hech narsa yubormaydi va xavfsizlik, plagin yoki mavzu yangilanishlarini, do‘kon yoki litsenziya tekshiruvlarini olmaydi.",
+ "Updates are off: Pursae Hub is disconnected. Connect it in Settings › License.": "Yangilanishlar o‘chiq: Pursae Hub uzilgan. Uni Sozlamalar › Litsenziya bo‘limida ulang.",
+ "Pursae Hub is disconnected, so the license cannot be checked.": "Pursae Hub uzilgan, shuning uchun litsenziyani tekshirib bo‘lmaydi.",
+ "Want e-mails about Pursae security, plugin and theme updates at <code>%s</code>? They stay off until you turn them on.": "Pursae xavfsizlik, plagin va mavzu yangilanishlari haqidagi xatlarni <code>%s</code> manziliga olishni xohlaysizmi? Siz yoqmaguningizcha ular o‘chiq qoladi.",
+ "Pursae Hub": "Pursae Hub"
 }

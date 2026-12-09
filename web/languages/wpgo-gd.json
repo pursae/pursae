@@ -4968,5 +4968,16 @@
  "The directory for the SQLite file cannot be created:": "Cha ghabh am pasgan airson an fhaidhle SQLite a chruthachadh:",
  "That path is a directory. Name the database file in it, like site.db.": "’S e pasgan a tha san t-slighe sin. Thoir ainm air faidhle an stòir-dhàta na bhroinn, can site.db.",
  "Enter a PostgreSQL address that starts with postgres://.": "Cuir a-steach seòladh PostgreSQL a thòisicheas le postgres://.",
- "Choose SQLite or PostgreSQL.": "Tagh SQLite no PostgreSQL."
+ "Choose SQLite or PostgreSQL.": "Tagh SQLite no PostgreSQL.",
+ "Connect to Pursae Hub": "Ceangail ri Pursae Hub",
+ "Used only for security updates and plugin and theme updates. Without it this site gets none. You can change this later in Settings › License.": "Cha chleachdar e ach airson ùrachaidhean tèarainteachd agus ùrachaidhean phlugain is ùrlaran. As aonais, chan fhaigh an làrach seo gin. ’S urrainn dhut seo atharrachadh an uairsin ann an Roghainnean › Ceadachas.",
+ "Email me about these updates": "Cuir post-d thugam mu na h-ùrachaidhean seo",
+ "Only about security, plugin and theme updates. Pursae Hub keeps your email address only if you tick this box. You can change this later in your user profile.": "Dìreach mu ùrachaidhean tèarainteachd, phlugain is ùrlaran. Cha chumaidh Pursae Hub do sheòladh puist-d ach ma chuireas tu cromag sa bhogsa seo. ’S urrainn dhut seo atharrachadh an uairsin sa phròifil chleachdaiche agad.",
+ "Email me about Pursae security, plugin and theme updates": "Cuir post-d thugam mu ùrachaidhean tèarainteachd, phlugain is ùrlaran Pursae",
+ "Off unless you turn it on. When on, Pursae Hub keeps this account’s email address only to send news about security, plugin and theme updates; untick to stop them and the address is removed from Pursae within a day.": "Dheth mur cuir thu air e. Nuair a bhios e air, cumaidh Pursae Hub seòladh puist-d a’ chunntais seo a-mhàin airson naidheachdan mu ùrachaidhean tèarainteachd, phlugain is ùrlaran a chur; thoir an cromag dheth gus stad a chur orra agus thèid an seòladh a thoirt air falbh à Pursae taobh a-staigh latha.",
+ "Used only for security updates and plugin and theme updates. Off: this site sends nothing to Pursae Hub and gets no security, plugin or theme updates, marketplace or license checks.": "Cha chleachdar e ach airson ùrachaidhean tèarainteachd agus ùrachaidhean phlugain is ùrlaran. Dheth: cha chuir an làrach seo dad gu Pursae Hub agus chan fhaigh i ùrachaidhean tèarainteachd, phlugain no ùrlaran, no sgrùdaidhean a’ mhargaidh no a’ cheadachais.",
+ "Updates are off: Pursae Hub is disconnected. Connect it in Settings › License.": "Tha na h-ùrachaidhean dheth: chan eil Pursae Hub ceangailte. Ceangail e ann an Roghainnean › Ceadachas.",
+ "Pursae Hub is disconnected, so the license cannot be checked.": "Chan eil Pursae Hub ceangailte, mar sin cha ghabh an ceadachas a dhearbhadh.",
+ "Want e-mails about Pursae security, plugin and theme updates at <code>%s</code>? They stay off until you turn them on.": "A bheil thu airson puist-d fhaighinn mu ùrachaidhean tèarainteachd, phlugain is ùrlaran Pursae aig <code>%s</code>? Bidh iad dheth gus an cuir thu air iad.",
+ "Pursae Hub": "Pursae Hub"
 }

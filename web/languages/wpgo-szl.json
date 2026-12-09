@@ -4961,5 +4961,16 @@
  "The directory for the SQLite file cannot be created:": "Niy idzie stworzić katalogu na zbiōr SQLite:",
  "That path is a directory. Name the database file in it, like site.db.": "Ta ściyżka to je katalog. Dej miano zbiorowi bazy danych we nim, np. site.db.",
  "Enter a PostgreSQL address that starts with postgres://.": "Wkludź adresã PostgreSQL, co sie zaczynŏ ôd postgres://.",
- "Choose SQLite or PostgreSQL.": "Ôbier SQLite abo PostgreSQL."
+ "Choose SQLite or PostgreSQL.": "Ôbier SQLite abo PostgreSQL.",
+ "Connect to Pursae Hub": "Połōncz z Pursae Hub",
+ "Used only for security updates and plugin and theme updates. Without it this site gets none. You can change this later in Settings › License.": "Używane ino do aktualizacyji zabezpieczyń a aktualizacyji wtyczek i motywōw. Bez tego ta strōna niy dostanie żodnych. Możesz to niyskorzij zmiynić w Sztelōnki › Licyncyjo.",
+ "Email me about these updates": "Wysyłej mi e-maile ô tych aktualizacyjach",
+ "Only about security, plugin and theme updates. Pursae Hub keeps your email address only if you tick this box. You can change this later in your user profile.": "Ino ô aktualizacyjach zabezpieczyń, wtyczek i motywōw. Pursae Hub trzimie twōj adres e-mail ino wtedy, jak zaznaczysz to pole. Możesz to niyskorzij zmiynić w swojim profilu użytkownika.",
+ "Email me about Pursae security, plugin and theme updates": "Wysyłej mi e-maile ô aktualizacyjach zabezpieczyń, wtyczek i motywōw Pursae",
+ "Off unless you turn it on. When on, Pursae Hub keeps this account’s email address only to send news about security, plugin and theme updates; untick to stop them and the address is removed from Pursae within a day.": "Wyłōnczōne, podwiela tego niy załōnczysz. Jak je załōnczōne, Pursae Hub trzimie adres e-mail tego kōnta ino po to, coby wysyłać nowinki ô aktualizacyjach zabezpieczyń, wtyczek i motywōw; ôdznacz, coby je ôstanowić, a adres zostanie usuniynty z Pursae w ciōngu jednego dnia.",
+ "Used only for security updates and plugin and theme updates. Off: this site sends nothing to Pursae Hub and gets no security, plugin or theme updates, marketplace or license checks.": "Używane ino do aktualizacyji zabezpieczyń a aktualizacyji wtyczek i motywōw. Wyłōnczōne: ta strōna nic niy wysyłŏ do Pursae Hub i niy dostŏwŏ aktualizacyji zabezpieczyń, wtyczek ani motywōw, ani sprawdzań sklepu i licyncyje.",
+ "Updates are off: Pursae Hub is disconnected. Connect it in Settings › License.": "Aktualizacyje sōm wyłōnczōne: Pursae Hub je ôdłōnczōny. Połōncz go w Sztelōnki › Licyncyjo.",
+ "Pursae Hub is disconnected, so the license cannot be checked.": "Pursae Hub je ôdłōnczōny, tōż licyncyje niy idzie sprawdzić.",
+ "Want e-mails about Pursae security, plugin and theme updates at <code>%s</code>? They stay off until you turn them on.": "Chcesz dostŏwać e-maile ô aktualizacyjach zabezpieczyń, wtyczek i motywōw Pursae na <code>%s</code>? Ôstanōm wyłōnczōne, podwiela ich niy załōnczysz.",
+ "Pursae Hub": "Pursae Hub"
 }

@@ -4954,5 +4954,16 @@
  "The directory for the SQLite file cannot be created:": "پوشهٔ پروندهٔ SQLite را نمی‌توان ساخت:",
  "That path is a directory. Name the database file in it, like site.db.": "این مسیر یک پوشه است. نام پروندهٔ پایگاه داده را در آن مشخص کنید، مانند site.db.",
  "Enter a PostgreSQL address that starts with postgres://.": "یک نشانی PostgreSQL وارد کنید که با postgres:// شروع شود.",
- "Choose SQLite or PostgreSQL.": "SQLite یا PostgreSQL را انتخاب کنید."
+ "Choose SQLite or PostgreSQL.": "SQLite یا PostgreSQL را انتخاب کنید.",
+ "Connect to Pursae Hub": "اتصال به Pursae Hub",
+ "Used only for security updates and plugin and theme updates. Without it this site gets none. You can change this later in Settings › License.": "فقط برای به‌روزرسانی‌های امنیتی و به‌روزرسانی‌های افزونه و پوسته استفاده می‌شود. بدون آن این سایت هیچ به‌روزرسانی‌ای دریافت نمی‌کند. می‌توانید بعداً این را در تنظیمات › مجوز تغییر دهید.",
+ "Email me about these updates": "دربارهٔ این به‌روزرسانی‌ها برایم ایمیل بفرست",
+ "Only about security, plugin and theme updates. Pursae Hub keeps your email address only if you tick this box. You can change this later in your user profile.": "فقط دربارهٔ به‌روزرسانی‌های امنیتی، افزونه و پوسته. Pursae Hub نشانی ایمیل شما را فقط در صورتی نگه می‌دارد که این گزینه را تیک بزنید. می‌توانید بعداً این را در نمایهٔ کاربری خود تغییر دهید.",
+ "Email me about Pursae security, plugin and theme updates": "دربارهٔ به‌روزرسانی‌های امنیتی، افزونه و پوستهٔ Pursae برایم ایمیل بفرست",
+ "Off unless you turn it on. When on, Pursae Hub keeps this account’s email address only to send news about security, plugin and theme updates; untick to stop them and the address is removed from Pursae within a day.": "تا زمانی که روشنش نکنید خاموش است. وقتی روشن باشد، Pursae Hub نشانی ایمیل این حساب را فقط برای ارسال خبرهای به‌روزرسانی‌های امنیتی، افزونه و پوسته نگه می‌دارد؛ برای توقف آن‌ها تیک را بردارید و نشانی ظرف یک روز از Pursae حذف می‌شود.",
+ "Used only for security updates and plugin and theme updates. Off: this site sends nothing to Pursae Hub and gets no security, plugin or theme updates, marketplace or license checks.": "فقط برای به‌روزرسانی‌های امنیتی و به‌روزرسانی‌های افزونه و پوسته استفاده می‌شود. خاموش: این سایت چیزی به Pursae Hub نمی‌فرستد و هیچ به‌روزرسانی امنیتی، افزونه یا پوسته، و هیچ بررسی بازارچه یا مجوز دریافت نمی‌کند.",
+ "Updates are off: Pursae Hub is disconnected. Connect it in Settings › License.": "به‌روزرسانی‌ها خاموش هستند: Pursae Hub قطع است. آن را در تنظیمات › مجوز متصل کنید.",
+ "Pursae Hub is disconnected, so the license cannot be checked.": "Pursae Hub قطع است، بنابراین مجوز قابل بررسی نیست.",
+ "Want e-mails about Pursae security, plugin and theme updates at <code>%s</code>? They stay off until you turn them on.": "می‌خواهید ایمیل‌های مربوط به به‌روزرسانی‌های امنیتی، افزونه و پوستهٔ Pursae را در <code>%s</code> دریافت کنید؟ تا زمانی که روشنشان نکنید خاموش می‌مانند.",
+ "Pursae Hub": "Pursae Hub"
 }

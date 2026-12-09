@@ -4954,5 +4954,16 @@
  "The directory for the SQLite file cannot be created:": "SQLite'i faili kataloogi ei saa luua:",
  "That path is a directory. Name the database file in it, like site.db.": "See tee on kataloog. Anna selles andmebaasifailile nimi, näiteks site.db.",
  "Enter a PostgreSQL address that starts with postgres://.": "Sisesta PostgreSQL-i aadress, mis algab tekstiga postgres://.",
- "Choose SQLite or PostgreSQL.": "Vali SQLite või PostgreSQL."
+ "Choose SQLite or PostgreSQL.": "Vali SQLite või PostgreSQL.",
+ "Connect to Pursae Hub": "Ühenda Pursae Hubiga",
+ "Used only for security updates and plugin and theme updates. Without it this site gets none. You can change this later in Settings › License.": "Kasutatakse ainult turvauuenduste ning pluginate ja teemade uuenduste jaoks. Ilma selleta ei saa see sait ühtegi. Saad seda hiljem muuta jaotises Seaded › Litsents.",
+ "Email me about these updates": "Saada mulle nende uuenduste kohta e-kirju",
+ "Only about security, plugin and theme updates. Pursae Hub keeps your email address only if you tick this box. You can change this later in your user profile.": "Ainult turva-, plugina- ja teemauuenduste kohta. Pursae Hub säilitab sinu e-posti aadressi ainult siis, kui märgid selle kasti. Saad seda hiljem muuta oma kasutajaprofiilis.",
+ "Email me about Pursae security, plugin and theme updates": "Saada mulle e-kirju Pursae turva-, plugina- ja teemauuenduste kohta",
+ "Off unless you turn it on. When on, Pursae Hub keeps this account’s email address only to send news about security, plugin and theme updates; untick to stop them and the address is removed from Pursae within a day.": "Väljas, kuni sa selle sisse lülitad. Kui see on sees, säilitab Pursae Hub selle konto e-posti aadressi ainult selleks, et saata uudiseid turva-, plugina- ja teemauuenduste kohta; eemalda märge, et need lõpetada, ja aadress eemaldatakse Pursae'st ühe päeva jooksul.",
+ "Used only for security updates and plugin and theme updates. Off: this site sends nothing to Pursae Hub and gets no security, plugin or theme updates, marketplace or license checks.": "Kasutatakse ainult turvauuenduste ning pluginate ja teemade uuenduste jaoks. Väljas: see sait ei saada Pursae Hubile midagi ega saa turva-, plugina- ega teemauuendusi ega turu- või litsentsikontrolle.",
+ "Updates are off: Pursae Hub is disconnected. Connect it in Settings › License.": "Uuendused on väljas: Pursae Hub pole ühendatud. Ühenda see jaotises Seaded › Litsents.",
+ "Pursae Hub is disconnected, so the license cannot be checked.": "Pursae Hub pole ühendatud, seega ei saa litsentsi kontrollida.",
+ "Want e-mails about Pursae security, plugin and theme updates at <code>%s</code>? They stay off until you turn them on.": "Kas soovid e-kirju Pursae turva-, plugina- ja teemauuenduste kohta aadressile <code>%s</code>? Need jäävad välja, kuni sa need sisse lülitad.",
+ "Pursae Hub": "Pursae Hub"
 }

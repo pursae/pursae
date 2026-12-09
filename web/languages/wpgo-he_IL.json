@@ -5102,5 +5102,16 @@
  "The directory for the SQLite file cannot be created:": "לא ניתן ליצור את התיקייה עבור קובץ ה-SQLite:",
  "That path is a directory. Name the database file in it, like site.db.": "נתיב זה הוא תיקייה. יש לציין בתוכה שם לקובץ מסד הנתונים, למשל site.db.",
  "Enter a PostgreSQL address that starts with postgres://.": "יש להזין כתובת PostgreSQL שמתחילה ב-postgres://.",
- "Choose SQLite or PostgreSQL.": "יש לבחור SQLite או PostgreSQL."
+ "Choose SQLite or PostgreSQL.": "יש לבחור SQLite או PostgreSQL.",
+ "Connect to Pursae Hub": "התחברות ל-Pursae Hub",
+ "Used only for security updates and plugin and theme updates. Without it this site gets none. You can change this later in Settings › License.": "משמש רק לעדכוני אבטחה ולעדכוני תוספים ותבניות. בלעדיו האתר הזה לא מקבל אף עדכון. אפשר לשנות זאת בהמשך בהגדרות › רישיון.",
+ "Email me about these updates": "שלחו לי אימייל על העדכונים האלה",
+ "Only about security, plugin and theme updates. Pursae Hub keeps your email address only if you tick this box. You can change this later in your user profile.": "רק על עדכוני אבטחה, תוספים ותבניות. Pursae Hub שומרת את כתובת האימייל רק אם מסמנים את התיבה הזו. אפשר לשנות זאת בהמשך בפרופיל המשתמש.",
+ "Email me about Pursae security, plugin and theme updates": "שלחו לי אימייל על עדכוני אבטחה, תוספים ותבניות של Pursae",
+ "Off unless you turn it on. When on, Pursae Hub keeps this account’s email address only to send news about security, plugin and theme updates; untick to stop them and the address is removed from Pursae within a day.": "כבוי אלא אם מפעילים אותו. כשהוא מופעל, Pursae Hub שומרת את כתובת האימייל של החשבון הזה רק כדי לשלוח חדשות על עדכוני אבטחה, תוספים ותבניות; יש לבטל את הסימון כדי להפסיק אותם, והכתובת תוסר מ-Pursae בתוך יום.",
+ "Used only for security updates and plugin and theme updates. Off: this site sends nothing to Pursae Hub and gets no security, plugin or theme updates, marketplace or license checks.": "משמש רק לעדכוני אבטחה ולעדכוני תוספים ותבניות. כבוי: האתר הזה לא שולח דבר ל-Pursae Hub ולא מקבל עדכוני אבטחה, תוספים או תבניות, וגם לא בדיקות של החנות או של הרישיון.",
+ "Updates are off: Pursae Hub is disconnected. Connect it in Settings › License.": "העדכונים כבויים: Pursae Hub מנותקת. אפשר לחבר אותה בהגדרות › רישיון.",
+ "Pursae Hub is disconnected, so the license cannot be checked.": "Pursae Hub מנותקת, ולכן לא ניתן לבדוק את הרישיון.",
+ "Want e-mails about Pursae security, plugin and theme updates at <code>%s</code>? They stay off until you turn them on.": "לקבל הודעות אימייל על עדכוני אבטחה, תוספים ותבניות של Pursae בכתובת <code>%s</code>? הן נשארות כבויות עד שמפעילים אותן.",
+ "Pursae Hub": "Pursae Hub"
 }

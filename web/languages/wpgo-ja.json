@@ -4947,5 +4947,16 @@
  "The directory for the SQLite file cannot be created:": "SQLite ファイル用のディレクトリを作成できません:",
  "That path is a directory. Name the database file in it, like site.db.": "そのパスはディレクトリです。その中のデータベースファイル名を指定してください (例: site.db)。",
  "Enter a PostgreSQL address that starts with postgres://.": "postgres:// で始まる PostgreSQL アドレスを入力してください。",
- "Choose SQLite or PostgreSQL.": "SQLite または PostgreSQL を選択してください。"
+ "Choose SQLite or PostgreSQL.": "SQLite または PostgreSQL を選択してください。",
+ "Connect to Pursae Hub": "Pursae Hub に接続",
+ "Used only for security updates and plugin and theme updates. Without it this site gets none. You can change this later in Settings › License.": "セキュリティアップデートとプラグイン・テーマのアップデートにのみ使用されます。これがないと、このサイトはアップデートを一切受け取れません。あとで「設定 › ライセンス」で変更できます。",
+ "Email me about these updates": "これらのアップデートについてメールを受け取る",
+ "Only about security, plugin and theme updates. Pursae Hub keeps your email address only if you tick this box. You can change this later in your user profile.": "セキュリティ、プラグイン、テーマのアップデートに関するものだけです。Pursae Hub がメールアドレスを保管するのは、このボックスにチェックを入れた場合だけです。あとでユーザープロフィールで変更できます。",
+ "Email me about Pursae security, plugin and theme updates": "Pursae のセキュリティ、プラグイン、テーマのアップデートについてメールを受け取る",
+ "Off unless you turn it on. When on, Pursae Hub keeps this account’s email address only to send news about security, plugin and theme updates; untick to stop them and the address is removed from Pursae within a day.": "オンにしない限りオフのままです。オンにすると、Pursae Hub はセキュリティ、プラグイン、テーマのアップデートに関するお知らせを送るためだけにこのアカウントのメールアドレスを保管します。チェックを外すと配信が止まり、アドレスは 1 日以内に Pursae から削除されます。",
+ "Used only for security updates and plugin and theme updates. Off: this site sends nothing to Pursae Hub and gets no security, plugin or theme updates, marketplace or license checks.": "セキュリティアップデートとプラグイン・テーマのアップデートにのみ使用されます。オフの場合: このサイトは Pursae Hub に何も送信せず、セキュリティ・プラグイン・テーマのアップデートも、マーケットプレイスやライセンスの確認も受けられません。",
+ "Updates are off: Pursae Hub is disconnected. Connect it in Settings › License.": "アップデートはオフです: Pursae Hub が切断されています。「設定 › ライセンス」で接続してください。",
+ "Pursae Hub is disconnected, so the license cannot be checked.": "Pursae Hub が切断されているため、ライセンスを確認できません。",
+ "Want e-mails about Pursae security, plugin and theme updates at <code>%s</code>? They stay off until you turn them on.": "Pursae のセキュリティ、プラグイン、テーマのアップデートに関するメールを <code>%s</code> で受け取りますか？オンにするまでオフのままです。",
+ "Pursae Hub": "Pursae Hub"
 }

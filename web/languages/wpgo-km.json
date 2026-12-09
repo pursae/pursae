@@ -4947,5 +4947,16 @@
  "The directory for the SQLite file cannot be created:": "មិនអាចបង្កើតថតសម្រាប់ឯកសារ SQLite បានទេ៖",
  "That path is a directory. Name the database file in it, like site.db.": "ផ្លូវនោះជាថត។ សូមដាក់ឈ្មោះឯកសារមូលដ្ឋានទិន្នន័យនៅក្នុងវា ដូចជា site.db។",
  "Enter a PostgreSQL address that starts with postgres://.": "បញ្ចូលអាសយដ្ឋាន PostgreSQL ដែលចាប់ផ្តើមដោយ postgres://។",
- "Choose SQLite or PostgreSQL.": "ជ្រើសរើស SQLite ឬ PostgreSQL។"
+ "Choose SQLite or PostgreSQL.": "ជ្រើសរើស SQLite ឬ PostgreSQL។",
+ "Connect to Pursae Hub": "ភ្ជាប់ទៅ Pursae Hub",
+ "Used only for security updates and plugin and theme updates. Without it this site gets none. You can change this later in Settings › License.": "ប្រើសម្រាប់តែបច្ចុប្បន្នភាពសុវត្ថិភាព និងបច្ចុប្បន្នភាពកម្មវិធីជំនួយ និងរចនាប័ទ្មប៉ុណ្ណោះ។ បើគ្មានវា គេហទំព័រនេះមិនទទួលបានបច្ចុប្បន្នភាពណាមួយទេ។ អ្នកអាចប្ដូរវាពេលក្រោយនៅក្នុង ការកំណត់ › អាជ្ញាប័ណ្ណ។",
+ "Email me about these updates": "ផ្ញើអ៊ីមែលមកខ្ញុំអំពីបច្ចុប្បន្នភាពទាំងនេះ",
+ "Only about security, plugin and theme updates. Pursae Hub keeps your email address only if you tick this box. You can change this later in your user profile.": "តែអំពីបច្ចុប្បន្នភាពសុវត្ថិភាព កម្មវិធីជំនួយ និងរចនាប័ទ្មប៉ុណ្ណោះ។ Pursae Hub រក្សាទុកអាសយដ្ឋានអ៊ីមែលរបស់អ្នក លុះត្រាតែអ្នកធីកប្រអប់នេះ។ អ្នកអាចប្ដូរវាពេលក្រោយនៅក្នុងប្រវត្តិរូបអ្នកប្រើរបស់អ្នក។",
+ "Email me about Pursae security, plugin and theme updates": "ផ្ញើអ៊ីមែលមកខ្ញុំអំពីបច្ចុប្បន្នភាពសុវត្ថិភាព កម្មវិធីជំនួយ និងរចនាប័ទ្មរបស់ Pursae",
+ "Off unless you turn it on. When on, Pursae Hub keeps this account’s email address only to send news about security, plugin and theme updates; untick to stop them and the address is removed from Pursae within a day.": "បិទ លុះត្រាតែអ្នកបើកវា។ ពេលបើក Pursae Hub រក្សាទុកអាសយដ្ឋានអ៊ីមែលរបស់គណនីនេះ សម្រាប់តែផ្ញើព័ត៌មានអំពីបច្ចុប្បន្នភាពសុវត្ថិភាព កម្មវិធីជំនួយ និងរចនាប័ទ្មប៉ុណ្ណោះ។ ដោះធីកដើម្បីឈប់ទទួល ហើយអាសយដ្ឋាននឹងត្រូវលុបចេញពី Pursae ក្នុងរយៈពេលមួយថ្ងៃ។",
+ "Used only for security updates and plugin and theme updates. Off: this site sends nothing to Pursae Hub and gets no security, plugin or theme updates, marketplace or license checks.": "ប្រើសម្រាប់តែបច្ចុប្បន្នភាពសុវត្ថិភាព និងបច្ចុប្បន្នភាពកម្មវិធីជំនួយ និងរចនាប័ទ្មប៉ុណ្ណោះ។ បិទ៖ គេហទំព័រនេះមិនផ្ញើអ្វីទៅ Pursae Hub ទេ ហើយមិនទទួលបានបច្ចុប្បន្នភាពសុវត្ថិភាព កម្មវិធីជំនួយ ឬរចនាប័ទ្ម ឬការពិនិត្យទីផ្សារ ឬអាជ្ញាប័ណ្ណឡើយ។",
+ "Updates are off: Pursae Hub is disconnected. Connect it in Settings › License.": "បច្ចុប្បន្នភាពត្រូវបានបិទ៖ Pursae Hub ត្រូវបានផ្ដាច់។ ភ្ជាប់វានៅក្នុង ការកំណត់ › អាជ្ញាប័ណ្ណ។",
+ "Pursae Hub is disconnected, so the license cannot be checked.": "Pursae Hub ត្រូវបានផ្ដាច់ ដូច្នេះមិនអាចពិនិត្យអាជ្ញាប័ណ្ណបានទេ។",
+ "Want e-mails about Pursae security, plugin and theme updates at <code>%s</code>? They stay off until you turn them on.": "ចង់ទទួលអ៊ីមែលអំពីបច្ចុប្បន្នភាពសុវត្ថិភាព កម្មវិធីជំនួយ និងរចនាប័ទ្មរបស់ Pursae នៅ <code>%s</code> ទេ? វានៅតែបិទ រហូតដល់អ្នកបើកវា។",
+ "Pursae Hub": "Pursae Hub"
 }

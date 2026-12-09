@@ -40,7 +40,7 @@ then the release notes. Reuses the dashboard's tray parts (modern/home.css). */}
 				{{else}}
 					<p class="pm-up-text">You have the latest version of Pursae.</p>
 				{{end}}
-				{{if not .Hub}}<p class="pm-up-text pm-up-text--muted">Update checks are off: no Pursae Manager is configured.</p>{{end}}
+				{{if .HubDisconnected}}<p class="pm-up-text pm-up-text--muted">Updates are off: Pursae Hub is disconnected. Connect it in Settings &rsaquo; License.</p>{{else if not .Hub}}<p class="pm-up-text pm-up-text--muted">Update checks are off: no Pursae Manager is configured.</p>{{end}}
 				{{if .Previous}}
 				<form method="post" action="/wp-admin/update-core?action=do-core-reinstall" name="reinstall" class="upgrade pm-up-sub" data-confirm="Reinstall Pursae {{.Previous}}? Database changes made by {{.Version}} are not undone, so features of {{.Version}} may stop working until you update again.">
 					<input type="hidden" name="_wpnonce" value="{{.Nonce}}" /><input name="version" value="{{.Previous}}" type="hidden" />

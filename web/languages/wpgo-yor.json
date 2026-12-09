@@ -4947,5 +4947,16 @@
  "The directory for the SQLite file cannot be created:": "A kò lè ṣẹ̀dá àpò-ìwé fún fáìlì SQLite:",
  "That path is a directory. Name the database file in it, like site.db.": "Ọ̀nà yẹn jẹ́ àpò-ìwé. Fún fáìlì ibi ìpamọ́ dátà inú rẹ̀ ní orúkọ, bíi site.db.",
  "Enter a PostgreSQL address that starts with postgres://.": "Tẹ àdírẹ́sì PostgreSQL tí ó bẹ̀rẹ̀ pẹ̀lú postgres://.",
- "Choose SQLite or PostgreSQL.": "Yan SQLite tàbí PostgreSQL."
+ "Choose SQLite or PostgreSQL.": "Yan SQLite tàbí PostgreSQL.",
+ "Connect to Pursae Hub": "Sopọ̀ mọ́ Pursae Hub",
+ "Used only for security updates and plugin and theme updates. Without it this site gets none. You can change this later in Settings › License.": "A ń lò ó fún àwọn ìmúdójúìwọ̀n ààbò àti ìmúdójúìwọ̀n plugin àti àkòrí nìkan. Láìsí i, ojú-òpó yìí kò ní rí ìmúdójúìwọ̀n kankan gbà. O lè yí èyí padà lẹ́yìn náà ní Àwọn Ètò › Ìwé-àṣẹ.",
+ "Email me about these updates": "Fi ímeèlì ránṣẹ́ sí mi nípa àwọn ìmúdójúìwọ̀n wọ̀nyí",
+ "Only about security, plugin and theme updates. Pursae Hub keeps your email address only if you tick this box. You can change this later in your user profile.": "Nípa àwọn ìmúdójúìwọ̀n ààbò, plugin àti àkòrí nìkan. Pursae Hub máa ń tọ́jú àdírẹ́sì ímeèlì rẹ kìkì bí o bá fi àmì sí àpótí yìí. O lè yí èyí padà lẹ́yìn náà nínú àkọsílẹ̀ olùmúlò rẹ.",
+ "Email me about Pursae security, plugin and theme updates": "Fi ímeèlì ránṣẹ́ sí mi nípa àwọn ìmúdójúìwọ̀n ààbò, plugin àti àkòrí Pursae",
+ "Off unless you turn it on. When on, Pursae Hub keeps this account’s email address only to send news about security, plugin and theme updates; untick to stop them and the address is removed from Pursae within a day.": "Ó wà ní pípa àyàfi tí o bá tàn án. Nígbà tí ó bá wà ní títàn, Pursae Hub ń tọ́jú àdírẹ́sì ímeèlì àkọọ́lẹ̀ yìí kìkì láti fi ìròyìn nípa àwọn ìmúdójúìwọ̀n ààbò, plugin àti àkòrí ránṣẹ́; yọ àmì kúrò láti dá wọn dúró, a óò sì yọ àdírẹ́sì náà kúrò ní Pursae láàrín ọjọ́ kan.",
+ "Used only for security updates and plugin and theme updates. Off: this site sends nothing to Pursae Hub and gets no security, plugin or theme updates, marketplace or license checks.": "A ń lò ó fún àwọn ìmúdójúìwọ̀n ààbò àti ìmúdójúìwọ̀n plugin àti àkòrí nìkan. Ní pípa: ojú-òpó yìí kò fi nǹkankan ránṣẹ́ sí Pursae Hub, kò sì ní rí ìmúdójúìwọ̀n ààbò, plugin tàbí àkòrí kankan gbà, tàbí àyẹ̀wò ọjà tàbí ìwé-àṣẹ.",
+ "Updates are off: Pursae Hub is disconnected. Connect it in Settings › License.": "Àwọn ìmúdójúìwọ̀n wà ní pípa: Pursae Hub ti já. Sopọ̀ rẹ̀ ní Àwọn Ètò › Ìwé-àṣẹ.",
+ "Pursae Hub is disconnected, so the license cannot be checked.": "Pursae Hub ti já, nítorí náà a kò lè ṣàyẹ̀wò ìwé-àṣẹ.",
+ "Want e-mails about Pursae security, plugin and theme updates at <code>%s</code>? They stay off until you turn them on.": "Ṣé o fẹ́ àwọn ímeèlì nípa àwọn ìmúdójúìwọ̀n ààbò, plugin àti àkòrí Pursae ní <code>%s</code>? Wọn yóò wà ní pípa títí tí o fi tàn wọ́n.",
+ "Pursae Hub": "Pursae Hub"
 }

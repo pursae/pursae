@@ -4954,5 +4954,16 @@
  "The directory for the SQLite file cannot be created:": "SQLite файлына арналған каталогты жасау мүмкін емес:",
  "That path is a directory. Name the database file in it, like site.db.": "Бұл жол — каталог. Оның ішіндегі дерекқор файлының атын көрсетіңіз, мысалы site.db.",
  "Enter a PostgreSQL address that starts with postgres://.": "postgres:// деп басталатын PostgreSQL мекенжайын енгізіңіз.",
- "Choose SQLite or PostgreSQL.": "SQLite немесе PostgreSQL таңдаңыз."
+ "Choose SQLite or PostgreSQL.": "SQLite немесе PostgreSQL таңдаңыз.",
+ "Connect to Pursae Hub": "Pursae Hub-қа қосылу",
+ "Used only for security updates and plugin and theme updates. Without it this site gets none. You can change this later in Settings › License.": "Тек қауіпсіздік жаңартулары мен плагин және тақырып жаңартулары үшін қолданылады. Онсыз бұл сайт ешбір жаңарту алмайды. Мұны кейін Баптаулар › Лицензия бөлімінде өзгерте аласыз.",
+ "Email me about these updates": "Осы жаңартулар туралы маған хат жіберіңіз",
+ "Only about security, plugin and theme updates. Pursae Hub keeps your email address only if you tick this box. You can change this later in your user profile.": "Тек қауіпсіздік, плагин және тақырып жаңартулары туралы. Pursae Hub электрондық пошта мекенжайыңызды осы құсбелгіні қойсаңыз ғана сақтайды. Мұны кейін пайдаланушы профиліңізде өзгерте аласыз.",
+ "Email me about Pursae security, plugin and theme updates": "Pursae қауіпсіздік, плагин және тақырып жаңартулары туралы маған хат жіберіңіз",
+ "Off unless you turn it on. When on, Pursae Hub keeps this account’s email address only to send news about security, plugin and theme updates; untick to stop them and the address is removed from Pursae within a day.": "Өзіңіз қоспайынша өшірулі. Қосулы болғанда Pursae Hub осы тіркелгінің электрондық пошта мекенжайын тек қауіпсіздік, плагин және тақырып жаңартулары туралы жаңалықтар жіберу үшін сақтайды; тоқтату үшін белгіні алып тастаңыз, сонда мекенжай Pursae-тен бір күн ішінде жойылады.",
+ "Used only for security updates and plugin and theme updates. Off: this site sends nothing to Pursae Hub and gets no security, plugin or theme updates, marketplace or license checks.": "Тек қауіпсіздік жаңартулары мен плагин және тақырып жаңартулары үшін қолданылады. Өшірулі: бұл сайт Pursae Hub-қа ештеңе жібермейді және қауіпсіздік, плагин не тақырып жаңартуларын, маркетплейс не лицензия тексерулерін алмайды.",
+ "Updates are off: Pursae Hub is disconnected. Connect it in Settings › License.": "Жаңартулар өшірулі: Pursae Hub ажыратылған. Оны Баптаулар › Лицензия бөлімінде қосыңыз.",
+ "Pursae Hub is disconnected, so the license cannot be checked.": "Pursae Hub ажыратылған, сондықтан лицензияны тексеру мүмкін емес.",
+ "Want e-mails about Pursae security, plugin and theme updates at <code>%s</code>? They stay off until you turn them on.": "Pursae қауіпсіздік, плагин және тақырып жаңартулары туралы хаттарды <code>%s</code> мекенжайына алғыңыз келе ме? Өзіңіз қоспайынша олар өшірулі қалады.",
+ "Pursae Hub": "Pursae Hub"
 }

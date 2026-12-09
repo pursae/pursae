@@ -33,8 +33,11 @@ type installView struct {
 	SiteTitle, UserName, Password string
 	Email                         string
 	Discourage                    bool
-	UpdateEmails                  bool // the owner ticked "Email me Pursae product updates" (off by default, hub_contacts.go)
-	Submitted                     bool // re-rendered after a POST: keep the password masked, like WordPress
+	UpdateEmails                  bool // the owner ticked "Email me about these updates" (off by default, hub_contacts.go)
+	// HubConnect: "Connect to Pursae Hub" is ticked (on by default: security, plugin and theme updates);
+	// HubAvailable: this server has a Manager at all (PURSAE_HUB is not off), so the choice is shown.
+	HubConnect, HubAvailable bool
+	Submitted                bool // re-rendered after a POST: keep the password masked, like WordPress
 	// The language step (wp-admin/install.php?step=0): the languages to choose from, the choice,
 	// and a failed pack download.
 	ChooseLanguage bool
@@ -87,8 +90,13 @@ func (s *Server) installForm(c *gin.Context) {
 		s.rememberLocale(c, lang)
 	}
 	c.Set("wpgo.pickedLocale", lang) // render the form in the chosen language
-	s.renderAdminTemplate(c, http.StatusOK, "admin/install", installView{Password: auth.RandomToken(14), Language: lang})
+	s.renderAdminTemplate(c, http.StatusOK, "admin/install", installView{Password: auth.RandomToken(14), Language: lang,
+		HubConnect: true, HubAvailable: s.hubConfigured()})
 }
+
+// hubOff reports whether the install screen showed the Pursae Hub choice and the owner left it unticked.
+// Installs without the screen (pursae core install, theme previews) stay connected.
+func (v installView) hubOff() bool { return v.HubAvailable && !v.HubConnect }
 
 // installLangTimeout bounds the core pack download of the install screen's language step (the API
 // lookup and the zip, with its fallback request): the person installing waits on it with no other
@@ -125,6 +133,10 @@ func (s *Server) installSubmit(c *gin.Context) {
 		Email:        strings.TrimSpace(c.PostForm("admin_email")),
 		Discourage:   c.PostForm("blog_public") == "0",
 		UpdateEmails: c.PostForm("pursae_update_emails") == "1",
+		// Unticked only counts when the form showed the choice: a client that posts no pursae_hub_shown
+		// (older forms, scripts) leaves the site connected.
+		HubConnect:   c.PostForm("pursae_hub") == "1" || c.PostForm("pursae_hub_shown") == "",
+		HubAvailable: s.hubConfigured(),
 		Submitted:    true,
 		Language:     c.PostForm("language"),
 	}
@@ -265,8 +277,9 @@ func (s *Server) install(ctx context.Context, v installView) (err error) {
 		}
 	}()
 	// The owner's own choice on the install screen (an unticked box by default): on records the time of
-	// consent, off counts as asked so no opt-in notice follows (hub_contacts.go).
-	if err := s.setUpdateEmails(ctx, &store.User{ID: userID}, v.UpdateEmails); err != nil {
+	// consent, off counts as asked so no opt-in notice follows (hub_contacts.go). The e-mails come through
+	// Pursae Hub, so without it the box counts as unticked.
+	if err := s.setUpdateEmails(ctx, &store.User{ID: userID}, v.UpdateEmails && !v.hubOff()); err != nil {
 		return err
 	}
 
@@ -353,6 +366,9 @@ func (s *Server) install(ctx context.Context, v installView) (err error) {
 	values["siteurl"] = site
 	values["home"] = site
 	values["blog_public"] = !v.Discourage
+	if v.hubOff() {
+		values[hubConnectOption] = "off" // the owner chose not to connect to Pursae Hub (hub.go)
+	}
 	values["wp_page_for_privacy_policy"] = privacyID
 	values["fresh_site"] = true
 	// populate_options(): the date and time formats follow the language (Turkish: "j F Y", "H:i").

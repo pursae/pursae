@@ -4954,5 +4954,16 @@
  "The directory for the SQLite file cannot be created:": "SQLite ھۆججىتى ئۈچۈن مۇندەرىجە قۇرغىلى بولمايدۇ:",
  "That path is a directory. Name the database file in it, like site.db.": "بۇ يول مۇندەرىجە. ئۇنىڭ ئىچىدىكى ساندان ھۆججىتىگە ئات قويۇڭ، مەسىلەن site.db.",
  "Enter a PostgreSQL address that starts with postgres://.": "postgres:// بىلەن باشلىنىدىغان PostgreSQL ئادرېسىنى كىرگۈزۈڭ.",
- "Choose SQLite or PostgreSQL.": "SQLite ياكى PostgreSQL نى تاللاڭ."
+ "Choose SQLite or PostgreSQL.": "SQLite ياكى PostgreSQL نى تاللاڭ.",
+ "Connect to Pursae Hub": "Pursae Hub غا ئۇلاش",
+ "Used only for security updates and plugin and theme updates. Without it this site gets none. You can change this later in Settings › License.": "پەقەت بىخەتەرلىك يېڭىلانمىلىرى ۋە قىستۇرما ھەم ئۇسلۇب يېڭىلانمىلىرى ئۈچۈنلا ئىشلىتىلىدۇ. بۇ بولمىسا بۇ تور بېكەت ھېچقانداق يېڭىلانما تاپشۇرۇۋالمايدۇ. بۇنى كېيىن تەڭشەكلەر › ئىجازەتنامە دا ئۆزگەرتەلەيسىز.",
+ "Email me about these updates": "بۇ يېڭىلانمىلار ھەققىدە ماڭا ئېلخەت ئەۋەتىڭ",
+ "Only about security, plugin and theme updates. Pursae Hub keeps your email address only if you tick this box. You can change this later in your user profile.": "پەقەت بىخەتەرلىك، قىستۇرما ۋە ئۇسلۇب يېڭىلانمىلىرى ھەققىدىلا. Pursae Hub ئېلخەت ئادرېسىڭىزنى پەقەت سىز بۇ رامكىنى بەلگىلىسىڭىزلا ساقلايدۇ. بۇنى كېيىن ئىشلەتكۈچى ئارخىپىڭىزدا ئۆزگەرتەلەيسىز.",
+ "Email me about Pursae security, plugin and theme updates": "Pursae بىخەتەرلىك، قىستۇرما ۋە ئۇسلۇب يېڭىلانمىلىرى ھەققىدە ماڭا ئېلخەت ئەۋەتىڭ",
+ "Off unless you turn it on. When on, Pursae Hub keeps this account’s email address only to send news about security, plugin and theme updates; untick to stop them and the address is removed from Pursae within a day.": "سىز ئاچمىغۇچە تاقاق تۇرىدۇ. ئوچۇق ۋاقىتتا، Pursae Hub بۇ ھېساباتنىڭ ئېلخەت ئادرېسىنى پەقەت بىخەتەرلىك، قىستۇرما ۋە ئۇسلۇب يېڭىلانمىلىرى ھەققىدىكى خەۋەرلەرنى ئەۋەتىش ئۈچۈنلا ساقلايدۇ؛ توختىتىش ئۈچۈن بەلگىنى ئېلىۋېتىڭ، ئادرېس بىر كۈن ئىچىدە Pursae دىن ئۆچۈرۈلىدۇ.",
+ "Used only for security updates and plugin and theme updates. Off: this site sends nothing to Pursae Hub and gets no security, plugin or theme updates, marketplace or license checks.": "پەقەت بىخەتەرلىك يېڭىلانمىلىرى ۋە قىستۇرما ھەم ئۇسلۇب يېڭىلانمىلىرى ئۈچۈنلا ئىشلىتىلىدۇ. تاقاق: بۇ تور بېكەت Pursae Hub غا ھېچنېمە ئەۋەتمەيدۇ ۋە بىخەتەرلىك، قىستۇرما ياكى ئۇسلۇب يېڭىلانمىلىرى، بازار ياكى ئىجازەتنامە تەكشۈرۈشلىرىنى تاپشۇرۇۋالمايدۇ.",
+ "Updates are off: Pursae Hub is disconnected. Connect it in Settings › License.": "يېڭىلانمىلار تاقاق: Pursae Hub ئۈزۈلدى. ئۇنى تەڭشەكلەر › ئىجازەتنامە دا ئۇلاڭ.",
+ "Pursae Hub is disconnected, so the license cannot be checked.": "Pursae Hub ئۈزۈلدى، شۇڭا ئىجازەتنامىنى تەكشۈرگىلى بولمايدۇ.",
+ "Want e-mails about Pursae security, plugin and theme updates at <code>%s</code>? They stay off until you turn them on.": "Pursae بىخەتەرلىك، قىستۇرما ۋە ئۇسلۇب يېڭىلانمىلىرى ھەققىدىكى ئېلخەتلەرنى <code>%s</code> غا تاپشۇرۇۋېلىشنى خالامسىز؟ سىز ئاچمىغۇچە ئۇلار تاقاق تۇرىدۇ.",
+ "Pursae Hub": "Pursae Hub"
 }

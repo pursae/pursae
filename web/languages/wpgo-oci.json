@@ -4954,5 +4954,16 @@
  "The directory for the SQLite file cannot be created:": "Lo repertòri del fichièr SQLite pòt pas èsser creat :",
  "That path is a directory. Name the database file in it, like site.db.": "Aqueste camin es un repertòri. Donatz-i un nom de fichièr de basa de donadas, coma site.db.",
  "Enter a PostgreSQL address that starts with postgres://.": "Picatz una adreça PostgreSQL que comença per postgres://.",
- "Choose SQLite or PostgreSQL.": "Causissètz SQLite o PostgreSQL."
+ "Choose SQLite or PostgreSQL.": "Causissètz SQLite o PostgreSQL.",
+ "Connect to Pursae Hub": "Se connectar a Pursae Hub",
+ "Used only for security updates and plugin and theme updates. Without it this site gets none. You can change this later in Settings › License.": "Utilizat sonque per las mesas a jorn de seguretat e las mesas a jorn d’extensions e de tèmas. Sens aquò, aqueste site ne recep pas cap. Podètz o cambiar mai tard dins Reglatges › Licéncia.",
+ "Email me about these updates": "Mandatz-me de corrièls sus aquestas mesas a jorn",
+ "Only about security, plugin and theme updates. Pursae Hub keeps your email address only if you tick this box. You can change this later in your user profile.": "Sonque sus las mesas a jorn de seguretat, d’extensions e de tèmas. Pursae Hub garda vòstra adreça electronica sonque se marcatz aquesta casa. Podètz o cambiar mai tard dins vòstre perfil d’utilizaire.",
+ "Email me about Pursae security, plugin and theme updates": "Mandatz-me de corrièls sus las mesas a jorn de seguretat, d’extensions e de tèmas de Pursae",
+ "Off unless you turn it on. When on, Pursae Hub keeps this account’s email address only to send news about security, plugin and theme updates; untick to stop them and the address is removed from Pursae within a day.": "Desactivat tant que l’activatz pas. Quand es activat, Pursae Hub garda l’adreça electronica d’aqueste compte sonque per mandar d’informacions sus las mesas a jorn de seguretat, d’extensions e de tèmas; desmarcatz per las arrestar e l’adreça es suprimida de Pursae dins las 24 oras.",
+ "Used only for security updates and plugin and theme updates. Off: this site sends nothing to Pursae Hub and gets no security, plugin or theme updates, marketplace or license checks.": "Utilizat sonque per las mesas a jorn de seguretat e las mesas a jorn d’extensions e de tèmas. Desactivat: aqueste site manda pas res a Pursae Hub e recep pas cap de mesa a jorn de seguretat, d’extension o de tèma, ni cap de verificacion de la botiga o de la licéncia.",
+ "Updates are off: Pursae Hub is disconnected. Connect it in Settings › License.": "Las mesas a jorn son desactivadas: Pursae Hub es desconnectat. Connectatz-lo dins Reglatges › Licéncia.",
+ "Pursae Hub is disconnected, so the license cannot be checked.": "Pursae Hub es desconnectat, doncas la licéncia pòt pas èsser verificada.",
+ "Want e-mails about Pursae security, plugin and theme updates at <code>%s</code>? They stay off until you turn them on.": "Volètz recebre de corrièls sus las mesas a jorn de seguretat, d’extensions e de tèmas de Pursae a <code>%s</code>? Demòran desactivats fins que los activetz.",
+ "Pursae Hub": "Pursae Hub"
 }

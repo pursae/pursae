@@ -4954,5 +4954,16 @@
  "The directory for the SQLite file cannot be created:": "SQLite ఫైల్ కోసం డైరెక్టరీని సృష్టించలేము:",
  "That path is a directory. Name the database file in it, like site.db.": "ఆ పాత్ ఒక డైరెక్టరీ. దానిలోని డేటాబేస్ ఫైల్‌కు పేరు ఇవ్వండి, ఉదా. site.db.",
  "Enter a PostgreSQL address that starts with postgres://.": "postgres:// తో ప్రారంభమయ్యే PostgreSQL చిరునామాను నమోదు చేయండి.",
- "Choose SQLite or PostgreSQL.": "SQLite లేదా PostgreSQL ను ఎంచుకోండి."
+ "Choose SQLite or PostgreSQL.": "SQLite లేదా PostgreSQL ను ఎంచుకోండి.",
+ "Connect to Pursae Hub": "Pursae Hub కు కనెక్ట్ చేయండి",
+ "Used only for security updates and plugin and theme updates. Without it this site gets none. You can change this later in Settings › License.": "భద్రతా నవీకరణలు మరియు ప్లగిన్, థీమ్ నవీకరణల కోసం మాత్రమే ఉపయోగించబడుతుంది. ఇది లేకుండా ఈ సైట్‌కు ఏ నవీకరణలూ అందవు. మీరు దీన్ని తర్వాత అమరికలు › లైసెన్స్ లో మార్చవచ్చు.",
+ "Email me about these updates": "ఈ నవీకరణల గురించి నాకు ఇమెయిల్ చేయండి",
+ "Only about security, plugin and theme updates. Pursae Hub keeps your email address only if you tick this box. You can change this later in your user profile.": "భద్రత, ప్లగిన్ మరియు థీమ్ నవీకరణల గురించి మాత్రమే. మీరు ఈ పెట్టెను టిక్ చేస్తేనే Pursae Hub మీ ఇమెయిల్ చిరునామాను ఉంచుకుంటుంది. మీరు దీన్ని తర్వాత మీ వాడుకరి ప్రొఫైల్‌లో మార్చవచ్చు.",
+ "Email me about Pursae security, plugin and theme updates": "Pursae భద్రత, ప్లగిన్ మరియు థీమ్ నవీకరణల గురించి నాకు ఇమెయిల్ చేయండి",
+ "Off unless you turn it on. When on, Pursae Hub keeps this account’s email address only to send news about security, plugin and theme updates; untick to stop them and the address is removed from Pursae within a day.": "మీరు ఆన్ చేసే వరకు ఆఫ్‌లో ఉంటుంది. ఆన్‌లో ఉన్నప్పుడు, Pursae Hub ఈ ఖాతా ఇమెయిల్ చిరునామాను భద్రత, ప్లగిన్ మరియు థీమ్ నవీకరణల వార్తలు పంపడానికి మాత్రమే ఉంచుకుంటుంది; ఆపడానికి టిక్ తీసివేయండి, చిరునామా ఒక రోజులో Pursae నుండి తొలగించబడుతుంది.",
+ "Used only for security updates and plugin and theme updates. Off: this site sends nothing to Pursae Hub and gets no security, plugin or theme updates, marketplace or license checks.": "భద్రతా నవీకరణలు మరియు ప్లగిన్, థీమ్ నవీకరణల కోసం మాత్రమే ఉపయోగించబడుతుంది. ఆఫ్: ఈ సైట్ Pursae Hub కు ఏమీ పంపదు, భద్రత, ప్లగిన్ లేదా థీమ్ నవీకరణలు, మార్కెట్‌ప్లేస్ లేదా లైసెన్స్ తనిఖీలు పొందదు.",
+ "Updates are off: Pursae Hub is disconnected. Connect it in Settings › License.": "నవీకరణలు ఆఫ్‌లో ఉన్నాయి: Pursae Hub డిస్‌కనెక్ట్ అయింది. దీన్ని అమరికలు › లైసెన్స్ లో కనెక్ట్ చేయండి.",
+ "Pursae Hub is disconnected, so the license cannot be checked.": "Pursae Hub డిస్‌కనెక్ట్ అయింది, కాబట్టి లైసెన్స్‌ను తనిఖీ చేయడం సాధ్యం కాదు.",
+ "Want e-mails about Pursae security, plugin and theme updates at <code>%s</code>? They stay off until you turn them on.": "<code>%s</code> కు Pursae భద్రత, ప్లగిన్ మరియు థీమ్ నవీకరణల గురించి ఇమెయిల్‌లు కావాలా? మీరు ఆన్ చేసే వరకు అవి ఆఫ్‌లోనే ఉంటాయి.",
+ "Pursae Hub": "Pursae Hub"
 }

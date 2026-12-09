@@ -86,8 +86,8 @@ func (s *Server) profileView(c *gin.Context, target *store.User) profileData {
 	if v, ok := target.Meta["show_admin_bar_front"].(bool); ok {
 		d.ShowToolbar = v
 	}
-	d.UpdateEmailsRow = updateEmailsEligible(target)
-	d.UpdateEmails = updateEmailsOn(target) // off unless the user opted in (hub_contacts.go)
+	d.UpdateEmailsRow = updateEmailsEligible(target) && (s.hubBase() != "" || updateEmailsOn(target)) // off and disconnected: nothing to choose
+	d.UpdateEmails = updateEmailsOn(target)                                                           // off unless the user opted in (hub_contacts.go)
 	d.Locale, _ = target.Meta["locale"].(string)
 	d.Languages, _ = s.languageChoices(d.Locale, true)
 	d.ShowEditorChoice, d.DefaultEditor = s.classicSwitchAllowed(), s.userDefaultEditor(target)

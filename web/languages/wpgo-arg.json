@@ -4954,5 +4954,16 @@
  "The directory for the SQLite file cannot be created:": "No se puede crear o directorio ta o fichero SQLite:",
  "That path is a directory. Name the database file in it, like site.db.": "Ixa rota ye un directorio. Indica-ie o nombre d'o fichero de base de datos, como site.db.",
  "Enter a PostgreSQL address that starts with postgres://.": "Escribe una adreza de PostgreSQL que empecipie por postgres://.",
- "Choose SQLite or PostgreSQL.": "Tría SQLite u PostgreSQL."
+ "Choose SQLite or PostgreSQL.": "Tría SQLite u PostgreSQL.",
+ "Connect to Pursae Hub": "Connectar con Pursae Hub",
+ "Used only for security updates and plugin and theme updates. Without it this site gets none. You can change this later in Settings › License.": "S'emplega nomás ta actualizacions de seguranza y actualizacions de plugins y temas. Sin ixo, iste puesto no en recibe garra. Puetz cambiar-lo mas tarde en Achustes › Licencia.",
+ "Email me about these updates": "Ninviar-me correus sobre istas actualizacions",
+ "Only about security, plugin and theme updates. Pursae Hub keeps your email address only if you tick this box. You can change this later in your user profile.": "Nomás sobre actualizacions de seguranza, plugins y temas. Pursae Hub guarda a tuya adreza de correu nomás si marcas ista caixeta. Puetz cambiar-lo mas tarde en o tuyo perfil d'usuario.",
+ "Email me about Pursae security, plugin and theme updates": "Ninviar-me correus sobre actualizacions de seguranza, plugins y temas de Pursae",
+ "Off unless you turn it on. When on, Pursae Hub keeps this account’s email address only to send news about security, plugin and theme updates; untick to stop them and the address is removed from Pursae within a day.": "Desactivau dica que lo actives. Quan ye activau, Pursae Hub guarda l'adreza de correu d'ista cuenta nomás ta ninviar novedaz sobre actualizacions de seguranza, plugins y temas; desmarca-lo ta aturar-las y l'adreza se borra de Pursae en un día.",
+ "Used only for security updates and plugin and theme updates. Off: this site sends nothing to Pursae Hub and gets no security, plugin or theme updates, marketplace or license checks.": "S'emplega nomás ta actualizacions de seguranza y actualizacions de plugins y temas. Desactivau: iste puesto no ninvia cosa a Pursae Hub y no recibe actualizacions de seguranza, plugins u temas, ni comprebacions d'o mercau u d'a licencia.",
+ "Updates are off: Pursae Hub is disconnected. Connect it in Settings › License.": "As actualizacions son desactivadas: Pursae Hub ye desconnectau. Connecta-lo en Achustes › Licencia.",
+ "Pursae Hub is disconnected, so the license cannot be checked.": "Pursae Hub ye desconnectau, asinas que no se puede comprebar a licencia.",
+ "Want e-mails about Pursae security, plugin and theme updates at <code>%s</code>? They stay off until you turn them on.": "Quiers recibir correus sobre actualizacions de seguranza, plugins y temas de Pursae en <code>%s</code>? Remanen desactivaus dica que los actives.",
+ "Pursae Hub": "Pursae Hub"
 }

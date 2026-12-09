@@ -4954,5 +4954,16 @@
  "The directory for the SQLite file cannot be created:": "E'ita e nehenehe e hāmani i te 'ōpa'a nō te faira SQLite:",
  "That path is a directory. Name the database file in it, like site.db.": "E 'ōpa'a terā ē'a. A horo'a i te i'oa o te faira vaira'a ha'amāramarama'a i roto, mai te site.db.",
  "Enter a PostgreSQL address that starts with postgres://.": "Pāpa'i i te hō'ē vāhi PostgreSQL e ha'amata nā roto i te postgres://.",
- "Choose SQLite or PostgreSQL.": "Mā'iti ia SQLite aore ra PostgreSQL."
+ "Choose SQLite or PostgreSQL.": "Mā'iti ia SQLite aore ra PostgreSQL.",
+ "Connect to Pursae Hub": "Tū'ati i te Pursae Hub",
+ "Used only for security updates and plugin and theme updates. Without it this site gets none. You can change this later in Settings › License.": "Fa'a'ohipahia noa no te mau fa'a'āpīra'a parururaa e te mau fa'a'āpīra'a plugin e theme. Ma te ore i te reira, 'aita teie tahua e fāri'i i te hō'ē noa a'e. E nehenehe tā 'oe e taui i teie i muri a'e i roto i Fa'anahora'a › Parau fa'ati'a.",
+ "Email me about these updates": "Ho'o'ī mai i te rata no ni'a i teie mau fa'a'āpīra'a",
+ "Only about security, plugin and theme updates. Pursae Hub keeps your email address only if you tick this box. You can change this later in your user profile.": "No ni'a noa i te mau fa'a'āpīra'a parururaa, plugin e theme. Te tāpe'a noa nei Pursae Hub i tā 'oe tuha'a rata mai te mea e tapa'o 'oe i teie 'āfata. E nehenehe tā 'oe e taui i teie i muri a'e i roto i tō 'oe 'api ta'ata fa'a'ohipa.",
+ "Email me about Pursae security, plugin and theme updates": "Ho'o'ī mai i te rata no ni'a i te mau fa'a'āpīra'a parururaa, plugin e theme a Pursae",
+ "Off unless you turn it on. When on, Pursae Hub keeps this account’s email address only to send news about security, plugin and theme updates; untick to stop them and the address is removed from Pursae within a day.": "Tāpūhia maori rā ia fa'a'ama 'oe. Ia fa'a'amahia, te tāpe'a nei Pursae Hub i te tuha'a rata o teie fa'aterera'a no te ho'o'ī noa i te mau parau 'āpī no ni'a i te mau fa'a'āpīra'a parururaa, plugin e theme; 'iriti i te tapa'o no te fa'aea, e e unuhihia te tuha'a rata i Pursae i roto i te hō'ē mahana.",
+ "Used only for security updates and plugin and theme updates. Off: this site sends nothing to Pursae Hub and gets no security, plugin or theme updates, marketplace or license checks.": "Fa'a'ohipahia noa no te mau fa'a'āpīra'a parururaa e te mau fa'a'āpīra'a plugin e theme. Tāpūhia: 'aita teie tahua e ho'o'ī ra i te tahi mea i Pursae Hub e 'aita e fāri'i i te mau fa'a'āpīra'a parururaa, plugin 'aore ra theme, 'aore ra te mau hi'opo'ara'a o te mātete 'aore ra o te parau fa'ati'a.",
+ "Updates are off: Pursae Hub is disconnected. Connect it in Settings › License.": "Ua tāpūhia te mau fa'a'āpīra'a: ua ta'a'ē te Pursae Hub. Tū'ati i te reira i roto i Fa'anahora'a › Parau fa'ati'a.",
+ "Pursae Hub is disconnected, so the license cannot be checked.": "Ua ta'a'ē te Pursae Hub, no reira 'aita e nehenehe e hi'opo'a i te parau fa'ati'a.",
+ "Want e-mails about Pursae security, plugin and theme updates at <code>%s</code>? They stay off until you turn them on.": "Te hina'aro ra 'oe i te mau rata no ni'a i te mau fa'a'āpīra'a parururaa, plugin e theme a Pursae i <code>%s</code>? E vai tāpūhia noa ā rātou e tae roa'tu i te taime e fa'a'ama ai 'oe.",
+ "Pursae Hub": "Pursae Hub"
 }

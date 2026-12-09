@@ -4947,5 +4947,16 @@
  "The directory for the SQLite file cannot be created:": "无法创建 SQLite 文件所在的目录：",
  "That path is a directory. Name the database file in it, like site.db.": "该路径是一个目录。请在其中指定数据库文件名，例如 site.db。",
  "Enter a PostgreSQL address that starts with postgres://.": "请输入以 postgres:// 开头的 PostgreSQL 地址。",
- "Choose SQLite or PostgreSQL.": "请选择 SQLite 或 PostgreSQL。"
+ "Choose SQLite or PostgreSQL.": "请选择 SQLite 或 PostgreSQL。",
+ "Connect to Pursae Hub": "连接到 Pursae Hub",
+ "Used only for security updates and plugin and theme updates. Without it this site gets none. You can change this later in Settings › License.": "仅用于安全更新以及插件和主题更新。不连接的话，此站点将收不到任何更新。之后可在“设置 › 许可证”中更改。",
+ "Email me about these updates": "通过邮件告诉我这些更新",
+ "Only about security, plugin and theme updates. Pursae Hub keeps your email address only if you tick this box. You can change this later in your user profile.": "仅涉及安全、插件和主题更新。只有勾选此框，Pursae Hub 才会保留您的邮箱地址。之后可在您的个人资料中更改。",
+ "Email me about Pursae security, plugin and theme updates": "通过邮件告诉我 Pursae 安全、插件和主题更新",
+ "Off unless you turn it on. When on, Pursae Hub keeps this account’s email address only to send news about security, plugin and theme updates; untick to stop them and the address is removed from Pursae within a day.": "默认关闭，除非您开启。开启后，Pursae Hub 仅为发送安全、插件和主题更新的消息而保留此账户的邮箱地址；取消勾选即可停止接收，该地址将在一天内从 Pursae 中移除。",
+ "Used only for security updates and plugin and theme updates. Off: this site sends nothing to Pursae Hub and gets no security, plugin or theme updates, marketplace or license checks.": "仅用于安全更新以及插件和主题更新。关闭时：此站点不会向 Pursae Hub 发送任何内容，也不会获得安全、插件或主题更新，以及应用市场或许可证检查。",
+ "Updates are off: Pursae Hub is disconnected. Connect it in Settings › License.": "更新已关闭：Pursae Hub 未连接。请在“设置 › 许可证”中连接。",
+ "Pursae Hub is disconnected, so the license cannot be checked.": "Pursae Hub 未连接，因此无法验证许可证。",
+ "Want e-mails about Pursae security, plugin and theme updates at <code>%s</code>? They stay off until you turn them on.": "是否希望通过 <code>%s</code> 接收有关 Pursae 安全、插件和主题更新的邮件？在您开启之前，它们会保持关闭。",
+ "Pursae Hub": "Pursae Hub"
 }

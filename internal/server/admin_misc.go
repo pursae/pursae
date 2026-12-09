@@ -53,7 +53,7 @@ func (s *Server) updateCore(c *gin.Context) {
 	}
 	d := map[string]any{
 		"Version": Version, "Checked": time.Now().In(s.loc()).Format("January 2, 2006 at 3:04 pm"), "Themes": s.installedThemes(),
-		"Hub": s.hubBase(), "Nonce": s.nonce(c, "upgrade-core"), "CanUpdatePlugins": currentUser(c).Can("update_plugins", nil)}
+		"Hub": s.hubBase(), "HubDisconnected": s.hubDisconnected() && s.hubConfigured(), "Nonce": s.nonce(c, "upgrade-core"), "CanUpdatePlugins": currentUser(c).Can("update_plugins", nil)}
 	var pluginUpdates []pluginRow
 	for _, r := range s.pluginsWithUpdates(c, s.installedPlugins(c)) {
 		if r.Update != nil {

@@ -4954,5 +4954,16 @@
  "The directory for the SQLite file cannot be created:": "SQLite ගොනුව සඳහා නාමාවලිය සෑදිය නොහැක:",
  "That path is a directory. Name the database file in it, like site.db.": "එම මාර්ගය නාමාවලියකි. එහි ඇති දත්ත සමුදා ගොනුවට නමක් දෙන්න, උදා. site.db.",
  "Enter a PostgreSQL address that starts with postgres://.": "postgres:// වලින් ආරම්භ වන PostgreSQL ලිපිනයක් ඇතුළත් කරන්න.",
- "Choose SQLite or PostgreSQL.": "SQLite හෝ PostgreSQL තෝරන්න."
+ "Choose SQLite or PostgreSQL.": "SQLite හෝ PostgreSQL තෝරන්න.",
+ "Connect to Pursae Hub": "Pursae Hub වෙත සම්බන්ධ වන්න",
+ "Used only for security updates and plugin and theme updates. Without it this site gets none. You can change this later in Settings › License.": "ආරක්ෂක යාවත්කාලීන කිරීම් සහ ප්ලගින හා තේමා යාවත්කාලීන කිරීම් සඳහා පමණක් භාවිත වේ. එය නොමැතිව මෙම අඩවියට කිසිදු යාවත්කාලීනයක් නොලැබේ. ඔබට මෙය පසුව සැකසුම් › බලපත්‍රය තුළ වෙනස් කළ හැක.",
+ "Email me about these updates": "මෙම යාවත්කාලීන කිරීම් ගැන මට විද්‍යුත් තැපෑලෙන් දන්වන්න",
+ "Only about security, plugin and theme updates. Pursae Hub keeps your email address only if you tick this box. You can change this later in your user profile.": "ආරක්ෂක, ප්ලගින සහ තේමා යාවත්කාලීන කිරීම් ගැන පමණි. ඔබ මෙම කොටුව සලකුණු කළහොත් පමණක් Pursae Hub ඔබගේ විද්‍යුත් තැපැල් ලිපිනය තබා ගනී. ඔබට මෙය පසුව ඔබගේ පරිශීලක පැතිකඩෙහි වෙනස් කළ හැක.",
+ "Email me about Pursae security, plugin and theme updates": "Pursae ආරක්ෂක, ප්ලගින සහ තේමා යාවත්කාලීන කිරීම් ගැන මට විද්‍යුත් තැපෑලෙන් දන්වන්න",
+ "Off unless you turn it on. When on, Pursae Hub keeps this account’s email address only to send news about security, plugin and theme updates; untick to stop them and the address is removed from Pursae within a day.": "ඔබ සක්‍රිය කරන තුරු අක්‍රියයි. සක්‍රිය විට, Pursae Hub මෙම ගිණුමේ විද්‍යුත් තැපැල් ලිපිනය ආරක්ෂක, ප්ලගින සහ තේමා යාවත්කාලීන කිරීම් පිළිබඳ පුවත් යැවීමට පමණක් තබා ගනී; ඒවා නතර කිරීමට ටික් එක ඉවත් කරන්න, ලිපිනය දිනක් ඇතුළත Pursae වෙතින් ඉවත් කෙරේ.",
+ "Used only for security updates and plugin and theme updates. Off: this site sends nothing to Pursae Hub and gets no security, plugin or theme updates, marketplace or license checks.": "ආරක්ෂක යාවත්කාලීන කිරීම් සහ ප්ලගින හා තේමා යාවත්කාලීන කිරීම් සඳහා පමණක් භාවිත වේ. අක්‍රිය: මෙම අඩවිය Pursae Hub වෙත කිසිවක් නොයවන අතර ආරක්ෂක, ප්ලගින හෝ තේමා යාවත්කාලීන කිරීම්, වෙළඳපොළ හෝ බලපත්‍ර පරීක්ෂා නොලැබේ.",
+ "Updates are off: Pursae Hub is disconnected. Connect it in Settings › License.": "යාවත්කාලීන කිරීම් අක්‍රියයි: Pursae Hub විසන්ධි වී ඇත. එය සැකසුම් › බලපත්‍රය තුළ සම්බන්ධ කරන්න.",
+ "Pursae Hub is disconnected, so the license cannot be checked.": "Pursae Hub විසන්ධි වී ඇති බැවින් බලපත්‍රය පරීක්ෂා කළ නොහැක.",
+ "Want e-mails about Pursae security, plugin and theme updates at <code>%s</code>? They stay off until you turn them on.": "<code>%s</code> වෙත Pursae ආරක්ෂක, ප්ලගින සහ තේමා යාවත්කාලීන කිරීම් ගැන විද්‍යුත් තැපැල් අවශ්‍යද? ඔබ සක්‍රිය කරන තුරු ඒවා අක්‍රියව පවතී.",
+ "Pursae Hub": "Pursae Hub"
 }

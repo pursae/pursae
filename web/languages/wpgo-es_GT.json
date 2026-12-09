@@ -4954,5 +4954,16 @@
  "The directory for the SQLite file cannot be created:": "No se puede crear el directorio para el archivo SQLite:",
  "That path is a directory. Name the database file in it, like site.db.": "Esa ruta es un directorio. Indica dentro de ella el nombre del archivo de base de datos, por ejemplo site.db.",
  "Enter a PostgreSQL address that starts with postgres://.": "Ingresa una dirección de PostgreSQL que empiece con postgres://.",
- "Choose SQLite or PostgreSQL.": "Elige SQLite o PostgreSQL."
+ "Choose SQLite or PostgreSQL.": "Elige SQLite o PostgreSQL.",
+ "Connect to Pursae Hub": "Conectar con Pursae Hub",
+ "Used only for security updates and plugin and theme updates. Without it this site gets none. You can change this later in Settings › License.": "Se usa solo para actualizaciones de seguridad y actualizaciones de plugins y temas. Sin esto, este sitio no recibe ninguna. Puedes cambiarlo más tarde en Ajustes › Licencia.",
+ "Email me about these updates": "Enviarme correos sobre estas actualizaciones",
+ "Only about security, plugin and theme updates. Pursae Hub keeps your email address only if you tick this box. You can change this later in your user profile.": "Solo sobre actualizaciones de seguridad, plugins y temas. Pursae Hub guarda tu dirección de correo solo si marcas esta casilla. Puedes cambiarlo más tarde en tu perfil de usuario.",
+ "Email me about Pursae security, plugin and theme updates": "Enviarme correos sobre actualizaciones de seguridad, plugins y temas de Pursae",
+ "Off unless you turn it on. When on, Pursae Hub keeps this account’s email address only to send news about security, plugin and theme updates; untick to stop them and the address is removed from Pursae within a day.": "Desactivado a menos que lo actives. Cuando está activado, Pursae Hub guarda la dirección de correo de esta cuenta solo para enviar novedades sobre actualizaciones de seguridad, plugins y temas; desmarca la casilla para dejar de recibirlas y la dirección se elimina de Pursae en un día.",
+ "Used only for security updates and plugin and theme updates. Off: this site sends nothing to Pursae Hub and gets no security, plugin or theme updates, marketplace or license checks.": "Se usa solo para actualizaciones de seguridad y actualizaciones de plugins y temas. Desactivado: este sitio no envía nada a Pursae Hub y no recibe actualizaciones de seguridad, plugins ni temas, ni verificaciones de la tienda o de la licencia.",
+ "Updates are off: Pursae Hub is disconnected. Connect it in Settings › License.": "Las actualizaciones están desactivadas: Pursae Hub está desconectado. Conéctalo en Ajustes › Licencia.",
+ "Pursae Hub is disconnected, so the license cannot be checked.": "Pursae Hub está desconectado, así que no se puede verificar la licencia.",
+ "Want e-mails about Pursae security, plugin and theme updates at <code>%s</code>? They stay off until you turn them on.": "¿Quieres recibir correos sobre actualizaciones de seguridad, plugins y temas de Pursae en <code>%s</code>? Seguirán desactivados hasta que los actives.",
+ "Pursae Hub": "Pursae Hub"
 }

@@ -4954,5 +4954,16 @@
  "The directory for the SQLite file cannot be created:": "Saraka ya faili la SQLite haiwezi kuundwa:",
  "That path is a directory. Name the database file in it, like site.db.": "Njia hiyo ni saraka. Taja jina la faili la hifadhidata ndani yake, kama site.db.",
  "Enter a PostgreSQL address that starts with postgres://.": "Weka anwani ya PostgreSQL inayoanza na postgres://.",
- "Choose SQLite or PostgreSQL.": "Chagua SQLite au PostgreSQL."
+ "Choose SQLite or PostgreSQL.": "Chagua SQLite au PostgreSQL.",
+ "Connect to Pursae Hub": "Unganisha na Pursae Hub",
+ "Used only for security updates and plugin and theme updates. Without it this site gets none. You can change this later in Settings › License.": "Hutumika tu kwa masasisho ya usalama na masasisho ya programu-jalizi na mandhari. Bila hiyo tovuti hii haipati sasisho lolote. Unaweza kubadilisha hili baadaye katika Mipangilio › Leseni.",
+ "Email me about these updates": "Nitumie barua pepe kuhusu masasisho haya",
+ "Only about security, plugin and theme updates. Pursae Hub keeps your email address only if you tick this box. You can change this later in your user profile.": "Kuhusu masasisho ya usalama, programu-jalizi na mandhari pekee. Pursae Hub huhifadhi anwani yako ya barua pepe ikiwa tu utaweka tiki kwenye kisanduku hiki. Unaweza kubadilisha hili baadaye katika wasifu wako wa mtumiaji.",
+ "Email me about Pursae security, plugin and theme updates": "Nitumie barua pepe kuhusu masasisho ya usalama, programu-jalizi na mandhari ya Pursae",
+ "Off unless you turn it on. When on, Pursae Hub keeps this account’s email address only to send news about security, plugin and theme updates; untick to stop them and the address is removed from Pursae within a day.": "Imezimwa isipokuwa ukiiwasha. Ikiwa imewashwa, Pursae Hub huhifadhi anwani ya barua pepe ya akaunti hii kwa ajili tu ya kutuma habari kuhusu masasisho ya usalama, programu-jalizi na mandhari; ondoa tiki ili kuzisimamisha na anwani huondolewa kwenye Pursae ndani ya siku moja.",
+ "Used only for security updates and plugin and theme updates. Off: this site sends nothing to Pursae Hub and gets no security, plugin or theme updates, marketplace or license checks.": "Hutumika tu kwa masasisho ya usalama na masasisho ya programu-jalizi na mandhari. Imezimwa: tovuti hii haitumi chochote kwa Pursae Hub na haipati masasisho ya usalama, programu-jalizi au mandhari, wala ukaguzi wa soko au leseni.",
+ "Updates are off: Pursae Hub is disconnected. Connect it in Settings › License.": "Masasisho yamezimwa: Pursae Hub imetenganishwa. Iunganishe katika Mipangilio › Leseni.",
+ "Pursae Hub is disconnected, so the license cannot be checked.": "Pursae Hub imetenganishwa, kwa hivyo leseni haiwezi kukaguliwa.",
+ "Want e-mails about Pursae security, plugin and theme updates at <code>%s</code>? They stay off until you turn them on.": "Unataka barua pepe kuhusu masasisho ya usalama, programu-jalizi na mandhari ya Pursae kwenye <code>%s</code>? Zinabaki zimezimwa hadi utakapoziwasha.",
+ "Pursae Hub": "Pursae Hub"
 }

@@ -4968,5 +4968,16 @@
  "The directory for the SQLite file cannot be created:": "Zapis za dataju SQLite njeda so wutworić:",
  "That path is a directory. Name the database file in it, like site.db.": "Tuta šćežka je zapis. Pomjeńće w nim dataju datoweje banki, na př. site.db.",
  "Enter a PostgreSQL address that starts with postgres://.": "Zapodajće adresu PostgreSQL, kotraž so z postgres:// započina.",
- "Choose SQLite or PostgreSQL.": "Wubjerće SQLite abo PostgreSQL."
+ "Choose SQLite or PostgreSQL.": "Wubjerće SQLite abo PostgreSQL.",
+ "Connect to Pursae Hub": "Z Pursae Hub zwjazać",
+ "Used only for security updates and plugin and theme updates. Without it this site gets none. You can change this later in Settings › License.": "Wužiwa so jenož za wěstotne aktualizacije a aktualizacije tykačow a drastow. Bjez toho tute sydło žane njedóstanje. Móžeće to pozdźišo pod Nastajenja › Licenca změnić.",
+ "Email me about these updates": "E-mejlki wo tutych aktualizacijach słać",
+ "Only about security, plugin and theme updates. Pursae Hub keeps your email address only if you tick this box. You can change this later in your user profile.": "Jenož wo wěstotnych aktualizacijach a aktualizacijach tykačow a drastow. Pursae Hub wašu e-mejlowu adresu jenož składuje, jeli tutón kašćik markěrujeće. Móžeće to pozdźišo we wašim wužiwarskim profilu změnić.",
+ "Email me about Pursae security, plugin and theme updates": "E-mejlki wo wěstotnych aktualizacijach a aktualizacijach tykačow a drastow Pursae słać",
+ "Off unless you turn it on. When on, Pursae Hub keeps this account’s email address only to send news about security, plugin and theme updates; untick to stop them and the address is removed from Pursae within a day.": "Wupinjene, chibazo to zapinaće. Hdyž je zapinjene, Pursae Hub e-mejlowu adresu tutoho konta jenož składuje, zo by powěsće wo wěstotnych aktualizacijach a aktualizacijach tykačow a drastow słało; wotstrońće hóčku, zo byšće je zastajił, a adresa so za dźeń z Pursae wotstroni.",
+ "Used only for security updates and plugin and theme updates. Off: this site sends nothing to Pursae Hub and gets no security, plugin or theme updates, marketplace or license checks.": "Wužiwa so jenož za wěstotne aktualizacije a aktualizacije tykačow a drastow. Wupinjene: tute sydło ničo na Pursae Hub njesćele a njedóstanje žane wěstotne aktualizacije, aktualizacije tykačow abo drastow, ani kontrole wikow abo licency.",
+ "Updates are off: Pursae Hub is disconnected. Connect it in Settings › License.": "Aktualizacije su wupinjene: Pursae Hub njeje zwjazany. Zwjazajće jón pod Nastajenja › Licenca.",
+ "Pursae Hub is disconnected, so the license cannot be checked.": "Pursae Hub njeje zwjazany, tohodla licenca njeda so přepruwować.",
+ "Want e-mails about Pursae security, plugin and theme updates at <code>%s</code>? They stay off until you turn them on.": "Chceće e-mejlki wo wěstotnych aktualizacijach a aktualizacijach tykačow a drastow Pursae na <code>%s</code> dóstać? Wostanu wupinjene, doniž je njezapinaće.",
+ "Pursae Hub": "Pursae Hub"
 }

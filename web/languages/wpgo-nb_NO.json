@@ -4954,5 +4954,16 @@
  "The directory for the SQLite file cannot be created:": "Mappen for SQLite-filen kan ikke opprettes:",
  "That path is a directory. Name the database file in it, like site.db.": "Den stien er en mappe. Gi databasefilen i den et navn, for eksempel site.db.",
  "Enter a PostgreSQL address that starts with postgres://.": "Skriv inn en PostgreSQL-adresse som starter med postgres://.",
- "Choose SQLite or PostgreSQL.": "Velg SQLite eller PostgreSQL."
+ "Choose SQLite or PostgreSQL.": "Velg SQLite eller PostgreSQL.",
+ "Connect to Pursae Hub": "Koble til Pursae Hub",
+ "Used only for security updates and plugin and theme updates. Without it this site gets none. You can change this later in Settings › License.": "Brukes bare til sikkerhetsoppdateringer og oppdateringer av utvidelser og temaer. Uten dette får dette nettstedet ingen. Du kan endre dette senere under Innstillinger › Lisens.",
+ "Email me about these updates": "Send meg e-post om disse oppdateringene",
+ "Only about security, plugin and theme updates. Pursae Hub keeps your email address only if you tick this box. You can change this later in your user profile.": "Bare om sikkerhets-, utvidelses- og temaoppdateringer. Pursae Hub beholder e-postadressen din bare hvis du krysser av i denne boksen. Du kan endre dette senere i brukerprofilen din.",
+ "Email me about Pursae security, plugin and theme updates": "Send meg e-post om sikkerhets-, utvidelses- og temaoppdateringer fra Pursae",
+ "Off unless you turn it on. When on, Pursae Hub keeps this account’s email address only to send news about security, plugin and theme updates; untick to stop them and the address is removed from Pursae within a day.": "Av med mindre du slår det på. Når det er på, beholder Pursae Hub e-postadressen til denne kontoen bare for å sende nyheter om sikkerhets-, utvidelses- og temaoppdateringer; fjern haken for å stoppe dem, og adressen fjernes fra Pursae i løpet av ett døgn.",
+ "Used only for security updates and plugin and theme updates. Off: this site sends nothing to Pursae Hub and gets no security, plugin or theme updates, marketplace or license checks.": "Brukes bare til sikkerhetsoppdateringer og oppdateringer av utvidelser og temaer. Av: dette nettstedet sender ingenting til Pursae Hub og får ingen sikkerhets-, utvidelses- eller temaoppdateringer, markedsplass- eller lisenskontroller.",
+ "Updates are off: Pursae Hub is disconnected. Connect it in Settings › License.": "Oppdateringer er av: Pursae Hub er frakoblet. Koble den til under Innstillinger › Lisens.",
+ "Pursae Hub is disconnected, so the license cannot be checked.": "Pursae Hub er frakoblet, så lisensen kan ikke kontrolleres.",
+ "Want e-mails about Pursae security, plugin and theme updates at <code>%s</code>? They stay off until you turn them on.": "Vil du ha e-post om sikkerhets-, utvidelses- og temaoppdateringer fra Pursae på <code>%s</code>? De forblir av til du slår dem på.",
+ "Pursae Hub": "Pursae Hub"
 }

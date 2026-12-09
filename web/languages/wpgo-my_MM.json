@@ -4947,5 +4947,16 @@
  "The directory for the SQLite file cannot be created:": "SQLite ဖိုင်အတွက် ဖိုင်တွဲကို ဖန်တီး၍ မရပါ:",
  "That path is a directory. Name the database file in it, like site.db.": "ထိုလမ်းကြောင်းသည် ဖိုင်တွဲဖြစ်သည်။ ၎င်းအတွင်းရှိ ဒေတာဘေ့စ်ဖိုင်အမည်ကို ပေးပါ၊ ဥပမာ site.db။",
  "Enter a PostgreSQL address that starts with postgres://.": "postgres:// ဖြင့် စတင်သော PostgreSQL လိပ်စာကို ထည့်ပါ။",
- "Choose SQLite or PostgreSQL.": "SQLite သို့မဟုတ် PostgreSQL ကို ရွေးပါ။"
+ "Choose SQLite or PostgreSQL.": "SQLite သို့မဟုတ် PostgreSQL ကို ရွေးပါ။",
+ "Connect to Pursae Hub": "Pursae Hub နှင့် ချိတ်ဆက်ရန်",
+ "Used only for security updates and plugin and theme updates. Without it this site gets none. You can change this later in Settings › License.": "လုံခြုံရေး အပ်ဒိတ်များနှင့် ပလပ်ဂင်နှင့် သီမ်း အပ်ဒိတ်များအတွက်သာ အသုံးပြုသည်။ ၎င်းမရှိလျှင် ဤဆိုက်သည် မည်သည့်အပ်ဒိတ်မျှ မရပါ။ ၎င်းကို နောက်မှ ဆက်တင်များ › လိုင်စင် တွင် ပြောင်းနိုင်သည်။",
+ "Email me about these updates": "ဤအပ်ဒိတ်များအကြောင်း ကျွန်ုပ်ထံ အီးမေးလ် ပို့ပါ",
+ "Only about security, plugin and theme updates. Pursae Hub keeps your email address only if you tick this box. You can change this later in your user profile.": "လုံခြုံရေး၊ ပလပ်ဂင်နှင့် သီမ်း အပ်ဒိတ်များအကြောင်းသာ။ ဤအကွက်ကို အမှန်ခြစ်မှသာ Pursae Hub က သင့်အီးမေးလ် လိပ်စာကို သိမ်းထားသည်။ ၎င်းကို နောက်မှ သင့်အသုံးပြုသူ ပရိုဖိုင်တွင် ပြောင်းနိုင်သည်။",
+ "Email me about Pursae security, plugin and theme updates": "Pursae ၏ လုံခြုံရေး၊ ပလပ်ဂင်နှင့် သီမ်း အပ်ဒိတ်များအကြောင်း ကျွန်ုပ်ထံ အီးမေးလ် ပို့ပါ",
+ "Off unless you turn it on. When on, Pursae Hub keeps this account’s email address only to send news about security, plugin and theme updates; untick to stop them and the address is removed from Pursae within a day.": "သင်မဖွင့်မချင်း ပိတ်ထားသည်။ ဖွင့်ထားလျှင် Pursae Hub သည် ဤအကောင့်၏ အီးမေးလ် လိပ်စာကို လုံခြုံရေး၊ ပလပ်ဂင်နှင့် သီမ်း အပ်ဒိတ်သတင်းများ ပို့ရန်အတွက်သာ သိမ်းထားသည်။ ရပ်လိုပါက အမှန်ခြစ်ကို ဖြုတ်ပါ၊ လိပ်စာကို တစ်ရက်အတွင်း Pursae မှ ဖယ်ရှားမည်။",
+ "Used only for security updates and plugin and theme updates. Off: this site sends nothing to Pursae Hub and gets no security, plugin or theme updates, marketplace or license checks.": "လုံခြုံရေး အပ်ဒိတ်များနှင့် ပလပ်ဂင်နှင့် သီမ်း အပ်ဒိတ်များအတွက်သာ အသုံးပြုသည်။ ပိတ်ထားလျှင်: ဤဆိုက်သည် Pursae Hub သို့ ဘာမျှ မပို့ဘဲ လုံခြုံရေး၊ ပလပ်ဂင် သို့မဟုတ် သီမ်း အပ်ဒိတ်များ၊ စျေးကွက် သို့မဟုတ် လိုင်စင် စစ်ဆေးမှုများ မရပါ။",
+ "Updates are off: Pursae Hub is disconnected. Connect it in Settings › License.": "အပ်ဒိတ်များ ပိတ်ထားသည်: Pursae Hub ချိတ်ဆက်မှု ပြတ်နေသည်။ ဆက်တင်များ › လိုင်စင် တွင် ချိတ်ဆက်ပါ။",
+ "Pursae Hub is disconnected, so the license cannot be checked.": "Pursae Hub ချိတ်ဆက်မှု ပြတ်နေသဖြင့် လိုင်စင်ကို စစ်ဆေး၍ မရပါ။",
+ "Want e-mails about Pursae security, plugin and theme updates at <code>%s</code>? They stay off until you turn them on.": "Pursae ၏ လုံခြုံရေး၊ ပလပ်ဂင်နှင့် သီမ်း အပ်ဒိတ်များအကြောင်း အီးမေးလ်များကို <code>%s</code> တွင် လက်ခံလိုပါသလား? သင်မဖွင့်မချင်း ပိတ်ထားမည်။",
+ "Pursae Hub": "Pursae Hub"
 }

@@ -108,6 +108,8 @@ func (s *Server) licenseFetch(ctx context.Context) *licenseStatus {
 	l := &licenseStatus{}
 	err := s.hubGet(ctx, "/api/v1/license", l)
 	switch {
+	case errors.Is(err, errHubOff) && s.hubDisconnected():
+		return &licenseStatus{Error: "off", Message: "Pursae Hub is disconnected, so the license cannot be checked."}
 	case errors.Is(err, errHubOff):
 		return &licenseStatus{Error: "off", Message: "Pursae Manager is switched off in this build, so the license cannot be checked."}
 	case err != nil:
@@ -169,6 +171,9 @@ type licenseView struct {
 	Hub        bool
 	Badge      string // Pro and/or Beta, from licensePro / licenseBeta
 	SendStats  bool
+	// HubConfigured: this server has a Manager (PURSAE_HUB is not off); HubConnected: the site's own
+	// switch (hubConnectOption) is on.
+	HubConfigured, HubConnected bool
 }
 
 // optionsLicense is Settings › License.
@@ -206,6 +211,18 @@ func (s *Server) optionsLicense(c *gin.Context) {
 			}
 			_ = s.settings.Set(ctx, map[string]any{statsOption: stats})
 		}
+		if vals := c.Request.PostForm[hubConnectOption]; c.PostForm("check") == "" && len(vals) > 0 { // hidden 0, then the checkbox's 1
+			hub := "off"
+			if vals[len(vals)-1] == "1" {
+				hub = "on"
+			}
+			if was := !s.hubDisconnected(); hub == "on" != was {
+				_ = s.settings.Set(ctx, map[string]any{hubConnectOption: hub})
+				if hub == "on" {
+					s.queueHubCheck(c) // updates and the catalog right away, not at the next daily check
+				}
+			}
+		}
 		s.licenseForget(ctx)
 		if s.licenseKey() != "" {
 			s.licenseFetch(ctx)
@@ -215,6 +232,7 @@ func (s *Server) optionsLicense(c *gin.Context) {
 	}
 	v := licenseView{Key: gfMask(s.licenseKey()), Nonce: s.nonce(c, "pursae-license"), Hub: s.hubBase() != ""}
 	v.SendStats = s.statsEnabled()
+	v.HubConfigured, v.HubConnected = s.hubConfigured(), !s.hubDisconnected()
 	if v.Key != "" {
 		v.Status = s.license(ctx)
 		switch {

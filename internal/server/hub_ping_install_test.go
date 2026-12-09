@@ -108,10 +108,13 @@ func TestUpdateEmailsInstallOptIn(t *testing.T) {
 		t.Fatalf("consent time %q: %v", at, err)
 	}
 	// A validation error keeps the box as the owner left it.
-	ts2, c2, _ := testServerBuilderOff(t)
+	ts2, c2, srv2 := testServerBuilderOff(t)
+	srv2.cfg.HubURL = "http://127.0.0.1:1" // a Manager is configured, so the install screen offers it
 	if _, body, _ := post(t, c2, ts2.URL+"/wp-admin/install?step=2", url.Values{
 		"user_name": {"admin"}, "admin_password": {"x"}, "admin_email": {""}, "pursae_update_emails": {"1"},
-	}); !strings.Contains(body, `value="1" checked="checked"`) || !strings.Contains(body, "You must provide an email address.") {
+		"pursae_hub_shown": {"1"}, "pursae_hub": {"1"},
+	}); !strings.Contains(body, `id="pursae_update_emails" aria-describedby="pursae-update-emails-desc" value="1" checked="checked"`) ||
+		!strings.Contains(body, `id="pursae_hub" aria-describedby="pursae-hub-desc" value="1" checked="checked"`) || !strings.Contains(body, "You must provide an email address.") {
 		t.Fatalf("install form lost the Pursae updates box after a validation error")
 	}
 }
@@ -131,10 +134,10 @@ func TestUpdateEmailsNoticeOnce(t *testing.T) {
 		t.Fatalf("contacts before the notice: %s", b)
 	}
 	_, body, _ := get(t, c, ts.URL+"/wp-admin/")
-	if !strings.Contains(body, "Want Pursae product update e-mails") || !strings.Contains(body, `href="/wp-admin/profile#pursae-update-emails"`) {
+	if !strings.Contains(body, "Want e-mails about Pursae security, plugin and theme updates") || !strings.Contains(body, `href="/wp-admin/profile#pursae-update-emails"`) {
 		t.Fatalf("no opt-in invitation on the first admin screen")
 	}
-	if _, body, _ = get(t, c, ts.URL+"/wp-admin/"); strings.Contains(body, "Want Pursae product update e-mails") {
+	if _, body, _ = get(t, c, ts.URL+"/wp-admin/"); strings.Contains(body, "Want e-mails about Pursae security, plugin and theme updates") {
 		t.Fatalf("opt-in invitation shown twice")
 	}
 	if b, _ := json.Marshal(srv.hubContacts(ctx)); string(b) != "[]" {
@@ -151,6 +154,7 @@ func TestUpdateEmailsNoticeOnce(t *testing.T) {
 // editing someone else can turn the e-mails off but not on.
 func TestUpdateEmailsProfileConsent(t *testing.T) {
 	ts, c, srv := testServerBuilderOff(t)
+	srv.cfg.HubURL = "http://127.0.0.1:1" // a Manager is configured (never reached here)
 	installAndLogin(t, ts, c)
 	ctx := context.Background()
 	consentAt := func(id int64) string {
@@ -230,7 +234,48 @@ func TestUpdateEmailsProfileConsent(t *testing.T) {
 	}
 	srv.cfg.HubURL = "http://127.0.0.1:1" // the opt-in notice shows only when a Manager is configured (never reached here)
 	_, body, _ = get(t, c, ts.URL+"/wp-admin/")
-	if !strings.Contains(body, "Pursae ürün güncelleme e-postalarını <code>") || !strings.Contains(body, ">Profilinizden açın</a>") {
+	if !strings.Contains(body, "tema güncellemeleriyle ilgili e-postaları <code>") || !strings.Contains(body, ">Profilinizden açın</a>") {
 		t.Errorf("update e-mails notice not in Turkish")
+	}
+}
+
+// The install screen's "Connect to Pursae Hub" left unticked: the site stays off the Manager (no updates,
+// no ping), the update e-mails box counts as unticked, and Settings › License connects it again.
+func TestInstallWithoutPursaeHub(t *testing.T) {
+	ts, c, srv := testServerBuilderOff(t)
+	srv.cfg.HubURL = "http://127.0.0.1:1" // a Manager is configured (never reached here)
+	ctx := context.Background()
+	if _, body, _ := get(t, c, ts.URL+"/wp-admin/install?language=en_US"); !strings.Contains(body, `id="pursae_hub" aria-describedby="pursae-hub-desc" value="1" checked="checked"`) ||
+		strings.Contains(body, `id="pursae_update_emails" aria-describedby="pursae-update-emails-desc" value="1" checked`) {
+		t.Fatalf("install screen: Pursae Hub not ticked by default, or e-mails ticked")
+	}
+	if code, body, _ := post(t, c, ts.URL+"/wp-admin/install?step=2", url.Values{
+		"weblog_title": {"Offline Site"}, "user_name": {"admin"}, "admin_password": {"correct horse"},
+		"admin_email": {"admin@example.test"}, "pursae_hub_shown": {"1"}, "pursae_update_emails": {"1"},
+	}); code != http.StatusOK || !strings.Contains(body, "Success!") {
+		t.Fatalf("install: %d", code)
+	}
+	if srv.hubBase() != "" || !srv.hubDisconnected() {
+		t.Fatalf("hubBase %q after installing without Pursae Hub", srv.hubBase())
+	}
+	if got := srv.hubContacts(ctx); len(got) != 0 {
+		t.Fatalf("contacts without Pursae Hub: %+v", got)
+	}
+	if _, body, _ := post(t, c, ts.URL+"/wp-login", url.Values{"log": {"admin"}, "pwd": {"correct horse"}}); strings.Contains(body, "login_error") {
+		t.Fatal("login failed")
+	}
+	_, body, _ := get(t, c, ts.URL+"/wp-admin/update-core")
+	if !strings.Contains(body, "Pursae Hub is disconnected") {
+		t.Errorf("Updates screen does not say Pursae Hub is disconnected")
+	}
+	_, body, _ = get(t, c, ts.URL+"/wp-admin/options-license")
+	if !strings.Contains(body, `id="pursae_hub" value="1" />`) {
+		t.Fatalf("Settings › License has no unticked Pursae Hub switch")
+	}
+	if code, _, _ := post(t, c, ts.URL+"/wp-admin/options-license", url.Values{"_wpnonce": {formNonce(t, body)}, "pursae_hub": {"0", "1"}, "pursae_send_stats": {"0", "1"}}); code != http.StatusFound {
+		t.Fatalf("save license: %d", code)
+	}
+	if srv.hubDisconnected() || srv.hubBase() == "" {
+		t.Fatal("Settings › License did not connect Pursae Hub again")
 	}
 }

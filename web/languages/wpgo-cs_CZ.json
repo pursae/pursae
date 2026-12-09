@@ -4961,5 +4961,16 @@
  "The directory for the SQLite file cannot be created:": "Adresář pro soubor SQLite nelze vytvořit:",
  "That path is a directory. Name the database file in it, like site.db.": "Tato cesta je adresář. Uveďte v něm název souboru databáze, např. site.db.",
  "Enter a PostgreSQL address that starts with postgres://.": "Zadejte adresu PostgreSQL začínající na postgres://.",
- "Choose SQLite or PostgreSQL.": "Vyberte SQLite nebo PostgreSQL."
+ "Choose SQLite or PostgreSQL.": "Vyberte SQLite nebo PostgreSQL.",
+ "Connect to Pursae Hub": "Připojit k Pursae Hub",
+ "Used only for security updates and plugin and theme updates. Without it this site gets none. You can change this later in Settings › License.": "Používá se pouze pro bezpečnostní aktualizace a aktualizace pluginů a šablon. Bez něj tento web žádné nedostane. Můžete to později změnit v Nastavení › Licence.",
+ "Email me about these updates": "Posílat mi e-maily o těchto aktualizacích",
+ "Only about security, plugin and theme updates. Pursae Hub keeps your email address only if you tick this box. You can change this later in your user profile.": "Pouze o bezpečnostních aktualizacích a aktualizacích pluginů a šablon. Pursae Hub uchovává vaši e-mailovou adresu, jen pokud zaškrtnete toto políčko. Můžete to později změnit ve svém uživatelském profilu.",
+ "Email me about Pursae security, plugin and theme updates": "Posílat mi e-maily o bezpečnostních aktualizacích a aktualizacích pluginů a šablon Pursae",
+ "Off unless you turn it on. When on, Pursae Hub keeps this account’s email address only to send news about security, plugin and theme updates; untick to stop them and the address is removed from Pursae within a day.": "Vypnuto, dokud to nezapnete. Když je zapnuto, Pursae Hub uchovává e-mailovou adresu tohoto účtu pouze pro zasílání novinek o bezpečnostních aktualizacích a aktualizacích pluginů a šablon; zrušením zaškrtnutí je zastavíte a adresa bude z Pursae odstraněna do jednoho dne.",
+ "Used only for security updates and plugin and theme updates. Off: this site sends nothing to Pursae Hub and gets no security, plugin or theme updates, marketplace or license checks.": "Používá se pouze pro bezpečnostní aktualizace a aktualizace pluginů a šablon. Vypnuto: tento web neposílá do Pursae Hub nic a nedostává žádné bezpečnostní aktualizace, aktualizace pluginů ani šablon, ani kontroly tržiště či licence.",
+ "Updates are off: Pursae Hub is disconnected. Connect it in Settings › License.": "Aktualizace jsou vypnuté: Pursae Hub je odpojen. Připojte jej v Nastavení › Licence.",
+ "Pursae Hub is disconnected, so the license cannot be checked.": "Pursae Hub je odpojen, a proto nelze licenci ověřit.",
+ "Want e-mails about Pursae security, plugin and theme updates at <code>%s</code>? They stay off until you turn them on.": "Chcete dostávat e-maily o bezpečnostních aktualizacích a aktualizacích pluginů a šablon Pursae na <code>%s</code>? Zůstanou vypnuté, dokud je nezapnete.",
+ "Pursae Hub": "Pursae Hub"
 }

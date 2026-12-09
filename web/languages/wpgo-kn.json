@@ -4954,5 +4954,16 @@
  "The directory for the SQLite file cannot be created:": "SQLite ಫೈಲ್‌ಗಾಗಿ ಡೈರೆಕ್ಟರಿಯನ್ನು ರಚಿಸಲು ಸಾಧ್ಯವಿಲ್ಲ:",
  "That path is a directory. Name the database file in it, like site.db.": "ಆ ಪಾತ್ ಒಂದು ಡೈರೆಕ್ಟರಿ. ಅದರೊಳಗೆ ಡೇಟಾಬೇಸ್ ಫೈಲ್‌ಗೆ ಹೆಸರು ನೀಡಿ, ಉದಾ. site.db.",
  "Enter a PostgreSQL address that starts with postgres://.": "postgres:// ನಿಂದ ಪ್ರಾರಂಭವಾಗುವ PostgreSQL ವಿಳಾಸವನ್ನು ನಮೂದಿಸಿ.",
- "Choose SQLite or PostgreSQL.": "SQLite ಅಥವಾ PostgreSQL ಆಯ್ಕೆಮಾಡಿ."
+ "Choose SQLite or PostgreSQL.": "SQLite ಅಥವಾ PostgreSQL ಆಯ್ಕೆಮಾಡಿ.",
+ "Connect to Pursae Hub": "Pursae Hub ಗೆ ಸಂಪರ್ಕಿಸಿ",
+ "Used only for security updates and plugin and theme updates. Without it this site gets none. You can change this later in Settings › License.": "ಭದ್ರತಾ ಅಪ್‌ಡೇಟ್‌ಗಳು ಮತ್ತು ಪ್ಲಗಿನ್ ಹಾಗೂ ಥೀಮ್ ಅಪ್‌ಡೇಟ್‌ಗಳಿಗೆ ಮಾತ್ರ ಬಳಸಲಾಗುತ್ತದೆ. ಇದಿಲ್ಲದೆ ಈ ಸೈಟ್‌ಗೆ ಯಾವುದೇ ಅಪ್‌ಡೇಟ್ ಸಿಗುವುದಿಲ್ಲ. ನೀವು ಇದನ್ನು ನಂತರ ಸೆಟ್ಟಿಂಗ್‌ಗಳು › ಪರವಾನಗಿ ಯಲ್ಲಿ ಬದಲಾಯಿಸಬಹುದು.",
+ "Email me about these updates": "ಈ ಅಪ್‌ಡೇಟ್‌ಗಳ ಬಗ್ಗೆ ನನಗೆ ಇಮೇಲ್ ಮಾಡಿ",
+ "Only about security, plugin and theme updates. Pursae Hub keeps your email address only if you tick this box. You can change this later in your user profile.": "ಭದ್ರತೆ, ಪ್ಲಗಿನ್ ಮತ್ತು ಥೀಮ್ ಅಪ್‌ಡೇಟ್‌ಗಳ ಬಗ್ಗೆ ಮಾತ್ರ. ನೀವು ಈ ಬಾಕ್ಸ್ ಅನ್ನು ಟಿಕ್ ಮಾಡಿದರೆ ಮಾತ್ರ Pursae Hub ನಿಮ್ಮ ಇಮೇಲ್ ವಿಳಾಸವನ್ನು ಇಟ್ಟುಕೊಳ್ಳುತ್ತದೆ. ನೀವು ಇದನ್ನು ನಂತರ ನಿಮ್ಮ ಬಳಕೆದಾರ ಪ್ರೊಫೈಲ್‌ನಲ್ಲಿ ಬದಲಾಯಿಸಬಹುದು.",
+ "Email me about Pursae security, plugin and theme updates": "Pursae ಭದ್ರತೆ, ಪ್ಲಗಿನ್ ಮತ್ತು ಥೀಮ್ ಅಪ್‌ಡೇಟ್‌ಗಳ ಬಗ್ಗೆ ನನಗೆ ಇಮೇಲ್ ಮಾಡಿ",
+ "Off unless you turn it on. When on, Pursae Hub keeps this account’s email address only to send news about security, plugin and theme updates; untick to stop them and the address is removed from Pursae within a day.": "ನೀವು ಆನ್ ಮಾಡುವವರೆಗೆ ಆಫ್ ಆಗಿರುತ್ತದೆ. ಆನ್ ಆಗಿರುವಾಗ, Pursae Hub ಈ ಖಾತೆಯ ಇಮೇಲ್ ವಿಳಾಸವನ್ನು ಭದ್ರತೆ, ಪ್ಲಗಿನ್ ಮತ್ತು ಥೀಮ್ ಅಪ್‌ಡೇಟ್‌ಗಳ ಸುದ್ದಿ ಕಳುಹಿಸಲು ಮಾತ್ರ ಇಟ್ಟುಕೊಳ್ಳುತ್ತದೆ; ನಿಲ್ಲಿಸಲು ಟಿಕ್ ತೆಗೆಯಿರಿ, ಮತ್ತು ವಿಳಾಸವನ್ನು ಒಂದು ದಿನದೊಳಗೆ Pursae ನಿಂದ ತೆಗೆದುಹಾಕಲಾಗುತ್ತದೆ.",
+ "Used only for security updates and plugin and theme updates. Off: this site sends nothing to Pursae Hub and gets no security, plugin or theme updates, marketplace or license checks.": "ಭದ್ರತಾ ಅಪ್‌ಡೇಟ್‌ಗಳು ಮತ್ತು ಪ್ಲಗಿನ್ ಹಾಗೂ ಥೀಮ್ ಅಪ್‌ಡೇಟ್‌ಗಳಿಗೆ ಮಾತ್ರ ಬಳಸಲಾಗುತ್ತದೆ. ಆಫ್: ಈ ಸೈಟ್ Pursae Hub ಗೆ ಏನನ್ನೂ ಕಳುಹಿಸುವುದಿಲ್ಲ ಮತ್ತು ಯಾವುದೇ ಭದ್ರತೆ, ಪ್ಲಗಿನ್ ಅಥವಾ ಥೀಮ್ ಅಪ್‌ಡೇಟ್‌ಗಳು, ಮಾರುಕಟ್ಟೆ ಅಥವಾ ಪರವಾನಗಿ ಪರಿಶೀಲನೆಗಳನ್ನು ಪಡೆಯುವುದಿಲ್ಲ.",
+ "Updates are off: Pursae Hub is disconnected. Connect it in Settings › License.": "ಅಪ್‌ಡೇಟ್‌ಗಳು ಆಫ್ ಆಗಿವೆ: Pursae Hub ಸಂಪರ್ಕ ಕಡಿತಗೊಂಡಿದೆ. ಇದನ್ನು ಸೆಟ್ಟಿಂಗ್‌ಗಳು › ಪರವಾನಗಿ ಯಲ್ಲಿ ಸಂಪರ್ಕಿಸಿ.",
+ "Pursae Hub is disconnected, so the license cannot be checked.": "Pursae Hub ಸಂಪರ್ಕ ಕಡಿತಗೊಂಡಿದೆ, ಆದ್ದರಿಂದ ಪರವಾನಗಿಯನ್ನು ಪರಿಶೀಲಿಸಲು ಸಾಧ್ಯವಿಲ್ಲ.",
+ "Want e-mails about Pursae security, plugin and theme updates at <code>%s</code>? They stay off until you turn them on.": "<code>%s</code> ಗೆ Pursae ಭದ್ರತೆ, ಪ್ಲಗಿನ್ ಮತ್ತು ಥೀಮ್ ಅಪ್‌ಡೇಟ್‌ಗಳ ಬಗ್ಗೆ ಇಮೇಲ್‌ಗಳು ಬೇಕೇ? ನೀವು ಆನ್ ಮಾಡುವವರೆಗೆ ಅವು ಆಫ್ ಆಗಿರುತ್ತವೆ.",
+ "Pursae Hub": "Pursae Hub"
 }

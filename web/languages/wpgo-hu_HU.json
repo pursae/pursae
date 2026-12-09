@@ -4954,5 +4954,16 @@
  "The directory for the SQLite file cannot be created:": "Az SQLite-fájl könyvtára nem hozható létre:",
  "That path is a directory. Name the database file in it, like site.db.": "Ez az útvonal egy könyvtár. Adjon nevet a benne lévő adatbázisfájlnak, például site.db.",
  "Enter a PostgreSQL address that starts with postgres://.": "Adjon meg egy postgres:// kezdetű PostgreSQL-címet.",
- "Choose SQLite or PostgreSQL.": "Válassza az SQLite-ot vagy a PostgreSQL-t."
+ "Choose SQLite or PostgreSQL.": "Válassza az SQLite-ot vagy a PostgreSQL-t.",
+ "Connect to Pursae Hub": "Csatlakozás a Pursae Hubhoz",
+ "Used only for security updates and plugin and theme updates. Without it this site gets none. You can change this later in Settings › License.": "Csak biztonsági frissítésekhez, valamint bővítmény- és sablonfrissítésekhez használjuk. Nélküle ez a webhely egyiket sem kapja meg. Ezt később a Beállítások › Licenc menüpontban módosíthatja.",
+ "Email me about these updates": "E-mailt kérek ezekről a frissítésekről",
+ "Only about security, plugin and theme updates. Pursae Hub keeps your email address only if you tick this box. You can change this later in your user profile.": "Csak a biztonsági, bővítmény- és sablonfrissítésekről. A Pursae Hub csak akkor tárolja az e-mail-címét, ha bejelöli ezt a négyzetet. Ezt később a felhasználói profiljában módosíthatja.",
+ "Email me about Pursae security, plugin and theme updates": "E-mailt kérek a Pursae biztonsági, bővítmény- és sablonfrissítéseiről",
+ "Off unless you turn it on. When on, Pursae Hub keeps this account’s email address only to send news about security, plugin and theme updates; untick to stop them and the address is removed from Pursae within a day.": "Kikapcsolva, amíg be nem kapcsolja. Bekapcsolt állapotban a Pursae Hub a fiók e-mail-címét csak a biztonsági, bővítmény- és sablonfrissítésekről szóló hírek küldéséhez tárolja; törölje a jelölést a leállításukhoz, és a cím egy napon belül törlődik a Pursae rendszeréből.",
+ "Used only for security updates and plugin and theme updates. Off: this site sends nothing to Pursae Hub and gets no security, plugin or theme updates, marketplace or license checks.": "Csak biztonsági frissítésekhez, valamint bővítmény- és sablonfrissítésekhez használjuk. Kikapcsolva: ez a webhely semmit sem küld a Pursae Hubnak, és nem kap biztonsági, bővítmény- vagy sablonfrissítéseket, sem piactér- vagy licencellenőrzést.",
+ "Updates are off: Pursae Hub is disconnected. Connect it in Settings › License.": "A frissítések ki vannak kapcsolva: a Pursae Hub nincs csatlakoztatva. Csatlakoztassa a Beállítások › Licenc menüpontban.",
+ "Pursae Hub is disconnected, so the license cannot be checked.": "A Pursae Hub nincs csatlakoztatva, ezért a licenc nem ellenőrizhető.",
+ "Want e-mails about Pursae security, plugin and theme updates at <code>%s</code>? They stay off until you turn them on.": "Szeretne e-maileket kapni a Pursae biztonsági, bővítmény- és sablonfrissítéseiről a(z) <code>%s</code> címre? Kikapcsolva maradnak, amíg be nem kapcsolja őket.",
+ "Pursae Hub": "Pursae Hub"
 }

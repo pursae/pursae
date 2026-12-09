@@ -382,7 +382,7 @@ var screenStyles = map[string][]string{
 	"admin/update-core":          {},
 	"admin/update-core-modern":   {},
 	"admin/update-core-restart":  {},
-	"admin/about":                {"/wp-admin/assets/css/wpgo/pursae-brand.css"},
+	"admin/about":                {"/wp-admin/assets/css/wpgo/about-classic.css"}, // plain Classic page; Modern keeps the brand hero
 	"admin/about-modern":         {"/wp-admin/assets/css/wpgo/pursae-brand.css"},
 	"admin/ai-access":            {"/wp-admin/assets/css/wpgo/connect-ai.css"},
 	"admin/plugin-build":         {"/wp-admin/assets/css/wpgo/plugin-build.css"},

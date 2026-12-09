@@ -4947,5 +4947,16 @@
  "The directory for the SQLite file cannot be created:": "SQLite 파일용 디렉터리를 만들 수 없습니다:",
  "That path is a directory. Name the database file in it, like site.db.": "해당 경로는 디렉터리입니다. 그 안에 site.db처럼 데이터베이스 파일 이름을 지정하세요.",
  "Enter a PostgreSQL address that starts with postgres://.": "postgres://로 시작하는 PostgreSQL 주소를 입력하세요.",
- "Choose SQLite or PostgreSQL.": "SQLite 또는 PostgreSQL을 선택하세요."
+ "Choose SQLite or PostgreSQL.": "SQLite 또는 PostgreSQL을 선택하세요.",
+ "Connect to Pursae Hub": "Pursae Hub에 연결",
+ "Used only for security updates and plugin and theme updates. Without it this site gets none. You can change this later in Settings › License.": "보안 업데이트와 플러그인 및 테마 업데이트에만 사용됩니다. 연결하지 않으면 이 사이트는 어떤 업데이트도 받지 못합니다. 나중에 설정 › 라이선스에서 변경할 수 있습니다.",
+ "Email me about these updates": "이 업데이트에 관한 이메일 받기",
+ "Only about security, plugin and theme updates. Pursae Hub keeps your email address only if you tick this box. You can change this later in your user profile.": "보안, 플러그인, 테마 업데이트에 관한 내용만 보냅니다. Pursae Hub는 이 상자를 선택한 경우에만 이메일 주소를 보관합니다. 나중에 사용자 프로필에서 변경할 수 있습니다.",
+ "Email me about Pursae security, plugin and theme updates": "Pursae 보안, 플러그인, 테마 업데이트에 관한 이메일 받기",
+ "Off unless you turn it on. When on, Pursae Hub keeps this account’s email address only to send news about security, plugin and theme updates; untick to stop them and the address is removed from Pursae within a day.": "직접 켜지 않으면 꺼져 있습니다. 켜면 Pursae Hub는 보안, 플러그인, 테마 업데이트 소식을 보내기 위해서만 이 계정의 이메일 주소를 보관합니다. 체크를 해제하면 발송이 중단되며, 주소는 하루 안에 Pursae에서 삭제됩니다.",
+ "Used only for security updates and plugin and theme updates. Off: this site sends nothing to Pursae Hub and gets no security, plugin or theme updates, marketplace or license checks.": "보안 업데이트와 플러그인 및 테마 업데이트에만 사용됩니다. 끄면: 이 사이트는 Pursae Hub에 아무것도 보내지 않으며 보안, 플러그인, 테마 업데이트와 마켓플레이스 및 라이선스 확인을 받지 못합니다.",
+ "Updates are off: Pursae Hub is disconnected. Connect it in Settings › License.": "업데이트가 꺼져 있습니다: Pursae Hub 연결이 끊어졌습니다. 설정 › 라이선스에서 연결하세요.",
+ "Pursae Hub is disconnected, so the license cannot be checked.": "Pursae Hub 연결이 끊어져 라이선스를 확인할 수 없습니다.",
+ "Want e-mails about Pursae security, plugin and theme updates at <code>%s</code>? They stay off until you turn them on.": "<code>%s</code>(으)로 Pursae 보안, 플러그인, 테마 업데이트에 관한 이메일을 받으시겠습니까? 직접 켜기 전까지는 꺼져 있습니다.",
+ "Pursae Hub": "Pursae Hub"
 }

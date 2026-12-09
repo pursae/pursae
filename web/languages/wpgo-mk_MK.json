@@ -4954,5 +4954,16 @@
  "The directory for the SQLite file cannot be created:": "Директориумот за SQLite датотеката не може да се создаде:",
  "That path is a directory. Name the database file in it, like site.db.": "Таа патека е директориум. Наведете име на датотеката на базата во него, на пр. site.db.",
  "Enter a PostgreSQL address that starts with postgres://.": "Внесете PostgreSQL адреса што започнува со postgres://.",
- "Choose SQLite or PostgreSQL.": "Изберете SQLite или PostgreSQL."
+ "Choose SQLite or PostgreSQL.": "Изберете SQLite или PostgreSQL.",
+ "Connect to Pursae Hub": "Поврзи се со Pursae Hub",
+ "Used only for security updates and plugin and theme updates. Without it this site gets none. You can change this later in Settings › License.": "Се користи само за безбедносни ажурирања и ажурирања на додатоци и теми. Без тоа, ова мрежно место не добива ниту едно. Ова може да го промените подоцна во Поставки › Лиценца.",
+ "Email me about these updates": "Испраќај ми е-пошта за овие ажурирања",
+ "Only about security, plugin and theme updates. Pursae Hub keeps your email address only if you tick this box. You can change this later in your user profile.": "Само за безбедносни ажурирања и ажурирања на додатоци и теми. Pursae Hub ја чува вашата е-адреса само ако го штиклирате ова поле. Ова може да го промените подоцна во вашиот кориснички профил.",
+ "Email me about Pursae security, plugin and theme updates": "Испраќај ми е-пошта за безбедносните ажурирања и ажурирањата на додатоци и теми на Pursae",
+ "Off unless you turn it on. When on, Pursae Hub keeps this account’s email address only to send news about security, plugin and theme updates; untick to stop them and the address is removed from Pursae within a day.": "Исклучено додека не го вклучите. Кога е вклучено, Pursae Hub ја чува е-адресата на оваа сметка само за да испраќа вести за безбедносни ажурирања и ажурирања на додатоци и теми; одштиклирајте за да престанат и адресата се отстранува од Pursae во рок од еден ден.",
+ "Used only for security updates and plugin and theme updates. Off: this site sends nothing to Pursae Hub and gets no security, plugin or theme updates, marketplace or license checks.": "Се користи само за безбедносни ажурирања и ажурирања на додатоци и теми. Исклучено: ова мрежно место не испраќа ништо до Pursae Hub и не добива безбедносни ажурирања, ажурирања на додатоци или теми, ниту проверки на продавницата или лиценцата.",
+ "Updates are off: Pursae Hub is disconnected. Connect it in Settings › License.": "Ажурирањата се исклучени: Pursae Hub не е поврзан. Поврзете го во Поставки › Лиценца.",
+ "Pursae Hub is disconnected, so the license cannot be checked.": "Pursae Hub не е поврзан, па лиценцата не може да се провери.",
+ "Want e-mails about Pursae security, plugin and theme updates at <code>%s</code>? They stay off until you turn them on.": "Сакате ли е-пошта за безбедносните ажурирања и ажурирањата на додатоци и теми на Pursae на <code>%s</code>? Остануваат исклучени додека не ги вклучите.",
+ "Pursae Hub": "Pursae Hub"
 }

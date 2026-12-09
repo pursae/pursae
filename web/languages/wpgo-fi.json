@@ -4954,5 +4954,16 @@
  "The directory for the SQLite file cannot be created:": "SQLite-tiedoston hakemistoa ei voi luoda:",
  "That path is a directory. Name the database file in it, like site.db.": "Polku on hakemisto. Anna sen sisällä olevalle tietokantatiedostolle nimi, esim. site.db.",
  "Enter a PostgreSQL address that starts with postgres://.": "Anna PostgreSQL-osoite, joka alkaa postgres://.",
- "Choose SQLite or PostgreSQL.": "Valitse SQLite tai PostgreSQL."
+ "Choose SQLite or PostgreSQL.": "Valitse SQLite tai PostgreSQL.",
+ "Connect to Pursae Hub": "Yhdistä Pursae Hubiin",
+ "Used only for security updates and plugin and theme updates. Without it this site gets none. You can change this later in Settings › License.": "Käytetään vain tietoturvapäivityksiin sekä lisäosien ja teemojen päivityksiin. Ilman sitä tämä sivusto ei saa yhtään päivitystä. Voit muuttaa tätä myöhemmin kohdassa Asetukset › Lisenssi.",
+ "Email me about these updates": "Lähetä minulle sähköpostia näistä päivityksistä",
+ "Only about security, plugin and theme updates. Pursae Hub keeps your email address only if you tick this box. You can change this later in your user profile.": "Vain tietoturva-, lisäosa- ja teemapäivityksistä. Pursae Hub säilyttää sähköpostiosoitteesi vain, jos valitset tämän ruudun. Voit muuttaa tätä myöhemmin käyttäjäprofiilissasi.",
+ "Email me about Pursae security, plugin and theme updates": "Lähetä minulle sähköpostia Pursaen tietoturva-, lisäosa- ja teemapäivityksistä",
+ "Off unless you turn it on. When on, Pursae Hub keeps this account’s email address only to send news about security, plugin and theme updates; untick to stop them and the address is removed from Pursae within a day.": "Pois päältä, ellet ota sitä käyttöön. Kun se on käytössä, Pursae Hub säilyttää tämän tilin sähköpostiosoitteen vain lähettääkseen uutisia tietoturva-, lisäosa- ja teemapäivityksistä; poista valinta lopettaaksesi ne, ja osoite poistetaan Pursaesta vuorokauden kuluessa.",
+ "Used only for security updates and plugin and theme updates. Off: this site sends nothing to Pursae Hub and gets no security, plugin or theme updates, marketplace or license checks.": "Käytetään vain tietoturvapäivityksiin sekä lisäosien ja teemojen päivityksiin. Pois päältä: tämä sivusto ei lähetä mitään Pursae Hubiin eikä saa tietoturva-, lisäosa- tai teemapäivityksiä, kauppapaikan tarkistuksia tai lisenssitarkistuksia.",
+ "Updates are off: Pursae Hub is disconnected. Connect it in Settings › License.": "Päivitykset ovat pois päältä: Pursae Hubin yhteys on katkaistu. Yhdistä se kohdassa Asetukset › Lisenssi.",
+ "Pursae Hub is disconnected, so the license cannot be checked.": "Pursae Hubin yhteys on katkaistu, joten lisenssiä ei voi tarkistaa.",
+ "Want e-mails about Pursae security, plugin and theme updates at <code>%s</code>? They stay off until you turn them on.": "Haluatko sähköposteja Pursaen tietoturva-, lisäosa- ja teemapäivityksistä osoitteeseen <code>%s</code>? Ne pysyvät pois päältä, kunnes otat ne käyttöön.",
+ "Pursae Hub": "Pursae Hub"
 }

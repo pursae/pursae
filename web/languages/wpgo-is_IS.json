@@ -4954,5 +4954,16 @@
  "The directory for the SQLite file cannot be created:": "Ekki er hægt að búa til möppu fyrir SQLite-skrána:",
  "That path is a directory. Name the database file in it, like site.db.": "Þessi slóð er mappa. Gefðu gagnagrunnsskránni nafn í henni, t.d. site.db.",
  "Enter a PostgreSQL address that starts with postgres://.": "Sláðu inn PostgreSQL-vistfang sem byrjar á postgres://.",
- "Choose SQLite or PostgreSQL.": "Veldu SQLite eða PostgreSQL."
+ "Choose SQLite or PostgreSQL.": "Veldu SQLite eða PostgreSQL.",
+ "Connect to Pursae Hub": "Tengjast Pursae Hub",
+ "Used only for security updates and plugin and theme updates. Without it this site gets none. You can change this later in Settings › License.": "Aðeins notað fyrir öryggisuppfærslur og uppfærslur á viðbótum og þemum. Án þess fær þessi vefur engar. Þú getur breytt þessu síðar í Stillingar › Leyfi.",
+ "Email me about these updates": "Senda mér tölvupóst um þessar uppfærslur",
+ "Only about security, plugin and theme updates. Pursae Hub keeps your email address only if you tick this box. You can change this later in your user profile.": "Aðeins um öryggis-, viðbóta- og þemauppfærslur. Pursae Hub geymir netfangið þitt aðeins ef þú hakar í þennan reit. Þú getur breytt þessu síðar í notandasniðinu þínu.",
+ "Email me about Pursae security, plugin and theme updates": "Senda mér tölvupóst um öryggis-, viðbóta- og þemauppfærslur Pursae",
+ "Off unless you turn it on. When on, Pursae Hub keeps this account’s email address only to send news about security, plugin and theme updates; untick to stop them and the address is removed from Pursae within a day.": "Slökkt nema þú kveikir á því. Þegar kveikt er á því geymir Pursae Hub netfang þessa aðgangs aðeins til að senda fréttir af öryggis-, viðbóta- og þemauppfærslum; taktu hakið úr til að hætta þeim og netfangið er fjarlægt úr Pursae innan sólarhrings.",
+ "Used only for security updates and plugin and theme updates. Off: this site sends nothing to Pursae Hub and gets no security, plugin or theme updates, marketplace or license checks.": "Aðeins notað fyrir öryggisuppfærslur og uppfærslur á viðbótum og þemum. Slökkt: þessi vefur sendir ekkert til Pursae Hub og fær engar öryggis-, viðbóta- eða þemauppfærslur, né athuganir á markaðstorgi eða leyfi.",
+ "Updates are off: Pursae Hub is disconnected. Connect it in Settings › License.": "Slökkt er á uppfærslum: Pursae Hub er ótengt. Tengdu það í Stillingar › Leyfi.",
+ "Pursae Hub is disconnected, so the license cannot be checked.": "Pursae Hub er ótengt, svo ekki er hægt að athuga leyfið.",
+ "Want e-mails about Pursae security, plugin and theme updates at <code>%s</code>? They stay off until you turn them on.": "Viltu fá tölvupóst um öryggis-, viðbóta- og þemauppfærslur Pursae á <code>%s</code>? Slökkt er á þeim þar til þú kveikir á þeim.",
+ "Pursae Hub": "Pursae Hub"
 }

@@ -4947,5 +4947,16 @@
  "The directory for the SQLite file cannot be created:": "Không thể tạo thư mục cho tệp SQLite:",
  "That path is a directory. Name the database file in it, like site.db.": "Đường dẫn đó là một thư mục. Hãy đặt tên tệp cơ sở dữ liệu bên trong, ví dụ site.db.",
  "Enter a PostgreSQL address that starts with postgres://.": "Nhập địa chỉ PostgreSQL bắt đầu bằng postgres://.",
- "Choose SQLite or PostgreSQL.": "Chọn SQLite hoặc PostgreSQL."
+ "Choose SQLite or PostgreSQL.": "Chọn SQLite hoặc PostgreSQL.",
+ "Connect to Pursae Hub": "Kết nối với Pursae Hub",
+ "Used only for security updates and plugin and theme updates. Without it this site gets none. You can change this later in Settings › License.": "Chỉ dùng cho các bản cập nhật bảo mật và cập nhật plugin, giao diện. Nếu không có nó, trang này sẽ không nhận được bản cập nhật nào. Bạn có thể thay đổi sau trong Cài đặt › Giấy phép.",
+ "Email me about these updates": "Gửi email cho tôi về các bản cập nhật này",
+ "Only about security, plugin and theme updates. Pursae Hub keeps your email address only if you tick this box. You can change this later in your user profile.": "Chỉ về các bản cập nhật bảo mật, plugin và giao diện. Pursae Hub chỉ giữ địa chỉ email của bạn nếu bạn đánh dấu ô này. Bạn có thể thay đổi sau trong hồ sơ người dùng của mình.",
+ "Email me about Pursae security, plugin and theme updates": "Gửi email cho tôi về các bản cập nhật bảo mật, plugin và giao diện của Pursae",
+ "Off unless you turn it on. When on, Pursae Hub keeps this account’s email address only to send news about security, plugin and theme updates; untick to stop them and the address is removed from Pursae within a day.": "Tắt trừ khi bạn bật lên. Khi bật, Pursae Hub chỉ giữ địa chỉ email của tài khoản này để gửi tin về các bản cập nhật bảo mật, plugin và giao diện; bỏ chọn để ngừng nhận và địa chỉ sẽ bị xóa khỏi Pursae trong vòng một ngày.",
+ "Used only for security updates and plugin and theme updates. Off: this site sends nothing to Pursae Hub and gets no security, plugin or theme updates, marketplace or license checks.": "Chỉ dùng cho các bản cập nhật bảo mật và cập nhật plugin, giao diện. Tắt: trang này không gửi gì đến Pursae Hub và không nhận bản cập nhật bảo mật, plugin hay giao diện nào, cũng không có kiểm tra chợ ứng dụng hay giấy phép.",
+ "Updates are off: Pursae Hub is disconnected. Connect it in Settings › License.": "Cập nhật đang tắt: Pursae Hub đã bị ngắt kết nối. Hãy kết nối lại trong Cài đặt › Giấy phép.",
+ "Pursae Hub is disconnected, so the license cannot be checked.": "Pursae Hub đã bị ngắt kết nối nên không thể kiểm tra giấy phép.",
+ "Want e-mails about Pursae security, plugin and theme updates at <code>%s</code>? They stay off until you turn them on.": "Bạn có muốn nhận email về các bản cập nhật bảo mật, plugin và giao diện của Pursae tại <code>%s</code> không? Chúng sẽ tắt cho đến khi bạn bật lên.",
+ "Pursae Hub": "Pursae Hub"
 }

@@ -4954,5 +4954,16 @@
  "The directory for the SQLite file cannot be created:": "د SQLite دوتنې لپاره پوښۍ نه شي جوړېدای:",
  "That path is a directory. Name the database file in it, like site.db.": "دا مسیر یوه پوښۍ ده. په هغې کې د ډیټابېس دوتنې ته نوم ورکړئ، لکه site.db.",
  "Enter a PostgreSQL address that starts with postgres://.": "د PostgreSQL یوه پته ولیکئ چې په postgres:// پیلېږي.",
- "Choose SQLite or PostgreSQL.": "SQLite یا PostgreSQL وټاکئ."
+ "Choose SQLite or PostgreSQL.": "SQLite یا PostgreSQL وټاکئ.",
+ "Connect to Pursae Hub": "له Pursae Hub سره وصل شئ",
+ "Used only for security updates and plugin and theme updates. Without it this site gets none. You can change this later in Settings › License.": "یوازې د امنیتي تازه کېدنو او د پلګین او موضوع تازه کېدنو لپاره کارېږي. له دې پرته دا وېبپاڼه هېڅ تازه کېدنه نه ترلاسه کوي. تاسې کولای شئ دا وروسته په امستنې › جواز کې بدل کړئ.",
+ "Email me about these updates": "د دې تازه کېدنو په اړه برېښنالیک راته ولېږئ",
+ "Only about security, plugin and theme updates. Pursae Hub keeps your email address only if you tick this box. You can change this later in your user profile.": "یوازې د امنیتي، پلګین او موضوع تازه کېدنو په اړه. Pursae Hub ستاسې برېښنالیک پته یوازې هغه وخت ساتي چې تاسې دا بکس په نښه کړئ. تاسې کولای شئ دا وروسته په خپل کارن پېژندپاڼه کې بدل کړئ.",
+ "Email me about Pursae security, plugin and theme updates": "د Pursae د امنیتي، پلګین او موضوع تازه کېدنو په اړه برېښنالیک راته ولېږئ",
+ "Off unless you turn it on. When on, Pursae Hub keeps this account’s email address only to send news about security, plugin and theme updates; untick to stop them and the address is removed from Pursae within a day.": "تر هغو بند وي چې تاسې یې چالان نه کړئ. کله چې چالان وي، Pursae Hub د دې حساب برېښنالیک پته یوازې د امنیتي، پلګین او موضوع تازه کېدنو د خبرونو لېږلو لپاره ساتي؛ د ودرولو لپاره نښه لرې کړئ او پته په یوه ورځ کې له Pursae څخه لرې کېږي.",
+ "Used only for security updates and plugin and theme updates. Off: this site sends nothing to Pursae Hub and gets no security, plugin or theme updates, marketplace or license checks.": "یوازې د امنیتي تازه کېدنو او د پلګین او موضوع تازه کېدنو لپاره کارېږي. بند: دا وېبپاڼه Pursae Hub ته هېڅ نه لېږي او هېڅ امنیتي، پلګین یا موضوع تازه کېدنې، د بازار یا جواز ازموینې نه ترلاسه کوي.",
+ "Updates are off: Pursae Hub is disconnected. Connect it in Settings › License.": "تازه کېدنې بندې دي: Pursae Hub بې‌وصله دی. هغه په امستنې › جواز کې وصل کړئ.",
+ "Pursae Hub is disconnected, so the license cannot be checked.": "Pursae Hub بې‌وصله دی، نو جواز نه شي ازمویل کېدای.",
+ "Want e-mails about Pursae security, plugin and theme updates at <code>%s</code>? They stay off until you turn them on.": "غواړئ د Pursae د امنیتي، پلګین او موضوع تازه کېدنو په اړه برېښنالیکونه په <code>%s</code> ترلاسه کړئ؟ تر هغو بند پاتې کېږي چې تاسې یې چالان کړئ.",
+ "Pursae Hub": "Pursae Hub"
 }

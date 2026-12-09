@@ -4954,5 +4954,16 @@
  "The directory for the SQLite file cannot be created:": "SQLite file olla folder bonait no fare:",
  "That path is a directory. Name the database file in it, like site.db.": "Ei path ében ekkan folder. Iyar butór database file or nam dibá, zeén site.db.",
  "Enter a PostgreSQL address that starts with postgres://.": "postgres:// diyé shuru óyé zé PostgreSQL address hiyan dibá.",
- "Choose SQLite or PostgreSQL.": "SQLite ya PostgreSQL bachi lo."
+ "Choose SQLite or PostgreSQL.": "SQLite ya PostgreSQL bachi lo.",
+ "Connect to Pursae Hub": "Pursae Hub lói connect goró",
+ "Used only for security updates and plugin and theme updates. Without it this site gets none. You can change this later in Settings › License.": "Hódde security update aar plugin aar theme update-or lagi bebohar gorá zay. Ita nó táikle ei site-é kunu update nó fáibo. Tuñí fore Settings › License-ot ita bodolai fariba.",
+ "Email me about these updates": "Ei update-ór bisoe amare email gorón",
+ "Only about security, plugin and theme updates. Pursae Hub keeps your email address only if you tick this box. You can change this later in your user profile.": "Hódde security, plugin aar theme update-ór bisoe. Tuñí ei box-ot tick dile hódde Pursae Hub tuáñr email address rakké. Tuñí fore tuáñr user profile-ot ita bodolai fariba.",
+ "Email me about Pursae security, plugin and theme updates": "Pursae-r security, plugin aar theme update-ór bisoe amare email gorón",
+ "Off unless you turn it on. When on, Pursae Hub keeps this account’s email address only to send news about security, plugin and theme updates; untick to stop them and the address is removed from Pursae within a day.": "Tuñí on nó gorile off takibo. On táikle, Pursae Hub ei account-or email address hódde security, plugin aar theme update-ór hobor pathaibar lagi rakké; bon gorar lagi tick uthaón, aar address ek din-ór bitor Pursae ttu sheli zaibo.",
+ "Used only for security updates and plugin and theme updates. Off: this site sends nothing to Pursae Hub and gets no security, plugin or theme updates, marketplace or license checks.": "Hódde security update aar plugin aar theme update-or lagi bebohar gorá zay. Off: ei site-é Pursae Hub ttu kissu nó patháy, aar kunu security, plugin or theme update, marketplace or license check nó fáy.",
+ "Updates are off: Pursae Hub is disconnected. Connect it in Settings › License.": "Update-ló off ase: Pursae Hub disconnect ói gese. Settings › License-ot connect goró.",
+ "Pursae Hub is disconnected, so the license cannot be checked.": "Pursae Hub disconnect ói gese, ehólla license check nó gorí faré.",
+ "Want e-mails about Pursae security, plugin and theme updates at <code>%s</code>? They stay off until you turn them on.": "<code>%s</code>-ot Pursae-r security, plugin aar theme update-ór bisoe email sáñ ne? Tuñí on nó gora fíyonto ítare off takibo.",
+ "Pursae Hub": "Pursae Hub"
 }

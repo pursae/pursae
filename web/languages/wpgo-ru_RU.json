@@ -4961,5 +4961,16 @@
  "The directory for the SQLite file cannot be created:": "Не удаётся создать каталог для файла SQLite:",
  "That path is a directory. Name the database file in it, like site.db.": "Этот путь — каталог. Укажите в нём имя файла базы данных, например site.db.",
  "Enter a PostgreSQL address that starts with postgres://.": "Введите адрес PostgreSQL, начинающийся с postgres://.",
- "Choose SQLite or PostgreSQL.": "Выберите SQLite или PostgreSQL."
+ "Choose SQLite or PostgreSQL.": "Выберите SQLite или PostgreSQL.",
+ "Connect to Pursae Hub": "Подключиться к Pursae Hub",
+ "Used only for security updates and plugin and theme updates. Without it this site gets none. You can change this later in Settings › License.": "Используется только для обновлений безопасности и обновлений плагинов и тем. Без этого сайт не получает никаких обновлений. Это можно изменить позже в разделе Настройки › Лицензия.",
+ "Email me about these updates": "Присылать мне письма об этих обновлениях",
+ "Only about security, plugin and theme updates. Pursae Hub keeps your email address only if you tick this box. You can change this later in your user profile.": "Только об обновлениях безопасности, плагинов и тем. Pursae Hub хранит ваш адрес электронной почты, только если вы отметите этот флажок. Это можно изменить позже в своём профиле.",
+ "Email me about Pursae security, plugin and theme updates": "Присылать мне письма об обновлениях безопасности, плагинов и тем Pursae",
+ "Off unless you turn it on. When on, Pursae Hub keeps this account’s email address only to send news about security, plugin and theme updates; untick to stop them and the address is removed from Pursae within a day.": "Выключено, пока вы это не включите. Когда включено, Pursae Hub хранит адрес электронной почты этой учётной записи только для того, чтобы присылать новости об обновлениях безопасности, плагинов и тем; снимите флажок, чтобы прекратить рассылку, и адрес будет удалён из Pursae в течение суток.",
+ "Used only for security updates and plugin and theme updates. Off: this site sends nothing to Pursae Hub and gets no security, plugin or theme updates, marketplace or license checks.": "Используется только для обновлений безопасности и обновлений плагинов и тем. Выключено: этот сайт ничего не отправляет в Pursae Hub и не получает обновлений безопасности, плагинов и тем, а также проверок маркетплейса и лицензии.",
+ "Updates are off: Pursae Hub is disconnected. Connect it in Settings › License.": "Обновления выключены: Pursae Hub отключён. Подключите его в разделе Настройки › Лицензия.",
+ "Pursae Hub is disconnected, so the license cannot be checked.": "Pursae Hub отключён, поэтому лицензию проверить невозможно.",
+ "Want e-mails about Pursae security, plugin and theme updates at <code>%s</code>? They stay off until you turn them on.": "Получать письма об обновлениях безопасности, плагинов и тем Pursae на <code>%s</code>? Они выключены, пока вы их не включите.",
+ "Pursae Hub": "Pursae Hub"
 }

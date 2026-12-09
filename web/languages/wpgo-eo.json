@@ -4954,5 +4954,16 @@
  "The directory for the SQLite file cannot be created:": "Ne eblas krei la dosierujon por la SQLite-dosiero:",
  "That path is a directory. Name the database file in it, like site.db.": "Tiu vojo estas dosierujo. Nomu en ĝi la datumbazan dosieron, ekzemple site.db.",
  "Enter a PostgreSQL address that starts with postgres://.": "Enigu PostgreSQL-adreson, kiu komenciĝas per postgres://.",
- "Choose SQLite or PostgreSQL.": "Elektu SQLite aŭ PostgreSQL."
+ "Choose SQLite or PostgreSQL.": "Elektu SQLite aŭ PostgreSQL.",
+ "Connect to Pursae Hub": "Konekti al Pursae Hub",
+ "Used only for security updates and plugin and theme updates. Without it this site gets none. You can change this later in Settings › License.": "Uzata nur por sekurecaj ĝisdatigoj kaj ĝisdatigoj de kromprogramoj kaj etosoj. Sen ĝi ĉi tiu retejo ricevas neniun. Vi povas ŝanĝi tion poste en Agordoj › Permesilo.",
+ "Email me about these updates": "Sendu al mi retmesaĝojn pri ĉi tiuj ĝisdatigoj",
+ "Only about security, plugin and theme updates. Pursae Hub keeps your email address only if you tick this box. You can change this later in your user profile.": "Nur pri sekurecaj, kromprogramaj kaj etosaj ĝisdatigoj. Pursae Hub konservas vian retpoŝtadreson nur se vi markas ĉi tiun skatolon. Vi povas ŝanĝi tion poste en via uzantoprofilo.",
+ "Email me about Pursae security, plugin and theme updates": "Sendu al mi retmesaĝojn pri sekurecaj, kromprogramaj kaj etosaj ĝisdatigoj de Pursae",
+ "Off unless you turn it on. When on, Pursae Hub keeps this account’s email address only to send news about security, plugin and theme updates; untick to stop them and the address is removed from Pursae within a day.": "Malŝaltita, krom se vi ŝaltas ĝin. Kiam ŝaltita, Pursae Hub konservas la retpoŝtadreson de ĉi tiu konto nur por sendi novaĵojn pri sekurecaj, kromprogramaj kaj etosaj ĝisdatigoj; malmarku por ĉesigi ilin, kaj la adreso estas forigita el Pursae ene de unu tago.",
+ "Used only for security updates and plugin and theme updates. Off: this site sends nothing to Pursae Hub and gets no security, plugin or theme updates, marketplace or license checks.": "Uzata nur por sekurecaj ĝisdatigoj kaj ĝisdatigoj de kromprogramoj kaj etosoj. Malŝaltita: ĉi tiu retejo sendas nenion al Pursae Hub kaj ricevas neniujn sekurecajn, kromprogramajn aŭ etosajn ĝisdatigojn, nek kontrolojn de vendoplaco aŭ permesilo.",
+ "Updates are off: Pursae Hub is disconnected. Connect it in Settings › License.": "Ĝisdatigoj estas malŝaltitaj: Pursae Hub estas malkonektita. Konektu ĝin en Agordoj › Permesilo.",
+ "Pursae Hub is disconnected, so the license cannot be checked.": "Pursae Hub estas malkonektita, do la permesilo ne povas esti kontrolata.",
+ "Want e-mails about Pursae security, plugin and theme updates at <code>%s</code>? They stay off until you turn them on.": "Ĉu vi volas retmesaĝojn pri sekurecaj, kromprogramaj kaj etosaj ĝisdatigoj de Pursae ĉe <code>%s</code>? Ili restas malŝaltitaj ĝis vi ŝaltas ilin.",
+ "Pursae Hub": "Pursae Hub"
 }

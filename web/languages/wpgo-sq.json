@@ -4954,5 +4954,16 @@
  "The directory for the SQLite file cannot be created:": "S’mund të krijohet drejtoria për kartelën SQLite:",
  "That path is a directory. Name the database file in it, like site.db.": "Ai shteg është drejtori. Jepni në të emrin e kartelës së bazës së të dhënave, p.sh. site.db.",
  "Enter a PostgreSQL address that starts with postgres://.": "Jepni një adresë PostgreSQL që fillon me postgres://.",
- "Choose SQLite or PostgreSQL.": "Zgjidhni SQLite ose PostgreSQL."
+ "Choose SQLite or PostgreSQL.": "Zgjidhni SQLite ose PostgreSQL.",
+ "Connect to Pursae Hub": "Lidhu me Pursae Hub",
+ "Used only for security updates and plugin and theme updates. Without it this site gets none. You can change this later in Settings › License.": "Përdoret vetëm për përditësime sigurie dhe përditësime shtojcash dhe temash. Pa të, ky sajt nuk merr asnjë. Këtë mund ta ndryshoni më vonë te Rregullime › Licencë.",
+ "Email me about these updates": "Dërgomë email për këto përditësime",
+ "Only about security, plugin and theme updates. Pursae Hub keeps your email address only if you tick this box. You can change this later in your user profile.": "Vetëm për përditësime sigurie, shtojcash dhe temash. Pursae Hub e mban adresën tuaj email vetëm nëse i vini shenjë kësaj kutie. Këtë mund ta ndryshoni më vonë te profili juaj i përdoruesit.",
+ "Email me about Pursae security, plugin and theme updates": "Dërgomë email për përditësimet e sigurisë, shtojcave dhe temave të Pursae",
+ "Off unless you turn it on. When on, Pursae Hub keeps this account’s email address only to send news about security, plugin and theme updates; untick to stop them and the address is removed from Pursae within a day.": "Joaktive, veç nëse e aktivizoni. Kur është aktive, Pursae Hub e mban adresën email të kësaj llogarie vetëm për të dërguar lajme mbi përditësimet e sigurisë, shtojcave dhe temave; hiqni shenjën për t’i ndalur dhe adresa hiqet nga Pursae brenda një dite.",
+ "Used only for security updates and plugin and theme updates. Off: this site sends nothing to Pursae Hub and gets no security, plugin or theme updates, marketplace or license checks.": "Përdoret vetëm për përditësime sigurie dhe përditësime shtojcash dhe temash. Joaktive: ky sajt nuk i dërgon asgjë Pursae Hub dhe nuk merr përditësime sigurie, shtojcash apo temash, as kontrolle tregu apo licence.",
+ "Updates are off: Pursae Hub is disconnected. Connect it in Settings › License.": "Përditësimet janë joaktive: Pursae Hub është i shkëputur. Lidheni te Rregullime › Licencë.",
+ "Pursae Hub is disconnected, so the license cannot be checked.": "Pursae Hub është i shkëputur, ndaj licenca s’mund të kontrollohet.",
+ "Want e-mails about Pursae security, plugin and theme updates at <code>%s</code>? They stay off until you turn them on.": "Doni email-e për përditësimet e sigurisë, shtojcave dhe temave të Pursae te <code>%s</code>? Mbeten joaktive, deri sa t’i aktivizoni.",
+ "Pursae Hub": "Pursae Hub"
 }

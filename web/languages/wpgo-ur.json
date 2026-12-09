@@ -4954,5 +4954,16 @@
  "The directory for the SQLite file cannot be created:": "SQLite فائل کے لیے ڈائریکٹری نہیں بنائی جا سکتی:",
  "That path is a directory. Name the database file in it, like site.db.": "یہ پاتھ ایک ڈائریکٹری ہے۔ اس میں ڈیٹا بیس فائل کا نام دیں، جیسے site.db۔",
  "Enter a PostgreSQL address that starts with postgres://.": "ایسا PostgreSQL پتہ درج کریں جو postgres:// سے شروع ہو۔",
- "Choose SQLite or PostgreSQL.": "SQLite یا PostgreSQL منتخب کریں۔"
+ "Choose SQLite or PostgreSQL.": "SQLite یا PostgreSQL منتخب کریں۔",
+ "Connect to Pursae Hub": "Pursae Hub سے منسلک کریں",
+ "Used only for security updates and plugin and theme updates. Without it this site gets none. You can change this later in Settings › License.": "صرف سیکیورٹی اپ ڈیٹس اور پلگ ان و تھیم اپ ڈیٹس کے لیے استعمال ہوتا ہے۔ اس کے بغیر اس سائٹ کو کوئی اپ ڈیٹ نہیں ملتی۔ آپ اسے بعد میں ترتیبات › لائسنس میں تبدیل کر سکتے ہیں۔",
+ "Email me about these updates": "ان اپ ڈیٹس کے بارے میں مجھے ای میل کریں",
+ "Only about security, plugin and theme updates. Pursae Hub keeps your email address only if you tick this box. You can change this later in your user profile.": "صرف سیکیورٹی، پلگ ان اور تھیم اپ ڈیٹس کے بارے میں۔ Pursae Hub آپ کا ای میل پتہ صرف تب رکھتا ہے جب آپ اس خانے پر نشان لگائیں۔ آپ اسے بعد میں اپنی صارف پروفائل میں تبدیل کر سکتے ہیں۔",
+ "Email me about Pursae security, plugin and theme updates": "Pursae سیکیورٹی، پلگ ان اور تھیم اپ ڈیٹس کے بارے میں مجھے ای میل کریں",
+ "Off unless you turn it on. When on, Pursae Hub keeps this account’s email address only to send news about security, plugin and theme updates; untick to stop them and the address is removed from Pursae within a day.": "جب تک آپ آن نہ کریں، بند رہتا ہے۔ آن ہونے پر، Pursae Hub اس اکاؤنٹ کا ای میل پتہ صرف سیکیورٹی، پلگ ان اور تھیم اپ ڈیٹس کی خبریں بھیجنے کے لیے رکھتا ہے؛ انہیں روکنے کے لیے نشان ہٹا دیں اور پتہ ایک دن کے اندر Pursae سے ہٹا دیا جاتا ہے۔",
+ "Used only for security updates and plugin and theme updates. Off: this site sends nothing to Pursae Hub and gets no security, plugin or theme updates, marketplace or license checks.": "صرف سیکیورٹی اپ ڈیٹس اور پلگ ان و تھیم اپ ڈیٹس کے لیے استعمال ہوتا ہے۔ بند: یہ سائٹ Pursae Hub کو کچھ نہیں بھیجتی اور اسے کوئی سیکیورٹی، پلگ ان یا تھیم اپ ڈیٹ، مارکیٹ پلیس یا لائسنس کی جانچ نہیں ملتی۔",
+ "Updates are off: Pursae Hub is disconnected. Connect it in Settings › License.": "اپ ڈیٹس بند ہیں: Pursae Hub منقطع ہے۔ اسے ترتیبات › لائسنس میں منسلک کریں۔",
+ "Pursae Hub is disconnected, so the license cannot be checked.": "Pursae Hub منقطع ہے، اس لیے لائسنس کی جانچ نہیں ہو سکتی۔",
+ "Want e-mails about Pursae security, plugin and theme updates at <code>%s</code>? They stay off until you turn them on.": "کیا آپ <code>%s</code> پر Pursae سیکیورٹی، پلگ ان اور تھیم اپ ڈیٹس کے بارے میں ای میلز چاہتے ہیں؟ جب تک آپ آن نہ کریں، یہ بند رہتی ہیں۔",
+ "Pursae Hub": "Pursae Hub"
 }

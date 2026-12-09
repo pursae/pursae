@@ -4954,5 +4954,16 @@
  "The directory for the SQLite file cannot be created:": "Hindi magawa ang directory para sa SQLite file:",
  "That path is a directory. Name the database file in it, like site.db.": "Isang directory ang path na iyan. Pangalanan ang database file sa loob nito, tulad ng site.db.",
  "Enter a PostgreSQL address that starts with postgres://.": "Maglagay ng PostgreSQL address na nagsisimula sa postgres://.",
- "Choose SQLite or PostgreSQL.": "Piliin ang SQLite o PostgreSQL."
+ "Choose SQLite or PostgreSQL.": "Piliin ang SQLite o PostgreSQL.",
+ "Connect to Pursae Hub": "Kumonekta sa Pursae Hub",
+ "Used only for security updates and plugin and theme updates. Without it this site gets none. You can change this later in Settings › License.": "Ginagamit lang para sa mga update sa seguridad at mga update sa plugin at tema. Kung wala ito, walang matatanggap ang site na ito. Mababago mo ito mamaya sa Mga Setting › License.",
+ "Email me about these updates": "Padalhan ako ng email tungkol sa mga update na ito",
+ "Only about security, plugin and theme updates. Pursae Hub keeps your email address only if you tick this box. You can change this later in your user profile.": "Tungkol lang sa mga update sa seguridad, plugin at tema. Itinatago lang ng Pursae Hub ang iyong email address kung lalagyan mo ng tsek ang kahong ito. Mababago mo ito mamaya sa iyong user profile.",
+ "Email me about Pursae security, plugin and theme updates": "Padalhan ako ng email tungkol sa mga update sa seguridad, plugin at tema ng Pursae",
+ "Off unless you turn it on. When on, Pursae Hub keeps this account’s email address only to send news about security, plugin and theme updates; untick to stop them and the address is removed from Pursae within a day.": "Naka-off maliban kung i-on mo. Kapag naka-on, itinatago ng Pursae Hub ang email address ng account na ito para lang magpadala ng balita tungkol sa mga update sa seguridad, plugin at tema; alisin ang tsek para huminto ang mga ito at aalisin ang address sa Pursae sa loob ng isang araw.",
+ "Used only for security updates and plugin and theme updates. Off: this site sends nothing to Pursae Hub and gets no security, plugin or theme updates, marketplace or license checks.": "Ginagamit lang para sa mga update sa seguridad at mga update sa plugin at tema. Naka-off: walang ipinapadala ang site na ito sa Pursae Hub at hindi ito tumatanggap ng mga update sa seguridad, plugin o tema, o mga pagsusuri sa marketplace o license.",
+ "Updates are off: Pursae Hub is disconnected. Connect it in Settings › License.": "Naka-off ang mga update: nakadiskonekta ang Pursae Hub. Ikonekta ito sa Mga Setting › License.",
+ "Pursae Hub is disconnected, so the license cannot be checked.": "Nakadiskonekta ang Pursae Hub, kaya hindi masusuri ang license.",
+ "Want e-mails about Pursae security, plugin and theme updates at <code>%s</code>? They stay off until you turn them on.": "Gusto mo ba ng mga email tungkol sa mga update sa seguridad, plugin at tema ng Pursae sa <code>%s</code>? Mananatiling naka-off ang mga ito hangga't hindi mo ini-on.",
+ "Pursae Hub": "Pursae Hub"
 }

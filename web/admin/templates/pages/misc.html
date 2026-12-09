@@ -38,7 +38,7 @@
 <p><input name="version" value="{{.Previous}}" type="hidden" /><input type="submit" name="reinstall" id="reinstall" class="button" value="Reinstall version {{.Previous}}" /></p>
 </form>
 {{end}}
-{{if not .Hub}}<p class="description">Update checks are off: no Pursae Manager is configured.</p>{{end}}
+{{if .HubDisconnected}}<p class="description">Updates are off: Pursae Hub is disconnected. Connect it in Settings &rsaquo; License.</p>{{else if not .Hub}}<p class="description">Update checks are off: no Pursae Manager is configured.</p>{{end}}
 {{with .AutoUpdate}}
 <h2 id="core-auto-updates">Automatic updates</h2>
 <form method="post" action="/wp-admin/update-core?action=core-auto-update" name="core-auto-update" class="upgrade">
@@ -142,6 +142,12 @@
 {{if .Status.Packages}}<tr><th scope="row">Private packages</th><td>{{range $i, $p := .Status.Packages}}{{if $i}}, {{end}}<code>{{$p}}</code>{{end}}</td></tr>{{end}}
 {{end}}
 {{if .Checked}}<tr><th scope="row">Last checked</th><td>{{.Checked}}</td></tr>{{end}}
+{{if .HubConfigured}}<tr>
+<th scope="row">Pursae Hub</th>
+<td><fieldset><legend class="screen-reader-text"><span>Pursae Hub</span></legend>
+<input type="hidden" name="pursae_hub" value="0" /><label for="pursae_hub"><input name="pursae_hub" type="checkbox" id="pursae_hub" value="1"{{if .HubConnected}} checked="checked"{{end}} /> Connect to Pursae Hub</label>
+<p class="description">Used only for security updates and plugin and theme updates. Off: this site sends nothing to Pursae Hub and gets no security, plugin or theme updates, marketplace or license checks.</p></fieldset></td>
+</tr>{{end}}
 <tr>
 <th scope="row">Usage statistics</th>
 <td><fieldset><legend class="screen-reader-text"><span>Usage statistics</span></legend>
@@ -149,7 +155,7 @@
 <p class="description">On: the daily check sends the site address, Pursae version, language, operating system, active theme, the list of installed plugins and themes, and install, activate and update events. Off: only the site address, Pursae version and license key are sent, which updates need; no inventory and no events.</p></fieldset></td>
 </tr>
 </table>
-{{if not .Hub}}<p class="description">No Pursae Manager is configured, so the key cannot be checked.</p>{{end}}
+{{if not .HubConfigured}}<p class="description">No Pursae Manager is configured, so the key cannot be checked.</p>{{end}}
 <p class="submit"><input type="submit" name="submit" id="submit" class="button button-primary" value="Save Changes" /> {{if .Key}}<input type="submit" name="check" id="check" class="button" value="Check now" />{{end}}</p>
 </form>
 </div>
@@ -205,91 +211,81 @@
 {{end}}{{template "admin-footer" .}}{{end}}
 
 {{define "admin/about"}}{{template "admin-header" .}}{{with .Data}}
-<div class="wrap px px-about">
-	<h1 class="screen-reader-text">About Pursae</h1>
-	<div class="px-about__page">
-	<header class="px-about__hero">
-		<div class="px-about__big" aria-hidden="true"><div class="px-about__float"><span class="px-about__tilt">{{template "pursae-mark-white" 170}}</span></div></div>
-		<div class="px-hero__brand">{{template "pursae-mark-white" 40}}<div><b translate="no">Pursae</b><span>1:1 WordPress clone, rewritten in Go.</span></div></div>
-		<h2 class="px-about__title">The WordPress you know, <span>rebuilt in Go.</span></h2>
-		<p class="px-about__lede">Rewritten from the ground up: one fast binary, PostgreSQL or SQLite, the real admin, the block editor, a page builder and sandboxed plugins.</p>
-		<a class="px-hero__ver" href="https://github.com/pursae/pursae/releases/tag/v{{.Version}}" target="_blank" rel="noopener">What&#8217;s new in {{.Version}}</a>
-		<div class="px-hero__actions"><a class="px-btn" href="/wp-admin/">Back to the Dashboard</a><a class="px-btn px-btn--line" href="/wp-admin/plugins">Browse plugins</a>{{template "pursae-eco" ""}}</div>
-	</header>
-	<div class="px-stats">
-		<div class="px-stat"><b>{{.Version}}</b><span>Pursae version</span></div>
-		<div class="px-stat"><b>{{.Go}}</b><span>Go runtime</span></div>
-		<div class="px-stat">{{if .SQLite}}<b translate="no">SQLite<small>Beta</small></b>{{else}}<b translate="no">PostgreSQL 17</b>{{end}}<span>Database</span></div>
-		<div class="px-stat"><b translate="no">WebAssembly</b><span>Sandboxed plugins</span></div>
-		<div class="px-stat"><b translate="no">GPL</b><span>License</span></div>
+<div class="wrap pursae-about-classic">
+	<h1>About Pursae</h1>
+	<div class="pac-top"><div class="pac-intro">
+	<p class="pac-title">The WordPress you know, <span>rebuilt in Go.</span></p>
+	<p class="pac-lede">Rewritten from the ground up: one fast binary, PostgreSQL or SQLite, the real admin, the block editor, a page builder and sandboxed plugins.</p>
+	<p class="pac-actions"><a class="button button-primary" href="/wp-admin/">Back to the Dashboard</a> <a class="button" href="/wp-admin/plugins">Browse plugins</a> <a href="https://github.com/pursae/pursae/releases/tag/v{{.Version}}" target="_blank" rel="noopener">What&#8217;s new in {{.Version}}</a></p>
+	</div>
+	<table class="widefat striped pac-facts">
+		<tbody>
+			<tr><th scope="row">Pursae version</th><td>{{.Version}}</td></tr>
+			<tr><th scope="row">Go runtime</th><td>{{.Go}}</td></tr>
+			<tr><th scope="row">Database</th><td translate="no">{{if .SQLite}}SQLite (Beta){{else}}PostgreSQL 17{{end}}</td></tr>
+			<tr><th scope="row">Sandboxed plugins</th><td translate="no">WebAssembly</td></tr>
+			<tr><th scope="row">License</th><td translate="no">GPL</td></tr>
+		</tbody>
+	</table></div>
+
+	<h2>Feels like WordPress. Runs like Go.</h2>
+	<p class="description">Pursae and WordPress on the same machine, measured 9 November 2026.</p>
+	<table class="widefat striped pac-bench">
+		<thead><tr><th scope="col"></th><th scope="col" translate="no">Pursae</th><th scope="col" translate="no">WordPress</th><th scope="col"></th></tr></thead>
+		<tbody>
+			<tr><th scope="row">Single post, no cache</th><td>394 req/s</td><td>58 req/s</td><td>6.8&times; faster</td></tr>
+			<tr><th scope="row">With common plugins</th><td>232 req/s</td><td>19 req/s</td><td>12&times; faster</td></tr>
+			<tr><th scope="row">Home page database queries</th><td>16</td><td>139</td><td>8.7&times; fewer</td></tr>
+			<tr><th scope="row">Idle memory</th><td>95 MiB</td><td>233 MiB</td><td>2.5&times; less</td></tr>
+		</tbody>
+	</table>
+
+	<h2>Core</h2>
+	<p class="description">What you get out of the box.</p>
+	<div class="pac-grid">
+		<div class="card"><h3><span class="dashicons dashicons-admin-generic" aria-hidden="true"></span> One binary</h3><p>Admin, REST API, themes, media and cron compiled into a single Go binary with its assets embedded. No PHP, no extensions, no FPM pool.</p></div>
+		<div class="card"><h3><span class="dashicons dashicons-database" aria-hidden="true"></span> PostgreSQL or SQLite</h3><p>Typed tables with JSONB and full-text search on PostgreSQL 17, or a single SQLite file for small sites (beta).</p></div>
+		<div class="card"><h3><span class="dashicons dashicons-admin-appearance" aria-hidden="true"></span> The real WordPress admin</h3><p>The WordPress admin markup and CSS you already know, ported 1:1, running on a Go server.</p></div>
+		<div class="card"><h3><span class="dashicons dashicons-shield-alt" aria-hidden="true"></span> Secure by default</h3><p>Protections live in the core and are on from the first request. Multi-role capabilities with per-user allow and deny.</p></div>
+		<div class="card"><h3><span class="dashicons dashicons-lock" aria-hidden="true"></span> Sandboxed plugins</h3><p>Plugins are signed WebAssembly modules that ask for permissions on activation. A misbehaving plugin is stopped, not your site.</p></div>
+		<div class="card"><h3><span class="dashicons dashicons-format-chat" aria-hidden="true"></span> Built-in MCP server</h3><p>Let AI assistants manage your site through the Model Context Protocol, signed in with OAuth 2.1 or an Application Password.</p></div>
 	</div>
 
-	<section class="px-sec px-sec--light">
-		<div class="px-sec__head"><h2>Feels like WordPress. Runs like Go.</h2><p>Pursae and WordPress on the same machine, measured 9 November 2026.</p></div>
-		<div class="px-bench">
-			<div class="px-bench__card"><div class="px-bench__top"><h3>Single post, no cache</h3><em>6.8&times; faster</em></div>
-				<div class="px-bar px-bar--px"><span translate="no">Pursae</span><i class="px-bar__w100"></i><b>394 req/s</b></div>
-				<div class="px-bar"><span translate="no">WordPress</span><i class="px-bar__w15"></i><b>58 req/s</b></div></div>
-			<div class="px-bench__card"><div class="px-bench__top"><h3>With common plugins</h3><em>12&times; faster</em></div>
-				<div class="px-bar px-bar--px"><span translate="no">Pursae</span><i class="px-bar__w100"></i><b>232 req/s</b></div>
-				<div class="px-bar"><span translate="no">WordPress</span><i class="px-bar__w8"></i><b>19 req/s</b></div></div>
-			<div class="px-bench__card"><div class="px-bench__top"><h3>Home page database queries</h3><em>8.7&times; fewer</em></div>
-				<div class="px-bar px-bar--px"><span translate="no">Pursae</span><i class="px-bar__w12"></i><b>16</b></div>
-				<div class="px-bar"><span translate="no">WordPress</span><i class="px-bar__w100"></i><b>139</b></div></div>
-			<div class="px-bench__card"><div class="px-bench__top"><h3>Idle memory</h3><em>2.5&times; less</em></div>
-				<div class="px-bar px-bar--px"><span translate="no">Pursae</span><i class="px-bar__w41"></i><b>95 MiB</b></div>
-				<div class="px-bar"><span translate="no">WordPress</span><i class="px-bar__w100"></i><b>233 MiB</b></div></div>
-		</div>
-	</section>
+	<h2>Plugins and features</h2>
+	<p class="description">Built into the binary. Switch on what you need from the Plugins screen.</p>
+	<table class="widefat striped pac-features">
+		<tbody>
+			<tr><th scope="row"><span class="dashicons dashicons-edit" aria-hidden="true"></span> Pursae Editor</th><td>The block editor on Pursae&#8217;s REST API. The Classic Editor is built in too.</td></tr>
+			<tr><th scope="row"><span class="dashicons dashicons-layout" aria-hidden="true"></span> Pursae Web Builder</th><td>A visual page and theme builder: edit in place, publish fast static HTML. Theme Builder with display conditions.</td></tr>
+			<tr><th scope="row"><span class="dashicons dashicons-cart" aria-hidden="true"></span> Pursae Commerce</th><td>A full store: products, orders, checkout, payments and ready-made store themes.</td></tr>
+			<tr><th scope="row"><span class="dashicons dashicons-translation" aria-hidden="true"></span> Pursae Multi Language</th><td>Translate posts, pages, terms and menus, with a language switcher.</td></tr>
+			<tr><th scope="row"><span class="dashicons dashicons-email-alt" aria-hidden="true"></span> Pursae Contact Form</th><td>Drag-and-drop forms, mail templates and submissions.</td></tr>
+			<tr><th scope="row"><span class="dashicons dashicons-feedback" aria-hidden="true"></span> Pursae Custom Fields</th><td>Field groups for posts, terms, users and options, with a visual rule builder.</td></tr>
+			<tr><th scope="row"><span class="dashicons dashicons-chart-line" aria-hidden="true"></span> Pursae SEO</th><td>Titles, meta, Open Graph, schema, sitemaps, redirects and an analysis box in both editors.</td></tr>
+			<tr><th scope="row"><span class="dashicons dashicons-performance" aria-hidden="true"></span> Pursae Cache</th><td>Page cache with tag-based purges, a crawler and page optimizations behind any web server.</td></tr>
+			<tr><th scope="row"><span class="dashicons dashicons-cloud" aria-hidden="true"></span> Pursae CDN</th><td>Rewrite assets to a pull CDN and purge Pursae Cache and your CDNs together.</td></tr>
+			<tr><th scope="row"><span class="dashicons dashicons-rest-api" aria-hidden="true"></span> Pursae Headless</th><td>Use Pursae as a content backend for your own front end.</td></tr>
+			<tr><th scope="row"><span class="dashicons dashicons-privacy" aria-hidden="true"></span> Pursae Security</th><td>Login protection, two-factor authentication, sessions and an audit log.</td></tr>
+			<tr><th scope="row"><span class="dashicons dashicons-groups" aria-hidden="true"></span> Pursae Forum</th><td>Forums, topics and replies on your own site, with templates you can edit.</td></tr>
+			<tr><th scope="row"><span class="dashicons dashicons-hammer" aria-hidden="true"></span> Pursae Maintenance</th><td>Maintenance and coming-soon modes that never get cached.</td></tr>
+			<tr><th scope="row"><span class="dashicons dashicons-email" aria-hidden="true"></span> Pursae SMTP</th><td>Reliable email delivery with logs and a dashboard report.</td></tr>
+			<tr><th scope="row"><span class="dashicons dashicons-megaphone" aria-hidden="true"></span> Pursae Cookie</th><td>Consent banner and cookie controls.</td></tr>
+			<tr><th scope="row"><span class="dashicons dashicons-admin-users" aria-hidden="true"></span> No Gravatar</th><td>Avatars come from your own Media Library. Nothing about your visitors is sent to a third party.</td></tr>
+		</tbody>
+	</table>
 
-	<section class="px-sec">
-		<div class="px-sec__head"><h2>Core</h2><p>What you get out of the box.</p></div>
-		<div class="px-grid">
-			<div class="px-card"><span class="px-ico px-ico--blu"><span class="dashicons dashicons-admin-generic" aria-hidden="true"></span></span><h3>One binary</h3><p>Admin, REST API, themes, media and cron compiled into a single Go binary with its assets embedded. No PHP, no extensions, no FPM pool.</p></div>
-			<div class="px-card"><span class="px-ico px-ico--peach"><span class="dashicons dashicons-database" aria-hidden="true"></span></span><h3>PostgreSQL or SQLite</h3><p>Typed tables with JSONB and full-text search on PostgreSQL 17, or a single SQLite file for small sites (beta).</p></div>
-			<div class="px-card"><span class="px-ico px-ico--mint"><span class="dashicons dashicons-admin-appearance" aria-hidden="true"></span></span><h3>The real WordPress admin</h3><p>The WordPress admin markup and CSS you already know, ported 1:1, running on a Go server.</p></div>
-			<div class="px-card"><span class="px-ico px-ico--lilac"><span class="dashicons dashicons-shield-alt" aria-hidden="true"></span></span><h3>Secure by default</h3><p>Protections live in the core and are on from the first request. Multi-role capabilities with per-user allow and deny.</p></div>
-			<div class="px-card"><span class="px-ico"><span class="dashicons dashicons-lock" aria-hidden="true"></span></span><h3>Sandboxed plugins</h3><p>Plugins are signed WebAssembly modules that ask for permissions on activation. A misbehaving plugin is stopped, not your site.</p></div>
-			<div class="px-card"><span class="px-ico px-ico--peach"><span class="dashicons dashicons-format-chat" aria-hidden="true"></span></span><h3>Built-in MCP server</h3><p>Let AI assistants manage your site through the Model Context Protocol, signed in with OAuth 2.1 or an Application Password.</p></div>
-		</div>
-	</section>
-
-	<section class="px-sec px-sec--light">
-		<div class="px-sec__head"><h2>Plugins and features</h2><p>Built into the binary. Switch on what you need from the Plugins screen.</p></div>
-		<div class="px-list">
-			<div class="px-row"><span class="px-ico"><span class="dashicons dashicons-edit" aria-hidden="true"></span></span><div><h3>Pursae Editor</h3><p>The block editor on Pursae&#8217;s REST API. The Classic Editor is built in too.</p></div></div>
-			<div class="px-row"><span class="px-ico px-ico--peach"><span class="dashicons dashicons-layout" aria-hidden="true"></span></span><div><h3>Pursae Web Builder</h3><p>A visual page and theme builder: edit in place, publish fast static HTML. Theme Builder with display conditions.</p></div></div>
-			<div class="px-row"><span class="px-ico px-ico--mint"><span class="dashicons dashicons-cart" aria-hidden="true"></span></span><div><h3>Pursae Commerce</h3><p>A full store: products, orders, checkout, payments and ready-made store themes.</p></div></div>
-			<div class="px-row"><span class="px-ico px-ico--lilac"><span class="dashicons dashicons-translation" aria-hidden="true"></span></span><div><h3>Pursae Multi Language</h3><p>Translate posts, pages, terms and menus, with a language switcher.</p></div></div>
-			<div class="px-row"><span class="px-ico"><span class="dashicons dashicons-email-alt" aria-hidden="true"></span></span><div><h3>Pursae Contact Form</h3><p>Drag-and-drop forms, mail templates and submissions.</p></div></div>
-			<div class="px-row"><span class="px-ico px-ico--peach"><span class="dashicons dashicons-feedback" aria-hidden="true"></span></span><div><h3>Pursae Custom Fields</h3><p>Field groups for posts, terms, users and options, with a visual rule builder.</p></div></div>
-			<div class="px-row"><span class="px-ico px-ico--mint"><span class="dashicons dashicons-chart-line" aria-hidden="true"></span></span><div><h3>Pursae SEO</h3><p>Titles, meta, Open Graph, schema, sitemaps, redirects and an analysis box in both editors.</p></div></div>
-			<div class="px-row"><span class="px-ico px-ico--lilac"><span class="dashicons dashicons-performance" aria-hidden="true"></span></span><div><h3>Pursae Cache</h3><p>Page cache with tag-based purges, a crawler and page optimizations behind any web server.</p></div></div>
-			<div class="px-row"><span class="px-ico"><span class="dashicons dashicons-cloud" aria-hidden="true"></span></span><div><h3>Pursae CDN</h3><p>Rewrite assets to a pull CDN and purge Pursae Cache and your CDNs together.</p></div></div>
-			<div class="px-row"><span class="px-ico px-ico--peach"><span class="dashicons dashicons-rest-api" aria-hidden="true"></span></span><div><h3>Pursae Headless</h3><p>Use Pursae as a content backend for your own front end.</p></div></div>
-			<div class="px-row"><span class="px-ico px-ico--mint"><span class="dashicons dashicons-privacy" aria-hidden="true"></span></span><div><h3>Pursae Security</h3><p>Login protection, two-factor authentication, sessions and an audit log.</p></div></div>
-			<div class="px-row"><span class="px-ico px-ico--lilac"><span class="dashicons dashicons-groups" aria-hidden="true"></span></span><div><h3>Pursae Forum</h3><p>Forums, topics and replies on your own site, with templates you can edit.</p></div></div>
-			<div class="px-row"><span class="px-ico"><span class="dashicons dashicons-hammer" aria-hidden="true"></span></span><div><h3>Pursae Maintenance</h3><p>Maintenance and coming-soon modes that never get cached.</p></div></div>
-			<div class="px-row"><span class="px-ico px-ico--peach"><span class="dashicons dashicons-email" aria-hidden="true"></span></span><div><h3>Pursae SMTP</h3><p>Reliable email delivery with logs and a dashboard report.</p></div></div>
-			<div class="px-row"><span class="px-ico px-ico--mint"><span class="dashicons dashicons-megaphone" aria-hidden="true"></span></span><div><h3>Pursae Cookie</h3><p>Consent banner and cookie controls.</p></div></div>
-			<div class="px-row"><span class="px-ico px-ico--lilac"><span class="dashicons dashicons-admin-users" aria-hidden="true"></span></span><div><h3>No Gravatar</h3><p>Avatars come from your own Media Library. Nothing about your visitors is sent to a third party.</p></div></div>
-		</div>
-	</section>
-
-	<section class="px-sec">
-		<div class="px-sec__head"><h2>Ecosystem</h2><p>Community, marketplace, hosting and docs around the core.</p></div>
-		<div class="px-grid">
-			<a class="px-ecard" href="https://pursae.com/forum/" target="_blank" rel="noopener"><span class="px-ecard__go" translate="no">pursae.com/forum</span><span class="px-ico"><span class="dashicons dashicons-format-chat" aria-hidden="true"></span></span><h3><span translate="no">Pursae Forum</span></h3><p>Ask questions, report bugs and share what you built with the community.</p></a>
-			<a class="px-ecard" href="https://pursae.com/market/" target="_blank" rel="noopener"><span class="px-ecard__go" translate="no">pursae.com/market</span><span class="px-ico px-ico--mint"><span class="dashicons dashicons-store" aria-hidden="true"></span></span><h3><span translate="no">Pursae Market</span></h3><p>Signed plugins and themes, checked by checksum and signature before they install.</p></a>
-			<a class="px-ecard" href="https://mypursae.com/" target="_blank" rel="noopener"><span class="px-ecard__go" translate="no">mypursae.com</span><span class="px-ico px-ico--blu"><span class="dashicons dashicons-cloud" aria-hidden="true"></span></span><h3><span translate="no">Pursae Hosting</span> <span class="px-ecard__tag px-ecard__tag--new">New</span></h3><p>Managed Pursae sites with SSL. Beta users get the first three months free, then $5 a month.</p></a>
-			<a class="px-ecard" aria-disabled="true"><span class="px-ecard__go">Soon</span><span class="px-ico px-ico--lilac"><span class="dashicons dashicons-groups" aria-hidden="true"></span></span><h3>Discord channel <span class="px-ecard__tag">Soon</span></h3><p>Chat with the team and other Pursae builders.</p></a>
-			<a class="px-ecard" href="https://pitch.pursae.com/" target="_blank" rel="noopener"><span class="px-ecard__go" translate="no">pitch.pursae.com</span><span class="px-ico px-ico--peach"><span class="dashicons dashicons-slides" aria-hidden="true"></span></span><h3><span translate="no">Pursae Pitch</span></h3><p>Where Pursae is going: the vision, the product and the roadmap in one deck.</p></a>
-			<a class="px-ecard" href="https://pursae.com/docs/" target="_blank" rel="noopener"><span class="px-ecard__go" translate="no">pursae.com/docs</span><span class="px-ico"><span class="dashicons dashicons-book-alt" aria-hidden="true"></span></span><h3>Developer docs</h3><p>Plugins in Go with the Pursae SDK, themes, the REST API, hooks and operations.</p></a>
-		</div>
-	</section>
+	<h2>Ecosystem</h2>
+	<p class="description">Community, marketplace, hosting and docs around the core.</p>
+	<ul class="pac-links">
+		<li><a href="https://pursae.com/forum/" target="_blank" rel="noopener" translate="no">Pursae Forum</a> <span>Ask questions, report bugs and share what you built with the community.</span></li>
+		<li><a href="https://pursae.com/market/" target="_blank" rel="noopener" translate="no">Pursae Market</a> <span>Signed plugins and themes, checked by checksum and signature before they install.</span></li>
+		<li><a href="https://mypursae.com/" target="_blank" rel="noopener" translate="no">Pursae Hosting</a> <span>Managed Pursae sites with SSL. Beta users get the first three months free, then $5 a month.</span></li>
+		<li><a href="https://pitch.pursae.com/" target="_blank" rel="noopener" translate="no">Pursae Pitch</a> <span>Where Pursae is going: the vision, the product and the roadmap in one deck.</span></li>
+		<li><a href="https://pursae.com/docs/" target="_blank" rel="noopener">Developer docs</a> <span>Plugins in Go with the Pursae SDK, themes, the REST API, hooks and operations.</span></li>
+	</ul>
 
 	<section class="px-sec pursae-team" id="team" aria-labelledby="pursae-team-title">
-		<div class="px-sec__head"><h2 id="pursae-team-title">Our team</h2><p>The small team that builds, tests and designs Pursae.</p></div>
+		<h2 id="pursae-team-title">Our team</h2><p class="description">The small team that builds, tests and designs Pursae.</p>
 		<ul class="pursae-team__grid">
 			<li class="pursae-team-card pursae-team-card--bora"><div class="pursae-team-card__photo"><img src="/wp-admin/assets/images/team/bora-480.webp" srcset="/wp-admin/assets/images/team/bora-480.webp 1x, /wp-admin/assets/images/team/bora-720.webp 2x" width="480" height="480" loading="lazy" decoding="async" alt="Bora Ata Türkoğlu" /></div><h3 translate="no">Bora Ata Türkoğlu</h3><p>Co-Founder, Engineering</p><div class="pursae-team-card__links"><a href="https://www.linkedin.com/in/boracomet/" target="_blank" rel="noopener" aria-label="Bora Ata Türkoğlu · LinkedIn" title="LinkedIn">{{template "pursae-team-icon" "linkedin"}}</a><a href="https://github.com/boracomet" target="_blank" rel="noopener" aria-label="Bora Ata Türkoğlu · GitHub" title="GitHub">{{template "pursae-team-icon" "github"}}</a><a href="https://www.instagram.com/bora4dev/" target="_blank" rel="noopener" aria-label="Bora Ata Türkoğlu · Instagram" title="Instagram">{{template "pursae-team-icon" "instagram"}}</a><a href="https://x.com/ataturkoglubora" target="_blank" rel="noopener" aria-label="Bora Ata Türkoğlu · X" title="X">{{template "pursae-team-icon" "x"}}</a></div></li>
 			<li class="pursae-team-card pursae-team-card--aleyna"><div class="pursae-team-card__photo"><img src="/wp-admin/assets/images/team/aleyna-480.webp" srcset="/wp-admin/assets/images/team/aleyna-480.webp 1x, /wp-admin/assets/images/team/aleyna-720.webp 2x" width="480" height="480" loading="lazy" decoding="async" alt="Aleyna Özyaman" /></div><h3 translate="no">Aleyna Özyaman</h3><p>Co-Founder, Design &amp; Strategy</p><div class="pursae-team-card__links"><a href="https://www.linkedin.com/in/aleynaozyaman/" target="_blank" rel="noopener" aria-label="Aleyna Özyaman · LinkedIn" title="LinkedIn">{{template "pursae-team-icon" "linkedin"}}</a><a href="https://www.instagram.com/aleynaozyaman/" target="_blank" rel="noopener" aria-label="Aleyna Özyaman · Instagram" title="Instagram">{{template "pursae-team-icon" "instagram"}}</a><a href="https://byumbral.studio/" target="_blank" rel="noopener" aria-label="Aleyna Özyaman · Web" title="Web">{{template "pursae-team-icon" "web"}}</a></div></li>
@@ -299,9 +295,7 @@
 		</ul>
 	</section>
 	<p class="px-foot">Pursae builds on WordPress by the WordPress contributors, released under the GPL. Third-party attributions are listed in the NOTICE file.</p>
-	</div>
 </div>
-<script {{cspNonce}} src="/wp-admin/assets/js/pursae-about.js?ver={{version}}" defer></script>
 {{end}}{{template "admin-footer" .}}{{end}}
 
 {{define "pursae-team-icon"}}{{if eq . "linkedin"}}<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433c-1.144 0-2.063-.926-2.063-2.065 0-1.138.92-2.063 2.063-2.063 1.14 0 2.064.925 2.064 2.063 0 1.139-.925 2.065-2.064 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z"/></svg>{{else if eq . "github"}}<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg>{{else if eq . "instagram"}}<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill-rule="evenodd" d="M7 1.5h10A5.5 5.5 0 0 1 22.5 7v10a5.5 5.5 0 0 1-5.5 5.5H7A5.5 5.5 0 0 1 1.5 17V7A5.5 5.5 0 0 1 7 1.5Zm0 2.1A3.4 3.4 0 0 0 3.6 7v10A3.4 3.4 0 0 0 7 20.4h10a3.4 3.4 0 0 0 3.4-3.4V7A3.4 3.4 0 0 0 17 3.6H7Zm5 3.15a5.25 5.25 0 1 1 0 10.5 5.25 5.25 0 0 1 0-10.5Zm0 2.1a3.15 3.15 0 1 0 0 6.3 3.15 3.15 0 0 0 0-6.3Z"/><circle cx="17.6" cy="6.4" r="1.35"/></svg>{{else if eq . "x"}}<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>{{else}}<svg class="is-stroke" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9.5"/><path d="M2.5 12h19M12 2.5c2.6 2.6 3.9 5.8 3.9 9.5s-1.3 6.9-3.9 9.5c-2.6-2.6-3.9-5.8-3.9-9.5s1.3-6.9 3.9-9.5Z"/></svg>{{end}}{{end}}
@@ -1137,6 +1131,7 @@
 </tbody></table>
 </form>
 </details>
+
 
 <h2 id="cai-grants">Connected applications</h2>
 <form method="post" action="/wp-admin/ai-access"><input type="hidden" name="_wpnonce" value="{{.Nonce}}" /><input type="hidden" name="do" value="revoke" />

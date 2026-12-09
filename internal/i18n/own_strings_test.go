@@ -116,11 +116,16 @@ func TestOwnStringsInstallTurkish(t *testing.T) {
 	}
 	c := &Catalog{layers: []layer{{domain: "wpgo", mo: parseJSONCatalog(b)}}}
 	for _, k := range []string{
-		"Pursae keeps this address to send you Pursae product updates. You can turn this off any time in your user profile.",
-		"Pursae updates",
-		"Email me Pursae product updates",
-		"Pursae keeps this account’s email address to send product updates. Untick to stop them; the address is removed from Pursae within a day.",
-		"Want Pursae product update e-mails at <code>%s</code>? They stay off until you turn them on.",
+		"Connect to Pursae Hub",
+		"Used only for security updates and plugin and theme updates. Without it this site gets none. You can change this later in Settings › License.",
+		"Email me about these updates",
+		"Only about security, plugin and theme updates. Pursae Hub keeps your email address only if you tick this box. You can change this later in your user profile.",
+		"Email me about Pursae security, plugin and theme updates",
+		"Off unless you turn it on. When on, Pursae Hub keeps this account’s email address only to send news about security, plugin and theme updates; untick to stop them and the address is removed from Pursae within a day.",
+		"Used only for security updates and plugin and theme updates. Off: this site sends nothing to Pursae Hub and gets no security, plugin or theme updates, marketplace or license checks.",
+		"Updates are off: Pursae Hub is disconnected. Connect it in Settings › License.",
+		"Pursae Hub is disconnected, so the license cannot be checked.",
+		"Want e-mails about Pursae security, plugin and theme updates at <code>%s</code>? They stay off until you turn them on.",
 		"Turn them on in your profile",
 	} {
 		if tr, ok := c.Lookup(k); !ok || tr == k {
@@ -130,10 +135,10 @@ func TestOwnStringsInstallTurkish(t *testing.T) {
 	// The install screen's and the profile's lines (the latter with &#8217;) as the page translation
 	// sees them.
 	for _, page := range []string{
-		`<p class="description">Pursae keeps this address to send you Pursae product updates. You can turn this off any time in your user profile.</p>`,
-		`<p class="description">Pursae keeps this account&#8217;s email address to send product updates. Untick to stop them; the address is removed from Pursae within a day.</p>`,
+		`<p id="pursae-hub-desc" class="description">Used only for security updates and plugin and theme updates. Without it this site gets none. You can change this later in Settings &rsaquo; License.</p>`,
+		`<p class="description">Off unless you turn it on. When on, Pursae Hub keeps this account&#8217;s email address only to send news about security, plugin and theme updates; untick to stop them and the address is removed from Pursae within a day.</p>`,
 	} {
-		if out := string(c.TranslateHTML([]byte(page))); strings.Contains(out, "Pursae keeps") {
+		if out := string(c.TranslateHTML([]byte(page))); strings.Contains(out, "Used only") || strings.Contains(out, "Off unless") {
 			t.Errorf("left in English: %s", out)
 		}
 	}

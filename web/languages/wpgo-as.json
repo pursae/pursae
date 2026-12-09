@@ -4954,5 +4954,16 @@
  "The directory for the SQLite file cannot be created:": "SQLite ফাইলৰ বাবে ডাইৰেক্টৰী সৃষ্টি কৰিব পৰা নাযায়:",
  "That path is a directory. Name the database file in it, like site.db.": "সেই পথটো এটা ডাইৰেক্টৰী। ইয়াৰ ভিতৰত ডাটাবেছ ফাইলৰ নাম দিয়ক, যেনে site.db।",
  "Enter a PostgreSQL address that starts with postgres://.": "postgres:// ৰে আৰম্ভ হোৱা এটা PostgreSQL ঠিকনা দিয়ক।",
- "Choose SQLite or PostgreSQL.": "SQLite বা PostgreSQL বাছনি কৰক।"
+ "Choose SQLite or PostgreSQL.": "SQLite বা PostgreSQL বাছনি কৰক।",
+ "Connect to Pursae Hub": "Pursae Hub-ৰ সৈতে সংযোগ কৰক",
+ "Used only for security updates and plugin and theme updates. Without it this site gets none. You can change this later in Settings › License.": "কেৱল সুৰক্ষা আপডেট আৰু প্লাগইন আৰু থীম আপডেটৰ বাবে ব্যৱহাৰ কৰা হয়। ইয়াৰ অবিহনে এই ছাইটে একো নাপায়। আপুনি পিছত ছেটিংছ › লাইচেন্স-ত এইটো সলনি কৰিব পাৰে।",
+ "Email me about these updates": "এই আপডেটসমূহৰ বিষয়ে মোক ইমেইল কৰক",
+ "Only about security, plugin and theme updates. Pursae Hub keeps your email address only if you tick this box. You can change this later in your user profile.": "কেৱল সুৰক্ষা, প্লাগইন আৰু থীম আপডেটৰ বিষয়ে। আপুনি এই বাকচটোত টিক দিলেহে Pursae Hub-এ আপোনাৰ ইমেইল ঠিকনা ৰাখে। আপুনি পিছত আপোনাৰ ব্যৱহাৰকাৰী প্ৰ'ফাইলত এইটো সলনি কৰিব পাৰে।",
+ "Email me about Pursae security, plugin and theme updates": "Pursae-ৰ সুৰক্ষা, প্লাগইন আৰু থীম আপডেটৰ বিষয়ে মোক ইমেইল কৰক",
+ "Off unless you turn it on. When on, Pursae Hub keeps this account’s email address only to send news about security, plugin and theme updates; untick to stop them and the address is removed from Pursae within a day.": "আপুনি অন নকৰালৈকে অফ থাকে। অন থাকিলে, Pursae Hub-এ এই একাউণ্টৰ ইমেইল ঠিকনা কেৱল সুৰক্ষা, প্লাগইন আৰু থীম আপডেটৰ বাতৰি পঠিয়াবলৈ ৰাখে; বন্ধ কৰিবলৈ টিক আঁতৰাওক আৰু ঠিকনাটো এদিনৰ ভিতৰত Pursae-ৰ পৰা আঁতৰোৱা হয়।",
+ "Used only for security updates and plugin and theme updates. Off: this site sends nothing to Pursae Hub and gets no security, plugin or theme updates, marketplace or license checks.": "কেৱল সুৰক্ষা আপডেট আৰু প্লাগইন আৰু থীম আপডেটৰ বাবে ব্যৱহাৰ কৰা হয়। অফ: এই ছাইটে Pursae Hub-লৈ একো নপঠিয়ায় আৰু কোনো সুৰক্ষা, প্লাগইন বা থীম আপডেট, মাৰ্কেটপ্লেচ বা লাইচেন্স পৰীক্ষা নাপায়।",
+ "Updates are off: Pursae Hub is disconnected. Connect it in Settings › License.": "আপডেট অফ আছে: Pursae Hub সংযোগবিচ্ছিন্ন। ছেটিংছ › লাইচেন্স-ত ইয়াক সংযোগ কৰক।",
+ "Pursae Hub is disconnected, so the license cannot be checked.": "Pursae Hub সংযোগবিচ্ছিন্ন, সেয়েহে লাইচেন্স পৰীক্ষা কৰিব নোৱাৰি।",
+ "Want e-mails about Pursae security, plugin and theme updates at <code>%s</code>? They stay off until you turn them on.": "<code>%s</code>-ত Pursae-ৰ সুৰক্ষা, প্লাগইন আৰু থীম আপডেটৰ বিষয়ে ইমেইল বিচাৰে নেকি? আপুনি অন নকৰালৈকে সেইবোৰ অফ থাকে।",
+ "Pursae Hub": "Pursae Hub"
 }

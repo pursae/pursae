@@ -4961,5 +4961,16 @@
  "The directory for the SQLite file cannot be created:": "Nepavyksta sukurti katalogo SQLite failui:",
  "That path is a directory. Name the database file in it, like site.db.": "Šis kelias yra katalogas. Nurodykite jame esančio duomenų bazės failo pavadinimą, pvz., site.db.",
  "Enter a PostgreSQL address that starts with postgres://.": "Įveskite PostgreSQL adresą, prasidedantį postgres://.",
- "Choose SQLite or PostgreSQL.": "Pasirinkite SQLite arba PostgreSQL."
+ "Choose SQLite or PostgreSQL.": "Pasirinkite SQLite arba PostgreSQL.",
+ "Connect to Pursae Hub": "Prisijungti prie Pursae Hub",
+ "Used only for security updates and plugin and theme updates. Without it this site gets none. You can change this later in Settings › License.": "Naudojama tik saugumo atnaujinimams bei įskiepių ir temų atnaujinimams. Be to ši svetainė negauna jokių atnaujinimų. Tai galėsite pakeisti vėliau skiltyje Nustatymai › Licencija.",
+ "Email me about these updates": "Siųsti man el. laiškus apie šiuos atnaujinimus",
+ "Only about security, plugin and theme updates. Pursae Hub keeps your email address only if you tick this box. You can change this later in your user profile.": "Tik apie saugumo, įskiepių ir temų atnaujinimus. Pursae Hub saugo jūsų el. pašto adresą tik tada, jei pažymėsite šį langelį. Tai galėsite pakeisti vėliau savo naudotojo profilyje.",
+ "Email me about Pursae security, plugin and theme updates": "Siųsti man el. laiškus apie Pursae saugumo, įskiepių ir temų atnaujinimus",
+ "Off unless you turn it on. When on, Pursae Hub keeps this account’s email address only to send news about security, plugin and theme updates; untick to stop them and the address is removed from Pursae within a day.": "Išjungta, kol neįjungsite. Kai įjungta, Pursae Hub saugo šios paskyros el. pašto adresą tik tam, kad siųstų naujienas apie saugumo, įskiepių ir temų atnaujinimus; nuimkite varnelę, jei nebenorite jų gauti, ir adresas iš Pursae bus pašalintas per parą.",
+ "Used only for security updates and plugin and theme updates. Off: this site sends nothing to Pursae Hub and gets no security, plugin or theme updates, marketplace or license checks.": "Naudojama tik saugumo atnaujinimams bei įskiepių ir temų atnaujinimams. Išjungta: ši svetainė nieko nesiunčia į Pursae Hub ir negauna saugumo, įskiepių ar temų atnaujinimų, prekyvietės ar licencijos patikrų.",
+ "Updates are off: Pursae Hub is disconnected. Connect it in Settings › License.": "Atnaujinimai išjungti: Pursae Hub atjungtas. Prijunkite jį skiltyje Nustatymai › Licencija.",
+ "Pursae Hub is disconnected, so the license cannot be checked.": "Pursae Hub atjungtas, todėl licencijos patikrinti negalima.",
+ "Want e-mails about Pursae security, plugin and theme updates at <code>%s</code>? They stay off until you turn them on.": "Ar norite gauti el. laiškus apie Pursae saugumo, įskiepių ir temų atnaujinimus adresu <code>%s</code>? Jie lieka išjungti, kol jų neįjungsite.",
+ "Pursae Hub": "Pursae Hub"
 }

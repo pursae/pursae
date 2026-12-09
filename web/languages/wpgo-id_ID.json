@@ -4947,5 +4947,16 @@
  "The directory for the SQLite file cannot be created:": "Direktori untuk berkas SQLite tidak dapat dibuat:",
  "That path is a directory. Name the database file in it, like site.db.": "Path tersebut adalah direktori. Beri nama berkas basis data di dalamnya, misalnya site.db.",
  "Enter a PostgreSQL address that starts with postgres://.": "Masukkan alamat PostgreSQL yang diawali dengan postgres://.",
- "Choose SQLite or PostgreSQL.": "Pilih SQLite atau PostgreSQL."
+ "Choose SQLite or PostgreSQL.": "Pilih SQLite atau PostgreSQL.",
+ "Connect to Pursae Hub": "Hubungkan ke Pursae Hub",
+ "Used only for security updates and plugin and theme updates. Without it this site gets none. You can change this later in Settings › License.": "Hanya digunakan untuk pembaruan keamanan serta pembaruan plugin dan tema. Tanpanya, situs ini tidak mendapat pembaruan apa pun. Anda dapat mengubahnya nanti di Pengaturan › Lisensi.",
+ "Email me about these updates": "Kirimi saya email tentang pembaruan ini",
+ "Only about security, plugin and theme updates. Pursae Hub keeps your email address only if you tick this box. You can change this later in your user profile.": "Hanya tentang pembaruan keamanan, plugin, dan tema. Pursae Hub menyimpan alamat email Anda hanya jika Anda mencentang kotak ini. Anda dapat mengubahnya nanti di profil pengguna Anda.",
+ "Email me about Pursae security, plugin and theme updates": "Kirimi saya email tentang pembaruan keamanan, plugin, dan tema Pursae",
+ "Off unless you turn it on. When on, Pursae Hub keeps this account’s email address only to send news about security, plugin and theme updates; untick to stop them and the address is removed from Pursae within a day.": "Nonaktif kecuali Anda mengaktifkannya. Saat aktif, Pursae Hub menyimpan alamat email akun ini hanya untuk mengirim kabar tentang pembaruan keamanan, plugin, dan tema; hapus centang untuk menghentikannya dan alamat akan dihapus dari Pursae dalam sehari.",
+ "Used only for security updates and plugin and theme updates. Off: this site sends nothing to Pursae Hub and gets no security, plugin or theme updates, marketplace or license checks.": "Hanya digunakan untuk pembaruan keamanan serta pembaruan plugin dan tema. Nonaktif: situs ini tidak mengirim apa pun ke Pursae Hub dan tidak mendapat pembaruan keamanan, plugin, atau tema, maupun pemeriksaan marketplace atau lisensi.",
+ "Updates are off: Pursae Hub is disconnected. Connect it in Settings › License.": "Pembaruan nonaktif: Pursae Hub terputus. Hubungkan di Pengaturan › Lisensi.",
+ "Pursae Hub is disconnected, so the license cannot be checked.": "Pursae Hub terputus, sehingga lisensi tidak dapat diperiksa.",
+ "Want e-mails about Pursae security, plugin and theme updates at <code>%s</code>? They stay off until you turn them on.": "Ingin menerima email tentang pembaruan keamanan, plugin, dan tema Pursae di <code>%s</code>? Email ini tetap nonaktif sampai Anda mengaktifkannya.",
+ "Pursae Hub": "Pursae Hub"
 }

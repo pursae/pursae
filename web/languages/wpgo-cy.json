@@ -4968,5 +4968,16 @@
  "The directory for the SQLite file cannot be created:": "Nid oes modd creu'r cyfeiriadur ar gyfer y ffeil SQLite:",
  "That path is a directory. Name the database file in it, like site.db.": "Cyfeiriadur yw'r llwybr hwnnw. Enwch ffeil y gronfa ddata ynddo, fel site.db.",
  "Enter a PostgreSQL address that starts with postgres://.": "Rhowch gyfeiriad PostgreSQL sy'n dechrau gyda postgres://.",
- "Choose SQLite or PostgreSQL.": "Dewiswch SQLite neu PostgreSQL."
+ "Choose SQLite or PostgreSQL.": "Dewiswch SQLite neu PostgreSQL.",
+ "Connect to Pursae Hub": "Cysylltu â Pursae Hub",
+ "Used only for security updates and plugin and theme updates. Without it this site gets none. You can change this later in Settings › License.": "Dim ond ar gyfer diweddariadau diogelwch a diweddariadau ategion a themâu y caiff ei ddefnyddio. Hebddo, ni fydd y wefan hon yn cael dim un. Gallwch newid hyn yn nes ymlaen yn Gosodiadau › Trwydded.",
+ "Email me about these updates": "Anfonwch e-bost ataf am y diweddariadau hyn",
+ "Only about security, plugin and theme updates. Pursae Hub keeps your email address only if you tick this box. You can change this later in your user profile.": "Dim ond am ddiweddariadau diogelwch, ategion a themâu. Dim ond os ydych yn ticio'r blwch hwn y bydd Pursae Hub yn cadw eich cyfeiriad e-bost. Gallwch newid hyn yn nes ymlaen yn eich proffil defnyddiwr.",
+ "Email me about Pursae security, plugin and theme updates": "Anfonwch e-bost ataf am ddiweddariadau diogelwch, ategion a themâu Pursae",
+ "Off unless you turn it on. When on, Pursae Hub keeps this account’s email address only to send news about security, plugin and theme updates; untick to stop them and the address is removed from Pursae within a day.": "I ffwrdd oni bai eich bod yn ei droi ymlaen. Pan fydd ymlaen, mae Pursae Hub yn cadw cyfeiriad e-bost y cyfrif hwn dim ond i anfon newyddion am ddiweddariadau diogelwch, ategion a themâu; dad-diciwch i'w stopio a chaiff y cyfeiriad ei ddileu o Pursae o fewn diwrnod.",
+ "Used only for security updates and plugin and theme updates. Off: this site sends nothing to Pursae Hub and gets no security, plugin or theme updates, marketplace or license checks.": "Dim ond ar gyfer diweddariadau diogelwch a diweddariadau ategion a themâu y caiff ei ddefnyddio. I ffwrdd: nid yw'r wefan hon yn anfon dim at Pursae Hub ac nid yw'n cael unrhyw ddiweddariadau diogelwch, ategion na themâu, na gwiriadau'r farchnad na'r drwydded.",
+ "Updates are off: Pursae Hub is disconnected. Connect it in Settings › License.": "Mae diweddariadau i ffwrdd: mae Pursae Hub wedi'i ddatgysylltu. Cysylltwch ef yn Gosodiadau › Trwydded.",
+ "Pursae Hub is disconnected, so the license cannot be checked.": "Mae Pursae Hub wedi'i ddatgysylltu, felly nid oes modd gwirio'r drwydded.",
+ "Want e-mails about Pursae security, plugin and theme updates at <code>%s</code>? They stay off until you turn them on.": "Hoffech chi gael e-byst am ddiweddariadau diogelwch, ategion a themâu Pursae yn <code>%s</code>? Byddan nhw'n aros i ffwrdd nes i chi eu troi ymlaen.",
+ "Pursae Hub": "Pursae Hub"
 }

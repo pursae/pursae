@@ -4961,5 +4961,16 @@
  "The directory for the SQLite file cannot be created:": "Не вдається створити каталог для файлу SQLite:",
  "That path is a directory. Name the database file in it, like site.db.": "Цей шлях є каталогом. Вкажіть у ньому назву файлу бази даних, наприклад site.db.",
  "Enter a PostgreSQL address that starts with postgres://.": "Введіть адресу PostgreSQL, що починається з postgres://.",
- "Choose SQLite or PostgreSQL.": "Виберіть SQLite або PostgreSQL."
+ "Choose SQLite or PostgreSQL.": "Виберіть SQLite або PostgreSQL.",
+ "Connect to Pursae Hub": "Під’єднатися до Pursae Hub",
+ "Used only for security updates and plugin and theme updates. Without it this site gets none. You can change this later in Settings › License.": "Використовується лише для оновлень безпеки та оновлень плагінів і тем. Без цього сайт не отримує жодних оновлень. Це можна змінити пізніше в розділі Налаштування › Ліцензія.",
+ "Email me about these updates": "Надсилати мені листи про ці оновлення",
+ "Only about security, plugin and theme updates. Pursae Hub keeps your email address only if you tick this box. You can change this later in your user profile.": "Лише про оновлення безпеки, плагінів і тем. Pursae Hub зберігає вашу адресу електронної пошти, лише якщо ви позначите цей прапорець. Це можна змінити пізніше у своєму профілі користувача.",
+ "Email me about Pursae security, plugin and theme updates": "Надсилати мені листи про оновлення безпеки, плагінів і тем Pursae",
+ "Off unless you turn it on. When on, Pursae Hub keeps this account’s email address only to send news about security, plugin and theme updates; untick to stop them and the address is removed from Pursae within a day.": "Вимкнено, доки ви це не ввімкнете. Коли ввімкнено, Pursae Hub зберігає адресу електронної пошти цього облікового запису лише для надсилання новин про оновлення безпеки, плагінів і тем; зніміть позначку, щоб припинити їх отримання, і адресу буде видалено з Pursae протягом доби.",
+ "Used only for security updates and plugin and theme updates. Off: this site sends nothing to Pursae Hub and gets no security, plugin or theme updates, marketplace or license checks.": "Використовується лише для оновлень безпеки та оновлень плагінів і тем. Вимкнено: цей сайт нічого не надсилає до Pursae Hub і не отримує оновлень безпеки, плагінів чи тем, а також перевірок маркетплейсу чи ліцензії.",
+ "Updates are off: Pursae Hub is disconnected. Connect it in Settings › License.": "Оновлення вимкнено: Pursae Hub від’єднано. Під’єднайте його в розділі Налаштування › Ліцензія.",
+ "Pursae Hub is disconnected, so the license cannot be checked.": "Pursae Hub від’єднано, тому ліцензію неможливо перевірити.",
+ "Want e-mails about Pursae security, plugin and theme updates at <code>%s</code>? They stay off until you turn them on.": "Отримувати листи про оновлення безпеки, плагінів і тем Pursae на <code>%s</code>? Вони вимкнені, доки ви їх не ввімкнете.",
+ "Pursae Hub": "Pursae Hub"
 }

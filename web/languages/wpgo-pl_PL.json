@@ -4961,5 +4961,16 @@
  "The directory for the SQLite file cannot be created:": "Nie można utworzyć katalogu dla pliku SQLite:",
  "That path is a directory. Name the database file in it, like site.db.": "Ta ścieżka jest katalogiem. Podaj w niej nazwę pliku bazy danych, np. site.db.",
  "Enter a PostgreSQL address that starts with postgres://.": "Wpisz adres PostgreSQL zaczynający się od postgres://.",
- "Choose SQLite or PostgreSQL.": "Wybierz SQLite lub PostgreSQL."
+ "Choose SQLite or PostgreSQL.": "Wybierz SQLite lub PostgreSQL.",
+ "Connect to Pursae Hub": "Połącz z Pursae Hub",
+ "Used only for security updates and plugin and theme updates. Without it this site gets none. You can change this later in Settings › License.": "Używane tylko do aktualizacji zabezpieczeń oraz aktualizacji wtyczek i motywów. Bez tego ta witryna nie otrzyma żadnych. Możesz to później zmienić w Ustawienia › Licencja.",
+ "Email me about these updates": "Wysyłaj mi e-maile o tych aktualizacjach",
+ "Only about security, plugin and theme updates. Pursae Hub keeps your email address only if you tick this box. You can change this later in your user profile.": "Tylko o aktualizacjach zabezpieczeń, wtyczek i motywów. Pursae Hub przechowuje twój adres e-mail tylko wtedy, gdy zaznaczysz to pole. Możesz to później zmienić w swoim profilu użytkownika.",
+ "Email me about Pursae security, plugin and theme updates": "Wysyłaj mi e-maile o aktualizacjach zabezpieczeń, wtyczek i motywów Pursae",
+ "Off unless you turn it on. When on, Pursae Hub keeps this account’s email address only to send news about security, plugin and theme updates; untick to stop them and the address is removed from Pursae within a day.": "Wyłączone, dopóki tego nie włączysz. Gdy jest włączone, Pursae Hub przechowuje adres e-mail tego konta wyłącznie po to, by wysyłać informacje o aktualizacjach zabezpieczeń, wtyczek i motywów; odznacz, aby je zatrzymać, a adres zostanie usunięty z Pursae w ciągu doby.",
+ "Used only for security updates and plugin and theme updates. Off: this site sends nothing to Pursae Hub and gets no security, plugin or theme updates, marketplace or license checks.": "Używane tylko do aktualizacji zabezpieczeń oraz aktualizacji wtyczek i motywów. Wyłączone: ta witryna nic nie wysyła do Pursae Hub i nie otrzymuje aktualizacji zabezpieczeń, wtyczek ani motywów, ani weryfikacji w sklepie i licencji.",
+ "Updates are off: Pursae Hub is disconnected. Connect it in Settings › License.": "Aktualizacje są wyłączone: Pursae Hub jest rozłączony. Połącz go w Ustawienia › Licencja.",
+ "Pursae Hub is disconnected, so the license cannot be checked.": "Pursae Hub jest rozłączony, więc nie można sprawdzić licencji.",
+ "Want e-mails about Pursae security, plugin and theme updates at <code>%s</code>? They stay off until you turn them on.": "Chcesz otrzymywać e-maile o aktualizacjach zabezpieczeń, wtyczek i motywów Pursae na adres <code>%s</code>? Pozostają wyłączone, dopóki ich nie włączysz.",
+ "Pursae Hub": "Pursae Hub"
 }

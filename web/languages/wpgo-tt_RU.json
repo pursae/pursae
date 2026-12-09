@@ -4947,5 +4947,16 @@
  "The directory for the SQLite file cannot be created:": "SQLite файлы өчен каталог булдырып булмый:",
  "That path is a directory. Name the database file in it, like site.db.": "Бу юл — каталог. Аның эчендә мәгълүмат базасы файлына исем бирегез, мәсәлән, site.db.",
  "Enter a PostgreSQL address that starts with postgres://.": "postgres:// белән башлана торган PostgreSQL адресын кертегез.",
- "Choose SQLite or PostgreSQL.": "SQLite яки PostgreSQL сайлагыз."
+ "Choose SQLite or PostgreSQL.": "SQLite яки PostgreSQL сайлагыз.",
+ "Connect to Pursae Hub": "Pursae Hub'ка тоташу",
+ "Used only for security updates and plugin and theme updates. Without it this site gets none. You can change this later in Settings › License.": "Иминлек яңартулары һәм плагин белән тема яңартулары өчен генә кулланыла. Аннан башка бу сайт бернинди яңарту да алмый. Моны соңрак Көйләүләр › Лицензия бүлегендә үзгәртә аласыз.",
+ "Email me about these updates": "Бу яңартулар турында миңа хат җибәрегез",
+ "Only about security, plugin and theme updates. Pursae Hub keeps your email address only if you tick this box. You can change this later in your user profile.": "Иминлек, плагин һәм тема яңартулары турында гына. Pursae Hub эл. почта адресыгызны бу билгене куйсагыз гына саклый. Моны соңрак кулланучы профилегездә үзгәртә аласыз.",
+ "Email me about Pursae security, plugin and theme updates": "Pursae иминлек, плагин һәм тема яңартулары турында миңа хат җибәрегез",
+ "Off unless you turn it on. When on, Pursae Hub keeps this account’s email address only to send news about security, plugin and theme updates; untick to stop them and the address is removed from Pursae within a day.": "Сез кабызмыйча сүнек тора. Кабызылгач, Pursae Hub бу хисап язмасының эл. почта адресын иминлек, плагин һәм тема яңартулары турында яңалыклар җибәрү өчен генә саклый; туктату өчен билгене алыгыз, һәм адрес Pursae'дан бер көн эчендә бетерелә.",
+ "Used only for security updates and plugin and theme updates. Off: this site sends nothing to Pursae Hub and gets no security, plugin or theme updates, marketplace or license checks.": "Иминлек яңартулары һәм плагин белән тема яңартулары өчен генә кулланыла. Сүнек: бу сайт Pursae Hub'ка бернәрсә дә җибәрми һәм иминлек, плагин яки тема яңартуларын, маркетплейс яки лицензия тикшерүләрен алмый.",
+ "Updates are off: Pursae Hub is disconnected. Connect it in Settings › License.": "Яңартулар сүнек: Pursae Hub өзелгән. Аны Көйләүләр › Лицензия бүлегендә тоташтырыгыз.",
+ "Pursae Hub is disconnected, so the license cannot be checked.": "Pursae Hub өзелгән, шуңа күрә лицензияне тикшереп булмый.",
+ "Want e-mails about Pursae security, plugin and theme updates at <code>%s</code>? They stay off until you turn them on.": "Pursae иминлек, плагин һәм тема яңартулары турындагы хатларны <code>%s</code> адресына аласыгыз киләме? Сез кабызганчы алар сүнек кала.",
+ "Pursae Hub": "Pursae Hub"
 }

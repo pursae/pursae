@@ -4982,5 +4982,16 @@
  "The directory for the SQLite file cannot be created:": "لا يمكن إنشاء مجلد ملف SQLite:",
  "That path is a directory. Name the database file in it, like site.db.": "هذا المسار مجلد. حدّد اسم ملف قاعدة البيانات بداخله، مثل site.db.",
  "Enter a PostgreSQL address that starts with postgres://.": "أدخل عنوان PostgreSQL يبدأ بـ postgres://.",
- "Choose SQLite or PostgreSQL.": "اختر SQLite أو PostgreSQL."
+ "Choose SQLite or PostgreSQL.": "اختر SQLite أو PostgreSQL.",
+ "Connect to Pursae Hub": "الاتصال بـ Pursae Hub",
+ "Used only for security updates and plugin and theme updates. Without it this site gets none. You can change this later in Settings › License.": "يُستخدم فقط لتحديثات الأمان وتحديثات الإضافات والقوالب. بدونه لن يحصل هذا الموقع على أي منها. يمكنك تغيير ذلك لاحقًا من الإعدادات › الترخيص.",
+ "Email me about these updates": "راسلني بالبريد الإلكتروني بشأن هذه التحديثات",
+ "Only about security, plugin and theme updates. Pursae Hub keeps your email address only if you tick this box. You can change this later in your user profile.": "فقط بشأن تحديثات الأمان والإضافات والقوالب. لا يحتفظ Pursae Hub بعنوان بريدك الإلكتروني إلا إذا حدّدت هذا المربع. يمكنك تغيير ذلك لاحقًا من ملفك الشخصي.",
+ "Email me about Pursae security, plugin and theme updates": "راسلني بالبريد الإلكتروني بشأن تحديثات الأمان والإضافات والقوالب في Pursae",
+ "Off unless you turn it on. When on, Pursae Hub keeps this account’s email address only to send news about security, plugin and theme updates; untick to stop them and the address is removed from Pursae within a day.": "معطّل ما لم تفعّله. عند تفعيله، يحتفظ Pursae Hub بعنوان البريد الإلكتروني لهذا الحساب فقط لإرسال أخبار تحديثات الأمان والإضافات والقوالب؛ أزل العلامة لإيقافها ويُحذف العنوان من Pursae خلال يوم واحد.",
+ "Used only for security updates and plugin and theme updates. Off: this site sends nothing to Pursae Hub and gets no security, plugin or theme updates, marketplace or license checks.": "يُستخدم فقط لتحديثات الأمان وتحديثات الإضافات والقوالب. عند التعطيل: لا يرسل هذا الموقع أي شيء إلى Pursae Hub ولا يحصل على تحديثات الأمان أو الإضافات أو القوالب، ولا على فحوصات المتجر أو الترخيص.",
+ "Updates are off: Pursae Hub is disconnected. Connect it in Settings › License.": "التحديثات معطّلة: Pursae Hub غير متصل. اربطه من الإعدادات › الترخيص.",
+ "Pursae Hub is disconnected, so the license cannot be checked.": "Pursae Hub غير متصل، لذا لا يمكن التحقق من الترخيص.",
+ "Want e-mails about Pursae security, plugin and theme updates at <code>%s</code>? They stay off until you turn them on.": "هل تريد تلقي رسائل بريد إلكتروني بشأن تحديثات الأمان والإضافات والقوالب في Pursae على <code>%s</code>؟ تبقى معطّلة حتى تفعّلها.",
+ "Pursae Hub": "Pursae Hub"
 }

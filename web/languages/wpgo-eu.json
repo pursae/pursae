@@ -4954,5 +4954,16 @@
  "The directory for the SQLite file cannot be created:": "Ezin da SQLite fitxategiaren direktorioa sortu:",
  "That path is a directory. Name the database file in it, like site.db.": "Bide hori direktorio bat da. Eman datu-base fitxategiari izen bat bertan, adibidez site.db.",
  "Enter a PostgreSQL address that starts with postgres://.": "Idatzi postgres:// aurrizkiarekin hasten den PostgreSQL helbide bat.",
- "Choose SQLite or PostgreSQL.": "Aukeratu SQLite edo PostgreSQL."
+ "Choose SQLite or PostgreSQL.": "Aukeratu SQLite edo PostgreSQL.",
+ "Connect to Pursae Hub": "Konektatu Pursae Hub-era",
+ "Used only for security updates and plugin and theme updates. Without it this site gets none. You can change this later in Settings › License.": "Segurtasun-eguneraketetarako eta plugin eta itxuren eguneraketetarako soilik erabiltzen da. Hori gabe gune honek ez du bat ere jasoko. Geroago alda dezakezu Ezarpenak › Lizentzia atalean.",
+ "Email me about these updates": "Bidali posta elektronikoz eguneraketa hauei buruz",
+ "Only about security, plugin and theme updates. Pursae Hub keeps your email address only if you tick this box. You can change this later in your user profile.": "Segurtasun-, plugin- eta itxura-eguneraketei buruz soilik. Pursae Hub-ek zure helbide elektronikoa laukitxo hau markatzen baduzu bakarrik gordetzen du. Geroago alda dezakezu zure erabiltzaile-profilean.",
+ "Email me about Pursae security, plugin and theme updates": "Bidali posta elektronikoz Pursaeren segurtasun-, plugin- eta itxura-eguneraketei buruz",
+ "Off unless you turn it on. When on, Pursae Hub keeps this account’s email address only to send news about security, plugin and theme updates; untick to stop them and the address is removed from Pursae within a day.": "Desaktibatuta dago zuk aktibatu arte. Aktibatuta dagoenean, Pursae Hub-ek kontu honen helbide elektronikoa segurtasun-, plugin- eta itxura-eguneraketei buruzko berriak bidaltzeko soilik gordetzen du; desmarkatu horiek gelditzeko, eta helbidea egun batean ezabatzen da Pursaetik.",
+ "Used only for security updates and plugin and theme updates. Off: this site sends nothing to Pursae Hub and gets no security, plugin or theme updates, marketplace or license checks.": "Segurtasun-eguneraketetarako eta plugin eta itxuren eguneraketetarako soilik erabiltzen da. Desaktibatuta: gune honek ez dio ezer bidaltzen Pursae Hub-i eta ez du segurtasun-, plugin- edo itxura-eguneraketarik jasotzen, ezta merkatu- edo lizentzia-egiaztapenik ere.",
+ "Updates are off: Pursae Hub is disconnected. Connect it in Settings › License.": "Eguneraketak desaktibatuta daude: Pursae Hub deskonektatuta dago. Konektatu Ezarpenak › Lizentzia atalean.",
+ "Pursae Hub is disconnected, so the license cannot be checked.": "Pursae Hub deskonektatuta dago, beraz, ezin da lizentzia egiaztatu.",
+ "Want e-mails about Pursae security, plugin and theme updates at <code>%s</code>? They stay off until you turn them on.": "Pursaeren segurtasun-, plugin- eta itxura-eguneraketei buruzko mezuak jaso nahi dituzu <code>%s</code> helbidean? Desaktibatuta jarraituko dute zuk aktibatu arte.",
+ "Pursae Hub": "Pursae Hub"
 }

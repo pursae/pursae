@@ -131,7 +131,7 @@ func (s *Server) updateEmailsNotices(c *gin.Context) []notice {
 
 // updateEmailsNoticeMsgid is the opt-in invitation as one translatable sentence: the address sits
 // inside it, so the page translation (which sees the <code> and the rest as separate text) cannot.
-const updateEmailsNoticeMsgid = "Want Pursae product update e-mails at <code>%s</code>? They stay off until you turn them on."
+const updateEmailsNoticeMsgid = "Want e-mails about Pursae security, plugin and theme updates at <code>%s</code>? They stay off until you turn them on."
 
 // updateEmailsNoticeText is the opt-in invitation the user is shown, in the user's language.
 func (s *Server) updateEmailsNoticeText(c *gin.Context, email string) string {

@@ -4954,5 +4954,16 @@
  "The directory for the SQLite file cannot be created:": "SQLite faylı üçün qovluq yaradıla bilmir:",
  "That path is a directory. Name the database file in it, like site.db.": "Bu yol qovluqdur. Onun içindəki verilənlər bazası faylına ad verin, məsələn site.db.",
  "Enter a PostgreSQL address that starts with postgres://.": "postgres:// ilə başlayan PostgreSQL ünvanı daxil edin.",
- "Choose SQLite or PostgreSQL.": "SQLite və ya PostgreSQL seçin."
+ "Choose SQLite or PostgreSQL.": "SQLite və ya PostgreSQL seçin.",
+ "Connect to Pursae Hub": "Pursae Hub-a qoşul",
+ "Used only for security updates and plugin and theme updates. Without it this site gets none. You can change this later in Settings › License.": "Yalnız təhlükəsizlik yenilikləri, plaqin və mövzu yenilikləri üçün istifadə olunur. Onsuz bu sayt heç birini almır. Bunu sonra Tənzimləmələr › Lisenziya bölməsində dəyişə bilərsiniz.",
+ "Email me about these updates": "Bu yeniliklər haqqında mənə e-poçt göndərin",
+ "Only about security, plugin and theme updates. Pursae Hub keeps your email address only if you tick this box. You can change this later in your user profile.": "Yalnız təhlükəsizlik, plaqin və mövzu yenilikləri haqqında. Pursae Hub e-poçt ünvanınızı yalnız bu qutunu işarələsəniz saxlayır. Bunu sonra istifadəçi profilinizdə dəyişə bilərsiniz.",
+ "Email me about Pursae security, plugin and theme updates": "Pursae təhlükəsizlik, plaqin və mövzu yenilikləri haqqında mənə e-poçt göndərin",
+ "Off unless you turn it on. When on, Pursae Hub keeps this account’s email address only to send news about security, plugin and theme updates; untick to stop them and the address is removed from Pursae within a day.": "Siz aktivləşdirməyincə söndürülüdür. Aktiv olduqda Pursae Hub bu hesabın e-poçt ünvanını yalnız təhlükəsizlik, plaqin və mövzu yenilikləri barədə xəbər göndərmək üçün saxlayır; dayandırmaq üçün işarəni götürün və ünvan bir gün ərzində Pursae-dən silinir.",
+ "Used only for security updates and plugin and theme updates. Off: this site sends nothing to Pursae Hub and gets no security, plugin or theme updates, marketplace or license checks.": "Yalnız təhlükəsizlik yenilikləri, plaqin və mövzu yenilikləri üçün istifadə olunur. Söndürülüdürsə: bu sayt Pursae Hub-a heç nə göndərmir və heç bir təhlükəsizlik, plaqin və ya mövzu yeniliyi, mağaza və ya lisenziya yoxlaması almır.",
+ "Updates are off: Pursae Hub is disconnected. Connect it in Settings › License.": "Yeniliklər söndürülüb: Pursae Hub ilə əlaqə kəsilib. Onu Tənzimləmələr › Lisenziya bölməsində qoşun.",
+ "Pursae Hub is disconnected, so the license cannot be checked.": "Pursae Hub ilə əlaqə kəsilib, buna görə lisenziya yoxlanıla bilmir.",
+ "Want e-mails about Pursae security, plugin and theme updates at <code>%s</code>? They stay off until you turn them on.": "Pursae təhlükəsizlik, plaqin və mövzu yenilikləri haqqında e-poçtları <code>%s</code> ünvanına almaq istəyirsiniz? Siz aktivləşdirənə qədər söndürülü qalır.",
+ "Pursae Hub": "Pursae Hub"
 }

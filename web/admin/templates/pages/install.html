@@ -122,17 +122,21 @@
 			<td><input name="admin_email" type="email" id="admin_email" size="25" {{if eq .ErrorField "admin_email"}}aria-invalid="true" autofocus {{end}}aria-describedby="{{if eq .ErrorField "admin_email"}}install-error {{end}}admin-email-desc" value="{{.Email}}" />
 			<p id="admin-email-desc">Double-check your email address before continuing.</p></td>
 		</tr>
-		<tr>
-			<th scope="row">Pursae updates</th>
+		{{if .HubAvailable}}<tr>
+			<th scope="row">Pursae Hub</th>
 			<td>
 				<fieldset>
-					<legend class="screen-reader-text"><span>Pursae updates</span></legend>
-					<label for="pursae_update_emails"><input name="pursae_update_emails" type="checkbox" id="pursae_update_emails" aria-describedby="pursae-update-emails-desc" value="1" {{if .UpdateEmails}}checked="checked"{{end}} />
-					Email me Pursae product updates</label>
-					<p id="pursae-update-emails-desc" class="description">Optional. Pursae keeps this address only if you tick the box. You can change this later in your user profile.</p>
+					<legend class="screen-reader-text"><span>Pursae Hub</span></legend>
+					<input type="hidden" name="pursae_hub_shown" value="1" />
+					<label for="pursae_hub"><input name="pursae_hub" type="checkbox" id="pursae_hub" aria-describedby="pursae-hub-desc" value="1" {{if .HubConnect}}checked="checked"{{end}} />
+					Connect to Pursae Hub</label>
+					<p id="pursae-hub-desc" class="description">Used only for security updates and plugin and theme updates. Without it this site gets none. You can change this later in Settings &rsaquo; License.</p>
+					<p><label for="pursae_update_emails"><input name="pursae_update_emails" type="checkbox" id="pursae_update_emails" aria-describedby="pursae-update-emails-desc" value="1" {{if .UpdateEmails}}checked="checked"{{end}}{{if not .HubConnect}} disabled="disabled"{{end}} />
+					Email me about these updates</label></p>
+					<p id="pursae-update-emails-desc" class="description">Only about security, plugin and theme updates. Pursae Hub keeps your email address only if you tick this box. You can change this later in your user profile.</p>
 				</fieldset>
 			</td>
-		</tr>
+		</tr>{{end}}
 		<tr>
 			<th scope="row">Search engine visibility</th>
 			<td>
@@ -147,6 +151,16 @@
 	</table>
 	<p class="step"><input type="submit" name="Submit" id="submit" class="button button-large" value="Install Pursae" /></p>
 </form>
+<script {{cspNonce}} id="pursae-hub-choice">
+( function () {
+	var hub = document.getElementById( 'pursae_hub' ), mail = document.getElementById( 'pursae_update_emails' );
+	if ( ! hub || ! mail ) { return; }
+	hub.addEventListener( 'change', function () {
+		mail.disabled = ! hub.checked; // the e-mails come through Pursae Hub
+		if ( ! hub.checked ) { mail.checked = false; }
+	} );
+} )();
+</script>
 <script {{cspNonce}} src="/wp-includes/js/clipboard.min.js?ver=2.0.11" id="clipboard-js"></script>
 <script {{cspNonce}} src="/wp-includes/js/jquery/jquery.min.js?ver=3.7.1" id="jquery-core-js"></script>
 <script {{cspNonce}} src="/wp-includes/js/jquery/jquery-migrate.min.js?ver=3.4.1" id="jquery-migrate-js"></script>

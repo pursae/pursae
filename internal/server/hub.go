@@ -106,14 +106,33 @@ type hubList struct {
 
 // hubBase is Pursae Manager's URL: config.DefaultHubURL (https://hub.pursae.com) in every
 // production build; no option or environment variable changes it. A development build
-// (-tags devhub) may set PURSAE_DEV_HUB_URL, and tests set cfg.HubURL; "off" (or empty) disables it.
+// (-tags devhub) may set PURSAE_DEV_HUB_URL, and tests set cfg.HubURL; "off" (or empty) disables it,
+// and so does the site's own switch (hubConnectOption).
 func (s *Server) hubBase() string {
-	u := strings.TrimSpace(s.cfg.HubURL)
-	switch strings.ToLower(u) {
-	case "", "off", "none", "0", "false":
+	if s.hubDisconnected() || !s.hubConfigured() {
 		return ""
 	}
-	return strings.TrimRight(u, "/")
+	return strings.TrimRight(strings.TrimSpace(s.cfg.HubURL), "/")
+}
+
+// hubConnectOption is the site's own Pursae Hub switch (the install screen, Settings › License):
+// "off" stops every request to the Manager, like PURSAE_HUB=off: no security, plugin or theme updates,
+// no marketplace, no license check, no ping. Anything else (the default) is connected.
+const hubConnectOption = "pursae_hub"
+
+// hubDisconnected reports whether an administrator disconnected the site from Pursae Hub.
+func (s *Server) hubDisconnected() bool {
+	return s.settings != nil && s.settings.String(hubConnectOption) == "off"
+}
+
+// hubConfigured reports whether this build and server have a Manager at all (PURSAE_HUB, devhub URL),
+// whatever the site's own switch says.
+func (s *Server) hubConfigured() bool {
+	switch strings.ToLower(strings.TrimSpace(s.cfg.HubURL)) {
+	case "", "off", "none", "0", "false":
+		return false
+	}
+	return true
 }
 
 // errHubOff: PURSAE_HUB=off, a devhub build with PURSAE_DEV_HUB_URL=off or a test has no Manager; the message keeps

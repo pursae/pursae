@@ -4954,5 +4954,16 @@
  "The directory for the SQLite file cannot be created:": "SQLite கோப்புக்கான கோப்பகத்தை உருவாக்க முடியாது:",
  "That path is a directory. Name the database file in it, like site.db.": "அந்தப் பாதை ஒரு கோப்பகம். அதில் தரவுத்தளக் கோப்பின் பெயரைக் கொடுக்கவும், எ.கா. site.db.",
  "Enter a PostgreSQL address that starts with postgres://.": "postgres:// எனத் தொடங்கும் PostgreSQL முகவரியை உள்ளிடவும்.",
- "Choose SQLite or PostgreSQL.": "SQLite அல்லது PostgreSQL-ஐத் தேர்ந்தெடுக்கவும்."
+ "Choose SQLite or PostgreSQL.": "SQLite அல்லது PostgreSQL-ஐத் தேர்ந்தெடுக்கவும்.",
+ "Connect to Pursae Hub": "Pursae Hub உடன் இணை",
+ "Used only for security updates and plugin and theme updates. Without it this site gets none. You can change this later in Settings › License.": "பாதுகாப்புப் புதுப்பிப்புகள் மற்றும் செருகுநிரல், தீம் புதுப்பிப்புகளுக்கு மட்டுமே பயன்படுத்தப்படுகிறது. இது இல்லாமல் இந்தத் தளத்திற்கு எந்தப் புதுப்பிப்பும் கிடைக்காது. இதைப் பின்னர் அமைப்புகள் › உரிமம் பகுதியில் மாற்றலாம்.",
+ "Email me about these updates": "இந்தப் புதுப்பிப்புகள் பற்றி எனக்கு மின்னஞ்சல் அனுப்பு",
+ "Only about security, plugin and theme updates. Pursae Hub keeps your email address only if you tick this box. You can change this later in your user profile.": "பாதுகாப்பு, செருகுநிரல் மற்றும் தீம் புதுப்பிப்புகள் பற்றி மட்டும். இந்தப் பெட்டியைத் தேர்வுசெய்தால் மட்டுமே Pursae Hub உங்கள் மின்னஞ்சல் முகவரியை வைத்திருக்கும். இதைப் பின்னர் உங்கள் பயனர் சுயவிவரத்தில் மாற்றலாம்.",
+ "Email me about Pursae security, plugin and theme updates": "Pursae பாதுகாப்பு, செருகுநிரல் மற்றும் தீம் புதுப்பிப்புகள் பற்றி எனக்கு மின்னஞ்சல் அனுப்பு",
+ "Off unless you turn it on. When on, Pursae Hub keeps this account’s email address only to send news about security, plugin and theme updates; untick to stop them and the address is removed from Pursae within a day.": "நீங்கள் இயக்கும் வரை அணைக்கப்பட்டிருக்கும். இயக்கப்பட்டிருக்கும்போது, பாதுகாப்பு, செருகுநிரல் மற்றும் தீம் புதுப்பிப்புகள் பற்றிய செய்திகளை அனுப்ப மட்டுமே Pursae Hub இந்தக் கணக்கின் மின்னஞ்சல் முகவரியை வைத்திருக்கும்; நிறுத்த தேர்வை நீக்கவும், முகவரி ஒரு நாளுக்குள் Pursae-இலிருந்து அகற்றப்படும்.",
+ "Used only for security updates and plugin and theme updates. Off: this site sends nothing to Pursae Hub and gets no security, plugin or theme updates, marketplace or license checks.": "பாதுகாப்புப் புதுப்பிப்புகள் மற்றும் செருகுநிரல், தீம் புதுப்பிப்புகளுக்கு மட்டுமே பயன்படுத்தப்படுகிறது. அணைக்கப்பட்டால்: இந்தத் தளம் Pursae Hub-க்கு எதையும் அனுப்பாது, பாதுகாப்பு, செருகுநிரல் அல்லது தீம் புதுப்பிப்புகளோ, சந்தை அல்லது உரிமச் சரிபார்ப்புகளோ கிடைக்காது.",
+ "Updates are off: Pursae Hub is disconnected. Connect it in Settings › License.": "புதுப்பிப்புகள் அணைக்கப்பட்டுள்ளன: Pursae Hub துண்டிக்கப்பட்டுள்ளது. அதை அமைப்புகள் › உரிமம் பகுதியில் இணைக்கவும்.",
+ "Pursae Hub is disconnected, so the license cannot be checked.": "Pursae Hub துண்டிக்கப்பட்டுள்ளதால் உரிமத்தைச் சரிபார்க்க முடியாது.",
+ "Want e-mails about Pursae security, plugin and theme updates at <code>%s</code>? They stay off until you turn them on.": "<code>%s</code> முகவரிக்கு Pursae பாதுகாப்பு, செருகுநிரல் மற்றும் தீம் புதுப்பிப்புகள் பற்றிய மின்னஞ்சல்கள் வேண்டுமா? நீங்கள் இயக்கும் வரை அவை அணைக்கப்பட்டிருக்கும்.",
+ "Pursae Hub": "Pursae Hub"
 }

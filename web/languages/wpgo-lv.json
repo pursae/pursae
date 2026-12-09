@@ -4961,5 +4961,16 @@
  "The directory for the SQLite file cannot be created:": "Nevar izveidot mapi SQLite failam:",
  "That path is a directory. Name the database file in it, like site.db.": "Šis ceļš ir mape. Norādiet tajā datubāzes faila nosaukumu, piemēram, site.db.",
  "Enter a PostgreSQL address that starts with postgres://.": "Ievadiet PostgreSQL adresi, kas sākas ar postgres://.",
- "Choose SQLite or PostgreSQL.": "Izvēlieties SQLite vai PostgreSQL."
+ "Choose SQLite or PostgreSQL.": "Izvēlieties SQLite vai PostgreSQL.",
+ "Connect to Pursae Hub": "Savienot ar Pursae Hub",
+ "Used only for security updates and plugin and theme updates. Without it this site gets none. You can change this later in Settings › License.": "Tiek izmantots tikai drošības atjauninājumiem un spraudņu un tēmu atjauninājumiem. Bez tā šī vietne nesaņem nevienu. To varat mainīt vēlāk sadaļā Iestatījumi › Licence.",
+ "Email me about these updates": "Sūtīt man e-pastus par šiem atjauninājumiem",
+ "Only about security, plugin and theme updates. Pursae Hub keeps your email address only if you tick this box. You can change this later in your user profile.": "Tikai par drošības, spraudņu un tēmu atjauninājumiem. Pursae Hub glabā jūsu e-pasta adresi tikai tad, ja atzīmējat šo rūtiņu. To varat mainīt vēlāk savā lietotāja profilā.",
+ "Email me about Pursae security, plugin and theme updates": "Sūtīt man e-pastus par Pursae drošības, spraudņu un tēmu atjauninājumiem",
+ "Off unless you turn it on. When on, Pursae Hub keeps this account’s email address only to send news about security, plugin and theme updates; untick to stop them and the address is removed from Pursae within a day.": "Izslēgts, ja vien to neieslēdzat. Kad ieslēgts, Pursae Hub glabā šī konta e-pasta adresi tikai, lai sūtītu ziņas par drošības, spraudņu un tēmu atjauninājumiem; noņemiet atzīmi, lai tos pārtrauktu, un adrese no Pursae tiek dzēsta dienas laikā.",
+ "Used only for security updates and plugin and theme updates. Off: this site sends nothing to Pursae Hub and gets no security, plugin or theme updates, marketplace or license checks.": "Tiek izmantots tikai drošības atjauninājumiem un spraudņu un tēmu atjauninājumiem. Izslēgts: šī vietne neko nesūta uz Pursae Hub un nesaņem drošības, spraudņu vai tēmu atjauninājumus, ne tirgus, ne licences pārbaudes.",
+ "Updates are off: Pursae Hub is disconnected. Connect it in Settings › License.": "Atjauninājumi ir izslēgti: Pursae Hub ir atvienots. Savienojiet to sadaļā Iestatījumi › Licence.",
+ "Pursae Hub is disconnected, so the license cannot be checked.": "Pursae Hub ir atvienots, tāpēc licenci nevar pārbaudīt.",
+ "Want e-mails about Pursae security, plugin and theme updates at <code>%s</code>? They stay off until you turn them on.": "Vai vēlaties saņemt e-pastus par Pursae drošības, spraudņu un tēmu atjauninājumiem uz <code>%s</code>? Tie paliek izslēgti, līdz tos ieslēdzat.",
+ "Pursae Hub": "Pursae Hub"
 }

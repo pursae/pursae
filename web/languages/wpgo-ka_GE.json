@@ -4954,5 +4954,16 @@
  "The directory for the SQLite file cannot be created:": "SQLite ფაილისთვის საქაღალდის შექმნა შეუძლებელია:",
  "That path is a directory. Name the database file in it, like site.db.": "ეს გზა საქაღალდეა. მიუთითეთ მასში მონაცემთა ბაზის ფაილის სახელი, მაგალითად site.db.",
  "Enter a PostgreSQL address that starts with postgres://.": "შეიყვანეთ PostgreSQL-ის მისამართი, რომელიც იწყება postgres://-ით.",
- "Choose SQLite or PostgreSQL.": "აირჩიეთ SQLite ან PostgreSQL."
+ "Choose SQLite or PostgreSQL.": "აირჩიეთ SQLite ან PostgreSQL.",
+ "Connect to Pursae Hub": "Pursae Hub-თან დაკავშირება",
+ "Used only for security updates and plugin and theme updates. Without it this site gets none. You can change this later in Settings › License.": "გამოიყენება მხოლოდ უსაფრთხოების განახლებებისა და დამატებებისა და თემების განახლებებისთვის. მის გარეშე ეს საიტი ვერცერთს ვერ მიიღებს. ამის შეცვლა მოგვიანებით შეგიძლიათ აქ: პარამეტრები › ლიცენზია.",
+ "Email me about these updates": "ამ განახლებების შესახებ ელფოსტით შემატყობინეთ",
+ "Only about security, plugin and theme updates. Pursae Hub keeps your email address only if you tick this box. You can change this later in your user profile.": "მხოლოდ უსაფრთხოების, დამატებებისა და თემების განახლებების შესახებ. Pursae Hub თქვენს ელფოსტის მისამართს ინახავს მხოლოდ მაშინ, თუ ამ ველს მონიშნავთ. ამის შეცვლა მოგვიანებით შეგიძლიათ თქვენს მომხმარებლის პროფილში.",
+ "Email me about Pursae security, plugin and theme updates": "Pursae-ის უსაფრთხოების, დამატებებისა და თემების განახლებების შესახებ ელფოსტით შემატყობინეთ",
+ "Off unless you turn it on. When on, Pursae Hub keeps this account’s email address only to send news about security, plugin and theme updates; untick to stop them and the address is removed from Pursae within a day.": "გამორთულია, სანამ არ ჩართავთ. ჩართვისას Pursae Hub ამ ანგარიშის ელფოსტის მისამართს ინახავს მხოლოდ უსაფრთხოების, დამატებებისა და თემების განახლებების შესახებ სიახლეების გასაგზავნად; მოხსენით ნიშანი მათ შესაწყვეტად და მისამართი Pursae-დან ერთ დღეში წაიშლება.",
+ "Used only for security updates and plugin and theme updates. Off: this site sends nothing to Pursae Hub and gets no security, plugin or theme updates, marketplace or license checks.": "გამოიყენება მხოლოდ უსაფრთხოების განახლებებისა და დამატებებისა და თემების განახლებებისთვის. გამორთული: ეს საიტი Pursae Hub-ს არაფერს უგზავნის და არ იღებს უსაფრთხოების, დამატებების ან თემების განახლებებს, ბაზრისა თუ ლიცენზიის შემოწმებებს.",
+ "Updates are off: Pursae Hub is disconnected. Connect it in Settings › License.": "განახლებები გამორთულია: Pursae Hub გათიშულია. დააკავშირეთ აქ: პარამეტრები › ლიცენზია.",
+ "Pursae Hub is disconnected, so the license cannot be checked.": "Pursae Hub გათიშულია, ამიტომ ლიცენზიის შემოწმება შეუძლებელია.",
+ "Want e-mails about Pursae security, plugin and theme updates at <code>%s</code>? They stay off until you turn them on.": "გსურთ წერილები Pursae-ის უსაფრთხოების, დამატებებისა და თემების განახლებების შესახებ მისამართზე <code>%s</code>? ისინი გამორთული რჩება, სანამ არ ჩართავთ.",
+ "Pursae Hub": "Pursae Hub"
 }

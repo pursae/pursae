@@ -311,6 +311,10 @@ func (s *Server) upgradeCore(c *gin.Context) {
 	// installed without one.
 	// coreUpdate reads the index again; checking here first means a click with nothing to install
 	// does not take (and prune older) backups.
+	if s.hubDisconnected() {
+		fail("Updates are off: Pursae Hub is disconnected. Connect it in Settings › License.")
+		return
+	}
 	if s.hubBase() == "" {
 		fail(errHubOff.Error())
 		return

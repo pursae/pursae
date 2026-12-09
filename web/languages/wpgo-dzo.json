@@ -4947,5 +4947,16 @@
  "The directory for the SQLite file cannot be created:": "SQLite ཡིག་སྣོད་ཀྱི་དོན་ལུ་ སྣོད་ཐོ་ གསར་བསྐྲུན་འབད་མ་ཚུགས་:",
  "That path is a directory. Name the database file in it, like site.db.": "འགྲུལ་ལམ་དེ་ སྣོད་ཐོ་ཨིན། དེའི་ནང་ གནད་སྡུད་གཞི་རྟེན་ ཡིག་སྣོད་ལུ་ མིང་བཏགས། དཔེར་ན་ site.db།",
  "Enter a PostgreSQL address that starts with postgres://.": "postgres:// ལས་ འགོ་བཙུགས་མི་ PostgreSQL ཁ་བྱང་ཅིག་ བཙུགས།",
- "Choose SQLite or PostgreSQL.": "SQLite ཡང་ན་ PostgreSQL གདམ་ཁ་རྐྱབ།"
+ "Choose SQLite or PostgreSQL.": "SQLite ཡང་ན་ PostgreSQL གདམ་ཁ་རྐྱབ།",
+ "Connect to Pursae Hub": "Pursae Hub ལུ་ མཐུད།",
+ "Used only for security updates and plugin and theme updates. Without it this site gets none. You can change this later in Settings › License.": "ཉེན་སྲུང་དུས་མཐུན་དང་ པ་ལག་ཨིན་ དེ་ལས་ བརྗོད་དོན་དུས་མཐུན་ཚུ་གི་དོན་ལུ་རྐྱངམ་ཅིག་ ལག་ལེན་འཐབ་ཨིན། འདི་མེད་པ་ཅིན་ ཡིག་ཚང་འདི་གིས་ དུས་མཐུན་ག་ཅི་ཡང་མི་ཐོབ། ཁྱོད་ཀྱིས་ ཤུལ་ལས་ སྒྲིག་སྟངས་ › ལག་ཁྱེར་ ནང་ལུ་ བསྒྱུར་བཅོས་འབད་ཚུགས།",
+ "Email me about these updates": "དུས་མཐུན་འདི་ཚུ་གི་སྐོར་ལས་ ངེ་ལུ་ གློག་འཕྲིན་གཏང་།",
+ "Only about security, plugin and theme updates. Pursae Hub keeps your email address only if you tick this box. You can change this later in your user profile.": "ཉེན་སྲུང་དང་ པ་ལག་ཨིན་ བརྗོད་དོན་དུས་མཐུན་ཚུ་གི་སྐོར་ལས་རྐྱངམ་ཅིག ཁྱོད་ཀྱིས་ སྒྲོམ་འདི་ནང་ རྟགས་བཀལ་བ་ཅིན་རྐྱངམ་ཅིག་ Pursae Hub གིས་ ཁྱོད་ཀྱི་ གློག་འཕྲིན་ཁ་བྱང་ འཛིན་སྐྱོང་འབདཝ་ཨིན། ཁྱོད་ཀྱིས་ ཤུལ་ལས་ ལག་ལེན་པའི་གསལ་སྡུད་ནང་ བསྒྱུར་བཅོས་འབད་ཚུགས།",
+ "Email me about Pursae security, plugin and theme updates": "Pursae གི་ ཉེན་སྲུང་དང་ པ་ལག་ཨིན་ བརྗོད་དོན་དུས་མཐུན་ཚུ་གི་སྐོར་ལས་ ངེ་ལུ་ གློག་འཕྲིན་གཏང་།",
+ "Off unless you turn it on. When on, Pursae Hub keeps this account’s email address only to send news about security, plugin and theme updates; untick to stop them and the address is removed from Pursae within a day.": "ཁྱོད་ཀྱིས་ ཨོན་མ་འབད་ཚུན་ཚོད་ ཨོཕ་ཨིན། ཨོན་འབད་ཡོད་པ་ཅིན་ Pursae Hub གིས་ ཐོ་བཀོད་འདིའི་ གློག་འཕྲིན་ཁ་བྱང་འདི་ ཉེན་སྲུང་དང་ པ་ལག་ཨིན་ བརྗོད་དོན་དུས་མཐུན་ཚུ་གི་ གནས་ཚུལ་གཏང་ནིའི་དོན་ལུ་རྐྱངམ་ཅིག་ འཛིན་སྐྱོང་འབདཝ་ཨིན། བཀག་ནིའི་དོན་ལུ་ རྟགས་འདི་ བསལ། ཁ་བྱང་འདི་ ཉིནམ་གཅིག་གི་ནང་ Pursae ནང་ལས་ བཏོན་གཏངམ་ཨིན།",
+ "Used only for security updates and plugin and theme updates. Off: this site sends nothing to Pursae Hub and gets no security, plugin or theme updates, marketplace or license checks.": "ཉེན་སྲུང་དུས་མཐུན་དང་ པ་ལག་ཨིན་ དེ་ལས་ བརྗོད་དོན་དུས་མཐུན་ཚུ་གི་དོན་ལུ་རྐྱངམ་ཅིག་ ལག་ལེན་འཐབ་ཨིན། ཨོཕ་ཨིན་པ་ཅིན་ ཡིག་ཚང་འདི་གིས་ Pursae Hub ལུ་ ག་ཅི་ཡང་མི་གཏང་། ཉེན་སྲུང་དང་ པ་ལག་ཨིན་ ཡང་ན་ བརྗོད་དོན་དུས་མཐུན་ ཚོང་ཁྲོམ་ ཡང་ན་ ལག་ཁྱེར་ ཞིབ་དཔྱད་ཚུ་ཡང་ མི་ཐོབ།",
+ "Updates are off: Pursae Hub is disconnected. Connect it in Settings › License.": "དུས་མཐུན་ཚུ་ ཨོཕ་ཨིན། Pursae Hub འབྲེལ་མཐུད་ཆད་དེ་ཡོད། སྒྲིག་སྟངས་ › ལག་ཁྱེར་ ནང་ལུ་ མཐུད།",
+ "Pursae Hub is disconnected, so the license cannot be checked.": "Pursae Hub འབྲེལ་མཐུད་ཆད་དེ་ཡོདཔ་ལས་ ལག་ཁྱེར་ ཞིབ་དཔྱད་འབད་མི་ཚུགས།",
+ "Want e-mails about Pursae security, plugin and theme updates at <code>%s</code>? They stay off until you turn them on.": "Pursae གི་ ཉེན་སྲུང་དང་ པ་ལག་ཨིན་ བརྗོད་དོན་དུས་མཐུན་ཚུ་གི་སྐོར་ལས་ གློག་འཕྲིན་ཚུ་ <code>%s</code> ལུ་ ལེན་ནི་ཨིན་ན? ཁྱོད་ཀྱིས་ ཨོན་མ་འབད་ཚུན་ཚོད་ ཨོཕ་སྦེ་རང་ སྡོདཔ་ཨིན།",
+ "Pursae Hub": "Pursae Hub"
 }

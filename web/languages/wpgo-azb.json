@@ -4954,5 +4954,16 @@
  "The directory for the SQLite file cannot be created:": "SQLite فایلی اوچون قوولوق یارادیلا بیلمیر:",
  "That path is a directory. Name the database file in it, like site.db.": "بو یول بیر قوولوقدور. ایچینده دیتابیس فایلینا آد وئرین، مثلا site.db.",
  "Enter a PostgreSQL address that starts with postgres://.": "postgres:// ایله باشلایان بیر PostgreSQL آدرسی گیرین.",
- "Choose SQLite or PostgreSQL.": "SQLite یا PostgreSQL سئچین."
+ "Choose SQLite or PostgreSQL.": "SQLite یا PostgreSQL سئچین.",
+ "Connect to Pursae Hub": "Pursae Hub-ا باغلان",
+ "Used only for security updates and plugin and theme updates. Without it this site gets none. You can change this later in Settings › License.": "یالنیز گۆوه‌نلیک یئنیلیکلری و افزونه و پوسته یئنیلیکلری اۆچون ایشلنیر. اونسوز بو سایت هئچ بیرینی آلمیر. بونو سونرا تنظیملر › لیسانس بؤلومونده دَییشه بیلرسینیز.",
+ "Email me about these updates": "بو یئنیلیکلر حاقیندا منه ایمیل گؤندر",
+ "Only about security, plugin and theme updates. Pursae Hub keeps your email address only if you tick this box. You can change this later in your user profile.": "یالنیز گۆوه‌نلیک، افزونه و پوسته یئنیلیکلری حاقیندا. Pursae Hub ایمیل آدرسینیزی یالنیز بو قوتونو ایشاره‌له‌سه‌نیز ساخلایار. بونو سونرا ایستیفاده‌چی پروفایلینیزده دَییشه بیلرسینیز.",
+ "Email me about Pursae security, plugin and theme updates": "Pursae گۆوه‌نلیک، افزونه و پوسته یئنیلیکلری حاقیندا منه ایمیل گؤندر",
+ "Off unless you turn it on. When on, Pursae Hub keeps this account’s email address only to send news about security, plugin and theme updates; untick to stop them and the address is removed from Pursae within a day.": "سیز آچمایینجا قاپالیدیر. آچیق اولاندا Pursae Hub بو حسابین ایمیل آدرسینی یالنیز گۆوه‌نلیک، افزونه و پوسته یئنیلیکلری حاقیندا خبر گؤندرمک اۆچون ساخلایار؛ دایاندیرماق اۆچون ایشاره‌نی گؤتورون و آدرس بیر گون ایچینده Pursae-دن سیلینیر.",
+ "Used only for security updates and plugin and theme updates. Off: this site sends nothing to Pursae Hub and gets no security, plugin or theme updates, marketplace or license checks.": "یالنیز گۆوه‌نلیک یئنیلیکلری و افزونه و پوسته یئنیلیکلری اۆچون ایشلنیر. قاپالی اولاندا: بو سایت Pursae Hub-ا هئچ نه گؤندرمیر و هئچ بیر گۆوه‌نلیک، افزونه یا پوسته یئنیلیگی، بازار یا لیسانس یوخلاماسی آلمیر.",
+ "Updates are off: Pursae Hub is disconnected. Connect it in Settings › License.": "یئنیلیکلر قاپالیدیر: Pursae Hub ایله باغلانتی کسیلیب. اونو تنظیملر › لیسانس بؤلومونده باغلایین.",
+ "Pursae Hub is disconnected, so the license cannot be checked.": "Pursae Hub ایله باغلانتی کسیلیب، بونا گؤره لیسانس یوخلانا بیلمیر.",
+ "Want e-mails about Pursae security, plugin and theme updates at <code>%s</code>? They stay off until you turn them on.": "Pursae گۆوه‌نلیک، افزونه و پوسته یئنیلیکلری حاقیندا ایمیللری <code>%s</code> آدرسینه آلماق ایسته‌ییرسینیز؟ سیز آچانا قدر قاپالی قالیر.",
+ "Pursae Hub": "Pursae Hub"
 }

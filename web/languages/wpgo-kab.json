@@ -4954,5 +4954,16 @@
  "The directory for the SQLite file cannot be created:": "Akaram n ufaylu SQLite ur yezmir ara ad yettwarnu:",
  "That path is a directory. Name the database file in it, like site.db.": "Abrid-a d akaram. Efk isem i ufaylu n taffa n isefka deg-s, am site.db.",
  "Enter a PostgreSQL address that starts with postgres://.": "Sekcem tansa n PostgreSQL ara yebdun s postgres://.",
- "Choose SQLite or PostgreSQL.": "Fren SQLite neɣ PostgreSQL."
+ "Choose SQLite or PostgreSQL.": "Fren SQLite neɣ PostgreSQL.",
+ "Connect to Pursae Hub": "Qqen ɣer Pursae Hub",
+ "Used only for security updates and plugin and theme updates. Without it this site gets none. You can change this later in Settings › License.": "Yettwaseqdac kan i yileqqmen n tɣellist d yileqqmen n yisiɣzaf d yisental. Mebla yis, asmel-a ur d-yettawi ula d yiwen. Tzemreḍ ad t-tbeddleḍ ticki deg Iɣewwaren › Turagt.",
+ "Email me about these updates": "Azen-iyi-d imayl ɣef yileqqmen-a",
+ "Only about security, plugin and theme updates. Pursae Hub keeps your email address only if you tick this box. You can change this later in your user profile.": "Ɣef yileqqmen n tɣellist, n yisiɣzaf d yisental kan. Pursae Hub yettḥerrez tansa-k n imayl kan ma tcerḍeḍ tankult-a. Tzemreḍ ad t-tbeddleḍ ticki deg umaɣnu-k n useqdac.",
+ "Email me about Pursae security, plugin and theme updates": "Azen-iyi-d imayl ɣef yileqqmen n tɣellist, n yisiɣzaf d yisental n Pursae",
+ "Off unless you turn it on. When on, Pursae Hub keeps this account’s email address only to send news about security, plugin and theme updates; untick to stop them and the address is removed from Pursae within a day.": "Yensa alamma tremdeḍ-t. Mi yeddem, Pursae Hub yettḥerrez tansa n imayl n umiḍan-a kan i wakken ad d-yazen isallen ɣef yileqqmen n tɣellist, n yisiɣzaf d yisental; kkes creḍ i wakken ad ḥebsen, syin tansa tettwakkes seg Pursae deg uzal n yiwen n wass.",
+ "Used only for security updates and plugin and theme updates. Off: this site sends nothing to Pursae Hub and gets no security, plugin or theme updates, marketplace or license checks.": "Yettwaseqdac kan i yileqqmen n tɣellist d yileqqmen n yisiɣzaf d yisental. Yensa: asmel-a ur yettazen acemma ɣer Pursae Hub, ur d-yettawi ileqqmen n tɣellist, n yisiɣzaf neɣ n yisental, ur d-yettawi isenqiden n tḥanut neɣ n turagt.",
+ "Updates are off: Pursae Hub is disconnected. Connect it in Settings › License.": "Ileqqmen nsan: Pursae Hub ur yeqqin ara. Qqen-it deg Iɣewwaren › Turagt.",
+ "Pursae Hub is disconnected, so the license cannot be checked.": "Pursae Hub ur yeqqin ara, ihi turagt ur tezmir ara ad tettwasenqed.",
+ "Want e-mails about Pursae security, plugin and theme updates at <code>%s</code>? They stay off until you turn them on.": "Tebɣiḍ imaylen ɣef yileqqmen n tɣellist, n yisiɣzaf d yisental n Pursae ɣer <code>%s</code>? Ad qqimen nsan alamma tremdeḍ-ten.",
+ "Pursae Hub": "Pursae Hub"
 }
