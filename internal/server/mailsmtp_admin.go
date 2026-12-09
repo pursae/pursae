@@ -533,7 +533,7 @@ func (s *Server) msSaveSettings(c *gin.Context, tab string) {
 		return
 	}
 	if err := s.msSave(c, o); err != nil {
-		c.String(http.StatusInternalServerError, err.Error())
+		c.String(http.StatusInternalServerError, internalError(c, err))
 		return
 	}
 	msBack(c, back+"&settings-updated=true")
@@ -762,7 +762,7 @@ func (s *Server) msLogsScreen(c *gin.Context) {
 	d.Paged = max(1, atoiDefault(c.Query("paged"), 1))
 	logs, total, err := s.msLogList(ctx, d.Filter, msPerPage, (d.Paged-1)*msPerPage)
 	if err != nil {
-		c.String(http.StatusInternalServerError, err.Error())
+		c.String(http.StatusInternalServerError, internalError(c, err))
 		return
 	}
 	d.Logs, d.Total = logs, total
@@ -870,7 +870,7 @@ func (s *Server) msReportsScreen(c *gin.Context) {
 	}
 	st, err := s.msReport(c.Request.Context(), days)
 	if err != nil {
-		c.String(http.StatusInternalServerError, err.Error())
+		c.String(http.StatusInternalServerError, internalError(c, err))
 		return
 	}
 	o := s.msLoad()
@@ -1204,7 +1204,7 @@ func (s *Server) msExport(c *gin.Context) {
 	f := msLogFilter{Status: c.PostForm("status"), From: c.PostForm("date_from"), To: c.PostForm("date_to"), Search: strings.TrimSpace(c.PostForm("s"))}
 	logs, _, err := s.msLogList(c.Request.Context(), f, 0, 0)
 	if err != nil {
-		c.String(http.StatusInternalServerError, err.Error())
+		c.String(http.StatusInternalServerError, internalError(c, err))
 		return
 	}
 	stamp := time.Now().In(s.loc()).Format("2006-01-02-150405")

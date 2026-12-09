@@ -811,7 +811,7 @@ func (s *Server) previewServe(c *gin.Context, u *store.User, slug, sub, prefix s
 			return
 		}
 		if b, err = s.previews.ensure(src, false); err != nil {
-			c.String(http.StatusInternalServerError, err.Error())
+			c.String(http.StatusInternalServerError, internalError(c, err))
 			return
 		}
 	}

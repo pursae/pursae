@@ -112,7 +112,7 @@ func (s *Server) commentsScreen(c *gin.Context) {
 	}
 	list, total, err := s.store.QueryComments(ctx, q)
 	if err != nil {
-		c.String(http.StatusInternalServerError, err.Error())
+		c.String(http.StatusInternalServerError, internalError(c, err))
 		return
 	}
 	d.Total = total
@@ -705,7 +705,7 @@ func (s *Server) commentScreen(c *gin.Context) {
 			}
 		}
 		if err := s.store.UpdateComment(c, cm); err != nil {
-			c.String(http.StatusInternalServerError, err.Error())
+			c.String(http.StatusInternalServerError, internalError(c, err))
 			return
 		}
 		s.purgeTags("post:"+itoa64(cm.PostID), "feed", "widgets")

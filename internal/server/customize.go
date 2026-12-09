@@ -403,7 +403,7 @@ func (s *Server) customizeScreen(c *gin.Context) {
 	} else {
 		uuid = newChangesetID()
 		if err := s.czSave(ctx, uuid, &czChangeset{UserID: u.ID, Theme: t.Slug, Mods: mods, Options: map[string]any{}}); err != nil {
-			c.String(http.StatusInternalServerError, err.Error())
+			c.String(http.StatusInternalServerError, internalError(c, err))
 			return
 		}
 	}

@@ -260,7 +260,7 @@ func (s *Server) wbThemeNoticeAction(c *gin.Context) {
 	switch c.Query("wb-theme") {
 	case "dismiss":
 		if err := s.settings.Set(ctx, map[string]any{wbThemeNoticeOption: nil, wbHelloOfferedOption: true}); err != nil {
-			c.String(http.StatusInternalServerError, err.Error())
+			c.String(http.StatusInternalServerError, internalError(c, err))
 			return
 		}
 	case "switch-back":
@@ -481,7 +481,7 @@ func (s *Server) wbSettingsSave(c *gin.Context) {
 		wbFormFailureOption:  wbFormLine(c.PostForm(wbFormFailureOption)),
 		wbFormRedirectOption: strings.TrimSpace(c.PostForm(wbFormRedirectOption)),
 		wbFormStoreOption:    c.PostForm(wbFormStoreOption) != ""}); err != nil {
-		c.String(http.StatusInternalServerError, err.Error())
+		c.String(http.StatusInternalServerError, internalError(c, err))
 		return
 	}
 	tok := wbTokens{Colors: map[string]string{}, Fonts: map[string]string{}}
@@ -492,7 +492,7 @@ func (s *Server) wbSettingsSave(c *gin.Context) {
 		tok.Fonts[k] = c.PostForm("wb_token_font_" + k)
 	}
 	if err := s.wbSetTokens(ctx, tok); err != nil {
-		c.String(http.StatusInternalServerError, err.Error())
+		c.String(http.StatusInternalServerError, internalError(c, err))
 		return
 	}
 	s.purgeAll(ctx) // the toolbar's "Edit with Pursae Web Builder" and built pages follow the types

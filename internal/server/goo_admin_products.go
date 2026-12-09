@@ -209,7 +209,7 @@ func (s *Server) gooRenderProducts(c *gin.Context) {
 	}
 	products, total, err := s.gooQueryProducts(ctx, q)
 	if err != nil {
-		c.String(http.StatusInternalServerError, err.Error())
+		c.String(http.StatusInternalServerError, internalError(c, err))
 		return
 	}
 	if status == "trash" {
@@ -577,7 +577,7 @@ func (s *Server) gooDuplicateAction(c *gin.Context) {
 	}
 	dup, err := s.gooDuplicateProduct(ctx, p, currentUser(c).ID)
 	if err != nil {
-		c.String(http.StatusInternalServerError, err.Error())
+		c.String(http.StatusInternalServerError, internalError(c, err))
 		return
 	}
 	c.Redirect(http.StatusFound, links.EditLink(dup.ID))

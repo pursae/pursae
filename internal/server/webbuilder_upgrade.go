@@ -150,7 +150,7 @@ func (s *Server) wbDismissUpgradeNotice(c *gin.Context) {
 		return
 	}
 	if err := s.settings.Set(c, map[string]any{wbUpgradeNoticeOption: nil}); err != nil {
-		c.String(http.StatusInternalServerError, err.Error())
+		c.String(http.StatusInternalServerError, internalError(c, err))
 		return
 	}
 	back := "/wp-admin/"

@@ -187,7 +187,7 @@ func (s *Server) asLogQuery(ctx context.Context, f asLogFilter, limit, offset in
 func (s *Server) asLogCSV(c *gin.Context, f asLogFilter) {
 	rows, _, err := s.asLogQuery(c, f, 50000, 0)
 	if err != nil {
-		c.String(http.StatusInternalServerError, err.Error())
+		c.String(http.StatusInternalServerError, internalError(c, err))
 		return
 	}
 	c.Header("Content-Type", "text/csv; charset=utf-8")

@@ -312,7 +312,7 @@ func (s *Server) optionsSave(c *gin.Context) {
 	}
 
 	if err := s.settings.Set(c, values); err != nil {
-		c.String(http.StatusInternalServerError, err.Error())
+		c.String(http.StatusInternalServerError, internalError(c, err))
 		return
 	}
 	s.purgeAll(c)

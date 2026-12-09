@@ -232,7 +232,7 @@ func (s *Server) wbTemplatesList(c *gin.Context) {
 	}
 	counts, err := wb.TemplateCounts(ctx)
 	if err != nil {
-		c.String(http.StatusInternalServerError, err.Error())
+		c.String(http.StatusInternalServerError, internalError(c, err))
 		return
 	}
 	base := wbThemeBuilderURL()
@@ -254,7 +254,7 @@ func (s *Server) wbTemplatesList(c *gin.Context) {
 	}
 	list, err := wb.Templates(ctx, f)
 	if err != nil {
-		c.String(http.StatusInternalServerError, err.Error())
+		c.String(http.StatusInternalServerError, internalError(c, err))
 		return
 	}
 	page, _ := strconv.Atoi(c.Query("paged"))

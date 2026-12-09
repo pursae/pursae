@@ -310,7 +310,7 @@ func (s *Server) acfgoGroupEdit(c *gin.Context) {
 		ng.Title = strings.TrimSpace(c.PostForm("post_title"))
 		ng.Status = ""
 		if err := s.acfgoSaveGroup(ctx, ng); err != nil {
-			c.String(http.StatusInternalServerError, err.Error())
+			c.String(http.StatusInternalServerError, internalError(c, err))
 			return
 		}
 		msg := "1"

@@ -128,7 +128,7 @@ func (s *Server) usersScreen(c *gin.Context) {
 		OrderBy: c.Query("orderby"), Order: c.Query("order")}
 	list, total, err := s.store.QueryUsers(ctx, q)
 	if err != nil {
-		c.String(http.StatusInternalServerError, err.Error())
+		c.String(http.StatusInternalServerError, internalError(c, err))
 		return
 	}
 	roles, _ := s.store.Roles(ctx)
@@ -344,7 +344,7 @@ func (s *Server) userDelete(c *gin.Context) {
 			victim = x.Login
 		}
 		if err := s.store.DeleteUser(c, id, reassign); err != nil {
-			c.String(http.StatusInternalServerError, err.Error())
+			c.String(http.StatusInternalServerError, internalError(c, err))
 			return
 		}
 		s.asAudit(c, asEvent{Event: "user_deleted", Severity: "warning", Object: victim, Message: "User " + victim + " deleted."})

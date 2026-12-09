@@ -154,7 +154,7 @@ func (s *Server) gooProductExporter(c *gin.Context) {
 		}
 		data, err := s.gooExportCSVMeta(ctx, c.QueryArray("export_types[]"), c.QueryArray("export_category[]"), c.QueryArray("export_columns[]"), c.Query("export_meta") == "1")
 		if err != nil {
-			c.String(http.StatusInternalServerError, err.Error())
+			c.String(http.StatusInternalServerError, internalError(c, err))
 			return
 		}
 		name := "wc-product-export-" + time.Now().In(s.loc()).Format("2-1-2006") + "-" + strconv.FormatInt(time.Now().UnixMilli(), 10) + ".csv"

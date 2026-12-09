@@ -674,7 +674,7 @@ func (s *Server) gooikeExportCSV(c *gin.Context) {
 	f := gooikeLogFilter{Action: c.Query("log_action"), Search: c.Query("s"), From: c.Query("from"), To: c.Query("to")}
 	logs, _, err := s.gooikeLogs(c, f)
 	if err != nil {
-		c.String(http.StatusInternalServerError, err.Error())
+		c.String(http.StatusInternalServerError, internalError(c, err))
 		return
 	}
 	var buf bytes.Buffer

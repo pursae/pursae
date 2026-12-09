@@ -513,7 +513,7 @@ func gooWLRoute(s *Server, c *gin.Context, path string) bool {
 		has := s.gooWLHas(ctx, w, pid, vid)
 		if action == "add" || (action == "toggle" && !has) {
 			if err := s.gooWLAddItem(ctx, w, pid, vid, 1); err != nil {
-				return fail(http.StatusInternalServerError, err.Error(), nil)
+				return fail(http.StatusInternalServerError, internalError(c, err), nil)
 			}
 			added, msg = true, "“"+gooEsc(p.Name)+"” has been added to your wishlist."
 			if s.gooExtBool(gooWLKey, "redirect_after_add") {
@@ -553,7 +553,7 @@ func gooWLRoute(s *Server, c *gin.Context, path string) bool {
 		}
 		nw, err := s.gooWLCreate(ctx, owner, key, c.PostForm("wishlist_title"), c.PostForm("wishlist_privacy"), len(lists) == 0)
 		if err != nil {
-			return fail(http.StatusInternalServerError, err.Error(), nil)
+			return fail(http.StatusInternalServerError, internalError(c, err), nil)
 		}
 		w, msg = nw, "Your wishlist has been created."
 	case "update":

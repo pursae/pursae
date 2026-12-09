@@ -324,7 +324,7 @@ func (s *Server) navMenusSave(c *gin.Context) {
 	if id == 0 {
 		nid, err := s.store.CreateMenu(ctx, name)
 		if err != nil {
-			c.String(http.StatusInternalServerError, err.Error())
+			c.String(http.StatusInternalServerError, internalError(c, err))
 			return
 		}
 		id, created = nid, true
@@ -367,7 +367,7 @@ func (s *Server) navMenusSave(c *gin.Context) {
 	sort.Slice(items, func(i, j int) bool { return items[i].Order < items[j].Order })
 	if !created {
 		if err := s.store.SaveMenuItems(ctx, id, items); err != nil {
-			c.String(http.StatusInternalServerError, err.Error())
+			c.String(http.StatusInternalServerError, internalError(c, err))
 			return
 		}
 		s.acfgoNavMenusSave(c, id) // Pursae Custom Fields

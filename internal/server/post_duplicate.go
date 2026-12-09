@@ -48,7 +48,7 @@ func (s *Server) duplicatePostAction(c *gin.Context, p *store.Post) {
 	}
 	cp, err := s.store.DuplicatePost(c, p, u.ID, title)
 	if err != nil {
-		c.String(http.StatusInternalServerError, err.Error())
+		c.String(http.StatusInternalServerError, internalError(c, err))
 		return
 	}
 	s.afterPostSave(c, cp) // the same chain as every save: languages, SEO, Web Builder, save_post

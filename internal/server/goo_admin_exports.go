@@ -47,7 +47,7 @@ func (s *Server) gooExportOrdersCSV(c *gin.Context) {
 	q.OrderBy, q.Order = "id", "asc"
 	orders, _, err := s.gooQueryOrders(ctx, q)
 	if err != nil {
-		c.String(500, err.Error())
+		c.String(500, internalError(c, err))
 		return
 	}
 	refunded := s.gooTotalsRefunded(ctx, gooOrderIDs(orders))
@@ -88,7 +88,7 @@ func (s *Server) gooExportCouponsCSV(c *gin.Context) {
 	ctx := c.Request.Context()
 	coupons, _, err := s.gooQueryCoupons(ctx, c.Query("post_status"), strings.TrimSpace(c.Query("s")), 1, 1_000_000)
 	if err != nil {
-		c.String(500, err.Error())
+		c.String(500, internalError(c, err))
 		return
 	}
 	ids := func(v []int64) string {
@@ -134,7 +134,7 @@ func (s *Server) gooExportSubscriptionsCSV(c *gin.Context) {
 	}
 	subs, _, err := s.gsubList(ctx, q)
 	if err != nil {
-		c.String(500, err.Error())
+		c.String(500, internalError(c, err))
 		return
 	}
 	var out [][]string

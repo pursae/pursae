@@ -768,7 +768,7 @@ func (s *Server) pluginSettingsSave(c *gin.Context, optionPage string) {
 		}
 	}
 	if err := s.settings.Set(c.Request.Context(), values); err != nil {
-		c.String(http.StatusInternalServerError, err.Error())
+		c.String(http.StatusInternalServerError, internalError(c, err))
 		return
 	}
 	s.purgeAll(c.Request.Context())

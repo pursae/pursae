@@ -69,7 +69,7 @@ func (s *Server) revisionScreen(c *gin.Context) {
 			return
 		}
 		if _, err := s.store.RestoreRevision(ctx, rev, u.ID); err != nil {
-			c.String(http.StatusInternalServerError, err.Error())
+			c.String(http.StatusInternalServerError, internalError(c, err))
 			return
 		}
 		p, _ = s.store.GetPost(ctx, p.ID)

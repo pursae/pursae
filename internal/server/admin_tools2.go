@@ -895,7 +895,7 @@ func (s *Server) buildPersonalDataExport(c *gin.Context, r personalRequest) (per
 func (s *Server) downloadPersonalData(c *gin.Context, r personalRequest) {
 	_, data, err := s.buildPersonalDataExport(c, r)
 	if err != nil {
-		c.String(http.StatusInternalServerError, err.Error())
+		c.String(http.StatusInternalServerError, internalError(c, err))
 		return
 	}
 	c.Header("Content-Disposition", "attachment; filename=wp-personal-data-file-"+time.Now().Format("2006-01-02")+".zip")

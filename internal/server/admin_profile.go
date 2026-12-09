@@ -342,7 +342,7 @@ func (s *Server) saveUser(c *gin.Context, target *store.User) {
 	}
 	target.URL = userURL(c.PostForm("url")) // pre_user_url: esc_url_raw
 	if err := s.store.UpdateUserProfile(c, target); err != nil {
-		c.String(http.StatusInternalServerError, err.Error())
+		c.String(http.StatusInternalServerError, internalError(c, err))
 		return
 	}
 	_ = s.setUserMeta(c, target, "show_admin_bar_front", c.PostForm("admin_bar_front") == "1")

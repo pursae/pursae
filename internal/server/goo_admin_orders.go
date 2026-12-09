@@ -262,7 +262,7 @@ func (s *Server) gooAdminOrders(c *gin.Context) {
 	}
 	orders, total, err := s.gooQueryOrders(ctx, q)
 	if err != nil {
-		c.String(http.StatusInternalServerError, err.Error())
+		c.String(http.StatusInternalServerError, internalError(c, err))
 		return
 	}
 	refunded := s.gooTotalsRefunded(ctx, gooOrderIDs(orders))
@@ -739,7 +739,7 @@ func (s *Server) gooAdminOrderEdit(c *gin.Context) {
 		o = &gooOrder{Status: "checkout-draft", CreatedVia: "admin", Billing: map[string]string{}, Shipping: map[string]string{},
 			Meta: map[string]any{"_admin_draft": true}, PricesIncludeTax: s.gooPricesIncludeTax()}
 		if err := s.gooSaveOrder(ctx, o, false); err != nil {
-			c.String(http.StatusInternalServerError, err.Error())
+			c.String(http.StatusInternalServerError, internalError(c, err))
 			return
 		}
 		c.Redirect(http.StatusFound, gooAdminURL("orders", "action", "edit", "id", itoa64(o.ID)))

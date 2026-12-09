@@ -20,7 +20,7 @@ func (s *Server) widgetsScreen(c *gin.Context) {
 		return
 	}
 	if _, _, err := s.widgetAreas(c); err != nil {
-		c.String(http.StatusInternalServerError, err.Error())
+		c.String(http.StatusInternalServerError, internalError(c, err))
 		return
 	}
 
