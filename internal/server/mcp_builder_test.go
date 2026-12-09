@@ -195,8 +195,14 @@ func TestMCPWebBuilderSiteFlow(t *testing.T) {
 	}
 	var menus []any
 	_ = json.Unmarshal([]byte(mcpText(call("list_menus", nil))), &menus)
-	if len(menus) != 1 {
-		t.Errorf("menu_build made %d menus", len(menus))
+	mains := 0 // besides the "Main menu" Web Builder activation made (webbuilder_ready_parts.go)
+	for _, m := range menus {
+		if mm, _ := m.(map[string]any); mm["name"] == "Main" {
+			mains++
+		}
+	}
+	if mains != 1 {
+		t.Errorf("menu_build made %d menus named Main: %v", mains, menus)
 	}
 
 	// Forum: off → told to activate; on → structure and a topic.
@@ -278,7 +284,16 @@ func TestMCPImportThemeKit(t *testing.T) {
 	if len(kits) == 0 {
 		t.Skip("no theme kits in library/themes")
 	}
-	slug := strAny(kits[0]["slug"])
+	slug := ""
+	for _, k := range kits {
+		if k["site"] != true {
+			slug = strAny(k["slug"])
+			break
+		}
+	}
+	if slug == "" {
+		t.Skip("no theme kit with parts in library/themes")
+	}
 	out := mcpStructured(t, "web_builder_import_theme_kit", call("web_builder_import_theme_kit", map[string]any{"slug": slug}))
 	if out["problems"] != nil {
 		t.Fatalf("problems: %v", out["problems"])

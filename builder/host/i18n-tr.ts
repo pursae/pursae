@@ -88,7 +88,6 @@ const tr: Record<string, string> = {
   "Nowhere": "Hiçbir yerde", // i18n-ignore
   "On each view the most specific rule decides which template is used.": "Her görünümde hangi şablonun kullanılacağına en belirgin kural karar verir.", // i18n-ignore
   "Open on the site": "Sitede aç", // i18n-ignore
-  "Other published templates can show on the same views:": "Yayındaki başka şablonlar da aynı görünümlerde çıkabilir:", // i18n-ignore
   "Page: {name}": "Sayfa: {name}", // i18n-ignore
   "Pages": "Sayfalar", // i18n-ignore
   "Post type": "Yazı tipi", // i18n-ignore
@@ -631,6 +630,71 @@ const tr: Record<string, string> = {
   "The site style could not be saved.": "Site stili kaydedilemedi.", // i18n-ignore
   "Site style saved. {n} pages and templates that follow it keep the old look until they are published again (Settings › Web Builder › Regenerate pages).": "Site stili kaydedildi. Onu izleyen {n} sayfa ve şablon yeniden yayınlanana kadar eski görünümünü korur (Ayarlar › Web Builder › Sayfaları yeniden oluştur).", // i18n-ignore
   "Site style saved": "Site stili kaydedildi", // i18n-ignore
+  "Site parts": "Site parçaları", // i18n-ignore
+  "Ready": "Hazır", // i18n-ignore
+  "Not made yet": "Henüz yok", // i18n-ignore
+  "Every part of your site is designed. Click one to change it.": "Sitenizin her parçası tasarlandı. Değiştirmek için birine tıklayın.", // i18n-ignore
+  "Parts that are not made yet use a simple default look. Make one to design it yourself.": "Henüz yapılmamış parçalar sade, varsayılan bir görünüm kullanır. Kendiniz tasarlamak için birini oluşturun.", // i18n-ignore
+  "open now": "şu an açık", // i18n-ignore
+  "Edit": "Düzenle", // i18n-ignore
+  "Edit {part}": "{part} düzenle", // i18n-ignore
+  "Make it": "Oluştur", // i18n-ignore
+  "Make {part}": "{part} oluştur", // i18n-ignore
+  "{ready} of {total}": "{ready}/{total}", // i18n-ignore
+  "About, Contact, Services and the other pages.": "Hakkımızda, İletişim, Hizmetler ve diğer sayfalar.", // i18n-ignore
+  "Advanced: include, exclude and priority": "Gelişmiş: dahil et, hariç tut ve öncelik", // i18n-ignore
+  "All blog posts": "Tüm blog yazıları", // i18n-ignore
+  "All lists of posts": "Tüm yazı listeleri", // i18n-ignore
+  "All pages": "Tüm sayfalar", // i18n-ignore
+  "All products": "Tüm ürünler", // i18n-ignore
+  "Another design wants the same place": "Başka bir tasarım da aynı yeri istiyor", // i18n-ignore
+  "Blog list": "Blog listesi", // i18n-ignore
+  "Blog posts": "Blog yazıları", // i18n-ignore
+  "Category pages": "Kategori sayfaları", // i18n-ignore
+  "Choose the page above.": "Yukarıdan sayfayı seç.", // i18n-ignore
+  "Choose the page below.": "Sayfayı aşağıdan seç.", // i18n-ignore
+  "Choose the page first.": "Önce sayfayı seç.", // i18n-ignore
+  "Choose the post above.": "Yukarıdan yazıyı seç.", // i18n-ignore
+  "Choose the post below.": "Yazıyı aşağıdan seç.", // i18n-ignore
+  "Choose the post first.": "Önce yazıyı seç.", // i18n-ignore
+  "Custom rules": "Özel kurallar", // i18n-ignore
+  "Every page of the site.": "Sitenin her sayfası.", // i18n-ignore
+  "Every post you write in the blog.": "Blogda yazdığın her yazı.", // i18n-ignore
+  "Every product page of the shop.": "Mağazanın her ürün sayfası.", // i18n-ignore
+  "Everywhere": "Her yerde", // i18n-ignore
+  "Everywhere but the front page": "Ana sayfa hariç her yerde", // i18n-ignore
+  "Not on: {where}.": "Şurada görünmez: {where}.", // i18n-ignore
+  "Only one page": "Yalnız bir sayfada", // i18n-ignore
+  "Only one post": "Yalnız bir yazıda", // i18n-ignore
+  "Only the blog page": "Yalnız blog sayfasında", // i18n-ignore
+  "Only the front page": "Yalnız ana sayfada", // i18n-ignore
+  "Open it": "Aç", // i18n-ignore
+  "Page not found": "Sayfa bulunamadı", // i18n-ignore
+  "Products": "Ürünler", // i18n-ignore
+  "Shop and product lists": "Mağaza ve ürün listeleri", // i18n-ignore
+  "Show this design there instead": "Orada bu tasarımı göster", // i18n-ignore
+  "Shown when an address does not exist.": "Olmayan bir adrese gidilince görünür.", // i18n-ignore
+  "The blog page, categories, dates and search.": "Blog sayfası, kategoriler, tarihler ve arama.", // i18n-ignore
+  "The blue parts of the little site map are where it shows.": "Küçük site haritasındaki mavi yerler, tasarımın görüneceği yerlerdir.", // i18n-ignore
+  "The first page visitors see.": "Ziyaretçilerin gördüğü ilk sayfa.", // i18n-ignore
+  "The front page keeps its own look.": "Ana sayfa kendi görünümünü korur.", // i18n-ignore
+  "The list of posts in each category.": "Her kategorideki yazıların listesi.", // i18n-ignore
+  "The page that lists your latest posts.": "Son yazılarını listeleyen sayfa.", // i18n-ignore
+  "The shop page, product categories and tags.": "Mağaza sayfası, ürün kategorileri ve etiketleri.", // i18n-ignore
+  "This design is not shown anywhere yet. Choose a place above.": "Bu tasarım henüz hiçbir yerde görünmüyor. Yukarıdan bir yer seç.", // i18n-ignore
+  "This design is shown on: {where}.": "Bu tasarım şurada görünür: {where}.", // i18n-ignore
+  "Visitors: {who}.": "Ziyaretçiler: {who}.", // i18n-ignore
+  "What visitors see after a search.": "Ziyaretçilerin arama yapınca gördüğü sayfa.", // i18n-ignore
+  "Where should this design show?": "Bu tasarım nerede görünsün?", // i18n-ignore
+  "Which page?": "Hangi sayfa?", // i18n-ignore
+  "Which post?": "Hangi yazı?", // i18n-ignore
+  "Your choice": "Seçimin", // i18n-ignore
+  "not for {who}": "{who} için değil", // i18n-ignore
+  "only for {who}": "yalnız {who} için", // i18n-ignore
+  "{a} and {b}": "{a} ve {b}", // i18n-ignore
+  "“{title}” can also show on: {where}.": "“{title}” da şurada görünebilir: {where}.", // i18n-ignore
+  "“{title}” can show on some of the same views.": "“{title}” da aynı görünümlerin bazılarında görünebilir.", // i18n-ignore
+  "Shows on:": "Görünür:", // i18n-ignore
 }
 
 export default tr

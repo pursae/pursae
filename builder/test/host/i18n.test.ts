@@ -97,24 +97,30 @@ describe('section kinds and published output', () => {
     expect(tr.KINDS.faq.name).toBe('Sık sorulanlar')
   })
 
-  it('default page content is English in every UI language', async () => {
+  // Patch 0026: a new section's sample text is written in the editor's language (the site owner
+  // edits it in place), and is neutral: no product demo.
+  it('default section content follows the UI language and is neutral', async () => {
+    await fresh('en_US')
+    const en = (await import('@/builder/data')).createSection('hero')
+    expect(en.content.title).toBe('A clear headline')
     await fresh('tr_TR')
-    const { createSection } = await import('@/builder/data')
-    const hero = createSection('hero')
-    expect(hero.content.title).toBe('WordPress,')
-    expect(hero.content.accent).toBe('at the speed of Go.')
+    const tr = (await import('@/builder/data')).createSection('hero')
+    expect(tr.content.title).toBe('Ne sunduğunu anlatan')
+    for (const s of [en, tr]) expect(JSON.stringify(s.content)).not.toMatch(/Pursae|WordPress|Golementor|Northwind/)
   })
 
   it('renderStatic gives the same HTML whatever the editor language', async () => {
+    // The same document (made once, in English) renders the same in every editor language.
+    await fresh('en_US')
+    seedRandom()
+    const data = await import('@/builder/data')
+    const doc = { site: data.initialDoc.site, sections: (Object.keys(data.KINDS) as (keyof typeof data.KINDS)[]).map((k) => data.createSection(k)) }
     const render = async (locale: string) => {
       await fresh(locale)
       vi.restoreAllMocks()
-      seedRandom()
-      const { KINDS, createSection, initialDoc } = await import('@/builder/data')
       const { renderStatic } = await import('@/builder/live/renderStatic')
       const opts = { postId: 42, siteUrl: 'https://example.com', formAction: (id: string) => `https://example.com/forms/${id}` }
-      const sections = (Object.keys(KINDS) as (keyof typeof KINDS)[]).map((k) => createSection(k))
-      return renderStatic({ site: initialDoc.site, sections }, opts)
+      return renderStatic(structuredClone(doc), opts)
     }
     const en = await render('en_US')
     const tr = await render('tr_TR')

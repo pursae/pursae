@@ -52,6 +52,10 @@ type themeManifest struct {
 	WidgetAreas   []themeManifestArea     `json:"widget_areas"`
 	MenuLocations []themeManifestLocation `json:"menu_locations"`
 
+	// WebBuilderSite: the theme's pages rendered with its demo content (a folder of .html files under
+	// web-builder/), imported 1:1 into Pursae Web Builder through the HTML site import (webbuilder_themesite.go).
+	WebBuilderSite string `json:"web_builder_site"`
+
 	Styles       []themeAsset `json:"styles"`
 	Scripts      []themeAsset `json:"scripts"`
 	EditorStyles []string     `json:"editor_styles"`
@@ -245,6 +249,9 @@ func parseThemeManifest(b []byte) (*themeManifest, error) {
 		bad("demo %q must be a .json file under demo/", m.Demo)
 	}
 
+	if m.WebBuilderSite != "" && (!strings.HasPrefix(m.WebBuilderSite, "web-builder/") || !fs.ValidPath(m.WebBuilderSite) || path.Ext(m.WebBuilderSite) != "") {
+		bad("web_builder_site %q must be a folder under web-builder/", m.WebBuilderSite)
+	}
 	if m.WebBuilder != "" && (!strings.HasPrefix(m.WebBuilder, "web-builder/") || !strings.HasSuffix(m.WebBuilder, ".json") || !fs.ValidPath(m.WebBuilder)) {
 		bad("web_builder %q must be a .json file under web-builder/", m.WebBuilder)
 	}

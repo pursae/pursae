@@ -1,0 +1,275 @@
+diff --git a/src/builder/BasicPanel.tsx b/src/builder/BasicPanel.tsx
+index 86511d6..9a2118f 100644
+--- a/src/builder/BasicPanel.tsx
++++ b/src/builder/BasicPanel.tsx
+@@ -48,6 +48,8 @@ import type { CellType, CornerId, DocState, Payload, Section, SectionKind } from
+ import { Segmented, Toggle, cn, ease, spring } from './ui'
+ import { t } from './i18n'
+ import { elementsSeam } from './elementsSeam'
++import { starterName } from './dynamic/starters'
++import { openLibrary } from './variants/libraryState'
+ 
+ const DEPTH: Record<BasicView, number> = { list: 0, design: 0, editor: 1, add: 1 }
+ 
+@@ -135,7 +137,7 @@ function hostSummary(doc: DocState, s: Section) {
+ /* Basic mode speaks plainly (patch 0031): containers are "boxes", side by side or one under another. */
+ const LAYOUT_NAMES = new Set([t('Flexbox container'), t('Grid container'), t('Inner flexbox'), t('Inner grid')])
+ function plainName(s: Section): string {
+-  if (s.kind !== 'layout' || !LAYOUT_NAMES.has(s.name)) return s.name
++  if (s.kind !== 'layout' || !LAYOUT_NAMES.has(s.name)) return starterName(s.name)
+   if (s.content.type === 'grid') return t('Box grid')
+   return s.content.structure === 'col' ? t('Boxes, one under another') : t('Boxes side by side')
+ }
+@@ -269,6 +271,11 @@ function DraggableRow({ s }: { s: Section }) {
+ 
+ function SectionList() {
+   const b = useB()
++  // Header / footer templates (Round F): the big button changes that part's design instead of adding
++  // page sections, which do not belong in a header.
++  const tplType = hostTemplate()?.type
++  const partKind: SectionKind | null = tplType === 'header' ? 'nav' : tplType === 'footer' ? 'footer' : null
++  const part = partKind ? b.doc.sections.find((x) => x.kind === partKind) : undefined
+   const all = b.doc.sections
+   const head = all.filter((s) => s.kind === 'nav' && isPinned(s.kind))
+   const tail = all.filter((s) => s.kind === 'footer' && isPinned(s.kind))
+@@ -290,23 +297,40 @@ function SectionList() {
+           <Row key={s.id} s={s} />
+         ))}
+       </div>
+-      <button
+-        type="button"
+-        onClick={() => {
+-          b.setInsertAt(null)
+-          b.setBasicView('add')
+-        }}
+-        data-wb-add-ready=""
+-        className="mx-2 mt-3 flex w-[calc(100%-1rem)] items-center gap-3 rounded-xl bg-accent px-4 py-3.5 text-left text-white shadow-lg shadow-accent/20 transition hover:brightness-110"
+-      >
+-        <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-white/20">
+-          <Plus size={19} />
+-        </span>
+-        <span className="min-w-0">
+-          <span className="block text-[15px] font-semibold">{t('Add a ready section')}</span>
+-          <span className="block text-[12px] text-white/80">{t('Welcome, services, reviews, contact… with a preview')}</span>
+-        </span>
+-      </button>
++      {partKind ? (
++        <button
++          type="button"
++          onClick={() => (part ? openLibrary({ mode: 'change', sectionId: part.id, kind: part.kind }) : openLibrary({ mode: 'add', kind: partKind }))}
++          data-wb-part-design=""
++          className="mx-2 mt-3 flex w-[calc(100%-1rem)] items-center gap-3 rounded-xl bg-accent px-4 py-3.5 text-left text-white shadow-lg shadow-accent/20 transition hover:brightness-110"
++        >
++          <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-white/20">
++            <LayoutTemplate size={19} />
++          </span>
++          <span className="min-w-0">
++            <span className="block text-[15px] font-semibold">{partKind === 'nav' ? t('Change the header design') : t('Change the footer design')}</span>
++            <span className="block text-[12px] text-white/80">{partKind === 'nav' ? t('Logo, menu and button: pick a look with a preview') : t('Links, contact and copyright: pick a look with a preview')}</span>
++          </span>
++        </button>
++      ) : (
++        <button
++          type="button"
++          onClick={() => {
++            b.setInsertAt(null)
++            b.setBasicView('add')
++          }}
++          data-wb-add-ready=""
++          className="mx-2 mt-3 flex w-[calc(100%-1rem)] items-center gap-3 rounded-xl bg-accent px-4 py-3.5 text-left text-white shadow-lg shadow-accent/20 transition hover:brightness-110"
++        >
++          <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-white/20">
++            <Plus size={19} />
++          </span>
++          <span className="min-w-0">
++            <span className="block text-[15px] font-semibold">{t('Add a ready section')}</span>
++            <span className="block text-[12px] text-white/80">{t('Welcome, services, reviews, contact… with a preview')}</span>
++          </span>
++        </button>
++      )}
+       <div className="mx-2 mt-5 flex gap-3 rounded-xl bg-white/[0.03] p-3.5 ring-1 ring-white/[0.05]">
+         <Lightbulb size={17} className="mt-px shrink-0 text-amber-300/90" />
+         <p className="text-[12.5px] leading-relaxed text-ink-300">
+diff --git a/src/builder/Canvas.tsx b/src/builder/Canvas.tsx
+index 42dcc04..2367b89 100644
+--- a/src/builder/Canvas.tsx
++++ b/src/builder/Canvas.tsx
+@@ -16,6 +16,7 @@ import { Tip, cn, ease, spring } from './ui'
+ import { t } from './i18n'
+ import { elementsSeam } from './elementsSeam'
+ import { openLibrary } from './variants/libraryState'
++import { hostTemplate } from './host'
+ 
+ const WIDTH = { desktop: '100%', tablet: '820px', mobile: '400px' } as const
+ 
+@@ -65,8 +66,12 @@ function BuilderCanvas() {
+ 
+   const { max } = insertBounds(sections)
+   // An empty page: one big "start here" block instead of a thin add bar (patch 0026).
++  // A header or footer template in Basic mode has no page-section bar under it (Round F): its
++  // panel's big button changes that part's design.
++  const tplType = hostTemplate()?.type
++  const partOnly = b.mode === 'basic' && (tplType === 'header' || tplType === 'footer') && sections.length > 0
+   const zone = (i: number) =>
+-    b.picker?.index === i ? <PickerZone key="picker" /> : sections.length === 0 ? <EmptyPage key="add-zone" index={i} /> : <AddZone key="add-zone" index={i} />
++    b.picker?.index === i ? <PickerZone key="picker" /> : sections.length === 0 ? <EmptyPage key="add-zone" index={i} /> : partOnly ? null : <AddZone key="add-zone" index={i} />
+   const nodes: ReactNode[] = []
+   visible.forEach((s, i) => {
+     const idx = sections.indexOf(s)
+diff --git a/src/builder/Navigator.tsx b/src/builder/Navigator.tsx
+index f74093c..b8037ab 100644
+--- a/src/builder/Navigator.tsx
++++ b/src/builder/Navigator.tsx
+@@ -8,6 +8,7 @@ import { useB } from './store'
+ import type { Section } from './types'
+ import { Tip, cn, ease, spring } from './ui'
+ import { t } from './i18n'
++import { starterName } from './dynamic/starters'
+ import { elementsSeam } from './elementsSeam'
+ 
+ interface NavCtx {
+@@ -214,8 +215,8 @@ function NavNode({ s, level, cell, ctx }: { s: Section; level: number; cell?: st
+       >
+         <Chevron open={isOpen} onClick={() => ctx.toggle(s.id)} />
+         <Icon size={13} className="shrink-0 text-ink-500" />
+-        <span className="truncate">{level > 0 ? s.name : t('Container')}</span>
+-        <span className="min-w-0 flex-1 truncate text-ink-500">· {level > 0 ? cell : s.name}</span>
++        <span className="truncate">{level > 0 ? starterName(s.name) : t('Container')}</span>
++        <span className="min-w-0 flex-1 truncate text-ink-500">· {level > 0 ? cell : starterName(s.name)}</span>
+         <VisBtn state={s.hidden ? 'hidden' : undefined} onClick={() => b.dispatch({ type: 'toggleHidden', id: s.id })} />
+       </div>
+       <Fold open={isOpen}>
+diff --git a/src/builder/dynamic/starters.ts b/src/builder/dynamic/starters.ts
+index d83328a..c4b7197 100644
+--- a/src/builder/dynamic/starters.ts
++++ b/src/builder/dynamic/starters.ts
+@@ -40,13 +40,14 @@ function stack(cells: [DynWidget, DynSettings?][], o: { width?: number; padT?: n
+ }
+ 
+ function header(): Section[] {
+-  const nav = createSection('nav', { menu: 'primary', logoSource: 'site', primary: t('Contact us') })
++  // brand is passed here: DEFAULTS' t('Your site') ran at import, before ssr.ts set the site's locale.
++  const nav = createSection('nav', { menu: 'primary', logoSource: 'site', brand: t('Your site'), primary: t('Contact us') })
+   nav.name = 'Header'
+   return [nav]
+ }
+ 
+ function footer(): Section[] {
+-  const f = createSection('footer', { menu: 'footer', logoSource: 'site', note: '' })
++  const f = createSection('footer', { menu: 'footer', logoSource: 'site', brand: t('Your site'), note: '' })
+   f.name = 'Footer'
+   const legal = stack([['copyright']], { width: 1160, padT: 0, padB: 32 })
+   legal.name = 'Copyright'
+@@ -55,7 +56,35 @@ function footer(): Section[] {
+ }
+ 
+ // Visitor-facing starter text is written in the editor's language (or the site's, from the
+-// server: ssr.ts __wbStarter); section names stay English labels (patch 0027).
++// server: ssr.ts __wbStarter); section names stay English labels (patch 0027) and are translated
++// where they are shown (starterName).
++
++/** The editor-language label for a name a starter gave its section; any other name as it is. */
++export function starterName(name: string): string {
++  switch (name) {
++    case 'Header':
++      return t('Header')
++    case 'Footer':
++      return t('Footer')
++    case 'Copyright':
++      return t('Copyright')
++    case 'Content':
++      return t('Content')
++    case 'Post header':
++      return t('Post header')
++    case 'Product':
++      return t('Product')
++    case 'Notices':
++      return t('Notices')
++    case 'Details':
++      return t('Details')
++    case 'Archive header':
++      return t('Archive header')
++    case 'Products':
++      return t('Products')
++  }
++  return name
++}
+ 
+ /**
+  * An article header: the title and what sits right under it, close together, above the body.
+diff --git a/src/builder/i18n/tr.ts b/src/builder/i18n/tr.ts
+index d887013..c273219 100644
+--- a/src/builder/i18n/tr.ts
++++ b/src/builder/i18n/tr.ts
+@@ -1688,6 +1688,15 @@ const tr: Record<string, string> = {
+   'Write what you want to say here. Short, clear sentences are easier to read.': 'Söylemek istediğini buraya yaz. Kısa ve net cümleler daha kolay okunur.',
+   'Years of experience': 'Yılların deneyimi',
+   'Your site': 'Siteniz',
++  'Header': 'Üst kısım',
++  'Post header': 'Yazı başlığı',
++  'Notices': 'Bildirimler',
++  'Details': 'Ayrıntılar',
++  'Archive header': 'Arşiv başlığı',
++  'Change the header design': 'Üst kısım tasarımını değiştir',
++  'Change the footer design': 'Alt kısım tasarımını değiştir',
++  'Logo, menu and button: pick a look with a preview': 'Logo, menü ve düğme: önizleyerek bir görünüm seç',
++  'Links, contact and copyright: pick a look with a preview': 'Bağlantılar, iletişim ve telif: önizleyerek bir görünüm seç',
+   'about what you offer.': 'net bir başlık.',
+   'from 300 reviews': '300 yorumdan',
+   '© Your site. All rights reserved.': '© Siteniz. Tüm hakları saklıdır.',
+diff --git a/src/builder/variants/DesignLibrary.tsx b/src/builder/variants/DesignLibrary.tsx
+index b2ad91f..0cd2ac5 100644
+--- a/src/builder/variants/DesignLibrary.tsx
++++ b/src/builder/variants/DesignLibrary.tsx
+@@ -10,6 +10,7 @@ import { LIBRARY, STYLE_TAGS, applyVariant, tagLabel, tagList, createVariantSect
+ import { closeLibrary, type LibraryState } from './libraryState'
+ import { PreviewCtx, Thumb } from './Preview'
+ import { frameOf, samplePage } from './samples'
++import { starterName } from '../dynamic/starters'
+ import { intlLocale, t } from '../i18n'
+ 
+ const norm = (t: string) => t.toLocaleLowerCase(intlLocale()).normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+@@ -86,7 +87,7 @@ export default function DesignLibrary({ state }: { state: LibraryState }) {
+ 
+   const target = themes ? undefined : targetOf(cat)
+   const context = themes ? null : changing && cat === changing.kind
+-    ? t('You are changing the design of the “{name}” section · your texts and images are kept', { name: changing.name })
++    ? t('You are changing the design of the “{name}” section · your texts and images are kept', { name: starterName(changing.name) })
+     : target
+       ? t('Applies to the {name} section on the page · content is kept', { name: KINDS[cat].name })
+       : insertAt !== undefined && sections[insertAt - 1]
+diff --git a/src/builder/variants/samples.ts b/src/builder/variants/samples.ts
+index 099fec1..d8dac5b 100644
+--- a/src/builder/variants/samples.ts
++++ b/src/builder/variants/samples.ts
+@@ -1,5 +1,5 @@
+ import type { DocState, Section, SectionKind } from '../types'
+-import { applyVariant, createVariantSection } from './index'
++import { applyVariant, createVariantSection, findVariant } from './index'
+ 
+ const cache = new Map<string, Section>()
+ 
+@@ -10,17 +10,20 @@ export function demoSection(kind: SectionKind, id: string): Section {
+   return cache.get(key)!
+ }
+ 
+-/** Sections a thumbnail shows: headers sit on the page's hero so transparent / floating bars read right. */
++/**
++ * Sections a thumbnail shows. A see-through header sits on the page's hero so it reads right; every
++ * other header is shown alone, so the cropped frame is the bar itself and the designs tell apart.
++ */
+ export function samplePage(kind: SectionKind, id: string, doc: DocState, source?: Section): Section[] {
+   const s = source ? applyVariant(source, id) : demoSection(kind, id)
+-  if (kind === 'nav') return [s, doc.sections.find((x) => x.kind === 'hero') ?? demoSection('hero', 'default')]
++  if (kind === 'nav' && findVariant('nav', id)?.style?.bg === 'transparent') return [s, doc.sections.find((x) => x.kind === 'hero') ?? demoSection('hero', 'default')]
+   return [s]
+ }
+ 
+ /** Thumbnail geometry per kind: page width rendered, frame aspect (h / w) and which end is kept when cropped. */
+ export function frameOf(kind: SectionKind, mobile: boolean): { width: number; ratio: number; anchor: 'top' | 'bottom' } {
+   const width = mobile ? 400 : 1280
+-  if (kind === 'nav') return { width, ratio: mobile ? 1.15 : 0.32, anchor: 'top' }
++  if (kind === 'nav') return { width, ratio: mobile ? 0.42 : 0.11, anchor: 'top' }
+   if (kind === 'footer') return { width, ratio: mobile ? 2 : 0.46, anchor: 'bottom' }
+   if (kind === 'banner') return { width, ratio: mobile ? 0.6 : 0.16, anchor: 'top' }
+   return { width, ratio: mobile ? 2 : 0.62, anchor: 'top' }

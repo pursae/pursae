@@ -55,3 +55,45 @@
 	.web-builder-dialog-form { max-height: 100vh; height: 100%; }
 	.web-builder-condition-row select, .web-builder-cond-id, .web-builder-cond-id input { width: 100%; }
 }
+
+/* Add New: the purpose cards (square, the Classic white box) */
+.web-builder-purposes { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; margin: 0 0 16px; padding: 0; border: 0; }
+.web-builder-purposes legend { margin-bottom: 10px; font-size: 14px; font-weight: 600; }
+.web-builder-purpose { position: relative; display: flex; flex-direction: column; gap: 4px; min-height: 96px; padding: 14px 14px 14px 14px; border: 1px solid #c3c4c7; border-radius: 0; background: #fff; cursor: pointer; }
+.web-builder-purpose input { position: absolute; opacity: 0; }
+.web-builder-purpose .dashicons { width: 24px; height: 24px; font-size: 24px; color: #2271b1; }
+.web-builder-purpose-name { font-weight: 600; color: #1d2327; }
+.web-builder-purpose-desc { color: #50575e; font-size: 12px; line-height: 1.5; }
+.web-builder-purpose:hover { border-color: #2271b1; }
+.web-builder-purpose:has(input:checked) { border-color: #2271b1; box-shadow: 0 0 0 1px #2271b1; background: #f0f6fc; }
+.web-builder-purpose:has(input:focus-visible) { outline: 2px solid #2271b1; outline-offset: 2px; }
+.web-builder-purpose.is-muted { opacity: .55; }
+.web-builder-new-name label { display: block; margin-bottom: 4px; font-weight: 600; }
+.web-builder-new-start .web-builder-blank-link { margin-left: 6px; color: #2271b1; white-space: nowrap; }
+.web-builder-new-more, .web-builder-advanced { margin-top: 12px; }
+.web-builder-new-more summary, .web-builder-advanced summary { cursor: pointer; color: #2271b1; }
+
+/* Add New: "Where should it show?" with a mini site map per place (Round B) */
+.web-builder-where { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin: 0 0 16px; padding: 0; border: 0; }
+.web-builder-where[hidden] { display: none; }
+.web-builder-where legend { margin-bottom: 10px; font-size: 14px; font-weight: 600; }
+.web-builder-where-note { grid-column: 1 / -1; margin: 0; }
+.web-builder-where-place { position: relative; display: flex; flex-direction: column; gap: 4px; padding: 12px; border: 1px solid #c3c4c7; border-radius: 0; background: #fff; cursor: pointer; }
+.web-builder-where-place input { position: absolute; opacity: 0; }
+.web-builder-where-place:hover { border-color: #2271b1; }
+.web-builder-where-place:has(input:checked) { border-color: #2271b1; box-shadow: 0 0 0 1px #2271b1; background: #f0f6fc; }
+.web-builder-where-place:has(input:focus-visible) { outline: 2px solid #2271b1; outline-offset: 2px; }
+.wbw-map { display: flex; flex-direction: column; align-items: center; gap: 4px; margin-bottom: 6px; padding: 8px 0; background: #f6f7f7; }
+.wbw-row { display: flex; gap: 3px; }
+.wbw-n { display: block; width: 22px; height: 15px; border: 1px solid #dcdcde; background: #f0f0f1; }
+.wbw-n.is-on { border-color: #2271b1; background: #2271b1; }
+
+/* The empty list: three ways to start */
+.web-builder-start-cards { margin: 16px 0 24px; }
+.web-builder-start-cards h2 { font-size: 16px; margin: 0 0 12px; }
+.web-builder-start-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 16px; margin-bottom: 12px; }
+.web-builder-start-card { display: flex; flex-direction: column; gap: 8px; padding: 20px; border: 1px solid #c3c4c7; border-radius: 0; background: #fff; box-shadow: 0 1px 1px rgba(0, 0, 0, .04); color: #1d2327; text-decoration: none; }
+.web-builder-start-card:hover, .web-builder-start-card:focus { border-color: #2271b1; box-shadow: 0 0 0 1px #2271b1; color: #1d2327; }
+.web-builder-start-card .dashicons { width: 32px; height: 32px; font-size: 32px; color: #2271b1; }
+.web-builder-start-card b { font-size: 15px; }
+.web-builder-start-card span:last-child { color: #50575e; font-size: 13px; line-height: 1.5; }

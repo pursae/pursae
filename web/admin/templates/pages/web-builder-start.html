@@ -1,0 +1,151 @@
+{{define "admin/web-builder-start"}}{{template "admin-header" .}}{{with .Data}}
+{{/* Web Builder › Get Started (webbuilder_start.go): the first-run screen. No inline style or
+     handler attributes (admin CSP): the look is the <style> below, the behaviour web-builder-start.js. */}}
+<style>
+/* The Classic admin look: square white boxes with #c3c4c7 edges on the admin grey, WP type and buttons. */
+.wbs{max-width:1040px;margin:24px auto 40px;padding:0 8px;color:#1d2327}
+.wbs .button,.wbs textarea,.wbs .notice{border-radius:0}
+.wbs-hero{text-align:center;margin:8px auto 28px;max-width:640px}
+.wbs-mascot{display:inline-flex;align-items:center;justify-content:center;width:96px;height:96px;margin-bottom:10px;color:#1d2327}
+.wbs-mascot img{width:84px;height:84px}
+.wbs h1.wbs-title{font-size:26px;line-height:1.3;font-weight:600;margin:0 0 8px;padding:0}
+.wbs-lead{font-size:14px;line-height:1.6;color:#50575e;margin:0}
+.wbs-choices{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin:0 auto;max-width:860px}
+.wbs-choice{display:flex;flex-direction:column;gap:10px;padding:24px;border:1px solid #c3c4c7;border-radius:0;background:#fff;box-shadow:0 1px 1px rgba(0,0,0,.04);color:#1d2327;text-decoration:none}
+.wbs-choice:hover,.wbs-choice:focus{border-color:#2271b1;box-shadow:0 0 0 1px #2271b1;color:#1d2327;outline:0}
+.wbs-choice .wbs-icon{display:inline-flex;align-items:center;justify-content:center;width:48px;height:48px;border-radius:0;background:#f0f6fc;color:#2271b1}
+.wbs-choice .wbs-icon .dashicons{font-size:28px;width:28px;height:28px}
+.wbs-choice.self .wbs-icon{background:#edfaef;color:#008a20}
+.wbs-choice b{font-size:17px;line-height:1.3;font-weight:600}
+.wbs-choice span.d{font-size:13px;line-height:1.6;color:#50575e}
+.wbs-choice span.go{margin-top:auto;padding-top:8px;font-weight:600;color:#2271b1}
+.wbs-choice:hover span.go{color:#135e96;text-decoration:underline}
+.wbs-foot{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:6px 18px;margin:28px 0 0;color:#646970;font-size:13px}
+.wbs-foot form{margin:0}
+.wbs-foot .button-link{color:#646970;text-decoration:underline}
+.wbs-back{display:inline-block;margin:0 0 16px;text-decoration:none}
+.wbs-card{background:#fff;border:1px solid #c3c4c7;border-radius:0;box-shadow:0 1px 1px rgba(0,0,0,.04);padding:20px 24px;margin:0 auto 20px;max-width:860px}
+.wbs-card h2{font-size:16px;margin:0 0 6px}
+.wbs-card p{font-size:13px;line-height:1.6}
+.wbs-steps{list-style:none;margin:16px 0 20px;padding:0;display:grid;gap:12px}
+.wbs-steps li{display:flex;gap:12px;align-items:flex-start;font-size:13px;line-height:1.6;margin:0}
+.wbs-num{flex:none;display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:0;background:#2271b1;color:#fff;font-weight:600}
+.wbs-note{color:#646970;font-size:13px}
+.wbs-ok{display:flex;align-items:center;gap:8px;color:#008a20;font-weight:600;font-size:14px;margin:0 0 10px}
+.wbs-message{width:100%;min-height:150px;font-family:Consolas,Monaco,monospace;font-size:13px;line-height:1.5;padding:10px}
+.wbs-row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:10px 0 0}
+.wbs-prompts{list-style:none;margin:12px 0 0;padding:0;border:1px solid #c3c4c7}
+.wbs-prompts li{display:flex;gap:12px;align-items:center;justify-content:space-between;margin:0;padding:10px 12px;background:#fff;font-size:13px;line-height:1.5}
+.wbs-prompts li:nth-child(odd){background:#f6f7f7}
+.wbs-prompts li+li{border-top:1px solid #f0f0f1}
+.wbs-prompts li .button{flex:none}
+.wbs-watch{display:flex;align-items:center;gap:12px;padding:12px 14px;border:1px solid #c3c4c7;background:#f6f7f7;font-size:13px}
+.wbs-watch .spinner{float:none;margin:0;visibility:visible}
+.wbs-watch.is-ready{border-color:#00a32a;background:#edfaef}
+.wbs-watch.is-ready .spinner{display:none}
+.wbs-watch [data-wbs-ready]{display:none}
+.wbs-watch.is-ready [data-wbs-waiting]{display:none}
+.wbs-watch.is-ready [data-wbs-ready]{display:flex;flex-wrap:wrap;align-items:center;gap:12px;width:100%;justify-content:space-between}
+.wbs-copied{display:none;color:#008a20;font-weight:600}
+.wbs-copied.is-on{display:inline}
+.wbs details{margin-top:14px}
+.wbs details summary{cursor:pointer;font-weight:600}
+/* The gallery frame is part of the page: no box of its own, as tall as its content (web-builder-start.js). */
+.wbs-frame{display:block;width:100%;height:640px;border:0;background:transparent}
+.wbs-wide{max-width:none;margin-top:0}
+.wbs-selfbar{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin:0 0 16px}
+.wbs-selfbar .wbs-back{margin:0}
+.wbs-selfbar p{margin:0;font-size:13px;color:#50575e}
+@media (max-width:782px){.wbs-choices{grid-template-columns:1fr}.wbs h1.wbs-title{font-size:22px}}
+</style>
+<div class="wrap wbs{{if eq .Step "self"}} wbs-wide{{end}}">
+<hr class="wp-header-end">
+
+{{if eq .Step ""}}
+<div class="wbs-hero">
+<div class="wbs-mascot">{{if brandStockLogo}}{{template "login-mascot" 84}}{{else}}<img src="/wp-includes/images/brand/logo-256.png" alt="">{{end}}</div>
+<h1 class="wbs-title">Hi! Let&#8217;s build your website.</h1>
+<p class="wbs-lead">How would you like to start? You can change everything later, and nothing goes live until you are happy with it.</p>
+</div>
+<div class="wbs-choices">
+{{if .CanAI}}<a class="wbs-choice ai" href="{{.AIURL}}">
+<span class="wbs-icon"><span class="dashicons dashicons-format-chat" aria-hidden="true"></span></span>
+<b>Build it with AI</b>
+<span class="d">Tell an AI assistant such as Claude or ChatGPT what your site is about. It builds the pages for you, and you fine-tune them in the editor.</span>
+<span class="go">Connect my AI &rarr;</span>
+</a>{{end}}
+<a class="wbs-choice self" href="{{.SelfURL}}">
+<span class="wbs-icon"><span class="dashicons dashicons-art" aria-hidden="true"></span></span>
+<b>I&#8217;ll design it myself</b>
+<span class="d">Pick a ready-made design you like. Then change the texts, photos and colours in the editor by clicking on them.</span>
+<span class="go">Show me the designs &rarr;</span>
+</a>
+</div>
+<div class="wbs-foot">
+<form method="post" action="{{.SkipURL}}"><input type="hidden" name="_wpnonce" value="{{.Nonce}}"><input type="hidden" name="do" value="skip"><button type="submit" class="button-link">Skip for now</button></form>
+<span>Know your way around? <a href="{{.BuilderURL}}">Go to the Theme Builder</a></span>
+</div>
+{{end}}
+
+{{if eq .Step "ai"}}
+<a class="wbs-back" href="{{.ChooseURL}}">&larr; Back</a>
+{{if .Connect}}
+<div class="wbs-card">
+<p class="wbs-ok"><span class="dashicons dashicons-yes-alt" aria-hidden="true"></span> Your AI key is ready.</p>
+<h2>1. Copy this message and paste it into your AI chat</h2>
+<p>Then add a sentence about your website after &#8220;My website:&#8221; and send it.</p>
+<label for="wbs-message" class="screen-reader-text">Message for your AI</label>
+<textarea id="wbs-message" class="wbs-message" rows="7" readonly data-select-on-focus>{{.Message}}</textarea>
+<div class="wbs-row"><button type="button" class="button button-primary button-hero" data-wbs-copy="wbs-message">Copy the message</button><span class="wbs-copied" data-wbs-copied="wbs-message">Copied!</span></div>
+<p class="wbs-note">This message contains a key that works like a password, and it is shown only now. Share it only with your AI assistant. You can remove it any time under <a href="/wp-admin/profile#application-passwords-section">Profile</a>.</p>
+</div>
+<div class="wbs-card">
+<h2>2. Not sure what to write? Try one of these</h2>
+<ul class="wbs-prompts">{{range $i, $p := .Prompts}}
+<li><span id="wbs-prompt-{{$i}}">{{$p}}</span><span><button type="button" class="button" data-wbs-copy="wbs-prompt-{{$i}}">Copy</button> <span class="wbs-copied" data-wbs-copied="wbs-prompt-{{$i}}">Copied!</span></span></li>{{end}}
+</ul>
+</div>
+<div class="wbs-card">
+<h2>3. Watch your site appear</h2>
+<div class="wbs-watch" id="wbs-watch" data-status-url="{{.StatusURL}}" data-baseline="{{.Baseline}}">
+<span class="spinner" aria-hidden="true"></span>
+<span data-wbs-waiting>Waiting for your AI to build something. Keep this page open.</span>
+<span data-wbs-ready role="status"><span>Your AI has built something. Open it and make it yours.</span><a class="button button-primary button-hero" href="{{.EditorURL}}">Open in the editor</a></span>
+</div>
+<p class="wbs-note">Already done? <a href="{{.EditorURL}}">Open the editor now</a>.</p>
+<details><summary>Using Claude Code or another developer tool?</summary>
+<p>Run this once in a terminal, then ask Claude to build the site:</p>
+<textarea class="large-text code" rows="3" readonly data-select-on-focus>{{.Connect.ClaudeCode}}</textarea>
+<p><a class="button" href="{{.SkillURL}}">Download the site builder skill</a> <a href="{{.AIAccessURL}}">More connection options</a></p>
+</details>
+</div>
+{{else}}
+<div class="wbs-card">
+<h2>Build your website with AI</h2>
+<p>Your AI assistant needs a key to work on this site. It takes one click:</p>
+<ol class="wbs-steps">
+<li><span class="wbs-num">1</span><span>Create your AI key below.</span></li>
+<li><span class="wbs-num">2</span><span>Copy the ready message and paste it into Claude, ChatGPT or another AI assistant, together with a few words about your website.</span></li>
+<li><span class="wbs-num">3</span><span>The AI builds your pages. When it is done, open them in the editor and change anything you like.</span></li>
+</ol>
+{{if .ConnectErr}}<div class="notice notice-error inline"><p>{{.ConnectErr}}</p></div>{{end}}
+<form method="post" action="{{.AIURL}}"><input type="hidden" name="_wpnonce" value="{{.Nonce}}"><input type="hidden" name="do" value="connect">
+<button type="submit" class="button button-primary button-hero">Create my AI key</button></form>
+<p class="wbs-note">The key works like a password for your AI assistant and can do everything you can on this site. You can remove it any time under <a href="/wp-admin/profile#application-passwords-section">Profile</a>.</p>
+</div>
+{{end}}
+{{end}}
+
+{{if eq .Step "self"}}
+<div class="wbs-selfbar">
+<a class="wbs-back" href="{{.ChooseURL}}">&larr; Back</a>
+<p>Pick a design you like and import it. Then open it in the editor and make it yours.</p>
+<a class="button button-primary" href="{{.EditorURL}}">Open in the editor</a>
+</div>
+<noscript><div class="notice notice-error inline"><p>The design gallery needs JavaScript.</p></div></noscript>
+<iframe class="wbs-frame" title="Ready-made designs" src="{{.FrameURL}}"></iframe>
+{{end}}
+</div>
+{{if brandStockLogo}}<script {{cspNonce}} src="/wp-admin/assets/js/login-mascot.js?ver={{version}}" defer></script>{{end}}
+<script {{cspNonce}} src="/wp-admin/assets/js/web-builder-start.js?ver={{version}}" defer></script>
+{{end}}{{template "admin-footer" .}}{{end}}

@@ -1,0 +1,340 @@
+diff --git a/src/builder/i18n/tr.ts b/src/builder/i18n/tr.ts
+index f4bd192..fb57691 100644
+--- a/src/builder/i18n/tr.ts
++++ b/src/builder/i18n/tr.ts
+@@ -1708,6 +1708,67 @@ const tr: Record<string, string> = {
+   'With a photo': 'Fotoğraflı',
+   'A photo next to the heading and buttons.': 'Başlık ve butonların yanında bir fotoğraf.',
+   'One line: the heading and a single button.': 'Tek satır: başlık ve tek bir buton.',
++  'A short caption for your picture': 'Görselin için kısa bir açıklama',
++  'A short description of what you find in this part of the site.': 'Sitenin bu bölümünde neler bulunduğunu anlatan kısa bir açıklama.',
++  'Alex Morgan': 'Ayşe Yılmaz',
++  'All systems operational': 'Tüm sistemler çalışıyor',
++  'App Store': 'App Store',
++  'Available time': 'Uygun zaman',
++  'Back to top ↑': 'Başa dön ↑',
++  'Brand one, Brand two, Brand three, Brand four, Brand five': 'Marka bir, Marka iki, Marka üç, Marka dört, Marka beş',
++  'By card, bank transfer or cash, whichever suits you best.': 'Kart, havale ya da nakit; hangisi sana uygunsa.',
++  'Can I change my order?': 'Siparişimi değiştirebilir miyim?',
++  'Community': 'Topluluk',
++  'Company name': 'Şirket adı',
++  'Do you offer a guarantee?': 'Garanti veriyor musunuz?',
++  'Don\'t miss the release notes': 'Yeniliklerden haberdar ol',
++  'Download now\nApp Store': 'Hemen indir\nApp Store',
++  'Drag, drop and preview live\nUndo or redo every step\nStart with ready-made section designs\nCheck the mobile view instantly': 'Hızlı ve güvenilir hizmet\nDeneyimli ve güler yüzlü ekip\nŞeffaf ve uygun fiyatlar\nHer adımda yanında destek',
++  'Email': 'E-posta',
++  'Emily Stone': 'Elif Demir',
++  'English · USD': 'Türkçe · TRY',
++  'Explore all features': 'Tüm özellikleri gör',
++  'Free migration support all through November.': 'Bu ay boyunca ücretsiz kurulum desteği.',
++  'Get it now\nGoogle Play': 'Hemen edin\nGoogle Play',
++  'Get started': 'Hemen başla',
++  'Google Play': 'Google Play',
++  'How can I pay?': 'Nasıl ödeme yapabilirim?',
++  'How soon do you reply? | On weekdays we answer within one business day at the latest.\nCan I visit you? | Yes, our address and opening hours are on this page.\nDo you work at weekends? | On Saturdays by appointment.': 'Ne kadar hızlı dönüyorsunuz? | Hafta içi en geç bir iş günü içinde yanıtlıyoruz.\nSizi ziyaret edebilir miyim? | Evet, adresimiz ve çalışma saatlerimiz bu sayfada.\nHafta sonu çalışıyor musunuz? | Cumartesi günleri randevuyla.',
++  'Installation guide': 'Kurulum rehberi',
++  'Issue 01 · November 2026': 'Sayı 01 · Kasım 2026',
++  'Job title · Company': 'Unvan · Şirket',
++  'Most popular': 'En çok tercih edilen',
++  'New plugins, performance benchmarks and roadmap updates. One email a month, no ads.': 'Yenilikler, kampanyalar ve duyurular. Ayda bir e-posta, reklam yok.',
++  'New: we are now open on Saturdays too': 'Yeni: artık cumartesi günleri de açığız',
++  'No spam. Only release notes, once a month.': 'Spam yok. Ayda bir kez, yalnızca duyurular.',
++  'Of course. Let us know as early as you can and we will adjust it.': 'Elbette. Bize olabildiğince erken haber ver, düzenleyelim.',
++  'One binary, a complete platform': 'İhtiyacın olan her şey tek yerde',
++  'One or two sentences about who you are and what you do.': 'Kim olduğunu ve ne yaptığını anlatan bir iki cümle.',
++  'Our team usually answers within a few hours on Discord and by email.': 'Ekibimiz genellikle birkaç saat içinde e-postayla yanıt verir.',
++  'Release notes': 'Yenilikler',
++  'Resources': 'Kaynaklar',
++  'Search a question… e.g. plugins': 'Bir soru ara… ör. ödeme',
++  'Search the docs and plugins…': 'Sitede ara…',
++  'Sign in': 'Giriş yap',
++  'Speed up your site today.': 'Bugün başlayalım.',
++  'Still have questions?': 'Hâlâ sorun mu var?',
++  'Subscribe': 'Abone ol',
++  'Support team · usually replies within 2 hours': 'Destek ekibi · genellikle 2 saat içinde yanıtlar',
++  'Tell us what you need; we usually answer within one business day.': 'Neye ihtiyacın olduğunu yaz; genellikle bir iş günü içinde yanıtlıyoruz.',
++  'Trusted by': 'Bize güvenenler',
++  'Watch the intro · 2 min': 'Tanıtımı izle · 2 dk',
++  'We are with you at every step, from the first call to the finished work.': 'İlk görüşmeden iş bitene kadar her adımda yanındayız.',
++  'We only use your details to get back to you.': 'Bilgilerini yalnızca sana dönüş yapmak için kullanırız.',
++  'Weekdays 09:00 – 18:00': 'Hafta içi 09:00 – 18:00',
++  'Where are you located?': 'Neredesiniz?',
++  'Write to us': 'Bize yaz',
++  'Yes. If something is not right, tell us and we fix it at no extra cost.': 'Evet. Bir şey yolunda gitmezse söyle, ek ücret almadan düzeltelim.',
++  'You can find our address and opening hours on the contact page.': 'Adresimizi ve çalışma saatlerimizi iletişim sayfasında bulabilirsin.',
++  'Your details, Your project, Send': 'Bilgilerin, Projen, Gönder',
++  'Your email address': 'E-posta adresin',
++  'Your message': 'Mesajın',
++  'Your name': 'Adın',
++  'Your short tagline': 'Kısa sloganın',
+ }
+ 
+ export default tr
+diff --git a/src/builder/variants/banner.tsx b/src/builder/variants/banner.tsx
+index f8f0f10..dc8689b 100644
+--- a/src/builder/variants/banner.tsx
++++ b/src/builder/variants/banner.tsx
+@@ -238,9 +238,9 @@ function BannerSparkle({ s }: { s: Section }) {
+ export const BANNER: KindVariants = {
+   kind: 'banner',
+   fields: [
+-    { key: 'badge', label: t('Badge'), el: 'badge', def: 'New' },
++    { key: 'badge', label: t('Badge'), el: 'badge', def: t('New') },
+     { key: 'countdown', label: t('Countdown'), el: 'text', def: '02 : 14 : 37', hint: t('Static text; e.g. 02 : 14 : 37') },
+-    { key: 'text2', label: t('Second message'), el: 'text', def: 'Free migration support all through November.' },
++    { key: 'text2', label: t('Second message'), el: 'text', def: t('Free migration support all through November.') },
+   ],
+   variants: [
+     { id: 'default', name: t('Thin strip'), tags: ['Minimal'], blurb: t('A centered one-line announcement.') },
+diff --git a/src/builder/variants/faq.tsx b/src/builder/variants/faq.tsx
+index 95fd158..605c4ea 100644
+--- a/src/builder/variants/faq.tsx
++++ b/src/builder/variants/faq.tsx
+@@ -477,16 +477,16 @@ function FaqSearch({ s }: { s: Section }) {
+ export const FAQ: KindVariants = {
+   kind: 'faq',
+   fields: [
+-    { key: 'ctaTitle', label: t('Box title'), el: 'heading', def: 'Still have questions?' },
+-    { key: 'ctaText', label: t('Box text'), el: 'text', def: 'Our team usually answers within a few hours on Discord and by email.', multiline: true },
+-    { key: 'primary', label: t('Button'), el: 'button', def: 'Write to us' },
+-    { key: 'search', label: t('Search box'), el: 'text', def: 'Search a question… e.g. plugins', hint: t('Text shown in the search box') },
++    { key: 'ctaTitle', label: t('Box title'), el: 'heading', def: t('Still have questions?') },
++    { key: 'ctaText', label: t('Box text'), el: 'text', def: t('Our team usually answers within a few hours on Discord and by email.'), multiline: true },
++    { key: 'primary', label: t('Button'), el: 'button', def: t('Write to us') },
++    { key: 'search', label: t('Search box'), el: 'text', def: t('Search a question… e.g. plugins'), hint: t('Text shown in the search box') },
+   ],
+   pool: [
+-    { title: 'Where are you located?', text: 'You can find our address and opening hours on the contact page.' },
+-    { title: 'Do you offer a guarantee?', text: 'Yes. If something is not right, tell us and we fix it at no extra cost.' },
+-    { title: 'How can I pay?', text: 'By card, bank transfer or cash, whichever suits you best.' },
+-    { title: 'Can I change my order?', text: 'Of course. Let us know as early as you can and we will adjust it.' },
++    { title: t('Where are you located?'), text: t('You can find our address and opening hours on the contact page.') },
++    { title: t('Do you offer a guarantee?'), text: t('Yes. If something is not right, tell us and we fix it at no extra cost.') },
++    { title: t('How can I pay?'), text: t('By card, bank transfer or cash, whichever suits you best.') },
++    { title: t('Can I change my order?'), text: t('Of course. Let us know as early as you can and we will adjust it.') },
+   ],
+   variants: [
+     { id: 'default', name: t('Two-column accordion'), tags: ['Modern'], blurb: t('Heading on the left, expandable questions on the right.') },
+diff --git a/src/builder/variants/features.tsx b/src/builder/variants/features.tsx
+index 77d9364..41fc2af 100644
+--- a/src/builder/variants/features.tsx
++++ b/src/builder/variants/features.tsx
+@@ -667,8 +667,8 @@ export const FEATURES: KindVariants = {
+   kind: 'features',
+   fields: [
+     { key: 'image', label: t('Image'), el: 'image', def: IMAGES[4].url },
+-    { key: 'primary', label: t('Link'), el: 'link', def: 'Explore all features' },
+-    { key: 'highlight', label: t('Featured badge'), el: 'badge', def: 'Most popular' },
++    { key: 'primary', label: t('Link'), el: 'link', def: t('Explore all features') },
++    { key: 'highlight', label: t('Featured badge'), el: 'badge', def: t('Most popular') },
+   ],
+   variants: [
+     { id: 'default', name: t('Card grid'), tags: ['Modern', 'SaaS'], blurb: t('A card grid with a heading and icons.') },
+diff --git a/src/builder/variants/footer.tsx b/src/builder/variants/footer.tsx
+index 54a6041..8c904cc 100644
+--- a/src/builder/variants/footer.tsx
++++ b/src/builder/variants/footer.tsx
+@@ -28,28 +28,28 @@ const NEWS = ['newsTitle', 'newsText', 'placeholder', 'newsButton']
+ export const FOOTER: KindVariants = {
+   kind: 'footer',
+   fields: [
+-    { key: 'tagline', label: t('Intro text'), el: 'text', multiline: true, def: 'One or two sentences about who you are and what you do.' },
+-    { key: 'col1', label: t('Column 1 heading'), el: 'heading', def: 'Product', group: t('Columns') },
+-    { key: 'col2', label: t('Column 2 heading'), el: 'heading', def: 'Resources', group: t('Columns') },
+-    { key: 'col3', label: t('Column 3 heading'), el: 'heading', def: 'Community', group: t('Columns') },
+-    { key: 'col4', label: t('Column 4 heading'), el: 'heading', def: 'Company', group: t('Columns') },
+-    { key: 'ctaTitle', label: t('Call heading'), el: 'heading', def: 'Speed up your site today.' },
+-    { key: 'ctaBody', label: t('Call text'), el: 'text', multiline: true, def: 'Tell us what you need; we usually answer within one business day.' },
+-    { key: 'primary', label: t('Button'), el: 'button', def: 'Get started' },
+-    { key: 'newsTitle', label: t('Newsletter heading'), el: 'heading', def: 'Don\'t miss the release notes', group: t('Newsletter') },
+-    { key: 'newsText', label: t('Newsletter text'), el: 'text', multiline: true, def: 'New plugins, performance benchmarks and roadmap updates. One email a month, no ads.', group: t('Newsletter') },
+-    { key: 'placeholder', label: t('Email field text'), el: 'text', def: 'Your email address', group: t('Newsletter') },
+-    { key: 'newsButton', label: t('Subscribe button'), el: 'button', def: 'Subscribe', group: t('Newsletter') },
++    { key: 'tagline', label: t('Intro text'), el: 'text', multiline: true, def: t('One or two sentences about who you are and what you do.') },
++    { key: 'col1', label: t('Column 1 heading'), el: 'heading', def: t('Product'), group: t('Columns') },
++    { key: 'col2', label: t('Column 2 heading'), el: 'heading', def: t('Resources'), group: t('Columns') },
++    { key: 'col3', label: t('Column 3 heading'), el: 'heading', def: t('Community'), group: t('Columns') },
++    { key: 'col4', label: t('Column 4 heading'), el: 'heading', def: t('Company'), group: t('Columns') },
++    { key: 'ctaTitle', label: t('Call heading'), el: 'heading', def: t('Speed up your site today.') },
++    { key: 'ctaBody', label: t('Call text'), el: 'text', multiline: true, def: t('Tell us what you need; we usually answer within one business day.') },
++    { key: 'primary', label: t('Button'), el: 'button', def: t('Get started') },
++    { key: 'newsTitle', label: t('Newsletter heading'), el: 'heading', def: t('Don\'t miss the release notes'), group: t('Newsletter') },
++    { key: 'newsText', label: t('Newsletter text'), el: 'text', multiline: true, def: t('New plugins, performance benchmarks and roadmap updates. One email a month, no ads.'), group: t('Newsletter') },
++    { key: 'placeholder', label: t('Email field text'), el: 'text', def: t('Your email address'), group: t('Newsletter') },
++    { key: 'newsButton', label: t('Subscribe button'), el: 'button', def: t('Subscribe'), group: t('Newsletter') },
+     { key: 'social', label: t('Social accounts'), el: 'text', def: 'instagram, x, linkedin, youtube, github', hint: t('Separate with commas; for a URL write name|https://….') },
+-    { key: 'appStore', label: t('App Store badge'), el: 'button', multiline: true, def: 'Download now\nApp Store', group: t('App'), hint: t('The first line is small.') },
+-    { key: 'playStore', label: t('Google Play badge'), el: 'button', multiline: true, def: 'Get it now\nGoogle Play', group: t('App'), hint: t('The first line is small.') },
++    { key: 'appStore', label: t('App Store badge'), el: 'button', multiline: true, def: t('Download now\nApp Store'), group: t('App'), hint: t('The first line is small.') },
++    { key: 'playStore', label: t('Google Play badge'), el: 'button', multiline: true, def: t('Get it now\nGoogle Play'), group: t('App'), hint: t('The first line is small.') },
+     { key: 'address', label: t('Address'), el: 'text', multiline: true, def: '255 Market Street, Suite 4\nSan Francisco, CA 94105', group: 'Contact' },
+     { key: 'phone', label: t('Phone'), el: 'link', def: '+90 212 555 01 42', group: 'Contact' },
+     { key: 'email', label: 'Email', el: 'link', def: 'hello@pursae.dev', group: 'Contact' },
+-    { key: 'hours', label: t('Opening hours'), el: 'text', def: 'Weekdays 09:00 – 18:00', group: 'Contact' },
+-    { key: 'topLink', label: t('Back-to-top link'), el: 'link', def: 'Back to top ↑' },
+-    { key: 'locale', label: t('Language and currency'), el: 'text', def: 'English · USD' },
+-    { key: 'status', label: t('Status text'), el: 'text', def: 'All systems operational' },
++    { key: 'hours', label: t('Opening hours'), el: 'text', def: t('Weekdays 09:00 – 18:00'), group: 'Contact' },
++    { key: 'topLink', label: t('Back-to-top link'), el: 'link', def: t('Back to top ↑') },
++    { key: 'locale', label: t('Language and currency'), el: 'text', def: t('English · USD') },
++    { key: 'status', label: t('Status text'), el: 'text', def: t('All systems operational') },
+   ],
+   pool: ['Features', 'Pricing', 'Plugins', 'Release notes', 'Blog', 'Community', 'Support', 'Status page', 'Careers', 'Press', 'Privacy', 'Terms'].map((title) => ({ title, text: '' })),
+   variants: [
+diff --git a/src/builder/variants/form.tsx b/src/builder/variants/form.tsx
+index 2daaf95..15748f9 100644
+--- a/src/builder/variants/form.tsx
++++ b/src/builder/variants/form.tsx
+@@ -643,26 +643,26 @@ function FormFaq({ s }: { s: Section }) {
+ export const FORM: KindVariants = {
+   kind: 'form',
+   fields: [
+-    { key: 'nameLabel', label: t('Name field label'), el: 'text', def: 'Your name', group: t('Form labels') },
+-    { key: 'emailLabel', label: t('Email field label'), el: 'text', def: 'Email', group: t('Form labels') },
+-    { key: 'messageLabel', label: t('Message field label'), el: 'text', def: 'Your message', group: t('Form labels') },
+-    { key: 'dateLabel', label: t('Date label'), el: 'text', def: 'Date', group: t('Form labels') },
+-    { key: 'timeLabel', label: t('Time label'), el: 'text', def: 'Available time', group: t('Form labels') },
++    { key: 'nameLabel', label: t('Name field label'), el: 'text', def: t('Your name'), group: t('Form labels') },
++    { key: 'emailLabel', label: t('Email field label'), el: 'text', def: t('Email'), group: t('Form labels') },
++    { key: 'messageLabel', label: t('Message field label'), el: 'text', def: t('Your message'), group: t('Form labels') },
++    { key: 'dateLabel', label: t('Date label'), el: 'text', def: t('Date'), group: t('Form labels') },
++    { key: 'timeLabel', label: t('Time label'), el: 'text', def: t('Available time'), group: t('Form labels') },
+     { key: 'address', label: t('Address'), el: 'text', def: '112 Ocean Avenue, Brooklyn, NY 11225', group: t('Contact details') },
+     { key: 'phone', label: t('Phone'), el: 'text', def: '+90 216 555 01 23', group: t('Contact details') },
+     { key: 'email', label: 'Email', el: 'text', def: 'hello@pursae.dev', group: t('Contact details') },
+-    { key: 'hours', label: t('Opening hours'), el: 'text', def: 'Weekdays 09:00 – 18:00', group: t('Contact details') },
+-    { key: 'note', label: t('Footnote'), el: 'text', def: 'We only use your details to get back to you.' },
++    { key: 'hours', label: t('Opening hours'), el: 'text', def: t('Weekdays 09:00 – 18:00'), group: t('Contact details') },
++    { key: 'note', label: t('Footnote'), el: 'text', def: t('We only use your details to get back to you.') },
+     { key: 'image', label: t('Background photo'), el: 'image', def: IMAGES[5].url },
+-    { key: 'steps', label: t('Steps'), el: 'text', def: 'Your details, Your project, Send', hint: t('Separate with commas.') },
+-    { key: 'agentName', label: t('Agent name'), el: 'text', def: 'Alex Morgan' },
+-    { key: 'agentRole', label: t('Agent note'), el: 'text', def: 'Support team · usually replies within 2 hours' },
++    { key: 'steps', label: t('Steps'), el: 'text', def: t('Your details, Your project, Send'), hint: t('Separate with commas.') },
++    { key: 'agentName', label: t('Agent name'), el: 'text', def: t('Alex Morgan') },
++    { key: 'agentRole', label: t('Agent note'), el: 'text', def: t('Support team · usually replies within 2 hours') },
+     {
+       key: 'notes',
+       label: t('FAQ'),
+       el: 'text',
+       multiline: true,
+-      def: 'How soon do you reply? | On weekdays we answer within one business day at the latest.\nCan I visit you? | Yes, our address and opening hours are on this page.\nDo you work at weekends? | On Saturdays by appointment.',
++      def: t('How soon do you reply? | On weekdays we answer within one business day at the latest.\nCan I visit you? | Yes, our address and opening hours are on this page.\nDo you work at weekends? | On Saturdays by appointment.'),
+       hint: t('Each line: Question | Answer'),
+     },
+   ],
+diff --git a/src/builder/variants/hero.tsx b/src/builder/variants/hero.tsx
+index adb5497..f2b6350 100644
+--- a/src/builder/variants/hero.tsx
++++ b/src/builder/variants/hero.tsx
+@@ -390,26 +390,26 @@ const NO_DECOR = { decor: 'none' } as const
+ export const HERO: KindVariants = {
+   kind: 'hero',
+   fields: [
+-    { key: 'videoLabel', label: t('Video label'), el: 'text', def: 'Watch the intro · 2 min', group: 'Video' },
+-    { key: 'placeholder', label: t('Email field text'), el: 'text', def: 'Your email address', group: 'Form' },
+-    { key: 'formNote', label: t('Form note'), el: 'text', def: 'No spam. Only release notes, once a month.', group: 'Form' },
++    { key: 'videoLabel', label: t('Video label'), el: 'text', def: t('Watch the intro · 2 min'), group: 'Video' },
++    { key: 'placeholder', label: t('Email field text'), el: 'text', def: t('Your email address'), group: 'Form' },
++    { key: 'formNote', label: t('Form note'), el: 'text', def: t('No spam. Only release notes, once a month.'), group: 'Form' },
+     { key: 'stat1', label: t('Number 1'), el: 'heading', def: '18 MB', group: t('Numbers') },
+     { key: 'stat1Label', label: t('Number 1 · description'), el: 'text', def: 'one binary, no dependencies', group: t('Numbers') },
+     { key: 'stat2', label: t('Number 2'), el: 'heading', def: '4×', group: t('Numbers') },
+     { key: 'stat2Label', label: t('Number 2 · description'), el: 'text', def: 'faster page response', group: t('Numbers') },
+     { key: 'stat3', label: t('Number 3'), el: 'heading', def: '%94', group: t('Numbers') },
+     { key: 'stat3Label', label: t('Number 3 · description'), el: 'text', def: 'cache hit rate', group: t('Numbers') },
+-    { key: 'logosLabel', label: t('Logo heading'), el: 'text', def: 'Trusted by', group: t('Logos') },
+-    { key: 'logos', label: t('Logos'), el: 'text', def: 'Brand one, Brand two, Brand three, Brand four, Brand five', group: t('Logos'), hint: t('Separate brand names with commas.') },
++    { key: 'logosLabel', label: t('Logo heading'), el: 'text', def: t('Trusted by'), group: t('Logos') },
++    { key: 'logos', label: t('Logos'), el: 'text', def: t('Brand one, Brand two, Brand three, Brand four, Brand five'), group: t('Logos'), hint: t('Separate brand names with commas.') },
+     { key: 'image2', label: t('Photo 2'), el: 'image', def: IMAGES[1].url, group: t('Collage') },
+     { key: 'image3', label: t('Photo 3'), el: 'image', def: IMAGES[3].url, group: t('Collage') },
+-    { key: 'issue', label: t('Issue / date line'), el: 'text', def: 'Issue 01 · November 2026' },
++    { key: 'issue', label: t('Issue / date line'), el: 'text', def: t('Issue 01 · November 2026') },
+     { key: 'quote', label: t('Review'), el: 'text', def: "We cut three servers down to one binary. The dashboard stayed the same and our server bill dropped to a third.", multiline: true, group: t('Review') },
+-    { key: 'author', label: t('Reviewer'), el: 'text', def: 'Emily Stone', group: t('Review') },
+-    { key: 'role', label: t('Title'), el: 'text', def: 'Job title · Company', group: t('Review') },
++    { key: 'author', label: t('Reviewer'), el: 'text', def: t('Emily Stone'), group: t('Review') },
++    { key: 'role', label: t('Title'), el: 'text', def: t('Job title · Company'), group: t('Review') },
+     { key: 'ratingNote', label: t('Rating note'), el: 'text', def: '4.9 / 5 · 1,200+ developers', group: t('Review') },
+-    { key: 'store1', label: t('Store 1 name'), el: 'text', def: 'App Store', group: t('Stores') },
+-    { key: 'store2', label: t('Store 2 name'), el: 'text', def: 'Google Play', group: t('Stores') },
++    { key: 'store1', label: t('Store 1 name'), el: 'text', def: t('App Store'), group: t('Stores') },
++    { key: 'store2', label: t('Store 2 name'), el: 'text', def: t('Google Play'), group: t('Stores') },
+   ],
+   variants: [
+     { id: 'default', name: t('Classic terminal'), tags: ['SaaS', 'Modern'], blurb: t('A big heading on the left; a terminal, photo or HTML on the right.') },
+diff --git a/src/builder/variants/media.tsx b/src/builder/variants/media.tsx
+index 2a4b8db..b99b9f8 100644
+--- a/src/builder/variants/media.tsx
++++ b/src/builder/variants/media.tsx
+@@ -384,8 +384,8 @@ export const MEDIA: KindVariants = {
+     { key: 'stat', label: t('Number'), el: 'heading', def: '3×' },
+     { key: 'statLabel', label: t('Number description'), el: 'text', def: 'faster page response, on the same server' },
+     { key: 'image2', label: t('Second photo'), el: 'image', def: IMAGES[1].url },
+-    { key: 'points', label: t('List items'), el: 'text', multiline: true, def: 'Drag, drop and preview live\nUndo or redo every step\nStart with ready-made section designs\nCheck the mobile view instantly', hint: t('One item per line.') },
+-    { key: 'caption', label: t('Image caption'), el: 'text', def: 'A short caption for your picture' },
++    { key: 'points', label: t('List items'), el: 'text', multiline: true, def: t('Drag, drop and preview live\nUndo or redo every step\nStart with ready-made section designs\nCheck the mobile view instantly'), hint: t('One item per line.') },
++    { key: 'caption', label: t('Image caption'), el: 'text', def: t('A short caption for your picture') },
+   ],
+   variants: [
+     { id: 'default', name: t('Text next to an image'), tags: ['Modern'], blurb: t('The photo on one side, the story on the other.') },
+diff --git a/src/builder/variants/nav.tsx b/src/builder/variants/nav.tsx
+index 4ceef20..188e650 100644
+--- a/src/builder/variants/nav.tsx
++++ b/src/builder/variants/nav.tsx
+@@ -604,18 +604,18 @@ function NavTabs({ s }: { s: Section }) {
+ export const NAV: KindVariants = {
+   kind: 'nav',
+   fields: [
+-    { key: 'announce', label: t('Announcement text'), el: 'text', def: 'New: we are now open on Saturdays too', group: t('Announcement') },
+-    { key: 'announceLink', label: t('Announcement link'), el: 'link', def: 'Release notes', group: t('Announcement') },
+-    { key: 'search', label: t('Search box text'), el: 'text', def: 'Search the docs and plugins…', hint: t('Placeholder text shown in the search box') },
+-    { key: 'login', label: t('Sign-in link'), el: 'link', def: 'Sign in' },
++    { key: 'announce', label: t('Announcement text'), el: 'text', def: t('New: we are now open on Saturdays too'), group: t('Announcement') },
++    { key: 'announceLink', label: t('Announcement link'), el: 'link', def: t('Release notes'), group: t('Announcement') },
++    { key: 'search', label: t('Search box text'), el: 'text', def: t('Search the docs and plugins…'), hint: t('Placeholder text shown in the search box') },
++    { key: 'login', label: t('Sign-in link'), el: 'link', def: t('Sign in') },
+     { key: 'phone', label: t('Phone'), el: 'link', def: '+90 212 555 01 01', group: 'Contact' },
+     { key: 'email', label: 'Email', el: 'link', def: 'hello@pursae.dev', group: 'Contact' },
+     { key: 'social', label: t('Social networks'), el: 'text', def: 'instagram, x, linkedin, youtube', group: 'Contact', hint: t('Separate with commas; to add a URL write name|https://…') },
+     { key: 'cart', label: t('Cart count'), el: 'badge', def: '2' },
+-    { key: 'tagline', label: t('Short tagline'), el: 'text', def: 'Your short tagline' },
+-    { key: 'megaLabel', label: t('Dropdown menu link'), el: 'link', def: 'Product', group: t('Mega menu') },
+-    { key: 'megaTitle', label: t('Panel heading'), el: 'heading', def: 'One binary, a complete platform', group: t('Mega menu') },
+-    { key: 'megaText', label: t('Panel description'), el: 'text', def: 'A short description of what you find in this part of the site.', multiline: true, group: t('Mega menu') },
++    { key: 'tagline', label: t('Short tagline'), el: 'text', def: t('Your short tagline') },
++    { key: 'megaLabel', label: t('Dropdown menu link'), el: 'link', def: t('Product'), group: t('Mega menu') },
++    { key: 'megaTitle', label: t('Panel heading'), el: 'heading', def: t('One binary, a complete platform'), group: t('Mega menu') },
++    { key: 'megaText', label: t('Panel description'), el: 'text', def: t('A short description of what you find in this part of the site.'), multiline: true, group: t('Mega menu') },
+   ],
+   variants: [
+     { id: 'default', name: t('Classic'), tags: ['Modern', 'SaaS'], blurb: t('Logo on the left, menu and button on the right.') },
+diff --git a/src/builder/variants/quote.tsx b/src/builder/variants/quote.tsx
+index 15d6903..e2dd775 100644
+--- a/src/builder/variants/quote.tsx
++++ b/src/builder/variants/quote.tsx
+@@ -401,7 +401,7 @@ export const QUOTE: KindVariants = {
+   kind: 'quote',
+   fields: [
+     { key: 'image', label: t('Portrait'), el: 'image', def: IMAGES[3].url },
+-    { key: 'company', label: t('Company'), el: 'text', def: 'Company name' },
++    { key: 'company', label: t('Company'), el: 'text', def: t('Company name') },
+     { key: 'handle', label: t('Username'), el: 'text', def: '@avamartin' },
+     { key: 'metric', label: t('Number'), el: 'heading', def: '3×' },
+     { key: 'metricLabel', label: t('Number description'), el: 'text', def: 'lower server bill, from the first month' },
+diff --git a/src/builder/variants/steps.tsx b/src/builder/variants/steps.tsx
+index 5652211..3fcdc7e 100644
+--- a/src/builder/variants/steps.tsx
++++ b/src/builder/variants/steps.tsx
+@@ -484,8 +484,8 @@ function StepsRoadmap({ s }: { s: Section }) {
+ export const STEPS: KindVariants = {
+   kind: 'steps',
+   fields: [
+-    { key: 'body', label: t('Description'), el: 'text', multiline: true, def: 'We are with you at every step, from the first call to the finished work.' },
+-    { key: 'primary', label: t('Button'), el: 'button', def: 'Installation guide' },
++    { key: 'body', label: t('Description'), el: 'text', multiline: true, def: t('We are with you at every step, from the first call to the finished work.') },
++    { key: 'primary', label: t('Button'), el: 'button', def: t('Installation guide') },
+   ],
+   variants: [
+     { id: 'default', name: t('Divided steps'), tags: ['Modern'], blurb: t('Numbered steps separated by lines.') },

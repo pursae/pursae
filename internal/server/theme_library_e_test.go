@@ -39,7 +39,7 @@ func libEDemo(t *testing.T, slug string) (*themeManifest, *themeDemo) {
 	if err != nil {
 		t.Fatalf("theme.json: %v", err)
 	}
-	if m.Slug != slug || m.Version != "1.0.0" || m.Category == "" || m.Style == "" || m.Demo != "demo/demo.json" {
+	if m.Slug != slug || !libThemeVersion(m.Version) || m.Category == "" || m.Style == "" || m.Demo != "demo/demo.json" {
 		t.Fatalf("manifest metadata: slug %q version %q category %q style %q demo %q", m.Slug, m.Version, m.Category, m.Style, m.Demo)
 	}
 	d, err := parseThemeDemo(os.DirFS(dir), m)
@@ -245,7 +245,7 @@ func TestThemeLibraryE(t *testing.T) {
 				t.Fatalf("active theme %s", srv.activeTheme().Slug)
 			}
 
-			styleLink := fmt.Sprintf(`id='%s-style-css' href='/wp-content/themes/%s/style.css?ver=1.0.0'`, slug, slug)
+			styleLink := fmt.Sprintf(`id='%s-style-css' href='/wp-content/themes/%s/style.css?ver=`, slug, slug)
 			check := func(what, u string, want int, marks ...string) string {
 				t.Helper()
 				code, body, _ := get(t, c, u)
@@ -255,7 +255,7 @@ func TestThemeLibraryE(t *testing.T) {
 				if strings.Contains(body, "Template error") || strings.Contains(body, "template:") || strings.Contains(body, "ZgotmplZ") {
 					t.Fatalf("%s: template error in %s", what, body)
 				}
-				for _, mk := range append([]string{styleLink, `class="site-header`, `id="colophon"`, "/js/navigation.js?ver=1.0.0", `class="skip-link`}, marks...) {
+				for _, mk := range append([]string{styleLink, `class="site-header`, `id="colophon"`, "/js/navigation.js?ver=", `class="skip-link`}, marks...) {
 					if !strings.Contains(body, mk) {
 						t.Fatalf("%s lacks %q", what, mk)
 					}
@@ -395,3 +395,7 @@ func libESetting(th *Theme, id string) (themeCzSettings, bool) {
 	}
 	return themeCzSettings{}, false
 }
+
+// libThemeVersion: library themes start at 1.0.0; a theme that gained Web Builder parts (web-builder/parts.json)
+// is bumped (1.1.0, …) so Pursae Manager offers the update.
+func libThemeVersion(v string) bool { return regexp.MustCompile(`^1\.\d+\.\d+$`).MatchString(v) }

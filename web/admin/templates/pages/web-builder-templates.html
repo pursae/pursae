@@ -10,6 +10,18 @@
 <hr class="wp-header-end">
 {{template "notices" $}}
 {{if .ThemeNotice}}<div class="notice notice-warning" id="web-builder-theme-notice"><p>Theme Builder templates are shown by the <strong>Hello Pursae</strong> theme{{if .ThemeName}}; your active theme is <strong>{{.ThemeName}}</strong>{{end}}. Headers, footers and templates you design here appear on the site once Hello Pursae is active.{{if .ActivateURL}} <a href="{{.ActivateURL}}" class="button button-primary" id="web-builder-activate-hello">Activate</a>{{end}}</p></div>{{end}}
+{{if .StartCards}}
+<div class="web-builder-start-cards">
+<h2>Your site has no designs yet. How would you like to start?</h2>
+<div class="web-builder-start-grid">
+<a class="web-builder-start-card" href="{{.LibraryURL}}"><span class="dashicons dashicons-layout" aria-hidden="true"></span><b>Choose a ready-made design</b><span>Pick a complete design for every page and change it in the editor.</span></a>
+<a class="web-builder-start-card" href="{{.AIURL}}"><span class="dashicons dashicons-format-chat" aria-hidden="true"></span><b>Let AI build it</b><span>Connect Claude, ChatGPT or another AI assistant and describe your site.</span></a>
+<a class="web-builder-start-card" href="{{.HeaderURL}}"><span class="dashicons dashicons-menu" aria-hidden="true"></span><b>Edit the top menu</b><span>Design the top of your site: the logo and the menu on every page.</span></a>
+</div>
+<p class="description">Prefer to set up each part yourself? <a href="#web-builder-add-template" class="web-builder-add-template-link">Add a template</a></p>
+</div>
+{{end}}
+{{if or .Rows (not .StartCards)}}
 <h2 class="screen-reader-text">Filter templates list</h2>
 <ul class="subsubsub">
 {{range $i, $v := .Views}}	<li class="{{$v.Key}}">{{if $i}} |{{end}}<a href="{{$v.URL}}"{{if $v.Current}} class="current" aria-current="page"{{end}}>{{$v.Label}} <span class="count">({{num $v.Count}})</span></a></li>
@@ -46,6 +58,7 @@
 	<br class="clear" />
 </div>
 </form>
+{{end}}
 {{template "wb-templates-add-dialog" .}}
 {{template "wb-templates-conditions-dialog" .}}
 <script type="application/json" id="web-builder-templates-config">{{.Config}}</script>

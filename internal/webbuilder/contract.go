@@ -12,7 +12,10 @@
 // a newer editor adds survive a round trip through an older server.
 package webbuilder
 
-import "encoding/json"
+import (
+	"encoding/json"
+	"slices"
+)
 
 // Versions and handshake.
 const (
@@ -231,6 +234,7 @@ const (
 	FeatureForm    Feature = "form"
 	FeatureMotion  Feature = "motion"
 	FeatureEmbed   Feature = "embed"
+	FeatureMedia   Feature = "media" // data-wb-map, data-wb-lightbox (patches 0033, 0036)
 )
 
 // Runtime attributes (see the contract doc, "data-wb-* runtime").
@@ -397,6 +401,7 @@ type Item struct {
 	Title  string      `json:"title"`
 	Text   string      `json:"text"`
 	Icon   string      `json:"icon,omitempty"`
+	Image  string      `json:"image,omitempty"` // a card picture (gallery cards, patch 0036)
 	Box    *CellBox    `json:"box,omitempty"`
 	Href   string      `json:"href,omitempty"`
 	Node   string      `json:"node,omitempty"` // NodeType: box | heading | text | button | link | image | icon | input | divider
@@ -486,7 +491,19 @@ type BgSettings struct {
 	DecorY       *float64 `json:"decorY,omitempty"`
 	DecorRotate  *float64 `json:"decorRotate,omitempty"`
 	DecorAnim    string   `json:"decorAnim,omitempty"` // none | spin | float | pulse
+	// Shape dividers (patch 0038): an SVG edge at the section's top/bottom.
+	ShapeTop    string   `json:"shapeTop,omitempty"`    // none | wave | curve | slant | triangle | zigzag | clouds
+	ShapeBottom string   `json:"shapeBottom,omitempty"` // same set as ShapeTop
+	ShapeColor  string   `json:"shapeColor,omitempty"`  // CSS color; default #ffffff
+	ShapeHeight *float64 `json:"shapeHeight,omitempty"` // px, ShapeHeightMin..ShapeHeightMax
+	ShapeFlip   bool     `json:"shapeFlip,omitempty"`   // mirror horizontally
 }
+
+// Shape divider height bounds (px), matching the editor's slider.
+const (
+	ShapeHeightMin = 20
+	ShapeHeightMax = 200
+)
 
 type Section struct {
 	ID      string             `json:"id"`
@@ -512,6 +529,9 @@ type SiteSettings struct {
 	HeadingWeight *float64 `json:"headingWeight,omitempty"`
 	BodyFont      string   `json:"bodyFont,omitempty"`
 	BodyWeight    *float64 `json:"bodyWeight,omitempty"`
+	// CustomFonts: font files the site owner uploaded (woff2 / woff in the site's uploads), at most
+	// MaxCustomFonts; their families can be chosen as heading, body or element fonts.
+	CustomFonts []CustomFont `json:"customFonts,omitempty"`
 	// Global: the design follows the site style (Boot.SiteStyle); the server puts the style's
 	// values above into it whenever it is loaded.
 	Global bool `json:"global,omitempty"`
@@ -567,7 +587,20 @@ type FontNeed struct {
 	Family  string `json:"family"`
 	Weights []int  `json:"weights"`
 	Italic  bool   `json:"italic"`
+	// URL: an uploaded font (SiteSettings.CustomFonts): the published page declares it with
+	// @font-face instead of linking a library stylesheet.
+	URL string `json:"url,omitempty"`
 }
+
+// CustomFont is an uploaded font file (SiteSettings.CustomFonts).
+type CustomFont struct {
+	Family string `json:"family"`           // CustomFontFamilyOK
+	URL    string `json:"url"`              // CustomFontURLOK: a root-relative uploads path
+	Weight string `json:"weight,omitempty"` // "100".."900"; "" = the face serves every weight
+}
+
+// MaxCustomFonts bounds SiteSettings.CustomFonts.
+const MaxCustomFonts = 6
 
 // RenderResult is what the upstream renderStatic(doc, opts) returns.
 type RenderResult struct {
@@ -625,6 +658,9 @@ type DocumentResponse struct {
 	DocModified string    `json:"docModified"`
 	Renderer    int       `json:"renderer"` // renderer of the stored snapshot
 	Lock        *LockInfo `json:"lock"`     // another user's live lock, else null
+	// StartContent: without a doc, the post's own content (written in the WordPress editor, block
+	// comments removed); the editor starts from it (text sections, or one code section when it is richer).
+	StartContent string `json:"startContent,omitempty"`
 }
 
 // AutosaveRequest is the body of PUT RouteAutosave.
@@ -1929,7 +1965,27 @@ type SiteBoot struct {
 	PostTypes  []PostTypeInfo           `json:"postTypes"`  // viewable types: post, page, public custom types, product (Pursae Commerce)
 	Taxonomies []TaxonomyInfo           `json:"taxonomies"` // category, post_tag; product_cat, product_tag with Pursae Commerce
 	Roles      []RoleInfo               `json:"roles"`      // the site's roles whose slug fits a rule (SlugPattern), most capable first
+	// Parts: which site parts (header, footer, single post …) are made, for users who may build
+	// templates (TemplateCap); absent otherwise. The editor shows them as a checklist.
+	Parts []SitePart `json:"parts,omitempty"`
 }
+
+// SitePart is one Theme Builder template type as the editor's "Site parts" checklist shows it.
+type SitePart struct {
+	Type   TemplateType `json:"type"`
+	Label  string       `json:"label"`
+	Status string       `json:"status"`            // SitePartReady | SitePartDraft | SitePartMissing
+	ID     int64        `json:"id,omitempty"`      // the template that is live (or the newest draft)
+	Edit   string       `json:"editUrl,omitempty"` // opens that template in the editor
+	Create string       `json:"createUrl"`         // creates a new template of the type and opens it
+}
+
+// SitePart statuses.
+const (
+	SitePartReady   = "ready"   // a published template of the type
+	SitePartDraft   = "draft"   // only disabled (draft) templates
+	SitePartMissing = "missing" // none: the theme's default layout is used
+)
 
 // ---------------------------------------------------------------------------------------------
 // Template REST payloads (TemplateCap on every route except RoutePreviewContext).
@@ -1990,6 +2046,34 @@ type TemplateCreateRequest struct {
 	Title    string       `json:"title"`             // "" = the type label
 	Starter  StarterID    `json:"starter,omitempty"` // "" = DefaultStarters[type]
 	PostType string       `json:"postType,omitempty"`
+	// Where: a place of the Add New dialog's "Where should it show?" step (WherePlaces), only for
+	// the types WherePlaceTypes lists; "" = the type's DefaultConditions.
+	Where string `json:"where,omitempty"`
+}
+
+// WherePlaces are the Add New dialog's places (the editor's where.ts cards of the same ids).
+var WherePlaces = map[string][]string{
+	"everywhere": {CondInclude + "/general"},
+	"not-front":  {CondInclude + "/general", CondExclude + "/singular/front_page"},
+	"front":      {CondInclude + "/singular/front_page"},
+	"pages":      {CondInclude + "/singular/page"},
+	"posts":      {CondInclude + "/singular/post"},
+}
+
+// WherePlaceTypes are the template types the Add New dialog asks "Where should it show?" for.
+var WherePlaceTypes = []TemplateType{TemplateHeader, TemplateFooter, TemplatePopup}
+
+// WhereRules are the rules of place `where` for a new template of type typ: nil for "" (the
+// defaults); ok is false for an unknown place or a type without the step.
+func WhereRules(typ TemplateType, where string) (rules []string, ok bool) {
+	if where == "" {
+		return nil, true
+	}
+	r, known := WherePlaces[where]
+	if !known || !slices.Contains(WherePlaceTypes, typ) {
+		return nil, false
+	}
+	return slices.Clone(r), true
 }
 
 // TemplateCreateResponse answers 201: a draft with the type's default conditions.

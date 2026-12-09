@@ -88,6 +88,10 @@ var formVariants = map[string][]string{
 	"steps":        {"name", "email", "choice"},
 	"chat":         {"name", "email", "message"},
 	"faq-notes":    {"name", "email", "message"},
+	// Sector designs (builder patch 0041).
+	"reservation":   {"date", "choice", "name", "phone", "email", "message"},
+	"consultation":  {"name", "phone", "email", "choice", "message"},
+	"contact-cards": {"name", "email", "message"},
 }
 
 var fieldDefaults = map[string]FormField{
@@ -100,7 +104,7 @@ var fieldDefaults = map[string]FormField{
 }
 
 // choiceLabels: the default label of the "choice" select per design.
-var choiceLabels = map[string]string{"contact-list": "Topic", "steps": "Sites", "booking": "Time"}
+var choiceLabels = map[string]string{"contact-list": "Topic", "steps": "Sites", "booking": "Time", "reservation": "Guests", "consultation": "Topic"}
 
 // labelKeys: the content key holding a field's visible label.
 var labelKeys = map[string]string{"name": "nameLabel", "email": "emailLabel", "message": "messageLabel", "date": "dateLabel", "choice": "timeLabel"}
@@ -169,7 +173,7 @@ func schemaOf(s *Section) FormSchema {
 			}
 		}
 		// A contact form without a message is not useful; the newsletter only asks for email.
-		if n == "message" && variant != "booking" {
+		if n == "message" && variant != "booking" && variant != "reservation" {
 			f.Required = true
 		}
 		fs.Fields = append(fs.Fields, f)

@@ -1,7 +1,7 @@
 {
   "slug": "datafield",
   "name": "Datafield",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "A research notebook for data science writing: a paper-white page with gridlines, a serif reading face, mono labels, numbered figure captions, footnotes, data tables and notebook-style code cells, with series colors you pick in the Customizer. Newsreader, Source Sans 3 and Spline Sans Mono are self-hosted.",
   "author": "Pursae",
   "author_url": "https://github.com/pursae",
@@ -27,6 +27,7 @@
   "category": "science",
   "style": "Chart-inspired research notebook with figures and footnotes",
   "demo": "demo/demo.json",
+  "web_builder_site": "web-builder/site",
   "widget_areas": [
     {
       "id": "sidebar-1",

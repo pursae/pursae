@@ -102,6 +102,7 @@ export const NOTICES_TR: Readonly<Record<string, string>> = {
   "{file} could not be uploaded.": "{file} yüklenemedi.", // i18n-ignore
   "{file} is larger than the upload limit ({size}).": "{file} yükleme sınırından ({size}) büyük.", // i18n-ignore
   "{file} is not an image. Choose a JPG, PNG, GIF, WebP or SVG file.": "{file} bir görsel değil. JPG, PNG, GIF, WebP ya da SVG dosyası seçin.", // i18n-ignore
+  "{file} is not a font. Choose a .woff2 or .woff file.": "{file} bir yazı tipi değil. .woff2 ya da .woff dosyası seçin.", // i18n-ignore
   "{file}: this file type is not allowed.": "{file}: bu dosya türüne izin verilmiyor.", // i18n-ignore
   "{file}: {reason}": "{file}: {reason}", // i18n-ignore
 }

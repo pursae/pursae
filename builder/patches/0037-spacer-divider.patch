@@ -1,0 +1,97 @@
+diff --git a/src/builder/data.ts b/src/builder/data.ts
+index 928fe9a..f663d8d 100644
+--- a/src/builder/data.ts
++++ b/src/builder/data.ts
+@@ -19,6 +19,7 @@ import {
+   Mail,
+   Megaphone,
+   Minus,
++  MoveVertical,
+   MousePointerClick,
+   PanelBottom,
+   PanelTop,
+@@ -923,7 +924,8 @@ export const WIDGET_GROUPS: { title: string; items: Widget[]; dynamic?: DynGroup
+       w('svg', 'SVG', Shapes, 'image'),
+       w('button', t('Button'), RectangleHorizontal, 'cta'),
+       w('youtube', 'YouTube', SquarePlay, 'image', { video: '1' }),
+-      w('divider', t('Divider'), Minus, 'banner'),
++      w('divider', t('Divider'), Minus, 'banner', undefined, undefined, 'line'),
++      w('spacer', t('Spacer'), MoveVertical, 'banner', undefined, true, 'spacer'),
+       w('video', 'Video', Play, 'image', { video: '1' }),
+       w('html', 'HTML', CodeXml, 'html', undefined, true),
+     ],
+diff --git a/src/builder/i18n/tr.ts b/src/builder/i18n/tr.ts
+index 67bbcec..a3e9bd2 100644
+--- a/src/builder/i18n/tr.ts
++++ b/src/builder/i18n/tr.ts
+@@ -1694,6 +1694,12 @@ const tr: Record<string, string> = {
+   'Details': 'Ayrıntılar',
+   'Archive header': 'Arşiv başlığı',
+   'Photo gallery': 'Fotoğraf galerisi',
++  'Space': 'Boşluk',
++  'Empty space': 'Boş alan',
++  'Divider line': 'Ayırıcı çizgi',
++  'Spacer': 'Boşluk',
++  'Room between two sections; its height is the spacing setting. Invisible on the site.': 'İki bölüm arasında boşluk; yüksekliği boşluk ayarıdır. Sitede görünmez.',
++  'A thin line between two sections.': 'İki bölüm arasında ince bir çizgi.',
+   'Our shop': 'Dükkânımız',
+   'Our team': 'Ekibimiz',
+   'At work': 'İş başında',
+diff --git a/src/builder/variants/banner.tsx b/src/builder/variants/banner.tsx
+index 2b81fe9..32fa3f1 100644
+--- a/src/builder/variants/banner.tsx
++++ b/src/builder/variants/banner.tsx
+@@ -3,7 +3,7 @@ import { ArrowRight, ArrowUpRight, ChevronRight, Cookie, Megaphone, Sparkles, X
+ import { useB } from '../store'
+ import { useLive } from '../live/ctx'
+ import type { Section } from '../types'
+-import { Btn, E, Social, W, cn } from './kit'
++import { Btn, E, Social, W, cn, secPad } from './kit'
+ import type { KindVariants } from './types'
+ import { t } from '../i18n'
+ 
+@@ -247,6 +247,35 @@ function BannerSocial({ s }: { s: Section }) {
+   )
+ }
+ 
++/* ---------- Spacer and divider line (patch 0037) ---------- */
++/**
++ * Empty room between sections: its height is the section's spacing setting. Nothing shows on the
++ * site; the editor draws a dashed box so it can be clicked, moved and removed.
++ */
++function BannerSpacer({ s }: { s: Section }) {
++  const live = useLive()
++  return (
++    <div style={secPad(s)} aria-hidden={live ? true : undefined}>
++      {!live && (
++        <div className="mx-6 grid h-8 place-items-center rounded-md border border-dashed text-[12px] font-medium" style={{ borderColor: 'var(--line)', color: 'var(--muted)' }}>
++          {t('Space')}
++        </div>
++      )}
++    </div>
++  )
++}
++
++/** A thin line across the content width, with the section's spacing above and below. */
++function BannerLine({ s }: { s: Section }) {
++  return (
++    <div style={secPad(s)}>
++      <W>
++        <hr className="m-0 border-0 border-t" style={{ borderColor: 'var(--line)' }} />
++      </W>
++    </div>
++  )
++}
++
+ export const BANNER: KindVariants = {
+   kind: 'banner',
+   fields: [
+@@ -268,6 +297,8 @@ export const BANNER: KindVariants = {
+     { id: 'split', name: t('Two messages'), tags: ['E-commerce', 'Modern'], blurb: t('Two separate announcements split by a divider.'), C: BannerSplit, extras: ['text2'] },
+     { id: 'dismiss', name: t('Dismissible'), tags: ['Minimal', 'SaaS'], blurb: t('A strip with a colored top line and a close button.'), C: BannerDismiss },
+     { id: 'sparkle', name: t('Sparkle highlight'), tags: ['Modern', 'Gradient'], blurb: t('Star decorations and a highlighter-style link.'), C: BannerSparkle, style: { palette: 'sand' } },
++    { id: 'spacer', name: t('Empty space'), tags: ['Minimal'], blurb: t('Room between two sections; its height is the spacing setting. Invisible on the site.'), C: BannerSpacer, hide: ['text', 'link'], style: { bg: 'transparent' }, box: { padding: { t: 32, r: 0, b: 32, l: 0 } } },
++    { id: 'line', name: t('Divider line'), tags: ['Minimal'], blurb: t('A thin line between two sections.'), C: BannerLine, hide: ['text', 'link'], style: { bg: 'transparent' }, box: { padding: { t: 24, r: 0, b: 24, l: 0 } } },
+     { id: 'social', name: t('Social icons'), tags: ['Minimal', 'Modern'], blurb: t('A short line and your social network icons.'), C: BannerSocial, extras: ['social'], hide: ['link'] },
+   ],
+ }

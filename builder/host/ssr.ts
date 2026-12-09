@@ -13,12 +13,17 @@
  *                             box?, els?, hidden? }: the editor's own defaults (createSection / design presets), then the
  *                             spec on top. Missing ids are generated.
  *   __wbDesign(section, id)   the section in another design of its kind (applyVariant).
+ *   __wbStarter(type, id, locale)  a template's first doc, its visitor text in `locale` (dynamic/starters.ts starterDoc): the editor's starter for the
+ *                             template type, so the server can publish a ready header or footer (webbuilder_ready_parts.go).
  */
 import type { DocState, Item, Section, SectionKind } from '@/builder/types'
 import { renderStatic } from '@/builder/live/renderStatic'
 import { CELL_TYPES, CORNERS, DECORS, FEATURE_ICONS, FLEX_STRUCTURES, FONT_PAIRS, GRID_STRUCTURES, KINDS, PALETTES, createSection, initialDoc, uid } from '@/builder/data'
 import { ICON_KEYS } from '@/builder/icons'
 import { DEFAULT_VARIANT, LIBRARY, applyVariant, findVariant } from '@/builder/variants'
+import { starterDoc } from '@/builder/dynamic/starters'
+import { setLocale } from '@/builder/i18n'
+import type { TemplateType } from '@/builder/dynamic/types'
 
 interface ServerOptions {
   postId: number
@@ -123,4 +128,15 @@ g.__wbDesign = (sectionJSON: string, design: string): string => {
     throw new Error(`unknown design "${design}" for ${s.kind}; designs: ${ids.join(', ') || 'none'}`)
   }
   return JSON.stringify(applyVariant(s, design))
+}
+
+/** __wbStarter(type, starter): the template's first doc, as the editor makes it for a new template. */
+g.__wbStarter = (type: string, starter: string, locale?: string): string => {
+  // Visitor-facing starter text in the site's language (patch 0027); the runtime goes back to English after.
+  setLocale(locale || 'en_US')
+  try {
+    return JSON.stringify(starterDoc(type as TemplateType, starter || undefined))
+  } finally {
+    setLocale('en_US')
+  }
 }

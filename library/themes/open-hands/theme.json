@@ -1,7 +1,7 @@
 {
   "slug": "open-hands",
   "name": "Open Hands",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "A warm, hopeful theme for charities, community groups and nonprofits: a mission-statement hero with a hand-drawn highlight, impact numbers you set in the Customizer, a donate button in the header (and pinned on phones), an announcement bar, story cards with warm duotone images and a give-monthly band.",
   "author": "Pursae",
   "author_url": "https://github.com/pursae",
@@ -26,6 +26,7 @@
   "category": "nonprofit",
   "style": "Warm, hopeful charity site with impact numbers and donate buttons",
   "demo": "demo/demo.json",
+  "web_builder_site": "web-builder/site",
   "widget_areas": [
     {
       "id": "sidebar-1",

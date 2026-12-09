@@ -68,6 +68,33 @@ publishes each doc with `serverRender` (the editor's renderer inside the server,
 images, store, imported`) and `existing`, the number of published templates per type. All three routes need
 the `X-WB-Api` handshake and the nonce like the other routes.
 
+## Classic themes as sites
+
+A classic library theme can be offered in the builder's Theme Library as an exact copy of itself: its
+package carries `"web_builder_site": "web-builder/site"`, a folder of its pages rendered with its demo content
+(`index.html`, `<page>/index.html`, `<posts page>/<post>/index.html`, `404.html`). The card shows a `1:1`
+badge (`site: true` in `GET themes`). Its import is `POST /web-builder/v2/themes/{slug}/site`
+(`webbuilder_themesite.go`; edit_theme_options, edit_pages, publish_pages and unfiltered_html): the server
+zips the pages with the package's files (`/_theme/<path in the package>`) and the files of core and the
+built-in plugins the pages link (`/_core/<URL path>`, read from the server's own copy), stages the zip as an upload of the HTML site import and answers
+`{url}`, the import's analysis step. The editor opens it; the user confirms there, and the site import does
+the rest exactly as for an uploaded site: code sections that keep the theme's markup, CSS, fonts and
+scripts, header and footer templates (the WordPress menu's current-page classes become an active-link
+rule), the header menu as a Pursae menu, the 404 template, a design kit named after the theme, and
+"Remove this import". The classic theme itself is not touched.
+
+`tools/themesite/build.sh <pursae binary> <slug>…` makes the folder: a fresh SQLite site per theme, the
+theme active and its demo imported, posts under the posts page's address, every page, post and the 404
+page saved with `crawl.mjs` (the site's URL dropped). Image sizes in `srcset` point to
+`/_theme/demo/<image>-WxH.<ext>` beside the package's original; the package holds the originals only, and
+the import makes each size from its original with the media pipeline, the same way the classic theme's
+demo import made it, so the browser picks the same file and the pages draw the same pixels. It sets
+`web_builder_site` in `theme.json` and, the first time, raises the minor version. Run it again after
+changing a theme.
+
+The MCP tool `web_builder_import_theme_kit` does not import these themes itself: it stages the import and
+returns `import_url`, which the user opens in a browser to confirm.
+
 ## Making a library theme importable
 
 Add `"web_builder": "web-builder/parts.json"` to the package's `theme.json` and ship that file

@@ -1182,6 +1182,9 @@ func (s *Server) pluginAction(c *gin.Context, action, slug string) {
 			fail(err)
 			return
 		}
+		if action == "activate" {
+			s.wbReadyParts(c) // a live header, footer and Main menu (webbuilder_ready_parts.go)
+		}
 		c.Redirect(http.StatusFound, "/wp-admin/plugins?"+action+"=true")
 		return
 	case gontactSlug:

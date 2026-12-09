@@ -68,6 +68,11 @@ type ActiveItem struct {
 	Exact    bool     `json:"exact,omitempty"`
 	Paths    []string `json:"paths,omitempty"`
 	Prefixes []string `json:"prefixes,omitempty"`
+
+	// Link: the page an element without a link of its own stands for, the link it starts with (a
+	// WordPress menu's <li class="menu-item"><a href> marks the <li> on the <a>'s page); Exact
+	// marks it there.
+	Link string `json:"link,omitempty"`
 }
 
 // ActiveRule is what LearnActive found: stored with a template part (code section content.active).
@@ -134,6 +139,15 @@ type activeEl struct {
 	state ActiveState
 	key   string // href / controls / id key (the ordinal is added per role)
 	href  string // ActivePath of its href
+	link  string // no href: ActivePath of the href of its first child element when that is a link
+}
+
+// own is the page an element stands for: its link, or the link it starts with.
+func (e *activeEl) own() string {
+	if e.href != "" {
+		return e.href
+	}
+	return e.link
 }
 
 // activeElements flattens markup into its elements (document order) and the skeleton that must be
@@ -176,6 +190,15 @@ func activeElements(nodes []*html.Node) ([]*activeEl, string) {
 		}
 		sk.WriteString(">")
 		e.href = ActivePath(attr(n, "href"))
+		if e.href == "" {
+			k := n.FirstChild
+			for k != nil && k.Type != html.ElementNode {
+				k = k.NextSibling
+			}
+			if k != nil && k.DataAtom == atom.A {
+				e.link = ActivePath(attr(k, "href"))
+			}
+		}
 		switch {
 		case e.href != "" && (n.DataAtom == atom.A || n.DataAtom == atom.Area):
 			e.key = "href:" + e.href
@@ -331,6 +354,7 @@ func learnGroup(samples []ActiveSample, members []int, get func(int) ([][]*html.
 		exact *ActiveState
 		near  *ActiveState
 		bad   bool
+		link  bool // href is the link the element starts with
 	}
 	type seen struct {
 		idx    int
@@ -361,7 +385,7 @@ func learnGroup(samples []ActiveSample, members []int, get func(int) ([][]*html.
 		for mi, m := range members {
 			k := states[mi].key()
 			sn.byKey[k] = states[mi]
-			if sn.el.href == "" || samples[m].Path != sn.el.href { // not counting the page it links to
+			if sn.el.own() == "" || samples[m].Path != sn.el.own() { // not counting the page it links to
 				sn.cnt[k]++
 				global[k]++
 			}
@@ -387,7 +411,7 @@ func learnGroup(samples []ActiveSample, members []int, get func(int) ([][]*html.
 			}
 			return keys[i] < keys[j]
 		})
-		v := &varying{idx: sn.idx, base: sn.byKey[keys[0]], on: map[int]ActiveState{}, tag: el.tag, key: el.key, href: el.href}
+		v := &varying{idx: sn.idx, base: sn.byKey[keys[0]], on: map[int]ActiveState{}, tag: el.tag, key: el.key, href: el.own(), link: el.href == ""}
 		for mi, m := range members {
 			st := sn.states[mi]
 			if st.key() == keys[0] {
@@ -395,7 +419,7 @@ func learnGroup(samples []ActiveSample, members []int, get func(int) ([][]*html.
 			}
 			v.on[mi] = st
 			slot := &v.near
-			if el.href != "" && samples[m].Path == el.href {
+			if el.own() != "" && samples[m].Path == el.own() {
 				slot = &v.exact
 			}
 			if *slot == nil {
@@ -475,6 +499,9 @@ func learnGroup(samples []ActiveSample, members []int, get func(int) ([][]*html.
 			}
 			if v.href != "" && p == v.href {
 				it.Exact = true
+				if v.link {
+					it.Link = v.href
+				}
 			} else {
 				near = append(near, p)
 			}
@@ -704,7 +731,7 @@ func ApplyActive(src string, rule *ActiveRule, current string) string {
 			}
 			for _, ii := range byKey[strconv.Itoa(ri)+"\x00"+key] {
 				it := rule.Items[ii]
-				if it.Exact && hp != "" && hp == current {
+				if it.Exact && (hp != "" && hp == current || it.Link != "" && it.Link == current) {
 					target = r.exactState()
 				} else if activeNear(it, current) {
 					target = r.nearState()

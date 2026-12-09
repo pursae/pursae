@@ -20,7 +20,7 @@ import (
 const wbSiteStyleOption = "web_builder_site_style"
 
 // wbSiteStyleKeys are the doc.site keys the site style sets ("global" is the design's own flag).
-var wbSiteStyleKeys = []string{"brand", "fontPair", "corners", "headingFont", "headingWeight", "bodyFont", "bodyWeight"}
+var wbSiteStyleKeys = []string{"brand", "fontPair", "corners", "headingFont", "headingWeight", "bodyFont", "bodyWeight", "customFonts"}
 
 // wbSiteStyle is the stored site style, or nil while none was saved (or it no longer validates).
 func (s *Server) wbSiteStyle() *webbuilder.SiteSettings {

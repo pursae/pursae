@@ -126,6 +126,9 @@ func (s *Server) wbRESTTemplateCreate(c *gin.Context, r *restRequest) {
 		return
 	}
 	n := store.NewWBTemplate{Type: body.Type, Title: wbClip(body.Title, wbTitleMax), Starter: body.Starter, AuthorID: u.ID}
+	if n.Title == "" { // the name is optional: the type's name, in the user's language
+		n.Title = s.__(c, webbuilder.TemplateTypeLabels[body.Type])
+	}
 	if body.Type == webbuilder.TemplateSingle {
 		if body.PostType == "" || siteCPT(body.PostType) == nil {
 			wbBadTemplate(c, "A Single template needs a public custom post type.")
@@ -135,6 +138,12 @@ func (s *Server) wbRESTTemplateCreate(c *gin.Context, r *restRequest) {
 	} else if body.PostType != "" {
 		wbBadTemplate(c, "Only a Single template takes a post type.")
 		return
+	}
+	if rules, ok := webbuilder.WhereRules(body.Type, body.Where); !ok {
+		wbBadTemplate(c, "Unknown place for this template type.")
+		return
+	} else if rules != nil {
+		n.Conditions = rules
 	}
 	t, err := s.store.WebBuilder().CreateTemplate(c, n)
 	if err != nil {

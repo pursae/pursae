@@ -1,7 +1,7 @@
 {
   "slug": "archform",
   "name": "Archform",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "A monochrome theme for architecture studios: huge project imagery, a concrete-textured paper ground, Instrument Sans with serif italics, a project index, awards table, essays in an index, grid or masonry layout, and an optional dark mode.",
   "author": "Pursae",
   "author_url": "https://github.com/pursae",
@@ -30,6 +30,7 @@
   "category": "architecture",
   "style": "Monochrome, concrete texture, huge imagery, grotesk and serif italics",
   "demo": "demo/demo.json",
+  "web_builder_site": "web-builder/site",
   "widget_areas": [
     {
       "id": "sidebar-1",

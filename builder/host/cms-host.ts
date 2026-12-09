@@ -822,7 +822,10 @@ export function createCmsHost(boot: Boot, deps: CmsHostDeps = {}): CmsHost {
     schedule,
     loadDoc: () => (initial.doc ? withoutKits(initial.doc) : initial.doc),
     loadPage: () => initial.page,
+    // A page written in the WordPress editor starts from its own content (patch 0026), not empty.
+    startContent: () => (initial.doc ? null : boot.document.startContent || null),
     pageStatus: boot.document.status,
+    restoredDraft: !!initial.draft,
     // The element editor's class and variable edits (doc.wbKits) are kit drafts, not page content.
     saveDraft: (doc, page) => autosaver.save(withoutKits(doc), page),
     // The builder hands every change over at once; the Autosaver debounces (AUTOSAVE_MIN_MS), so an
@@ -945,8 +948,10 @@ const savedAt = (iso: string) => {
 export function checkUpload(boot: Boot, file: File, kind: MediaKind) {
   if (!boot.caps.uploadFiles) throw new Error(tn('You are not allowed to upload files.'))
   if (kind === 'image' && !/^image\//.test(file.type)) throw new Error(tn('{file} is not an image. Choose a JPG, PNG, GIF, WebP or SVG file.', { file: file.name }))
+  // Fonts: browsers report .woff2 under several types (or none); the server checks the file's signature.
+  if (kind === 'font' && !/\.woff2?$/i.test(file.name)) throw new Error(tn('{file} is not a font. Choose a .woff2 or .woff file.', { file: file.name }))
   const types = boot.media?.types ?? []
-  if (types.length && file.type && !types.includes(file.type)) throw new Error(tn('{file}: this file type is not allowed.', { file: file.name }))
+  if (kind !== 'font' && types.length && file.type && !types.includes(file.type)) throw new Error(tn('{file}: this file type is not allowed.', { file: file.name }))
   const max = boot.media?.maxUploadBytes ?? 0
   if (max > 0 && file.size > max) throw new Error(tn('{file} is larger than the upload limit ({size}).', { file: file.name, size: formatBytes(max) }))
 }

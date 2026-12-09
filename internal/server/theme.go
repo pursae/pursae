@@ -491,6 +491,9 @@ func (s *Server) themesScreen(c *gin.Context) {
 	if s.wbTemplatesPage(c) { // Appearance › Theme Builder (webbuilder_templates_admin.go)
 		return
 	}
+	if s.wbStartPage(c) { // Web Builder › Get Started (webbuilder_start.go)
+		return
+	}
 	if s.wbLibraryPage(c) { // Web Builder › Theme Library (webbuilder_library_page.go)
 		return
 	}

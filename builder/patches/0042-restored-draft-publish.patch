@@ -1,0 +1,29 @@
+diff --git a/src/builder/Builder.tsx b/src/builder/Builder.tsx
+index 4b60f7d..6f662ee 100644
+--- a/src/builder/Builder.tsx
++++ b/src/builder/Builder.tsx
+@@ -72,7 +72,7 @@ export default function Builder() {
+   // a stored doc or a restored draft was loaded.
+   // A page that was never published (draft) can be published as is too.
+   const [pageStatus, setPageStatus] = useState(host.pageStatus)
+-  const [publishedRev, setPublishedRev] = useState(() => ((template && (!loaded || template.live === false)) || isUnpublished(host.pageStatus) ? -1 : 0))
++  const [publishedRev, setPublishedRev] = useState(() => ((template && (!loaded || template.live === false)) || isUnpublished(host.pageStatus) || host.restoredDraft ? -1 : 0))
+   const canvasArea = useRef<HTMLDivElement>(null)
+   const [clipboard, setClipboard] = useState<Section | null>(null)
+   const [styleClipboard, setStyleClipboard] = useState<ElStyle | null>(null)
+diff --git a/src/builder/host.ts b/src/builder/host.ts
+index 537cb92..47c6087 100644
+--- a/src/builder/host.ts
++++ b/src/builder/host.ts
+@@ -199,6 +199,11 @@ export interface BuilderHost {
+    * draft, auto-draft). Absent = unknown: the top bar labels the page by unpublished changes only.
+    */
+   pageStatus?: string
++  /**
++   * The document opened from an autosaved draft that differs from the published version: Publish
++   * starts enabled (otherwise restored changes looked already published until the next edit).
++   */
++  restoredDraft?: boolean
+   /** Id of the document being edited; marks it in the page switcher. */
+   currentId?: number
+   /** The page switcher's list (templates, pages, posts); absent = the top bar title opens page settings. */

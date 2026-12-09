@@ -403,7 +403,7 @@ func TestThemeLibraryD(t *testing.T) {
 				t.Fatalf("active theme %s", srv.activeTheme().Slug)
 			}
 
-			styleLink := fmt.Sprintf(`id='%s-style-css' href='/wp-content/themes/%s/style.css?ver=1.0.0'`, slug, slug)
+			styleLink := fmt.Sprintf(`id='%s-style-css' href='/wp-content/themes/%s/style.css?ver=`, slug, slug)
 			check := func(what, u string, want int, marks ...string) string {
 				t.Helper()
 				code, body, _ := get(t, c, u)
@@ -413,7 +413,7 @@ func TestThemeLibraryD(t *testing.T) {
 				if strings.Contains(body, "Template error") || strings.Contains(body, "template:") {
 					t.Fatalf("%s: template error in %s", what, body)
 				}
-				for _, mk := range append([]string{styleLink, `class="site-header`, `id="colophon"`, "/js/navigation.js?ver=1.0.0"}, marks...) {
+				for _, mk := range append([]string{styleLink, `class="site-header`, `id="colophon"`, "/js/navigation.js?ver="}, marks...) {
 					if !strings.Contains(body, mk) {
 						t.Fatalf("%s lacks %q", what, mk)
 					}

@@ -1,7 +1,7 @@
 {
   "slug": "frame-by-frame",
   "name": "Frame by Frame",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "A film and TV review magazine with cinematic letterbox stills, a centered marquee masthead over a film-perforated section bar, ticket-stub category labels, star ratings, festival dispatches, numbered watchlists and closing credits in the footer. A screening-room dark mode, film grain, poster-wall or list layouts and fonts are set in the Customizer.",
   "author": "Pursae",
   "author_url": "https://github.com/pursae",
@@ -28,6 +28,7 @@
   "category": "entertainment",
   "style": "Cinematic letterbox magazine in paper, ink and festival gold",
   "demo": "demo/demo.json",
+  "web_builder_site": "web-builder/site",
   "widget_areas": [
     {
       "id": "sidebar-1",

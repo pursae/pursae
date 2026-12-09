@@ -186,12 +186,14 @@ export interface RestError {
 
 /* ---------- renderStatic ---------- */
 
-export type Feature = 'menu' | 'acc' | 'tabs' | 'dismiss' | 'form' | 'motion' | 'embed'
+export type Feature = 'menu' | 'acc' | 'tabs' | 'dismiss' | 'form' | 'motion' | 'embed' | 'media'
 
 export interface FontNeed {
   family: string
   weights: number[]
   italic: boolean
+  /** An uploaded font (site.customFonts, patch 0040): the page declares it with @font-face. */
+  url?: string
 }
 
 /** What upstream live/renderStatic(doc, opts) returns. */
@@ -251,6 +253,8 @@ export interface DocumentResponse {
   renderer: number
   /** Another user's live lock, else null. */
   lock: LockInfo | null
+  /** Without a doc: the post's own content (WordPress editor), the editor starts from it (text or code sections). */
+  startContent?: string
 }
 
 export interface AutosaveRequest {
@@ -1102,6 +1106,18 @@ export interface SiteBoot {
   taxonomies: TaxonomyInfo[]
   /** The site's roles, for the audience rules (user/role/<slug>). */
   roles?: RoleInfo[]
+  /** Which site parts are made (users who may build templates only; SiteParts.tsx). */
+  parts?: SitePart[]
+}
+
+/** One Theme Builder template type in the editor's "Site parts" checklist (Go SitePart). */
+export interface SitePart {
+  type: string
+  label: string
+  status: 'ready' | 'draft' | 'missing'
+  id?: number
+  editUrl?: string
+  createUrl: string
 }
 
 /* ---------- Template REST payloads ---------- */
@@ -1153,6 +1169,8 @@ export interface TemplateCreateRequest {
   starter?: StarterId
   /** Required for 'single' (a public custom post type), refused otherwise. */
   postType?: string
+  /** A place of the Add New "Where should it show?" step (header, footer, popup); "" = the defaults. */
+  where?: 'everywhere' | 'not-front' | 'front' | 'pages' | 'posts'
 }
 
 export interface TemplateCreateResponse {

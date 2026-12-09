@@ -24,6 +24,12 @@ describe('initial document: draft preference', () => {
     expect(host.session.baseRev).toBe(2)
   })
 
+  it('marks a restored draft so Publish starts enabled', () => {
+    const draft = { doc: makeDoc('draft'), page: PAGE, baseRev: 2, savedAt: '2026-11-02T09:00:00Z' }
+    expect(createCmsHost(makeBoot({ draft }), { fetch: mockFetch({}).fetch, local: null }).restoredDraft).toBe(true)
+    expect(createCmsHost(makeBoot(), { fetch: mockFetch({}).fetch, local: null }).restoredDraft).toBe(false)
+  })
+
   it('ignores a draft older than the stored doc', () => {
     const draft = { doc: makeDoc('old'), page: PAGE, baseRev: 1, savedAt: '2026-10-01T09:00:00Z' }
     const init = pickInitial(makeBoot({ draft }).document)

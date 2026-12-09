@@ -1,7 +1,7 @@
 {
   "slug": "bright-smile",
   "name": "Bright Smile Dental",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "A cheerful, rounded theme for dental clinics: fresh aqua and white with a coral accent, soft bubbly shapes, a wavy hero with booking buttons, treatments, the team, before-and-after results, reviews and oral-care articles.",
   "author": "Pursae",
   "author_url": "https://github.com/pursae",
@@ -30,6 +30,7 @@
   "category": "health",
   "style": "Fresh aqua and white, rounded and playful",
   "demo": "demo/demo.json",
+  "web_builder_site": "web-builder/site",
   "widget_areas": [
     {
       "id": "sidebar-1",

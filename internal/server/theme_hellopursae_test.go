@@ -211,7 +211,11 @@ func TestHelloPursaeSwitching(t *testing.T) {
 	if got := srv.settings.String(wbPreviousThemeOption); got != defaultTheme {
 		t.Errorf("previous theme %q", got)
 	}
-	_, body, _ := get(t, c, base+loc)
+	// Activation lands on Get Started (webbuilder_start.go); the notice waits on the Plugins screen.
+	if loc != wbStartURL() {
+		t.Errorf("activation went to %s", loc)
+	}
+	_, body, _ := get(t, c, base+"/wp-admin/plugins")
 	if !strings.Contains(body, "Your site now uses Hello Pursae") || !strings.Contains(body, "Previous theme: <strong>Twenty Twenty-Five</strong>") {
 		t.Fatal("no Hello Pursae notice on the Plugins screen")
 	}
@@ -234,16 +238,30 @@ func TestHelloPursaeSwitching(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	// Activation publishes a builder header and footer (webbuilder_ready_parts.go); this checks the
+	// theme's own fallback parts, so trash those first.
+	ready, _ := srv.store.WebBuilder().Templates(ctx, store.WBTemplateFilter{Statuses: []string{"publish"}})
+	if len(ready) != 2 {
+		t.Errorf("activation published %d templates, want a header and a footer", len(ready))
+	}
+	for _, tp := range ready {
+		if err := srv.store.TrashPost(ctx, tp.ID); err != nil {
+			t.Fatal(err)
+		}
+	}
+	srv.wbTemplatesChanged(ctx)
 	logo := mustUploadTestImage(t, srv, admin)
 	if err := srv.settings.Set(ctx, map[string]any{"theme_mods_" + wbHelloSlug: map[string]any{"custom_logo": logo}}); err != nil {
 		t.Fatal(err)
 	}
 	srv.purgeAll(ctx)
 	anon := &http.Client{CheckRedirect: c.CheckRedirect}
-	code, body, _ := get(t, anon, base+"/")
-	if code != http.StatusOK {
-		t.Fatalf("front: %d", code)
+	// "/" is the default front page until the site has a design (webbuilder_placeholder.go): the theme's
+	// own parts are checked on a post.
+	if _, b, _ := get(t, anon, base+"/"); !strings.Contains(b, "This site is getting ready") {
+		t.Error("a site without a design does not show the default front page")
 	}
+	body = wbpFirstPost(t, srv, anon, base)
 	for _, want := range []string{"id='hello-pursae-css'", "/wp-content/themes/hello-pursae/style.css", `class="skip-link screen-reader-text" href="#content"`,
 		`<header id="site-header" class="site-header">`, `class="custom-logo"`, ">Primary Link<", ">Footer Link<", `<main id="content" class="site-main">`,
 		`<footer id="site-footer" class="site-footer">`} {

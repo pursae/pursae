@@ -406,3 +406,61 @@ func TestShareShellTwoParts(t *testing.T) {
 		t.Errorf("a page alone has no shared shell: %d", k)
 	}
 }
+
+// wpMenuHeader is a classic WordPress theme's header as the page path cur renders it: the
+// nav-menu walker marks the <li> (current-menu-item on its own page, current-menu-ancestor on a
+// child page, current_page_parent on the posts page's posts) and the <a> (aria-current).
+func wpMenuHeader(cur string) string {
+	item := func(id, href, label, extra, sub string) string {
+		cls := "menu-item menu-item-type-post_type menu-item-object-page menu-item-" + id
+		a := `<a href="` + href + `">` + label + `</a>`
+		switch {
+		case cur == href:
+			cls += " current-menu-item current_page_item"
+			a = `<a href="` + href + `" aria-current="page">` + label + `</a>`
+		case extra != "":
+			cls += " " + extra
+		}
+		if sub != "" {
+			cls += " menu-item-has-children"
+		}
+		return `<li id="menu-item-` + id + `" class="` + cls + `">` + a + sub + `</li>`
+	}
+	about := ""
+	if cur == "/about/contact/" {
+		about = "current-menu-ancestor current-menu-parent"
+	}
+	journal := ""
+	if strings.HasPrefix(cur, "/journal/") && cur != "/journal/" {
+		journal = "current_page_parent"
+	}
+	return `<header><ul id="menu-primary" class="primary-menu">` + item("1", "/menu/", "Menu", "", "") + item("2", "/journal/", "Journal", journal, "") +
+		item("8", "/about/", "About", about, `<ul class="sub-menu">`+item("9", "/about/contact/", "Contact", "", "")+`</ul>`) + `</ul></header>`
+}
+
+func TestClusterPartsWordPressMenu(t *testing.T) {
+	paths := []string{"/", "/menu/", "/journal/", "/journal/a/", "/journal/b/", "/about/", "/about/contact/", ""}
+	var samples []ActiveSample
+	for _, p := range paths {
+		samples = append(samples, ActiveSample{Path: p, Parts: []string{wpMenuHeader(p)}})
+	}
+	cls := ClusterParts(samples)
+	if len(cls) != 1 || len(cls[0].Members) != len(paths) || cls[0].Rule == nil {
+		t.Fatalf("clusters: %d (%v)", len(cls), cls)
+	}
+	base, rule := cls[0].Parts[0], cls[0].Rule
+	if strings.Contains(base, "current") {
+		t.Fatalf("shared markup is not the plain state: %s", base)
+	}
+	// The marked link gets aria-current before its href (attribute order only).
+	order := strings.NewReplacer(`<a aria-current="page" href="/menu/">`, `<a href="/menu/" aria-current="page">`,
+		`<a aria-current="page" href="/journal/">`, `<a href="/journal/" aria-current="page">`,
+		`<a aria-current="page" href="/about/">`, `<a href="/about/" aria-current="page">`,
+		`<a aria-current="page" href="/about/contact/">`, `<a href="/about/contact/" aria-current="page">`)
+	// A post added later (/journal/c/) is under the posts page too.
+	for _, p := range append(paths, "/journal/c/") {
+		if got, want := order.Replace(ApplyActive(base, rule, p)), wpMenuHeader(p); got != want {
+			t.Errorf("%s:\n got %s\nwant %s", p, got, want)
+		}
+	}
+}

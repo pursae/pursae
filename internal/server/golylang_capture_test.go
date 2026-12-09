@@ -12,6 +12,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"wpgo/internal/store"
+	"wpgo/internal/webbuilder"
 )
 
 // pllSourceRow reads one pll_string_sources row ("" source when it does not exist).
@@ -279,6 +280,8 @@ func TestGolylangCaptureDefaultLanguageOnly(t *testing.T) {
 	pllCreatePost(t, c, base, "?lang=en", "Highlights")
 	_, _ = srv.store.Pool.Exec(ctx, `DELETE FROM pll_string_sources WHERE source = 'page'`)
 	srv.pllCaptureForget()
+	// A design of the site's own (a post template), so "/" is the theme's home, not the default front page.
+	wbtaDesigned(t, srv, webbuilder.TemplateSinglePost, "Post", []string{"include/singular/post"}, "publish")
 	srv.purgeAll(ctx)
 	_, trHome, _ := get(t, c, base+"/tr/")
 	if !strings.Contains(trHome, "English") || !strings.Contains(trHome, "Türkçe") {

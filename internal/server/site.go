@@ -976,6 +976,9 @@ func (s *Server) renderSite(c *gin.Context, q *siteQuery) {
 		c.Header("Cache-Control", "no-cache, must-revalidate, max-age=0")
 	}
 	s.cacheTags(c, q)
+	if status == http.StatusOK && s.wbPlaceholder(c, v) { // no design yet: the default front page (webbuilder_placeholder.go)
+		return
+	}
 	if s.wbRenderPage(c, v, status) { // Pursae Web Builder canvas (webbuilder_front.go)
 		return
 	}

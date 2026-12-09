@@ -286,6 +286,14 @@ func containsQueryKey(loc, key string) bool {
 // pluginSetupOnActivate arms the first-activation question for slug, when it has a guide that was
 // never offered. It is called before the activation runs.
 func (s *Server) pluginSetupOnActivate(c *gin.Context, slug string) {
+	if slug == webbuilder.PluginSlug {
+		// Pursae Web Builder greets with its own first-run screen (webbuilder_start.go) instead of
+		// the generic question; once that was answered, activation goes back to the Plugins screen.
+		if !s.wbStartDone() {
+			c.Writer = &setupWelcomeWriter{ResponseWriter: c.Writer, to: wbStartURL()}
+		}
+		return
+	}
 	g, ok := s.setupGuideFor(c.Request.Context(), slug)
 	if !ok || s.pluginSetupLoad(slug).Asked {
 		return

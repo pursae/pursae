@@ -129,3 +129,14 @@ func TestConvertCodeEventHandlers(t *testing.T) {
 		t.Errorf("warned without handlers: %v", res.Warnings)
 	}
 }
+
+// A dark design's color-scheme meta stays: without it the browser draws light form controls.
+func TestConvertCodeKeepsColorScheme(t *testing.T) {
+	out, err := ConvertCode(`<!doctype html><html><head><meta name="color-scheme" content="dark"><meta name="theme-color" content="#111"><meta name="generator" content="x"></head><body><main><p>Hi</p></main></body></html>`, CodeImportOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out.Head, `name="color-scheme" content="dark"`) || !strings.Contains(out.Head, "theme-color") || strings.Contains(out.Head, "generator") {
+		t.Errorf("head: %s", out.Head)
+	}
+}

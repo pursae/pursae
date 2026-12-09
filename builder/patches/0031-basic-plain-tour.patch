@@ -1,0 +1,182 @@
+diff --git a/src/builder/BasicPanel.tsx b/src/builder/BasicPanel.tsx
+index 5b3dcab..86511d6 100644
+--- a/src/builder/BasicPanel.tsx
++++ b/src/builder/BasicPanel.tsx
+@@ -30,6 +30,8 @@ import {
+   Trash2,
+   Upload,
+   X,
++  MousePointer2,
++  LayoutTemplate,
+ } from 'lucide-react'
+ import { StructureChooser } from './LayoutPicker'
+ import { LinkField } from './LinkField'
+@@ -130,6 +132,80 @@ function hostSummary(doc: DocState, s: Section) {
+   return s.kind === 'code' && seam?.summary && seam.handles(doc) ? seam.summary(s) : null
+ }
+ 
++/* Basic mode speaks plainly (patch 0031): containers are "boxes", side by side or one under another. */
++const LAYOUT_NAMES = new Set([t('Flexbox container'), t('Grid container'), t('Inner flexbox'), t('Inner grid')])
++function plainName(s: Section): string {
++  if (s.kind !== 'layout' || !LAYOUT_NAMES.has(s.name)) return s.name
++  if (s.content.type === 'grid') return t('Box grid')
++  return s.content.structure === 'col' ? t('Boxes, one under another') : t('Boxes side by side')
++}
++function plainSummary(s: Section): string {
++  if (s.kind !== 'layout') return sectionSummary(s)
++  return t('{count} of {count2} boxes filled', { count: s.items.filter((i) => i.title).length, count2: s.items.length })
++}
++
++/** A three-step welcome, once per browser (patch 0031). */
++const TOUR_KEY = 'wb.basicTour'
++function BasicTour() {
++  const b = useB()
++  const [step, setStep] = useState(() => {
++    try {
++      return localStorage.getItem(TOUR_KEY) ? -1 : 0
++    } catch {
++      return -1
++    }
++  })
++  if (step < 0) return null
++  const done = () => {
++    try {
++      localStorage.setItem(TOUR_KEY, '1')
++    } catch {
++      /* private mode: the tour shows again next time */
++    }
++    setStep(-1)
++  }
++  const steps = [
++    { icon: MousePointer2, title: t('1. Change the texts'), text: t('Double-click any text on the page and type over it. Click a picture to change it.') },
++    { icon: LayoutTemplate, title: t('2. Add ready sections'), text: t('Use the big "Add a ready section" button: pick a design, it is added with sample text you can change.') },
++    { icon: Eye, title: t('3. Preview and publish'), text: t('Check how it looks with the eye button at the top, then press Publish. You can change everything later.') },
++  ]
++  const cur = steps[step]
++  const Icon = cur.icon
++  return (
++    <div data-wb-tour={step + 1} role="dialog" aria-label={t('Quick tour')} className="mx-2 mb-3 rounded-xl bg-accent/[0.1] p-3.5 ring-1 ring-accent/40">
++      <div className="flex items-start gap-3">
++        <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-accent/25 text-white">
++          <Icon size={16} />
++        </span>
++        <div className="min-w-0 flex-1">
++          <div className="text-[13.5px] font-semibold text-white">{cur.title}</div>
++          <p className="mt-1 text-[12.5px] leading-relaxed text-ink-200">{cur.text}</p>
++        </div>
++        <button type="button" onClick={done} aria-label={t('Close the tour')} className="text-ink-400 hover:text-white">
++          <X size={14} />
++        </button>
++      </div>
++      <div className="mt-3 flex items-center justify-between">
++        <span className="flex gap-1.5" aria-hidden>
++          {steps.map((_, i) => (
++            <span key={i} className={cn('size-1.5 rounded-full', i === step ? 'bg-white' : 'bg-white/25')} />
++          ))}
++        </span>
++        <span className="flex gap-2">
++          {step === 1 && (
++            <button type="button" onClick={() => { b.setInsertAt(null); b.setBasicView('add') }} className="h-7 rounded-md px-2.5 text-[12px] font-medium text-ink-100 ring-1 ring-white/20 hover:bg-white/10">
++              {t('Show me')}
++            </button>
++          )}
++          <button type="button" onClick={() => (step === steps.length - 1 ? done() : setStep(step + 1))} className="h-7 rounded-md bg-accent px-3 text-[12px] font-semibold text-white">
++            {step === steps.length - 1 ? t('Got it') : t('Next')}
++          </button>
++        </span>
++      </div>
++    </div>
++  )
++}
++
+ function Row({ s, dragHandle }: { s: Section; dragHandle?: ReactNode }) {
+   const b = useB()
+   const pinned = isPinned(s.kind)
+@@ -149,8 +225,8 @@ function Row({ s, dragHandle }: { s: Section; dragHandle?: ReactNode }) {
+         <Thumb s={s} />
+       </span>
+       <span className={cn('min-w-0 flex-1 transition-opacity', s.hidden && 'opacity-50')}>
+-        <span className="block truncate text-[14px] font-medium text-ink-100">{sum ? sum.title : s.name}</span>
+-        <span className="block truncate text-[12px] text-ink-400">{s.hidden ? t('Hidden') : sum ? (sum.sub ?? '') : sectionSummary(s)}</span>
++        <span className="block truncate text-[14px] font-medium text-ink-100">{sum ? sum.title : plainName(s)}</span>
++        <span className="block truncate text-[12px] text-ink-400">{s.hidden ? t('Hidden') : sum ? (sum.sub ?? '') : plainSummary(s)}</span>
+       </span>
+       <button
+         type="button"
+@@ -199,6 +275,7 @@ function SectionList() {
+   const middle = all.filter((s) => !head.includes(s) && !tail.includes(s))
+   return (
+     <div className="px-3 pb-6">
++      {!hostTemplate() && <BasicTour />}
+       {!b.milestones.dismissed && !hostTemplate() && <Checklist />}
+       <div className="space-y-0.5">
+         {head.map((s) => (
+@@ -219,9 +296,16 @@ function SectionList() {
+           b.setInsertAt(null)
+           b.setBasicView('add')
+         }}
+-        className="mx-2 mt-3 flex h-12 w-[calc(100%-1rem)] items-center justify-center gap-2 rounded-xl border border-dashed border-white/15 text-[14px] font-medium text-ink-200 transition hover:border-accent/60 hover:bg-accent/[0.06] hover:text-white"
++        data-wb-add-ready=""
++        className="mx-2 mt-3 flex w-[calc(100%-1rem)] items-center gap-3 rounded-xl bg-accent px-4 py-3.5 text-left text-white shadow-lg shadow-accent/20 transition hover:brightness-110"
+       >
+-        <Plus size={17} /> {t('Add a new section')}
++        <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-white/20">
++          <Plus size={19} />
++        </span>
++        <span className="min-w-0">
++          <span className="block text-[15px] font-semibold">{t('Add a ready section')}</span>
++          <span className="block text-[12px] text-white/80">{t('Welcome, services, reviews, contact… with a preview')}</span>
++        </span>
+       </button>
+       <div className="mx-2 mt-5 flex gap-3 rounded-xl bg-white/[0.03] p-3.5 ring-1 ring-white/[0.05]">
+         <Lightbulb size={17} className="mt-px shrink-0 text-amber-300/90" />
+@@ -974,8 +1058,8 @@ function AddSection() {
+             <SquareDashed size={16} />
+           </span>
+           <span className="min-w-0">
+-            <span className="block text-[13.5px] font-medium text-ink-100">{t('Blank section (design it yourself)')}</span>
+-            <span className="block text-[11.5px] text-ink-500">{t('An empty area you fill with your own elements.')}</span>
++            <span className="block text-[13.5px] font-medium text-ink-100">{t('Empty boxes (design it yourself)')}</span>
++            <span className="block text-[11.5px] text-ink-500">{t('Boxes side by side that you fill with text, pictures and buttons.')}</span>
+           </span>
+         </button>
+       </div>
+diff --git a/src/builder/i18n/tr.ts b/src/builder/i18n/tr.ts
+index 07dfe49..7e6fcb5 100644
+--- a/src/builder/i18n/tr.ts
++++ b/src/builder/i18n/tr.ts
+@@ -1609,8 +1609,6 @@ const tr: Record<string, string> = {
+   '{status} · unpublished changes': '{status} · yayınlanmamış değişiklik var',
+   'Pending review': 'İncelemede',
+   'Pick a ready-made section': 'Hazır bir bölüm seç',
+-  'Blank section (design it yourself)': 'Boş bölüm (kendin tasarla)',
+-  'An empty area you fill with your own elements.': 'Kendi öğelerinle dolduracağın boş bir alan.',
+   'Finer spacing settings are in Studio mode.': 'Daha ince boşluk ayarları Studio modunda.',
+   'A clear headline': 'Ne sunduğunu anlatan',
+   'A few words about who we are.': 'Biz kimiz, birkaç cümleyle.',
+@@ -1781,6 +1779,25 @@ const tr: Record<string, string> = {
+   'Would recommend us': 'Bizi tavsiye ediyor',
+   '24 hours': '24 saat',
+   'Until we get back to you': 'İçinde dönüş yapıyoruz',
++  'Box grid': 'Kutu ızgarası',
++  'Boxes, one under another': 'Alt alta kutular',
++  'Boxes side by side': 'Yan yana kutular',
++  '{count} of {count2} boxes filled': '{count}/{count2} kutu dolu',
++  '1. Change the texts': '1. Yazıları değiştir',
++  'Double-click any text on the page and type over it. Click a picture to change it.': 'Sayfadaki herhangi bir yazıya çift tıkla ve üzerine yaz. Değiştirmek için bir resme tıkla.',
++  '2. Add ready sections': '2. Hazır bölüm ekle',
++  'Use the big "Add a ready section" button: pick a design, it is added with sample text you can change.': 'Büyük "Hazır bölüm ekle" düğmesine bas: bir tasarım seç, değiştirebileceğin örnek yazılarla eklenir.',
++  '3. Preview and publish': '3. Önizle ve yayınla',
++  'Check how it looks with the eye button at the top, then press Publish. You can change everything later.': 'Üstteki göz düğmesiyle nasıl göründüğüne bak, sonra Yayınla\'ya bas. Her şeyi sonra da değiştirebilirsin.',
++  'Quick tour': 'Kısa tur',
++  'Close the tour': 'Turu kapat',
++  'Show me': 'Göster',
++  'Got it': 'Anladım',
++  'Next': 'Sonraki',
++  'Add a ready section': 'Hazır bölüm ekle',
++  'Welcome, services, reviews, contact… with a preview': 'Karşılama, hizmetler, yorumlar, iletişim… önizlemeli',
++  'Empty boxes (design it yourself)': 'Boş kutular (kendin tasarla)',
++  'Boxes side by side that you fill with text, pictures and buttons.': 'Yazı, resim ve butonla dolduracağın yan yana kutular.',
+ }
+ 
+ export default tr

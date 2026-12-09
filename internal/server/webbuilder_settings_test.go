@@ -33,16 +33,20 @@ func TestWebBuilderPluginToggle(t *testing.T) {
 	}
 
 	loc := togglePlugin(t, c, base, "activate")
-	if !activationOK(loc) || !srv.wbOn() {
+	if loc != wbStartURL() || !srv.wbOn() {
 		t.Fatalf("activate: %s on=%v", loc, srv.wbOn())
 	}
 	if got := srv.settings.String("stylesheet"); got != wbHelloSlug {
 		t.Errorf("activation left the theme on %s", got)
 	}
-	// The first activation lands on the setup question, which keeps the theme notice.
+	// The first activation lands on Get Started (webbuilder_start.go), not on the generic setup
+	// question; the theme notice waits for the Themes screens.
 	_, body, _ = get(t, c, base+loc)
-	if !strings.Contains(body, "Start the setup guide") || strings.Contains(body, "Run Site Setup") || !strings.Contains(body, "Your site now uses Hello Pursae") {
-		t.Error("activation notices")
+	if !strings.Contains(body, "build your website") || strings.Contains(body, "Start the setup guide") || strings.Contains(body, "Run Site Setup") {
+		t.Error("activation landing")
+	}
+	if _, b, _ := get(t, c, base+"/wp-admin/themes"); !strings.Contains(b, "Your site now uses Hello Pursae") {
+		t.Error("theme notice")
 	}
 	_, body, _ = get(t, c, base+"/wp-admin/plugins")
 	row = regexp.MustCompile(`(?s)<tr class="active" data-slug="golementor".*?</tr>`).FindString(body)

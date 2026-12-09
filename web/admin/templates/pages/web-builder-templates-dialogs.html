@@ -8,28 +8,43 @@
 		<button type="button" class="web-builder-dialog-close" data-close><span class="screen-reader-text">Close dialog</span><span class="dashicons dashicons-no-alt" aria-hidden="true"></span></button>
 	</div>
 	<div class="web-builder-dialog-body">
-		<p>Templates design the header, the footer and the main content of the site&#8217;s pages. Choose a type, name it and start from a design.</p>
 		<div class="notice notice-error inline web-builder-dialog-error" hidden><p></p></div>
-		<table class="form-table" role="presentation"><tbody>
-			<tr><th scope="row"><label for="web-builder-new-type">Template type</label></th>
-				<td><select name="type" id="web-builder-new-type">{{range .Types}}<option value="{{.Value}}"{{if .Selected}} selected="selected"{{end}}{{if and (eq .Value "single") (not $.PostTypes)}} disabled="disabled"{{end}}>{{.Label}}</option>{{end}}</select>
-				{{if not .PostTypes}}<p class="description">A Single template needs a public custom post type (Pursae Custom Fields).</p>{{end}}</td></tr>
-			<tr class="web-builder-new-post-type-row"{{if not .PostTypes}} hidden{{end}}><th scope="row"><label for="web-builder-new-post-type">Post type</label></th>
-				<td><select name="post_type" id="web-builder-new-post-type">{{range .PostTypes}}<option value="{{.Value}}">{{.Label}}</option>{{end}}</select>
-				<p class="description">Single templates show entries of one custom post type.</p></td></tr>
-			<tr><th scope="row"><label for="web-builder-new-title">Name</label></th>
-				<td><input type="text" name="title" id="web-builder-new-title" class="regular-text" maxlength="200" placeholder="Enter template name" /></td></tr>
-		</tbody></table>
-		<fieldset class="web-builder-starters">
-			<legend>Start from</legend>
-			<label class="web-builder-starter" data-starter=""><input type="radio" name="starter" value="" checked="checked" /> <span class="web-builder-starter-name">Suggested</span><span class="web-builder-starter-desc">The usual design for the template type.</span></label>
-			{{range .Starters}}<label class="web-builder-starter" data-starter="{{.ID}}"><input type="radio" name="starter" value="{{.ID}}" /> <span class="web-builder-starter-name">{{.Label}}</span><span class="web-builder-starter-desc">{{.Description}}</span></label>
+		<p class="web-builder-pick-type" hidden>Choose what you want to design.</p>
+		<fieldset class="web-builder-purposes">
+			<legend>What do you want to design?</legend>
+			{{range .Purposes}}<label class="web-builder-purpose"><input type="radio" name="type" value="{{.Type}}"{{if .Selected}} checked="checked"{{end}} />
+				<span class="dashicons {{.Icon}}" aria-hidden="true"></span><span class="web-builder-purpose-name">{{.Label}}</span><span class="web-builder-purpose-desc">{{.Description}}</span></label>
 			{{end}}
 		</fieldset>
+		<fieldset class="web-builder-where" hidden>
+			<legend>Where should it show?</legend>
+			<label class="web-builder-where-place"><input type="radio" name="where" value="everywhere" checked="checked" /><span class="wbw-map" aria-hidden="true"><span class="wbw-n is-on"></span><span class="wbw-row"><span class="wbw-n is-on"></span><span class="wbw-n is-on"></span><span class="wbw-n is-on"></span><span class="wbw-n is-on"></span><span class="wbw-n is-on"></span></span></span><span class="web-builder-purpose-name">Everywhere</span><span class="web-builder-purpose-desc">Every page of the site.</span></label>
+			<label class="web-builder-where-place"><input type="radio" name="where" value="not-front" /><span class="wbw-map" aria-hidden="true"><span class="wbw-n"></span><span class="wbw-row"><span class="wbw-n is-on"></span><span class="wbw-n is-on"></span><span class="wbw-n is-on"></span><span class="wbw-n is-on"></span><span class="wbw-n is-on"></span></span></span><span class="web-builder-purpose-name">Everywhere but the front page</span><span class="web-builder-purpose-desc">The front page keeps its own look.</span></label>
+			<label class="web-builder-where-place"><input type="radio" name="where" value="front" /><span class="wbw-map" aria-hidden="true"><span class="wbw-n is-on"></span><span class="wbw-row"><span class="wbw-n"></span><span class="wbw-n"></span><span class="wbw-n"></span><span class="wbw-n"></span><span class="wbw-n"></span></span></span><span class="web-builder-purpose-name">Only the front page</span><span class="web-builder-purpose-desc">The first page visitors see.</span></label>
+			<label class="web-builder-where-place"><input type="radio" name="where" value="pages" /><span class="wbw-map" aria-hidden="true"><span class="wbw-n"></span><span class="wbw-row"><span class="wbw-n is-on"></span><span class="wbw-n"></span><span class="wbw-n"></span><span class="wbw-n"></span><span class="wbw-n"></span></span></span><span class="web-builder-purpose-name">All pages</span><span class="web-builder-purpose-desc">About, Contact, Services and the other pages.</span></label>
+			<label class="web-builder-where-place"><input type="radio" name="where" value="posts" /><span class="wbw-map" aria-hidden="true"><span class="wbw-n"></span><span class="wbw-row"><span class="wbw-n"></span><span class="wbw-n is-on"></span><span class="wbw-n"></span><span class="wbw-n"></span><span class="wbw-n"></span></span></span><span class="web-builder-purpose-name">All blog posts</span><span class="web-builder-purpose-desc">Every post you write in the blog.</span></label>
+			<p class="description web-builder-where-note">Blue marks the parts of the site where it shows. You can change it later in the editor.</p>
+		</fieldset>
+		<p class="web-builder-new-name"><label for="web-builder-new-title">Name <span class="description">(optional)</span></label>
+			<input type="text" name="title" id="web-builder-new-title" class="regular-text" maxlength="200" placeholder="Leave empty to use the part&#8217;s name" /></p>
+		<p class="web-builder-new-start description">It starts with a ready design you can change in the editor. <label class="web-builder-blank-link"><input type="checkbox" name="starter" value="blank" /> Start blank instead</label></p>
+		<details class="web-builder-new-more">
+			<summary>More template types</summary>
+			<p class="description">For the front page, the 404 page, popups and custom post types. A type chosen here is used instead of the card above.</p>
+			<table class="form-table" role="presentation"><tbody>
+				<tr><th scope="row"><label for="web-builder-new-type">Template type</label></th>
+					<td><select id="web-builder-new-type"><option value="">&mdash;</option>{{range .Types}}<option value="{{.Value}}"{{if and (eq .Value "single") (not $.PostTypes)}} disabled="disabled"{{end}}>{{.Label}}</option>{{end}}</select>
+					{{if not .PostTypes}}<p class="description">A Single template needs a public custom post type (Pursae Custom Fields).</p>{{end}}</td></tr>
+				<tr class="web-builder-new-post-type-row"{{if not .PostTypes}} hidden{{end}}><th scope="row"><label for="web-builder-new-post-type">Post type</label></th>
+					<td><select name="post_type" id="web-builder-new-post-type">{{range .PostTypes}}<option value="{{.Value}}">{{.Label}}</option>{{end}}</select>
+					<p class="description">Single templates show entries of one custom post type.</p></td></tr>
+			</tbody></table>
+			<p class="description">For these types, where the template shows (its display conditions) and its priority are set after it is created, in the editor or from the template list.</p>
+		</details>
 	</div>
 	<div class="web-builder-dialog-footer">
 		<button type="button" class="button" data-close>Cancel</button>
-		<button type="submit" class="button button-primary" id="web-builder-create-template">Create Template</button>
+		<button type="submit" class="button button-primary" id="web-builder-create-template">Create</button>
 	</div>
 </form>
 </dialog>{{end}}
@@ -45,9 +60,11 @@
 		<div class="notice notice-error inline web-builder-dialog-error" hidden><p></p></div>
 		<ul class="web-builder-condition-rows"></ul>
 		<p><button type="button" class="button web-builder-add-condition"><span class="dashicons dashicons-plus-alt2" aria-hidden="true"></span> Add Condition</button></p>
+		<details class="web-builder-advanced"><summary>Advanced</summary>
 		<p class="web-builder-priority"><label for="web-builder-priority">Priority</label>
 			<input type="number" id="web-builder-priority" class="small-text" step="1" min="-100" max="100" value="0" />
 			<span class="description">From &minus;100 to 100. Breaks ties between equally specific templates: the higher number wins.</span></p>
+		</details>
 	</div>
 	<div class="web-builder-dialog-footer">
 		<button type="button" class="button" data-close>Cancel</button>

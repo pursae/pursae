@@ -1,7 +1,7 @@
 {
   "slug": "appnest",
   "name": "AppNest",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "A friendly marketing site for a mobile app: a hero with a CSS phone mockup around your screenshot, app store buttons, a feature tour, FAQ accordions, pricing and release notes. Outfit is self-hosted; brand colors, phone finish and store links are in the Customizer.",
   "author": "Pursae",
   "author_url": "https://github.com/pursae",
@@ -25,6 +25,7 @@
   "category": "startup",
   "style": "Mobile app marketing site with phone mockups and store buttons",
   "demo": "demo/demo.json",
+  "web_builder_site": "web-builder/site",
   "widget_areas": [
     {
       "id": "sidebar-1",

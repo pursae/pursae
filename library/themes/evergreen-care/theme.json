@@ -1,7 +1,7 @@
 {
   "slug": "evergreen-care",
   "name": "Evergreen Care",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "A calm, trustworthy theme for clinics, family practices and health professionals: soft teal and white, rounded cards, an info bar with phone and opening hours, a header appointment button, a split hero with reassurance badges, services and doctors sections, an appointment band above the footer and readable health articles.",
   "author": "Pursae",
   "author_url": "https://github.com/pursae",
@@ -27,6 +27,7 @@
   "category": "health",
   "style": "Calm clinic site in soft teal and white with an appointment call to action",
   "demo": "demo/demo.json",
+  "web_builder_site": "web-builder/site",
   "widget_areas": [
     {
       "id": "sidebar-1",

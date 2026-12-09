@@ -602,7 +602,8 @@ func (s *Server) wbSanitizeRender(c *gin.Context, p *store.Post, body *wbPublish
 // wbFeatures keeps the known runtime features, sorted and unique.
 func wbFeatures(in []webbuilder.Feature) []string {
 	known := map[webbuilder.Feature]bool{webbuilder.FeatureMenu: true, webbuilder.FeatureAcc: true, webbuilder.FeatureTabs: true,
-		webbuilder.FeatureDismiss: true, webbuilder.FeatureForm: true, webbuilder.FeatureMotion: true, webbuilder.FeatureEmbed: true}
+		webbuilder.FeatureDismiss: true, webbuilder.FeatureForm: true, webbuilder.FeatureMotion: true, webbuilder.FeatureEmbed: true,
+		webbuilder.FeatureMedia: true}
 	seen := map[string]bool{}
 	out := []string{}
 	for _, f := range in {

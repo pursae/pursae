@@ -1,0 +1,287 @@
+diff --git a/src/builder/data.ts b/src/builder/data.ts
+index f663d8d..01edef4 100644
+--- a/src/builder/data.ts
++++ b/src/builder/data.ts
+@@ -50,6 +50,7 @@ import {
+   Tag,
+   BarChart3,
+   Images,
++  GalleryHorizontal,
+   CircleDashed,
+   Share2,
+ } from 'lucide-react'
+@@ -954,6 +955,13 @@ export const WIDGET_GROUPS: { title: string; items: Widget[]; dynamic?: DynGroup
+         { title: t('Our space'), text: '' },
+         { title: t('A good day'), text: '' },
+       ], { eyebrow: t('Gallery'), title: t('A look inside'), body: '' }),
++      block('slider', t('Slider'), GalleryHorizontal, 'features', 'carousel', [
++        { title: t('Welcome'), text: '' },
++        { title: t('Our newest work'), text: '' },
++        { title: t('Made with care'), text: '' },
++        { title: t('Behind the scenes'), text: '' },
++        { title: t('See you soon'), text: '' },
++      ], { eyebrow: t('Highlights'), title: t('Take a look'), body: '' }),
+       block('bars', t('Progress bars'), BarChart3, 'features', 'bars', [
+         { title: t('Customer care'), text: '95%' },
+         { title: t('Speed'), text: '85%' },
+diff --git a/src/builder/i18n/tr.ts b/src/builder/i18n/tr.ts
+index 836c3cb..367c67f 100644
+--- a/src/builder/i18n/tr.ts
++++ b/src/builder/i18n/tr.ts
+@@ -1861,6 +1861,15 @@ const tr: Record<string, string> = {
+   'Why us': 'Neden biz',
+   'What we are good at': 'İyi olduğumuz işler',
+   'Follow us': 'Bizi takip et',
++  'Slider': 'Kayan görseller',
++  'Autoplay (seconds)': 'Otomatik geçiş (saniye)',
++  'Seconds between slides; leave empty to turn autoplay off.': 'İki görsel arası saniye; otomatik geçişi kapatmak için boş bırakın.',
++  'One photo at a time with arrows and dots; visitors can also swipe.': 'Oklar ve noktalarla tek tek gösterilen fotoğraflar; ziyaretçiler kaydırarak da gezebilir.',
++  'Our newest work': 'En yeni işimiz',
++  'Made with care': 'Özenle hazırlandı',
++  'Behind the scenes': 'Perde arkası',
++  'See you soon': 'Yakında görüşmek üzere',
++  'Take a look': 'Bir göz atın',
+ }
+ 
+ export default tr
+diff --git a/src/builder/live/renderStatic.tsx b/src/builder/live/renderStatic.tsx
+index 3400852..d20bd83 100644
+--- a/src/builder/live/renderStatic.tsx
++++ b/src/builder/live/renderStatic.tsx
+@@ -309,7 +309,7 @@ const FEATURES: [Feature, RegExp][] = [
+   ['dismiss', / data-wb-dismiss=/],
+   ['embed', / data-wb-embed=/],
+   ['form', / data-wb-form=/],
+-  ['media', / data-wb-(?:map|lightbox)=/],
++  ['media', / data-wb-(?:map|lightbox|carousel)=/],
+   ['menu', / data-wb-menu=/],
+   ['motion', / data-wb-(?:motion|parallax|scroll-fade|scroll-scale)=/],
+   ['tabs', / data-wb-tabs=/],
+diff --git a/src/builder/live/runtime.ts b/src/builder/live/runtime.ts
+index 1777b64..eff4fe8 100644
+--- a/src/builder/live/runtime.ts
++++ b/src/builder/live/runtime.ts
+@@ -269,6 +269,117 @@ function lightbox() {
+     })
+ }
+ 
++/* ---------- carousel: [data-wb-carousel] slider with arrows, dots and optional autoplay (patch 0039) ---------- */
++/**
++ * The track is a scroll-snap strip that already works without scripts; this shows the arrows and dots
++ * (hidden in the markup), keeps them in step with the scroll position, and adds the keyboard, the ARIA
++ * carousel pattern and the optional autoplay (data-wb-autoplay seconds: stops on hover / focus, never
++ * starts with reduced motion, and has a visible pause button).
++ */
++function carousel() {
++  const roots = $$('[data-wb-carousel]')
++  if (!roots.length) return
++  const tr = (document.documentElement.lang || '').toLowerCase().startsWith('tr')
++  // i18n-ignore: the published page picks the carousel words from <html lang> (no t() on the site)
++  const L = tr ? { region: 'Kayan görseller', slide: 'Görsel', prev: 'Önceki görsel', next: 'Sonraki görsel', pause: 'Otomatik geçişi durdur', play: 'Otomatik geçişi başlat' } : { region: 'Carousel', slide: 'Slide', prev: 'Previous slide', next: 'Next slide', pause: 'Stop automatic slides', play: 'Start automatic slides' }
++  const reduced = reducedMotion()
++  for (const root of roots) {
++    const track = root.querySelector<HTMLElement>('[data-wb-carousel-track]')
++    const slides = track ? (Array.from(track.children) as HTMLElement[]) : []
++    if (!track || !slides.length) continue
++    const n = slides.length
++    root.setAttribute('role', 'region')
++    root.setAttribute('aria-roledescription', 'carousel')
++    root.setAttribute('aria-label', root.closest('section')?.querySelector('h2')?.textContent?.trim() || L.region)
++    slides.forEach((el, k) => {
++      el.setAttribute('role', 'group')
++      el.setAttribute('aria-roledescription', 'slide')
++      el.setAttribute('aria-label', `${k + 1} / ${n}`)
++    })
++    const ui = root.querySelector<HTMLElement>('[data-wb-carousel-ui]')
++    const prev = root.querySelector<HTMLButtonElement>('[data-wb-carousel-prev]')
++    const next = root.querySelector<HTMLButtonElement>('[data-wb-carousel-next]')
++    const pauseBtn = root.querySelector<HTMLButtonElement>('[data-wb-carousel-pause]')
++    const dots = $$<HTMLButtonElement>('[data-wb-carousel-dot]', root)
++    prev?.setAttribute('aria-label', L.prev)
++    next?.setAttribute('aria-label', L.next)
++    dots.forEach((d, k) => d.setAttribute('aria-label', `${L.slide} ${k + 1} / ${n}`))
++    const rtl = getComputedStyle(track).direction === 'rtl' ? -1 : 1
++    let cur = 0
++    const mark = (i: number) => {
++      cur = i
++      dots.forEach((d, k) => (k === i ? d.setAttribute('aria-current', 'true') : d.removeAttribute('aria-current')))
++      if (prev) prev.disabled = i === 0
++      if (next) next.disabled = i === n - 1
++    }
++    const go = (i: number) => {
++      i = Math.max(0, Math.min(n - 1, i))
++      mark(i)
++      const left = rtl * i * track.clientWidth
++      const behavior: ScrollBehavior = reducedMotion() ? 'auto' : 'smooth'
++      if (typeof track.scrollTo === 'function') track.scrollTo({ left, behavior })
++      else track.scrollLeft = left
++    }
++    let raf = 0
++    track.addEventListener(
++      'scroll',
++      () => {
++        cancelAnimationFrame(raf)
++        raf = requestAnimationFrame(() => {
++          const w = track.clientWidth
++          if (w > 0) {
++            const i = Math.max(0, Math.min(n - 1, Math.round(Math.abs(track.scrollLeft) / w)))
++            if (i !== cur) mark(i)
++          }
++        })
++      },
++      { passive: true },
++    )
++    prev?.addEventListener('click', () => go(cur - 1))
++    next?.addEventListener('click', () => go(cur + 1))
++    dots.forEach((d, k) => d.addEventListener('click', () => go(k)))
++    root.addEventListener('keydown', (e) => {
++      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return
++      const t = e.target as HTMLElement | null
++      if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return
++      e.preventDefault()
++      go(cur + (e.key === 'ArrowRight' ? rtl : -rtl))
++    })
++    if (ui && n > 1) ui.hidden = false
++    track.setAttribute('aria-live', 'polite')
++    mark(0)
++    // Autoplay: off unless the section asks for it; a person's choice (the pause button) wins.
++    const sec = num(root.dataset.wbAutoplay, 0, 0, 60)
++    if (!sec || n < 2 || !pauseBtn) continue
++    let stopped = reduced
++    let held = false
++    let timer = 0
++    const sync = () => {
++      clearInterval(timer)
++      timer = 0
++      if (!stopped && !held) timer = window.setInterval(() => go(cur === n - 1 ? 0 : cur + 1), Math.max(2, sec) * 1000)
++      track.setAttribute('aria-live', timer ? 'off' : 'polite')
++      pauseBtn.setAttribute('aria-label', stopped ? L.play : L.pause)
++      pauseBtn.textContent = stopped ? '\u25B6' : '\u275A\u275A'
++    }
++    pauseBtn.addEventListener('click', () => {
++      stopped = !stopped
++      sync()
++    })
++    const hold = (on: boolean) => () => {
++      held = on
++      sync()
++    }
++    root.addEventListener('mouseenter', hold(true))
++    root.addEventListener('mouseleave', hold(false))
++    root.addEventListener('focusin', hold(true))
++    root.addEventListener('focusout', (e) => {
++      if (!root.contains(e.relatedTarget as Node | null)) hold(false)()
++    })
++    sync()
++  }
++}
++
+ /* ---------- motion ---------- */
+ const num = (v: string | undefined, def: number, lo: number, hi: number) => {
+   const n = Number(v)
+@@ -328,7 +439,7 @@ function motion() {
+ }
+ 
+ function init() {
+-  for (const f of [menus, accordions, tabs, dismiss, forms, embeds, maps, lightbox, motion])
++  for (const f of [menus, accordions, tabs, dismiss, forms, embeds, maps, lightbox, carousel, motion])
+     try {
+       f()
+     } catch (e) {
+diff --git a/src/builder/variants/features.tsx b/src/builder/variants/features.tsx
+index d17b1c8..99a70a8 100644
+--- a/src/builder/variants/features.tsx
++++ b/src/builder/variants/features.tsx
+@@ -1,5 +1,5 @@
+ import type { CSSProperties, ReactNode } from 'react'
+-import { ArrowRight, ArrowUpRight, Check, ChevronRight, Plus } from 'lucide-react'
++import { ArrowRight, ArrowUpRight, Check, ChevronLeft, ChevronRight, Plus } from 'lucide-react'
+ import { IMAGES, SHADOWS, getGrid } from '../data'
+ import type { GridSettings, Section } from '../types'
+ import { Btn, E, ECard, EIcon, EImage, GRID_CLS, W, cardStyle, cn, gridStyle, secPad, useType } from './kit'
+@@ -723,6 +723,69 @@ function FeaturesGallery({ s }: { s: Section }) {
+   )
+ }
+ 
++/* ---------- Slider (patch 0039) ---------- */
++/** Seconds between slides from the `autoplay` field ('' or not a number = off), kept within 2–60. */
++export const carouselAutoplay = (v: string | undefined) => {
++  const n = Number((v ?? '').trim().replace(',', '.'))
++  return v && v.trim() && isFinite(n) && n > 0 ? Math.min(60, Math.max(2, Math.round(n))) : 0
++}
++
++/**
++ * One photo at a time (each card's Item.image; a sample photo until one is picked), its title as the
++ * caption and its text as an optional line under it. The track is a scroll-snap strip, so the site
++ * works without scripts (swipe / scroll); live/runtime.ts carousel() shows the hidden arrows and dots
++ * and wires them up, plus the optional autoplay. In the editor the strip scrolls by hand.
++ */
++function FeaturesCarousel({ s }: { s: Section }) {
++  const live = useLive()
++  const auto = carouselAutoplay(s.content.autoplay)
++  const ctl = 'inline-flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-full border transition-opacity disabled:cursor-default disabled:opacity-40'
++  const ctlStyle = { borderColor: 'var(--line)', color: 'var(--fg)', background: 'var(--bg)' }
++  return (
++    <div style={secPad(s)}>
++      <W>
++        <Head s={s} />
++        <div data-wb-carousel={live ? s.id : undefined} data-wb-autoplay={live && auto ? String(auto) : undefined} className="mx-auto mt-12 max-w-5xl">
++          <div data-wb-carousel-track="" className="flex snap-x snap-mandatory overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
++            {s.items.map((i, n) => {
++              const src = i.image || IMAGES[n % IMAGES.length].url
++              return (
++                <ECard key={i.id} s={s} id={i.id} className="w-full shrink-0 snap-start snap-always">
++                  <div className="overflow-hidden" style={{ borderRadius: 'var(--r-card)' }}>
++                    <img src={src} alt={i.title} loading={n ? 'lazy' : undefined} draggable={false} className="aspect-[16/9] w-full object-cover" />
++                  </div>
++                  <div className={cn('px-2 pt-4', isCenter(s) && 'text-center')}>
++                    <ITitle s={s} id={i.id} size={18} />
++                    {(!live || i.text) && <IText s={s} id={i.id} className="mt-1.5" />}
++                  </div>
++                </ECard>
++              )
++            })}
++          </div>
++          {s.items.length > 1 && (
++            <div data-wb-carousel-ui="" hidden={!!live} className="mt-6 flex items-center justify-center gap-3">
++              <button type="button" data-wb-carousel-prev="" className={ctl} style={ctlStyle} tabIndex={live ? undefined : -1}>
++                <ChevronLeft aria-hidden="true" className="size-5" />
++              </button>
++              <div className="flex flex-wrap items-center justify-center gap-1">
++                {s.items.map((i, n) => (
++                  <button key={i.id} type="button" data-wb-carousel-dot={String(n)} aria-current={n === 0 ? 'true' : undefined} tabIndex={live ? undefined : -1} className="group inline-flex size-6 cursor-pointer items-center justify-center">
++                    <span className="block size-2.5 rounded-full bg-(--line) transition-[background-color,scale] group-aria-[current=true]:scale-125 group-aria-[current=true]:bg-(--accent)" />
++                  </button>
++                ))}
++              </div>
++              <button type="button" data-wb-carousel-next="" className={ctl} style={ctlStyle} tabIndex={live ? undefined : -1}>
++                <ChevronRight aria-hidden="true" className="size-5" />
++              </button>
++              {auto > 0 && <button type="button" data-wb-carousel-pause="" className={cn(ctl, 'ml-2 text-[13px]')} style={ctlStyle} />}
++            </div>
++          )}
++        </div>
++      </W>
++    </div>
++  )
++}
++
+ /* ---------- Pricing table (patch 0032) ---------- */
+ /**
+  * One card per plan: the card title is the plan's name, the first line of its text the price (drawn
+@@ -777,6 +840,7 @@ export const FEATURES: KindVariants = {
+     { key: 'primary', label: t('Link'), el: 'link', def: t('Explore all features') },
+     { key: 'highlight', label: t('Featured badge'), el: 'badge', def: t('Most popular') },
+     { key: 'planButton', label: t('Plan button'), el: 'button', def: t('Choose this plan') },
++    { key: 'autoplay', label: t('Autoplay (seconds)'), el: 'text', def: '', hint: t('Seconds between slides; leave empty to turn autoplay off.') },
+   ],
+   variants: [
+     { id: 'default', name: t('Card grid'), tags: ['Modern', 'SaaS'], blurb: t('A card grid with a heading and icons.') },
+@@ -795,6 +859,7 @@ export const FEATURES: KindVariants = {
+     { id: 'editorial', name: t('Editorial rows'), tags: ['Editorial', 'Minimal'], blurb: t('Numbered, magazine-style rows separated by lines.'), C: FeaturesEditorial, grid: { gapY: 0 } },
+     { id: 'bars', name: t('Progress bars'), tags: ['Minimal', 'Corporate'], blurb: t('A bar per card: the first number of its text is the percentage.'), C: FeaturesBars },
+     { id: 'gallery', name: t('Photo gallery'), tags: ['Portfolio', 'Minimal'], blurb: t('Photos in a grid with a caption; on the site a click opens them large, one after another.'), C: FeaturesGallery, itemImages: true, style: { align: 'center' } },
++    { id: 'carousel', name: t('Slider'), tags: ['Portfolio', 'Modern'], blurb: t('One photo at a time with arrows and dots; visitors can also swipe.'), C: FeaturesCarousel, itemImages: true, extras: ['autoplay'], style: { align: 'center' } },
+     { id: 'pricing', name: t('Pricing table'), tags: ['SaaS', 'E-commerce', 'Corporate'], blurb: t('Plans side by side: name, price, what is included and a button; the middle one stands out.'), C: FeaturesPricing, extras: ['highlight', 'planButton'], style: { align: 'center' } },
+     { id: 'compare', name: t('Comparison cards'), tags: ['Corporate', 'SaaS'], blurb: t('Cards in a pricing-table style, one of them highlighted.'), C: FeaturesCompare, extras: ['highlight'], style: { align: 'center' } },
+   ],

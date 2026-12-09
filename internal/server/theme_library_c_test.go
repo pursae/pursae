@@ -236,7 +236,7 @@ func TestThemeLibraryC(t *testing.T) {
 			}
 			var lib struct{ Category, Style, Demo string }
 			_ = json.Unmarshal(mb, &lib)
-			if lib.Category == "" || lib.Style == "" || lib.Demo != "demo/demo.json" || m.Version != "1.0.0" || m.Author != "Pursae" {
+			if lib.Category == "" || lib.Style == "" || lib.Demo != "demo/demo.json" || !libThemeVersion(m.Version) || m.Author != "Pursae" {
 				t.Fatalf("library metadata: %+v %s %s", lib, m.Version, m.Author)
 			}
 			settings := map[string]themeCzSettings{}
@@ -264,7 +264,7 @@ func TestThemeLibraryC(t *testing.T) {
 			if code, _, _ := get(t, c, base+html.UnescapeString(am[1])); code != http.StatusFound || srv.activeTheme().Slug != slug {
 				t.Fatalf("activate: %d, active %s", code, srv.activeTheme().Slug)
 			}
-			styleLink := `href='/wp-content/themes/` + slug + `/style.css?ver=1.0.0'`
+			styleLink := `href='/wp-content/themes/` + slug + `/style.css?ver=`
 			page := func(what, u string, want int) string {
 				t.Helper()
 				code, body, _ := get(t, c, base+u)

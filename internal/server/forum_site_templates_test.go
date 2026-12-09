@@ -9,7 +9,7 @@ import (
 // parse- and render-checked with a rollback, prints the whole main without forum.css when asked,
 // needs unfiltered_html and edit_theme_options, and goes away with delete.
 func TestForumSiteTemplates(t *testing.T) {
-	ts, c := testServer(t)
+	ts, c, srv := newTestServer(t, true)
 	base := ts.URL
 	installAndLogin(t, ts, c)
 	_, call := mcpTestAgent(t, base, c, "Forum design agent", nil)
@@ -21,6 +21,7 @@ func TestForumSiteTemplates(t *testing.T) {
 	if r := call("activate_theme", map[string]any{"slug": wbHelloSlug}); r["isError"] == true { // the full-main path is Hello Pursae's
 		t.Fatalf("activate Hello Pursae: %s", mcpText(r))
 	}
+	wbpTrashReadyParts(t, srv) // the theme's own frame around the forum (not the header and footer activation published)
 	f := mcpStructured(t, "forum_create", call("forum_create", map[string]any{"title": "Lobby"}))
 	if r := call("forum_create_topic", map[string]any{"forum_id": f["id"], "title": "First topic", "content": "Hello there."}); r["isError"] == true {
 		t.Fatalf("topic: %s", mcpText(r))

@@ -90,7 +90,7 @@ func libHCheckPackage(t *testing.T, slug string) {
 	if err != nil {
 		t.Fatalf("theme.json: %v", err)
 	}
-	if m.Slug != slug || m.Version != "1.0.0" || m.RequiresCore != "0.1.0" || m.Author != "Pursae" {
+	if m.Slug != slug || !libThemeVersion(m.Version) || m.RequiresCore != "0.1.0" || m.Author != "Pursae" {
 		t.Errorf("manifest identity: %s %s %s %s", m.Slug, m.Version, m.RequiresCore, m.Author)
 	}
 	var meta struct{ Category, Style, Demo string }
@@ -394,7 +394,7 @@ func TestThemeLibraryH(t *testing.T) {
 				t.Fatalf("active theme %s", srv.activeTheme().Slug)
 			}
 
-			styleLink := fmt.Sprintf(`id='%s-style-css' href='/wp-content/themes/%s/style.css?ver=1.0.0'`, slug, slug)
+			styleLink := fmt.Sprintf(`id='%s-style-css' href='/wp-content/themes/%s/style.css?ver=`, slug, slug)
 			check := func(what, u string, want int, marks ...string) string {
 				t.Helper()
 				code, body, _ := get(t, c, u)
@@ -404,7 +404,7 @@ func TestThemeLibraryH(t *testing.T) {
 				if strings.Contains(body, "Template error") || strings.Contains(body, "template: ") {
 					t.Fatalf("%s: template error in %s", what, body)
 				}
-				for _, mk := range append([]string{styleLink, `class="site-header"`, `id="colophon"`, "/js/navigation.js?ver=1.0.0", `class="skip-link`}, marks...) {
+				for _, mk := range append([]string{styleLink, `class="site-header"`, `id="colophon"`, "/js/navigation.js?ver=", `class="skip-link`}, marks...) {
 					if !strings.Contains(body, mk) {
 						t.Fatalf("%s lacks %q", what, mk)
 					}

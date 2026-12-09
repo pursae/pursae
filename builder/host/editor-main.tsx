@@ -25,6 +25,7 @@ import { PageToolsDialog, PageToolsMenuRow } from './PageToolsDialog'
 import { PopupController, RevisionsController } from './tools'
 import { PopupDialog, PopupMenuRow, RevisionsDialog, RevisionsMenuRow, ScheduleDialog, ScheduleMenuRow } from './HostToolsDialogs'
 import { installElements } from './elements'
+import { SiteParts } from './SiteParts'
 
 function mountPoint(): HTMLElement {
   let el = document.getElementById('root')
@@ -179,6 +180,15 @@ async function boot() {
   }
   createRoot(layer).render(<HostLayer host={host} />)
   isolateHostKeys(layer) // after createRoot: the layer's React listener runs first
+
+  // Site parts: which of header, footer, front page … are made, with links to edit or make them.
+  if (host.boot.site.parts?.length) {
+    const partsLayer = document.createElement('div')
+    partsLayer.id = 'wb-site-parts-layer'
+    document.body.insertBefore(partsLayer, layer)
+    createRoot(partsLayer).render(<SiteParts parts={host.boot.site.parts} currentId={host.boot.document.postId} />)
+    isolateHostKeys(partsLayer)
+  }
 
   // Theme library (patch 0013): the "Browse theme library" card of the Items panel opens a dialog
   // of its own (the server answers 403 to users without edit_theme_options).

@@ -12,6 +12,7 @@ import type { DocState, PageSettings } from '@/builder/types'
 import type { DocumentResponse, PublishRequest, PublishResponse, RenderOptions } from './contract'
 import { routes } from './contract'
 import { t } from './i18n'
+import { tl } from './theme-library-tr'
 import { buildPublishRequest, loadLiveRenderer, type RendererLoader } from './publish'
 import type { RestClient } from './rest'
 import { isRestError } from './rest'
@@ -39,6 +40,8 @@ export interface ThemeCard {
   store: boolean
   imported: boolean
   error?: string
+  /** The theme ships its pages as a site: it is imported 1:1 through the HTML site import (POST site → {url}). */
+  site?: boolean
 }
 
 export interface ThemesResponse {
@@ -78,6 +81,7 @@ export const themeRoutes = {
   list: () => 'web-builder/v2/themes',
   import: (slug: string) => `web-builder/v2/themes/${encodeURIComponent(slug)}/import`,
   finish: (slug: string) => `web-builder/v2/themes/${encodeURIComponent(slug)}/finish`,
+  site: (slug: string) => `web-builder/v2/themes/${encodeURIComponent(slug)}/site`,
 }
 
 /* ---------- Controller ---------- */
@@ -152,6 +156,8 @@ export class ThemeLibraryController {
 
   /** Home URL of the site (the result's "View the site" link). */
   siteUrl = () => this.d.boot.links.site.replace(/\/+$/, '') + '/'
+  /** Opens the imported design in the builder (Web Builder › Get Started, ?open=editor). */
+  editorUrl = () => this.siteUrl() + 'wp-admin/themes?page=web-builder-start&open=editor'
 
   private set(patch: Partial<ThemeLibraryState>) {
     this.state = { ...this.state, ...patch }
@@ -218,6 +224,18 @@ export class ThemeLibraryController {
     if (!card || this.busy) return
     const { mode, pages } = this.state
     const rest = this.d.rest
+    if (card.site) {
+      // A site theme: the server stages its pages for the HTML site import, whose analysis step
+      // shows what is created and imports it on the user's confirmation.
+      this.set({ phase: 'working', step: tl('Preparing the theme…'), done: 0, total: 1, message: '', result: null })
+      try {
+        const r = (await rest.request<{ url: string }>('POST', themeRoutes.site(card.slug))).data
+        ;(window.top ?? window).location.assign(r.url)
+      } catch (e) {
+        this.set({ phase: 'error', message: errorText(e, t('The theme could not be imported.')) })
+      }
+      return
+    }
     const publishNow = mode === 'replace'
     this.set({ phase: 'working', step: t('Creating the templates…'), done: 0, total: 1, message: '', result: null })
     let imported: ImportResponse

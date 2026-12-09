@@ -147,17 +147,28 @@ func (p *wbThemePack) validate() error {
 	return nil
 }
 
-// wbThemeLibrary lists the library themes that carry builder parts.
+// wbThemeLibrary lists the library themes that carry builder parts: the library's (the Manager's
+// catalog read fresh, or the directory source), then the embedded copies of the builder themes
+// (builtinWBThemes) the library does not list with parts. Without the embedded copies the list was
+// empty whenever the Manager listed only older versions without parts, could not be reached or was
+// off; the error is returned only when there is nothing to show at all.
 func (s *Server) wbThemeLibrary(ctx context.Context) ([]libraryTheme, error) {
-	all, err := s.libraryThemesErr(ctx)
-	if err != nil {
-		return nil, err
-	}
+	all, err := s.libraryThemesFrom(ctx, true)
 	var out []libraryTheme
+	have := map[string]bool{}
 	for _, lt := range all {
-		if lt.Manifest.WebBuilder != "" {
+		if lt.Manifest.WebBuilder != "" || lt.Manifest.WebBuilderSite != "" {
+			out = append(out, lt)
+			have[lt.Manifest.Slug] = true
+		}
+	}
+	for _, lt := range builtinWBThemes() {
+		if !have[lt.Manifest.Slug] {
 			out = append(out, lt)
 		}
+	}
+	if len(out) == 0 && err != nil {
+		return nil, err
 	}
 	return out, nil
 }
@@ -168,6 +179,7 @@ func (s *Server) wbRegisterThemeREST(reg func(pattern string, methods map[string
 	reg(`/web-builder/v2/themes`, map[string]restHandler{http.MethodGet: s.wbRESTThemes}, true)
 	reg(th+`/import`, map[string]restHandler{http.MethodPost: s.wbRESTThemeImport}, true)
 	reg(th+`/finish`, map[string]restHandler{http.MethodPost: s.wbRESTThemeFinish}, true)
+	reg(th+`/site`, map[string]restHandler{http.MethodPost: s.wbRESTThemeSite}, true) // webbuilder_themesite.go
 }
 
 // wbThemeUser is the user of a theme library route: edit_theme_options (templates), and for the
@@ -200,6 +212,9 @@ type wbThemeCard struct {
 	Store       bool              `json:"store"`
 	Imported    bool              `json:"imported"`
 	Error       string            `json:"error,omitempty"`
+	// Site: the theme ships its pages as a site (web_builder_site); POST themes/{slug}/site imports
+	// it 1:1 through the HTML site import instead of import/finish.
+	Site bool `json:"site,omitempty"`
 }
 
 type wbThemeCardPart struct {
@@ -239,7 +254,14 @@ func (s *Server) wbRESTThemes(c *gin.Context, r *restRequest) {
 		if card.Screenshot != "" {
 			card.Screenshot = s.links(c).HomeURL(card.Screenshot)
 		}
-		if pack, fsys, perr := s.wbThemePackOf(c, &lt); perr != nil {
+		if m.WebBuilderSite != "" {
+			// The package is not read for the card (from Pursae Manager that is a download per
+			// theme): the site import lists the pages when it is chosen.
+			card.Site = true
+			for _, t := range []webbuilder.TemplateType{"header", "footer"} {
+				card.Templates = append(card.Templates, wbThemeCardPart{Key: string(t), Type: string(t), Label: webbuilder.TemplateTypeLabels[t]})
+			}
+		} else if pack, fsys, perr := s.wbThemePackOf(c, &lt); perr != nil {
 			card.Error = perr.Error()
 		} else if pack != nil {
 			for _, t := range pack.Templates {
@@ -253,7 +275,7 @@ func (s *Server) wbRESTThemes(c *gin.Context, r *restRequest) {
 			}
 		}
 		n, _ := s.wbThemeOwned(c, m.Slug)
-		card.Imported = n > 0
+		card.Imported = n > 0 || card.Site && s.wbKitList()[m.Slug] != nil
 		resp.Themes = append(resp.Themes, card)
 	}
 	all, terr := s.store.WebBuilder().Templates(c, store.WBTemplateFilter{Statuses: []string{webbuilder.StatusPublish}})
@@ -654,6 +676,9 @@ func (s *Server) wbRESTThemeFinish(c *gin.Context, r *restRequest) {
 			resp.Pages = append(resp.Pages, key+"="+s.links(c).Permalink(p))
 		}
 	}
+	if body.Mode != wbThemeModeKeep {
+		s.wbReadyParts(c) // a theme without a header or footer still gets one (webbuilder_ready_parts.go)
+	}
 	c.Header("Cache-Control", "no-store")
 	c.JSON(http.StatusOK, resp)
 }
@@ -690,6 +715,11 @@ func (s *Server) wbThemeMenus(ctx context.Context, lt *libraryTheme, fsys fs.FS,
 		if id == 0 {
 			if id, err = s.store.CreateMenu(ctx, mn.Name); err != nil {
 				return made, err
+			}
+			if mn.Location == "primary" { // new top-level pages join the site's main navigation
+				if err := s.store.UpdateMenu(ctx, id, mn.Name, true); err != nil {
+					return made, err
+				}
 			}
 			order := 0
 			var add func(list []demoMenuItem, parent int64) error

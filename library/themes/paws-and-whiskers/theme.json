@@ -1,7 +1,7 @@
 {
   "slug": "paws-and-whiskers",
   "name": "Paws & Whiskers",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "A cheerful veterinary clinic and pet care theme: warm orange and teal on cream, rounded Fredoka headings with highly legible Atkinson text, an emergency line bar, blob-shaped hero image, service cards, vet profiles, an adoption corner and a pet-care advice blog.",
   "author": "Pursae",
   "author_url": "https://github.com/pursae",
@@ -27,6 +27,7 @@
   "category": "pets",
   "style": "Friendly vet clinic in orange and teal, rounded and playful",
   "demo": "demo/demo.json",
+  "web_builder_site": "web-builder/site",
   "widget_areas": [
     {
       "id": "sidebar-1",

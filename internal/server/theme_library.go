@@ -20,6 +20,8 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
+
+	"wpgo/library"
 )
 
 // The theme library (docs/theme-package.md, "Theme library"): complete theme packages the site can
@@ -115,10 +117,16 @@ func (s *Server) libraryThemes(ctx context.Context) []libraryTheme {
 // libraryThemesErr is libraryThemes with the reason the list is empty: errLibraryOff (no source
 // configured) or the Manager's error.
 func (s *Server) libraryThemesErr(ctx context.Context) ([]libraryTheme, error) {
+	return s.libraryThemesFrom(ctx, false)
+}
+
+// libraryThemesFrom is libraryThemesErr; fresh reads the Manager's catalog instead of the copy
+// cached for 12 hours (the Web Builder's Theme Library, so a theme published on the Hub shows at once).
+func (s *Server) libraryThemesFrom(ctx context.Context, fresh bool) ([]libraryTheme, error) {
 	var out []libraryTheme
 	switch {
 	case s.themeLibrary != nil:
-		out = s.dirLibraryThemes()
+		out = dirLibraryThemes(s.themeLibrary)
 		sort.Slice(out, func(i, j int) bool {
 			return strings.ToLower(out[i].Manifest.Name) < strings.ToLower(out[j].Manifest.Name)
 		})
@@ -127,17 +135,18 @@ func (s *Server) libraryThemesErr(ctx context.Context) ([]libraryTheme, error) {
 	default:
 		// The Manager's order: the one its operator set on the Themes screen.
 		var err error
-		if out, err = s.managerLibraryThemes(ctx); err != nil {
+		if out, err = s.managerLibraryThemes(ctx, fresh); err != nil {
 			return nil, err
 		}
 	}
 	return out, nil
 }
 
-// dirLibraryThemes reads the directory source. A directory whose theme.json does not validate,
-// whose name differs from its slug or whose slug is a bundled theme is logged and left out.
-func (s *Server) dirLibraryThemes() []libraryTheme {
-	entries, err := fs.ReadDir(s.themeLibrary, ".")
+// dirLibraryThemes reads a directory source (PURSAE_THEME_LIBRARY_DIR or the embedded builder
+// themes). A directory whose theme.json does not validate, whose name differs from its slug or whose
+// slug is a bundled theme is logged and left out.
+func dirLibraryThemes(fsys fs.FS) []libraryTheme {
+	entries, err := fs.ReadDir(fsys, ".")
 	if err != nil {
 		return nil
 	}
@@ -146,7 +155,7 @@ func (s *Server) dirLibraryThemes() []libraryTheme {
 		if !e.IsDir() || strings.HasPrefix(e.Name(), ".") {
 			continue
 		}
-		b, err := fs.ReadFile(s.themeLibrary, e.Name()+"/theme.json")
+		b, err := fs.ReadFile(fsys, e.Name()+"/theme.json")
 		if err != nil {
 			continue
 		}
@@ -163,14 +172,15 @@ func (s *Server) dirLibraryThemes() []libraryTheme {
 			log.Printf("theme library %s skipped: the slug belongs to a bundled theme", e.Name())
 			continue
 		}
-		out = append(out, libraryTheme{Manifest: m, Dir: e.Name(), fsys: s.themeLibrary})
+		out = append(out, libraryTheme{Manifest: m, Dir: e.Name(), fsys: fsys})
 	}
 	return out
 }
 
-// managerLibraryThemes reads the Manager's theme catalog (cached 12 hours per license, hubCatalog).
-// A listing whose manifest does not validate or does not match it is logged and left out.
-func (s *Server) managerLibraryThemes(ctx context.Context) ([]libraryTheme, error) {
+// managerLibraryThemes reads the Manager's theme catalog (cached 12 hours per license, hubCatalog;
+// fresh: read now, hubCatalogFresh). A listing whose manifest does not validate or does not match it
+// is logged and left out.
+func (s *Server) managerLibraryThemes(ctx context.Context, fresh bool) ([]libraryTheme, error) {
 	st := &s.library
 	st.mu.Lock()
 	if st.failErr != nil && time.Since(st.failAt) < libraryRetryAfter {
@@ -179,7 +189,11 @@ func (s *Server) managerLibraryThemes(ctx context.Context) ([]libraryTheme, erro
 		return nil, err
 	}
 	st.mu.Unlock()
-	items, err := s.hubCatalog(ctx, "themes")
+	read := s.hubCatalog
+	if fresh {
+		read = s.hubCatalogFresh
+	}
+	items, err := read(ctx, "themes")
 	if err != nil {
 		st.mu.Lock()
 		st.failAt, st.failErr = time.Now(), err
@@ -384,7 +398,14 @@ func libraryScreenshotURL(m *themeManifest) string {
 // the theme is not installed, so its assets have no URL yet. A Manager theme's screenshot comes from
 // the cached package or is fetched once from the Manager into the cache.
 func (s *Server) serveLibraryScreenshot(c *gin.Context) {
-	lt := s.libraryTheme(c, c.Query("theme"))
+	// The Web Builder's embedded copies (builtinWBThemes) answer for their own version without a
+	// trip to the Manager, and for a theme the library does not list.
+	lt := builtinWBTheme(c.Query("theme"))
+	if lt == nil || lt.Manifest.Version != c.Query("ver") {
+		if l := s.libraryTheme(c, c.Query("theme")); l != nil {
+			lt = l
+		}
+	}
 	if lt == nil || !fs.ValidPath(lt.Manifest.Screenshot) {
 		c.Status(http.StatusNotFound)
 		return
@@ -549,4 +570,28 @@ func (s *Server) hubThemeListing(ctx context.Context, slug string) (*libraryThem
 		return nil, errors.New("the theme's listing on Pursae Manager is not valid")
 	}
 	return &libraryTheme{Manifest: m, Item: it}, nil
+}
+
+// Embedded builder themes -----------------------------------------------------------------
+
+// builtinWBFS is the embedded copy of the library themes that carry Web Builder parts (package
+// library); tests may replace it.
+var builtinWBFS = library.BuilderThemes()
+
+// builtinWBThemes lists the embedded builder themes (dirLibraryThemes of builtinWBFS).
+func builtinWBThemes() []libraryTheme {
+	if builtinWBFS == nil {
+		return nil
+	}
+	return dirLibraryThemes(builtinWBFS)
+}
+
+// builtinWBTheme returns the embedded builder theme of a slug, or nil.
+func builtinWBTheme(slug string) *libraryTheme {
+	for _, lt := range builtinWBThemes() {
+		if lt.Manifest.Slug == slug {
+			return &lt
+		}
+	}
+	return nil
 }

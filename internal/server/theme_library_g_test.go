@@ -40,7 +40,7 @@ func libGCheckPackage(t *testing.T, slug string) (*themeManifest, *themeDemo) {
 	}
 	var lib struct{ Category, Style, Demo, Author, Version, RequiresCore string }
 	_ = json.Unmarshal(mb, &lib)
-	if lib.Category == "" || lib.Style == "" || len(lib.Style) > 80 || lib.Demo != "demo/demo.json" || m.Version != "1.0.0" || m.Author != "Pursae" {
+	if lib.Category == "" || lib.Style == "" || len(lib.Style) > 80 || lib.Demo != "demo/demo.json" || !libThemeVersion(m.Version) || m.Author != "Pursae" {
 		t.Fatalf("library metadata: %+v %s %s", lib, m.Version, m.Author)
 	}
 	if _, err := loadThemePackage(dir, slug); err != nil {
@@ -246,7 +246,7 @@ func TestThemeLibraryG(t *testing.T) {
 				t.Fatalf("activate: %d, active %s", code, srv.activeTheme().Slug)
 			}
 
-			styleLink := fmt.Sprintf(`href='/wp-content/themes/%s/style.css?ver=1.0.0'`, slug)
+			styleLink := fmt.Sprintf(`href='/wp-content/themes/%s/style.css?ver=`, slug)
 			page := func(what, u string, want int, marks ...string) string {
 				t.Helper()
 				code, body, _ := get(t, c, abs(u))
@@ -256,7 +256,7 @@ func TestThemeLibraryG(t *testing.T) {
 				if strings.Contains(body, "Template error") || strings.Contains(body, "<no value>") || strings.Contains(body, "{{") {
 					t.Fatalf("%s: template error or unreplaced token", what)
 				}
-				for _, mk := range append([]string{styleLink, `class="site-header`, `id="colophon"`, "/js/navigation.js?ver=1.0.0"}, marks...) {
+				for _, mk := range append([]string{styleLink, `class="site-header`, `id="colophon"`, "/js/navigation.js?ver="}, marks...) {
 					if !strings.Contains(body, mk) {
 						t.Fatalf("%s lacks %q", what, mk)
 					}

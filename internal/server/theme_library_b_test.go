@@ -111,7 +111,7 @@ func TestThemeLibraryBPackages(t *testing.T) {
 			if err != nil {
 				t.Fatalf("package: %v", err)
 			}
-			if m.Slug != slug || m.Version != "1.0.0" || m.RequiresCore != "0.1.0" || m.Author != "Pursae" {
+			if m.Slug != slug || !libThemeVersion(m.Version) || m.RequiresCore != "0.1.0" || m.Author != "Pursae" {
 				t.Fatalf("manifest identity: %s %s %s %s", m.Slug, m.Version, m.RequiresCore, m.Author)
 			}
 			if _, err := parsePackageTemplates(os.DirFS(dir), "templates", (&templates{s: &Server{}}).funcs()); err != nil {
@@ -432,7 +432,7 @@ func TestThemeLibraryBRender(t *testing.T) {
 				t.Fatalf("active theme %s", srv.activeTheme().Slug)
 			}
 
-			stylesheet := `id='` + slug + `-style-css' href='/wp-content/themes/` + slug + `/style.css?ver=1.0.0'`
+			stylesheet := `id='` + slug + `-style-css' href='/wp-content/themes/` + slug + `/style.css?ver=`
 			for _, tc := range []struct {
 				name, url string
 				want      int

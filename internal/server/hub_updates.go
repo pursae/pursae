@@ -334,7 +334,7 @@ func (s *Server) hubThemeUpdates(ctx context.Context) map[string]hubItem {
 	if len(installed) == 0 {
 		return nil
 	}
-	lib, err := s.managerLibraryThemes(ctx) // the catalog, valid listings only; a Manager that failed is not asked again at once
+	lib, err := s.managerLibraryThemes(ctx, false) // the catalog, valid listings only; a Manager that failed is not asked again at once
 	if err != nil {
 		return nil
 	}

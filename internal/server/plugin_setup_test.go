@@ -180,7 +180,8 @@ func TestManifestSetupValidation(t *testing.T) {
 // activationOK reports whether loc is where a successful activation from the Plugins screen leads:
 // the Plugins screen, or the first-activation question of a plugin with a setup guide.
 func activationOK(loc string) bool {
-	return strings.Contains(loc, "activate=true") || (strings.HasPrefix(loc, pluginSetupPath+"?plugin=") && strings.HasSuffix(loc, "&welcome=1"))
+	return strings.Contains(loc, "activate=true") || (strings.HasPrefix(loc, pluginSetupPath+"?plugin=") && strings.HasSuffix(loc, "&welcome=1")) ||
+		loc == wbStartURL() // Pursae Web Builder's own first-run screen (webbuilder_start.go)
 }
 
 // toggleOK is activationOK for either Plugins screen action.

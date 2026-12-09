@@ -1,0 +1,946 @@
+diff --git a/src/builder/BasicPanel.tsx b/src/builder/BasicPanel.tsx
+index 0e42ce9..5b3dcab 100644
+--- a/src/builder/BasicPanel.tsx
++++ b/src/builder/BasicPanel.tsx
+@@ -36,7 +36,7 @@ import { LinkField } from './LinkField'
+ import { RichField, richKind } from './RichText'
+ import { isRich } from './rich'
+ import { DecorPicker } from './ContainerInspector'
+-import { BRANDS, CORNERS, FLEX_STRUCTURES, FEATURE_ICONS, GRID_CAPS, IMAGES, KINDS, isPinned, POSITIONED_DECOR, createLayout, fieldKind, findSection, getBg, getBox, getGrid, PALETTES, TEMPLATES, getValue, palette, sectionSummary, sized } from './data'
++import { BRANDS, CORNERS, FLEX_STRUCTURES, FEATURE_ICONS, GRID_CAPS, IMAGES, KINDS, isPinned, POSITIONED_DECOR, createLayout, fieldKind, findSection, getBg, getBox, getGrid, PALETTES, TEMPLATES, getValue, palette, sectionSummary, sized, MAX_CELLS } from './data'
+ import { getHost, hostTemplate, type MediaAsset } from './host'
+ import { useB, type BasicView } from './store'
+ import { entranceLabel, getMotion, motionPatch, replayMotion } from './motion'
+@@ -1129,6 +1129,17 @@ function LayoutGroups({ s }: { s: Section }) {
+             </div>
+           )
+         })}
++        {s.items.length < MAX_CELLS && (
++          <button
++            type="button"
++            data-add-cell=""
++            onClick={() => b.dispatch({ type: 'appendCell', id: s.id })}
++            className="flex h-10 w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-white/15 text-[13px] text-ink-300 hover:text-white"
++          >
++            <Plus size={14} />
++            {t('Add an element to this container')}
++          </button>
++        )}
+       </Group>
+     </>
+   )
+@@ -1140,7 +1151,10 @@ function Checklist() {
+   const m = b.milestones
+   const hero = b.doc.sections.find((s) => s.kind === 'hero')
+   const steps = [
+-    { done: m.title, label: t('Change the heading'), run: () => hero && b.select({ sectionId: hero.id, el: 'title' }, { focus: true, scroll: true }) },
++    // A page without a hero (a new, empty page: patch 0026) starts by adding its first section.
++    hero
++      ? { done: m.title, label: t('Change the heading'), run: () => b.select({ sectionId: hero.id, el: 'title' }, { focus: true, scroll: true }) }
++      : { done: b.doc.sections.length > 0, label: t('Add your first section'), run: () => b.setBasicView('add') },
+     { done: m.color, label: t('Pick your site color'), run: () => b.setBasicView('design') },
+     { done: m.section, label: t('Add a new section'), run: () => b.setBasicView('add') },
+     { done: m.publish, label: t('Preview and publish'), run: () => b.setPreview(true) },
+diff --git a/src/builder/Builder.tsx b/src/builder/Builder.tsx
+index 8c1ed18..9274358 100644
+--- a/src/builder/Builder.tsx
++++ b/src/builder/Builder.tsx
+@@ -14,9 +14,9 @@ import { ContextMenu } from './ContextMenu'
+ import { deleteSelection, duplicateSelection, parentSelection } from './selectionActions'
+ import { Dialogs } from './Dialogs'
+ import { LibraryHost } from './variants/LibraryHost'
+-import { cloneSection, createSection, findSection, initialDoc, locate, normalizeDoc, siteDoc } from './data'
++import { blankDoc, cloneSection, createSection, findSection, initialDoc, locate, normalizeDoc } from './data'
+ import { withSiteStyle } from './siteStyleHost'
+-import { getHost, hostAi, hostTemplate, hostThemeParts } from './host'
++import { getHost, hostAi, hostStartContent, hostTemplate, hostThemeParts } from './host'
+ import { starterDoc } from './dynamic/starters'
+ import { BuilderCtx, historyReducer, initHistory, insertBounds, type BasicView, type BuilderApi, type BuilderExtras, type MenuState, type Milestones, type PickerState, type StudioTab, type Toast } from './store'
+ import type { Device, DocState, ElStyle, Mode, PageSettings, Payload, SavedComponent, Section, Selection } from './types'
+@@ -27,16 +27,17 @@ import { dynDefaults, isDynWidget } from './dynamic/model'
+ 
+ const PANEL_W = 316
+ 
+-const DEFAULT_PAGE: PageSettings = { title: 'Pursae — WordPress at the speed of Go', slug: '', description: 'Pursae rewrites the WordPress core in Go: one binary, PostgreSQL and WebAssembly plugins.', indexable: true }
++const DEFAULT_PAGE: PageSettings = { title: 'New page', slug: '', description: '', indexable: true }
+ 
+ /**
+- * The doc a page starts from when nothing is stored: a template's starter (template mode), the
+- * starter page without nav and footer while the theme draws them (themeParts), else initialDoc.
++ * The doc a page starts from when nothing is stored: a template's starter (template mode), else an
++ * empty page (patch 0026: never the product demo) — with the page's own text when it has some
++ * (hostStartContent: written in the WordPress editor before).
+  */
+ function freshDoc(): DocState {
+   const tpl = hostTemplate()
+   if (tpl) return withSiteStyle(starterDoc(tpl.type, tpl.starter))
+-  return withSiteStyle(hostThemeParts() ? siteDoc() : initialDoc)
++  return withSiteStyle(blankDoc(hostStartContent()))
+ }
+ 
+ export default function Builder() {
+@@ -261,15 +262,17 @@ export default function Builder() {
+   const removeSaved = useCallback((id: string) => setSaved((l) => l.filter((x) => x.id !== id)), [])
+   const scrollTo = useCallback((id: string) => setScrollReq({ id, n: Date.now() }), [])
+   const resetPage = useCallback(() => {
+-    dispatch({ type: 'replace', doc: freshDoc(), label: t('Page reset') })
++    // An empty page (a template: its starter), never the product demo (patch 0026).
++    const tpl = hostTemplate()
++    dispatch({ type: 'replace', doc: withSiteStyle(tpl ? starterDoc(tpl.type, tpl.starter) : { ...blankDoc(), site: doc.site }), label: t('Page reset') })
+     setSelection(null)
+     setBasicView('list')
+-    notify(t('The page is back to its original state'), { label: t('Undo'), run: () => dispatch({ type: 'undo' }) })
+-  }, [notify])
++    notify(t('The page is empty again'), { label: t('Undo'), run: () => dispatch({ type: 'undo' }) })
++  }, [notify, doc.site])
+ 
+   const hero = doc.sections.find((s) => s.kind === 'hero')
+   const milestones: Milestones = {
+-    title: !!hero && (hero.content.title !== 'WordPress,' || hero.content.accent !== "at the speed of Go."),
++    title: !!hero && (hero.content.title !== t('A clear headline') || hero.content.accent !== t('about what you offer.')),
+     color: doc.site.brand !== initialDoc.site.brand || doc.site.fontPair !== initialDoc.site.fontPair || doc.site.corners !== initialDoc.site.corners,
+     ...flags,
+   }
+diff --git a/src/builder/Canvas.tsx b/src/builder/Canvas.tsx
+index 051dc24..42dcc04 100644
+--- a/src/builder/Canvas.tsx
++++ b/src/builder/Canvas.tsx
+@@ -1,6 +1,6 @@
+ import { useEffect, useRef, useState, type CSSProperties, type DragEvent, type ReactNode, type PointerEvent as RPointerEvent } from 'react'
+ import { AnimatePresence, motion } from 'motion/react'
+-import { ArrowDown, ArrowUp, Copy, Eye, EyeOff, GripHorizontal, LayoutTemplate, Pencil, Plus, Trash2, X } from 'lucide-react'
++import { ArrowDown, ArrowUp, Copy, Eye, EyeOff, GripHorizontal, LayoutGrid, LayoutTemplate, Pencil, Plus, Trash2, X } from 'lucide-react'
+ import { CORNERS, KINDS, isPinned, createLayout, getBox, paletteVars } from './data'
+ import { LayoutPicker } from './LayoutPicker'
+ import { siteFontVars, useDocFonts } from './fonts'
+@@ -15,6 +15,7 @@ import type { Section } from './types'
+ import { Tip, cn, ease, spring } from './ui'
+ import { t } from './i18n'
+ import { elementsSeam } from './elementsSeam'
++import { openLibrary } from './variants/libraryState'
+ 
+ const WIDTH = { desktop: '100%', tablet: '820px', mobile: '400px' } as const
+ 
+@@ -63,7 +64,9 @@ function BuilderCanvas() {
+   const visible = b.preview ? sections.filter((s) => !s.hidden && !s.style.hideOn.includes(b.device)) : sections
+ 
+   const { max } = insertBounds(sections)
+-  const zone = (i: number) => (b.picker?.index === i ? <PickerZone key="picker" /> : <AddZone key="add-zone" index={i} />)
++  // An empty page: one big "start here" block instead of a thin add bar (patch 0026).
++  const zone = (i: number) =>
++    b.picker?.index === i ? <PickerZone key="picker" /> : sections.length === 0 ? <EmptyPage key="add-zone" index={i} /> : <AddZone key="add-zone" index={i} />
+   const nodes: ReactNode[] = []
+   visible.forEach((s, i) => {
+     const idx = sections.indexOf(s)
+@@ -404,6 +407,68 @@ function AddZone({ index }: { index: number }) {
+   )
+ }
+ 
++/** The empty page's start block: a new section, a ready-made section or a whole design (patch 0026). */
++function EmptyPage({ index }: { index: number }) {
++  const b = useB()
++  const active = !!b.dragging && b.drop === index
++  const readyMade = () => {
++    if (b.mode === 'basic') {
++      b.setInsertAt(index)
++      b.setBasicView('add')
++    } else {
++      b.select(null)
++      b.setStudioTab('components')
++    }
++  }
++  const choices = [
++    { key: 'ready', icon: LayoutTemplate, title: t('Add a ready-made section'), text: t('A heading with a picture, features, prices, contact… Pick one and change its words.'), run: readyMade, primary: true },
++    { key: 'design', icon: LayoutGrid, title: t('Choose a design'), text: t('Headers, heroes, footers and whole page parts with a preview.'), run: () => openLibrary({ mode: 'add', index }) },
++    { key: 'empty', icon: Plus, title: t('Start with an empty box'), text: t('Build the section yourself: put headings, text, pictures and buttons in it.'), run: () => b.setPicker({ index, step: 'type' }) },
++  ]
++  return (
++    <motion.div
++      layout="position"
++      initial={{ opacity: 0 }}
++      animate={{ opacity: 1 }}
++      exit={{ opacity: 0 }}
++      data-empty-page=""
++      className="bg-white px-6 py-16"
++      onClick={(e) => e.stopPropagation()}
++      onDragOver={(e) => {
++        if (!b.dragging) return
++        e.preventDefault()
++        e.stopPropagation()
++        if (b.drop !== index) b.setDrop(index)
++      }}
++    >
++      <div className={cn('mx-auto flex min-h-[52vh] max-w-[960px] flex-col items-center justify-center gap-8 border-2 border-dashed px-6 py-12 text-center transition-colors duration-200', active ? 'border-[#3d63f5] bg-[#3d63f5]/[0.06]' : 'border-[#d3d6dc]')}>
++        <div>
++          <h2 className="text-[26px] font-semibold tracking-[-0.01em] text-[#16171a]">{active ? t('Drop here') : t('This page is empty')}</h2>
++          <p className="mx-auto mt-2 max-w-[520px] text-[15px] leading-relaxed text-[#50575e]">{t('Start with a ready-made section and change its words and pictures, or build your own.')}</p>
++        </div>
++        <div className="grid w-full gap-3 @2xl:grid-cols-3">
++          {choices.map((c) => (
++            <button
++              key={c.key}
++              type="button"
++              data-empty-choice={c.key}
++              onClick={c.run}
++              className={cn(
++                'flex flex-col items-start gap-2 border p-5 text-left transition-colors',
++                c.primary ? 'border-[#3d63f5] bg-[#3d63f5] text-white hover:bg-[#2f53e0]' : 'border-[#d3d6dc] bg-white text-[#16171a] hover:border-[#3d63f5]',
++              )}
++            >
++              <c.icon size={22} />
++              <span className="text-[15.5px] font-semibold">{c.title}</span>
++              <span className={cn('text-[13px] leading-snug', c.primary ? 'text-white/85' : 'text-[#6b7079]')}>{c.text}</span>
++            </button>
++          ))}
++        </div>
++      </div>
++    </motion.div>
++  )
++}
++
+ function PickerZone() {
+   const b = useB()
+   const ref = useRef<HTMLDivElement>(null)
+diff --git a/src/builder/CommandPalette.tsx b/src/builder/CommandPalette.tsx
+index 8a75ab1..4a77129 100644
+--- a/src/builder/CommandPalette.tsx
++++ b/src/builder/CommandPalette.tsx
+@@ -57,7 +57,7 @@ export function CommandPalette() {
+     act('history', t('History: last change'), History, () => b.notify(t('Last change: {label}', { label: b.history.entries[b.history.cursor].label })))
+     act('shortcuts', t('Keyboard shortcuts'), Keyboard, () => b.setDialog('shortcuts'), '?')
+     // Destructive: asks first (Dialogs › ResetDialog), and Simple mode does not offer it at all.
+-    if (b.mode !== 'basic') act('reset', t('Reset the page to its original state'), RotateCcw, () => b.setDialog('reset'))
++    if (b.mode !== 'basic') act('reset', t('Empty the page and start again'), RotateCcw, () => b.setDialog('reset'))
+     return out
+   }, [b])
+ 
+diff --git a/src/builder/ContainerInspector.tsx b/src/builder/ContainerInspector.tsx
+index a900f5e..f7bc9cf 100644
+--- a/src/builder/ContainerInspector.tsx
++++ b/src/builder/ContainerInspector.tsx
+@@ -26,8 +26,9 @@ import {
+   StretchVertical,
+   Unlink2,
+   type LucideIcon,
++  Plus,
+ } from 'lucide-react'
+-import { BRANDS, CARD_NOUN, CELL_TYPES, isCardEl, DECORS, EL_NAMES, GRID_CAPS, IMAGES, MAX_DEPTH, POSITIONED_DECOR, getBg, cellWidth, fieldKind, fieldLabel, getBox, getGrid, getValue, locate, palette, sized } from './data'
++import { BRANDS, CARD_NOUN, CELL_TYPES, isCardEl, DECORS, EL_NAMES, GRID_CAPS, IMAGES, MAX_DEPTH, POSITIONED_DECOR, getBg, cellWidth, fieldKind, fieldLabel, getBox, getGrid, getValue, locate, palette, sized, MAX_CELLS } from './data'
+ import { hasTint, isSvgSrc, normColor, svgPalette, useSvgMarkup } from './svgTint'
+ import { StructureChooser } from './LayoutPicker'
+ import { RichField } from './RichText'
+@@ -285,6 +286,16 @@ export function ContainerLayoutTab({ s }: { s: Section }) {
+         <Ctl label={t('Stack on mobile')}>
+           <Toggle label={t('Stack on mobile')} on={bx.stackMobile} onChange={(v) => set({ stackMobile: v })} />
+         </Ctl>
++        <button
++          type="button"
++          data-add-cell=""
++          disabled={s.items.length >= MAX_CELLS}
++          onClick={() => b.dispatch({ type: 'appendCell', id: s.id })}
++          className="mt-1 flex h-8 w-full items-center justify-center gap-1.5 rounded-[5px] border border-dashed border-white/15 text-[12px] text-ink-300 hover:text-white disabled:opacity-40"
++        >
++          <Plus size={13} />
++          {t('Add an element to this container')}
++        </button>
+       </Panel>
+ 
+       <Panel title={t('Structure')}>
+diff --git a/src/builder/Dialogs.tsx b/src/builder/Dialogs.tsx
+index cf6991e..0521934 100644
+--- a/src/builder/Dialogs.tsx
++++ b/src/builder/Dialogs.tsx
+@@ -242,13 +242,13 @@ function ResetDialog() {
+   }
+   return (
+     <>
+-      <Head icon={RotateCcw} title={t('Reset the page?')} sub={t('All changes on this page are removed and the page returns to its starting state.')} onClose={close} />
++      <Head icon={RotateCcw} title={t('Empty this page?')} sub={t('Every section on this page is removed and the page starts empty. Your site colours and fonts stay.')} onClose={close} />
+       <div className="flex justify-end gap-2 px-5 py-3">
+         <button type="button" autoFocus onClick={close} className="h-9 rounded-lg px-4 text-[13px] font-medium text-ink-300 hover:bg-white/[0.06]">
+           {t('Cancel')}
+         </button>
+         <button type="button" onClick={reset} className="h-9 rounded-lg bg-red-500/90 px-4 text-[13px] font-semibold text-white hover:bg-red-500">
+-          {t('Reset the page')}
++          {t('Empty the page')}
+         </button>
+       </div>
+     </>
+diff --git a/src/builder/data.ts b/src/builder/data.ts
+index d576e3b..5f9d65f 100644
+--- a/src/builder/data.ts
++++ b/src/builder/data.ts
+@@ -1,5 +1,5 @@
+ import type { CSSProperties } from 'react'
+-import { toPlain } from './rich'
++import { escapeHtml, sanitizeRich, toPlain } from './rich'
+ import { typeCss } from './fonts'
+ import { STORE_KEY, hostTemplate, loadJSON } from './host'
+ import {
+@@ -468,59 +468,59 @@ const it = (title: string, text = '', icon?: string) => ({ id: uid('i'), title,
+ 
+ const DEFAULTS: Record<SectionKind, Omit<Section, 'id' | 'name' | 'hidden' | 'kind'>> = {
+   nav: {
+-    content: { logo: 'P', brand: 'Pursae', primary: "Get Pursae" },
+-    items: ['Features', 'Architecture', 'Plugins', 'Golementor', 'Roadmap', 'FAQ'].map((tv) => it(tv)),
++    content: { logo: 'S', brand: t('Your site'), primary: t('Contact us') },
++    items: [t('Home'), t('About'), t('Services'), t('Blog'), t('FAQ'), t('Contact')].map((tv) => it(tv)),
+     style: { palette: 'dark', align: 'left', padding: 0, titleSize: 20, hideOn: [] },
+   },
+   hero: {
+     content: {
+-      eyebrow: 'Early release · 0.1',
+-      title: 'WordPress,',
+-      accent: "at the speed of Go.",
+-      body: "Pursae rewrites the WordPress core in Go: one binary, one PostgreSQL database, plugins that run in a WebAssembly sandbox and a built-in page builder. The dashboard and the block editor work just as you are used to.",
+-      primary: 'Get started',
+-      secondary: 'Explore the architecture',
+-      visual: 'terminal',
++      eyebrow: t('Welcome'),
++      title: t('A clear headline'),
++      accent: t('about what you offer.'),
++      body: t('Say in one or two sentences who you are, what you do and why it matters to your visitors.'),
++      primary: t('Get in touch'),
++      secondary: t('Learn more'),
++      visual: 'image',
+       image: IMAGES[0].url,
+       termTitle: '~/site',
+       terminal: TERMINAL,
+-      card1Label: "PLUGIN SANDBOX",
+-      card1Value: 'Signature verified',
+-      card2Label: 'PAGE CACHE',
+-      card2Value: 'On',
+-      card2Sub: 'hit rate 94%',
++      card1Label: t('HAPPY CUSTOMERS'),
++      card1Value: '1,200+',
++      card2Label: t('RATING'),
++      card2Value: '4.9 / 5',
++      card2Sub: t('from 300 reviews'),
+       html: HTML_SAMPLE,
+     },
+-    items: ['One binary', 'PostgreSQL + JSONB', 'WASM plugins', 'GPL-2.0'].map((tv) => it(tv)),
++    items: [t('Fast delivery'), t('Friendly support'), t('Fair prices'), t('Since 2015')].map((tv) => it(tv)),
+     style: { palette: 'brand', align: 'left', padding: 120, titleSize: 92, hideOn: [] },
+   },
+   banner: {
+-    content: { text: 'Pursae 0.1 is out as an early release. Before you open it to real traffic,', link: 'read the production checklist.' },
++    content: { text: t('New: we are now open on Saturdays too.'), link: t('See opening hours') },
+     items: [],
+     style: { palette: 'soft', align: 'center', padding: 0, titleSize: 16, hideOn: [] },
+   },
+   features: {
+     content: {
+-      eyebrow: 'Features',
+-      title: 'The WordPress you know, on a brand-new engine.',
+-      body: 'Keep your themes, plugins and dashboard; run fewer servers and do less maintenance.',
++      eyebrow: t('What we offer'),
++      title: t('Everything you need, in one place.'),
++      body: t('Describe the main things you offer. Keep each one short and easy to scan.'),
+     },
+     items: [
+-      it('One binary', 'Installation is a single file. No PHP-FPM, Nginx or extra services needed.', 'box'),
+-      it('PostgreSQL + JSONB', 'JSONB instead of meta tables; queries are indexed and backups get simpler.', 'database'),
+-      it('WASM plugins', "Plugins run in a signed sandbox and can never crash the site.", 'puzzle'),
+-      it('Built-in page builder', 'Drag, drop, publish with Golementor. Without a single line of code.', 'layout'),
+-      it('Task runner', "Scheduled tasks run in the background without cron.", 'timer'),
+-      it('Page cache', 'Frequently visited pages stay in memory; responses in milliseconds.', 'gauge'),
++      it(t('Quality first'), t('Good materials and a careful check of every detail before it reaches you.'), 'box'),
++      it(t('Fair prices'), t('Clear prices with no hidden costs. You know what you pay before you start.'), 'database'),
++      it(t('Friendly support'), t('Real people answer your questions by phone, e-mail or in person.'), 'puzzle'),
++      it(t('Made for you'), t('Tell us what you need and we shape the work around it.'), 'layout'),
++      it(t('On time'), t('We agree on a date together and we keep it.'), 'timer'),
++      it(t('Years of experience'), t('Hundreds of happy customers since we opened our doors.'), 'gauge'),
+     ],
+     style: { palette: 'light', align: 'left', padding: 112, titleSize: 56, hideOn: [] },
+   },
+   media: {
+     content: {
+-      eyebrow: 'Golementor',
+-      title: 'You don\'t need to be a developer to design your page.',
+-      body: 'In Simple mode you only see your texts, photos and colors. When you need more, Studio is one click away.',
+-      primary: "Discover Golementor",
++      eyebrow: t('About us'),
++      title: t('A few words about who we are.'),
++      body: t('Tell your story: how you started, what you care about and what makes you different.'),
++      primary: t('Read more'),
+       image: IMAGES[0].url,
+       imageSide: 'right',
+     },
+@@ -528,54 +528,54 @@ const DEFAULTS: Record<SectionKind, Omit<Section, 'id' | 'name' | 'hidden' | 'ki
+     style: { palette: 'soft', align: 'left', padding: 112, titleSize: 48, hideOn: [] },
+   },
+   steps: {
+-    content: { eyebrow: 'How it works', title: 'Live in three steps.' },
++    content: { eyebrow: t('How it works'), title: t('Three simple steps.') },
+     items: [
+-      it('Install', 'docker compose up -d brings up Pursae and PostgreSQL together.'),
+-      it('Migrate', 'Import your existing WordPress site; posts, media and users are kept.'),
+-      it('Publish', 'Edit your pages with Golementor and publish them with one click.'),
++      it(t('Get in touch'), t('Call us or send a message and tell us what you need.')),
++      it(t('Plan it together'), t('We suggest the best way and agree on a price and a date.')),
++      it(t('Enjoy the result'), t('We do the work and stay with you if anything comes up.')),
+     ],
+     style: { palette: 'dark', align: 'left', padding: 112, titleSize: 56, hideOn: [] },
+   },
+   quote: {
+     content: {
+-      quote: "After moving to Pursae our server bill dropped to a third. Our editorial team did not even notice the difference.",
+-      author: 'Ava Martin',
+-      role: 'Tech lead, Northwind Media',
++      quote: t('They listened carefully, kept every promise and the result was better than we hoped. We will gladly work with them again.'),
++      author: t('Customer name'),
++      role: t('Job title, company'),
+     },
+     items: [],
+     style: { palette: 'sand', align: 'center', padding: 112, titleSize: 40, hideOn: [] },
+   },
+   faq: {
+-    content: { eyebrow: 'FAQ', title: 'Frequently asked questions' },
++    content: { eyebrow: t('FAQ'), title: t('Frequently asked questions') },
+     items: [
+-      it('Will my existing WordPress plugins work?', 'PHP plugins do not run directly; WASM versions of popular plugins are in the plugin directory and the list grows every week.'),
+-      it('Can I bring my themes?', 'Block themes work as they are. For classic themes we offer an automatic converter.'),
+-      it('Is it ready for production?', '0.1 is an early release. Be sure to read the production checklist before you open it to real traffic.'),
++      it(t('How do I get started?'), t('Send us a message or call us. We answer within one business day.')),
++      it(t('How long does it take?'), t('It depends on what you need; most jobs are done within a week.')),
++      it(t('What does it cost?'), t('We give you a clear price before we start, with no hidden costs.')),
+     ],
+     style: { palette: 'light', align: 'left', padding: 112, titleSize: 52, hideOn: [] },
+   },
+   cta: {
+     content: {
+-      title: 'Your site could be faster.',
+-      body: "Install Pursae in five minutes, move your content and see the difference yourself.",
+-      primary: "Get Pursae",
+-      secondary: 'Read the docs',
++      title: t('Ready to get started?'),
++      body: t('Write to us today; we usually answer within one business day.'),
++      primary: t('Contact us'),
++      secondary: t('See our work'),
+     },
+     items: [],
+     style: { palette: 'brand', align: 'center', padding: 120, titleSize: 64, hideOn: [] },
+   },
+   footer: {
+-    content: { logo: 'P', brand: 'Pursae', note: '© 2025 Pursae. Distributed under the GPL-2.0 license.' },
+-    items: ['GitHub', 'Docs', 'Roadmap', 'Contact'].map((tv) => it(tv)),
++    content: { logo: 'S', brand: t('Your site'), note: t('© Your site. All rights reserved.') },
++    items: [t('Home'), t('About'), t('Privacy'), t('Contact')].map((tv) => it(tv)),
+     style: { palette: 'dark', align: 'left', padding: 0, titleSize: 18, hideOn: [] },
+   },
+   text: {
+-    content: { title: 'A new heading', body: 'Write what you want to say here. Short, clear sentences are easier to read.' },
++    content: { title: t('A new heading'), body: t('Write what you want to say here. Short, clear sentences are easier to read.') },
+     items: [],
+     style: { palette: 'light', align: 'left', padding: 88, titleSize: 44, hideOn: [] },
+   },
+   image: {
+-    content: { image: IMAGES[1].url, caption: 'Our team in the Pursae 0.1 launch week.', video: '' },
++    content: { image: IMAGES[1].url, caption: t('Write a short caption for your picture.'), video: '' },
+     items: [],
+     style: { palette: 'light', align: 'left', padding: 72, titleSize: 40, hideOn: [] },
+   },
+@@ -596,10 +596,10 @@ const DEFAULTS: Record<SectionKind, Omit<Section, 'id' | 'name' | 'hidden' | 'ki
+   },
+   form: {
+     content: {
+-      eyebrow: 'Contact',
+-      title: 'Write to us.',
+-      body: 'We answer your questions about migration, installation or enterprise support within one business day.',
+-      primary: 'Send message',
++      eyebrow: t('Contact'),
++      title: t('Write to us.'),
++      body: t('Ask us anything. We answer within one business day.'),
++      primary: t('Send message'),
+     },
+     items: [],
+     style: { palette: 'soft', align: 'left', padding: 104, titleSize: 52, hideOn: [] },
+@@ -631,9 +631,9 @@ function customStarter(): Section['items'] {
+   const root = uid('n')
+   return [
+     { id: root, title: '', text: '', node: 'box', lay: { dir: 'column', gap: 16, align: 'start' } },
+-    { id: uid('n'), title: 'Free-form section', text: '', node: 'heading', tag: 'h2', parent: root },
+-    { id: uid('n'), title: 'Build any layout you like by putting headings, text, buttons and images inside boxes.', text: '', node: 'text', parent: root },
+-    { id: uid('n'), title: 'Button', text: '', node: 'button', parent: root },
++    { id: uid('n'), title: t('A new heading'), text: '', node: 'heading', tag: 'h2', parent: root },
++    { id: uid('n'), title: t('Write what you want to say here. Short, clear sentences are easier to read.'), text: '', node: 'text', parent: root },
++    { id: uid('n'), title: t('Button'), text: '', node: 'button', parent: root },
+   ]
+ }
+ 
+@@ -796,6 +796,57 @@ export const initialDoc: DocState = {
+ export const isPinned = (kind: SectionKind) => !!KINDS[kind].pinned && !hostTemplate()
+ 
+ /** A new page while the theme draws the header and footer templates: the starter page without its own nav and footer. */
++/** Content another editor wrote that only a code section keeps whole (pictures, embeds, tables, forms…). */
++const RICH_ONLY_RE = /<(img|picture|video|audio|iframe|svg|canvas|form|input|object|embed|table|figure|script|style|button|select|textarea)\b/i
++
++/**
++ * The page's own content as editable text sections: one per heading (h1–h4), its text below it.
++ * Null when it needs a code section (RICH_ONLY_RE) or there is no DOM to read it with.
++ */
++function textSections(html: string): Section[] | null {
++  if (RICH_ONLY_RE.test(html) || typeof DOMParser === 'undefined') return null
++  const body = new DOMParser().parseFromString(`<body>${html}</body>`, 'text/html').body
++  const out: Section[] = []
++  let title = ''
++  let parts: string[] = []
++  const flush = () => {
++    const text = sanitizeRich(parts.join(''), { lists: true }).trim()
++    if (title || toPlain(text).trim()) {
++      const s = createSection('text')
++      out.push({ ...s, content: { ...s.content, title, body: text } })
++    }
++    title = ''
++    parts = []
++  }
++  for (const n of Array.from(body.childNodes)) {
++    if (n.nodeType === 1 && /^H[1-4]$/.test((n as Element).tagName)) {
++      flush()
++      title = (n.textContent ?? '').trim()
++    } else if (n.nodeType === 1) parts.push((n as Element).outerHTML)
++    else if (n.nodeType === 3 && n.textContent?.trim()) parts.push(escapeHtml(n.textContent))
++  }
++  flush()
++  return out
++}
++
++/**
++ * A new page (patch 0026): no sections, or the page's own content written in another editor
++ * (BuilderHost.startContent): plain text as text sections the beginner edits in place, anything
++ * richer as one code section, so nothing is lost and nothing is invented.
++ */
++export const blankDoc = (html?: string | null): DocState => {
++  const src = html?.trim() ?? ''
++  let sections: Section[] = []
++  if (src) {
++    sections = textSections(src) ?? []
++    if (!sections.length) {
++      const s = createSection('code')
++      sections = [{ ...s, name: t('Page content'), content: { ...s.content, html: src } }]
++    }
++  }
++  return { site: { ...initialDoc.site }, sections }
++}
++
+ export const siteDoc = (): DocState => ({ site: { ...initialDoc.site }, sections: initialDoc.sections.filter((s) => s.kind !== 'nav' && s.kind !== 'footer').map((s) => createSection(s.kind)) })
+ 
+ /** PageSettings.layout when the page has none (contract §11.4): canvas when the doc has its own top-level nav or footer. */
+@@ -1010,8 +1061,13 @@ export const SHADOWS: Record<ContainerBox['shadow'], string | undefined> = {
+ export const box4 = (b: { t: number; r: number; b: number; l: number }) => `${b.t}px ${b.r}px ${b.b}px ${b.l}px`
+ 
+ /** Default cell width (%) from the chosen structure. */
++/** Most cells one container holds (patch 0026: children are added freely, Elementor-style). */
++export const MAX_CELLS = 24
++
+ export function cellWidth(s: Section, i: number) {
+   const st = getStructure(s.content.structure)
++  // More (or fewer) children than the structure drew: equal shares in a row, full width in a column.
++  if (s.items.length !== st.cells.length) return getBox(s).direction.startsWith('row') ? Math.round((100 / Math.max(1, s.items.length)) * 100) / 100 : 100
+   const c = st.cells[i]
+   return c ? Math.round((c[2] / st.cols) * 10000) / 100 : 100
+ }
+diff --git a/src/builder/host.ts b/src/builder/host.ts
+index 8edc0c3..3971099 100644
+--- a/src/builder/host.ts
++++ b/src/builder/host.ts
+@@ -168,6 +168,11 @@ export interface BuilderHost {
+    * offer PageSettings.layout, and a new page starts without nav and footer, with layout 'site'.
+    */
+   themeParts?: boolean
++  /**
++   * A new page's own content (HTML written in another editor, e.g. WordPress), or null: the editor
++   * starts from it as one code section instead of an empty page (patch 0026).
++   */
++  startContent?(): string | null
+   /**
+    * The host's own controls in the top bar (template type badge, display conditions, preview
+    * picker, …). Rendered inside the builder's React tree, so it may use the builder's hooks.
+@@ -263,5 +268,8 @@ export const hostTemplate = (h: BuilderHost = getHost()): TemplateBoot | null =>
+ /** Pages may use the theme's header and footer templates (PageSettings.layout applies). */
+ export const hostThemeParts = (h: BuilderHost = getHost()): boolean => !!h.themeParts && !hostTemplate(h)
+ 
++/** The new page's own content to start from (BuilderHost.startContent), else null. */
++export const hostStartContent = (h: BuilderHost = getHost()): string | null => (hostTemplate(h) ? null : (h.startContent?.() ?? null))
++
+ /** Site URL without the scheme, for display ("example.com/path"). */
+ export const siteLabel = (h: BuilderHost = getHost()) => h.siteUrl.replace(/^[a-z][a-z0-9+.-]*:\/\//i, '').replace(/\/+$/, '')
+diff --git a/src/builder/i18n/tr.ts b/src/builder/i18n/tr.ts
+index 89e7e8f..fa90242 100644
+--- a/src/builder/i18n/tr.ts
++++ b/src/builder/i18n/tr.ts
+@@ -995,7 +995,6 @@ const tr: Record<string, string> = {
+   'repeat loop': 'tekrar döngü',
+   'Reset': 'Sıfırla',
+   'Reset element settings': 'Öğe ayarlarını sıfırla',
+-  'Reset the page to its original state': 'Sayfayı ilk haline döndür',
+   'Reset this card\'s settings': 'Bu kartın ayarlarını sıfırla',
+   'Reset this element\'s settings': 'Bu öğenin ayarlarını sıfırla',
+   'Reset this icon\'s settings': 'Bu ikonun ayarlarını sıfırla',
+@@ -1237,7 +1236,6 @@ const tr: Record<string, string> = {
+   'The first line is small.': 'İlk satır küçük yazılır.',
+   'The image in a browser window that overflows the edge.': 'Görsel, kenara taşan bir tarayıcı penceresinde.',
+   'The page could not be published': 'Sayfa yayınlanamadı',
+-  'The page is back to its original state': 'Sayfa ilk haline döndü',
+   'The photo could not be uploaded': 'Fotoğraf yüklenemedi',
+   'The photo fills half the page, right up to the edge.': 'Fotoğraf sayfanın yarısını kenarına kadar doldurur.',
+   'The photo on one side, the story on the other.': 'Fotoğraf bir yanda, hikâye diğer yanda.',
+@@ -1610,13 +1608,93 @@ const tr: Record<string, string> = {
+   'Not saved – retrying': 'Kaydedilemedi – yeniden deneniyor',
+   '{status} · unpublished changes': '{status} · yayınlanmamış değişiklik var',
+   'Pending review': 'İncelemede',
+-  'Reset the page?': 'Sayfa sıfırlansın mı?',
+-  'All changes on this page are removed and the page returns to its starting state.': 'Bu sayfadaki tüm değişiklikler silinir ve sayfa başlangıç hâline döner.',
+-  'Reset the page': 'Sayfayı sıfırla',
+   'Pick a ready-made section': 'Hazır bir bölüm seç',
+   'Blank section (design it yourself)': 'Boş bölüm (kendin tasarla)',
+   'An empty area you fill with your own elements.': 'Kendi öğelerinle dolduracağın boş bir alan.',
+   'Finer spacing settings are in Studio mode.': 'Daha ince boşluk ayarları Studio modunda.',
++  'A clear headline': 'Ne sunduğunu anlatan',
++  'A few words about who we are.': 'Biz kimiz, birkaç cümleyle.',
++  'A heading with a picture, features, prices, contact… Pick one and change its words.': 'Resimli başlık, özellikler, fiyatlar, iletişim… Birini seç, yazılarını değiştir.',
++  'A new heading': 'Yeni bir başlık',
++  'About': 'Hakkımızda',
++  'About us': 'Hakkımızda',
++  'Add a ready-made section': 'Hazır bölüm ekle',
++  'Add an element to this container': 'Bu kutuya öğe ekle',
++  'Ask us anything. We answer within one business day.': 'Bize her şeyi sorabilirsin. Bir iş günü içinde yanıt veririz.',
++  'Blog': 'Blog',
++  'Build the section yourself: put headings, text, pictures and buttons in it.': 'Bölümü kendin kur: içine başlık, yazı, resim ve düğme koy.',
++  'Call us or send a message and tell us what you need.': 'Bizi ara ya da mesaj gönder, neye ihtiyacın olduğunu anlat.',
++  'Cell added': 'Hücre eklendi',
++  'Choose a design': 'Kalıp seç',
++  'Clear prices with no hidden costs. You know what you pay before you start.': 'Gizli masraf yok, fiyatlar açık. Başlamadan ne ödeyeceğini bilirsin.',
++  'Contact': 'İletişim',
++  'Contact us': 'Bize ulaşın',
++  'Customer name': 'Müşteri adı',
++  'Describe the main things you offer. Keep each one short and easy to scan.': 'Sunduğun başlıca şeyleri anlat. Her birini kısa ve kolay okunur tut.',
++  'Empty the page': 'Sayfayı boşalt',
++  'Empty the page and start again': 'Sayfayı boşalt ve baştan başla',
++  'Empty this page?': 'Bu sayfa boşaltılsın mı?',
++  'Enjoy the result': 'Sonucun keyfini çıkar',
++  'Every section on this page is removed and the page starts empty. Your site colours and fonts stay.': 'Bu sayfadaki tüm bölümler kaldırılır ve sayfa boş başlar. Site renklerin ve yazı tiplerin kalır.',
++  'Everything you need, in one place.': 'İhtiyacın olan her şey tek yerde.',
++  'Fair prices': 'Uygun fiyatlar',
++  'Fast delivery': 'Hızlı teslimat',
++  'Frequently asked questions': 'Sık sorulan sorular',
++  'Friendly support': 'Güler yüzlü destek',
++  'Get in touch': 'Bize ulaşın',
++  'Good materials and a careful check of every detail before it reaches you.': 'İyi malzeme ve sana ulaşmadan önce her ayrıntının dikkatli kontrolü.',
++  'HAPPY CUSTOMERS': 'MUTLU MÜŞTERİ',
++  'Headers, heroes, footers and whole page parts with a preview.': 'Üst kısımlar, giriş bölümleri, alt kısımlar ve önizlemeli sayfa parçaları.',
++  'How do I get started?': 'Nasıl başlarım?',
++  'How it works': 'Nasıl çalışır',
++  'How long does it take?': 'Ne kadar sürer?',
++  'Hundreds of happy customers since we opened our doors.': 'Kapımızı açtığımızdan beri yüzlerce mutlu müşteri.',
++  'It depends on what you need; most jobs are done within a week.': 'İhtiyacına göre değişir; çoğu iş bir hafta içinde biter.',
++  'Job title, company': 'Unvan, şirket',
++  'Learn more': 'Daha fazlası',
++  'Made for you': 'Sana göre',
++  'New: we are now open on Saturdays too.': 'Yeni: artık cumartesileri de açığız.',
++  'On time': 'Zamanında',
++  'Page content': 'Sayfa içeriği',
++  'Plan it together': 'Birlikte planlayalım',
++  'Privacy': 'Gizlilik',
++  'Quality first': 'Önce kalite',
++  'RATING': 'PUAN',
++  'Read more': 'Devamını oku',
++  'Ready to get started?': 'Başlamaya hazır mısın?',
++  'Real people answer your questions by phone, e-mail or in person.': 'Sorularını telefonla, e-postayla ya da yüz yüze gerçek insanlar yanıtlar.',
++  'Say in one or two sentences who you are, what you do and why it matters to your visitors.': 'Bir iki cümleyle kim olduğunu, ne yaptığını ve bunun ziyaretçilerin için neden önemli olduğunu söyle.',
++  'See opening hours': 'Çalışma saatlerine bak',
++  'See our work': 'İşlerimizi gör',
++  'Send message': 'Mesaj gönder',
++  'Send us a message or call us. We answer within one business day.': 'Bize mesaj gönder ya da ara. Bir iş günü içinde yanıt veririz.',
++  'Services': 'Hizmetler',
++  'Since 2015': "2015'ten beri",
++  'Start with a ready-made section and change its words and pictures, or build your own.': 'Hazır bir bölümle başlayıp yazılarını ve resimlerini değiştir ya da kendin kur.',
++  'Start with an empty box': 'Boş kutuyla başla',
++  'Tell us what you need and we shape the work around it.': 'Neye ihtiyacın olduğunu söyle, işi ona göre şekillendirelim.',
++  'Tell your story: how you started, what you care about and what makes you different.': 'Hikâyeni anlat: nasıl başladın, neye önem veriyorsun, seni farklı kılan ne.',
++  'The page is empty again': 'Sayfa yeniden boş',
++  'They listened carefully, kept every promise and the result was better than we hoped. We will gladly work with them again.': 'Bizi dikkatle dinlediler, her sözlerini tuttular ve sonuç umduğumuzdan iyi oldu. Onlarla yine seve seve çalışırız.',
++  'This page is empty': 'Bu sayfa boş',
++  'Three simple steps.': 'Üç basit adım.',
++  'We agree on a date together and we keep it.': 'Tarihi birlikte belirleriz ve ona uyarız.',
++  'We do the work and stay with you if anything comes up.': 'İşi yaparız ve bir şey çıkarsa yanında oluruz.',
++  'We give you a clear price before we start, with no hidden costs.': 'Başlamadan önce gizli masrafı olmayan net bir fiyat veririz.',
++  'We suggest the best way and agree on a price and a date.': 'En iyi yolu önerir, fiyat ve tarih üzerinde anlaşırız.',
++  'Welcome': 'Hoş geldin',
++  'What does it cost?': 'Ücreti ne kadar?',
++  'What we offer': 'Neler sunuyoruz',
++  'Write a short caption for your picture.': 'Resmin için kısa bir açıklama yaz.',
++  'Write to us today; we usually answer within one business day.': 'Bugün yaz; genellikle bir iş günü içinde yanıt veririz.',
++  'Write to us.': 'Bize yazın.',
++  'Write what you want to say here. Short, clear sentences are easier to read.': 'Söylemek istediğini buraya yaz. Kısa ve net cümleler daha kolay okunur.',
++  'Years of experience': 'Yılların deneyimi',
++  'Your site': 'Siteniz',
++  'about what you offer.': 'net bir başlık.',
++  'from 300 reviews': '300 yorumdan',
++  '© Your site. All rights reserved.': '© Siteniz. Tüm hakları saklıdır.',
++  'Add your first section': 'İlk bölümünü ekle',
+ }
+ 
+ export default tr
+diff --git a/src/builder/sections.tsx b/src/builder/sections.tsx
+index b815097..ffee4fb 100644
+--- a/src/builder/sections.tsx
++++ b/src/builder/sections.tsx
+@@ -2,7 +2,7 @@ import { createContext, createElement, useContext, useEffect, useId, useMemo, us
+ import { CodeSection } from './CodeSection'
+ import { AnimatePresence, motion } from 'motion/react'
+ import { ArrowRight, Check, ChevronDown, Columns3, Copy, CornerLeftUp, Heading, Image as ImageIcon, LayoutGrid, Menu, Pilcrow, Play, Plus, RectangleHorizontal, Square, X } from 'lucide-react'
+-import { CARD_NOUN, EL_NAMES, FONT_PAIRS, KINDS, MAX_DEPTH, SHADOWS, createLayout, getGrid, paletteVars, repeatCols, box4, cardCss, cellWidth, elCss, fieldLabel, getBox, getStructure, getValue, sized } from './data'
++import { CARD_NOUN, EL_NAMES, FONT_PAIRS, KINDS, MAX_CELLS, MAX_DEPTH, SHADOWS, createLayout, getGrid, paletteVars, repeatCols, box4, cardCss, cellWidth, elCss, fieldLabel, getBox, getStructure, getValue, sized } from './data'
+ import { useB } from './store'
+ import { siteFonts } from './fonts'
+ import type { CellType, ElKind, ElStyle, GridSettings, Item, LayoutType, Section } from './types'
+@@ -946,6 +946,8 @@ function Cell({ s, item, tall, dashed }: { s: Section; item: Item; tall: boolean
+   const dragLayout = !!drag && drag.kind === 'layout' && !drag.section && canNest
+   // Cells holding a nested container leave drops to the inner cells.
+   const accepts = !b.preview && type !== 'layout' && (!!drag?.cell || (dragLayout && !type))
++  // A widget dropped on a filled cell becomes a new child right after it (patch 0026, Elementor-style).
++  const appends = !!type && !!drag?.cell
+   const set = (cell: CellType) => {
+     b.dispatch({ type: 'cell', id: s.id, itemId: item.id, cell })
+     setMenu(null)
+@@ -1007,7 +1009,9 @@ function Cell({ s, item, tall, dashed }: { s: Section; item: Item; tall: boolean
+         if (!accepts || !drag) return
+         e.preventDefault()
+         e.stopPropagation()
+-        if (drag.cell) set(drag.cell)
++        if (drag.cell && appends) {
++          b.dispatch({ type: 'appendCell', id: s.id, cell: drag.cell, after: item.id })
++        } else if (drag.cell) set(drag.cell)
+         else {
+           const t = drag.content?.type === 'grid' ? 'grid' : 'flex'
+           if (drag.content?.structure) nest(t, drag.content.structure)
+@@ -1232,6 +1236,32 @@ function CellBoxView({ s, item, index, width, row, tall, grid }: { s: Section; i
+   )
+ }
+ 
++/** The "+" at the end of a container: one more child, Elementor-style (patch 0026). */
++function AddCell({ s, grid }: { s: Section; grid: boolean }) {
++  const b = useB()
++  if (b.preview || s.items.length >= MAX_CELLS) return null
++  return (
++    <button
++      type="button"
++      data-add-cell=""
++      aria-label={t('Add an element to this container')}
++      title={t('Add an element to this container')}
++      onClick={(e) => {
++        e.stopPropagation()
++        b.dispatch({ type: 'appendCell', id: s.id })
++      }}
++      className={cn(
++        'flex items-center justify-center gap-1.5 border-2 border-dashed text-[12.5px] font-medium opacity-60 transition-opacity hover:opacity-100',
++        grid ? 'min-h-[64px]' : 'min-h-[48px] min-w-[48px] self-stretch px-3',
++      )}
++      style={{ borderColor: 'color-mix(in srgb, var(--fg) 22%, transparent)', color: 'var(--fg)', borderRadius: 'min(var(--r-card), 14px)' }}
++    >
++      <Plus size={15} />
++      <span className="@max-3xl:hidden">{t('Add element')}</span>
++    </button>
++  )
++}
++
+ function Layout({ s }: { s: Section }) {
+   const b = useB()
+   const bx = getBox(s)
+@@ -1269,6 +1299,7 @@ function Layout({ s }: { s: Section }) {
+           {s.items.map((it, i) => (
+             <CellBoxView key={it.id} s={s} item={it} index={i} row grid tall={false} />
+           ))}
++          <AddCell s={s} grid />
+         </div>
+       </div>
+     )
+@@ -1312,6 +1343,7 @@ function Layout({ s }: { s: Section }) {
+         {s.items.map((it, i) => (
+           <CellBoxView key={it.id} s={s} item={it} index={i} width={cellWidth(s, i)} row={row} tall={st.cells[i]?.[3] > 1} grid={false} />
+         ))}
++        <AddCell s={s} grid={false} />
+       </div>
+     </div>
+   )
+diff --git a/src/builder/store.ts b/src/builder/store.ts
+index 00a2d72..912ae30 100644
+--- a/src/builder/store.ts
++++ b/src/builder/store.ts
+@@ -1,5 +1,5 @@
+ import { createContext, useContext } from 'react'
+-import { CELL_DEFAULTS, MAX_DEPTH, isPinned, cloneSection, createLayout, defaultBox, findSection, getValue, fieldLabel, isCardEl, locate, nestHeight, newItem, resizeCells, uid } from './data'
++import { CELL_DEFAULTS, MAX_CELLS, MAX_DEPTH, isPinned, cloneSection, createLayout, defaultBox, findSection, getValue, fieldLabel, isCardEl, locate, nestHeight, newItem, resizeCells, uid } from './data'
+ import type { BgSettings, CellBox, CellType, ContainerBox, Device, ElStyle, GridSettings, Item, PageSettings, SavedComponent, DocState, LayoutType, Mode, Payload, Section, SectionStyle, Selection, SiteSettings } from './types'
+ import { t } from './i18n'
+ import { dynDefaults, isDynWidget } from './dynamic/model'
+@@ -15,6 +15,8 @@ export type DocAction =
+   | { type: 'box'; id: string; patch: Partial<ContainerBox>; key?: string }
+   | { type: 'cellBox'; id: string; itemId: string; patch: Partial<CellBox>; key?: string }
+   | { type: 'gridSize'; id: string; cols: number; rows: number }
++  /** Containers take any number of children (patch 0026): a new cell, optionally holding `cell`, after `after` (else last). */
++  | { type: 'appendCell'; id: string; cell?: CellType; after?: string }
+   | { type: 'elStyle'; id: string; el: string; patch: Partial<ElStyle> | null; key?: string }
+   | { type: 'addItem'; id: string; item?: Item }
+   | { type: 'removeItem'; id: string; itemId: string }
+@@ -170,6 +172,22 @@ function apply(doc: DocState, a: DocAction): { doc: DocState; label: string; key
+         label: t('Cell setting changed'),
+         key: a.key ? `cb:${a.itemId}:${a.key}` : undefined,
+       }
++    case 'appendCell': {
++      const sec = findSection(doc, a.id)
++      if (!sec || sec.kind !== 'layout' || sec.items.length >= MAX_CELLS) return null
++      const cell: Item = { id: uid('c'), title: a.cell ?? '', text: a.cell ? CELL_DEFAULTS[a.cell] : '', ...(a.cell && isDynWidget(a.cell) ? { dyn: dynDefaults(a.cell) } : {}) }
++      return {
++        doc: mapSection(doc, a.id, (x) => {
++          const i = a.after ? x.items.findIndex((it) => it.id === a.after) : -1
++          const items = i < 0 ? [...x.items, cell] : [...x.items.slice(0, i + 1), cell, ...x.items.slice(i + 1)]
++          if (x.content.type !== 'grid') return { ...x, items }
++          const box = { ...defaultBox(x), ...x.box }
++          return { ...x, items, box: { ...box, gridRows: Math.max(box.gridRows, Math.ceil(items.length / Math.max(1, box.gridCols))) } }
++        }),
++        label: a.cell ? t('Element added') : t('Cell added'),
++        structural: true,
++      }
++    }
+     case 'gridSize': {
+       const n = Math.max(1, a.cols * a.rows)
+       return {
+diff --git a/src/builder/variants/faq.tsx b/src/builder/variants/faq.tsx
+index eafa8f6..81a3c57 100644
+--- a/src/builder/variants/faq.tsx
++++ b/src/builder/variants/faq.tsx
+@@ -483,10 +483,10 @@ export const FAQ: KindVariants = {
+     { key: 'search', label: t('Search box'), el: 'text', def: 'Search a question… e.g. plugins', hint: t('Text shown in the search box') },
+   ],
+   pool: [
+-    { title: 'Which databases does it support?', text: 'Pursae works with PostgreSQL 14 and later. There is also an embedded SQLite mode for local development.' },
+-    { title: 'What do I need for hosting?', text: "A single binary and a PostgreSQL database are enough. A small server with 512 MB of RAM is fine for most sites." },
+-    { title: 'Is Golementor paid?', text: 'No. The Golementor page builder ships with Pursae and is licensed under GPL-2.0.' },
+-    { title: 'Which languages can I write plugins in?', text: "Any language that compiles to WASM: Go, Rust, AssemblyScript and more. Plugins run in an isolated sandbox." },
++    { title: 'Where are you located?', text: 'You can find our address and opening hours on the contact page.' },
++    { title: 'Do you offer a guarantee?', text: 'Yes. If something is not right, tell us and we fix it at no extra cost.' },
++    { title: 'How can I pay?', text: 'By card, bank transfer or cash, whichever suits you best.' },
++    { title: 'Can I change my order?', text: 'Of course. Let us know as early as you can and we will adjust it.' },
+   ],
+   variants: [
+     { id: 'default', name: t('Two-column accordion'), tags: ['Modern'], blurb: t('Heading on the left, expandable questions on the right.') },
+diff --git a/src/builder/variants/footer.tsx b/src/builder/variants/footer.tsx
+index 0f727ad..54a6041 100644
+--- a/src/builder/variants/footer.tsx
++++ b/src/builder/variants/footer.tsx
+@@ -28,13 +28,13 @@ const NEWS = ['newsTitle', 'newsText', 'placeholder', 'newsButton']
+ export const FOOTER: KindVariants = {
+   kind: 'footer',
+   fields: [
+-    { key: 'tagline', label: t('Intro text'), el: 'text', multiline: true, def: "Pursae is an open-source content platform that rewrites WordPress in Go. One binary, PostgreSQL and WASM plugins." },
++    { key: 'tagline', label: t('Intro text'), el: 'text', multiline: true, def: 'One or two sentences about who you are and what you do.' },
+     { key: 'col1', label: t('Column 1 heading'), el: 'heading', def: 'Product', group: t('Columns') },
+     { key: 'col2', label: t('Column 2 heading'), el: 'heading', def: 'Resources', group: t('Columns') },
+     { key: 'col3', label: t('Column 3 heading'), el: 'heading', def: 'Community', group: t('Columns') },
+     { key: 'col4', label: t('Column 4 heading'), el: 'heading', def: 'Company', group: t('Columns') },
+     { key: 'ctaTitle', label: t('Call heading'), el: 'heading', def: 'Speed up your site today.' },
+-    { key: 'ctaBody', label: t('Call text'), el: 'text', multiline: true, def: "Install Pursae in five minutes, move your content from WordPress and design your pages by dragging and dropping with Golementor." },
++    { key: 'ctaBody', label: t('Call text'), el: 'text', multiline: true, def: 'Tell us what you need; we usually answer within one business day.' },
+     { key: 'primary', label: t('Button'), el: 'button', def: 'Get started' },
+     { key: 'newsTitle', label: t('Newsletter heading'), el: 'heading', def: 'Don\'t miss the release notes', group: t('Newsletter') },
+     { key: 'newsText', label: t('Newsletter text'), el: 'text', multiline: true, def: 'New plugins, performance benchmarks and roadmap updates. One email a month, no ads.', group: t('Newsletter') },
+diff --git a/src/builder/variants/form.tsx b/src/builder/variants/form.tsx
+index ae41002..2daaf95 100644
+--- a/src/builder/variants/form.tsx
++++ b/src/builder/variants/form.tsx
+@@ -662,7 +662,7 @@ export const FORM: KindVariants = {
+       label: t('FAQ'),
+       el: 'text',
+       multiline: true,
+-      def: 'How soon do you reply? | On weekdays we answer within one business day at the latest.\nIs migration paid? | The WordPress import tool is free in the community edition.\nDo you offer enterprise support? | Yes; we offer an SLA, priority support and setup help.',
++      def: 'How soon do you reply? | On weekdays we answer within one business day at the latest.\nCan I visit you? | Yes, our address and opening hours are on this page.\nDo you work at weekends? | On Saturdays by appointment.',
+       hint: t('Each line: Question | Answer'),
+     },
+   ],
+diff --git a/src/builder/variants/hero.tsx b/src/builder/variants/hero.tsx
+index 928df07..adb5497 100644
+--- a/src/builder/variants/hero.tsx
++++ b/src/builder/variants/hero.tsx
+@@ -400,13 +400,13 @@ export const HERO: KindVariants = {
+     { key: 'stat3', label: t('Number 3'), el: 'heading', def: '%94', group: t('Numbers') },
+     { key: 'stat3Label', label: t('Number 3 · description'), el: 'text', def: 'cache hit rate', group: t('Numbers') },
+     { key: 'logosLabel', label: t('Logo heading'), el: 'text', def: 'Trusted by', group: t('Logos') },
+-    { key: 'logos', label: t('Logos'), el: 'text', def: 'Northwind, Acme, Globex, Umbrella, Stark, Wayne', group: t('Logos'), hint: t('Separate brand names with commas.') },
++    { key: 'logos', label: t('Logos'), el: 'text', def: 'Brand one, Brand two, Brand three, Brand four, Brand five', group: t('Logos'), hint: t('Separate brand names with commas.') },
+     { key: 'image2', label: t('Photo 2'), el: 'image', def: IMAGES[1].url, group: t('Collage') },
+     { key: 'image3', label: t('Photo 3'), el: 'image', def: IMAGES[3].url, group: t('Collage') },
+     { key: 'issue', label: t('Issue / date line'), el: 'text', def: 'Issue 01 · November 2026' },
+     { key: 'quote', label: t('Review'), el: 'text', def: "We cut three servers down to one binary. The dashboard stayed the same and our server bill dropped to a third.", multiline: true, group: t('Review') },
+     { key: 'author', label: t('Reviewer'), el: 'text', def: 'Emily Stone', group: t('Review') },
+-    { key: 'role', label: t('Title'), el: 'text', def: 'CTO · Northwind', group: t('Review') },
++    { key: 'role', label: t('Title'), el: 'text', def: 'Job title · Company', group: t('Review') },
+     { key: 'ratingNote', label: t('Rating note'), el: 'text', def: '4.9 / 5 · 1,200+ developers', group: t('Review') },
+     { key: 'store1', label: t('Store 1 name'), el: 'text', def: 'App Store', group: t('Stores') },
+     { key: 'store2', label: t('Store 2 name'), el: 'text', def: 'Google Play', group: t('Stores') },
+diff --git a/src/builder/variants/media.tsx b/src/builder/variants/media.tsx
+index 69dc6cf..2a4b8db 100644
+--- a/src/builder/variants/media.tsx
++++ b/src/builder/variants/media.tsx
+@@ -385,7 +385,7 @@ export const MEDIA: KindVariants = {
+     { key: 'statLabel', label: t('Number description'), el: 'text', def: 'faster page response, on the same server' },
+     { key: 'image2', label: t('Second photo'), el: 'image', def: IMAGES[1].url },
+     { key: 'points', label: t('List items'), el: 'text', multiline: true, def: 'Drag, drop and preview live\nUndo or redo every step\nStart with ready-made section designs\nCheck the mobile view instantly', hint: t('One item per line.') },
+-    { key: 'caption', label: t('Image caption'), el: 'text', def: 'Golementor Studio · live editing screen' },
++    { key: 'caption', label: t('Image caption'), el: 'text', def: 'A short caption for your picture' },
+   ],
+   variants: [
+     { id: 'default', name: t('Text next to an image'), tags: ['Modern'], blurb: t('The photo on one side, the story on the other.') },
+diff --git a/src/builder/variants/nav.tsx b/src/builder/variants/nav.tsx
+index 20533bd..4ceef20 100644
+--- a/src/builder/variants/nav.tsx
++++ b/src/builder/variants/nav.tsx
+@@ -604,7 +604,7 @@ function NavTabs({ s }: { s: Section }) {
+ export const NAV: KindVariants = {
+   kind: 'nav',
+   fields: [
+-    { key: 'announce', label: t('Announcement text'), el: 'text', def: "Pursae 0.1 is out: the WASM plugin SDK and a Golementor preview", group: t('Announcement') },
++    { key: 'announce', label: t('Announcement text'), el: 'text', def: 'New: we are now open on Saturdays too', group: t('Announcement') },
+     { key: 'announceLink', label: t('Announcement link'), el: 'link', def: 'Release notes', group: t('Announcement') },
+     { key: 'search', label: t('Search box text'), el: 'text', def: 'Search the docs and plugins…', hint: t('Placeholder text shown in the search box') },
+     { key: 'login', label: t('Sign-in link'), el: 'link', def: 'Sign in' },
+@@ -612,10 +612,10 @@ export const NAV: KindVariants = {
+     { key: 'email', label: 'Email', el: 'link', def: 'hello@pursae.dev', group: 'Contact' },
+     { key: 'social', label: t('Social networks'), el: 'text', def: 'instagram, x, linkedin, youtube', group: 'Contact', hint: t('Separate with commas; to add a URL write name|https://…') },
+     { key: 'cart', label: t('Cart count'), el: 'badge', def: '2' },
+-    { key: 'tagline', label: t('Short tagline'), el: 'text', def: 'WordPress, rewritten in Go' },
++    { key: 'tagline', label: t('Short tagline'), el: 'text', def: 'Your short tagline' },
+     { key: 'megaLabel', label: t('Dropdown menu link'), el: 'link', def: 'Product', group: t('Mega menu') },
+     { key: 'megaTitle', label: t('Panel heading'), el: 'heading', def: 'One binary, a complete platform', group: t('Mega menu') },
+-    { key: 'megaText', label: t('Panel description'), el: 'text', def: 'PostgreSQL, WASM plugins and the Golementor page builder in a single Go application.', multiline: true, group: t('Mega menu') },
++    { key: 'megaText', label: t('Panel description'), el: 'text', def: 'A short description of what you find in this part of the site.', multiline: true, group: t('Mega menu') },
+   ],
+   variants: [
+     { id: 'default', name: t('Classic'), tags: ['Modern', 'SaaS'], blurb: t('Logo on the left, menu and button on the right.') },
+diff --git a/src/builder/variants/quote.tsx b/src/builder/variants/quote.tsx
+index ce1fb05..ec63f41 100644
+--- a/src/builder/variants/quote.tsx
++++ b/src/builder/variants/quote.tsx
+@@ -401,7 +401,7 @@ export const QUOTE: KindVariants = {
+   kind: 'quote',
+   fields: [
+     { key: 'image', label: t('Portrait'), el: 'image', def: IMAGES[3].url },
+-    { key: 'company', label: t('Company'), el: 'text', def: 'Northwind Media' },
++    { key: 'company', label: t('Company'), el: 'text', def: 'Company name' },
+     { key: 'handle', label: t('Username'), el: 'text', def: '@avamartin' },
+     { key: 'metric', label: t('Number'), el: 'heading', def: '3×' },
+     { key: 'metricLabel', label: t('Number description'), el: 'text', def: 'lower server bill, from the first month' },
+diff --git a/src/builder/variants/steps.tsx b/src/builder/variants/steps.tsx
+index 6af1a9b..5652211 100644
+--- a/src/builder/variants/steps.tsx
++++ b/src/builder/variants/steps.tsx
+@@ -484,7 +484,7 @@ function StepsRoadmap({ s }: { s: Section }) {
+ export const STEPS: KindVariants = {
+   kind: 'steps',
+   fields: [
+-    { key: 'body', label: t('Description'), el: 'text', multiline: true, def: 'We are with you at every step, from installation to launch. An average WordPress migration takes an afternoon.' },
++    { key: 'body', label: t('Description'), el: 'text', multiline: true, def: 'We are with you at every step, from the first call to the finished work.' },
+     { key: 'primary', label: t('Button'), el: 'button', def: 'Installation guide' },
+   ],
+   variants: [

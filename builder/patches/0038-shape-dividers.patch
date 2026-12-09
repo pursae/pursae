@@ -1,0 +1,485 @@
+diff --git a/src/builder/BasicPanel.tsx b/src/builder/BasicPanel.tsx
+index 845e7cb..2601d6d 100644
+--- a/src/builder/BasicPanel.tsx
++++ b/src/builder/BasicPanel.tsx
+@@ -37,7 +37,7 @@ import { StructureChooser } from './LayoutPicker'
+ import { LinkField } from './LinkField'
+ import { RichField, richKind } from './RichText'
+ import { isRich } from './rich'
+-import { DecorPicker } from './ContainerInspector'
++import { DecorPicker, ShapePicker } from './ContainerInspector'
+ import { BRANDS, CORNERS, FLEX_STRUCTURES, FEATURE_ICONS, GRID_CAPS, IMAGES, KINDS, isPinned, POSITIONED_DECOR, createLayout, fieldKind, findSection, getBg, getBox, getGrid, PALETTES, TEMPLATES, getValue, palette, sectionSummary, sized, MAX_CELLS } from './data'
+ import { getHost, hostTemplate, type MediaAsset } from './host'
+ import { useB, type BasicView } from './store'
+@@ -749,6 +749,10 @@ function SectionEditor({ s }: { s: Section }) {
+             {POSITIONED_DECOR.includes(getBg(s).decor) && <p className="mt-2 text-[12px] leading-relaxed text-ink-500">{t('Drag the blue “Decor” label on the page to move it.')}</p>}
+           </Choice>
+         )}
++        <Choice label={t('Bottom edge shape')}>
++          <ShapePicker value={getBg(s).shapeBottom ?? 'none'} size="lg" flip={getBg(s).shapeFlip} onChange={(v) => b.dispatch({ type: 'bg', id: s.id, patch: { shapeBottom: v === 'none' ? undefined : v } })} />
++          {getBg(s).shapeBottom && getBg(s).shapeBottom !== 'none' && <p className="mt-2 text-[12px] leading-relaxed text-ink-500">{t('The shape is white; pick another color in Studio mode.')}</p>}
++        </Choice>
+         <Choice label={t('Background photo')}>
+           <Segmented
+             id={`bgt-${s.id}`}
+diff --git a/src/builder/ContainerInspector.tsx b/src/builder/ContainerInspector.tsx
+index f7bc9cf..69a97c2 100644
+--- a/src/builder/ContainerInspector.tsx
++++ b/src/builder/ContainerInspector.tsx
+@@ -34,8 +34,9 @@ import { StructureChooser } from './LayoutPicker'
+ import { RichField } from './RichText'
+ import { getHost } from './host'
+ import { useB } from './store'
+-import type { BgSettings, Box4, CellType, ContainerBox, DecorId, ElStyle, GridSettings, Section } from './types'
++import type { BgSettings, Box4, CellType, ContainerBox, DecorId, ElStyle, GridSettings, Section, ShapeId } from './types'
+ import { DecorShape } from './Decor'
++import { SHAPE_CHOICES, SHAPE_H_MAX, SHAPE_H_MIN, ShapePath, shapeHeight } from './shapes'
+ import { IconStyleTab } from './IconInspector'
+ import { CardStyleTab } from './CardInspector'
+ import { Toggle, cn } from './ui'
+@@ -979,6 +980,62 @@ export function DecorPicker({ value, onChange, size = 'sm' }: { value: DecorId;
+   )
+ }
+ 
++/** Shape divider choice: None + the edge shapes, each with a small drawing. */
++export function ShapePicker({ value, onChange, top, flip, size = 'sm' }: { value: ShapeId; onChange: (v: ShapeId) => void; top?: boolean; flip?: boolean; size?: 'sm' | 'lg' }) {
++  const transform = [top && 'rotate(180deg)', flip && 'scaleX(-1)'].filter(Boolean).join(' ') || undefined
++  return (
++    <div className="grid grid-cols-4 gap-1.5">
++      {SHAPE_CHOICES.map((c) => (
++        <button
++          key={c.id}
++          type="button"
++          aria-pressed={value === c.id}
++          onClick={() => onChange(c.id)}
++          className={cn(
++            'flex flex-col items-center gap-1 rounded-lg py-1.5 ring-1 transition',
++            value === c.id ? 'bg-accent/15 ring-2 ring-accent' : 'ring-white/[0.07] hover:bg-white/[0.05]',
++          )}
++        >
++          <span className={cn('relative grid overflow-hidden rounded-md bg-[#3d55d8] text-white', size === 'lg' ? 'h-9 w-11' : 'h-7 w-9', top ? 'place-items-start' : 'place-items-end')}>
++            {c.id === 'none' ? (
++              <span className="absolute inset-0 grid place-items-center text-[16px] opacity-60">∅</span>
++            ) : (
++              <ShapePath id={c.id} className="block h-1/2 w-full" style={transform ? { transform } : undefined} />
++            )}
++          </span>
++          <span className={cn('text-[10.5px]', value === c.id ? 'font-semibold text-ink-100' : 'text-ink-400')}>{c.name}</span>
++        </button>
++      ))}
++    </div>
++  )
++}
++
++function ShapePanel({ g, set }: { g: BgSettings; set: (patch: Partial<BgSettings>, key?: string) => void }) {
++  const on = (g.shapeTop && g.shapeTop !== 'none') || (g.shapeBottom && g.shapeBottom !== 'none')
++  return (
++    <Panel title={t('Shape divider')} open={!!on}>
++      <Stack label={t('Top')}>
++        <ShapePicker value={g.shapeTop ?? 'none'} top flip={g.shapeFlip} onChange={(v) => set({ shapeTop: v === 'none' ? undefined : v })} />
++      </Stack>
++      <Stack label={t('Bottom')}>
++        <ShapePicker value={g.shapeBottom ?? 'none'} flip={g.shapeFlip} onChange={(v) => set({ shapeBottom: v === 'none' ? undefined : v })} />
++      </Stack>
++      {on && (
++        <>
++          <Ctl label={t('Color')}>
++            <ColorInput value={g.shapeColor ?? '#ffffff'} onChange={(v) => set({ shapeColor: v }, 'shc')} onReset={g.shapeColor ? () => set({ shapeColor: undefined }) : undefined} />
++          </Ctl>
++          <Ctl label={t('Height')}>
++            <Slider value={shapeHeight(g.shapeHeight)} min={SHAPE_H_MIN} max={SHAPE_H_MAX} unit="px" onChange={(v) => set({ shapeHeight: v }, 'shh')} />
++          </Ctl>
++          <Toggle label={t('Mirror')} on={!!g.shapeFlip} onChange={(v) => set({ shapeFlip: v || undefined })} />
++          <p className="text-[11px] leading-relaxed text-ink-500">{t('Tip: use the next section’s background color for a seamless edge.')}</p>
++        </>
++      )}
++    </Panel>
++  )
++}
++
+ function BackgroundPanels({ s }: { s: Section }) {
+   const b = useB()
+   const g = getBg(s)
+@@ -1098,6 +1155,7 @@ function BackgroundPanels({ s }: { s: Section }) {
+           </>
+         )}
+       </Panel>
++      <ShapePanel g={g} set={set} />
+     </>
+   )
+ }
+diff --git a/src/builder/Decor.tsx b/src/builder/Decor.tsx
+index 06a7217..006ce1e 100644
+--- a/src/builder/Decor.tsx
++++ b/src/builder/Decor.tsx
+@@ -8,6 +8,7 @@ import { cn } from './ui'
+ import { useLive } from './live/ctx'
+ import { LIVE_ANIM } from './live/ui'
+ import { t } from './i18n'
++import { ShapeDividers } from './shapes'
+ 
+ /** The decorative drawing itself (also used for small previews). */
+ export function DecorShape({ id, svg, className, style }: { id: DecorId; svg?: string; className?: string; style?: CSSProperties }) {
+@@ -65,54 +66,57 @@ export function SectionBackground({ s }: { s: Section }) {
+   const pattern = g.decor === 'dots' || g.decor === 'grid'
+   const cell = Math.max(8, Math.round((48 * g.decorScale) / 100))
+   return (
+-    <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden data-mbg>
+-      {g.type === 'gradient' && <div className="absolute inset-0 transition-[background] duration-500" style={{ background: `linear-gradient(${g.gradAngle}deg, ${g.gradFrom}, ${g.gradTo})` }} />}
+-      {g.type === 'image' && g.image && (
+-        <>
+-          <img src={sized(g.image, 1800)} alt="" className="absolute inset-0 size-full object-cover" />
+-          <div className="absolute inset-0 bg-black transition-opacity duration-300" style={{ opacity: g.overlay / 100 }} />
+-        </>
+-      )}
+-      {pattern && (
+-        <div
+-          className="absolute inset-0"
+-          style={{
+-            color,
+-            opacity: g.decorOpacity / 100,
+-            backgroundImage:
+-              g.decor === 'dots'
+-                ? 'radial-gradient(currentColor 1.4px, transparent 1.6px)'
+-                : 'linear-gradient(currentColor 1px, transparent 1px), linear-gradient(90deg, currentColor 1px, transparent 1px)',
+-            backgroundSize: `${cell}px ${cell}px`,
+-            backgroundPosition: `${g.decorX}% ${g.decorY}%`,
+-          }}
+-        />
+-      )}
+-      {POSITIONED_DECOR.includes(g.decor) && (
+-        <div
+-          className="absolute aspect-square transition-[left,top,width,opacity] duration-300"
+-          style={{
+-            left: `${g.decorX}%`,
+-            top: `${g.decorY}%`,
+-            width: `min(${Math.round(9.8 * g.decorScale)}px, ${(0.95 * g.decorScale).toFixed(1)}cqi)`,
+-            transform: `translate(-50%, -50%) rotate(${g.decorRotate}deg)`,
+-            color,
+-            opacity: g.decorOpacity / 100,
+-          }}
+-        >
+-          {live ? (
+-            // Published page: the endless loop is a CSS animation (off with reduced motion).
+-            <div className={cn('size-full', g.decorAnim !== 'none' && LIVE_ANIM[g.decorAnim])}>
+-              <DecorShape id={g.decor} svg={g.decorSvg} />
+-            </div>
+-          ) : (
+-            <motion.div key={g.decorAnim} className="size-full" {...ANIM[g.decorAnim]}>
+-              <DecorShape id={g.decor} svg={g.decorSvg} />
+-            </motion.div>
+-          )}
+-        </div>
+-      )}
+-    </div>
++    <>
++      <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden data-mbg>
++        {g.type === 'gradient' && <div className="absolute inset-0 transition-[background] duration-500" style={{ background: `linear-gradient(${g.gradAngle}deg, ${g.gradFrom}, ${g.gradTo})` }} />}
++        {g.type === 'image' && g.image && (
++          <>
++            <img src={sized(g.image, 1800)} alt="" className="absolute inset-0 size-full object-cover" />
++            <div className="absolute inset-0 bg-black transition-opacity duration-300" style={{ opacity: g.overlay / 100 }} />
++          </>
++        )}
++        {pattern && (
++          <div
++            className="absolute inset-0"
++            style={{
++              color,
++              opacity: g.decorOpacity / 100,
++              backgroundImage:
++                g.decor === 'dots'
++                  ? 'radial-gradient(currentColor 1.4px, transparent 1.6px)'
++                  : 'linear-gradient(currentColor 1px, transparent 1px), linear-gradient(90deg, currentColor 1px, transparent 1px)',
++              backgroundSize: `${cell}px ${cell}px`,
++              backgroundPosition: `${g.decorX}% ${g.decorY}%`,
++            }}
++          />
++        )}
++        {POSITIONED_DECOR.includes(g.decor) && (
++          <div
++            className="absolute aspect-square transition-[left,top,width,opacity] duration-300"
++            style={{
++              left: `${g.decorX}%`,
++              top: `${g.decorY}%`,
++              width: `min(${Math.round(9.8 * g.decorScale)}px, ${(0.95 * g.decorScale).toFixed(1)}cqi)`,
++              transform: `translate(-50%, -50%) rotate(${g.decorRotate}deg)`,
++              color,
++              opacity: g.decorOpacity / 100,
++            }}
++          >
++            {live ? (
++              // Published page: the endless loop is a CSS animation (off with reduced motion).
++              <div className={cn('size-full', g.decorAnim !== 'none' && LIVE_ANIM[g.decorAnim])}>
++                <DecorShape id={g.decor} svg={g.decorSvg} />
++              </div>
++            ) : (
++              <motion.div key={g.decorAnim} className="size-full" {...ANIM[g.decorAnim]}>
++                <DecorShape id={g.decor} svg={g.decorSvg} />
++              </motion.div>
++            )}
++          </div>
++        )}
++      </div>
++      <ShapeDividers bg={g} />
++    </>
+   )
+ }
+ 
+diff --git a/src/builder/ai/tools.ts b/src/builder/ai/tools.ts
+index 5f9afb8..24c48b2 100644
+--- a/src/builder/ai/tools.ts
++++ b/src/builder/ai/tools.ts
+@@ -10,6 +10,7 @@ import { SKILL_TOOLS, describeSkillCall, isSkillTool, planSkillTool } from './sk
+ import { CLONE_TOOLS, describeCloneCall, planCloneTool } from './clone'
+ import { MOTION_TOOLS, describeMotionCall, planMotionTool } from './motionTool'
+ import { legacyEntrance, motionPatch } from '../motion'
++import { SHAPE_CHOICES, shapeHeight } from '../shapes'
+ import { FONT_PRESETS, aiSiteFonts, fitWeight, parseFontArg, siteFonts } from '../fonts'
+ import { DEFAULT_VARIANT, LIBRARY, createVariantSection, findVariant, variantDoc, variantLabel, variantsOf } from '../variants'
+ 
+@@ -175,6 +176,11 @@ export const TOOLS: ToolDef[] = [
+         decorY: num('Dikey konum %'),
+         decorRotate: num('Döndürme derece'),
+         decorAnim: oneOf(['none', 'spin', 'float', 'pulse'], 'Dekor animasyonu'),
++        shapeTop: oneOf(SHAPE_CHOICES.map((c) => c.id), 'Üst kenar şekli (shape divider)'),
++        shapeBottom: oneOf(SHAPE_CHOICES.map((c) => c.id), 'Alt kenar şekli (shape divider)'),
++        shapeColor: str('Kenar şekli rengi hex; genelde komşu bölümün arka plan rengi'),
++        shapeHeight: num('Kenar şekli yüksekliği px 20-200'),
++        shapeFlip: bool('Kenar şeklini yatay çevir'),
+       },
+       ['section_id'],
+     ),
+@@ -644,8 +650,12 @@ export function planTool(call: ToolCall, ctx: ToolCtx): ToolPlan {
+     case 'set_background': {
+       const s = need()
+       if ('error' in s) return s
+-      const patch = pick<BgSettings>(a, { type: 's', gradFrom: 's', gradTo: 's', gradAngle: 'n', image: 's', overlay: 'n', decor: 's', decorSvg: 's', decorColor: 's', decorOpacity: 'n', decorScale: 'n', decorX: 'n', decorY: 'n', decorRotate: 'n', decorAnim: 's' })
++      const patch = pick<BgSettings>(a, { type: 's', gradFrom: 's', gradTo: 's', gradAngle: 'n', image: 's', overlay: 'n', decor: 's', decorSvg: 's', decorColor: 's', decorOpacity: 'n', decorScale: 'n', decorX: 'n', decorY: 'n', decorRotate: 'n', decorAnim: 's', shapeTop: 's', shapeBottom: 's', shapeColor: 's', shapeHeight: 'n', shapeFlip: 'b' })
+       if (patch.image) patch.image = resolveAsset(patch.image, ctx)
++      for (const k of ['shapeTop', 'shapeBottom'] as const) {
++        if (patch[k] !== undefined && !SHAPE_CHOICES.some((c) => c.id === patch[k])) return { error: `${k}: ${SHAPE_CHOICES.map((c) => c.id).join(', ')}` }
++      }
++      if (patch.shapeHeight !== undefined) patch.shapeHeight = shapeHeight(patch.shapeHeight)
+       if (!Object.keys(patch).length) return { error: 'Değiştirilecek alan verilmedi.' }
+       return { steps: [{ kind: 'do', label: `${s.name} arka planı ayarlandı`, target: { sectionId: s.id }, run: (api) => api.dispatch({ type: 'bg', id: s.id, patch, label: 'AI arka plan değişikliği' }) }], result: { ok: true }, target: { sectionId: s.id } }
+     }
+diff --git a/src/builder/historyLabels.ts b/src/builder/historyLabels.ts
+index 571781d..3c03540 100644
+--- a/src/builder/historyLabels.ts
++++ b/src/builder/historyLabels.ts
+@@ -34,6 +34,7 @@ const NOUNS: [string, string[]][] = [
+   [t('Visibility'), ['hideOn']],
+   [t('Custom CSS'), ['css', 'cssId']],
+   [t('Decor'), ['decor', 'decorSvg', 'decorOpacity', 'decorScale', 'decorX', 'decorY', 'decorRotate', 'decorAnim']],
++  [t('Shape divider'), ['shapeTop', 'shapeBottom', 'shapeColor', 'shapeHeight', 'shapeFlip']],
+   [t('Number of columns'), ['cols', 'colsT', 'colsM', 'gridCols', 'gridRows']],
+   [t('Layer order'), ['zIndex']],
+   [t('Brand color'), ['brand']],
+diff --git a/src/builder/i18n/tr.ts b/src/builder/i18n/tr.ts
+index a3e9bd2..836c3cb 100644
+--- a/src/builder/i18n/tr.ts
++++ b/src/builder/i18n/tr.ts
+@@ -220,6 +220,7 @@ const tr: Record<string, string> = {
+   'Back to global': 'Globale dön',
+   'Back to sections': 'Bölümlere dön',
+   'Back to the dashboard': 'Panele dön',
++  'Bottom edge shape': 'Alt kenar şekli',
+   'Builder menu': 'Oluşturucu menüsü',
+   'Back to the original colors': 'Orijinal renklere dön',
+   'Back-to-top link': 'Başa dön bağlantısı',
+@@ -374,6 +375,7 @@ const tr: Record<string, string> = {
+   'Close · Esc': 'Kapat · Esc',
+   'Close panel': 'Paneli kapat',
+   'cloud hosting': 'bulut barındırma',
++  'Clouds': 'Bulut',
+   'Code': 'Kod',
+   'Code · terminal': 'Kod · terminal',
+   'code software developer': 'kod yazılım geliştirici',
+@@ -431,6 +433,7 @@ const tr: Record<string, string> = {
+   'credit card payment': 'kredi kartı ödeme',
+   'CSS ID changed': 'CSS ID değişti',
+   'Current state': 'Şu anki durum',
++  'Curve': 'Kavis',
+   'Custom': 'Özel',
+   'Custom color': 'Özel renk',
+   'Custom CSS': 'Özel CSS',
+@@ -816,6 +819,7 @@ const tr: Record<string, string> = {
+   'Middle': 'Orta',
+   'Min. height': 'Min. yükseklik',
+   'Minimal': 'Minimal',
++  'Mirror': 'Aynala',
+   'Mobile': 'Mobil',
+   'Mobile · 400 px': 'Mobil · 400 px',
+   'Mobile view': 'Mobil görünümü',
+@@ -1085,6 +1089,7 @@ const tr: Record<string, string> = {
+   'settings gear configuration': 'ayarlar dişli yapılandırma',
+   'Shadow': 'Gölge',
+   'Shape': 'Biçim',
++  'Shape divider': 'Kenar şekli',
+   'share social': 'paylaş sosyal',
+   'Sharp': 'Keskin',
+   'Shift + drag': 'Shift + sürükle',
+@@ -1120,6 +1125,7 @@ const tr: Record<string, string> = {
+   'Sitemap': 'Site haritası',
+   'Size': 'Boyut',
+   'Size and spacing': 'Boyut ve boşluk',
++  'Slant': 'Eğik',
+   'Slide': 'Kay',
+   'Slide in from the left': 'Soldan kayma',
+   'Slide in from the right': 'Sağdan kayma',
+@@ -1243,6 +1249,7 @@ const tr: Record<string, string> = {
+   'The settings here apply only to this card; section-wide defaults are in the container’s Style › Cards panel.': 'Buradaki ayarlar yalnızca bu karta uygulanır; bölüm geneli varsayılanlar kapsayıcının Stil › Kartlar panelinde.',
+   'The settings here apply only to this card; section-wide defaults are in the container’s Style › Question list panel.': 'Buradaki ayarlar yalnızca bu karta uygulanır; bölüm geneli varsayılanlar kapsayıcının Stil › Soru listesi panelinde.',
+   'The settings here apply only to this icon.': 'Buradaki ayarlar yalnızca bu ikona uygulanır.',
++  'The shape is white; pick another color in Studio mode.': 'Şekil beyaz; başka bir rengi Studio modunda seçebilirsin.',
+   'The site name in huge letters across the page, links above.': 'Site adı sayfa genişliğinde dev harflerle, üstte bağlantılar.',
+   'The SVG code is empty.': 'SVG kodu boş.',
+   'The SVG has no shape to draw.': 'SVG içinde çizilecek bir şekil yok.',
+@@ -1265,6 +1272,7 @@ const tr: Record<string, string> = {
+   'Tight': 'Bitişik',
+   'Time label': 'Saat etiketi',
+   'timer duration stopwatch': 'zamanlayıcı süre kronometre',
++  'Tip: use the next section’s background color for a seamless edge.': 'İpucu: kenar kesintisiz görünsün diye alttaki bölümün arka plan rengini seç.',
+   'Tip: when you hover a box, the canvas shows margin in orange and padding in green.': 'İpucu: kutuların üzerine gelince kanvasta margin turuncu, padding yeşil görünür.',
+   'Tip: you can also drag the green “Top/Bottom spacing” labels on the page.': 'İpucu: sayfadaki yeşil “Üst/Alt boşluk” etiketlerini sürükleyerek de ayarlayabilirsin.',
+   'Title': 'Ünvan',
+@@ -1279,6 +1287,7 @@ const tr: Record<string, string> = {
+   'Top card · value': 'Üst kart · değer',
+   'Top spacing': 'Üst boşluk',
+   'Transparent (over the hero)': 'Şeffaf (hero üstü)',
++  'Triangle': 'Üçgen',
+   'trophy achievement champion': 'kupa başarı şampiyon',
+   'truck shipping delivery': 'kamyon kargo teslimat',
+   'Turkish ✓': 'Türkçe ✓',
+@@ -1325,6 +1334,7 @@ const tr: Record<string, string> = {
+   'wallet money payment': 'cüzdan para ödeme',
+   'Warm': 'Sıcak',
+   'warning attention': 'uyarı dikkat',
++  'Wave': 'Dalga',
+   'Waves': 'Dalgalar',
+   'Web address…': 'Web adresi…',
+   'Weight': 'Kalınlık',
+diff --git a/src/builder/live/runtime.ts b/src/builder/live/runtime.ts
+index 37fdb12..1777b64 100644
+--- a/src/builder/live/runtime.ts
++++ b/src/builder/live/runtime.ts
+@@ -193,6 +193,7 @@ function lightbox() {
+   const links = $$<HTMLAnchorElement>('a[data-wb-lightbox]')
+   if (!links.length) return
+   const tr = (document.documentElement.lang || '').toLowerCase().startsWith('tr')
++  // i18n-ignore: the published page picks the lightbox words from <html lang> (no t() on the site)
+   const L = tr ? { close: 'Kapat', prev: 'Önceki fotoğraf', next: 'Sonraki fotoğraf', label: 'Fotoğraf' } : { close: 'Close', prev: 'Previous photo', next: 'Next photo', label: 'Photo' }
+   const open = (group: HTMLAnchorElement[], start: number) => {
+     let i = start
+diff --git a/src/builder/shapes.tsx b/src/builder/shapes.tsx
+new file mode 100644
+index 0000000..44df365
+--- /dev/null
++++ b/src/builder/shapes.tsx
+@@ -0,0 +1,82 @@
++import type { CSSProperties } from 'react'
++import type { BgSettings, ShapeId } from './types'
++import { t } from './i18n'
++
++/** Shape divider height bounds (px); the Go contract checks the same range. */
++export const SHAPE_H_MIN = 20
++export const SHAPE_H_MAX = 200
++export const SHAPE_H_DEFAULT = 64
++
++const zigzag = () => {
++  let d = 'M0,100 L0,80'
++  for (let i = 1; i <= 20; i++) d += ` L${i * 50},${i % 2 ? 20 : 80}`
++  return `${d} L1000,100 Z`
++}
++
++const clouds = () => {
++  let d = 'M0,100 L0,70'
++  for (let i = 1; i <= 10; i++) d += ` A55,${i % 2 ? 50 : 40} 0 0 1 ${i * 100},${i % 2 ? 78 : 66}`
++  return `${d} L1000,100 Z`
++}
++
++/**
++ * Filled paths in a 1000×100 box; the fill hugs the bottom edge (y=100).
++ * The top divider is the same drawing turned 180°.
++ */
++export const SHAPES: Record<Exclude<ShapeId, 'none'>, string> = {
++  wave: 'M0,50 C150,100 350,0 500,50 C650,100 850,0 1000,50 L1000,100 L0,100 Z',
++  curve: 'M0,100 Q500,0 1000,100 Z',
++  slant: 'M0,100 L1000,0 L1000,100 Z',
++  triangle: 'M0,100 L500,0 L1000,100 Z',
++  zigzag: zigzag(),
++  clouds: clouds(),
++}
++
++export const SHAPE_CHOICES: { id: ShapeId; name: string }[] = [
++  { id: 'none', name: t('None') },
++  { id: 'wave', name: t('Wave') },
++  { id: 'curve', name: t('Curve') },
++  { id: 'slant', name: t('Slant') },
++  { id: 'triangle', name: t('Triangle') },
++  { id: 'zigzag', name: t('Zigzag') },
++  { id: 'clouds', name: t('Clouds') },
++]
++
++export const isShape = (v: unknown): v is Exclude<ShapeId, 'none'> => typeof v === 'string' && Object.prototype.hasOwnProperty.call(SHAPES, v)
++
++export const shapeHeight = (h: unknown) => (typeof h === 'number' && Number.isFinite(h) ? Math.min(SHAPE_H_MAX, Math.max(SHAPE_H_MIN, Math.round(h))) : SHAPE_H_DEFAULT)
++
++/** The drawing alone (also the picker preview). */
++export function ShapePath({ id, className, style }: { id: Exclude<ShapeId, 'none'>; className?: string; style?: CSSProperties }) {
++  return (
++    <svg viewBox="0 0 1000 100" preserveAspectRatio="none" className={className} style={style} aria-hidden="true" focusable="false">
++      <path d={SHAPES[id]} fill="currentColor" />
++    </svg>
++  )
++}
++
++/**
++ * Shape dividers at a section's top / bottom edge. A layer of its own (not inside [data-mbg]),
++ * so background parallax never pulls the edge away from the section border.
++ */
++export function ShapeDividers({ bg }: { bg?: Partial<BgSettings> }) {
++  const top = isShape(bg?.shapeTop) ? bg.shapeTop : undefined
++  const bottom = isShape(bg?.shapeBottom) ? bg.shapeBottom : undefined
++  if (!top && !bottom) return null
++  const h = shapeHeight(bg?.shapeHeight)
++  const color = bg?.shapeColor || '#ffffff'
++  const flip = bg?.shapeFlip ? ' scaleX(-1)' : ''
++  const edge = (pos: 'top' | 'bottom', id: Exclude<ShapeId, 'none'>) => (
++    <ShapePath
++      id={id}
++      className="absolute left-0 block w-full"
++      style={{ [pos]: -1, height: h, color, transform: (pos === 'top' ? 'rotate(180deg)' : '') + flip || undefined }}
++    />
++  )
++  return (
++    <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
++      {top && edge('top', top)}
++      {bottom && edge('bottom', bottom)}
++    </div>
++  )
++}
+diff --git a/src/builder/types.ts b/src/builder/types.ts
+index 076f3d6..46ecab9 100644
+--- a/src/builder/types.ts
++++ b/src/builder/types.ts
+@@ -173,8 +173,18 @@ export interface BgSettings {
+   decorY: number
+   decorRotate: number
+   decorAnim: 'none' | 'spin' | 'float' | 'pulse'
++  /** Shape dividers: an SVG edge at the section's top / bottom (see shapes.tsx). */
++  shapeTop?: ShapeId
++  shapeBottom?: ShapeId
++  shapeColor?: string
++  /** px, 20–200 (default 64). */
++  shapeHeight?: number
++  /** Mirror the drawing horizontally. */
++  shapeFlip?: boolean
+ }
+ 
++export type ShapeId = 'none' | 'wave' | 'curve' | 'slant' | 'triangle' | 'zigzag' | 'clouds'
++
+ /** Item grids inside ready-made sections (cards, steps, link lists). */
+ export interface GridSettings {
+   cols: number

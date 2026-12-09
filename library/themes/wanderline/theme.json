@@ -1,7 +1,7 @@
 {
   "slug": "wanderline",
   "name": "Wanderline",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "An adventurous travel blog theme: full-bleed landscape heroes under a header that floats over the image, destination tiles, postcard-style story cards with stamp labels, dashed route lines and contour-map accents in a sunset palette. Poster, journal or clean type, three story layouts and a Customizer-driven hero.",
   "author": "Pursae",
   "author_url": "https://github.com/pursae",
@@ -27,6 +27,7 @@
   "category": "travel",
   "style": "Adventurous travel journal with poster type and sunset colors",
   "demo": "demo/demo.json",
+  "web_builder_site": "web-builder/site",
   "widget_areas": [
     {
       "id": "sidebar-1",

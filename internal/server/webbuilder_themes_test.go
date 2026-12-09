@@ -19,7 +19,7 @@ func TestWBThemePacksOfTheLibrary(t *testing.T) {
 	}
 	srv := &Server{themeLibrary: os.DirFS(themeLibraryDir)}
 	n := 0
-	for _, lt := range srv.dirLibraryThemes() {
+	for _, lt := range dirLibraryThemes(srv.themeLibrary) {
 		if lt.Manifest.WebBuilder == "" {
 			continue
 		}
@@ -86,7 +86,13 @@ func TestWBThemeImportEndToEnd(t *testing.T) {
 	if wbrObj(v)["storeOn"] != srv.gooOn() {
 		t.Errorf("storeOn %v, Commerce on: %v", wbrObj(v)["storeOn"], srv.gooOn())
 	}
-	card := wbrObj(themes[0])
+	var card map[string]any
+	for _, x := range themes {
+		if wbrObj(x)["site"] != true {
+			card = wbrObj(x)
+			break
+		}
+	}
 	if len(card["templates"].([]any)) < 8 || card["imported"] != false {
 		t.Errorf("card %v", card)
 	}

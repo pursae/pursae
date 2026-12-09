@@ -502,9 +502,17 @@ func (s *Server) wbFontLinks(c *gin.Context, raw json.RawMessage) string {
 	lb := s.links(c)
 	base := "/wp-content/uploads/" + gfontsBase
 	var sb strings.Builder
+	// Uploaded fonts (doc.site.customFonts): @font-face rules for files in the site's own uploads,
+	// checked again here (CustomFontFaceCSS skips anything that is not a safe family and uploads path).
+	if faces := webbuilder.CustomFontFaceCSS(needs); faces != "" {
+		sb.WriteString("<style id=\"wb-custom-fonts\">\n" + faces + "</style>\n")
+	}
 	seen := map[string]bool{}
 	preloaded := false
 	for _, n := range needs {
+		if n.URL != "" {
+			continue
+		}
 		f, ok := webbuilder.LookupFont(n.Family)
 		if !ok {
 			continue

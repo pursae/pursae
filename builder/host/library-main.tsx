@@ -9,13 +9,15 @@ import { createRoot } from 'react-dom/client'
 import { API_VERSION } from './contract'
 import { createRest } from './rest'
 import { ThemeLibraryController } from './theme-library'
-import { ThemeLibraryDialog } from './ThemeLibraryDialog'
+import { ThemeLibraryDialog, type BlankStart } from './ThemeLibraryDialog'
 
 interface LibraryBoot {
   apiVersion: number
   rendererVersion: number
   rest: { root: string; nonce: string }
   links: { site: string }
+  /** "Start from a blank design" (webbuilder_library_page.go wbLibraryBlank). */
+  blank?: BlankStart
 }
 
 function fail(message: string) {
@@ -23,7 +25,7 @@ function fail(message: string) {
   el.innerHTML = ''
   const p = document.createElement('p')
   p.setAttribute('role', 'alert')
-  p.style.cssText = 'margin:32px;font:14px/1.5 system-ui,sans-serif;color:#eef0f3'
+  p.style.cssText = 'margin:32px;font:14px/1.5 system-ui,sans-serif;color:#1d2327'
   p.textContent = message
   el.append(p)
 }
@@ -47,9 +49,17 @@ function boot() {
   const controller = new ThemeLibraryController({ rest, boot: b })
   const root = document.getElementById('root')
   if (!root) return
+  // Part of the admin page: its grey, and a document as tall as the gallery (the editor bundle's
+  // reset makes the page a fixed, non-scrolling screen); the admin screen sizes the frame to it.
+  for (const el of [document.documentElement, document.body, root]) {
+    el.style.background = '#f0f0f1'
+    el.style.height = 'auto'
+    el.style.minHeight = '0'
+    el.style.overflow = 'visible'
+  }
   createRoot(root).render(
     <StrictMode>
-      <ThemeLibraryDialog controller={controller} page />
+      <ThemeLibraryDialog controller={controller} page blank={b.blank} />
     </StrictMode>,
   )
   controller.open()

@@ -1,0 +1,476 @@
+diff --git a/src/builder/FontPicker.tsx b/src/builder/FontPicker.tsx
+index c1f77bf..5094b44 100644
+--- a/src/builder/FontPicker.tsx
++++ b/src/builder/FontPicker.tsx
+@@ -1,10 +1,34 @@
+ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as RKeyboardEvent } from 'react'
+ import { createPortal } from 'react-dom'
+-import { Check, ChevronDown, Search, TriangleAlert } from 'lucide-react'
+-import { FONT_CATS, GOOGLE_FONTS, SAMPLE, SITE_BODY, SITE_HEADING, SYSTEM_FONTS, WEIGHT_NAMES, fontStack, getFont, previewFont, pushRecent, recentFonts, weightsOf, type FontCat, type FontDef } from './fonts'
++import { Check, ChevronDown, LoaderCircle, Search, TriangleAlert, Upload, X } from 'lucide-react'
++import {
++  FONT_CATS,
++  GOOGLE_FONTS,
++  MAX_CUSTOM_FONTS,
++  SAMPLE,
++  SITE_BODY,
++  SITE_HEADING,
++  SYSTEM_FONTS,
++  WEIGHT_NAMES,
++  cleanFontFamily,
++  customFonts,
++  familyFromFile,
++  fontStack,
++  fontUploadPath,
++  getFont,
++  previewFont,
++  pushRecent,
++  recentFonts,
++  weightsOf,
++  type FontCat,
++  type FontDef,
++} from './fonts'
++import { getHost } from './host'
+ import { Select, inputCls } from './StudioPanel'
++import { useB } from './store'
+ import { cn } from './ui'
+ import { intlLocale, t } from './i18n'
++import type { SiteSettings } from './types'
+ 
+ interface Opt {
+   key: string
+@@ -14,6 +38,8 @@ interface Opt {
+   family?: string
+   def?: FontDef
+   group: string
++  /** An uploaded font (site.customFonts): the row offers Remove. */
++  custom?: boolean
+ }
+ 
+ const CAT_SHORT: Record<FontCat, string> = { sans: 'Sans', serif: 'Serif', display: 'Display', hand: t('Handwriting'), mono: 'Mono' }
+@@ -109,6 +135,9 @@ function FontMenu({
+   const root = useRef<HTMLDivElement>(null)
+   const list = useRef<HTMLDivElement>(null)
+   const recent = useMemo(recentFonts, [])
++  const b = useB()
++  const docSite = b.doc.site
++  const uploaded = useMemo(() => customFonts(docSite), [docSite])
+ 
+   const opts = useMemo(() => {
+     const out: Opt[] = []
+@@ -125,10 +154,11 @@ function FontMenu({
+         if (d && keep(d)) out.push({ key: `r:${r}`, value: d.family, label: d.family, family: d.family, def: d, group: t('Recently used') })
+       }
+     }
++    if (!cat && !trOnly) for (const u of uploaded) if (!f || fold(u.family).includes(f)) out.push({ key: `u:${u.family}`, value: u.family, label: u.family, family: u.family, group: t('Uploaded fonts'), custom: true })
+     for (const d of GOOGLE_FONTS.filter(keep)) out.push({ key: d.family, value: d.family, label: d.family, family: d.family, def: d, group: 'Google Fonts' })
+     for (const d of SYSTEM_FONTS.filter(keep)) out.push({ key: d.family, value: d.family, label: d.family, family: d.family, def: d, group: t('System fonts') })
+     return out
+-  }, [q, cat, trOnly, recent, defaultLabel, defaultFont, site])
++  }, [q, cat, trOnly, recent, defaultLabel, defaultFont, site, uploaded])
+ 
+   // Start on the current value.
+   useEffect(() => {
+@@ -203,6 +233,14 @@ function FontMenu({
+     }
+   }
+ 
++  /** Removes an uploaded font; site fonts that used it go back to their defaults. */
++  const removeUploaded = (family: string) => {
++    const patch: Partial<SiteSettings> = { customFonts: (docSite.customFonts ?? []).filter((x) => x.family !== family) }
++    if (docSite.headingFont === family) Object.assign(patch, { headingFont: undefined, headingWeight: undefined })
++    if (docSite.bodyFont === family) Object.assign(patch, { bodyFont: undefined, bodyWeight: undefined })
++    b.dispatch({ type: 'site', patch })
++  }
++
+   const cur = opts[active]
+   const preview = cur?.family ?? defaultFont
+   const warn = cur?.def && !cur.def.tr
+@@ -271,11 +309,26 @@ function FontMenu({
+                 {o.def && !o.def.tr && <TriangleAlert size={11} className="shrink-0 text-amber-400" aria-label={t('No Turkish character support')} />}
+                 {o.def && <span className="shrink-0 text-[10px] text-ink-500">{CAT_SHORT[o.def.cat]}</span>}
+                 {selected && <Check size={13} className="shrink-0 text-accent-soft" />}
++                {o.custom && (
++                  <button
++                    type="button"
++                    title={t('Remove uploaded font')}
++                    aria-label={t('Remove uploaded font {family}', { family: o.label })}
++                    onClick={(e) => {
++                      e.stopPropagation()
++                      removeUploaded(o.label)
++                    }}
++                    className="grid size-5 shrink-0 place-items-center rounded text-ink-500 hover:bg-white/10 hover:text-ink-100"
++                  >
++                    <X size={11} />
++                  </button>
++                )}
+               </div>
+             </div>
+           )
+         })}
+       </div>
++      <FontUpload site={docSite} count={uploaded.length} onAdded={(fam) => onPick(fam)} />
+       <div className="border-t border-white/[0.07] px-3 py-2.5">
+         <div className="truncate text-[22px] leading-[1.25] text-ink-100" style={{ fontFamily: fontStack(preview) }}>
+           {SAMPLE}
+@@ -293,6 +346,111 @@ function FontMenu({
+   )
+ }
+ 
++/** "Upload font": a .woff2 / .woff into the media library, named, added to site.customFonts and chosen. */
++function FontUpload({ site, count, onAdded }: { site: SiteSettings; count: number; onAdded: (family: string) => void }) {
++  const b = useB()
++  const [file, setFile] = useState<File | null>(null)
++  const [name, setName] = useState('')
++  const [busy, setBusy] = useState(false)
++  const [err, setErr] = useState('')
++  const full = count >= MAX_CUSTOM_FONTS
++
++  const choose = (f: File | undefined) => {
++    setErr('')
++    if (!f) return
++    if (!/\.woff2?$/i.test(f.name)) {
++      setErr(t('Choose a .woff2 or .woff font file.'))
++      return
++    }
++    setFile(f)
++    setName(familyFromFile(f.name))
++  }
++
++  const add = async () => {
++    if (!file || busy) return
++    const family = cleanFontFamily(name)
++    if (!family) return setErr(t('Use letters, digits, spaces or hyphens (at most 40), and not the name of a library font.'))
++    if ((site.customFonts ?? []).some((x) => x.family.toLowerCase() === family.toLowerCase())) return setErr(t('An uploaded font already has this name.'))
++    setBusy(true)
++    setErr('')
++    try {
++      const asset = await getHost().media.upload(file, 'font')
++      const url = fontUploadPath(asset.url)
++      if (!url) throw new Error(t('The font must be stored in this site’s uploads.'))
++      b.dispatch({ type: 'site', patch: { customFonts: [...(site.customFonts ?? []), { family, url }] } })
++      setFile(null)
++      onAdded(family)
++    } catch (e) {
++      setErr(e instanceof Error && e.message ? e.message : t('The font could not be uploaded.'))
++    } finally {
++      setBusy(false)
++    }
++  }
++
++  return (
++    <div className="border-t border-white/[0.07] px-2 py-2">
++      {file ? (
++        <div className="space-y-1.5">
++          <label className="block text-[10.5px] text-ink-400" htmlFor="font-upload-name">
++            {t('Font name')}
++          </label>
++          <div className="flex gap-1.5">
++            <input
++              id="font-upload-name"
++              autoFocus
++              value={name}
++              maxLength={40}
++              onChange={(e) => setName(e.target.value)}
++              onKeyDown={(e) => {
++                e.stopPropagation()
++                if (e.key === 'Enter') {
++                  e.preventDefault()
++                  void add()
++                } else if (e.key === 'Escape') {
++                  e.preventDefault()
++                  setFile(null)
++                }
++              }}
++              className={cn(inputCls, 'min-w-0 flex-1')}
++            />
++            <button type="button" disabled={busy} onClick={() => void add()} className="flex h-7 shrink-0 items-center gap-1 rounded-[6px] bg-accent px-2.5 text-[11.5px] font-medium text-white disabled:opacity-60">
++              {busy && <LoaderCircle size={12} className="animate-spin" />}
++              {t('Add font')}
++            </button>
++            <button type="button" disabled={busy} onClick={() => setFile(null)} aria-label={t('Cancel')} className="grid size-7 shrink-0 place-items-center rounded-[6px] text-ink-400 hover:bg-white/10">
++              <X size={12} />
++            </button>
++          </div>
++          <p className="truncate text-[10.5px] text-ink-500">{file.name}</p>
++        </div>
++      ) : (
++        <label
++          className={cn('flex h-7 cursor-pointer items-center justify-center gap-1.5 rounded-[6px] border border-dashed border-white/15 text-[11.5px] font-medium text-ink-300 hover:border-accent/60 hover:text-white', full && 'pointer-events-none opacity-50')}
++          title={full ? t('A site can have at most {n} uploaded fonts. Remove one first.', { n: MAX_CUSTOM_FONTS }) : undefined}
++        >
++          <Upload size={12} /> {t('Upload font (.woff2, .woff)')}
++          <input
++            type="file"
++            accept=".woff2,.woff,font/woff2,font/woff"
++            className="sr-only"
++            disabled={full}
++            onChange={(e) => {
++              const f = e.target.files?.[0]
++              e.target.value = ''
++              choose(f)
++            }}
++          />
++        </label>
++      )}
++      {err && (
++        <p role="alert" className="mt-1.5 text-[10.5px] leading-snug text-amber-300/90">
++          {err}
++        </p>
++      )}
++    </div>
++  )
++}
++
+ function Chip({ on, onClick, title, children }: { on: boolean; onClick: () => void; title?: string; children: React.ReactNode }) {
+   return (
+     <button
+diff --git a/src/builder/fonts.ts b/src/builder/fonts.ts
+index 172bd2e..5f318b3 100644
+--- a/src/builder/fonts.ts
++++ b/src/builder/fonts.ts
+@@ -1,5 +1,5 @@
+ import { useEffect, type CSSProperties } from 'react'
+-import type { DocState, ElStyle, FontPairId, Section, SiteSettings } from './types'
++import type { CustomFont, DocState, ElStyle, FontPairId, Section, SiteSettings } from './types'
+ import { getHost } from './host'
+ import { t } from './i18n'
+ 
+@@ -261,6 +261,99 @@ export function siteFontVars(site: SiteSettings): CSSProperties {
+   return { '--f-head': head, '--f-display': head, '--f-body': fontStack(f.body), fontFamily: 'var(--f-body)', fontWeight: f.bodyWeight !== 400 ? f.bodyWeight : undefined } as CSSProperties
+ }
+ 
++/* ---------- Uploaded fonts (site.customFonts) ---------- */
++// Mirrors internal/webbuilder/fonts.go (CustomFontFamilyOK, CustomFontURLOK, CustomFontFaceCSS): the
++// server validates the doc with the same rules and prints the same @font-face rules on the published page.
++export const MAX_CUSTOM_FONTS = 6
++const CUSTOM_FAMILY = /^[A-Za-z0-9][A-Za-z0-9 -]{0,39}$/
++const CUSTOM_URL = /^(?:\/[A-Za-z0-9._~-]+)*\/wp-content\/uploads\/(?:[A-Za-z0-9._~-]+\/)*[A-Za-z0-9._~-]+\.woff2?$/
++
++/** Letters, digits, spaces and hyphens (at most 40), not a library family. */
++export const customFamilyOk = (f: string) => CUSTOM_FAMILY.test(f) && f === f.trim() && !f.includes('  ') && !getFont(f)
++
++/** A root-relative path into the site's uploads ending in .woff2 / .woff (no host, query or dot segments). */
++export const customFontUrlOk = (u: string) => u.length <= 512 && CUSTOM_URL.test(u) && !u.split('/').some((s) => s === '.' || s === '..')
++
++/** A typed or file-derived name as an uploaded font family; '' when nothing usable is left or it is a library family. */
++export function cleanFontFamily(name: string): string {
++  const s = name
++    .replace(/ı/g, 'i')
++    .replace(/İ/g, 'I')
++    .normalize('NFD')
++    .replace(/[\u0300-\u036f]/g, '')
++    .replace(/[_.]+/g, ' ')
++    .replace(/[^A-Za-z0-9 -]/g, '')
++    .replace(/\s+/g, ' ')
++    .replace(/^[\s-]+/, '')
++    .slice(0, 40)
++    .trim()
++  return customFamilyOk(s) ? s : ''
++}
++
++/** Family suggested for an uploaded file ("Brand_Sans-Bold.woff2" → "Brand Sans-Bold"). */
++export const familyFromFile = (fileName: string) => cleanFontFamily(fileName.replace(/\.[A-Za-z0-9]+$/, ''))
++
++/** The uploads path of an uploaded file's URL (same origin only); '' when it is not a font in this site's uploads. */
++export function fontUploadPath(url: string): string {
++  let p = url
++  if (!url.startsWith('/') || url.startsWith('//')) {
++    try {
++      const here = typeof location === 'undefined' ? undefined : location
++      const u = new URL(url, here?.href)
++      if (!here || u.origin !== here.origin || u.search || u.hash) return ''
++      p = u.pathname
++    } catch {
++      return ''
++    }
++  }
++  return customFontUrlOk(p) ? p : ''
++}
++
++/** The site's valid uploaded fonts (first of each family, at most MAX_CUSTOM_FONTS). */
++export function customFonts(site: SiteSettings): CustomFont[] {
++  const seen = new Set<string>()
++  const out: CustomFont[] = []
++  for (const f of (Array.isArray(site.customFonts) ? site.customFonts : []).slice(0, MAX_CUSTOM_FONTS)) {
++    if (!f || typeof f.family !== 'string' || typeof f.url !== 'string' || !customFamilyOk(f.family) || !customFontUrlOk(f.url)) continue
++    if (f.weight !== undefined && !/^[1-9]00$/.test(String(f.weight))) continue
++    const k = f.family.toLowerCase()
++    if (seen.has(k)) continue
++    seen.add(k)
++    out.push(f)
++  }
++  return out
++}
++
++/** @font-face rules of uploaded fonts (font-display: swap); invalid entries are skipped. */
++export function customFontFaceCss(list: CustomFont[]): string {
++  return list
++    .filter((f) => customFamilyOk(f.family) && customFontUrlOk(f.url))
++    .map((f) => {
++      const format = f.url.endsWith('.woff') ? 'woff' : 'woff2'
++      const weight = f.weight && /^[1-9]00$/.test(f.weight) ? f.weight : '100 900'
++      return `@font-face{font-family:"${f.family}";src:url("${f.url}") format("${format}");font-weight:${weight};font-style:normal;font-display:swap}\n`
++    })
++    .join('')
++}
++
++const CUSTOM_STYLE_ID = 'wb-custom-fonts'
++
++/** Keeps the editor document's @font-face rules of the uploaded fonts in step with the site. */
++function setCustomFontFaces(css: string) {
++  if (typeof document === 'undefined') return
++  let el = document.getElementById(CUSTOM_STYLE_ID) as HTMLStyleElement | null
++  if (!css) {
++    el?.remove()
++    return
++  }
++  if (!el) {
++    el = document.createElement('style')
++    el.id = CUSTOM_STYLE_ID
++    document.head.appendChild(el)
++  }
++  if (el.textContent !== css) el.textContent = css
++}
++
+ /* ---------- Presets (font pairs) ---------- */
+ export interface FontPreset {
+   id: string
+@@ -427,6 +520,8 @@ export function useDocFonts(doc: DocState) {
+   useEffect(() => {
+     for (const [fam, n] of docFontNeeds(doc)) loadFont(fam, [...n.w], [...n.i])
+   }, [doc])
++  const faces = customFontFaceCss(customFonts(doc.site))
++  useEffect(() => setCustomFontFaces(faces), [faces])
+ }
+ 
+ /* ---------- AI tool inputs ---------- */
+diff --git a/src/builder/host.ts b/src/builder/host.ts
+index 3971099..537cb92 100644
+--- a/src/builder/host.ts
++++ b/src/builder/host.ts
+@@ -35,7 +35,8 @@ export function saveJSON(key: string, value: unknown) {
+ 
+ /* ---------- Media ---------- */
+ 
+-export type MediaKind = 'image'
++/** 'font': a .woff2 / .woff file (uploaded fonts, fonts.ts). */
++export type MediaKind = 'image' | 'font'
+ 
+ /** A stored media file. `url` is what goes into the document. */
+ export interface MediaAsset {
+diff --git a/src/builder/i18n/tr.ts b/src/builder/i18n/tr.ts
+index 367c67f..f29b2fb 100644
+--- a/src/builder/i18n/tr.ts
++++ b/src/builder/i18n/tr.ts
+@@ -1870,6 +1870,19 @@ const tr: Record<string, string> = {
+   'Behind the scenes': 'Perde arkası',
+   'See you soon': 'Yakında görüşmek üzere',
+   'Take a look': 'Bir göz atın',
++  // Uploaded fonts (FontPicker, patch 0040)
++  'Uploaded fonts': 'Yüklenen yazı tipleri',
++  'Remove uploaded font': 'Yüklenen yazı tipini kaldır',
++  'Remove uploaded font {family}': '{family} yazı tipini kaldır',
++  'Choose a .woff2 or .woff font file.': 'Bir .woff2 veya .woff yazı tipi dosyası seçin.',
++  'Use letters, digits, spaces or hyphens (at most 40), and not the name of a library font.': 'Harf, rakam, boşluk veya kısa çizgi kullanın (en fazla 40); kitaplıktaki bir yazı tipinin adını kullanmayın.',
++  'An uploaded font already has this name.': 'Bu adda yüklenmiş bir yazı tipi zaten var.',
++  'The font must be stored in this site’s uploads.': 'Yazı tipi bu sitenin yüklemelerinde saklanmalı.',
++  'The font could not be uploaded.': 'Yazı tipi yüklenemedi.',
++  'Font name': 'Yazı tipi adı',
++  'Add font': 'Yazı tipini ekle',
++  'A site can have at most {n} uploaded fonts. Remove one first.': 'Bir sitede en fazla {n} yüklenmiş yazı tipi olabilir. Önce birini kaldırın.',
++  'Upload font (.woff2, .woff)': 'Yazı tipi yükle (.woff2, .woff)',
+ }
+ 
+ export default tr
+diff --git a/src/builder/live/renderStatic.tsx b/src/builder/live/renderStatic.tsx
+index d20bd83..df7d99b 100644
+--- a/src/builder/live/renderStatic.tsx
++++ b/src/builder/live/renderStatic.tsx
+@@ -1,7 +1,7 @@
+ import { renderToStaticMarkup } from 'react-dom/server'
+ import { paletteVars } from '../data'
+ import { SectionBackground } from '../Decor'
+-import { docFontNeeds, getFont } from '../fonts'
++import { customFonts, docFontNeeds, getFont } from '../fonts'
+ import { getElMotion, getMotion, hasEntrance, hasScrollFx, MOTION_DEFAULTS, type Motion } from '../motion'
+ import { RENDERERS, containerFrameStyle, framePad, hideOnClass } from '../sections'
+ import { BuilderCtx, initHistory, type BuilderApi } from '../store'
+@@ -28,6 +28,8 @@ export interface FontNeed {
+   family: string
+   weights: number[]
+   italic: boolean
++  /** An uploaded font (site.customFonts): declared with @font-face (customFontFaceCss), not linked. */
++  url?: string
+ }
+ 
+ export interface RenderOptions {
+@@ -298,9 +300,8 @@ function fontNeeds(doc: DocState, html: string): FontNeed[] {
+     const f = s.kind === 'custom' ? getFont(s.content.font) : undefined
+     if (f && !f.stack) add(f.family, [400, 600, 700], false)
+   })
+-  return [...need]
+-    .map(([family, e]) => ({ family, weights: [...e.w].sort((a, b) => a - b), italic: e.italic }))
+-    .sort((a, b) => a.family.localeCompare(b.family))
++  const custom: FontNeed[] = customFonts(doc.site).map((f) => ({ family: f.family, weights: f.weight ? [Number(f.weight)] : [], italic: false, url: f.url }))
++  return [...[...need].map(([family, e]) => ({ family, weights: [...e.w].sort((a, b) => a - b), italic: e.italic })), ...custom].sort((a, b) => a.family.localeCompare(b.family))
+ }
+ 
+ /* ---------- Public API ---------- */
+diff --git a/src/builder/siteStyleHost.ts b/src/builder/siteStyleHost.ts
+index a9aae14..0607539 100644
+--- a/src/builder/siteStyleHost.ts
++++ b/src/builder/siteStyleHost.ts
+@@ -34,12 +34,12 @@ const subscribe = (f: () => void) => {
+ }
+ export const useSiteStyleSeam = () => useSyncExternalStore(subscribe, () => seam)
+ 
+-const KEYS = ['brand', 'fontPair', 'corners', 'headingFont', 'headingWeight', 'bodyFont', 'bodyWeight'] as const
++const KEYS = ['brand', 'fontPair', 'corners', 'headingFont', 'headingWeight', 'bodyFont', 'bodyWeight', 'customFonts'] as const
+ 
+ /** The style part of a design's site settings (no `global`, no unset keys). */
+ export function styleOf(site: SiteSettings): SiteStyle {
+   const out: Record<string, unknown> = {}
+-  for (const k of KEYS) if (site[k] !== undefined && site[k] !== '') out[k] = site[k]
++  for (const k of KEYS) if (site[k] !== undefined && site[k] !== '' && !(Array.isArray(site[k]) && !site[k].length)) out[k] = site[k]
+   return out as SiteStyle
+ }
+ 
+@@ -47,7 +47,7 @@ export function styleOf(site: SiteSettings): SiteStyle {
+ export function sameStyle(site: SiteSettings, style: SiteStyle): boolean {
+   const a = styleOf(site)
+   const b = styleOf(style as SiteSettings)
+-  return KEYS.every((k) => a[k] === b[k])
++  return KEYS.every((k) => JSON.stringify(a[k]) === JSON.stringify(b[k]))
+ }
+ 
+ /** The site settings of a design that follows the site style. */
+diff --git a/src/builder/types.ts b/src/builder/types.ts
+index 46ecab9..31de1ac 100644
+--- a/src/builder/types.ts
++++ b/src/builder/types.ts
+@@ -204,6 +204,15 @@ export interface GridSettings {
+   iconColor?: string
+ }
+ 
++/** An uploaded font: a .woff2 / .woff in the site's uploads (root-relative path), at most MAX_CUSTOM_FONTS per site. */
++export interface CustomFont {
++  /** Letters, digits, spaces and hyphens, at most 40; never a library family. */
++  family: string
++  url: string
++  /** '100'…'900'; unset = the face serves every weight. */
++  weight?: string
++}
++
+ export interface SiteSettings {
+   brand: string
+   fontPair: FontPairId
+@@ -213,6 +222,8 @@ export interface SiteSettings {
+   headingWeight?: number
+   bodyFont?: string
+   bodyWeight?: number
++  /** Font files the site owner uploaded (fonts.ts › customFonts); their families are choosable like library fonts. */
++  customFonts?: CustomFont[]
+   /** Follows the site style (Pursae Web Builder, siteStyleHost.ts): the host keeps the values above in step with it. */
+   global?: boolean
+ }

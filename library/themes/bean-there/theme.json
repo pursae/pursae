@@ -1,7 +1,7 @@
 {
   "slug": "bean-there",
   "name": "Bean There",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "A warm specialty-coffee café theme: espresso browns with a fresh mint accent, Young Serif and Outfit with Chivo Mono for prices, a dark header with a live opening-hours chip, a round-photo hero, a chalkboard menu page with dotted price leaders, locations and hours cards and brewing-guide posts with spec cards.",
   "author": "Pursae",
   "author_url": "https://github.com/pursae",
@@ -26,6 +26,7 @@
   "category": "restaurant",
   "style": "Espresso café with mint accent, menu board and brew guides",
   "demo": "demo/demo.json",
+  "web_builder_site": "web-builder/site",
   "widget_areas": [
     {
       "id": "sidebar-1",

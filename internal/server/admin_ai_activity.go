@@ -164,6 +164,10 @@ func (s *Server) aiAccessScreen(c *gin.Context) {
 		case "clear-log":
 			tag, _ := s.store.Pool.Exec(c, `DELETE FROM mcp_activity`)
 			n = tag.RowsAffected()
+		case "revoke-password": // one of the user's own Application Passwords (the profile's table)
+			if ap, err := s.appPasswordByUUID(c, u.ID, c.PostForm("password")); err == nil && s.deleteAppPassword(c, ap.ID) == nil {
+				n = 1
+			}
 		}
 		c.Redirect(http.StatusSeeOther, "/wp-admin/ai-access?"+url.Values{"done": {c.PostForm("do")}, "n": {strconv.FormatInt(n, 10)}}.Encode())
 		return
@@ -260,7 +264,7 @@ func (s *Server) aiAccessScreen(c *gin.Context) {
 	d := map[string]any{
 		"Nonce": s.nonce(c, "ai-access"), "Endpoint": endpoint, "SiteURL": s.oauthIssuer(c),
 		"RemoteConfig": string(remote), "BridgeConfig": string(bridge),
-		"Grants": grants, "Activity": activity, "Tools": tools, "Tool": tool, "Client": client,
+		"Grants": grants, "AppPasswords": s.appPasswordRows(c, u), "Activity": activity, "Tools": tools, "Tool": tool, "Client": client,
 		"Total": total, "Page": page, "Pages": pages, "PrevURL": pageURL(page - 1), "NextURL": pageURL(page + 1),
 		"KeepDays": int(mcpActivityKeep.Hours() / 24),
 		"Connect":  connect, "ConnectOAuth": "claude mcp add --transport http pursae " + endpoint,
@@ -277,6 +281,8 @@ func (s *Server) aiAccessScreen(c *gin.Context) {
 	switch c.Query("done") {
 	case "revoke":
 		notices = append(notices, notice{Type: "success", Message: "Access revoked. The application has to be authorized again.", Dismissible: true})
+	case "revoke-password":
+		notices = append(notices, notice{Type: "success", Message: "Application password revoked. Tools that used it can no longer reach the site.", Dismissible: true})
 	case "clear-log":
 		notices = append(notices, notice{Type: "success", Message: template.HTML("Activity log cleared (" + template.HTMLEscapeString(c.Query("n")) + " entries)."), Dismissible: true})
 	}

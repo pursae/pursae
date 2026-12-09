@@ -66,7 +66,7 @@ func TestForumBuilderThemePackages(t *testing.T) {
 	funcs := (&templates{s: &Server{}}).funcs()
 	srv := &Server{themeLibrary: os.DirFS(themeLibraryDir)}
 	library := map[string]libraryTheme{}
-	for _, lt := range srv.dirLibraryThemes() {
+	for _, lt := range dirLibraryThemes(srv.themeLibrary) {
 		library[lt.Manifest.Slug] = lt
 	}
 	for _, slug := range forumBuilderThemeSlugs {

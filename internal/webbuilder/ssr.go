@@ -338,3 +338,14 @@ func (r *ServerRenderer) call(vm *goja.Runtime, name string, args []string) (out
 	}
 	return v.String(), nil
 }
+
+// Starter is a template's first doc (bundle __wbStarter, builder dynamic/starters.ts starterDoc): the
+// editor's starter design for the template type, starter "" being the type's default.
+// Its visitor-facing text is in locale (a WordPress locale; "" = English).
+func (r *ServerRenderer) Starter(ctx context.Context, typ TemplateType, starter StarterID, locale string) (json.RawMessage, error) {
+	out, err := r.invokeCtx(ctx, "__wbStarter", string(typ), string(starter), locale)
+	if err != nil {
+		return nil, err
+	}
+	return json.RawMessage(out), nil
+}

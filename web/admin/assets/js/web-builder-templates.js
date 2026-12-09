@@ -116,11 +116,32 @@
 		var addForm = document.getElementById( 'web-builder-add-template-form' );
 		var typeSel = document.getElementById( 'web-builder-new-type' );
 		var ptRow = addForm.querySelector( '.web-builder-new-post-type-row' );
+		// The type: "More template types" when one is chosen there, else the checked card.
+		var chosenType = function() {
+			if ( typeSel.value ) {
+				return typeSel.value;
+			}
+			var card = addForm.querySelector( 'input[name="type"]:checked' );
+			return card ? card.value : '';
+		};
+		var whereSet = addForm.querySelector( '.web-builder-where' );
 		var syncType = function() {
+			if ( whereSet ) {
+				whereSet.hidden = [ 'header', 'footer', 'popup' ].indexOf( chosenType() ) < 0;
+			}
 			if ( ptRow ) {
 				ptRow.hidden = typeSel.value !== 'single' || ! document.getElementById( 'web-builder-new-post-type' ).options.length;
 			}
+			addForm.querySelectorAll( '.web-builder-purpose' ).forEach( function( l ) {
+				l.classList.toggle( 'is-muted', !! typeSel.value );
+			} );
 		};
+		addForm.querySelectorAll( 'input[name="type"]' ).forEach( function( r ) {
+			r.addEventListener( 'change', function() {
+				typeSel.value = '';
+				syncType();
+			} );
+		} );
 		typeSel.addEventListener( 'change', syncType );
 		syncType();
 		var openAdd = function( e ) {
@@ -130,7 +151,8 @@
 			showError( addDialog, '' );
 			syncType();
 			openDialog( addDialog );
-			document.getElementById( 'web-builder-new-title' ).focus();
+			var first = addForm.querySelector( 'input[name="type"]:checked' ) || addForm.querySelector( 'input[name="type"]' );
+			( first || document.getElementById( 'web-builder-new-title' ) ).focus();
 		};
 		document.querySelectorAll( '#web-builder-add-template-button, .web-builder-add-template-link' ).forEach( function( a ) {
 			a.addEventListener( 'click', openAdd );
@@ -142,12 +164,20 @@
 			e.preventDefault();
 			var btn = document.getElementById( 'web-builder-create-template' );
 			var starter = addForm.querySelector( 'input[name="starter"]:checked' );
-			var body = { type: typeSel.value, title: document.getElementById( 'web-builder-new-title' ).value.trim() };
+			var body = { type: chosenType(), title: document.getElementById( 'web-builder-new-title' ).value.trim() };
 			if ( starter && starter.value ) {
 				body.starter = starter.value;
 			}
+			if ( ! body.type ) {
+				showError( addDialog, ( addForm.querySelector( '.web-builder-pick-type' ) || {} ).textContent || 'Choose what you want to design.' );
+				return;
+			}
 			if ( body.type === 'single' ) {
 				body.postType = document.getElementById( 'web-builder-new-post-type' ).value;
+			}
+			var where = addForm.querySelector( 'input[name="where"]:checked' );
+			if ( whereSet && ! whereSet.hidden && where ) {
+				body.where = where.value;
 			}
 			btn.disabled = true;
 			showError( addDialog, '' );

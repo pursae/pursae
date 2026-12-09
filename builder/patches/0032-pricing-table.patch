@@ -1,0 +1,140 @@
+diff --git a/src/builder/data.ts b/src/builder/data.ts
+index 1ad0433..7cf1451 100644
+--- a/src/builder/data.ts
++++ b/src/builder/data.ts
+@@ -46,6 +46,7 @@ import {
+   type LucideIcon,
+   Star,
+   MapPin,
++  Tag,
+ } from 'lucide-react'
+ import type {
+   BgSettings,
+@@ -887,8 +888,8 @@ const w = (id: string, label: string, icon: LucideIcon, kind: SectionKind, conte
+   payload: { kind, label, content, cell: CELL_FOR[id], variant },
+ })
+ /** A ready block: a library design of a section kind, added as its own section (patch 0030). */
+-const block = (id: string, label: string, icon: LucideIcon, kind: SectionKind, variant: string, items?: Payload['items']): Widget => {
+-  const it = w(id, label, icon, kind, undefined, true, variant)
++const block = (id: string, label: string, icon: LucideIcon, kind: SectionKind, variant: string, items?: Payload['items'], content?: Record<string, string>): Widget => {
++  const it = w(id, label, icon, kind, content, true, variant)
+   return items ? { ...it, payload: { ...it.payload, items } } : it
+ }
+ 
+@@ -934,6 +935,11 @@ export const WIDGET_GROUPS: { title: string; items: Widget[]; dynamic?: DynGroup
+         { title: '98%', text: t('Would recommend us') },
+         { title: t('24 hours'), text: t('Until we get back to you') },
+       ]),
++      block('pricing', t('Pricing table'), Tag, 'features', 'pricing', [
++        { title: t('Starter'), text: t('$19 / month\nOne page\nEmail support\nBasic design') },
++        { title: t('Standard'), text: t('$49 / month\nUp to five pages\nPriority support\nCustom design') },
++        { title: t('Pro'), text: t('$99 / month\nUnlimited pages\nSupport every day\nMonthly report') },
++      ], { eyebrow: t('Prices'), title: t('Simple, clear prices'), body: t('Pick the plan that suits you. You can change it any time.') }),
+       block('testimonial', t('Testimonial'), Quote, 'quote', 'default'),
+       block('star-review', t('Star review'), Star, 'quote', 'stars-card'),
+       block('timeline', t('Timeline'), ListOrdered, 'steps', 'timeline'),
+diff --git a/src/builder/i18n/tr.ts b/src/builder/i18n/tr.ts
+index 7e6fcb5..11bece0 100644
+--- a/src/builder/i18n/tr.ts
++++ b/src/builder/i18n/tr.ts
+@@ -1798,6 +1798,18 @@ const tr: Record<string, string> = {
+   'Welcome, services, reviews, contact… with a preview': 'Karşılama, hizmetler, yorumlar, iletişim… önizlemeli',
+   'Empty boxes (design it yourself)': 'Boş kutular (kendin tasarla)',
+   'Boxes side by side that you fill with text, pictures and buttons.': 'Yazı, resim ve butonla dolduracağın yan yana kutular.',
++  'Pricing table': 'Fiyat tablosu',
++  'Plans side by side: name, price, what is included and a button; the middle one stands out.': 'Yan yana planlar: ad, fiyat, neler dahil ve bir buton; ortadaki öne çıkar.',
++  'Plan button': 'Plan butonu',
++  'Choose this plan': 'Bu planı seç',
++  'Starter': 'Başlangıç',
++  'Pro': 'Pro',
++  '$19 / month\nOne page\nEmail support\nBasic design': '₺490 / ay\nTek sayfa\nE-posta desteği\nTemel tasarım',
++  '$49 / month\nUp to five pages\nPriority support\nCustom design': '₺990 / ay\nBeş sayfaya kadar\nÖncelikli destek\nÖzel tasarım',
++  '$99 / month\nUnlimited pages\nSupport every day\nMonthly report': '₺1.990 / ay\nSınırsız sayfa\nHer gün destek\nAylık rapor',
++  'Prices': 'Fiyatlar',
++  'Simple, clear prices': 'Sade ve açık fiyatlar',
++  'Pick the plan that suits you. You can change it any time.': 'Sana uyan planı seç. İstediğin zaman değiştirebilirsin.',
+ }
+ 
+ export default tr
+diff --git a/src/builder/variants/features.tsx b/src/builder/variants/features.tsx
+index 41fc2af..50cdb12 100644
+--- a/src/builder/variants/features.tsx
++++ b/src/builder/variants/features.tsx
+@@ -2,7 +2,7 @@ import type { CSSProperties, ReactNode } from 'react'
+ import { ArrowRight, ArrowUpRight, Check, ChevronRight, Plus } from 'lucide-react'
+ import { IMAGES, SHADOWS, getGrid } from '../data'
+ import type { GridSettings, Section } from '../types'
+-import { E, ECard, EIcon, EImage, GRID_CLS, W, cardStyle, cn, gridStyle, secPad, useType } from './kit'
++import { Btn, E, ECard, EIcon, EImage, GRID_CLS, W, cardStyle, cn, gridStyle, secPad, useType } from './kit'
+ import type { KindVariants } from './types'
+ import { t } from '../i18n'
+ 
+@@ -663,12 +663,60 @@ function FeaturesCompare({ s }: { s: Section }) {
+   )
+ }
+ 
++/* ---------- Pricing table (patch 0032) ---------- */
++/**
++ * One card per plan: the card title is the plan's name, the first line of its text the price (drawn
++ * large with ::first-line, so it stays one editable field), the other lines what the plan includes.
++ * The middle card of three or more is the featured one.
++ */
++function FeaturesPricing({ s }: { s: Section }) {
++  const g = getGrid(s)
++  const hi = s.items.length >= 3 ? 1 : -1
++  return (
++    <div style={secPad(s)}>
++      <W>
++        <Head s={s} eyebrow="pill" />
++        <div data-grid={s.id} className={cn(GRID_CLS, 'mt-14 items-stretch')} style={gridStyle(g)}>
++          {s.items.map((i, n) => {
++            const on = n === hi
++            return (
++              <ECard
++                key={i.id}
++                s={s}
++                id={i.id}
++                className="relative flex flex-col"
++                style={{ ...cardStyle(g), border: on ? '2px solid var(--accent)' : g.border ? cardStyle(g).border : '1px solid var(--line)' }}
++              >
++                {on && s.content.highlight !== undefined && (
++                  <div className="pointer-events-none absolute inset-x-0 -top-3.5 flex justify-center">
++                    <E s={s} el="highlight" kind="badge" className="pointer-events-auto inline-block whitespace-nowrap px-3 py-1 text-[12px] font-semibold" style={{ background: 'var(--accent)', color: '#fff', borderRadius: 'var(--r-btn)' }} />
++                  </div>
++                )}
++                <ITitle s={s} id={i.id} size={20} />
++                <IText
++                  s={s}
++                  id={i.id}
++                  className="mt-4 whitespace-pre-line text-[15px] leading-[2] first-line:text-[34px] first-line:font-bold first-line:leading-[1.6] first-line:text-(--fg)"
++                />
++                <div className="mt-auto pt-8">
++                  <Btn s={s} el="planButton" look={on ? 'primary' : 'secondary'} size="md" className="w-full" />
++                </div>
++              </ECard>
++            )
++          })}
++        </div>
++      </W>
++    </div>
++  )
++}
++
+ export const FEATURES: KindVariants = {
+   kind: 'features',
+   fields: [
+     { key: 'image', label: t('Image'), el: 'image', def: IMAGES[4].url },
+     { key: 'primary', label: t('Link'), el: 'link', def: t('Explore all features') },
+     { key: 'highlight', label: t('Featured badge'), el: 'badge', def: t('Most popular') },
++    { key: 'planButton', label: t('Plan button'), el: 'button', def: t('Choose this plan') },
+   ],
+   variants: [
+     { id: 'default', name: t('Card grid'), tags: ['Modern', 'SaaS'], blurb: t('A card grid with a heading and icons.') },
+@@ -685,6 +733,7 @@ export const FEATURES: KindVariants = {
+     { id: 'image-list', name: t('Image and list'), tags: ['Modern', 'Corporate'], blurb: t('A short feature list with icons next to a large image.'), C: FeaturesImageList, extras: ['image'], grid: { gapX: 28, gapY: 28, iconSize: 36 } },
+     { id: 'tabs', name: t('Tab view'), tags: ['Modern', 'SaaS'], blurb: t('The first feature is open in a large panel, the others as tab rows.'), C: FeaturesTabs },
+     { id: 'editorial', name: t('Editorial rows'), tags: ['Editorial', 'Minimal'], blurb: t('Numbered, magazine-style rows separated by lines.'), C: FeaturesEditorial, grid: { gapY: 0 } },
++    { id: 'pricing', name: t('Pricing table'), tags: ['SaaS', 'E-commerce', 'Corporate'], blurb: t('Plans side by side: name, price, what is included and a button; the middle one stands out.'), C: FeaturesPricing, extras: ['highlight', 'planButton'], style: { align: 'center' } },
+     { id: 'compare', name: t('Comparison cards'), tags: ['Corporate', 'SaaS'], blurb: t('Cards in a pricing-table style, one of them highlighted.'), C: FeaturesCompare, extras: ['highlight'], style: { align: 'center' } },
+   ],
+ }

@@ -77,14 +77,18 @@ describe('TemplateMenuRows', () => {
     expect(conditionsSummary(host, ['include/general'])).toBe('Entire Site')
   })
 
-  it('installTemplateUi sets switcherExtra (and no top bar extra) in template mode only', () => {
+  it('installTemplateUi sets switcherExtra and the top bar "Shows on" button in template mode only', () => {
     const host = createCmsHost(makeTemplateBoot(), { fetch: mockFetch({}).fetch, local: null })
     expect(installTemplateUi(host)).toBe(true)
-    expect(host.topBarExtra).toBeUndefined()
+    // Round B: where the template shows is one click away, not only in the page switcher.
+    const bar = renderToStaticMarkup(<>{host.topBarExtra!()}</>)
+    expect(bar).toContain('data-wb-where=""')
+    expect(bar).toContain('Shows on:')
     expect(renderToStaticMarkup(<>{host.switcherExtra!(() => {})}</>)).toContain('Display Conditions')
     const page = createCmsHost(makeBoot(), { fetch: mockFetch({}).fetch, local: null })
     expect(installTemplateUi(page)).toBe(false)
     expect(page.switcherExtra).toBeUndefined()
+    expect(page.topBarExtra).toBeUndefined()
   })
 
   it('TemplateDialogs draws the dialogs the controller opened', () => {
@@ -112,7 +116,10 @@ describe('ConditionsDialog', () => {
     )
     expect(html).toContain('role="dialog"')
     expect(html).toContain('aria-modal="true"')
-    expect((html.match(/<li class="rounded-xl/g) ?? []).length).toBe(2)
+    expect((html.match(/<li class="wb-cond-row/g) ?? []).length).toBe(2)
+    // Custom rules: Advanced is open and no card is chosen.
+    expect(html).toMatch(/<details open=""/)
+    expect(html).not.toContain('aria-checked="true"')
     expect(html).toMatch(/<option value="include" selected="">Include<\/option>/)
     expect(html).toMatch(/<option value="in\/category" selected="">In Categories<\/option>/)
     expect(html).toMatch(/<option value="exclude" selected="">Exclude<\/option>/)
@@ -128,10 +135,22 @@ describe('ConditionsDialog', () => {
     const conflicts = [{ id: 9, title: 'Other post', type: 'single-post' as const, conditions: ['include/singular/post'], priority: 2, editUrl: 'https://example.test/e/9' }]
     const html = renderToStaticMarkup(<ConditionsDialog rest={r} site={SITE} type="single-post" mode="publish" conditions={['exclude/singular/post/5']} priority={0} conflicts={conflicts} save={noSave} onClose={() => {}} />)
     expect(html).toContain('Without an Include rule the template is not shown anywhere.')
-    expect(html).toContain('Other published templates can show on the same views:')
+    expect(html).toContain('Another design wants the same place')
+    expect(html).toContain('Show this design there instead')
     expect(html).toContain('href="https://example.test/e/9"')
     expect(html).toContain('Priority 2 · Posts')
     expect(html).toContain('Save and publish')
+  })
+
+  it('offers picture cards and marks the one the rules stand for', () => {
+    const html = renderToStaticMarkup(<ConditionsDialog rest={r} site={SITE} type="header" mode="edit" conditions={['include/general', 'exclude/singular/front_page']} priority={0} conflicts={null} save={noSave} onClose={() => {}} />)
+    expect(html).toContain('Where should this design show?')
+    expect(html).toMatch(/aria-checked="true" data-place="not-front"/)
+    expect(html).toContain('This design is shown on: Entire Site. Not on: Front Page.')
+    // Advanced stays closed while a card stands for the rules.
+    expect(html).not.toMatch(/<details open=""/)
+    expect(html).toMatch(/data-node="front" data-reach="none"/)
+    expect(html).toMatch(/data-node="page" data-reach="all"/)
   })
 
   it('an empty list says the template shows nowhere', () => {

@@ -160,7 +160,7 @@ func decodeObject(raw []byte) (map[string]any, error) {
 var (
 	docKeys     = []string{"sections", "site"}
 	sectionKeys = []string{"id", "kind", "name", "hidden", "content", "items", "style", "box", "els", "grid", "bg"}
-	itemKeys    = []string{"id", "title", "text", "icon", "box", "href", "node", "parent", "tag", "lay", "sub", "dyn"}
+	itemKeys    = []string{"id", "title", "text", "icon", "image", "box", "href", "node", "parent", "tag", "lay", "sub", "dyn"}
 	dynKeys     = []string{"tag", "link", "format", "size", "ratio", "fields", "sep", "tax", "location", "menuLayout", "burgerAt", "words", "prefix", "placeholder", "button", "empty",
 		"dropdown", "flags", "names", "hideCurrent", "source", "columns", "limit", "orderBy", "order", "cats", "tags", "ids", "product", "paginate", "showPrice", "hideEmpty", "parent", "showTotal", "gallery"}
 	styleKeys = []string{"palette", "align", "padding", "titleSize", "titleWeight", "letterSpacing", "titleColor", "bodySize", "bg", "hideOn", "cssId", "css", "anim", "motion"}
@@ -178,6 +178,16 @@ func dropCaseVariants(m map[string]any, known []string) {
 
 func canonDoc(root map[string]any) {
 	dropCaseVariants(root, docKeys)
+	if site, ok := root["site"].(map[string]any); ok {
+		dropCaseVariants(site, []string{"customFonts"})
+		if list, ok := site["customFonts"].([]any); ok {
+			for _, f := range list {
+				if fm, ok := f.(map[string]any); ok {
+					dropCaseVariants(fm, []string{"family", "url", "weight"})
+				}
+			}
+		}
+	}
 	if list, ok := root["sections"].([]any); ok {
 		for _, s := range list {
 			if sm, ok := s.(map[string]any); ok {
@@ -603,6 +613,7 @@ var enums = map[string]map[string]bool{
 	"bgType":      toSet([]string{"color", "gradient", "image"}),
 	"decor":       toSet([]string{"none", "globe", "rings", "waves", "blob", "dots", "grid", "custom"}),
 	"decorAnim":   toSet([]string{"none", "spin", "float", "pulse"}),
+	"shape":       toSet([]string{"none", "wave", "curve", "slant", "triangle", "zigzag", "clouds"}),
 	"entrance":    toSet([]string{"none", "fade", "fade-up", "fade-down", "fade-left", "fade-right", "zoom-in", "zoom-out", "slide-up", "slide-left", "slide-right", "blur", "flip", "bounce"}),
 	"easing":      toSet([]string{"smooth", "ease", "ease-out", "ease-in-out", "spring", "linear"}),
 	"hover":       toSet([]string{"none", "lift", "glow", "scale"}),
@@ -840,6 +851,12 @@ func (v *validator) section(s *Section, path string, depth int) {
 		v.css(ptr(bp, "gradFrom"), b.GradFrom)
 		v.css(ptr(bp, "gradTo"), b.GradTo)
 		v.css(ptr(bp, "decorColor"), b.DecorColor)
+		v.enum(ptr(bp, "shapeTop"), "shape", b.ShapeTop)
+		v.enum(ptr(bp, "shapeBottom"), "shape", b.ShapeBottom)
+		v.css(ptr(bp, "shapeColor"), b.ShapeColor)
+		if h := b.ShapeHeight; h != nil && (*h < ShapeHeightMin || *h > ShapeHeightMax) {
+			v.add(ptr(bp, "shapeHeight"), VErrEnum, "shapeHeight must be 20-200")
+		}
 		v.imageOrCSS(ptr(bp, "image"), b.Image)
 	}
 }
@@ -868,6 +885,9 @@ func (v *validator) item(s *Section, it *Item, path string, depth int, ids map[s
 		}
 	}
 	v.icon(ptr(path, "icon"), it.Icon)
+	if it.Image != "" {
+		v.image(ptr(path, "image"), it.Image)
+	}
 	// Image sources held in title (custom image/icon nodes) or text (layout image cells).
 	if s.Kind == KindCustom && (it.Node == "image" || it.Node == "icon") && it.Title != "" {
 		v.image(ptr(path, "title"), it.Title)
@@ -971,6 +991,23 @@ func (v *validator) site(s *SiteSettings, path string) {
 	for k, f := range map[string]string{"headingFont": s.HeadingFont, "bodyFont": s.BodyFont} {
 		if f != "" && !fontNameRE.MatchString(f) {
 			v.add(ptr(path, k), VErrEnum, "bad font name")
+		}
+	}
+	if len(s.CustomFonts) > MaxCustomFonts {
+		v.add(ptr(path, "customFonts"), VErrEnum, "too many uploaded fonts")
+	}
+	seen := map[string]bool{}
+	for i, f := range s.CustomFonts {
+		fp := ptr(path, "customFonts", strconv.Itoa(i))
+		if !CustomFontFamilyOK(f.Family) || seen[strings.ToLower(f.Family)] {
+			v.add(ptr(fp, "family"), VErrEnum, "font name: letters, digits, spaces and hyphens (at most 40), not a library font, once")
+		}
+		seen[strings.ToLower(f.Family)] = true
+		if !CustomFontURLOK(f.URL) {
+			v.add(ptr(fp, "url"), VErrURL, "font file must be a .woff2 or .woff in this site's uploads (/wp-content/uploads/…)")
+		}
+		if !CustomFontWeightOK(f.Weight) {
+			v.add(ptr(fp, "weight"), VErrEnum, "weight must be 100…900")
 		}
 	}
 }

@@ -34,6 +34,8 @@ var MimeTypes = map[string]string{
 	"jpg|jpeg|jpe": "image/jpeg", "gif": "image/gif", "png": "image/png", "bmp": "image/bmp", "tiff|tif": "image/tiff",
 	"webp": "image/webp", "avif": "image/avif", "ico": "image/x-icon", "heic": "image/heic", "heif": "image/heif",
 	"svg":     "image/svg+xml", // sanitized on upload (formats.go)
+	"woff2":   "font/woff2",    // Web Builder uploaded fonts; the content must be a real font (formats.go)
+	"woff":    "font/woff",
 	"asf|asx": "video/x-ms-asf", "wmv": "video/x-ms-wmv", "wmx": "video/x-ms-wmx", "wm": "video/x-ms-wm", "avi": "video/avi",
 	"divx": "video/divx", "flv": "video/x-flv", "mov|qt": "video/quicktime", "mpeg|mpg|mpe": "video/mpeg", "mp4|m4v": "video/mp4",
 	"ogv": "video/ogg", "webm": "video/webm", "mkv": "video/x-matroska", "3gp|3gpp": "video/3gpp", "3g2|3gp2": "video/3gpp2",

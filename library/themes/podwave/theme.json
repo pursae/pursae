@@ -1,7 +1,7 @@
 {
   "slug": "podwave",
   "name": "Podwave",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "A bright, rounded theme for podcast shows. An animated waveform logo, a subscribe pill in the header, a hero with square show art and an on-air badge, episode rows with cover art and play buttons, show-notes pages with a decorative player, timestamps and guest cards, host and guest pages, and a waveform footer. Colours, corners, waves, fonts and the subscribe button are set in the Customizer.",
   "author": "Pursae",
   "author_url": "https://github.com/pursae",
@@ -27,6 +27,7 @@
   "category": "podcast",
   "style": "Bright, rounded show site with waveforms, violet and coral",
   "demo": "demo/demo.json",
+  "web_builder_site": "web-builder/site",
   "widget_areas": [
     {
       "id": "sidebar-1",

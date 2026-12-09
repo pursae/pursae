@@ -1,7 +1,7 @@
 {
   "slug": "ever-after",
   "name": "Ever After",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "A romantic theme for weddings and celebrations: an arched hero photo with your names in script, the date and venue in small capitals, an RSVP button, floral dividers, a schedule timeline, a masonry gallery of stories and a blush footer that signs off with love. Cormorant Garamond with Great Vibes accents.",
   "author": "Pursae",
   "author_url": "https://github.com/pursae",
@@ -24,6 +24,7 @@
   "category": "wedding",
   "style": "Romantic wedding site with serif and script type in blush and sage",
   "demo": "demo/demo.json",
+  "web_builder_site": "web-builder/site",
   "widget_areas": [
     {
       "id": "sidebar-1",

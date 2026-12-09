@@ -1,0 +1,142 @@
+diff --git a/src/builder/data.ts b/src/builder/data.ts
+index 7cf1451..b48221d 100644
+--- a/src/builder/data.ts
++++ b/src/builder/data.ts
+@@ -47,6 +47,9 @@ import {
+   Star,
+   MapPin,
+   Tag,
++  BarChart3,
++  CircleDashed,
++  Share2,
+ } from 'lucide-react'
+ import type {
+   BgSettings,
+@@ -940,6 +943,13 @@ export const WIDGET_GROUPS: { title: string; items: Widget[]; dynamic?: DynGroup
+         { title: t('Standard'), text: t('$49 / month\nUp to five pages\nPriority support\nCustom design') },
+         { title: t('Pro'), text: t('$99 / month\nUnlimited pages\nSupport every day\nMonthly report') },
+       ], { eyebrow: t('Prices'), title: t('Simple, clear prices'), body: t('Pick the plan that suits you. You can change it any time.') }),
++      block('bars', t('Progress bars'), BarChart3, 'features', 'bars', [
++        { title: t('Customer care'), text: '95%' },
++        { title: t('Speed'), text: '85%' },
++        { title: t('Experience'), text: '90%' },
++      ], { eyebrow: t('Why us'), title: t('What we are good at'), body: '' }),
++      block('progress-rings', t('Progress rings'), CircleDashed, 'steps', 'progress'),
++      block('social', t('Social icons'), Share2, 'banner', 'social', undefined, { text: t('Follow us') }),
+       block('testimonial', t('Testimonial'), Quote, 'quote', 'default'),
+       block('star-review', t('Star review'), Star, 'quote', 'stars-card'),
+       block('timeline', t('Timeline'), ListOrdered, 'steps', 'timeline'),
+diff --git a/src/builder/i18n/tr.ts b/src/builder/i18n/tr.ts
+index de9c18a..d887013 100644
+--- a/src/builder/i18n/tr.ts
++++ b/src/builder/i18n/tr.ts
+@@ -1817,6 +1817,16 @@ const tr: Record<string, string> = {
+   'A form next to a map with an address card.': 'Adres kartlı bir haritanın yanında form.',
+   'Map button': 'Harita butonu',
+   'Map link': 'Harita bağlantısı',
++  'Social icons': 'Sosyal ikonlar',
++  'A short line and your social network icons.': 'Kısa bir cümle ve sosyal ağ ikonların.',
++  'Progress bars': 'İlerleme çubukları',
++  'A bar per card: the first number of its text is the percentage.': 'Her kart için bir çubuk: metindeki ilk sayı yüzdedir.',
++  'Customer care': 'Müşteri ilgisi',
++  'Speed': 'Hız',
++  'Experience': 'Deneyim',
++  'Why us': 'Neden biz',
++  'What we are good at': 'İyi olduğumuz işler',
++  'Follow us': 'Bizi takip et',
+ }
+ 
+ export default tr
+diff --git a/src/builder/variants/banner.tsx b/src/builder/variants/banner.tsx
+index dc8689b..2b81fe9 100644
+--- a/src/builder/variants/banner.tsx
++++ b/src/builder/variants/banner.tsx
+@@ -3,7 +3,7 @@ import { ArrowRight, ArrowUpRight, ChevronRight, Cookie, Megaphone, Sparkles, X
+ import { useB } from '../store'
+ import { useLive } from '../live/ctx'
+ import type { Section } from '../types'
+-import { Btn, E, W, cn } from './kit'
++import { Btn, E, Social, W, cn } from './kit'
+ import type { KindVariants } from './types'
+ import { t } from '../i18n'
+ 
+@@ -235,11 +235,24 @@ function BannerSparkle({ s }: { s: Section }) {
+   )
+ }
+ 
++/** A row of social network icons with a short line (patch 0034). */
++function BannerSocial({ s }: { s: Section }) {
++  return (
++    <div className="py-4">
++      <W className="flex flex-wrap items-center justify-center gap-x-5 gap-y-3 text-center text-[14.5px] font-medium">
++        <Text s={s} />
++        <Social s={s} tile="round" size={18} />
++      </W>
++    </div>
++  )
++}
++
+ export const BANNER: KindVariants = {
+   kind: 'banner',
+   fields: [
+     { key: 'badge', label: t('Badge'), el: 'badge', def: t('New') },
+     { key: 'countdown', label: t('Countdown'), el: 'text', def: '02 : 14 : 37', hint: t('Static text; e.g. 02 : 14 : 37') },
++    { key: 'social', label: t('Social accounts'), el: 'text', def: 'instagram, facebook, x, youtube', hint: t('Separate with commas; for a URL write name|https://….') },
+     { key: 'text2', label: t('Second message'), el: 'text', def: t('Free migration support all through November.') },
+   ],
+   variants: [
+@@ -255,5 +268,6 @@ export const BANNER: KindVariants = {
+     { id: 'split', name: t('Two messages'), tags: ['E-commerce', 'Modern'], blurb: t('Two separate announcements split by a divider.'), C: BannerSplit, extras: ['text2'] },
+     { id: 'dismiss', name: t('Dismissible'), tags: ['Minimal', 'SaaS'], blurb: t('A strip with a colored top line and a close button.'), C: BannerDismiss },
+     { id: 'sparkle', name: t('Sparkle highlight'), tags: ['Modern', 'Gradient'], blurb: t('Star decorations and a highlighter-style link.'), C: BannerSparkle, style: { palette: 'sand' } },
++    { id: 'social', name: t('Social icons'), tags: ['Minimal', 'Modern'], blurb: t('A short line and your social network icons.'), C: BannerSocial, extras: ['social'], hide: ['link'] },
+   ],
+ }
+diff --git a/src/builder/variants/features.tsx b/src/builder/variants/features.tsx
+index 50cdb12..7642435 100644
+--- a/src/builder/variants/features.tsx
++++ b/src/builder/variants/features.tsx
+@@ -663,6 +663,35 @@ function FeaturesCompare({ s }: { s: Section }) {
+   )
+ }
+ 
++/* ---------- Progress bars (patch 0034) ---------- */
++/** The first number in a card's text (0–100) as a bar: "85% — Customer care". */
++const pct = (v?: string) => {
++  const m = (v ?? '').replace(/<[^>]+>/g, '').match(/(\d{1,3})(?:[.,]\d+)?/)
++  return m ? Math.min(100, Math.max(0, Number(m[1]))) : 0
++}
++function FeaturesBars({ s }: { s: Section }) {
++  return (
++    <div style={secPad(s)}>
++      <W className="max-w-[880px]">
++        <Head s={s} />
++        <div className="mt-12 grid gap-7">
++          {s.items.map((i) => (
++            <ECard key={i.id} s={s} id={i.id} className="block">
++              <div className="flex items-baseline justify-between gap-4">
++                <ITitle s={s} id={i.id} size={17} />
++                <IText s={s} id={i.id} className="shrink-0 text-right text-[14px] tabular-nums" />
++              </div>
++              <div className="mt-2.5 h-2.5 overflow-hidden" role="presentation" style={{ background: 'var(--line)', borderRadius: 'var(--r-btn)' }}>
++                <div className="h-full" style={{ width: `${pct(i.text)}%`, background: 'var(--accent)', borderRadius: 'var(--r-btn)' }} />
++              </div>
++            </ECard>
++          ))}
++        </div>
++      </W>
++    </div>
++  )
++}
++
+ /* ---------- Pricing table (patch 0032) ---------- */
+ /**
+  * One card per plan: the card title is the plan's name, the first line of its text the price (drawn
+@@ -733,6 +762,7 @@ export const FEATURES: KindVariants = {
+     { id: 'image-list', name: t('Image and list'), tags: ['Modern', 'Corporate'], blurb: t('A short feature list with icons next to a large image.'), C: FeaturesImageList, extras: ['image'], grid: { gapX: 28, gapY: 28, iconSize: 36 } },
+     { id: 'tabs', name: t('Tab view'), tags: ['Modern', 'SaaS'], blurb: t('The first feature is open in a large panel, the others as tab rows.'), C: FeaturesTabs },
+     { id: 'editorial', name: t('Editorial rows'), tags: ['Editorial', 'Minimal'], blurb: t('Numbered, magazine-style rows separated by lines.'), C: FeaturesEditorial, grid: { gapY: 0 } },
++    { id: 'bars', name: t('Progress bars'), tags: ['Minimal', 'Corporate'], blurb: t('A bar per card: the first number of its text is the percentage.'), C: FeaturesBars },
+     { id: 'pricing', name: t('Pricing table'), tags: ['SaaS', 'E-commerce', 'Corporate'], blurb: t('Plans side by side: name, price, what is included and a button; the middle one stands out.'), C: FeaturesPricing, extras: ['highlight', 'planButton'], style: { align: 'center' } },
+     { id: 'compare', name: t('Comparison cards'), tags: ['Corporate', 'SaaS'], blurb: t('Cards in a pricing-table style, one of them highlighted.'), C: FeaturesCompare, extras: ['highlight'], style: { align: 'center' } },
+   ],

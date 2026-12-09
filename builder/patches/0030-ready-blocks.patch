@@ -1,0 +1,122 @@
+diff --git a/src/builder/Builder.tsx b/src/builder/Builder.tsx
+index 9274358..4b60f7d 100644
+--- a/src/builder/Builder.tsx
++++ b/src/builder/Builder.tsx
+@@ -14,7 +14,8 @@ import { ContextMenu } from './ContextMenu'
+ import { deleteSelection, duplicateSelection, parentSelection } from './selectionActions'
+ import { Dialogs } from './Dialogs'
+ import { LibraryHost } from './variants/LibraryHost'
+-import { blankDoc, cloneSection, createSection, findSection, initialDoc, locate, normalizeDoc } from './data'
++import { applyVariant } from './variants'
++import { blankDoc, cloneSection, createSection, findSection, initialDoc, locate, normalizeDoc, uid } from './data'
+ import { withSiteStyle } from './siteStyleHost'
+ import { getHost, hostAi, hostStartContent, hostTemplate, hostThemeParts } from './host'
+ import { starterDoc } from './dynamic/starters'
+@@ -131,6 +132,8 @@ export default function Builder() {
+         return
+       }
+       let section = p.section ? cloneSection(p.section) : createSection(p.kind, p.content)
++      if (p.items && !p.section) section = { ...section, items: p.items.map((it, i) => ({ ...section.items[i % Math.max(1, section.items.length)], ...it, id: uid('i') })) }
++      if (p.variant && !p.section) section = applyVariant(section, p.variant)
+       // A dynamic widget added to the page: a one-cell container holding it.
+       if (isDynWidget(p.cell) && section.kind === 'layout' && section.items[0]) section = { ...section, items: [{ ...section.items[0], title: p.cell, text: '', dyn: dynDefaults(p.cell) }, ...section.items.slice(1)] }
+       dispatch({ type: 'insert', section, index: at })
+diff --git a/src/builder/data.ts b/src/builder/data.ts
+index 5f9d65f..1ad0433 100644
+--- a/src/builder/data.ts
++++ b/src/builder/data.ts
+@@ -44,6 +44,8 @@ import {
+   Columns3,
+   CodeXml,
+   type LucideIcon,
++  Star,
++  MapPin,
+ } from 'lucide-react'
+ import type {
+   BgSettings,
+@@ -877,13 +879,18 @@ export interface Widget {
+ 
+ const CELL_FOR: Record<string, CellType> = { heading: 'heading', paragraph: 'text', button: 'button', image: 'image', svg: 'image', youtube: 'image', video: 'image', bgvideo: 'image' }
+ 
+-const w = (id: string, label: string, icon: LucideIcon, kind: SectionKind, content?: Record<string, string>, isNew?: boolean): Widget => ({
++const w = (id: string, label: string, icon: LucideIcon, kind: SectionKind, content?: Record<string, string>, isNew?: boolean, variant?: string): Widget => ({
+   id,
+   label,
+   icon,
+   isNew,
+-  payload: { kind, label, content, cell: CELL_FOR[id] },
++  payload: { kind, label, content, cell: CELL_FOR[id], variant },
+ })
++/** A ready block: a library design of a section kind, added as its own section (patch 0030). */
++const block = (id: string, label: string, icon: LucideIcon, kind: SectionKind, variant: string, items?: Payload['items']): Widget => {
++  const it = w(id, label, icon, kind, undefined, true, variant)
++  return items ? { ...it, payload: { ...it.payload, items } } : it
++}
+ 
+ /**
+  * Studio widget panel. Theme Builder groups (Site, Post, Archive, Search) carry `dynamic`; the
+@@ -916,6 +923,26 @@ export const WIDGET_GROUPS: { title: string; items: Widget[]; dynamic?: DynGroup
+       w('html', 'HTML', CodeXml, 'html', undefined, true),
+     ],
+   },
++  {
++    // Elementor's everyday widgets (icon box, counter, testimonial, countdown…) as ready designs.
++    title: t('Ready blocks'),
++    items: [
++      block('icon-boxes', t('Icon boxes'), LayoutGrid, 'features', 'default'),
++      block('counters', t('Counters'), Gauge, 'features', 'metrics', [
++        { title: '250+', text: t('Happy customers') },
++        { title: t('12 years'), text: t('Of experience') },
++        { title: '98%', text: t('Would recommend us') },
++        { title: t('24 hours'), text: t('Until we get back to you') },
++      ]),
++      block('testimonial', t('Testimonial'), Quote, 'quote', 'default'),
++      block('star-review', t('Star review'), Star, 'quote', 'stars-card'),
++      block('timeline', t('Timeline'), ListOrdered, 'steps', 'timeline'),
++      block('countdown', t('Countdown'), Timer, 'banner', 'countdown'),
++      block('alert', t('Notice'), Megaphone, 'banner', 'notice'),
++      block('call', t('Call to action'), MousePointerClick, 'cta', 'default'),
++      block('map-form', t('Map and form'), MapPin, 'form', 'map'),
++    ],
++  },
+   {
+     title: 'Form',
+     items: [
+diff --git a/src/builder/i18n/tr.ts b/src/builder/i18n/tr.ts
+index fb57691..07dfe49 100644
+--- a/src/builder/i18n/tr.ts
++++ b/src/builder/i18n/tr.ts
+@@ -1769,6 +1769,18 @@ const tr: Record<string, string> = {
+   'Your message': 'Mesajın',
+   'Your name': 'Adın',
+   'Your short tagline': 'Kısa sloganın',
++  'Ready blocks': 'Hazır bloklar',
++  'Icon boxes': 'İkonlu kutular',
++  'Counters': 'Sayaçlar',
++  'Star review': 'Yıldızlı yorum',
++  'Timeline': 'Zaman çizelgesi',
++  'Notice': 'Duyuru kutusu',
++  'Happy customers': 'Mutlu müşteri',
++  '12 years': '12 yıl',
++  'Of experience': 'Deneyim',
++  'Would recommend us': 'Bizi tavsiye ediyor',
++  '24 hours': '24 saat',
++  'Until we get back to you': 'İçinde dönüş yapıyoruz',
+ }
+ 
+ export default tr
+diff --git a/src/builder/types.ts b/src/builder/types.ts
+index e94b90c..68778b7 100644
+--- a/src/builder/types.ts
++++ b/src/builder/types.ts
+@@ -365,6 +365,10 @@ export interface Payload {
+   cell?: CellType
+   /** A saved component: inserted as a fresh copy. */
+   section?: Section
++  /** A library design of `kind` the new section starts with (patch 0030). */
++  variant?: string
++  /** Items the new section starts with instead of the kind's defaults (patch 0030). */
++  items?: Pick<Item, 'title' | 'text'>[]
+ }
+ 
+ export interface PageSettings {

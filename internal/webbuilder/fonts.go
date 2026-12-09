@@ -2,6 +2,7 @@ package webbuilder
 
 import (
 	"net/url"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -211,6 +212,7 @@ func DocFonts(d *DocState) []FontNeed {
 		}
 	}
 	walk(d.Sections, 0)
+	custom := customFontNeeds(d.Site.CustomFonts)
 	// Local styles of code sections: a library family named first in a font-family value.
 	for i := range d.Sections {
 		for _, id := range sortedKeys(d.Sections[i].Local) {
@@ -243,8 +245,98 @@ func DocFonts(d *DocState) []FontNeed {
 		sort.Ints(fn.Weights)
 		out = append(out, fn)
 	}
+	out = append(out, custom...)
 	sort.Slice(out, func(i, j int) bool { return out[i].Family < out[j].Family })
 	return out
+}
+
+// --- uploaded fonts (SiteSettings.CustomFonts) ---------------------------------------------------
+
+var (
+	customFontFamilyRE = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9 -]{0,39}$`)
+	customFontURLRE    = regexp.MustCompile(`^(?:/[A-Za-z0-9._~-]+)*/wp-content/uploads/(?:[A-Za-z0-9._~-]+/)*[A-Za-z0-9._~-]+\.woff2?$`)
+)
+
+// CustomFontFamilyOK reports a family name an uploaded font may have: letters, digits, spaces and
+// hyphens, at most 40 characters, and not the name of a library font (two sources for one family).
+func CustomFontFamilyOK(f string) bool {
+	if !customFontFamilyRE.MatchString(f) || strings.TrimSpace(f) != f || strings.Contains(f, "  ") {
+		return false
+	}
+	_, lib := LookupFont(f)
+	return !lib
+}
+
+// CustomFontURLOK reports an uploaded font's URL: a root-relative path into this site's uploads
+// ("/wp-content/uploads/2026/12/brand.woff2", or under the site's sub-folder) ending in .woff2 or
+// .woff. Absolute URLs, other hosts, schemes, queries and dot segments are refused, so the face is
+// always served from the site itself.
+func CustomFontURLOK(u string) bool {
+	if len(u) > 512 || !customFontURLRE.MatchString(u) {
+		return false
+	}
+	for _, seg := range strings.Split(u, "/") {
+		if seg == "." || seg == ".." {
+			return false
+		}
+	}
+	return true
+}
+
+// CustomFontWeightOK: "" or a hundred from 100 to 900.
+func CustomFontWeightOK(w string) bool {
+	if w == "" {
+		return true
+	}
+	n, err := strconv.Atoi(w)
+	return err == nil && n >= 100 && n <= 900 && n%100 == 0 && strconv.Itoa(n) == w
+}
+
+// CustomFontOK checks every field of one uploaded font.
+func CustomFontOK(f CustomFont) bool {
+	return CustomFontFamilyOK(f.Family) && CustomFontURLOK(f.URL) && CustomFontWeightOK(f.Weight)
+}
+
+// customFontNeeds are the valid uploaded fonts as font needs (URL set), first of each family.
+func customFontNeeds(list []CustomFont) []FontNeed {
+	var out []FontNeed
+	seen := map[string]bool{}
+	for i, f := range list {
+		if i >= MaxCustomFonts || !CustomFontOK(f) || seen[strings.ToLower(f.Family)] {
+			continue
+		}
+		seen[strings.ToLower(f.Family)] = true
+		n := FontNeed{Family: f.Family, Weights: []int{}, URL: f.URL}
+		if f.Weight != "" {
+			w, _ := strconv.Atoi(f.Weight)
+			n.Weights = []int{w}
+		}
+		out = append(out, n)
+	}
+	return out
+}
+
+// CustomFontFaceCSS is the @font-face rules of the uploaded fonts among needs (URL set); needs
+// that fail the checks are skipped, so stored JSON is never trusted as CSS.
+func CustomFontFaceCSS(needs []FontNeed) string {
+	var sb strings.Builder
+	seen := map[string]bool{}
+	for _, n := range needs {
+		if n.URL == "" || !CustomFontFamilyOK(n.Family) || !CustomFontURLOK(n.URL) || seen[n.Family+"\x00"+n.URL] {
+			continue
+		}
+		seen[n.Family+"\x00"+n.URL] = true
+		format := "woff2"
+		if strings.HasSuffix(n.URL, ".woff") {
+			format = "woff"
+		}
+		weight := "100 900"
+		if len(n.Weights) == 1 && n.Weights[0] >= 100 && n.Weights[0] <= 900 && n.Weights[0]%100 == 0 {
+			weight = strconv.Itoa(n.Weights[0])
+		}
+		sb.WriteString(`@font-face{font-family:"` + n.Family + `";src:url("` + n.URL + `") format("` + format + `");font-weight:` + weight + ";font-style:normal;font-display:swap}\n")
+	}
+	return sb.String()
 }
 
 // FontCSS2Query is the Google Fonts css2 query of one need ("family=Inter:wght@400;700&display=swap"),

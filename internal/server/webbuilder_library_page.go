@@ -49,6 +49,17 @@ type wbLibraryBoot struct {
 	REST            webbuilder.BootREST  `json:"rest"`
 	Links           webbuilder.BootLinks `json:"links"`
 	Locale          string               `json:"locale"`
+	// Blank is the gallery's first card, "Start from a blank design" (webbuilder_start.go wbStartBlank),
+	// with its texts in the user's language (the bundle's own catalog is English and Turkish only).
+	Blank *wbLibraryBlank `json:"blank,omitempty"`
+}
+
+// wbLibraryBlank is the library frame's "Start from a blank design" card.
+type wbLibraryBlank struct {
+	URL    string `json:"url"`
+	Title  string `json:"title"`
+	Text   string `json:"text"`
+	Button string `json:"button"`
 }
 
 // wbLibraryFrame writes the bare document the admin screen embeds.
@@ -72,6 +83,10 @@ func (s *Server) wbBundleFrame(c *gin.Context, flag, title string) {
 				REST:   webbuilder.BootREST{Root: lb.HomeURL("/wp-json/"), Namespace: webbuilder.RESTNamespace, Nonce: s.nonce(c, "wp_rest")},
 				Links:  webbuilder.BootLinks{Site: strings.TrimRight(lb.HomeURL("/"), "/")},
 				Locale: s.userLocale(c),
+			}
+			if flag == "__WEB_BUILDER_LIBRARY__" {
+				boot.Blank = &wbLibraryBlank{URL: s.wbStartBlankURL(c), Title: s.__(c, "Start from a blank design"),
+					Text: s.__(c, "An empty page without a theme. Build it yourself, block by block."), Button: s.__(c, "Start blank")}
 			}
 			lang := strings.ReplaceAll(boot.Locale, "_", "-")
 			c.Data(http.StatusOK, "text/html; charset=UTF-8", []byte(wbLibraryHTML(lang, s.links(c).HomeURL(prefix), entry, wbScriptJSON(boot), flag, title)))

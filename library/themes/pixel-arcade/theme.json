@@ -1,7 +1,7 @@
 {
   "slug": "pixel-arcade",
   "name": "Pixel Arcade",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "A retro-futuristic dark theme for video game news and reviews. An 8-bit HUD bar, a pixel-art hero screen, review cards with score badges, verdict boxes, platform chips, an upcoming-releases high-score table and optional CRT scanlines. Colours, pixel corners, fonts, layout and the hero are set in the Customizer.",
   "author": "Pursae",
   "author_url": "https://github.com/pursae",
@@ -27,6 +27,7 @@
   "category": "gaming",
   "style": "Retro-futuristic dark UI with pixel type and neon scores",
   "demo": "demo/demo.json",
+  "web_builder_site": "web-builder/site",
   "widget_areas": [
     {
       "id": "sidebar-1",

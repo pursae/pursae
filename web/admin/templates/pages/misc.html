@@ -1142,6 +1142,16 @@
 {{else}}<tr class="no-items"><td class="colspanchange" colspan="6">No application is connected.</td></tr>{{end}}</tbody></table>
 </form>
 
+<h2 id="ai-app-passwords">Application passwords</h2>
+<p class="description">Your Application Passwords, including the AI keys created here and on the Web Builder&#8217;s Get Started screen. Revoke a key and every tool that uses it loses access. You can also manage them on your <a href="/wp-admin/profile#application-passwords-section">profile</a>.</p>
+<form method="post" action="/wp-admin/ai-access"><input type="hidden" name="_wpnonce" value="{{.Nonce}}" /><input type="hidden" name="do" value="revoke-password" />
+<table class="wp-list-table widefat fixed striped table-view-list application-passwords-user">
+<thead><tr><th scope="col" class="manage-column column-name column-primary">Name</th><th scope="col" class="manage-column column-created">Created</th><th scope="col" class="manage-column column-last_used">Last Used</th><th scope="col" class="manage-column column-last_ip">Last IP</th><th scope="col" class="manage-column column-scopes">Access</th><th scope="col" class="manage-column column-revoke">Revoke</th></tr></thead>
+<tbody>{{range .AppPasswords}}<tr data-uuid="{{.UUID}}"><td class="name column-name column-primary" data-colname="Name"><strong>{{.Name}}</strong></td><td data-colname="Created">{{.Created}}</td><td data-colname="Last Used">{{.Used}}</td><td data-colname="Last IP">{{.LastIP}}</td><td data-colname="Access">{{.ScopeList}}</td>
+<td data-colname="Revoke"><button type="submit" name="password" value="{{.UUID}}" class="button button-small delete" aria-label="Revoke &#8220;{{.Name}}&#8221;">Revoke</button></td></tr>
+{{else}}<tr class="no-items"><td class="colspanchange" colspan="6">No items found.</td></tr>{{end}}</tbody></table>
+</form>
+
 <h2>Activity</h2>
 <p class="description">Every tool call that changed something, kept for {{.KeepDays}} days. Reads are not logged; neither are request bodies.</p>
 <div class="tablenav top">

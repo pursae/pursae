@@ -4,10 +4,10 @@
  * drawn by HostLayer (TemplateDialogs), outside the top bar.
  */
 import { useSyncExternalStore } from 'react'
-import { Eye, ListFilter } from 'lucide-react'
+import { Eye, ListFilter, MapPin } from 'lucide-react'
 import type { CmsHost } from './cms-host'
 import { ConditionsDialog } from './ConditionsDialog'
-import { ruleLabel } from './conditions'
+import { hasInclude, ruleLabel } from './conditions'
 import { t } from './i18n'
 import { PreviewPicker } from './PreviewPicker'
 import { previewLabel } from './preview'
@@ -70,10 +70,30 @@ export function TemplateDialogs({ host, controller }: { host: CmsHost; controlle
   )
 }
 
+/** The top bar's "Where: …" button (Round B): where the template shows, one click from the dialog. */
+export function WhereButton({ host, controller }: { host: CmsHost; controller: TemplateController }) {
+  const s = useSyncExternalStore(controller.subscribe, controller.getState, controller.getState)
+  const none = !hasInclude(s.conditions)
+  return (
+    <button
+      type="button"
+      data-wb-where=""
+      onClick={() => void controller.openConditions('edit')}
+      title={t('Where should this design show?')}
+      className={'flex h-8 min-w-0 items-center gap-1.5 border px-2.5 text-[12px] font-medium ' + (none ? 'border-amber-400/60 text-amber-200' : 'border-white/15 text-ink-200 hover:border-white/30 hover:text-white')}
+    >
+      <MapPin size={13} className="shrink-0" />
+      <span className="shrink-0">{t('Shows on:')}</span>
+      <span className="max-w-[160px] truncate font-normal text-ink-300">{conditionsSummary(host, s.conditions)}</span>
+    </button>
+  )
+}
+
 /** Wires the top bar controls into the host (template mode only); call before the builder renders. */
 export function installTemplateUi(host: CmsHost): boolean {
   const controller = host.templates
   if (!controller) return false
   host.switcherExtra = (close) => <TemplateMenuRows host={host} controller={controller} close={close} />
+  host.topBarExtra = () => <WhereButton host={host} controller={controller} />
   return true
 }

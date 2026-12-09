@@ -1,7 +1,7 @@
 {
   "slug": "numera",
   "name": "Numera",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "A calm, clear theme for accounting firms and tax advisers: blue-green tones, Sora headings, readable tables in three styles, a deadline banner, services and pricing plans, a tax-deadline calendar page and a finance-tips blog.",
   "author": "Pursae",
   "author_url": "https://github.com/pursae",
@@ -30,6 +30,7 @@
   "category": "finance",
   "style": "Calm blue-green, clear tables, friendly geometric sans",
   "demo": "demo/demo.json",
+  "web_builder_site": "web-builder/site",
   "widget_areas": [
     {
       "id": "sidebar-1",

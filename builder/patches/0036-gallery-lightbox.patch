@@ -1,0 +1,347 @@
+diff --git a/src/builder/BasicPanel.tsx b/src/builder/BasicPanel.tsx
+index 9a2118f..845e7cb 100644
+--- a/src/builder/BasicPanel.tsx
++++ b/src/builder/BasicPanel.tsx
+@@ -50,6 +50,7 @@ import { t } from './i18n'
+ import { elementsSeam } from './elementsSeam'
+ import { starterName } from './dynamic/starters'
+ import { openLibrary } from './variants/libraryState'
++import { currentVariant } from './variants/index'
+ 
+ const DEPTH: Record<BasicView, number> = { list: 0, design: 0, editor: 1, add: 1 }
+ 
+@@ -405,10 +406,10 @@ function TextField({ s, el, label, multiline, compact, mono }: { s: Section; el:
+   )
+ }
+ 
+-function ImageField({ s, el, label }: { s: Section; el: string; label: string }) {
++function ImageField({ s, el, label, fallback }: { s: Section; el: string; label: string; fallback?: string }) {
+   const b = useB()
+   const [open, setOpen] = useState(false)
+-  const url = getValue(s, el)
++  const url = getValue(s, el) || fallback || ''
+   const set = (v: string) => b.dispatch({ type: 'field', id: s.id, el, value: v })
+   const media = getHost().media
+   const [busy, setBusy] = useState(false)
+@@ -504,6 +505,7 @@ const SPACING = [
+ 
+ function SectionEditor({ s }: { s: Section }) {
+   const b = useB()
++  const itemImages = !!currentVariant(s)?.itemImages
+   const def = KINDS[s.kind]
+   const root = useRef<HTMLDivElement>(null)
+   const idx = b.doc.sections.findIndex((x) => x.id === s.id)
+@@ -605,7 +607,8 @@ function SectionEditor({ s }: { s: Section }) {
+                   <div className="flex gap-2 rounded-xl bg-white/[0.025] p-2 ring-1 ring-white/[0.05]">
+                     <span className="mt-2.5 w-5 shrink-0 text-center text-[11px] font-semibold text-ink-500">{n + 1}</span>
+                     <div className="min-w-0 flex-1 space-y-1.5">
+-                      {s.kind === 'features' && (
++                      {itemImages && <ImageField s={s} el={`items.${it.id}.image`} label={t('Photo {v}', { v: n + 1 })} fallback={IMAGES[n % IMAGES.length].url} />}
++                      {s.kind === 'features' && !itemImages && (
+                         <div className="flex flex-wrap gap-1">
+                           {Object.entries(FEATURE_ICONS).map(([k, I]) => (
+                             <button
+@@ -622,7 +625,7 @@ function SectionEditor({ s }: { s: Section }) {
+                       )}
+                       <TextField s={s} el={`items.${it.id}.title`} compact />
+                       {def.items?.titleEl === 'link' && <LinkField s={s} el={`items.${it.id}.title`} />}
+-                      {def.items?.textLabel && <TextField s={s} el={`items.${it.id}.text`} multiline compact />}
++                      {def.items?.textLabel && !itemImages && <TextField s={s} el={`items.${it.id}.text`} multiline compact />}
+                     </div>
+                     <button
+                       type="button"
+diff --git a/src/builder/data.ts b/src/builder/data.ts
+index b48221d..928fe9a 100644
+--- a/src/builder/data.ts
++++ b/src/builder/data.ts
+@@ -48,6 +48,7 @@ import {
+   MapPin,
+   Tag,
+   BarChart3,
++  Images,
+   CircleDashed,
+   Share2,
+ } from 'lucide-react'
+@@ -943,6 +944,14 @@ export const WIDGET_GROUPS: { title: string; items: Widget[]; dynamic?: DynGroup
+         { title: t('Standard'), text: t('$49 / month\nUp to five pages\nPriority support\nCustom design') },
+         { title: t('Pro'), text: t('$99 / month\nUnlimited pages\nSupport every day\nMonthly report') },
+       ], { eyebrow: t('Prices'), title: t('Simple, clear prices'), body: t('Pick the plan that suits you. You can change it any time.') }),
++      block('gallery', t('Photo gallery'), Images, 'features', 'gallery', [
++        { title: t('Our shop'), text: '' },
++        { title: t('Our team'), text: '' },
++        { title: t('At work'), text: '' },
++        { title: t('Details'), text: '' },
++        { title: t('Our space'), text: '' },
++        { title: t('A good day'), text: '' },
++      ], { eyebrow: t('Gallery'), title: t('A look inside'), body: '' }),
+       block('bars', t('Progress bars'), BarChart3, 'features', 'bars', [
+         { title: t('Customer care'), text: '95%' },
+         { title: t('Speed'), text: '85%' },
+@@ -978,7 +987,7 @@ export function getValue(s: Section, el: string): string {
+   if (el.startsWith('items.')) {
+     const [, id, f] = el.split('.')
+     const item = s.items.find((i) => i.id === id)
+-    return item && f !== 'card' ? (f === 'text' ? item.text : f === 'icon' ? item.icon ?? '' : item.title) : ''
++    return item && f !== 'card' ? (f === 'text' ? item.text : f === 'icon' ? item.icon ?? '' : f === 'image' ? item.image ?? '' : item.title) : ''
+   }
+   return s.content[el] ?? ''
+ }
+@@ -990,6 +999,7 @@ export const isCardEl = (el?: string) => !!el && el.startsWith('items.') && el.e
+ export function fieldLabel(s: Section, el: string): string {
+   const def = KINDS[s.kind]
+   if (isCardEl(el) && CARD_NOUN[s.kind]) return `${CARD_NOUN[s.kind]} ${s.items.findIndex((i) => i.id === el.split('.')[1]) + 1}`
++  if (el.startsWith('items.') && el.endsWith('.image')) return t('Photo {v}', { v: s.items.findIndex((i) => i.id === el.split('.')[1]) + 1 })
+   if (el === 'icon' || el.endsWith('.icon')) return s.kind === 'features' ? t('Card {v} · icon', { v: s.items.findIndex((i) => i.id === el.split('.')[1]) + 1 }) : t('Icon')
+   if (s.kind === 'layout') return t('Cell {v}', { v: s.items.findIndex((i) => i.id === el.split('.')[1]) + 1 })
+   if (s.kind === 'custom') {
+diff --git a/src/builder/i18n/tr.ts b/src/builder/i18n/tr.ts
+index c273219..67bbcec 100644
+--- a/src/builder/i18n/tr.ts
++++ b/src/builder/i18n/tr.ts
+@@ -1693,6 +1693,15 @@ const tr: Record<string, string> = {
+   'Notices': 'Bildirimler',
+   'Details': 'Ayrıntılar',
+   'Archive header': 'Arşiv başlığı',
++  'Photo gallery': 'Fotoğraf galerisi',
++  'Our shop': 'Dükkânımız',
++  'Our team': 'Ekibimiz',
++  'At work': 'İş başında',
++  'Our space': 'Mekânımız',
++  'A good day': 'Güzel bir gün',
++  'A look inside': 'İçeriden bir bakış',
++  'Photo {v}': 'Fotoğraf {v}',
++  'Photos in a grid with a caption; on the site a click opens them large, one after another.': 'Altyazılı fotoğraf ızgarası; sitede tıklayınca fotoğraflar büyük açılır, sırayla gezilir.',
+   'Change the header design': 'Üst kısım tasarımını değiştir',
+   'Change the footer design': 'Alt kısım tasarımını değiştir',
+   'Logo, menu and button: pick a look with a preview': 'Logo, menü ve düğme: önizleyerek bir görünüm seç',
+diff --git a/src/builder/live/renderStatic.tsx b/src/builder/live/renderStatic.tsx
+index 918f9b1..3400852 100644
+--- a/src/builder/live/renderStatic.tsx
++++ b/src/builder/live/renderStatic.tsx
+@@ -22,7 +22,7 @@ import type { DynContext } from '../dynamic/types'
+ /** Static markup + data-wb-* runtime version (contract RENDERER_VERSION). */
+ export const RENDERER_VERSION = 1
+ 
+-export type Feature = 'menu' | 'acc' | 'tabs' | 'dismiss' | 'form' | 'motion' | 'embed'
++export type Feature = 'menu' | 'acc' | 'tabs' | 'dismiss' | 'form' | 'motion' | 'embed' | 'media'
+ 
+ export interface FontNeed {
+   family: string
+@@ -309,6 +309,7 @@ const FEATURES: [Feature, RegExp][] = [
+   ['dismiss', / data-wb-dismiss=/],
+   ['embed', / data-wb-embed=/],
+   ['form', / data-wb-form=/],
++  ['media', / data-wb-(?:map|lightbox)=/],
+   ['menu', / data-wb-menu=/],
+   ['motion', / data-wb-(?:motion|parallax|scroll-fade|scroll-scale)=/],
+   ['tabs', / data-wb-tabs=/],
+diff --git a/src/builder/live/runtime.ts b/src/builder/live/runtime.ts
+index 9a76886..37fdb12 100644
+--- a/src/builder/live/runtime.ts
++++ b/src/builder/live/runtime.ts
+@@ -183,6 +183,91 @@ function maps() {
+   }
+ }
+ 
++/* ---------- lightbox: a[data-wb-lightbox] opens its photo large (patch 0036) ---------- */
++/**
++ * Photos of one gallery (same data-wb-lightbox value) open in a full-window viewer: arrows and the
++ * buttons go photo by photo, Esc / the backdrop / × close it and focus goes back to the photo. Styles
++ * are set through the CSSOM (allowed by the admin's CSP, unlike style attributes in markup).
++ */
++function lightbox() {
++  const links = $$<HTMLAnchorElement>('a[data-wb-lightbox]')
++  if (!links.length) return
++  const tr = (document.documentElement.lang || '').toLowerCase().startsWith('tr')
++  const L = tr ? { close: 'Kapat', prev: 'Önceki fotoğraf', next: 'Sonraki fotoğraf', label: 'Fotoğraf' } : { close: 'Close', prev: 'Previous photo', next: 'Next photo', label: 'Photo' }
++  const open = (group: HTMLAnchorElement[], start: number) => {
++    let i = start
++    const back = document.activeElement as HTMLElement | null
++    const box = document.createElement('div')
++    box.setAttribute('role', 'dialog')
++    box.setAttribute('aria-modal', 'true')
++    box.setAttribute('aria-label', L.label)
++    box.style.cssText = 'position:fixed;inset:0;z-index:2147483000;background:rgba(10,10,12,.92);display:flex;align-items:center;justify-content:center;padding:56px 72px'
++    const img = document.createElement('img')
++    img.style.cssText = 'max-width:100%;max-height:100%;object-fit:contain;border-radius:6px;box-shadow:0 20px 60px rgba(0,0,0,.5)'
++    const cap = document.createElement('p')
++    cap.style.cssText = 'position:absolute;left:16px;right:16px;bottom:14px;margin:0;text-align:center;color:#fff;font:500 14px/1.4 system-ui,sans-serif'
++    const btn = (label: string, glyph: string, css: string) => {
++      const b = document.createElement('button')
++      b.type = 'button'
++      b.setAttribute('aria-label', label)
++      b.textContent = glyph
++      b.style.cssText = 'position:absolute;width:44px;height:44px;border:0;border-radius:999px;background:rgba(255,255,255,.14);color:#fff;font:400 26px/44px system-ui,sans-serif;cursor:pointer;' + css
++      return b
++    }
++    const close = btn(L.close, '×', 'top:12px;right:12px')
++    const prev = btn(L.prev, '‹', 'left:14px;top:50%;margin-top:-22px')
++    const next = btn(L.next, '›', 'right:14px;top:50%;margin-top:-22px')
++    const show = () => {
++      const a = group[i]
++      img.src = a.href
++      img.alt = a.querySelector('img')?.alt ?? ''
++      cap.textContent = img.alt
++      prev.hidden = next.hidden = group.length < 2
++    }
++    const go = (d: number) => {
++      i = (i + d + group.length) % group.length
++      show()
++    }
++    const shut = () => {
++      document.removeEventListener('keydown', key, true)
++      box.remove()
++      document.documentElement.style.overflow = ''
++      back?.focus()
++    }
++    const key = (e: KeyboardEvent) => {
++      if (e.key === 'Escape') shut()
++      else if (e.key === 'ArrowLeft') go(-1)
++      else if (e.key === 'ArrowRight') go(1)
++      else if (e.key === 'Tab') {
++        const f = [close, prev, next].filter((b) => !b.hidden)
++        const at = f.indexOf(document.activeElement as HTMLButtonElement)
++        e.preventDefault()
++        f[(at + (e.shiftKey ? -1 : 1) + f.length) % f.length].focus()
++      } else return
++      e.stopPropagation()
++    }
++    close.addEventListener('click', shut)
++    prev.addEventListener('click', () => go(-1))
++    next.addEventListener('click', () => go(1))
++    box.addEventListener('click', (e) => {
++      if (e.target === box) shut()
++    })
++    box.append(img, cap, prev, next, close)
++    show()
++    document.body.appendChild(box)
++    document.documentElement.style.overflow = 'hidden'
++    document.addEventListener('keydown', key, true)
++    close.focus()
++  }
++  for (const a of links)
++    a.addEventListener('click', (e) => {
++      if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
++      e.preventDefault()
++      const group = links.filter((x) => x.dataset.wbLightbox === a.dataset.wbLightbox)
++      open(group, group.indexOf(a))
++    })
++}
++
+ /* ---------- motion ---------- */
+ const num = (v: string | undefined, def: number, lo: number, hi: number) => {
+   const n = Number(v)
+@@ -242,7 +327,7 @@ function motion() {
+ }
+ 
+ function init() {
+-  for (const f of [menus, accordions, tabs, dismiss, forms, embeds, maps, motion])
++  for (const f of [menus, accordions, tabs, dismiss, forms, embeds, maps, lightbox, motion])
+     try {
+       f()
+     } catch (e) {
+diff --git a/src/builder/store.ts b/src/builder/store.ts
+index 912ae30..f8e1107 100644
+--- a/src/builder/store.ts
++++ b/src/builder/store.ts
+@@ -101,7 +101,7 @@ function apply(doc: DocState, a: DocAction): { doc: DocState; label: string; key
+       const next = mapSection(doc, a.id, (sec) => {
+         if (a.el.startsWith('items.')) {
+           const [, itemId, f] = a.el.split('.')
+-          return { ...sec, items: sec.items.map((i) => (i.id === itemId ? { ...i, [f === 'text' ? 'text' : f === 'icon' ? 'icon' : 'title']: a.value } : i)) }
++          return { ...sec, items: sec.items.map((i) => (i.id === itemId ? { ...i, [f === 'text' ? 'text' : f === 'icon' ? 'icon' : f === 'image' ? 'image' : 'title']: a.value } : i)) }
+         }
+         return { ...sec, content: { ...sec.content, [a.el]: a.value } }
+       })
+diff --git a/src/builder/types.ts b/src/builder/types.ts
+index 68778b7..076f3d6 100644
+--- a/src/builder/types.ts
++++ b/src/builder/types.ts
+@@ -81,6 +81,8 @@ export interface Item {
+   title: string
+   text: string
+   icon?: string
++  /** A card picture (gallery designs, patch 0036). */
++  image?: string
+   box?: CellBox
+   href?: string
+   /** Free-form ('custom') sections: element type, parent box id and box layout. */
+@@ -368,7 +370,7 @@ export interface Payload {
+   /** A library design of `kind` the new section starts with (patch 0030). */
+   variant?: string
+   /** Items the new section starts with instead of the kind's defaults (patch 0030). */
+-  items?: Pick<Item, 'title' | 'text'>[]
++  items?: Pick<Item, 'title' | 'text' | 'image'>[]
+ }
+ 
+ export interface PageSettings {
+diff --git a/src/builder/variants/features.tsx b/src/builder/variants/features.tsx
+index 7642435..d17b1c8 100644
+--- a/src/builder/variants/features.tsx
++++ b/src/builder/variants/features.tsx
+@@ -5,6 +5,7 @@ import type { GridSettings, Section } from '../types'
+ import { Btn, E, ECard, EIcon, EImage, GRID_CLS, W, cardStyle, cn, gridStyle, secPad, useType } from './kit'
+ import type { KindVariants } from './types'
+ import { t } from '../i18n'
++import { useLive } from '../live/ctx'
+ 
+ /* ---------- Shared pieces ---------- */
+ const isCenter = (s: Section) => s.style.align === 'center'
+@@ -692,6 +693,36 @@ function FeaturesBars({ s }: { s: Section }) {
+   )
+ }
+ 
++/* ---------- Photo gallery (patch 0036) ---------- */
++/**
++ * A grid of photos (each card's Item.image; a sample photo until one is picked) with their title as
++ * the caption. On the site each photo opens the lightbox (live/runtime.ts lightbox), photo by photo.
++ */
++function FeaturesGallery({ s }: { s: Section }) {
++  const g = getGrid(s)
++  const live = useLive()
++  return (
++    <div style={secPad(s)}>
++      <W>
++        <Head s={s} />
++        <div data-grid={s.id} className={cn(GRID_CLS, 'mt-12')} style={gridStyle(g)}>
++          {s.items.map((i, n) => {
++            const src = i.image || IMAGES[n % IMAGES.length].url
++            return (
++              <ECard key={i.id} s={s} id={i.id} className="block">
++                <a href={live ? src : undefined} data-wb-lightbox={live ? s.id : undefined} className="group block overflow-hidden" style={{ borderRadius: 'var(--r-card)' }}>
++                  <img src={src} alt={i.title} loading="lazy" className="aspect-[4/3] w-full object-cover transition-transform duration-500 group-hover:scale-[1.04]" />
++                </a>
++                <ITitle s={s} id={i.id} size={15} className="mt-3" />
++              </ECard>
++            )
++          })}
++        </div>
++      </W>
++    </div>
++  )
++}
++
+ /* ---------- Pricing table (patch 0032) ---------- */
+ /**
+  * One card per plan: the card title is the plan's name, the first line of its text the price (drawn
+@@ -763,6 +794,7 @@ export const FEATURES: KindVariants = {
+     { id: 'tabs', name: t('Tab view'), tags: ['Modern', 'SaaS'], blurb: t('The first feature is open in a large panel, the others as tab rows.'), C: FeaturesTabs },
+     { id: 'editorial', name: t('Editorial rows'), tags: ['Editorial', 'Minimal'], blurb: t('Numbered, magazine-style rows separated by lines.'), C: FeaturesEditorial, grid: { gapY: 0 } },
+     { id: 'bars', name: t('Progress bars'), tags: ['Minimal', 'Corporate'], blurb: t('A bar per card: the first number of its text is the percentage.'), C: FeaturesBars },
++    { id: 'gallery', name: t('Photo gallery'), tags: ['Portfolio', 'Minimal'], blurb: t('Photos in a grid with a caption; on the site a click opens them large, one after another.'), C: FeaturesGallery, itemImages: true, style: { align: 'center' } },
+     { id: 'pricing', name: t('Pricing table'), tags: ['SaaS', 'E-commerce', 'Corporate'], blurb: t('Plans side by side: name, price, what is included and a button; the middle one stands out.'), C: FeaturesPricing, extras: ['highlight', 'planButton'], style: { align: 'center' } },
+     { id: 'compare', name: t('Comparison cards'), tags: ['Corporate', 'SaaS'], blurb: t('Cards in a pricing-table style, one of them highlighted.'), C: FeaturesCompare, extras: ['highlight'], style: { align: 'center' } },
+   ],
+diff --git a/src/builder/variants/types.ts b/src/builder/variants/types.ts
+index 27e7ff7..4a96321 100644
+--- a/src/builder/variants/types.ts
++++ b/src/builder/variants/types.ts
+@@ -39,6 +39,8 @@ export interface Variant {
+   grid?: Partial<GridSettings>
+   /** Top up the item list from the kind's `pool` to at least this many items. */
+   minItems?: number
++  /** Each card has a photo (Item.image), picked in the panels (patch 0036). */
++  itemImages?: boolean
+ }
+ 
+ export interface KindVariants {

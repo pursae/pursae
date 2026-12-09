@@ -1143,6 +1143,18 @@ func mcpWBImportThemeKit(s *Server, c *gin.Context, args map[string]any) (any, e
 		Pages     []item `json:"pages"`
 	}
 	base := "/web-builder/v2/themes/" + slug
+	// A classic theme kept 1:1 (web_builder_site) goes through the HTML site import: its analysis
+	// page shows what will be created and imports on the user's confirmation.
+	if lt := s.libraryTheme(c.Request.Context(), slug); lt != nil && lt.Manifest.WebBuilderSite != "" {
+		var st struct {
+			URL string `json:"url"`
+		}
+		if err := s.mcpREST(c, http.MethodPost, base+"/site", nil, &st); err != nil {
+			return nil, err
+		}
+		return map[string]any{"slug": slug, "site": true, "import_url": st.URL,
+			"next": "This theme is an exact copy of a classic theme. Open import_url in a browser and confirm the import there; it creates the pages, the header and footer templates and the menu."}, nil
+	}
 	if err := s.mcpREST(c, http.MethodPost, base+"/import", map[string]any{"mode": mode, "pages": pages}, &imp); err != nil {
 		return nil, err
 	}
@@ -1282,7 +1294,7 @@ func mcpBuilderTools() []*mcpTool {
 			Method: http.MethodPost, Path: "/web-builder/v2/templates", Props: map[string]any{"type": str("Template type."), "title": str("Title (default: the type's label)."), "starter": str("Starter design (optional)."), "postType": str("Custom post type (single only).")}, Required: []string{"type"}},
 		{Name: "web_builder_set_template_conditions", Desc: "Set where a Theme Builder template applies. conditions are rule strings \"<include|exclude>/<scope>\": include/general (every view), include/singular/page, include/singular/post, include/archive, include/archive/category/12, include/singular/front_page, exclude/singular/page/42, include/404 … (most specific wins; priority −100…100 breaks ties). New header and footer templates already apply to the whole site.",
 			Method: http.MethodPut, Path: "/web-builder/v2/templates/{id}/conditions", Props: map[string]any{"id": num("Template ID."), "conditions": strList("Rules, e.g. [\"include/general\"]."), "priority": num("Priority (default 0).")}, Required: []string{"id", "conditions"}},
-		{Name: "web_builder_list_theme_kits", Desc: "List the ready-made full-site themes of the theme library (header, footer, page templates, demo pages, menus).",
+		{Name: "web_builder_list_theme_kits", Desc: "List the ready-made full-site themes of the theme library (header, footer, page templates, demo pages, menus). site: true marks an exact copy of a classic theme, imported through the HTML site import in a browser.",
 			Method: http.MethodGet, Path: "/web-builder/v2/themes"},
 		{Name: "web_builder_import_theme_kit", Desc: "Import a full-site theme kit from the theme library and publish it: Theme Builder templates, demo pages and menus. mode replace (default) makes its templates live; keep saves them as drafts.",
 			Path: "/web-builder/v2/themes/x/import", Props: map[string]any{"slug": str("Theme kit slug (web_builder_list_theme_kits)."), "mode": str("replace or keep."), "pages": flag("Also import the demo pages (default true).")},

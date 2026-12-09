@@ -235,7 +235,7 @@ func TestThemeLibraryJ(t *testing.T) {
 			if err != nil {
 				t.Fatalf("theme.json: %v", err)
 			}
-			if m.Category == "" || m.Style == "" || m.Demo != "demo/demo.json" || m.Version != "1.0.0" || m.Author != "Pursae" || m.RequiresCore != "0.1.0" {
+			if m.Category == "" || m.Style == "" || m.Demo != "demo/demo.json" || !libThemeVersion(m.Version) || m.Author != "Pursae" || m.RequiresCore != "0.1.0" {
 				t.Fatalf("library metadata: %q %q %q %s %s", m.Category, m.Style, m.Demo, m.Version, m.Author)
 			}
 			nset := 0
@@ -266,7 +266,7 @@ func TestThemeLibraryJ(t *testing.T) {
 				t.Fatalf("activate: %d, active %s", code, srv.activeTheme().Slug)
 			}
 
-			styleLink := `href='/wp-content/themes/` + slug + `/style.css?ver=1.0.0'`
+			styleLink := `href='/wp-content/themes/` + slug + `/style.css?ver=`
 			check := func(what, u string, want int, marks ...string) string {
 				t.Helper()
 				code, body, _ := get(t, c, abs(u))

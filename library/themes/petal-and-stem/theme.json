@@ -1,7 +1,7 @@
 {
   "slug": "petal-and-stem",
   "name": "Petal & Stem",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "A fresh florist and flower studio theme: peony pink and moss green on ivory, Instrument Serif italics with Hanken Grotesk, hand-drawn botanical illustrations, an arched hero photo, a bouquet catalogue with prices and order buttons, wedding and event pages and care-guide posts with numbered care steps.",
   "author": "Pursae",
   "author_url": "https://github.com/pursae",
@@ -26,6 +26,7 @@
   "category": "shop",
   "style": "Botanical florist with bouquet catalogue, peony and moss",
   "demo": "demo/demo.json",
+  "web_builder_site": "web-builder/site",
   "widget_areas": [
     {
       "id": "sidebar-1",

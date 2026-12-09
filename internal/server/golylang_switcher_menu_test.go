@@ -34,7 +34,7 @@ func TestGolylangSwitcherMenuItemIDs(t *testing.T) {
 		t.Fatal(err)
 	}
 	srv.purgeAll(ctx)
-	_, body, _ := get(t, c, base+"/")
+	body := wbpFirstPost(t, srv, c, base) // "/" is the default front page (webbuilder_placeholder.go)
 	id := itoa64(it.ID)
 	for _, want := range []string{`id="menu-item-` + id + `-en"`, `id="menu-item-` + id + `-fr"`, ` menu-item-` + id + `-fr"`} {
 		if !strings.Contains(body, want) {

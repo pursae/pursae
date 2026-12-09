@@ -2,16 +2,74 @@
  * The theme library dialog (theme-library.ts): a gallery of the ready-made themes, a confirmation
  * that says what the import will do (and asks replace / keep as drafts when the site already has
  * templates of the same types), the progress, and the result.
+ *
+ * Two skins: the editor's dark dialog, and on the admin screens (library frame: Theme Library,
+ * Get Started) the WordPress admin look — square white boxes with #c3c4c7 edges on the admin grey,
+ * growing with the document so the admin page scrolls, not the frame.
  */
-import { useEffect, useRef, useSyncExternalStore } from 'react'
-import { ArrowLeft, Check, Layers, LoaderCircle, X } from 'lucide-react'
+import { createContext, useContext, useEffect, useRef, useSyncExternalStore } from 'react'
+import { ArrowLeft, Check, Layers, LoaderCircle, Plus, X } from 'lucide-react'
 import { t } from './i18n'
 import type { ThemeCard, ThemeLibraryController } from './theme-library'
 import { tl } from './theme-library-tr'
 
-const BTN = 'inline-flex h-9 items-center justify-center gap-1.5 rounded-lg px-4 text-[13px] font-semibold outline-none transition focus-visible:ring-2 focus-visible:ring-accent/70 disabled:opacity-50'
-const PRIMARY = BTN + ' bg-accent text-white hover:brightness-110'
-const SECONDARY = BTN + ' border border-white/15 text-ink-100 hover:bg-white/5'
+/** The library frame's "Start from a blank design" card (server boot, texts already translated). */
+export interface BlankStart {
+  url: string
+  title: string
+  text: string
+  button: string
+}
+
+const DARK = {
+  primary: 'inline-flex h-9 items-center justify-center gap-1.5 rounded-lg px-4 text-[13px] font-semibold outline-none transition focus-visible:ring-2 focus-visible:ring-accent/70 disabled:opacity-50 bg-accent text-white hover:brightness-110',
+  secondary: 'inline-flex h-9 items-center justify-center gap-1.5 rounded-lg px-4 text-[13px] font-semibold outline-none transition focus-visible:ring-2 focus-visible:ring-accent/70 disabled:opacity-50 border border-white/15 text-ink-100 hover:bg-white/5',
+  grid: 'grid grid-cols-1 gap-4 p-5 sm:grid-cols-2 lg:grid-cols-3',
+  card: 'flex flex-col overflow-hidden rounded-xl border border-white/10 bg-ink-900',
+  shotEmpty: 'grid place-items-center bg-ink-800 text-ink-500',
+  shotBox: 'rounded-xl border border-white/10',
+  title: 'text-ink-100',
+  body: 'text-ink-200',
+  muted: 'text-ink-400',
+  faint: 'text-ink-500',
+  error: 'text-red-300',
+  ok: 'text-emerald-300',
+  badge: 'rounded-full bg-emerald-400/15 px-2 py-0.5 text-[10.5px] font-semibold text-emerald-300',
+  warnBox: 'rounded-lg border border-amber-400/40 bg-amber-400/5',
+  warnTitle: 'text-amber-200',
+  warnText: 'text-ink-300',
+  note: 'rounded-lg border border-amber-400/30 bg-amber-400/10 text-amber-100',
+  track: 'rounded-full bg-white/10',
+  fill: 'rounded-full bg-accent',
+  spin: 'text-accent-soft',
+}
+type Skin = typeof DARK
+
+const ADMIN_BTN = 'inline-flex min-h-8 items-center justify-center gap-1.5 rounded-none border px-3 text-[13px] leading-[2.15] no-underline outline-none focus-visible:shadow-[0_0_0_1px_#fff,0_0_0_3px_#2271b1] disabled:opacity-50'
+const ADMIN: Skin = {
+  primary: ADMIN_BTN + ' border-[#2271b1] bg-[#2271b1] text-white hover:border-[#135e96] hover:bg-[#135e96]',
+  secondary: ADMIN_BTN + ' border-[#2271b1] bg-[#f6f7f7] text-[#2271b1] hover:border-[#0a4b78] hover:bg-[#f0f0f1] hover:text-[#0a4b78]',
+  grid: 'grid grid-cols-1 gap-4 p-px sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4',
+  card: 'flex flex-col rounded-none border border-[#c3c4c7] bg-white shadow-[0_1px_1px_rgba(0,0,0,.04)]',
+  shotEmpty: 'grid place-items-center bg-[#f6f7f7] text-[#8c8f94]',
+  shotBox: 'rounded-none border border-[#c3c4c7]',
+  title: 'text-[#1d2327]',
+  body: 'text-[#1d2327]',
+  muted: 'text-[#50575e]',
+  faint: 'text-[#646970]',
+  error: 'text-[#d63638]',
+  ok: 'text-[#008a20]',
+  badge: 'rounded-none bg-[#edfaef] px-2 py-0.5 text-[11px] font-semibold text-[#008a20]',
+  warnBox: 'rounded-none border border-[#dba617] bg-[#fcf9e8]',
+  warnTitle: 'text-[#1d2327]',
+  warnText: 'text-[#1d2327]',
+  note: 'rounded-none border border-[#dba617] bg-[#fcf9e8] text-[#1d2327]',
+  track: 'rounded-none bg-[#dcdcde]',
+  fill: 'rounded-none bg-[#2271b1]',
+  spin: 'text-[#2271b1]',
+}
+const SkinContext = createContext<Skin>(DARK)
+const useSkin = () => useContext(SkinContext)
 
 function counts(card: ThemeCard): string {
   const parts = [t('{n} templates', { n: card.templates.length })]
@@ -21,62 +79,99 @@ function counts(card: ThemeCard): string {
 }
 
 function Shot({ card, className }: { card: ThemeCard; className: string }) {
+  const k = useSkin()
   return card.screenshot ? (
     <img src={card.screenshot} alt="" loading="lazy" className={className + ' object-cover object-top'} />
   ) : (
-    <div className={className + ' grid place-items-center bg-ink-800 text-ink-500'}>
+    <div className={className + ' ' + k.shotEmpty}>
       <Layers size={28} />
     </div>
   )
 }
 
-function Gallery({ c }: { c: ThemeLibraryController }) {
-  const s = useSyncExternalStore(c.subscribe, c.getState, c.getState)
-  if (s.loading && !s.data) return <p className="p-8 text-center text-[13px] text-ink-400">{t('Loading themes…')}</p>
-  if (s.error && !s.data?.themes.length) return <p role="alert" className="p-8 text-center text-[13px] text-ink-300">{s.error}</p>
-  const themes = s.data?.themes ?? []
-  if (!themes.length) return <p className="p-8 text-center text-[13px] text-ink-400">{t('The library has no themes for Pursae Web Builder yet.')}</p>
+function BlankCard({ blank }: { blank: BlankStart }) {
+  const k = useSkin()
   return (
-    <ul className="grid grid-cols-1 gap-4 p-5 sm:grid-cols-2 lg:grid-cols-3">
-      {themes.map((card) => (
-        <li key={card.slug} className="flex flex-col overflow-hidden rounded-xl border border-white/10 bg-ink-900">
-          <Shot card={card} className="aspect-[4/3] w-full" />
-          <div className="flex flex-1 flex-col gap-1.5 p-3.5">
-            <div className="flex items-center gap-2">
-              <h3 className="text-[14px] font-semibold text-ink-100">{card.name}</h3>
-              {card.imported && <span className="rounded-full bg-emerald-400/15 px-2 py-0.5 text-[10.5px] font-semibold text-emerald-300">{t('Imported')}</span>}
+    <li className={k.card}>
+      <a href={blank.url} target="_top" tabIndex={-1} aria-hidden="true" className={'aspect-[4/3] w-full border-b border-dashed border-[#c3c4c7] ' + k.shotEmpty}>
+        <Plus size={34} strokeWidth={1.5} />
+      </a>
+      <div className="flex flex-1 flex-col gap-1.5 p-3.5">
+        <h3 className={'text-[14px] font-semibold ' + k.title}>{blank.title}</h3>
+        <p className={'text-[12.5px] leading-snug ' + k.muted}>{blank.text}</p>
+        <a className={k.secondary + ' mt-auto'} href={blank.url} target="_top">
+          {blank.button}
+        </a>
+      </div>
+    </li>
+  )
+}
+
+function Gallery({ c, blank }: { c: ThemeLibraryController; blank?: BlankStart }) {
+  const s = useSyncExternalStore(c.subscribe, c.getState, c.getState)
+  const k = useSkin()
+  if (s.loading && !s.data) return <p className={'p-8 text-center text-[13px] ' + k.muted}>{t('Loading themes…')}</p>
+  const themes = s.data?.themes ?? []
+  const failed = s.error && !themes.length ? <p role="alert" className={'p-8 text-center text-[13px] ' + k.muted}>{s.error}</p> : null
+  if (!themes.length && !blank) return failed ?? <p className={'p-8 text-center text-[13px] ' + k.muted}>{t('The library has no themes for Pursae Web Builder yet.')}</p>
+  return (
+    <>
+      <ul className={k.grid}>
+        {blank && <BlankCard blank={blank} />}
+        {themes.map((card) => (
+          <li key={card.slug} className={k.card}>
+            <Shot card={card} className="aspect-[4/3] w-full" />
+            <div className="flex flex-1 flex-col gap-1.5 p-3.5">
+              <div className="flex items-center gap-2">
+                <h3 className={'text-[14px] font-semibold ' + k.title}>{card.name}</h3>
+                {card.imported && <span className={k.badge}>{t('Imported')}</span>}
+                {card.site && (
+                  <span className={k.badge} title={tl('Exact copy of the classic theme')}>
+                    1:1
+                  </span>
+                )}
+              </div>
+              <p className={'line-clamp-3 text-[12px] leading-snug ' + k.muted} title={card.description}>
+                {card.style || card.description}
+              </p>
+              <p className={'text-[11.5px] ' + k.faint}>{card.site ? tl('Exact copy of the classic theme') : counts(card)}</p>
+              {card.error ? (
+                <p className={'text-[11.5px] ' + k.error}>{card.error}</p>
+              ) : (
+                <button type="button" className={k.primary + ' mt-auto'} onClick={() => c.select(card)} aria-label={t('Import {name}', { name: card.name })}>
+                  {t('Import')}
+                </button>
+              )}
             </div>
-            <p className="line-clamp-3 text-[12px] leading-snug text-ink-400" title={card.description}>
-              {card.style || card.description}
-            </p>
-            <p className="text-[11.5px] text-ink-500">{counts(card)}</p>
-            {card.error ? (
-              <p className="text-[11.5px] text-red-300">{card.error}</p>
-            ) : (
-              <button type="button" className={PRIMARY + ' mt-auto'} onClick={() => c.select(card)} aria-label={t('Import {name}', { name: card.name })}>
-                {t('Import')}
-              </button>
-            )}
-          </div>
-        </li>
-      ))}
-    </ul>
+          </li>
+        ))}
+      </ul>
+      {failed}
+    </>
   )
 }
 
 function Confirm({ c, card }: { c: ThemeLibraryController; card: ThemeCard }) {
   const s = useSyncExternalStore(c.subscribe, c.getState, c.getState)
   const conflicts = c.conflicts(card)
+  const k = useSkin()
   return (
     <div className="grid gap-5 p-5 md:grid-cols-[260px_1fr]">
-      <Shot card={card} className="aspect-[4/3] w-full rounded-xl border border-white/10" />
-      <div className="min-w-0 space-y-4 text-[13px] text-ink-200">
+      <Shot card={card} className={'aspect-[4/3] w-full ' + k.shotBox} />
+      <div className={'min-w-0 space-y-4 text-[13px] ' + k.body}>
         <div>
-          <h3 className="text-[16px] font-semibold text-ink-100">{card.name}</h3>
-          <p className="mt-1 leading-snug text-ink-400">{card.description}</p>
+          <h3 className={'text-[16px] font-semibold ' + k.title}>{card.name}</h3>
+          <p className={'mt-1 leading-snug ' + k.muted}>{card.description}</p>
         </div>
         <div>
-          <p className="mb-1 text-[11.5px] font-semibold uppercase tracking-wide text-ink-500">{t('What you get')}</p>
+          <p className={'mb-1 text-[11.5px] font-semibold uppercase tracking-wide ' + k.faint}>{t('What you get')}</p>
+          {card.site ? (
+            <ul className="list-disc space-y-0.5 pl-5">
+              <li>{tl('The theme’s own design, 1:1, with all its demo pages and posts')}</li>
+              <li>{tl('Header and footer as Theme Builder templates, and the header menu')}</li>
+              <li>{tl('Every text, image and link stays editable in place in the editor.')}</li>
+            </ul>
+          ) : (
           <ul className="list-disc space-y-0.5 pl-5">
             <li>{t('Templates: {list}', { list: card.templates.map((p) => p.label).join(', ') })}</li>
             {card.pages.length > 0 && (
@@ -89,11 +184,14 @@ function Confirm({ c, card }: { c: ThemeLibraryController; card: ThemeCard }) {
             {card.menus > 0 && <li>{t('The theme’s menus, in the Primary and Footer menu locations')}</li>}
             {card.images > 0 && <li>{t('{n} demo images, added to your Media Library', { n: card.images })}</li>}
           </ul>
+          )}
         </div>
-        {conflicts.length > 0 ? (
-          <fieldset className="space-y-2 rounded-lg border border-amber-400/40 bg-amber-400/5 p-3">
-            <legend className="px-1 text-[12.5px] font-semibold text-amber-200">{t('Your site already has templates')}</legend>
-            <p className="text-[12.5px] text-ink-300">
+        {card.site ? (
+          <p className={k.muted}>{tl('Next you see what will be created and confirm it; nothing changes on your site before that, and the import can be removed later in one step.')}</p>
+        ) : conflicts.length > 0 ? (
+          <fieldset className={'space-y-2 p-3 ' + k.warnBox}>
+            <legend className={'px-1 text-[12.5px] font-semibold ' + k.warnTitle}>{t('Your site already has templates')}</legend>
+            <p className={'text-[12.5px] ' + k.warnText}>
               {t('Published today: {list}.', { list: conflicts.map((x) => (x.count > 1 ? `${x.label} (${x.count})` : x.label)).join(', ') })}
             </p>
             <label className="flex items-start gap-2">
@@ -110,21 +208,21 @@ function Confirm({ c, card }: { c: ThemeLibraryController; card: ThemeCard }) {
             </label>
           </fieldset>
         ) : (
-          <p className="text-ink-400">{t('Your site has no templates yet, so nothing is replaced. Your posts, pages and settings stay as they are.')}</p>
+          <p className={k.muted}>{t('Your site has no templates yet, so nothing is replaced. Your posts, pages and settings stay as they are.')}</p>
         )}
         {card.store && s.data?.storeOn === false ? (
-          <p role="note" className="rounded-lg border border-amber-400/30 bg-amber-400/10 px-3 py-2 text-[12.5px] text-amber-100">
+          <p role="note" className={'px-3 py-2 text-[12.5px] ' + k.note}>
             {tl('This theme includes a shop, but Pursae Commerce is off. Its shop links are left out of the menus; buttons in the design that lead to shop pages show “page not found” until you turn Pursae Commerce on under Plugins.')}
           </p>
         ) : (
-          card.store && <p className="text-[12px] text-ink-500">{t('Shop pages (products, cart, checkout) keep using Pursae Commerce; the theme only designs the header, footer and the pages around them.')}</p>
+          card.store && <p className={'text-[12px] ' + k.faint}>{t('Shop pages (products, cart, checkout) keep using Pursae Commerce; the theme only designs the header, footer and the pages around them.')}</p>
         )}
         <div className="flex justify-end gap-2 pt-1">
-          <button type="button" className={SECONDARY} onClick={c.back}>
+          <button type="button" className={k.secondary} onClick={c.back}>
             <ArrowLeft size={14} /> {t('Back')}
           </button>
-          <button type="button" className={PRIMARY} onClick={c.run}>
-            {s.mode === 'keep' && conflicts.length > 0 ? t('Import as drafts') : t('Import theme')}
+          <button type="button" className={k.primary} onClick={c.run}>
+            {card.site ? tl('Continue') : s.mode === 'keep' && conflicts.length > 0 ? t('Import as drafts') : t('Import theme')}
           </button>
         </div>
       </div>
@@ -134,26 +232,28 @@ function Confirm({ c, card }: { c: ThemeLibraryController; card: ThemeCard }) {
 
 function Working({ c }: { c: ThemeLibraryController }) {
   const s = useSyncExternalStore(c.subscribe, c.getState, c.getState)
+  const k = useSkin()
   const pct = s.total ? Math.round((s.done / s.total) * 100) : 0
   return (
     <div className="space-y-4 p-10 text-center" role="status" aria-live="polite">
-      <LoaderCircle size={26} className="mx-auto animate-spin text-accent-soft" />
-      <p className="text-[13.5px] text-ink-100">{s.step}</p>
-      <div className="mx-auto h-1.5 w-72 max-w-full overflow-hidden rounded-full bg-white/10">
-        <div className="h-full rounded-full bg-accent transition-[width]" style={{ width: pct + '%' }} />
+      <LoaderCircle size={26} className={'mx-auto animate-spin ' + k.spin} />
+      <p className={'text-[13.5px] ' + k.title}>{s.step}</p>
+      <div className={'mx-auto h-1.5 w-72 max-w-full overflow-hidden ' + k.track}>
+        <div className={'h-full transition-[width] ' + k.fill} style={{ width: pct + '%' }} />
       </div>
-      <p className="text-[12px] text-ink-500">{t('Keep this window open until it is done.')}</p>
+      <p className={'text-[12px] ' + k.faint}>{t('Keep this window open until it is done.')}</p>
     </div>
   )
 }
 
-function Done({ c }: { c: ThemeLibraryController }) {
+function Done({ c, page }: { c: ThemeLibraryController; page: boolean }) {
   const s = useSyncExternalStore(c.subscribe, c.getState, c.getState)
+  const k = useSkin()
   const r = s.result
   if (!r || !s.selected) return null
   return (
-    <div className="space-y-4 p-8 text-[13px] text-ink-200">
-      <div className="flex items-center gap-2 text-[15px] font-semibold text-emerald-300">
+    <div className={'space-y-4 p-8 text-[13px] ' + k.body}>
+      <div className={'flex items-center gap-2 text-[15px] font-semibold ' + k.ok}>
         <Check size={18} /> {r.mode === 'keep' ? t('Saved as drafts') : t('{name} is live', { name: s.selected.name })}
       </div>
       <ul className="list-disc space-y-0.5 pl-5">
@@ -165,15 +265,23 @@ function Done({ c }: { c: ThemeLibraryController }) {
         {r.disabled.length > 0 && <li>{t('Disabled (you can enable them again): {list}', { list: r.disabled.join(', ') })}</li>}
       </ul>
       <div className="flex flex-wrap justify-end gap-2">
-        <button type="button" className={SECONDARY} onClick={c.back}>
+        <button type="button" className={k.secondary} onClick={c.back}>
           {t('Back to the library')}
         </button>
-        <a className={SECONDARY} href={c.siteUrl()} target="_blank" rel="noopener noreferrer">
+        <a className={k.secondary} href={c.siteUrl()} target="_blank" rel="noopener noreferrer">
           {t('View the site')}
         </a>
-        <button type="button" className={PRIMARY} onClick={c.close}>
-          {t('Close')}
-        </button>
+        {page ? (
+          // The admin screens (Theme Library, Get Started): open what was imported in the builder
+          // (webbuilder_start.go picks the front page, the front-page template or the header).
+          <a className={k.primary} href={c.editorUrl()}>
+            {tl('Open in the editor')}
+          </a>
+        ) : (
+          <button type="button" className={k.primary} onClick={c.close}>
+            {t('Close')}
+          </button>
+        )}
       </div>
     </div>
   )
@@ -181,18 +289,19 @@ function Done({ c }: { c: ThemeLibraryController }) {
 
 function Failed({ c }: { c: ThemeLibraryController }) {
   const s = useSyncExternalStore(c.subscribe, c.getState, c.getState)
+  const k = useSkin()
   return (
-    <div className="space-y-4 p-8 text-[13px] text-ink-200">
-      <p role="alert" className="font-semibold text-red-300">
+    <div className={'space-y-4 p-8 text-[13px] ' + k.body}>
+      <p role="alert" className={'font-semibold ' + k.error}>
         {t('The import stopped.')}
       </p>
       <p>{s.message}</p>
-      <p className="text-ink-400">{t('Nothing of the theme is live yet. Importing again picks up where it stopped; your own content was not changed.')}</p>
+      <p className={k.muted}>{t('Nothing of the theme is live yet. Importing again picks up where it stopped; your own content was not changed.')}</p>
       <div className="flex justify-end gap-2">
-        <button type="button" className={SECONDARY} onClick={c.back}>
+        <button type="button" className={k.secondary} onClick={c.back}>
           {t('Back to the library')}
         </button>
-        <button type="button" className={PRIMARY} onClick={c.run}>
+        <button type="button" className={k.primary} onClick={c.run}>
           {t('Try again')}
         </button>
       </div>
@@ -200,7 +309,7 @@ function Failed({ c }: { c: ThemeLibraryController }) {
   )
 }
 
-export function ThemeLibraryDialog({ controller: c, page = false }: { controller: ThemeLibraryController; page?: boolean }) {
+export function ThemeLibraryDialog({ controller: c, page = false, blank }: { controller: ThemeLibraryController; page?: boolean; blank?: BlankStart }) {
   const s = useSyncExternalStore(c.subscribe, c.getState, c.getState)
   const box = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -208,36 +317,43 @@ export function ThemeLibraryDialog({ controller: c, page = false }: { controller
   }, [s.open, s.phase, page])
   if (!s.open) return null
   const title = s.selected && s.phase !== 'list' ? s.selected.name : t('Theme library')
+  const phases = (
+    <>
+      {s.phase === 'list' && <Gallery c={c} blank={page ? blank : undefined} />}
+      {s.phase === 'confirm' && s.selected && <Confirm c={c} card={s.selected} />}
+      {s.phase === 'working' && <Working c={c} />}
+      {s.phase === 'done' && <Done c={c} page={page} />}
+      {s.phase === 'error' && <Failed c={c} />}
+    </>
+  )
+  // On the admin screens (library frame) the gallery is part of the admin page: the admin look, no
+  // header of its own (the screen has its title), and it grows with its content instead of scrolling.
+  if (page) {
+    return (
+      <SkinContext.Provider value={ADMIN}>
+        <div role="region" aria-label={title} className="min-h-full bg-[#f0f0f1] font-[-apple-system,BlinkMacSystemFont,'Segoe_UI',Roboto,Oxygen-Sans,Ubuntu,Cantarell,'Helvetica_Neue',sans-serif] text-[13px] text-[#1d2327]">
+          {s.phase === 'list' ? (
+            phases
+          ) : (
+            <div className="rounded-none border border-[#c3c4c7] bg-white shadow-[0_1px_1px_rgba(0,0,0,.04)]">
+              <h2 className="m-0 border-b border-[#c3c4c7] px-5 py-3 text-[14px] font-semibold">{title}</h2>
+              {phases}
+            </div>
+          )}
+        </div>
+      </SkinContext.Provider>
+    )
+  }
   const header = (
     <header className="flex shrink-0 items-center gap-3 border-b border-white/10 px-5 py-3.5">
       <Layers size={17} className="text-accent-soft" />
       <h2 className="flex-1 text-[15px] font-semibold">{title}</h2>
       {s.phase === 'list' && <p className="hidden text-[12px] text-ink-500 sm:block">{t('Ready-made full-site themes: header, footer and every page template')}</p>}
-      {!page && (
-        <button type="button" aria-label={t('Close')} disabled={c.busy} onClick={c.close} className="grid size-7 place-items-center rounded-md text-ink-400 hover:bg-white/5 hover:text-white disabled:opacity-40">
-          <X size={16} />
-        </button>
-      )}
+      <button type="button" aria-label={t('Close')} disabled={c.busy} onClick={c.close} className="grid size-7 place-items-center rounded-md text-ink-400 hover:bg-white/5 hover:text-white disabled:opacity-40">
+        <X size={16} />
+      </button>
     </header>
   )
-  const body = (
-    <div className="min-h-0 flex-1 overflow-y-auto">
-      {s.phase === 'list' && <Gallery c={c} />}
-      {s.phase === 'confirm' && s.selected && <Confirm c={c} card={s.selected} />}
-      {s.phase === 'working' && <Working c={c} />}
-      {s.phase === 'done' && <Done c={c} />}
-      {s.phase === 'error' && <Failed c={c} />}
-    </div>
-  )
-  // On the admin screen (library frame) the gallery fills the document instead of floating over it.
-  if (page) {
-    return (
-      <div role="region" aria-label={title} className="flex h-screen flex-col bg-ink-850 text-ink-100">
-        {header}
-        {body}
-      </div>
-    )
-  }
   return (
     <div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/55 p-6 backdrop-blur-[2px]" onMouseDown={() => c.close()}>
       <div
@@ -253,7 +369,7 @@ export function ThemeLibraryDialog({ controller: c, page = false }: { controller
         className="flex max-h-[min(88vh,820px)] w-[min(960px,100%)] flex-col overflow-hidden rounded-2xl border border-white/10 bg-ink-850 text-ink-100 shadow-[0_30px_80px_-12px_rgba(0,0,0,.8)] outline-none"
       >
         {header}
-        {body}
+        <div className="min-h-0 flex-1 overflow-y-auto">{phases}</div>
       </div>
     </div>
   )

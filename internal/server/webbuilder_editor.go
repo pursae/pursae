@@ -285,7 +285,13 @@ type wbDocument struct {
 	DocModified string               `json:"docModified"`
 	Renderer    int                  `json:"renderer"`
 	Lock        *webbuilder.LockInfo `json:"lock"`
+	// StartContent: a page without a doc that was written in the WordPress editor: its content
+	// (block comments removed), which the editor starts from (text or code sections), not lost.
+	StartContent string `json:"startContent,omitempty"`
 }
+
+// wbBlockComment matches the block editor's <!-- wp:… --> delimiters.
+var wbBlockComment = regexp.MustCompile(`<!--\s*/?wp:[\s\S]*?-->`)
 
 // wbDraft is webbuilder.DraftState with raw JSON.
 type wbDraft struct {
@@ -320,6 +326,8 @@ func (s *Server) wbDocumentFor(ctx context.Context, p *store.Post, u *store.User
 		// The post owns title, slug, description and noindex: a rename through /wp/v2/pages (which
 		// does not detach) must not be reverted by the next builder publish.
 		d.Page = wbPageOverlay(row.Page, postPage)
+	} else if c := strings.TrimSpace(wbBlockComment.ReplaceAllString(p.Content, "")); c != "" {
+		d.StartContent = c
 	}
 	var draftLoaded *wbPageLoaded
 	if u != nil {
@@ -552,7 +560,7 @@ func (s *Server) wbBootFor(c *gin.Context, p *store.Post, u *store.User, doc *wb
 		SiteAssets:     lb.HomeURL(webbuilder.SiteAssetsPath),
 		AI:             webbuilder.BootAI{Enabled: false, Providers: []webbuilder.AIProviderInfo{}},
 		Template:       tplBoot,
-		Site:           s.wbSiteBoot(c, &dyn),
+		Site:           s.wbSiteBootParts(c, u, &dyn),
 		Dynamic:        dyn,
 		CodeParts:      parts,
 		KitBreakpoints: s.wbEditorKitBreakpoints(doc, parts),

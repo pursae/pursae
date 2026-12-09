@@ -237,7 +237,8 @@ func (cv *codeConv) head(h *html.Node) string {
 				cv.out.SEO.OGDescription = content
 			case prop == "og:image":
 				cv.out.SEO.OGImage = cv.url(content, false)
-			case name == "theme-color":
+			case name == "theme-color", name == "color-scheme":
+				// how the browser draws the page: its colour, light or dark form controls and scrollbars
 				lines = append(lines, render(n))
 			}
 		case atom.Link:

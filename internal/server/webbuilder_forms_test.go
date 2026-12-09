@@ -197,10 +197,34 @@ func (w *wbformSite) submit(t *testing.T, c *http.Client, postID int64, section 
 	return resp.StatusCode, out, resp.Header
 }
 
-const (
-	wbfContact    = "s_dc4fyxe" // contact-list: name, email, choice, message
-	wbfNewsletter = "s_gngcnd3" // newsletter: email
+// The form sections of the variants-form fixture, found by their design: `make builder` regenerates
+// the fixtures with seeded ids that shift whenever the design library grows.
+var (
+	wbfContact    = wbfFixtureID("contact-list") // name, email, choice, message
+	wbfNewsletter = wbfFixtureID("newsletter")   // email
 )
+
+func wbfFixtureID(variant string) string {
+	raw, err := os.ReadFile(filepath.Join("..", "webbuilder", "testdata", "render", "variants-form.doc.json"))
+	if err != nil {
+		return "missing-fixture"
+	}
+	var d struct {
+		Sections []struct {
+			ID      string            `json:"id"`
+			Content map[string]string `json:"content"`
+		} `json:"sections"`
+	}
+	if json.Unmarshal(raw, &d) != nil {
+		return "bad-fixture"
+	}
+	for _, s := range d.Sections {
+		if s.Content["variant"] == variant {
+			return s.ID
+		}
+	}
+	return "no-" + variant
+}
 
 func wbfValid() url.Values {
 	return url.Values{"name": {"Ada"}, "email": {"ada@example.test"}, "choice": {"Sales"}, "message": {"Hello\nthere"}, "wb_hp": {""}, "wb_t": {"4200"}}

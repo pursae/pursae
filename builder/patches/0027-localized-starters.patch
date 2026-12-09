@@ -1,0 +1,72 @@
+diff --git a/src/builder/dynamic/starters.ts b/src/builder/dynamic/starters.ts
+index f644ea2..d83328a 100644
+--- a/src/builder/dynamic/starters.ts
++++ b/src/builder/dynamic/starters.ts
+@@ -6,6 +6,7 @@
+ import { createLayout, createSection, defaultBox, initialDoc, uid } from '../data'
+ import type { DocState, DynSettings, DynWidget, Section } from '../types'
+ import { dynDefaults } from './model'
++import { t } from '../i18n'
+ import type { StarterId, TemplateType } from './types'
+ 
+ export type { StarterId } from './types'
+@@ -39,7 +40,7 @@ function stack(cells: [DynWidget, DynSettings?][], o: { width?: number; padT?: n
+ }
+ 
+ function header(): Section[] {
+-  const nav = createSection('nav', { menu: 'primary', logoSource: 'site', primary: 'Contact' })
++  const nav = createSection('nav', { menu: 'primary', logoSource: 'site', primary: t('Contact us') })
+   nav.name = 'Header'
+   return [nav]
+ }
+@@ -53,6 +54,9 @@ function footer(): Section[] {
+   return [f, legal]
+ }
+ 
++// Visitor-facing starter text is written in the editor's language (or the site's, from the
++// server: ssr.ts __wbStarter); section names stay English labels (patch 0027).
++
+ /**
+  * An article header: the title and what sits right under it, close together, above the body.
+  * The body stack starts with no top padding so the header's bottom padding is the only gap.
+@@ -81,7 +85,7 @@ function single(): Section[] {
+     postBody([
+       ['post-image', { size: 'large', ratio: 1.78 }],
+       ['post-content'],
+-      ['post-terms', { prefix: 'Filed under' }],
++      ['post-terms', { prefix: t('Filed under') }],
+       ['author-box'],
+       ['post-nav'],
+       ['post-comments'],
+@@ -96,13 +100,13 @@ function loop(empty: string): Section {
+ }
+ 
+ function archive(): Section[] {
+-  return [stack([['archive-title', { tag: 'h1' }], ['archive-desc']], { width: 1160, padB: 24, gap: 12 }), loop('No posts yet.')]
++  return [stack([['archive-title', { tag: 'h1' }], ['archive-desc']], { width: 1160, padB: 24, gap: 12 }), loop(t('No posts yet.'))]
+ }
+ 
+ function search(): Section[] {
+   return [
+-    stack([['search-query', { tag: 'h1', prefix: 'Search results for:' }], ['search-form']], { width: 1160, padB: 24, gap: 16 }),
+-    loop('Nothing matched your search. Try different words.'),
++    stack([['search-query', { tag: 'h1', prefix: t('Search results for:') }], ['search-form']], { width: 1160, padB: 24, gap: 16 }),
++    loop(t('Nothing matched your search. Try different words.')),
+   ]
+ }
+ 
+diff --git a/src/builder/i18n/tr.ts b/src/builder/i18n/tr.ts
+index fa90242..86500ef 100644
+--- a/src/builder/i18n/tr.ts
++++ b/src/builder/i18n/tr.ts
+@@ -1695,6 +1695,10 @@ const tr: Record<string, string> = {
+   'from 300 reviews': '300 yorumdan',
+   '© Your site. All rights reserved.': '© Siteniz. Tüm hakları saklıdır.',
+   'Add your first section': 'İlk bölümünü ekle',
++  'Filed under': 'Kategori:',
++  'No posts yet.': 'Henüz yazı yok.',
++  'Search results for:': 'Arama sonuçları:',
++  'Nothing matched your search. Try different words.': 'Aramanla eşleşen bir şey yok. Başka sözcükler dene.',
+ }
+ 
+ export default tr

@@ -1,0 +1,197 @@
+diff --git a/src/builder/i18n/tr.ts b/src/builder/i18n/tr.ts
+index 86500ef..f4bd192 100644
+--- a/src/builder/i18n/tr.ts
++++ b/src/builder/i18n/tr.ts
+@@ -1699,6 +1699,15 @@ const tr: Record<string, string> = {
+   'No posts yet.': 'Henüz yazı yok.',
+   'Search results for:': 'Arama sonuçları:',
+   'Nothing matched your search. Try different words.': 'Aramanla eşleşen bir şey yok. Başka sözcükler dene.',
++  'Text and buttons side by side': 'Yazı ve butonlar yan yana',
++  'The heading on the left, the buttons on the right.': 'Başlık solda, butonlar sağda.',
++  'Framed card': 'Çerçeveli kart',
++  'The call in a framed card on a plain background.': 'Çağrı, sade bir zeminde çerçeveli bir kartın içinde.',
++  'Dark call': 'Koyu çağrı',
++  'A heading and two buttons on a dark background.': 'Koyu zeminde bir başlık ve iki buton.',
++  'With a photo': 'Fotoğraflı',
++  'A photo next to the heading and buttons.': 'Başlık ve butonların yanında bir fotoğraf.',
++  'One line: the heading and a single button.': 'Tek satır: başlık ve tek bir buton.',
+ }
+ 
+ export default tr
+diff --git a/src/builder/variants/cta.tsx b/src/builder/variants/cta.tsx
+index 6d8ae39..60252be 100644
+--- a/src/builder/variants/cta.tsx
++++ b/src/builder/variants/cta.tsx
+@@ -1,8 +1,93 @@
++import { ArrowRight } from 'lucide-react'
++import { IMAGES } from '../data'
++import type { Section } from '../types'
++import { Btn, E, EImage, W, secPad, useType } from './kit'
+ import type { KindVariants } from './types'
+ import { t } from '../i18n'
+ 
++/** Heading and text on the left, the buttons on the right; stacks on narrow pages. */
++function CtaSplit({ s }: { s: Section }) {
++  const { title, body } = useType(s)
++  return (
++    <div style={secPad(s)}>
++      <W className="grid items-center gap-8 @4xl:grid-cols-[1fr_auto] @4xl:gap-16">
++        <div>
++          <E s={s} el="title" kind="heading" as="h2" className="block text-balance" style={title(s.style.titleSize * 0.75, 30)} />
++          <E s={s} el="body" kind="text" as="p" className="mt-4 block max-w-[560px] text-pretty text-[17px] leading-relaxed" style={body} />
++        </div>
++        <div className="flex flex-wrap gap-3">
++          <Btn s={s} />
++          <Btn s={s} el="secondary" look="secondary" />
++        </div>
++      </W>
++    </div>
++  )
++}
++
++/** The call in a framed card on a plain page. */
++function CtaCard({ s }: { s: Section }) {
++  const { title, body } = useType(s)
++  return (
++    <div style={secPad(s)}>
++      <W>
++        <div className="px-6 py-14 text-center @3xl:px-16 @3xl:py-20" style={{ background: 'var(--card)', border: '1px solid var(--line)', borderRadius: 'var(--r-card)' }}>
++          <E s={s} el="title" kind="heading" as="h2" className="mx-auto block max-w-[760px] text-balance" style={title(s.style.titleSize * 0.8, 30)} />
++          <E s={s} el="body" kind="text" as="p" className="mx-auto mt-4 block max-w-[560px] text-pretty text-[17px] leading-relaxed" style={body} />
++          <div className="mt-8 flex flex-wrap justify-center gap-3">
++            <Btn s={s} />
++            <Btn s={s} el="secondary" look="secondary" />
++          </div>
++        </div>
++      </W>
++    </div>
++  )
++}
++
++/** A photo next to the call. */
++function CtaImage({ s }: { s: Section }) {
++  const { title, body } = useType(s)
++  return (
++    <div style={secPad(s)}>
++      <W className="grid items-center gap-10 @4xl:grid-cols-2 @4xl:gap-16">
++        <EImage s={s} className="aspect-[4/3] w-full" />
++        <div>
++          <E s={s} el="title" kind="heading" as="h2" className="block text-balance" style={title(s.style.titleSize * 0.75, 30)} />
++          <E s={s} el="body" kind="text" as="p" className="mt-4 block text-pretty text-[17px] leading-relaxed" style={body} />
++          <div className="mt-8 flex flex-wrap gap-3">
++            <Btn s={s} />
++            <Btn s={s} el="secondary" look="secondary" />
++          </div>
++        </div>
++      </W>
++    </div>
++  )
++}
++
++/** One line: the heading and a single button with an arrow. */
++function CtaStrip({ s }: { s: Section }) {
++  const { title } = useType(s)
++  return (
++    <div style={secPad(s)}>
++      <W className="flex flex-wrap items-center justify-between gap-6">
++        <E s={s} el="title" kind="heading" as="h2" className="block text-balance" style={title(Math.min(s.style.titleSize, 40), 24)} />
++        <span className="inline-flex items-center gap-2">
++          <Btn s={s} look="fg" />
++          <ArrowRight size={18} aria-hidden style={{ color: 'var(--accent)' }} />
++        </span>
++      </W>
++    </div>
++  )
++}
++
+ export const CTA: KindVariants = {
+   kind: 'cta',
+-  fields: [],
+-  variants: [{ id: 'default', name: t('Centered call'), tags: ['Modern'], blurb: t('A heading, a description and two buttons.') }],
++  fields: [{ key: 'image', label: t('Photo'), el: 'image', def: IMAGES[2].url }],
++  variants: [
++    { id: 'default', name: t('Centered call'), tags: ['Modern'], blurb: t('A heading, a description and two buttons.') },
++    { id: 'split', name: t('Text and buttons side by side'), tags: ['Corporate', 'Minimal'], blurb: t('The heading on the left, the buttons on the right.'), C: CtaSplit, style: { palette: 'light', padding: 88 } },
++    { id: 'card', name: t('Framed card'), tags: ['Minimal', 'Modern'], blurb: t('The call in a framed card on a plain background.'), C: CtaCard, style: { palette: 'light', padding: 88 } },
++    { id: 'dark', name: t('Dark call'), tags: ['Dark', 'Daring'], blurb: t('A heading and two buttons on a dark background.'), C: CtaSplit, style: { palette: 'dark', padding: 104 } },
++    { id: 'image', name: t('With a photo'), tags: ['Agency', 'Portfolio'], blurb: t('A photo next to the heading and buttons.'), C: CtaImage, extras: ['image'], style: { palette: 'light', padding: 96 } },
++    { id: 'strip', name: t('Thin strip'), tags: ['Minimal', 'SaaS'], blurb: t('One line: the heading and a single button.'), C: CtaStrip, hide: ['body', 'secondary'], style: { palette: 'brand', padding: 48 } },
++  ],
+ }
+diff --git a/src/builder/variants/faq.tsx b/src/builder/variants/faq.tsx
+index 81a3c57..95fd158 100644
+--- a/src/builder/variants/faq.tsx
++++ b/src/builder/variants/faq.tsx
+@@ -239,7 +239,7 @@ function FaqDark({ s }: { s: Section }) {
+             const a = acc(i.id)
+             return (
+               <ECard key={i.id} s={s} id={i.id} className="relative overflow-hidden rounded-[var(--r-card)] border transition-colors duration-300" style={{ borderColor: a.open ? 'color-mix(in srgb, var(--accent) 40%, var(--line))' : 'var(--line)', background: a.open ? 'color-mix(in srgb, var(--accent) 8%, var(--card))' : 'color-mix(in srgb, var(--fg) 3%, transparent)' }}>
+-                <span aria-hidden className="absolute inset-y-0 left-0 w-[3px] transition-opacity duration-300" style={{ background: 'var(--accent)', opacity: a.open ? 1 : 0 }} />
++                <span aria-hidden className={'absolute inset-y-0 left-0 w-[3px] transition-opacity duration-300 ' + (a.open ? 'opacity-100' : 'opacity-0')} style={{ background: 'var(--accent)' }} />
+                 <div className="flex cursor-pointer items-center justify-between gap-5 px-6 py-5" onClick={a.toggle}>
+                   <Question s={s} i={i} />
+                   <Toggle a={a} className="size-8 rounded-full" style={{ color: a.open ? 'var(--accent)' : 'var(--muted)', background: 'color-mix(in srgb, var(--fg) 6%, transparent)' }}>
+@@ -490,16 +490,16 @@ export const FAQ: KindVariants = {
+   ],
+   variants: [
+     { id: 'default', name: t('Two-column accordion'), tags: ['Modern'], blurb: t('Heading on the left, expandable questions on the right.') },
+-    { id: 'centered', name: t('Centered accordion'), tags: ['Minimal', 'Modern'], blurb: t('Single-column expandable questions with dividers under a centered heading.') },
+-    { id: 'grid-open', name: t('Two-column list'), tags: ['Corporate', 'SaaS'], blurb: t('A two-column question list with every answer open.'), minItems: 4 },
+-    { id: 'plus-cards', name: t('Cards with a plus icon'), tags: ['Modern', 'SaaS'], blurb: t('Questions in filled cards with a rotating plus icon.') },
+-    { id: 'numbered', name: t('Numbered list'), tags: ['Editorial'], blurb: t('Big numbers, question and answer rows side by side.'), minItems: 4 },
+-    { id: 'sidebar-cta', name: t('With a contact box'), tags: ['Corporate', 'SaaS'], blurb: t('Heading and support box on the left, accordion on the right.'), extras: ['ctaTitle', 'ctaText', 'primary'] },
+-    { id: 'dark', name: t('Dark accordion'), tags: ['Dark', 'Modern'], blurb: t('Glowing question cards with accent lines on a dark background.'), style: { palette: 'dark' } },
+-    { id: 'bordered', name: t('Framed boxes'), tags: ['Minimal', 'Agency'], blurb: t('Numbered, framed expandable boxes in two columns.'), minItems: 4 },
+-    { id: 'minimal', name: t('Plain lines'), tags: ['Minimal', 'Editorial'], blurb: t('Large-type questions and thin lines.') },
+-    { id: 'chat', name: t('Chat bubbles'), tags: ['Modern', 'SaaS'], blurb: t('Questions and answers in messaging bubbles.') },
+-    { id: 'tabs', name: t('Tabbed'), tags: ['SaaS', 'Corporate'], blurb: t('Question list on the left, the selected answer on the right.') },
+-    { id: 'search', name: t('Search header'), tags: ['SaaS', 'Modern'], blurb: t('A header with a search box and the questions in one panel.'), extras: ['search'] },
++    { id: 'centered', name: t('Centered accordion'), tags: ['Minimal', 'Modern'], blurb: t('Single-column expandable questions with dividers under a centered heading.'), C: FaqCentered },
++    { id: 'grid-open', name: t('Two-column list'), tags: ['Corporate', 'SaaS'], blurb: t('A two-column question list with every answer open.'), C: FaqGrid, minItems: 4 },
++    { id: 'plus-cards', name: t('Cards with a plus icon'), tags: ['Modern', 'SaaS'], blurb: t('Questions in filled cards with a rotating plus icon.'), C: FaqPlusCards },
++    { id: 'numbered', name: t('Numbered list'), tags: ['Editorial'], blurb: t('Big numbers, question and answer rows side by side.'), C: FaqNumbered, minItems: 4 },
++    { id: 'sidebar-cta', name: t('With a contact box'), tags: ['Corporate', 'SaaS'], blurb: t('Heading and support box on the left, accordion on the right.'), C: FaqSidebar, extras: ['ctaTitle', 'ctaText', 'primary'] },
++    { id: 'dark', name: t('Dark accordion'), tags: ['Dark', 'Modern'], blurb: t('Glowing question cards with accent lines on a dark background.'), C: FaqDark, style: { palette: 'dark' } },
++    { id: 'bordered', name: t('Framed boxes'), tags: ['Minimal', 'Agency'], blurb: t('Numbered, framed expandable boxes in two columns.'), C: FaqBordered, minItems: 4 },
++    { id: 'minimal', name: t('Plain lines'), tags: ['Minimal', 'Editorial'], blurb: t('Large-type questions and thin lines.'), C: FaqMinimal },
++    { id: 'chat', name: t('Chat bubbles'), tags: ['Modern', 'SaaS'], blurb: t('Questions and answers in messaging bubbles.'), C: FaqChat },
++    { id: 'tabs', name: t('Tabbed'), tags: ['SaaS', 'Corporate'], blurb: t('Question list on the left, the selected answer on the right.'), C: FaqTabs },
++    { id: 'search', name: t('Search header'), tags: ['SaaS', 'Modern'], blurb: t('A header with a search box and the questions in one panel.'), C: FaqSearch, extras: ['search'] },
+   ],
+ }
+diff --git a/src/builder/variants/quote.tsx b/src/builder/variants/quote.tsx
+index ec63f41..15d6903 100644
+--- a/src/builder/variants/quote.tsx
++++ b/src/builder/variants/quote.tsx
+@@ -408,18 +408,18 @@ export const QUOTE: KindVariants = {
+   ],
+   variants: [
+     { id: 'default', name: t('Big quote'), tags: ['Editorial'], blurb: t('A big quotation mark, the quote and the person.') },
+-    { id: 'centered-xl', name: t('Big centered'), tags: ['Modern', 'Minimal'], blurb: t('A huge centered quote, a ringed quotation mark and a portrait below.') },
+-    { id: 'split-photo', name: t('Duo with photo'), tags: ['Modern', 'Corporate'], blurb: t('A portrait photo on the left, the quote and signature on the right.'), extras: ['image'] },
+-    { id: 'stars-card', name: t('Starred card'), tags: ['SaaS', 'E-commerce'], blurb: t('A five-star review card with a quote badge on top.') },
+-    { id: 'spotlight', name: t('Dark spotlight'), tags: ['Dark', 'Gradient'], blurb: t('A quote glowing under a beam of light on a dark background.'), style: { palette: 'dark' } },
+-    { id: 'pull-quote', name: t('Editorial quote'), tags: ['Editorial', 'Minimal'], blurb: t('A magazine-style quote between thick lines, signature on the left.') },
+-    { id: 'social-post', name: t('Social post'), tags: ['Modern', 'SaaS'], blurb: t('A post card that looks like a verified account.'), extras: ['handle'] },
+-    { id: 'video', name: t('Video review'), tags: ['Modern', 'Daring'], blurb: t('The quote and the person over an image with a play button.'), extras: ['image'] },
+-    { id: 'logo-quote', name: t('Quote with a logo'), tags: ['Corporate'], blurb: t('A company logo on top, the quote and signature below.'), extras: ['company'] },
+-    { id: 'giant-mark', name: t('Huge quotation mark'), tags: ['Daring', 'Editorial'], blurb: t('A huge quotation mark on the left, a big quote on the right.') },
+-    { id: 'gradient-card', name: t('Gradient card'), tags: ['Gradient', 'Modern'], blurb: t('The quote in a brand-colored gradient card.') },
+-    { id: 'minimal-line', name: t('Plain line'), tags: ['Minimal'], blurb: t('A plain quote with an accent line and a one-line signature.') },
+-    { id: 'stats', name: t('Review with a number'), tags: ['SaaS', 'Corporate'], blurb: t('A customer quote next to a big result number and the company.'), extras: ['metric', 'metricLabel', 'company'] },
+-    { id: 'portrait', name: t('Portrait on top'), tags: ['Minimal', 'Portfolio'], blurb: t('A round portrait, a quote badge and a centered quote.'), extras: ['image'] },
++    { id: 'centered-xl', name: t('Big centered'), tags: ['Modern', 'Minimal'], blurb: t('A huge centered quote, a ringed quotation mark and a portrait below.'), C: QuoteCentered },
++    { id: 'split-photo', name: t('Duo with photo'), tags: ['Modern', 'Corporate'], blurb: t('A portrait photo on the left, the quote and signature on the right.'), C: QuoteSplit, extras: ['image'] },
++    { id: 'stars-card', name: t('Starred card'), tags: ['SaaS', 'E-commerce'], blurb: t('A five-star review card with a quote badge on top.'), C: QuoteStars },
++    { id: 'spotlight', name: t('Dark spotlight'), tags: ['Dark', 'Gradient'], blurb: t('A quote glowing under a beam of light on a dark background.'), C: QuoteSpotlight, style: { palette: 'dark' } },
++    { id: 'pull-quote', name: t('Editorial quote'), tags: ['Editorial', 'Minimal'], blurb: t('A magazine-style quote between thick lines, signature on the left.'), C: QuotePull },
++    { id: 'social-post', name: t('Social post'), tags: ['Modern', 'SaaS'], blurb: t('A post card that looks like a verified account.'), C: QuoteSocial, extras: ['handle'] },
++    { id: 'video', name: t('Video review'), tags: ['Modern', 'Daring'], blurb: t('The quote and the person over an image with a play button.'), C: QuoteVideo, extras: ['image'] },
++    { id: 'logo-quote', name: t('Quote with a logo'), tags: ['Corporate'], blurb: t('A company logo on top, the quote and signature below.'), C: QuoteLogo, extras: ['company'] },
++    { id: 'giant-mark', name: t('Huge quotation mark'), tags: ['Daring', 'Editorial'], blurb: t('A huge quotation mark on the left, a big quote on the right.'), C: QuoteGiant },
++    { id: 'gradient-card', name: t('Gradient card'), tags: ['Gradient', 'Modern'], blurb: t('The quote in a brand-colored gradient card.'), C: QuoteGradient },
++    { id: 'minimal-line', name: t('Plain line'), tags: ['Minimal'], blurb: t('A plain quote with an accent line and a one-line signature.'), C: QuoteMinimal },
++    { id: 'stats', name: t('Review with a number'), tags: ['SaaS', 'Corporate'], blurb: t('A customer quote next to a big result number and the company.'), C: QuoteStats, extras: ['metric', 'metricLabel', 'company'] },
++    { id: 'portrait', name: t('Portrait on top'), tags: ['Minimal', 'Portfolio'], blurb: t('A round portrait, a quote badge and a centered quote.'), C: QuotePortrait, extras: ['image'] },
+   ],
+ }

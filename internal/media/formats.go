@@ -78,7 +78,7 @@ const MaxSVGBytes = 8 << 20
 // for other types, which are not checked).
 func sniffImage(path, mime string) (real string, ok bool) {
 	switch mime {
-	case "image/jpeg", "image/png", "image/gif", "image/webp", "image/bmp", "image/tiff":
+	case "image/jpeg", "image/png", "image/gif", "image/webp", "image/bmp", "image/tiff", "font/woff2", "font/woff":
 	default:
 		return "", true
 	}
@@ -100,6 +100,13 @@ func SniffUpload(filename string, head []byte) (real string, ok bool) {
 }
 
 func sniffBytes(head []byte, mime string) (real string, ok bool) {
+	// Fonts: only a real WOFF2 / WOFF file (its signature) is accepted, never another type renamed.
+	switch mime {
+	case "font/woff2":
+		return "", bytes.HasPrefix(head, []byte("wOF2"))
+	case "font/woff":
+		return "", bytes.HasPrefix(head, []byte("wOFF"))
+	}
 	switch mime {
 	case "image/jpeg", "image/png", "image/gif", "image/webp", "image/bmp", "image/tiff":
 	default:

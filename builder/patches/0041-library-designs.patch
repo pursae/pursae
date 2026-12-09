@@ -1,0 +1,2857 @@
+diff --git a/src/builder/i18n/tr.ts b/src/builder/i18n/tr.ts
+index f29b2fb..aa6390c 100644
+--- a/src/builder/i18n/tr.ts
++++ b/src/builder/i18n/tr.ts
+@@ -1883,6 +1883,350 @@ const tr: Record<string, string> = {
+   'Add font': 'Yazı tipini ekle',
+   'A site can have at most {n} uploaded fonts. Remove one first.': 'Bir sitede en fazla {n} yüklenmiş yazı tipi olabilir. Önce birini kaldırın.',
+   'Upload font (.woff2, .woff)': 'Yazı tipi yükle (.woff2, .woff)',
++  // Design library sectors and sector designs (patch 0041)
++  'Sector filter': 'Sektör filtresi',
++  'Sector': 'Sektör',
++  'Second card heading': 'İkinci kart başlığı',
++  'Not sure yet?': 'Henüz karar vermediniz mi?',
++  'Second card text': 'İkinci kart metni',
++  'Tell us what you need and we will help you choose.': 'Neye ihtiyacınız olduğunu anlatın, seçmenize yardım edelim.',
++  'Two choices': 'İki seçenek',
++  'Two cards side by side: a brand-colored one with the main button and an outlined one with the second offer.': 'Yan yana iki kart: ana düğmeli marka renginde biri, ikinci teklifle çerçeveli diğeri.',
++  'New to design? Start with the basics.': 'Tasarıma yeni mi başlıyorsunuz? Temelden başlayın.',
++  'Eight weeks, two evenings a week, no experience needed.': 'Sekiz hafta, haftada iki akşam, deneyim gerekmez.',
++  'Join the beginner class': 'Başlangıç sınıfına katıl',
++  'Already building websites?': 'Zaten web sitesi mi yapıyorsunuz?',
++  'Our advanced class covers design systems, accessibility and working with developers.': 'İleri seviye sınıfımız tasarım sistemlerini, erişilebilirliği ve geliştiricilerle çalışmayı kapsar.',
++  'See the advanced class': 'İleri seviye sınıfı gör',
++  'Call us now': 'Hemen arayın',
++  'A big phone number to tap, the opening hours and a button for booking online instead.': 'Dokununca aranan büyük bir telefon numarası, çalışma saatleri ve online randevu için bir düğme.',
++  'Need an appointment today?': 'Bugün randevu mu lazım?',
++  'Call us and we will find a time that suits you, often on the same day.': 'Arayın, size uyan bir saat bulalım; çoğu zaman aynı gün.',
++  'Or book online': 'Ya da online randevu alın',
++  'Weekdays 08:00 – 20:00 · Saturday 09:00 – 14:00': 'Hafta içi 08:00 – 20:00 · Cumartesi 09:00 – 14:00',
++  'Gradient banner': 'Gradyan şerit',
++  'A rounded banner in a brand-colored gradient with soft rings, light text and an inverted main button.': 'Marka renginde gradyanlı, yumuşak halkalı yuvarlak bir şerit; açık renk metin ve ters renkli ana düğme.',
++  'Have a project in mind?': 'Aklınızda bir proje mi var?',
++  'Tell us about it. We reply within a day with first ideas, a timeline and a clear price.': 'Bize anlatın. Bir gün içinde ilk fikirler, bir takvim ve net bir fiyatla dönüyoruz.',
++  'Start a project': 'Proje başlat',
++  'Cart button': 'Sepet düğmesi',
++  'Menu with prices': 'Fiyatlı menü',
++  'A food photo next to a dotted price list. Each card: the title is the price, the first line of the text the dish, the rest its description.': 'Noktalı fiyat listesinin yanında bir yemek fotoğrafı. Her kartta başlık fiyat; metnin ilk satırı yemek, gerisi açıklaması.',
++  'Dinner menu': 'Akşam menüsü',
++  'Made today, from the market.': 'Bugün, pazardan gelenlerle.',
++  'Our menu changes with the seasons. Ask us about the dishes of the day and the wines that go with them.': 'Menümüz mevsimle değişir. Günün yemeklerini ve onlara eşlik eden şarapları bize sorun.',
++  '$14': '₺420',
++  'Burrata and heirloom tomatoes\nBasil oil and toasted sourdough': 'Burrata ve ata tohumu domatesler\nFesleğen yağı ve kızarmış ekşi maya ekmeği',
++  '$12': '₺380',
++  'Grilled octopus\nSmoked paprika, potatoes, lemon and parsley': 'Izgara ahtapot\nİsli kırmızı biber, patates, limon ve maydanoz',
++  '$28': '₺890',
++  'Sea bass from the grill\nLemon butter, capers and seasonal greens': 'Izgarada levrek\nLimonlu tereyağı, kapari ve mevsim yeşillikleri',
++  '$24': '₺760',
++  'Slow-cooked lamb shoulder\nRosemary, roasted garlic, white beans': 'Ağır ateşte kuzu kol\nBiberiye, közlenmiş sarımsak, kuru fasulye',
++  '$18': '₺560',
++  'Wild mushroom risotto\nAged parmesan, thyme, a little truffle': 'Yabani mantarlı risotto\nYıllanmış parmesan, kekik, bir tutam trüf',
++  '$9': '₺290',
++  'Pistachio baklava\nWarm, with clotted cream and honey': 'Fıstıklı baklava\nSıcak, kaymak ve balla',
++  'Services with prices': 'Fiyatlı hizmetler',
++  'Service cards with an icon and a highlighted price line: the first line of each text is the price or duration.': 'Simgeli hizmet kartları ve vurgulu bir fiyat satırı: her metnin ilk satırı fiyat ya da süre.',
++  'Treatments and prices': 'Tedaviler ve fiyatlar',
++  'Care for the whole family, with clear prices.': 'Tüm aile için bakım, net fiyatlarla.',
++  'Every visit starts with a short talk about what you need. Prices include a follow-up check.': 'Her ziyaret neye ihtiyacınız olduğunu konuştuğumuz kısa bir sohbetle başlar. Fiyatlara kontrol muayenesi dahildir.',
++  'General check-up': 'Genel check-up',
++  'From $90 · 45 minutes\nA full check with blood pressure, blood tests and time to talk about your results.': '₺2.400\'den · 45 dakika\nTansiyon, kan tahlilleri ve sonuçlarınızı konuşmak için zaman ayrılan kapsamlı bir kontrol.',
++  'Dental cleaning': 'Diş temizliği',
++  'From $70 · 30 minutes\nGentle cleaning and polishing, with tips for healthy gums at home.': '₺1.800\'den · 30 dakika\nNazik temizlik ve parlatma, evde sağlıklı diş etleri için ipuçlarıyla.',
++  'Physiotherapy': 'Fizyoterapi',
++  'From $65 · 50 minutes\nOne-to-one sessions for back, neck and sports injuries.': '₺1.600\'den · 50 dakika\nBel, boyun ve spor sakatlıkları için birebir seanslar.',
++  'Child health': 'Çocuk sağlığı',
++  'From $80 · 40 minutes\nVaccinations, growth checks and advice in a calm, child-friendly room.': '₺2.000\'den · 40 dakika\nSakin, çocuk dostu bir odada aşılar, gelişim takibi ve öneriler.',
++  'Nutrition advice': 'Beslenme danışmanlığı',
++  'From $60 · 45 minutes\nA plan that fits your life, with a follow-up after four weeks.': '₺1.500\'den · 45 dakika\nHayatınıza uyan bir plan ve dört hafta sonra bir kontrol.',
++  'Home visits': 'Ev ziyareti',
++  'From $120 · on request\nFor patients who cannot come to the clinic, anywhere in the city.': '₺3.000\'den · talep üzerine\nKliniğe gelemeyen hastalar için, şehrin her yerinde.',
++  'Team with photos': 'Fotoğraflı ekip',
++  'Portrait photos with name, role and a short bio; the first line of each text is the role.': 'Ad, görev ve kısa özgeçmişle portre fotoğrafları; her metnin ilk satırı görev.',
++  'People you can talk to.': 'Konuşabileceğiniz insanlar.',
++  'Experienced, easy to reach and on your side from the first call to the last signature.': 'Deneyimli, kolay ulaşılır ve ilk telefondan son imzaya kadar yanınızda.',
++  'Elena Novak': 'Elif Yalçın',
++  'Managing partner\nContracts and company law, 22 years of practice.': 'Kurucu ortak\nSözleşmeler ve şirketler hukuku, 22 yıllık deneyim.',
++  'Daniel Reyes': 'Murat Demir',
++  'Partner\nFamily law and mediation.': 'Ortak\nAile hukuku ve arabuluculuk.',
++  'Sara Lindqvist': 'Zeynep Aksoy',
++  'Senior associate\nEmployment and labour disputes.': 'Kıdemli avukat\nİş hukuku ve işçi-işveren uyuşmazlıkları.',
++  'Marcus Webb': 'Emre Kaya',
++  'Associate\nReal estate and property law.': 'Avukat\nGayrimenkul ve mülkiyet hukuku.',
++  'Project grid': 'Proje ızgarası',
++  'A wide lead project and a two-column grid of photos; each with its name, category and an arrow.': 'Geniş bir öne çıkan proje ve iki sütunlu fotoğraf ızgarası; her birinde adı, kategorisi ve bir ok.',
++  'Selected work': 'Seçili işler',
++  'Projects we are proud of.': 'Gurur duyduğumuz projeler.',
++  'Brand identities, websites and campaigns for companies big and small.': 'Büyük küçük şirketler için marka kimlikleri, web siteleri ve kampanyalar.',
++  'Northwind Coffee': 'Poyraz Kahve',
++  'Brand identity · Packaging': 'Marka kimliği · Ambalaj',
++  'Atlas Architects': 'Atlas Mimarlık',
++  'Website · Photography': 'Web sitesi · Fotoğraf',
++  'Bloom Studio': 'Bahar Stüdyo',
++  'Visual identity': 'Görsel kimlik',
++  'Harbour Festival': 'Liman Festivali',
++  'Campaign · Event design': 'Kampanya · Etkinlik tasarımı',
++  'Lumen Interiors': 'Lümen İç Mimarlık',
++  'Website · Art direction': 'Web sitesi · Sanat yönetimi',
++  'Event schedule': 'Etkinlik programı',
++  'A programme in rows: the card title is the time, the first line of the text the session, the rest speaker and room.': 'Satırlar halinde bir program: kart başlığı saat; metnin ilk satırı oturum, gerisi konuşmacı ve salon.',
++  'Programme · Day one': 'Program · Birinci gün',
++  'A full day of ideas.': 'Fikirlerle dolu bir gün.',
++  'Talks in the main hall, workshops in the afternoon and dinner together at the end of the day.': 'Ana salonda konuşmalar, öğleden sonra atölyeler ve günün sonunda birlikte akşam yemeği.',
++  'Doors open and coffee\nPick up your badge and meet the other guests.': 'Kapılar açılıyor, kahve ikramı\nYaka kartınızı alın, diğer katılımcılarla tanışın.',
++  'Opening keynote: Design for everyone\nMaya Chen, design director · Main hall': 'Açılış konuşması: Herkes için tasarım\nDeniz Arslan, tasarım direktörü · Ana salon',
++  'Panel: The future of the web\nFour founders on what comes next · Main hall': 'Panel: Webin geleceği\nDört kurucu, sırada ne olduğunu konuşuyor · Ana salon',
++  'Lunch on the terrace\nSeasonal food from local kitchens': 'Terasta öğle yemeği\nYerel mutfaklardan mevsim yemekleri',
++  'Hands-on workshops\nChoose one of six small-group sessions · Studios A–F': 'Uygulamalı atölyeler\nAltı küçük grup oturumundan birini seçin · Stüdyo A–F',
++  'Closing talk and dinner\nMusic, drinks and one long table · Rooftop': 'Kapanış konuşması ve akşam yemeği\nMüzik, içecekler ve uzun bir masa · Çatı katı',
++  'Product cards': 'Ürün kartları',
++  'Product photos on a soft tile with name, price (first line of the text), a short note and an add-to-cart button.': 'Yumuşak zeminli ürün fotoğrafları; ad, fiyat (metnin ilk satırı), kısa bir not ve sepete ekle düğmesi.',
++  'New arrivals': 'Yeni gelenler',
++  'Made to last, chosen with care.': 'Uzun ömürlü, özenle seçilmiş.',
++  'Free delivery on orders over $50 and easy returns within 30 days.': '₺1.500 üzeri siparişlerde kargo bedava, 30 gün içinde kolay iade.',
++  'Classic white watch': 'Klasik beyaz saat',
++  '$129\nSteel case, leather strap': '₺3.490\nÇelik kasa, deri kayış',
++  'Wireless headphones': 'Kablosuz kulaklık',
++  '$89\n30 hours of battery': '₺2.290\n30 saat pil ömrü',
++  'Running shoes': 'Koşu ayakkabısı',
++  '$110\nLight and breathable': '₺2.990\nHafif ve nefes alan',
++  'Sunglasses': 'Güneş gözlüğü',
++  '$65\nPolarised lenses': '₺1.690\nPolarize camlar',
++  'Plans with a filled highlight': 'Dolgulu vurgulu paketler',
++  'Three plans with icons; the middle one is filled with the brand color and raised. The first line of each text is the price.': 'Simgeli üç paket; ortadaki marka rengiyle dolu ve öne çıkmış. Her metnin ilk satırı fiyat.',
++  'Learn at your own pace.': 'Kendi hızınızda öğrenin.',
++  'Start with one class or join the full course. You can switch plans at any time.': 'Tek bir dersle başlayın ya da kursun tamamına katılın. Paketinizi istediğiniz zaman değiştirebilirsiniz.',
++  'Single class': 'Tek ders',
++  '$29\nOne live class\nRecording for 30 days\nClass notes': '₺790\nBir canlı ders\n30 gün kayıt erişimi\nDers notları',
++  'Monthly': 'Aylık',
++  '$79 / month\nAll live classes\nAll recordings\nWeekly mentor feedback': '₺1.990 / ay\nTüm canlı dersler\nTüm kayıtlar\nHer hafta mentor geri bildirimi',
++  'Full course': 'Kursun tamamı',
++  '$590\nEight weeks, start to finish\nOne-to-one reviews\nCertificate at the end': '₺12.900\nBaştan sona sekiz hafta\nBirebir değerlendirmeler\nSonunda sertifika',
++  'Address heading': 'Adres başlığı',
++  'Visit us': 'Bizi ziyaret edin',
++  'Hours heading': 'Saatler başlığı',
++  'Contact heading': 'İletişim başlığı',
++  'Opening hours table': 'Çalışma saatleri tablosu',
++  'Monday – Friday | 09:00 – 18:00\nSaturday | 10:00 – 16:00\nSunday | Closed': 'Pazartesi – Cuma | 09:00 – 18:00\nCumartesi | 10:00 – 16:00\nPazar | Kapalı',
++  'One line per day or range: Days | Hours': 'Her gün ya da gün aralığı için bir satır: Günler | Saatler',
++  'Directions link': 'Yol tarifi bağlantısı',
++  'Get directions': 'Yol tarifi al',
++  'Legal notice': 'Yasal bilgi',
++  'Company name · Registered office address · Registration number · Tax number': 'Şirket adı · Merkez adresi · Sicil numarası · Vergi numarası',
++  'Registration, licence or tax details your business must show.': 'İşletmenizin göstermesi gereken sicil, ruhsat ya da vergi bilgileri.',
++  'Newsletter note': 'Bülten notu',
++  'One email a month. Unsubscribe with one click.': 'Ayda bir e-posta. Tek tıkla abonelikten çıkın.',
++  'Hours and address': 'Saatler ve adres',
++  'Brand and social icons, the address with a directions link, an opening-hours table and contact details.': 'Marka ve sosyal simgeler, yol tarifi bağlantılı adres, çalışma saatleri tablosu ve iletişim bilgileri.',
++  'Olive & Thyme': 'Zeytin & Kekik',
++  'A seasonal Mediterranean kitchen in the old town. Fresh fish, garden vegetables and a long wine list.': 'Eski şehirde mevsimlik bir Akdeniz mutfağı. Taze balık, bahçe sebzeleri ve uzun bir şarap listesi.',
++  '© Olive & Thyme. All rights reserved.': '© Zeytin & Kekik. Tüm hakları saklıdır.',
++  '18 Harbour Street\nOld Town, Istanbul': 'Liman Sokak No: 18\nEski Şehir, İstanbul',
++  'Tuesday – Friday | 12:00 – 23:00\nSaturday – Sunday | 11:00 – 23:30\nMonday | Closed': 'Salı – Cuma | 12:00 – 23:00\nCumartesi – Pazar | 11:00 – 23:30\nPazartesi | Kapalı',
++  'Reservations': 'Rezervasyon',
++  'Gift cards': 'Hediye kartları',
++  'Big newsletter': 'Büyük bülten',
++  'A section-sized newsletter heading with the signup field next to it; brand, links and social icons below.': 'Bölüm boyutunda bir bülten başlığı ve yanında kayıt alanı; altta marka, bağlantılar ve sosyal simgeler.',
++  'Café Lumen': 'Lümen Kafe',
++  'Fresh from the roastery, once a month.': 'Kavurma atölyesinden taze, ayda bir.',
++  'New beans, seasonal drinks and the odd recipe from our bakers. One short email, no spam.': 'Yeni çekirdekler, mevsim içecekleri ve fırıncılarımızdan ara sıra bir tarif. Tek kısa bir e-posta, spam yok.',
++  '© Café Lumen. All rights reserved.': '© Lümen Kafe. Tüm hakları saklıdır.',
++  'Shop beans': 'Çekirdek satın al',
++  'Our story': 'Hikâyemiz',
++  'Visit': 'Ziyaret',
++  'Quiet with legal line': 'Yasal satırlı sade',
++  'A calm, light footer with contact on the right and a small registration or licence notice next to the legal links.': 'İletişim bilgileri sağda, yasal bağlantıların yanında küçük bir sicil ya da ruhsat notu olan sakin, açık renkli bir alt bilgi.',
++  'Stone & Partners': 'Taş & Ortakları',
++  'Business, family and employment law since 1999.': '1999\'dan beri ticaret, aile ve iş hukuku.',
++  'Stone & Partners Law Office · Registered with the Istanbul Bar Association · Office: 41 Bridge Street, Istanbul · Tax number 123 456 7890': 'Taş & Ortakları Hukuk Bürosu · İstanbul Barosuna kayıtlı · Ofis: Köprü Sokak No: 41, İstanbul · Vergi no 123 456 7890',
++  '© Stone & Partners. All rights reserved.': '© Taş & Ortakları. Tüm hakları saklıdır.',
++  'Cookies': 'Çerezler',
++  'Full name': 'Ad soyad',
++  'Allergies, a high chair, a special occasion…': 'Alerjiler, mama sandalyesi, özel bir gün…',
++  'A few lines about your situation…': 'Durumunuzla ilgili birkaç satır…',
++  'How can we help you?': 'Size nasıl yardımcı olabiliriz?',
++  'Phone field label': 'Telefon alanı etiketi',
++  'Guests label': 'Kişi sayısı etiketi',
++  'Guests': 'Kişi sayısı',
++  'Topic label': 'Konu etiketi',
++  'Topic': 'Konu',
++  'Days and times': 'Günler ve saatler',
++  'Friday 19:00, Friday 20:30, Saturday 19:00, Saturday 20:30, Sunday 13:00': 'Cuma 19:00, Cuma 20:30, Cumartesi 19:00, Cumartesi 20:30, Pazar 13:00',
++  'Party sizes': 'Kişi seçenekleri',
++  '2 guests, 3 guests, 4 guests, 5 guests, 6 guests, 7 or more': '2 kişi, 3 kişi, 4 kişi, 5 kişi, 6 kişi, 7 kişi ve üzeri',
++  'Topics': 'Konular',
++  'General question, Appointment, Prices, Other': 'Genel soru, Randevu, Fiyatlar, Diğer',
++  'Promises': 'Sözler',
++  'Free first conversation\nConfidential from the first call\nAn answer within one business day': 'İlk görüşme ücretsiz\nİlk telefondan itibaren gizli\nBir iş günü içinde yanıt',
++  'Phone heading': 'Telefon başlığı',
++  'Call us': 'Bizi arayın',
++  'Email heading': 'E-posta başlığı',
++  'Phone note': 'Telefon notu',
++  'Email note': 'E-posta notu',
++  'We answer within one business day': 'Bir iş günü içinde yanıtlıyoruz',
++  'Table reservation': 'Masa rezervasyonu',
++  'A food photo with hours and phone next to a booking form: day and time, party size, name, phone and special requests.': 'Saat ve telefonla bir yemek fotoğrafının yanında rezervasyon formu: gün ve saat, kişi sayısı, ad, telefon ve özel istekler.',
++  'Book your table.': 'Masanızı ayırtın.',
++  'For groups of more than eight, or to book the whole terrace, please give us a call.': 'Sekiz kişiden kalabalık gruplar ya da terasın tamamı için lütfen bizi arayın.',
++  'Request a table': 'Masa ayırt',
++  'Tue–Sun · 12:00 – 23:00': 'Salı–Pazar · 12:00 – 23:00',
++  'Day and time': 'Gün ve saat',
++  'Special requests': 'Özel istekler',
++  'We confirm every booking by phone or email within two hours.': 'Her rezervasyonu iki saat içinde telefon ya da e-postayla onaylıyoruz.',
++  'Consultation request': 'Danışma talebi',
++  'Promises with check marks and a call line on the left; a form with phone and a topic picker in a card on the right.': 'Solda onay işaretli sözler ve arama satırı; sağda kartta telefon ve konu seçimli bir form.',
++  'Free first consultation': 'Ücretsiz ilk görüşme',
++  'Tell us about your case.': 'Bize durumunuzu anlatın.',
++  'Write a few lines about your situation. A lawyer, not an assistant, will call you back within one business day.': 'Durumunuzu birkaç satırla yazın. Bir asistan değil, bir avukat bir iş günü içinde sizi arar.',
++  'Request a consultation': 'Görüşme talep et',
++  'The first conversation is free\nEverything you share stays confidential\nFees agreed in writing before we start': 'İlk görüşme ücretsiz\nPaylaştığınız her şey gizli kalır\nÜcret, başlamadan önce yazılı olarak belirlenir',
++  'Or call us on weekdays, 09:00 – 18:00': 'Ya da hafta içi 09:00 – 18:00 arası bizi arayın',
++  'Family law, Contracts, Employment, Real estate, Company law, Something else': 'Aile hukuku, Sözleşmeler, İş hukuku, Gayrimenkul, Şirketler hukuku, Başka bir konu',
++  'Area of law': 'Hukuk alanı',
++  'Everything you send us is treated as confidential.': 'Bize gönderdiğiniz her şey gizli tutulur.',
++  'Contact cards': 'İletişim kartları',
++  'A centered heading, three cards for visiting, calling and writing, and a wide form card below.': 'Ortalanmış bir başlık, ziyaret, arama ve yazma için üç kart ve altında geniş bir form kartı.',
++  'We are here to help.': 'Yardım için buradayız.',
++  'Drop by, give us a call or send a message. Whatever suits you best.': 'Uğrayın, arayın ya da mesaj bırakın. Size hangisi uygunsa.',
++  '24 Linden Avenue, Kadikoy': 'Ihlamur Caddesi No: 24, Kadıköy',
++  'Mon–Sat · 08:00 – 20:00': 'Pzt–Cmt · 08:00 – 20:00',
++  'Same-day appointments, if you call before noon': 'Öğleden önce ararsanız aynı gün randevu',
++  'Mon–Sat · 09:00 – 19:00': 'Pzt–Cmt · 09:00 – 19:00',
++  '24 Market Street, Old Town': 'Çarşı Sokak No: 24, Eski Şehir',
++  '14–15 March 2027': '14–15 Mart 2027',
++  'Event': 'Etkinlik',
++  'Venue': 'Mekân',
++  'Golden Horn Congress Centre': 'Haliç Kongre Merkezi',
++  'Start date note': 'Başlangıç tarihi notu',
++  'Next class starts on 6 January': 'Yeni sınıf 6 Ocak\'ta başlıyor',
++  'Restaurant welcome': 'Restoran karşılama',
++  'A full-screen food photo with a centered welcome, a booking button and a glass strip of hours, address and phone.': 'Tam ekran bir yemek fotoğrafı üzerinde ortalanmış karşılama, rezervasyon düğmesi ve saat, adres, telefonun yer aldığı cam bir şerit.',
++  'Seasonal Mediterranean kitchen': 'Mevsimlik Akdeniz mutfağı',
++  'Slow dinners,': 'Acele etmeyen akşamlar,',
++  'honest flavours.': 'dürüst lezzetler.',
++  'Fish from the morning market, vegetables from our own garden and a wine list chosen with love. In the heart of the old town since 2009.': 'Sabah halinden balık, kendi bahçemizden sebzeler ve sevgiyle seçilmiş bir şarap listesi. 2009\'dan beri eski şehrin kalbinde.',
++  'Book a table': 'Masa ayırt',
++  'See the menu': 'Menüyü gör',
++  '18 Harbour Street, Old Town': 'Liman Sokak No: 18, Eski Şehir',
++  'Trust and credentials': 'Güven ve yetkinlik',
++  'A portrait photo with a years-of-experience card and a rating chip; credentials with check marks under the buttons.': 'Deneyim yılı kartı ve puan rozeti olan bir portre fotoğrafı; düğmelerin altında onay işaretli yetkinlikler.',
++  'Business and family law': 'Ticaret ve aile hukuku',
++  'Clear advice': 'Net hukuki destek,',
++  'when it matters most.': 'en çok gerektiğinde.',
++  'For 25 years we have helped families and companies with contracts, disputes and hard decisions: plain answers and fees agreed in writing before we start.': '25 yıldır ailelere ve şirketlere sözleşmeler, uyuşmazlıklar ve zor kararlarda yardım ediyoruz: açık cevaplar ve işe başlamadan yazılı olarak belirlenen ücretler.',
++  'Book a consultation': 'Görüşme ayarla',
++  'Our practice areas': 'Çalışma alanlarımız',
++  'years of practice in the city': 'yıllık şehir deneyimi',
++  '4.9 / 5 from 180 clients': '180 müvekkilden 4,9 / 5',
++  'First meeting free': 'İlk görüşme ücretsiz',
++  'Fixed fees in writing': 'Yazılı sabit ücret',
++  'Reply within one day': 'Bir gün içinde yanıt',
++  'Strictly confidential': 'Tamamen gizli',
++  'Event announcement': 'Etkinlik duyurusu',
++  'A big event title with date and venue chips, a poster photo and a ticket card with two figures.': 'Tarih ve mekân rozetli büyük bir etkinlik başlığı, afiş fotoğrafı ve iki rakamlı bir bilet kartı.',
++  'Tickets on sale now': 'Biletler satışta',
++  'Design Week': 'Tasarım Haftası',
++  'Istanbul 2027': 'İstanbul 2027',
++  'Two days of talks, hands-on workshops and long conversations with the people shaping product design today.': 'İki gün boyunca konuşmalar, uygulamalı atölyeler ve bugünün ürün tasarımına yön veren insanlarla uzun sohbetler.',
++  'Get your ticket': 'Biletini al',
++  'See the programme': 'Programı gör',
++  'speakers': 'konuşmacı',
++  'workshops': 'atölye',
++  'Keynotes': 'Ana konuşmalar',
++  'Workshops': 'Atölyeler',
++  'Networking': 'Tanışma',
++  'Live music': 'Canlı müzik',
++  'Course with numbers': 'Rakamlı kurs',
++  'A course or class intro with three key figures, a photo, a start-date card and a learner badge.': 'Üç temel rakam, bir fotoğraf, başlangıç tarihi kartı ve katılımcı rozetiyle bir kurs ya da sınıf tanıtımı.',
++  'Online course · 8 weeks': 'Online kurs · 8 hafta',
++  'Learn to design': 'İnsanların seveceği',
++  'websites people love.': 'web siteleri tasarlayın.',
++  'Short video lessons, a live review with a mentor every week and a real project for your portfolio at the end. No experience needed.': 'Kısa video dersler, her hafta bir mentorla canlı değerlendirme ve sonunda portfolyonuz için gerçek bir proje. Deneyim gerekmez.',
++  'Join the next class': 'Yeni sınıfa katıl',
++  'See the curriculum': 'Müfredatı gör',
++  'students so far': 'öğrenci',
++  'average rating': 'ortalama puan',
++  'video lessons': 'video ders',
++  'Join 4,800 students': '4.800 öğrenciye katılın',
++  'Restaurant': 'Restoran',
++  'Café': 'Kafe',
++  'Law firm': 'Hukuk bürosu',
++  'Health': 'Sağlık',
++  'Events': 'Etkinlik',
++  'Education': 'Eğitim',
++  'Third photo': 'Üçüncü fotoğraf',
++  'Signature': 'İmza',
++  'Signature note': 'İmza notu',
++  'Founder': 'Kurucu',
++  'Before label': 'Önce etiketi',
++  'Before': 'Önce',
++  'After label': 'Sonra etiketi',
++  'After': 'Sonra',
++  'Our story with signature': 'İmzalı hikâye',
++  'A tall photo with a second one over its corner, the story and a signature with the owner\'s role.': 'Köşesine ikinci bir fotoğraf binen uzun bir fotoğraf, hikâye ve sahibinin göreviyle bir imza.',
++  'Three generations around the same table.': 'Aynı masanın etrafında üç kuşak.',
++  'It started with our grandmother\'s recipes and twelve chairs. We still cook the same way: slowly, with what the season brings, for guests we know by name.': 'Her şey anneannemizin tarifleri ve on iki sandalyeyle başladı. Hâlâ aynı şekilde pişiriyoruz: yavaşça, mevsim ne getirirse onunla, adlarını bildiğimiz misafirler için.',
++  'Meet the team': 'Ekibimizle tanışın',
++  'Marco Bellini': 'Kerem Aydın',
++  'Head chef and owner': 'Şef ve işletme sahibi',
++  'Before and after': 'Önce ve sonra',
++  'One wide frame split in the middle: the second photo on the left as "before" (dimmed), the main photo on the right as "after".': 'Ortadan ikiye bölünmüş geniş bir kare: solda "önce" olarak ikinci fotoğraf (soluk), sağda "sonra" olarak ana fotoğraf.',
++  'Photo editing': 'Fotoğraf düzenleme',
++  'See the difference good editing makes.': 'İyi bir düzenlemenin farkını görün.',
++  'Natural colours, balanced light and clean details, without making your photos look fake. Most orders are ready in two days.': 'Doğal renkler, dengeli ışık ve temiz detaylar; fotoğraflarınızı yapay göstermeden. Çoğu sipariş iki günde hazır.',
++  'See prices': 'Fiyatları gör',
++  'Photo mosaic': 'Fotoğraf mozaiği',
++  'Three photos in a mosaic next to the text, with a short caption under them.': 'Metnin yanında mozaik halinde üç fotoğraf ve altlarında kısa bir açıklama.',
++  'A little corner for good coffee.': 'İyi kahve için küçük bir köşe.',
++  'Beans roasted every week, pastries baked each morning and big windows for slow afternoons. Bring a book or bring a friend.': 'Her hafta kavrulan çekirdekler, her sabah pişen hamur işleri ve ağır geçen öğleden sonralar için büyük pencereler. Bir kitap ya da bir arkadaş getirin.',
++  'See our menu': 'Menümüzü gör',
++  'Open every day from 07:30': 'Her gün 07:30\'dan itibaren açık',
++  'Phone label': 'Telefon etiketi',
++  'Info bar on top': 'Üstte bilgi şeridi',
++  'Opening hours, address and phone in a dark strip on top; the menu and a booking button below.': 'Üstte koyu bir şeritte çalışma saatleri, adres ve telefon; altında menü ve rezervasyon düğmesi.',
++  'Private dining': 'Özel yemek',
++  'Call and book': 'Ara ya da randevu al',
++  'A phone number with an icon next to the booking button, so visitors can call or book at once.': 'Randevu düğmesinin yanında simgeli bir telefon numarası; ziyaretçi hemen arayabilir ya da randevu alabilir.',
++  'Cedar Family Clinic': 'Sedir Aile Kliniği',
++  'Book an appointment': 'Randevu al',
++  'Call us today': 'Bugün bizi arayın',
++  'Treatments': 'Tedaviler',
++  'Our doctors': 'Doktorlarımız',
++  'Insurance': 'Sigorta',
++  'Over the photo': 'Fotoğrafın üstünde',
++  'A see-through menu with light text and a round button that sits on the photo of the next section.': 'Açık renk metinli ve yuvarlak düğmeli, bir sonraki bölümün fotoğrafının üstüne oturan saydam bir menü.',
++  'Northlight Studio': 'Kuzey Işığı Stüdyo',
++  'Work': 'İşler',
++  'Studio': 'Stüdyo',
++  'Journal': 'Günlük',
++  'Bistro': 'Bistro',
++  'The name in the middle with a small tagline, opening hours on the left and the links in a lined row below.': 'Ortada küçük bir sloganla ad, solda çalışma saatleri ve altta çizgili bir satırda bağlantılar.',
++  'Coffee · Bakery · Brunch': 'Kahve · Fırın · Brunch',
++  'Order ahead': 'Önceden sipariş ver',
++  'Open daily · 07:30 – 19:00': 'Her gün açık · 07:30 – 19:00',
++  'Breakfast': 'Kahvaltı',
++  'Coffee': 'Kahve',
++  'What our customers say': 'Müşterilerimiz ne diyor',
++  '4.9 out of 5 · 320 reviews': '5 üzerinden 4,9 · 320 yorum',
++  'More reviews': 'Diğer yorumlar',
++  'Friendly, quick and exactly what we asked for. We will be back. | Jamie Fox | Google\nGreat value and a team that really listens. | Priya Shah | Facebook': 'Güler yüzlü, hızlı ve tam istediğimiz gibi. Yine geleceğiz. | Selin Koç | Google\nFiyatına göre harika ve gerçekten dinleyen bir ekip. | Burak Şen | Facebook',
++  'Each line: Review | Name | Where it was posted': 'Her satır: Yorum | Ad | Paylaşıldığı yer',
++  'Review cards': 'Yorum kartları',
++  'A heading with the star rating and three review cards: the section\'s quote first, then a list of further reviews.': 'Yıldız puanlı bir başlık ve üç yorum kartı: önce bölümün alıntısı, ardından diğer yorumların listesi.',
++  'What our guests say': 'Misafirlerimiz ne diyor',
++  'The best sea bass I have had outside of Italy. Warm service and a terrace you never want to leave.': 'İtalya dışında yediğim en iyi levrek. Sıcak bir servis ve hiç kalkmak istemeyeceğiniz bir teras.',
++  'Claire Dubois': 'Ayşe Tuncer',
++  'Google review': 'Google yorumu',
++  '4.9 out of 5 · 320 reviews on Google': 'Google\'da 5 üzerinden 4,9 · 320 yorum',
++  'We came for a birthday and they surprised us with a little cake. A lovely evening. | James Carter | Tripadvisor\nFresh, simple and full of flavour. The tasting menu is worth every penny. | Lucia Moreno | Google': 'Bir doğum günü için geldik, bize küçük bir pastayla sürpriz yaptılar. Çok güzel bir akşamdı. | Can Özdemir | Tripadvisor\nTaze, sade ve lezzet dolu. Tadım menüsü her kuruşa değer. | Merve Yıldız | Google',
++  'Quote over a photo': 'Fotoğraf üstünde alıntı',
++  'A big quote with stars, centered over a full-width photo with a dark veil.': 'Koyu bir perdeyle kaplı tam genişlikte bir fotoğrafın ortasında yıldızlı büyük bir alıntı.',
++  'The best conference we have been to in years: brilliant talks, perfect organisation and people we still talk to every week.': 'Yıllardır gittiğimiz en iyi konferans: harika konuşmalar, kusursuz organizasyon ve hâlâ her hafta konuştuğumuz insanlar.',
++  'Tom Becker': 'Onur Çelik',
++  'Product lead, attended in 2026': 'Ürün lideri, 2026 katılımcısı',
+ }
+ 
+ export default tr
+diff --git a/src/builder/variants/DesignLibrary.tsx b/src/builder/variants/DesignLibrary.tsx
+index 0cd2ac5..d6aec09 100644
+--- a/src/builder/variants/DesignLibrary.tsx
++++ b/src/builder/variants/DesignLibrary.tsx
+@@ -1,12 +1,12 @@
+ import { useEffect, useMemo, useRef, useState } from 'react'
+ import { createPortal } from 'react-dom'
+ import { motion } from 'motion/react'
+-import { Check, LayoutTemplate, Monitor, Search, Smartphone, SwatchBook, X } from 'lucide-react'
++import { Check, LayoutTemplate, Monitor, Palette, Search, Smartphone, Store, SwatchBook, X } from 'lucide-react'
+ import { KINDS, isPinned } from '../data'
+ import { useB } from '../store'
+ import type { Section, SectionKind } from '../types'
+ import { cn, ease } from '../ui'
+-import { LIBRARY, STYLE_TAGS, applyVariant, tagLabel, tagList, createVariantSection, currentVariant, kindVariants, variantCount, variantDoc, variantLabel, type StyleTag, type Variant } from './index'
++import { LIBRARY, SECTORS, STYLE_TAGS, applyVariant, sectorLabel, tagLabel, tagList, createVariantSection, currentVariant, kindVariants, variantCount, variantDoc, variantLabel, type Sector, type StyleTag, type Variant } from './index'
+ import { closeLibrary, type LibraryState } from './libraryState'
+ import { PreviewCtx, Thumb } from './Preview'
+ import { frameOf, samplePage } from './samples'
+@@ -38,6 +38,7 @@ export default function DesignLibrary({ state }: { state: LibraryState }) {
+   const [cat, setCat] = useState<LibCat>(state.kind ?? 'themes')
+   const [q, setQ] = useState('')
+   const [tag, setTag] = useState<StyleTag | null>(null)
++  const [sector, setSector] = useState<Sector | null>(null)
+   const [mobile, setMobile] = useState(false)
+   const search = useRef<HTMLInputElement>(null)
+ 
+@@ -80,10 +81,13 @@ export default function DesignLibrary({ state }: { state: LibraryState }) {
+ 
+   const nq = norm(q.trim())
+   const themes = cat === 'themes'
+-  const match = (k: SectionKind, v: Variant) => (!tag || v.tags.includes(tag)) && (!nq || norm(`${v.name} ${v.blurb} ${v.tags.join(' ')} ${tagList(v, ' ')} ${v.id} ${KINDS[k].name}`).includes(nq))
++  const inSector = (v: Variant) => !sector || !!v.sectors?.includes(sector)
++  const sectorText = (v: Variant) => (v.sectors ?? []).map((x) => `${x} ${sectorLabel(x)}`).join(' ')
++  const match = (k: SectionKind, v: Variant) => (!tag || v.tags.includes(tag)) && inSector(v) && (!nq || norm(`${v.name} ${v.blurb} ${v.tags.join(' ')} ${tagList(v, ' ')} ${sectorText(v)} ${v.id} ${KINDS[k].name}`).includes(nq))
+   const groups = (nq || themes ? LIBRARY : LIBRARY.filter((k) => k.kind === cat)).map((k) => ({ k, vs: k.variants.filter((v) => match(k.kind, v)) })).filter((g) => g.vs.length || (!nq && !themes))
+   const pool = nq || themes ? LIBRARY.flatMap((k) => k.variants) : kindVariants(cat)?.variants ?? []
+-  const counts = Object.fromEntries(STYLE_TAGS.map((t) => [t, pool.filter((v) => v.tags.includes(t)).length]))
++  const counts = Object.fromEntries(STYLE_TAGS.map((t) => [t, pool.filter((v) => v.tags.includes(t) && inSector(v)).length]))
++  const sectorCounts = Object.fromEntries(SECTORS.map((x) => [x, pool.filter((v) => v.sectors?.includes(x) && (!tag || v.tags.includes(tag))).length]))
+ 
+   const target = themes ? undefined : targetOf(cat)
+   const context = themes ? null : changing && cat === changing.kind
+@@ -150,7 +154,7 @@ export default function DesignLibrary({ state }: { state: LibraryState }) {
+                   <I size={15} strokeWidth={1.8} className={on ? 'text-accent-soft' : 'text-ink-500'} />
+                   <span className="flex-1 truncate">{KINDS[k.kind].name}</span>
+                   {changing?.kind === k.kind && <span className="size-1.5 rounded-full bg-accent" title={t('Section being changed')} />}
+-                  <span className="text-[11px] tabular-nums text-ink-500">{k.variants.length}</span>
++                  <span className="text-[11px] tabular-nums text-ink-500">{sector ? k.variants.filter(inSector).length : k.variants.length}</span>
+                 </button>
+               )
+             })}
+@@ -191,8 +195,20 @@ export default function DesignLibrary({ state }: { state: LibraryState }) {
+                 <X size={17} />
+               </button>
+             </div>
+-            <div className="mt-3 flex flex-wrap items-center gap-1.5" role="group" aria-label={t('Style filter')}>
+-              <Chip on={!tag} onClick={() => setTag(null)} label={t('All')} n={pool.length} />
++            <div className="mt-3 flex flex-wrap items-center gap-1.5" role="group" aria-label={t('Sector filter')}>
++              <span className="mr-1 flex items-center gap-1.5 text-[11.5px] font-semibold uppercase tracking-[.08em] text-ink-500">
++                <Store size={13} aria-hidden /> {t('Sector')}
++              </span>
++              <Chip on={!sector} onClick={() => setSector(null)} label={t('All')} n={pool.filter((v) => !tag || v.tags.includes(tag)).length} />
++              {SECTORS.map((x) => (
++                <Chip key={x} on={sector === x} disabled={!sectorCounts[x]} onClick={() => setSector(sector === x ? null : x)} label={sectorLabel(x)} n={sectorCounts[x]} />
++              ))}
++            </div>
++            <div className="mt-2 flex flex-wrap items-center gap-1.5" role="group" aria-label={t('Style filter')}>
++              <span className="mr-1 flex items-center gap-1.5 text-[11.5px] font-semibold uppercase tracking-[.08em] text-ink-500">
++                <Palette size={13} aria-hidden /> {t('Style')}
++              </span>
++              <Chip on={!tag} onClick={() => setTag(null)} label={t('All')} n={pool.filter(inSector).length} />
+               {STYLE_TAGS.map((t) => (
+                 <Chip key={t} on={tag === t} disabled={!counts[t]} onClick={() => setTag(tag === t ? null : t)} label={tagLabel(t)} n={counts[t]} />
+               ))}
+@@ -217,7 +233,7 @@ export default function DesignLibrary({ state }: { state: LibraryState }) {
+                 <div className="grid place-items-center py-24 text-center text-[13px] text-ink-400">
+                   <Search size={22} className="mb-3 text-ink-600" />
+                   {t('No design matches this filter.')}
+-                  <button type="button" onClick={() => { setQ(''); setTag(null) }} className="mt-3 rounded-full bg-white/[0.07] px-3 py-1.5 text-[12px] font-medium text-ink-100 hover:bg-white/[0.12]">
++                  <button type="button" onClick={() => { setQ(''); setTag(null); setSector(null) }} className="mt-3 rounded-full bg-white/[0.07] px-3 py-1.5 text-[12px] font-medium text-ink-100 hover:bg-white/[0.12]">
+                     {t('Clear filters')}
+                   </button>
+                 </div>
+diff --git a/src/builder/variants/cta.tsx b/src/builder/variants/cta.tsx
+index 60252be..df06042 100644
+--- a/src/builder/variants/cta.tsx
++++ b/src/builder/variants/cta.tsx
+@@ -1,7 +1,8 @@
+-import { ArrowRight } from 'lucide-react'
++import { ArrowRight, Clock, Phone } from 'lucide-react'
+ import { IMAGES } from '../data'
+ import type { Section } from '../types'
+-import { Btn, E, EImage, W, secPad, useType } from './kit'
++import { Btn, E, EImage, W, cn, secPad, useType } from './kit'
++import { hue } from './hero-parts'
+ import type { KindVariants } from './types'
+ import { t } from '../i18n'
+ 
+@@ -79,9 +80,97 @@ function CtaStrip({ s }: { s: Section }) {
+   )
+ }
+ 
++/* ---------- Sector designs (patch 0041) ---------- */
++/** Two offers side by side: a brand-filled card with the main button, an outlined one with the second. */
++function CtaDual({ s }: { s: Section }) {
++  const { title, body } = useType(s)
++  const card = 'flex flex-col justify-between gap-10 p-8 @3xl:p-11'
++  return (
++    <div style={secPad(s)}>
++      <W className="grid gap-4 @4xl:grid-cols-2 @4xl:gap-5">
++        <div className={cn(card, 'relative overflow-hidden')} style={{ background: 'var(--btn-bg)', color: 'var(--btn-fg)', borderRadius: 'var(--r-card)' }}>
++          <div aria-hidden className="pointer-events-none absolute -bottom-20 -right-20 size-64 rounded-full border-[36px] opacity-[.12]" style={{ borderColor: 'currentColor' }} />
++          <div className="relative">
++            <E s={s} el="title" kind="heading" as="h2" hint="h2" className="block text-balance" style={{ ...title(s.style.titleSize * 0.55, 26), color: 'inherit' }} />
++            <E s={s} el="body" kind="text" as="p" hint="p" className="mt-4 block max-w-[30rem] text-[16.5px] leading-relaxed" style={{ ...body, color: 'inherit', opacity: 0.85 }} />
++          </div>
++          <div className="relative flex items-center gap-3">
++            <Btn s={s} size="lg" style={{ background: 'var(--btn-fg)', color: 'var(--btn-bg)' }} />
++            <ArrowRight size={18} aria-hidden />
++          </div>
++        </div>
++        <div className={card} style={{ background: 'var(--card)', border: '1px solid var(--line)', borderRadius: 'var(--r-card)' }}>
++          <div>
++            <E s={s} el="title2" kind="heading" as="h3" hint="h3" className="block text-balance" style={title(s.style.titleSize * 0.55, 26)} />
++            <E s={s} el="body2" kind="text" as="p" hint="p" className="mt-4 block max-w-[30rem] text-[16.5px] leading-relaxed" style={body} />
++          </div>
++          <div>
++            <Btn s={s} el="secondary" look="secondary" size="lg" />
++          </div>
++        </div>
++      </W>
++    </div>
++  )
++}
++
++/** A big phone number to call, with opening hours and an online alternative. */
++function CtaCall({ s }: { s: Section }) {
++  const { title, body } = useType(s)
++  return (
++    <div style={secPad(s)}>
++      <W className="flex flex-col items-center text-center">
++        <span aria-hidden className="relative grid size-16 place-items-center rounded-full" style={{ background: 'var(--btn-bg)', color: 'var(--btn-fg)', boxShadow: '0 0 0 10px color-mix(in srgb, var(--btn-bg) 16%, transparent), 0 0 0 22px color-mix(in srgb, var(--btn-bg) 7%, transparent)' }}>
++          <Phone size={26} />
++        </span>
++        <E s={s} el="title" kind="heading" as="h2" hint="h2" className="mt-10 block max-w-[760px] text-balance" style={title(s.style.titleSize * 0.72, 28)} />
++        <E s={s} el="body" kind="text" as="p" hint="p" className="mt-4 block max-w-[560px] text-pretty text-[17px] leading-relaxed" style={body} />
++        <E s={s} el="phone" kind="link" as="a" hint="a" className="mt-9 block whitespace-nowrap tabular-nums transition-opacity hover:opacity-80" style={{ ...title(Math.max(40, s.style.titleSize * 0.9), 30), color: 'var(--accent)', lineHeight: 1.05 }} />
++        <span className="mt-4 inline-flex items-center gap-2 text-[14.5px]" style={{ color: 'var(--muted)' }}>
++          <Clock size={15} aria-hidden />
++          <E s={s} el="hours" kind="text" />
++        </span>
++        <div className="mt-9 flex flex-wrap justify-center gap-3">
++          <Btn s={s} look="secondary" />
++        </div>
++      </W>
++    </div>
++  )
++}
++
++/** A rounded banner in a brand gradient with soft rings; light text and an inverted main button. */
++function CtaGradient({ s }: { s: Section }) {
++  const { title } = useType(s)
++  return (
++    <div style={secPad(s)}>
++      <W>
++        <div className="relative isolate overflow-hidden px-7 py-14 text-center @3xl:px-16 @3xl:py-20" style={{ borderRadius: 'calc(var(--r-card) + 6px)', background: `linear-gradient(125deg, var(--btn-bg), ${hue(40, 'var(--btn-bg)')} 55%, ${hue(85, 'var(--btn-bg)')})`, color: 'var(--btn-fg)' }}>
++          <svg aria-hidden viewBox="0 0 400 400" className="pointer-events-none absolute -left-24 -top-32 -z-10 size-[460px] opacity-25" fill="none" stroke="currentColor" strokeWidth="1">
++            {[60, 100, 140, 180].map((r) => (
++              <circle key={r} cx="200" cy="200" r={r} />
++            ))}
++          </svg>
++          <div aria-hidden className="pointer-events-none absolute -bottom-40 -right-24 -z-10 size-[420px] rounded-full blur-3xl" style={{ background: 'color-mix(in srgb, var(--btn-fg) 22%, transparent)' }} />
++          <E s={s} el="title" kind="heading" as="h2" hint="h2" className="mx-auto block max-w-[820px] text-balance" style={{ ...title(s.style.titleSize * 0.85, 30), color: s.style.titleColor || 'inherit' }} />
++          <E s={s} el="body" kind="text" as="p" hint="p" className="mx-auto mt-5 block max-w-[580px] text-pretty text-[17.5px] leading-relaxed" style={{ opacity: 0.88 }} />
++          <div className="mt-10 flex flex-wrap justify-center gap-3">
++            <Btn s={s} style={{ background: 'var(--btn-fg)', color: 'var(--btn-bg)' }} />
++            <Btn s={s} el="secondary" look="ghost" style={{ color: 'inherit', border: '1.5px solid color-mix(in srgb, var(--btn-fg) 55%, transparent)' }} />
++          </div>
++        </div>
++      </W>
++    </div>
++  )
++}
++
+ export const CTA: KindVariants = {
+   kind: 'cta',
+-  fields: [{ key: 'image', label: t('Photo'), el: 'image', def: IMAGES[2].url }],
++  fields: [
++    { key: 'image', label: t('Photo'), el: 'image', def: IMAGES[2].url },
++    { key: 'title2', label: t('Second card heading'), el: 'heading', def: t('Not sure yet?') },
++    { key: 'body2', label: t('Second card text'), el: 'text', multiline: true, def: t('Tell us what you need and we will help you choose.') },
++    { key: 'phone', label: t('Phone'), el: 'link', def: '+90 212 555 01 01' },
++    { key: 'hours', label: t('Opening hours'), el: 'text', def: t('Weekdays 09:00 – 18:00') },
++  ],
+   variants: [
+     { id: 'default', name: t('Centered call'), tags: ['Modern'], blurb: t('A heading, a description and two buttons.') },
+     { id: 'split', name: t('Text and buttons side by side'), tags: ['Corporate', 'Minimal'], blurb: t('The heading on the left, the buttons on the right.'), C: CtaSplit, style: { palette: 'light', padding: 88 } },
+@@ -89,5 +178,61 @@ export const CTA: KindVariants = {
+     { id: 'dark', name: t('Dark call'), tags: ['Dark', 'Daring'], blurb: t('A heading and two buttons on a dark background.'), C: CtaSplit, style: { palette: 'dark', padding: 104 } },
+     { id: 'image', name: t('With a photo'), tags: ['Agency', 'Portfolio'], blurb: t('A photo next to the heading and buttons.'), C: CtaImage, extras: ['image'], style: { palette: 'light', padding: 96 } },
+     { id: 'strip', name: t('Thin strip'), tags: ['Minimal', 'SaaS'], blurb: t('One line: the heading and a single button.'), C: CtaStrip, hide: ['body', 'secondary'], style: { palette: 'brand', padding: 48 } },
++    {
++      id: 'dual',
++      name: t('Two choices'),
++      tags: ['Modern', 'Corporate'],
++      sectors: ['Education', 'Agency', 'Health', 'Law'],
++      blurb: t('Two cards side by side: a brand-colored one with the main button and an outlined one with the second offer.'),
++      C: CtaDual,
++      extras: ['title2', 'body2'],
++      style: { palette: 'light', padding: 96 },
++      sample: {
++        content: {
++          title: t('New to design? Start with the basics.'),
++          body: t('Eight weeks, two evenings a week, no experience needed.'),
++          primary: t('Join the beginner class'),
++          title2: t('Already building websites?'),
++          body2: t('Our advanced class covers design systems, accessibility and working with developers.'),
++          secondary: t('See the advanced class'),
++        },
++      },
++    },
++    {
++      id: 'call',
++      name: t('Call us now'),
++      tags: ['Minimal', 'Corporate'],
++      sectors: ['Health', 'Restaurant', 'Law', 'Café'],
++      blurb: t('A big phone number to tap, the opening hours and a button for booking online instead.'),
++      C: CtaCall,
++      extras: ['phone', 'hours'],
++      hide: ['secondary'],
++      style: { palette: 'soft', padding: 104 },
++      sample: {
++        content: {
++          title: t('Need an appointment today?'),
++          body: t('Call us and we will find a time that suits you, often on the same day.'),
++          primary: t('Or book online'),
++          hours: t('Weekdays 08:00 – 20:00 · Saturday 09:00 – 14:00'),
++        },
++      },
++    },
++    {
++      id: 'gradient',
++      name: t('Gradient banner'),
++      tags: ['Gradient', 'Daring'],
++      sectors: ['Agency', 'E-commerce', 'Events', 'Education'],
++      blurb: t('A rounded banner in a brand-colored gradient with soft rings, light text and an inverted main button.'),
++      C: CtaGradient,
++      style: { palette: 'light', padding: 96 },
++      sample: {
++        content: {
++          title: t('Have a project in mind?'),
++          body: t('Tell us about it. We reply within a day with first ideas, a timeline and a clear price.'),
++          primary: t('Start a project'),
++          secondary: t('See our work'),
++        },
++      },
++    },
+   ],
+ }
+diff --git a/src/builder/variants/features.tsx b/src/builder/variants/features.tsx
+index 99a70a8..5ed6afe 100644
+--- a/src/builder/variants/features.tsx
++++ b/src/builder/variants/features.tsx
+@@ -6,6 +6,7 @@ import { Btn, E, ECard, EIcon, EImage, GRID_CLS, W, cardStyle, cn, gridStyle, se
+ import type { KindVariants } from './types'
+ import { t } from '../i18n'
+ import { useLive } from '../live/ctx'
++import { PHOTOS } from './photos'
+ 
+ /* ---------- Shared pieces ---------- */
+ const isCenter = (s: Section) => s.style.align === 'center'
+@@ -833,6 +834,217 @@ function FeaturesPricing({ s }: { s: Section }) {
+   )
+ }
+ 
++/* ---------- Sector designs (patch 0041) ---------- */
++/** Card photo (Item.image) with a sample photo until one is picked. */
++function ItemPhoto({ src, alt, className, lazy = true }: { src: string; alt: string; className?: string; lazy?: boolean }) {
++  return (
++    <div className={cn('overflow-hidden', className)} style={{ borderRadius: 'var(--r-card)' }}>
++      <img src={src} alt={alt} loading={lazy ? 'lazy' : undefined} className="size-full object-cover transition-transform duration-700 group-hover:scale-[1.04]" />
++    </div>
++  )
++}
++
++/** Restaurant / café menu: a tall photo next to a dotted price list (card title = price, text = dish + description). */
++function FeaturesMenu({ s }: { s: Section }) {
++  const g = getGrid(s)
++  return (
++    <div style={secPad(s)}>
++      <W>
++        <Head s={s} />
++        <div className="mt-14 grid gap-12 @4xl:grid-cols-[minmax(0,.8fr)_minmax(0,1.2fr)] @4xl:gap-16">
++          <div className="relative">
++            <EImage s={s} className="aspect-[4/3] w-full @4xl:sticky @4xl:top-24 @4xl:aspect-[3/4]" />
++          </div>
++          <ul data-grid={s.id} className="grid content-start" style={{ rowGap: g.gapY }}>
++            {s.items.map((i) => (
++              <ECard key={i.id} as="li" s={s} id={i.id} className="relative flex items-start gap-3 pb-1">
++                <span aria-hidden className="pointer-events-none absolute inset-x-0 top-[19px] border-b-2 border-dotted" style={{ borderColor: 'var(--line)' }} />
++                <IText
++                  s={s}
++                  id={i.id}
++                  className="relative min-w-0 flex-1 whitespace-pre-line text-[14.5px] leading-[1.6] first-line:bg-(--bg) first-line:text-[19px] first-line:font-semibold first-line:leading-[1.4] first-line:text-(--fg)"
++                />
++                <ITitle s={s} id={i.id} size={19} plain className="relative shrink-0 bg-(--bg) pl-2 tabular-nums" style={{ color: 'var(--accent)', lineHeight: 1.4 }} />
++              </ECard>
++            ))}
++          </ul>
++        </div>
++      </W>
++    </div>
++  )
++}
++
++/** Services with a price line (first line of the text) on each card: clinics, salons, offices. */
++function FeaturesServicePrices({ s }: { s: Section }) {
++  const g = getGrid(s)
++  return (
++    <div style={secPad(s)}>
++      <W>
++        <Head s={s} split />
++        <div data-grid={s.id} className={cn(GRID_CLS, 'mt-14')} style={gridStyle(g)}>
++          {s.items.map((i) => (
++            <ECard key={i.id} s={s} id={i.id} className="group relative flex flex-col" style={{ ...cardStyle(g), border: g.border ? cardStyle(g).border : '1px solid var(--line)' }}>
++              <div className="flex items-start justify-between gap-4">
++                <Icon s={s} id={i.id} />
++                <ArrowUpRight aria-hidden size={20} className="transition-transform duration-300 group-hover:-translate-y-0.5 group-hover:translate-x-0.5" style={{ color: 'var(--muted)' }} />
++              </div>
++              <ITitle s={s} id={i.id} size={21} className="mt-7" />
++              <IText s={s} id={i.id} className="mt-3 whitespace-pre-line first-line:text-[14px] first-line:font-semibold first-line:leading-[2.2] first-line:text-(--accent)" />
++            </ECard>
++          ))}
++        </div>
++      </W>
++    </div>
++  )
++}
++
++const PORTRAITS = [PHOTOS.womanB, PHOTOS.manB, PHOTOS.womanC, PHOTOS.manC, PHOTOS.womanD, PHOTOS.manD]
++
++/** Team members: portrait photo, name, role (first line of the text) and a short bio. */
++function FeaturesTeam({ s }: { s: Section }) {
++  const g = getGrid(s)
++  return (
++    <div style={secPad(s)}>
++      <W>
++        <Head s={s} />
++        <div data-grid={s.id} className={cn(GRID_CLS, 'mt-14')} style={gridStyle(g)}>
++          {s.items.map((i, n) => (
++            <ECard key={i.id} s={s} id={i.id} className={cn('group flex flex-col', isCenter(s) && 'items-center text-center')}>
++              <ItemPhoto src={i.image || PORTRAITS[n % PORTRAITS.length]} alt={i.title} className="aspect-[4/5] w-full" />
++              <ITitle s={s} id={i.id} size={20} className="mt-5" />
++              <IText s={s} id={i.id} className="mt-1.5 whitespace-pre-line text-[14px] first-line:text-[13px] first-line:font-semibold first-line:uppercase first-line:leading-[2] first-line:tracking-[.08em] first-line:text-(--accent)" />
++            </ECard>
++          ))}
++        </div>
++      </W>
++    </div>
++  )
++}
++
++const WORK = [PHOTOS.cups, PHOTOS.house, PHOTOS.swatches, PHOTOS.confetti, PHOTOS.interior, PHOTOS.sketching]
++
++/** Portfolio: a wide lead project and a two-column grid; title with an arrow, the text as the category. */
++function FeaturesProjects({ s }: { s: Section }) {
++  const g = getGrid(s)
++  return (
++    <div style={secPad(s)}>
++      <W>
++        <Head s={s} split />
++        <div data-grid={s.id} className="mt-14 grid grid-cols-1 @3xl:grid-cols-2" style={{ columnGap: g.gapX, rowGap: g.gapY }}>
++          {s.items.map((i, n) => (
++            <ECard key={i.id} s={s} id={i.id} className={cn('group block', n === 0 && '@3xl:col-span-2')}>
++              <ItemPhoto src={i.image || WORK[n % WORK.length]} alt={i.title} lazy={n > 0} className={cn('w-full', n === 0 ? 'aspect-[4/3] @3xl:aspect-[21/9]' : 'aspect-[4/3]')} />
++              <div className="mt-4 flex items-start justify-between gap-4">
++                <div className="min-w-0">
++                  <ITitle s={s} id={i.id} size={n === 0 ? 24 : 20} />
++                  <IText s={s} id={i.id} className="mt-1 text-[14px]" />
++                </div>
++                <span aria-hidden className="grid size-10 shrink-0 place-items-center rounded-full transition-colors duration-300 group-hover:bg-(--btn-bg) group-hover:text-(--btn-fg)" style={{ boxShadow: 'inset 0 0 0 1px var(--line)' }}>
++                  <ArrowUpRight size={18} />
++                </span>
++              </div>
++            </ECard>
++          ))}
++        </div>
++      </W>
++    </div>
++  )
++}
++
++/** Event / course schedule: the card title is the time, the text's first line the session, the rest its details. */
++function FeaturesAgenda({ s }: { s: Section }) {
++  const g = getGrid(s)
++  const { fp } = useType(s)
++  return (
++    <div style={secPad(s)}>
++      <W>
++        <Head s={s} split />
++        <ol data-grid={s.id} className="mt-14 grid" style={{ rowGap: g.gapY, borderBottom: '1px solid var(--line)' }}>
++          {s.items.map((i) => (
++            <ECard key={i.id} as="li" s={s} id={i.id} className="grid gap-3 py-7 @3xl:grid-cols-[150px_minmax(0,1fr)_auto] @3xl:items-start @3xl:gap-8" style={{ borderTop: '1px solid var(--line)' }}>
++              <ITitle s={s} id={i.id} size={26} className="tabular-nums" style={{ fontFamily: fp.display, color: 'var(--accent)', lineHeight: 1.1 }} />
++              <IText s={s} id={i.id} className="whitespace-pre-line text-[15px] first-line:text-[20px] first-line:font-semibold first-line:leading-[1.5] first-line:text-(--fg)" />
++              <Icon s={s} id={i.id} className="hidden @3xl:grid" />
++            </ECard>
++          ))}
++        </ol>
++      </W>
++    </div>
++  )
++}
++
++const GOODS = [PHOTOS.watches, PHOTOS.headphones, PHOTOS.sneaker, PHOTOS.sunglasses, PHOTOS.stool, PHOTOS.cups]
++
++/** Shop cards: product photo, name, price (first line of the text), a short note and a cart button. */
++function FeaturesProducts({ s }: { s: Section }) {
++  const g = getGrid(s)
++  return (
++    <div style={secPad(s)}>
++      <W>
++        <Head s={s} split />
++        <div data-grid={s.id} className={cn(GRID_CLS, 'mt-14')} style={gridStyle(g)}>
++          {s.items.map((i, n) => (
++            <ECard key={i.id} s={s} id={i.id} className="group flex flex-col">
++              <div className="relative p-3" style={{ background: 'color-mix(in srgb, var(--fg) 5%, var(--bg))', borderRadius: 'var(--r-card)' }}>
++                <ItemPhoto src={i.image || GOODS[n % GOODS.length]} alt={i.title} className="aspect-square w-full" />
++              </div>
++              <ITitle s={s} id={i.id} size={16} plain className="mt-4" />
++              <IText s={s} id={i.id} className="mt-1 whitespace-pre-line text-[13.5px] first-line:text-[17px] first-line:font-bold first-line:leading-[1.7] first-line:text-(--fg)" />
++              <div className="mt-auto pt-4">
++                <Btn s={s} el="cartButton" look="secondary" size="sm" className="w-full" />
++              </div>
++            </ECard>
++          ))}
++        </div>
++      </W>
++    </div>
++  )
++}
++
++/** Three plans; the middle one is filled with the brand color and raised. */
++function FeaturesPricingTiers({ s }: { s: Section }) {
++  const g = getGrid(s)
++  const hi = s.items.length >= 3 ? 1 : -1
++  return (
++    <div style={secPad(s)}>
++      <W>
++        <Head s={s} />
++        <div data-grid={s.id} className={cn(GRID_CLS, 'mt-16 items-center')} style={gridStyle(g)}>
++          {s.items.map((i, n) => {
++            const on = n === hi
++            return (
++              <ECard
++                key={i.id}
++                s={s}
++                id={i.id}
++                className={cn('relative flex flex-col', on && '@5xl:py-12')}
++                style={on ? { ...cardStyle(g), background: 'var(--btn-bg)', color: 'var(--btn-fg)', boxShadow: '0 40px 80px -40px color-mix(in srgb, var(--btn-bg) 80%, transparent)' } : { ...cardStyle(g), border: g.border ? cardStyle(g).border : '1px solid var(--line)' }}
++              >
++                <div className="flex items-center justify-between gap-3">
++                  <Icon s={s} id={i.id} />
++                  {on && s.content.highlight !== undefined && (
++                    <E s={s} el="highlight" kind="badge" className="inline-block whitespace-nowrap rounded-full px-3 py-1 text-[12px] font-semibold" style={{ background: 'color-mix(in srgb, var(--btn-fg) 18%, transparent)' }} />
++                  )}
++                </div>
++                <ITitle s={s} id={i.id} size={20} className="mt-6" style={on ? { color: 'inherit' } : undefined} />
++                <IText
++                  s={s}
++                  id={i.id}
++                  className="mt-3 whitespace-pre-line text-[15px] leading-[2] first-line:text-[40px] first-line:font-bold first-line:leading-[1.5]"
++                  style={on ? { color: 'inherit', opacity: 0.88 } : undefined}
++                />
++                <div className="mt-auto pt-8">
++                  <Btn s={s} el="planButton" look={on ? 'fg' : 'secondary'} size="md" className="w-full" style={on ? { background: 'var(--btn-fg)', color: 'var(--btn-bg)' } : undefined} />
++                </div>
++              </ECard>
++            )
++          })}
++        </div>
++      </W>
++    </div>
++  )
++}
++
+ export const FEATURES: KindVariants = {
+   kind: 'features',
+   fields: [
+@@ -841,6 +1053,7 @@ export const FEATURES: KindVariants = {
+     { key: 'highlight', label: t('Featured badge'), el: 'badge', def: t('Most popular') },
+     { key: 'planButton', label: t('Plan button'), el: 'button', def: t('Choose this plan') },
+     { key: 'autoplay', label: t('Autoplay (seconds)'), el: 'text', def: '', hint: t('Seconds between slides; leave empty to turn autoplay off.') },
++    { key: 'cartButton', label: t('Cart button'), el: 'button', def: t('Add to cart') },
+   ],
+   variants: [
+     { id: 'default', name: t('Card grid'), tags: ['Modern', 'SaaS'], blurb: t('A card grid with a heading and icons.') },
+@@ -862,5 +1075,174 @@ export const FEATURES: KindVariants = {
+     { id: 'carousel', name: t('Slider'), tags: ['Portfolio', 'Modern'], blurb: t('One photo at a time with arrows and dots; visitors can also swipe.'), C: FeaturesCarousel, itemImages: true, extras: ['autoplay'], style: { align: 'center' } },
+     { id: 'pricing', name: t('Pricing table'), tags: ['SaaS', 'E-commerce', 'Corporate'], blurb: t('Plans side by side: name, price, what is included and a button; the middle one stands out.'), C: FeaturesPricing, extras: ['highlight', 'planButton'], style: { align: 'center' } },
+     { id: 'compare', name: t('Comparison cards'), tags: ['Corporate', 'SaaS'], blurb: t('Cards in a pricing-table style, one of them highlighted.'), C: FeaturesCompare, extras: ['highlight'], style: { align: 'center' } },
++    {
++      id: 'menu',
++      name: t('Menu with prices'),
++      tags: ['Editorial', 'Minimal'],
++      sectors: ['Restaurant', 'Café'],
++      blurb: t('A food photo next to a dotted price list. Each card: the title is the price, the first line of the text the dish, the rest its description.'),
++      C: FeaturesMenu,
++      extras: ['image'],
++      style: { palette: 'sand', align: 'center' },
++      bg: { decor: 'none' },
++      grid: { gapY: 26 },
++      sample: {
++        content: {
++          eyebrow: t('Dinner menu'),
++          title: t('Made today, from the market.'),
++          body: t('Our menu changes with the seasons. Ask us about the dishes of the day and the wines that go with them.'),
++          image: PHOTOS.spread,
++        },
++        items: [
++          { title: t('$14'), text: t('Burrata and heirloom tomatoes\nBasil oil and toasted sourdough') },
++          { title: t('$12'), text: t('Grilled octopus\nSmoked paprika, potatoes, lemon and parsley') },
++          { title: t('$28'), text: t('Sea bass from the grill\nLemon butter, capers and seasonal greens') },
++          { title: t('$24'), text: t('Slow-cooked lamb shoulder\nRosemary, roasted garlic, white beans') },
++          { title: t('$18'), text: t('Wild mushroom risotto\nAged parmesan, thyme, a little truffle') },
++          { title: t('$9'), text: t('Pistachio baklava\nWarm, with clotted cream and honey') },
++        ],
++      },
++    },
++    {
++      id: 'service-prices',
++      name: t('Services with prices'),
++      tags: ['Corporate', 'Modern'],
++      sectors: ['Health', 'Law', 'Agency', 'Education'],
++      blurb: t('Service cards with an icon and a highlighted price line: the first line of each text is the price or duration.'),
++      C: FeaturesServicePrices,
++      sample: {
++        content: {
++          eyebrow: t('Treatments and prices'),
++          title: t('Care for the whole family, with clear prices.'),
++          body: t('Every visit starts with a short talk about what you need. Prices include a follow-up check.'),
++        },
++        items: [
++          { title: t('General check-up'), text: t('From $90 · 45 minutes\nA full check with blood pressure, blood tests and time to talk about your results.'), icon: 'stethoscope' },
++          { title: t('Dental cleaning'), text: t('From $70 · 30 minutes\nGentle cleaning and polishing, with tips for healthy gums at home.'), icon: 'smile' },
++          { title: t('Physiotherapy'), text: t('From $65 · 50 minutes\nOne-to-one sessions for back, neck and sports injuries.'), icon: 'activity' },
++          { title: t('Child health'), text: t('From $80 · 40 minutes\nVaccinations, growth checks and advice in a calm, child-friendly room.'), icon: 'heart' },
++          { title: t('Nutrition advice'), text: t('From $60 · 45 minutes\nA plan that fits your life, with a follow-up after four weeks.'), icon: 'leaf' },
++          { title: t('Home visits'), text: t('From $120 · on request\nFor patients who cannot come to the clinic, anywhere in the city.'), icon: 'home' },
++        ],
++      },
++    },
++    {
++      id: 'team',
++      name: t('Team with photos'),
++      tags: ['Corporate', 'Modern'],
++      sectors: ['Law', 'Health', 'Agency', 'Education'],
++      blurb: t('Portrait photos with name, role and a short bio; the first line of each text is the role.'),
++      C: FeaturesTeam,
++      itemImages: true,
++      grid: { cols: 4, colsT: 2, colsM: 1, gapX: 24, gapY: 44 },
++      sample: {
++        content: {
++          eyebrow: t('Our team'),
++          title: t('People you can talk to.'),
++          body: t('Experienced, easy to reach and on your side from the first call to the last signature.'),
++        },
++        items: [
++          { title: t('Elena Novak'), text: t('Managing partner\nContracts and company law, 22 years of practice.'), image: PHOTOS.womanB },
++          { title: t('Daniel Reyes'), text: t('Partner\nFamily law and mediation.'), image: PHOTOS.manB },
++          { title: t('Sara Lindqvist'), text: t('Senior associate\nEmployment and labour disputes.'), image: PHOTOS.womanC },
++          { title: t('Marcus Webb'), text: t('Associate\nReal estate and property law.'), image: PHOTOS.manC },
++        ],
++      },
++    },
++    {
++      id: 'projects',
++      name: t('Project grid'),
++      tags: ['Portfolio', 'Agency'],
++      sectors: ['Portfolio', 'Agency'],
++      blurb: t('A wide lead project and a two-column grid of photos; each with its name, category and an arrow.'),
++      C: FeaturesProjects,
++      itemImages: true,
++      grid: { gapX: 28, gapY: 48 },
++      sample: {
++        content: {
++          eyebrow: t('Selected work'),
++          title: t('Projects we are proud of.'),
++          body: t('Brand identities, websites and campaigns for companies big and small.'),
++        },
++        items: [
++          { title: t('Northwind Coffee'), text: t('Brand identity · Packaging'), image: PHOTOS.cups },
++          { title: t('Atlas Architects'), text: t('Website · Photography'), image: PHOTOS.house },
++          { title: t('Bloom Studio'), text: t('Visual identity'), image: PHOTOS.swatches },
++          { title: t('Harbour Festival'), text: t('Campaign · Event design'), image: PHOTOS.confetti },
++          { title: t('Lumen Interiors'), text: t('Website · Art direction'), image: PHOTOS.interior },
++        ],
++      },
++    },
++    {
++      id: 'agenda',
++      name: t('Event schedule'),
++      tags: ['Editorial', 'Modern'],
++      sectors: ['Events', 'Education'],
++      blurb: t('A programme in rows: the card title is the time, the first line of the text the session, the rest speaker and room.'),
++      C: FeaturesAgenda,
++      grid: { gapY: 0, iconSize: 22 },
++      sample: {
++        content: {
++          eyebrow: t('Programme · Day one'),
++          title: t('A full day of ideas.'),
++          body: t('Talks in the main hall, workshops in the afternoon and dinner together at the end of the day.'),
++        },
++        items: [
++          { title: '09:00', text: t('Doors open and coffee\nPick up your badge and meet the other guests.'), icon: 'coffee' },
++          { title: '10:00', text: t('Opening keynote: Design for everyone\nMaya Chen, design director · Main hall'), icon: 'mic' },
++          { title: '11:30', text: t('Panel: The future of the web\nFour founders on what comes next · Main hall'), icon: 'users' },
++          { title: '13:00', text: t('Lunch on the terrace\nSeasonal food from local kitchens'), icon: 'utensils' },
++          { title: '14:30', text: t('Hands-on workshops\nChoose one of six small-group sessions · Studios A–F'), icon: 'pen' },
++          { title: '18:00', text: t('Closing talk and dinner\nMusic, drinks and one long table · Rooftop'), icon: 'music' },
++        ],
++      },
++    },
++    {
++      id: 'products',
++      name: t('Product cards'),
++      tags: ['E-commerce', 'Minimal'],
++      sectors: ['E-commerce', 'Café'],
++      blurb: t('Product photos on a soft tile with name, price (first line of the text), a short note and an add-to-cart button.'),
++      C: FeaturesProducts,
++      itemImages: true,
++      extras: ['cartButton'],
++      grid: { cols: 4, colsT: 2, colsM: 2, gapX: 20, gapY: 36 },
++      sample: {
++        content: {
++          eyebrow: t('New arrivals'),
++          title: t('Made to last, chosen with care.'),
++          body: t('Free delivery on orders over $50 and easy returns within 30 days.'),
++        },
++        items: [
++          { title: t('Classic white watch'), text: t('$129\nSteel case, leather strap'), image: PHOTOS.watches },
++          { title: t('Wireless headphones'), text: t('$89\n30 hours of battery'), image: PHOTOS.headphones },
++          { title: t('Running shoes'), text: t('$110\nLight and breathable'), image: PHOTOS.sneaker },
++          { title: t('Sunglasses'), text: t('$65\nPolarised lenses'), image: PHOTOS.sunglasses },
++        ],
++      },
++    },
++    {
++      id: 'pricing-tiers',
++      name: t('Plans with a filled highlight'),
++      tags: ['Modern', 'SaaS', 'E-commerce'],
++      sectors: ['Education', 'E-commerce', 'Agency'],
++      blurb: t('Three plans with icons; the middle one is filled with the brand color and raised. The first line of each text is the price.'),
++      C: FeaturesPricingTiers,
++      extras: ['highlight', 'planButton'],
++      style: { align: 'center' },
++      sample: {
++        content: {
++          eyebrow: t('Prices'),
++          title: t('Learn at your own pace.'),
++          body: t('Start with one class or join the full course. You can switch plans at any time.'),
++          planButton: t('Get started'),
++        },
++        items: [
++          { title: t('Single class'), text: t('$29\nOne live class\nRecording for 30 days\nClass notes'), icon: 'book' },
++          { title: t('Monthly'), text: t('$79 / month\nAll live classes\nAll recordings\nWeekly mentor feedback'), icon: 'calendar' },
++          { title: t('Full course'), text: t('$590\nEight weeks, start to finish\nOne-to-one reviews\nCertificate at the end'), icon: 'graduation' },
++        ],
++      },
++    },
+   ],
+ }
+diff --git a/src/builder/variants/footer-parts.tsx b/src/builder/variants/footer-parts.tsx
+index 293a91a..1178dd9 100644
+--- a/src/builder/variants/footer-parts.tsx
++++ b/src/builder/variants/footer-parts.tsx
+@@ -861,3 +861,138 @@ export function FooterBigLinks({ s }: P) {
+     </footer>
+   )
+ }
++
++/* ---------- Sector designs (patch 0041) ---------- */
++/** "Days | time" lines of the opening-hours field. */
++const hourRows = (v?: string) =>
++  (v ?? '')
++    .split('\n')
++    .map((x) => x.split('|').map((p) => p.trim()))
++    .filter((p) => p[0])
++
++function ColTitle({ s, el }: P & { el: string }) {
++  return <E s={s} el={el} kind="heading" as="h3" hint="h3" className="block text-[12px] font-semibold uppercase tracking-[.16em]" style={{ color: 'var(--accent)' }} />
++}
++
++/** Restaurant / café / clinic: brand, where to find us, a table of opening hours and contact. */
++export function FooterHours({ s }: P) {
++  return (
++    <footer className="pb-10 pt-16 @3xl:pt-20">
++      <W>
++        <div className="grid gap-12 @3xl:grid-cols-2 @5xl:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)_minmax(0,1.15fr)_minmax(0,1fr)] @5xl:gap-10">
++          <div className="max-w-sm">
++            <Brand s={s} mark="ring" size={19} />
++            <Tagline s={s} className="mt-4" />
++            <Social s={s} tile="round" size={16} className="mt-7" />
++          </div>
++          <div>
++            <ColTitle s={s} el="visitTitle" />
++            <address className="mt-5 not-italic">
++              <E s={s} el="address" kind="text" as="p" hint="p" multiline className="block whitespace-pre-line text-[15px] leading-[1.6]" />
++            </address>
++            <div className="group mt-4 inline-flex items-center gap-1.5 text-[14px] font-semibold" style={{ color: 'var(--accent)' }}>
++              <E s={s} el="mapLink" kind="link" as="a" hint="a" />
++              <ArrowUpRight size={15} aria-hidden className="transition-transform duration-300 group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
++            </div>
++          </div>
++          <div>
++            <ColTitle s={s} el="hoursTitle" />
++            <Slot s={s} el="hoursList" className="mt-5">
++              <dl className="grid gap-2.5 text-[14.5px]">
++                {hourRows(s.content.hoursList).map(([d, h], n) => (
++                  <div key={`${d}-${n}`} className="flex items-baseline gap-3">
++                    <dt className="shrink-0">{d}</dt>
++                    <span aria-hidden className="min-w-4 flex-1 translate-y-[-3px] border-b border-dotted" style={LINE} />
++                    <dd className="shrink-0 tabular-nums" style={{ color: h ? 'var(--fg)' : 'var(--muted)' }}>
++                      {h}
++                    </dd>
++                  </div>
++                ))}
++              </dl>
++            </Slot>
++          </div>
++          <div>
++            <ColTitle s={s} el="contactTitle" />
++            <ul className="mt-5 grid gap-3 text-[15px]">
++              <li className="flex items-center gap-2.5">
++                <Phone size={15} aria-hidden style={{ color: 'var(--muted)' }} />
++                <E s={s} el="phone" kind="link" as="a" hint="a" className="font-medium transition-opacity hover:opacity-70" />
++              </li>
++              <li className="flex items-center gap-2.5">
++                <Mail size={15} aria-hidden style={{ color: 'var(--muted)' }} />
++                <E s={s} el="email" kind="link" as="a" hint="a" className="break-all font-medium transition-opacity hover:opacity-70" />
++              </li>
++            </ul>
++          </div>
++        </div>
++        <div className="mt-14 flex flex-col gap-5 border-t pt-7 @3xl:flex-row @3xl:items-center @3xl:justify-between" style={LINE}>
++          <Note s={s} />
++          <LinkRow s={s} />
++        </div>
++      </W>
++    </footer>
++  )
++}
++
++/** A newsletter heading as big as a section, the signup next to it, brand, links and social below. */
++export function FooterNewsBig({ s }: P) {
++  const { title, body } = useType(s)
++  return (
++    <footer className="relative overflow-hidden pb-10 pt-20 @3xl:pt-28">
++      <svg aria-hidden viewBox="0 0 200 200" className="pointer-events-none absolute -right-24 -top-24 size-[420px] opacity-[.12]" fill="none" stroke="currentColor" strokeWidth="1">
++        {[30, 50, 70, 90].map((r) => (
++          <circle key={r} cx="100" cy="100" r={r} />
++        ))}
++      </svg>
++      <W className="relative">
++        <div className="grid gap-10 @4xl:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] @4xl:items-end @4xl:gap-16">
++          <div>
++            <E s={s} el="newsTitle" kind="heading" as="h2" hint="h2" className="block text-balance" style={title(undefined, 34)} />
++            <E s={s} el="newsText" kind="text" as="p" hint="p" multiline className="mt-5 block max-w-xl text-[17px] leading-[1.6]" style={body} />
++          </div>
++          <div>
++            <NewsForm s={s} field={{ background: 'color-mix(in srgb, var(--bg) 70%, transparent)' }} />
++            <E s={s} el="placeholderNote" kind="text" as="p" hint="p" className="mt-3 block text-[13px]" style={{ color: 'var(--muted)' }} />
++          </div>
++        </div>
++        <div className="mt-20 flex flex-col gap-7 border-t pt-8 @3xl:mt-24 @4xl:flex-row @4xl:items-center @4xl:justify-between" style={LINE}>
++          <Brand s={s} mark="solid" size={18} />
++          <LinkRow s={s} className="text-[14.5px] font-medium" />
++          <Social s={s} tile="outline" size={16} />
++        </div>
++        <Note s={s} className="mt-6" />
++      </W>
++    </footer>
++  )
++}
++
++/** A quiet footer with the legal / registration line that law offices and clinics must show. */
++export function FooterLegal({ s }: P) {
++  return (
++    <footer className="border-t pb-9 pt-12" style={LINE}>
++      <W>
++        <div className="flex flex-col gap-8 @4xl:flex-row @4xl:items-start @4xl:justify-between">
++          <div className="max-w-md">
++            <Brand s={s} mark="none" size={18} nameClass="tracking-[.02em]" />
++            <Tagline s={s} className="mt-3 text-[14px]" />
++          </div>
++          <div className="flex flex-col gap-2.5 text-[14.5px] @4xl:items-end">
++            <span className="inline-flex items-center gap-2.5">
++              <Phone size={15} aria-hidden style={{ color: 'var(--muted)' }} />
++              <E s={s} el="phone" kind="link" as="a" hint="a" className="font-medium transition-opacity hover:opacity-70" />
++            </span>
++            <span className="inline-flex items-center gap-2.5">
++              <Mail size={15} aria-hidden style={{ color: 'var(--muted)' }} />
++              <E s={s} el="email" kind="link" as="a" hint="a" className="font-medium transition-opacity hover:opacity-70" />
++            </span>
++          </div>
++        </div>
++        <div className="mt-10 grid gap-5 border-t pt-6 @4xl:grid-cols-[minmax(0,1fr)_auto] @4xl:items-center @4xl:gap-10" style={LINE}>
++          <E s={s} el="legal" kind="text" as="p" hint="p" multiline className="block max-w-2xl text-[12.5px] leading-[1.7]" style={{ color: 'var(--muted)' }} />
++          <LinkRow s={s} className="text-[13px]" />
++        </div>
++        <Note s={s} className="mt-5 text-[12.5px]" />
++      </W>
++    </footer>
++  )
++}
+diff --git a/src/builder/variants/footer.tsx b/src/builder/variants/footer.tsx
+index 8c904cc..94edc78 100644
+--- a/src/builder/variants/footer.tsx
++++ b/src/builder/variants/footer.tsx
+@@ -18,6 +18,9 @@ import {
+   FooterStatus,
+   FooterTwoTone,
+   FooterWordmark,
++  FooterHours,
++  FooterNewsBig,
++  FooterLegal,
+ } from './footer-parts'
+ import { t } from '../i18n'
+ 
+@@ -50,6 +53,13 @@ export const FOOTER: KindVariants = {
+     { key: 'topLink', label: t('Back-to-top link'), el: 'link', def: t('Back to top ↑') },
+     { key: 'locale', label: t('Language and currency'), el: 'text', def: t('English · USD') },
+     { key: 'status', label: t('Status text'), el: 'text', def: t('All systems operational') },
++    { key: 'visitTitle', label: t('Address heading'), el: 'heading', def: t('Visit us'), group: 'Contact' },
++    { key: 'hoursTitle', label: t('Hours heading'), el: 'heading', def: t('Opening hours'), group: 'Contact' },
++    { key: 'contactTitle', label: t('Contact heading'), el: 'heading', def: t('Get in touch'), group: 'Contact' },
++    { key: 'hoursList', label: t('Opening hours table'), el: 'text', multiline: true, def: t('Monday – Friday | 09:00 – 18:00\nSaturday | 10:00 – 16:00\nSunday | Closed'), group: 'Contact', hint: t('One line per day or range: Days | Hours') },
++    { key: 'mapLink', label: t('Directions link'), el: 'link', def: t('Get directions'), group: 'Contact' },
++    { key: 'legal', label: t('Legal notice'), el: 'text', multiline: true, def: t('Company name · Registered office address · Registration number · Tax number'), hint: t('Registration, licence or tax details your business must show.') },
++    { key: 'placeholderNote', label: t('Newsletter note'), el: 'text', def: t('One email a month. Unsubscribe with one click.'), group: t('Newsletter') },
+   ],
+   pool: ['Features', 'Pricing', 'Plugins', 'Release notes', 'Blog', 'Community', 'Support', 'Status page', 'Careers', 'Press', 'Privacy', 'Terms'].map((title) => ({ title, text: '' })),
+   variants: [
+@@ -216,5 +226,69 @@ export const FOOTER: KindVariants = {
+       extras: ['ctaTitle', 'email', 'phone', 'social'],
+       style: { titleSize: 44 },
+     },
++    {
++      id: 'hours',
++      name: t('Hours and address'),
++      tags: ['Corporate', 'Modern'],
++      sectors: ['Restaurant', 'Café', 'Health', 'Law'],
++      blurb: t('Brand and social icons, the address with a directions link, an opening-hours table and contact details.'),
++      C: FooterHours,
++      extras: ['tagline', 'social', 'visitTitle', 'address', 'mapLink', 'hoursTitle', 'hoursList', 'contactTitle', 'phone', 'email'],
++      sample: {
++        content: {
++          logo: 'O',
++          brand: t('Olive & Thyme'),
++          tagline: t('A seasonal Mediterranean kitchen in the old town. Fresh fish, garden vegetables and a long wine list.'),
++          note: t('© Olive & Thyme. All rights reserved.'),
++          address: t('18 Harbour Street\nOld Town, Istanbul'),
++          hoursList: t('Tuesday – Friday | 12:00 – 23:00\nSaturday – Sunday | 11:00 – 23:30\nMonday | Closed'),
++          email: 'hello@oliveandthyme.com',
++          social: 'instagram, facebook, tiktok',
++        },
++        items: [t('Menu'), t('Reservations'), t('Gift cards'), t('Privacy')].map((title) => ({ title, text: '' })),
++      },
++    },
++    {
++      id: 'newsletter-big',
++      name: t('Big newsletter'),
++      tags: ['Daring', 'Modern'],
++      sectors: ['Café', 'E-commerce', 'Education', 'Portfolio'],
++      blurb: t('A section-sized newsletter heading with the signup field next to it; brand, links and social icons below.'),
++      C: FooterNewsBig,
++      extras: ['newsTitle', 'newsText', 'placeholder', 'newsButton', 'placeholderNote', 'social'],
++      style: { palette: 'brand', titleSize: 56 },
++      sample: {
++        content: {
++          logo: 'L',
++          brand: t('Café Lumen'),
++          newsTitle: t('Fresh from the roastery, once a month.'),
++          newsText: t('New beans, seasonal drinks and the odd recipe from our bakers. One short email, no spam.'),
++          note: t('© Café Lumen. All rights reserved.'),
++          social: 'instagram, tiktok, pinterest',
++        },
++        items: [t('Menu'), t('Shop beans'), t('Our story'), t('Visit'), t('Privacy')].map((title) => ({ title, text: '' })),
++      },
++    },
++    {
++      id: 'legal',
++      name: t('Quiet with legal line'),
++      tags: ['Minimal', 'Corporate'],
++      sectors: ['Law', 'Health', 'Agency', 'Portfolio'],
++      blurb: t('A calm, light footer with contact on the right and a small registration or licence notice next to the legal links.'),
++      C: FooterLegal,
++      extras: ['tagline', 'phone', 'email', 'legal'],
++      hide: ['logo'],
++      style: { palette: 'light' },
++      sample: {
++        content: {
++          brand: t('Stone & Partners'),
++          tagline: t('Business, family and employment law since 1999.'),
++          legal: t('Stone & Partners Law Office · Registered with the Istanbul Bar Association · Office: 41 Bridge Street, Istanbul · Tax number 123 456 7890'),
++          note: t('© Stone & Partners. All rights reserved.'),
++          email: 'office@stonepartners.law',
++        },
++        items: [t('Legal notice'), t('Privacy'), t('Cookies'), t('Contact')].map((title) => ({ title, text: '' })),
++      },
++    },
+   ],
+ }
+diff --git a/src/builder/variants/form.tsx b/src/builder/variants/form.tsx
+index 977a3cd..89bffed 100644
+--- a/src/builder/variants/form.tsx
++++ b/src/builder/variants/form.tsx
+@@ -1,5 +1,6 @@
+ import { useId, useState, type CSSProperties, type ReactNode } from 'react'
+-import { ArrowRight, CalendarDays, ChevronDown, Clock, Mail, MapPin, Phone } from 'lucide-react'
++import { ArrowRight, CalendarDays, Check, ChevronDown, Clock, Mail, MapPin, Phone, Users } from 'lucide-react'
++import { PHOTOS } from './photos'
+ import { IMAGES } from '../data'
+ import { useB } from '../store'
+ import type { Section } from '../types'
+@@ -68,7 +69,7 @@ function Field({ s, sr, label, ph, type = 'text', auto, rows, cls = BOX, st = ro
+   )
+ }
+ 
+-function Choice({ s, sr, label, options, icon, labelCls = LABEL, className }: { s: Section; sr: string; label?: string; options: string[]; icon?: ReactNode; labelCls?: string; className?: string }) {
++function Choice({ s, sr, label, options, icon, labelCls = LABEL, className, name = 'date' }: { s: Section; sr: string; label?: string; options: string[]; icon?: ReactNode; labelCls?: string; className?: string; name?: 'date' | 'choice' }) {
+   const id = useId()
+   const { preview } = useB()
+   const shown = !!label && s.content[label] !== undefined && !(preview && !s.content[label])
+@@ -89,7 +90,7 @@ function Choice({ s, sr, label, options, icon, labelCls = LABEL, className }: {
+             {icon}
+           </span>
+         )}
+-        <select id={id} name={useLive() ? 'date' : undefined} disabled={!preview} className={cn(BOX, 'appearance-none pr-10', !!icon && 'pl-11')} style={BOX_ST}>
++        <select id={id} name={useLive() ? name : undefined} disabled={!preview} className={cn(BOX, 'appearance-none pr-10', !!icon && 'pl-11')} style={BOX_ST}>
+           {options.map((o) => (
+             <option key={o}>{o}</option>
+           ))}
+@@ -656,6 +657,153 @@ function FormFaq({ s }: { s: Section }) {
+   )
+ }
+ 
++/* ---------- Sector designs (patch 0041) ---------- */
++/** Check-marked lines of a multiline field, one selectable slot. */
++function Promises({ s, el, className }: { s: Section; el: string; className?: string }) {
++  return (
++    <Slot s={s} el={el} as="ul" className={cn('grid gap-3.5', className)}>
++      {(s.content[el] ?? '')
++        .split('\n')
++        .map((x) => x.trim())
++        .filter(Boolean)
++        .map((line, n) => (
++          <li key={`${line}-${n}`} className="flex items-start gap-3 text-[15.5px] font-medium">
++            <span aria-hidden className="mt-0.5 grid size-6 shrink-0 place-items-center rounded-full" style={{ background: 'color-mix(in srgb, var(--accent) 14%, transparent)', color: 'var(--accent)' }}>
++              <Check size={14} strokeWidth={2.6} />
++            </span>
++            {line}
++          </li>
++        ))}
++    </Slot>
++  )
++}
++
++/** Restaurant table booking: a photo panel with hours and phone, day-and-time and party-size pickers. */
++function FormReservation({ s }: { s: Section }) {
++  const { title } = useType(s)
++  return (
++    <div style={secPad(s)}>
++      <W>
++        <div className="grid overflow-hidden @4xl:grid-cols-[.95fr_1.05fr]" style={{ borderRadius: 'var(--r-card)', border: '1px solid var(--line)', background: SOLID, boxShadow: LIFT }}>
++          <div className="relative isolate flex min-h-[320px] flex-col justify-end overflow-hidden p-7 text-white @md:p-10 @5xl:p-12">
++            <div className="absolute inset-0 -z-10" style={{ '--r-card': '0px' } as CSSProperties}>
++              <EImage s={s} className="size-full">
++                <div aria-hidden className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/45 to-black/10" />
++              </EImage>
++            </div>
++            <Eyebrow s={s} style={{ color: '#fff', opacity: 0.85 }} />
++            <E s={s} el="title" kind="heading" as="h2" hint="h2" className="mt-4 block text-balance" style={{ ...title(s.style.titleSize * 0.85, 28), color: s.style.titleColor || '#fff' }} />
++            <Body s={s} className="mt-4 max-w-[30rem] text-[16px]" style={{ color: 'rgba(255,255,255,.85)' }} />
++            <ul className="mt-8 grid gap-2.5 text-[14.5px]">
++              <li className="flex items-center gap-3">
++                <Clock aria-hidden size={17} className="shrink-0" />
++                <span className="sr-only">Opening hours:</span>
++                <E s={s} el="hours" kind="text" />
++              </li>
++              <li className="flex items-center gap-3">
++                <Phone aria-hidden size={17} className="shrink-0" />
++                <span className="sr-only">Phone:</span>
++                <E s={s} el="phone" kind="text" />
++              </li>
++            </ul>
++          </div>
++          <Form label="Reservation form" className="grid content-start gap-5 p-7 @md:p-10 @5xl:p-12">
++            <div className="grid gap-5 @md:grid-cols-2">
++              <Choice s={s} sr="Day and time" label="dateLabel" icon={<CalendarDays size={17} />} options={list(s.content.slots)} />
++              <Choice s={s} sr="Guests" label="guestsLabel" name="choice" icon={<Users size={17} />} options={list(s.content.guestOptions)} />
++            </div>
++            <div className="grid gap-5 @md:grid-cols-2">
++              <Field s={s} sr="Your name" label="nameLabel" ph={t('Full name')} auto="name" />
++              <Field s={s} sr="Phone" label="phoneLabel" ph="+90 5xx xxx xx xx" type="tel" auto="tel" />
++            </div>
++            <Field s={s} sr="Email" label="emailLabel" ph="name@example.com" type="email" auto="email" />
++            <Field s={s} sr="Special requests" label="messageLabel" ph={t('Allergies, a high chair, a special occasion…')} rows={3} />
++            <Submit s={s} className="w-full" />
++            <Note s={s} className="text-center" />
++          </Form>
++        </div>
++      </W>
++    </div>
++  )
++}
++
++/** Law office / clinic: promises with check marks, a short form with a topic picker in a card. */
++function FormConsultation({ s }: { s: Section }) {
++  return (
++    <div style={secPad(s)}>
++      <W className="grid gap-14 @4xl:grid-cols-[.9fr_1.1fr] @4xl:gap-20">
++        <div>
++          <Eyebrow s={s} />
++          <Title s={s} className="mt-4" />
++          <Body s={s} className="mt-5" />
++          <Promises s={s} el="promises" className="mt-10" />
++          <div className="mt-10 flex items-center gap-4 border-t pt-8" style={{ borderColor: 'var(--line)' }}>
++            <span aria-hidden className="grid size-12 shrink-0 place-items-center rounded-full" style={{ background: 'var(--btn-bg)', color: 'var(--btn-fg)' }}>
++              <Phone size={19} />
++            </span>
++            <div className="flex flex-col">
++              <E s={s} el="hours" kind="text" className="text-[13px]" style={{ color: 'var(--muted)' }} />
++              <E s={s} el="phone" kind="text" className="text-[18px] font-semibold" />
++            </div>
++          </div>
++        </div>
++        <Form label="Consultation form" className="grid content-start gap-5 p-6 @md:p-9" style={{ background: SOLID, borderRadius: 'var(--r-card)', border: '1px solid var(--line)', boxShadow: LIFT }}>
++          <div className="grid gap-5 @md:grid-cols-2">
++            <Field s={s} sr="Your name" label="nameLabel" ph={t('Full name')} auto="name" />
++            <Field s={s} sr="Phone" label="phoneLabel" ph="+90 5xx xxx xx xx" type="tel" auto="tel" />
++          </div>
++          <Field s={s} sr="Email" label="emailLabel" ph="name@example.com" type="email" auto="email" />
++          <Choice s={s} sr="Topic" label="topicLabel" name="choice" options={list(s.content.topics)} />
++          <Field s={s} sr="Your message" label="messageLabel" ph={t('A few lines about your situation…')} rows={4} />
++          <Submit s={s} className="w-full" />
++          <Note s={s} className="text-center" />
++        </Form>
++      </W>
++    </div>
++  )
++}
++
++/** Three contact cards (visit, call, write) above a wide form card. */
++function FormContactCards({ s }: { s: Section }) {
++  const cards = [
++    { title: 'visitTitle', I: MapPin, lines: ['address', 'hours'] },
++    { title: 'callTitle', I: Phone, lines: ['phone', 'phoneNote'] },
++    { title: 'writeTitle', I: Mail, lines: ['email', 'emailNote'] },
++  ]
++  return (
++    <div style={secPad(s)}>
++      <W>
++        <div className="mx-auto max-w-[680px] text-center">
++          <Eyebrow s={s} />
++          <Title s={s} className="mt-4" />
++          <Body s={s} className="mx-auto mt-5 max-w-[540px]" />
++        </div>
++        <ul className="mt-12 grid gap-4 @3xl:grid-cols-3">
++          {cards.map(({ title, I, lines }) => (
++            <li key={title} className="flex flex-col p-7" style={{ background: SOLID, borderRadius: 'var(--r-card)', border: '1px solid var(--line)' }}>
++              <span aria-hidden className="grid size-12 place-items-center" style={{ borderRadius: 'min(var(--r-card), 14px)', background: 'color-mix(in srgb, var(--accent) 12%, transparent)', color: 'var(--accent)' }}>
++                <I size={20} strokeWidth={1.8} />
++              </span>
++              <E s={s} el={title} kind="heading" as="h3" hint="h3" className="mt-6 block text-[19px] font-semibold" />
++              <E s={s} el={lines[0]} kind="text" as="p" hint="p" className="mt-2 block break-words text-[15.5px] font-medium" />
++              <E s={s} el={lines[1]} kind="text" as="p" hint="p" className="mt-1 block text-[14px]" style={{ color: 'var(--muted)' }} />
++            </li>
++          ))}
++        </ul>
++        <Form className="mt-4 grid gap-5 p-6 @md:p-9 @4xl:grid-cols-2" style={{ background: SOLID, borderRadius: 'var(--r-card)', border: '1px solid var(--line)', boxShadow: LIFT }}>
++          <Field s={s} sr="Your name" label="nameLabel" ph={t('Full name')} auto="name" />
++          <Field s={s} sr="Email" label="emailLabel" ph="name@example.com" type="email" auto="email" />
++          <Field s={s} sr="Your message" label="messageLabel" ph={t('How can we help you?')} rows={4} className="@4xl:col-span-2" />
++          <div className="flex flex-wrap items-center gap-x-6 gap-y-3 @4xl:col-span-2">
++            <Submit s={s} />
++            <Note s={s} className="max-w-[340px]" />
++          </div>
++        </Form>
++      </W>
++    </div>
++  )
++}
++
+ export const FORM: KindVariants = {
+   kind: 'form',
+   fields: [
+@@ -684,6 +832,18 @@ export const FORM: KindVariants = {
+       def: t('How soon do you reply? | On weekdays we answer within one business day at the latest.\nCan I visit you? | Yes, our address and opening hours are on this page.\nDo you work at weekends? | On Saturdays by appointment.'),
+       hint: t('Each line: Question | Answer'),
+     },
++    { key: 'phoneLabel', label: t('Phone field label'), el: 'text', def: t('Phone'), group: t('Form labels') },
++    { key: 'guestsLabel', label: t('Guests label'), el: 'text', def: t('Guests'), group: t('Form labels') },
++    { key: 'topicLabel', label: t('Topic label'), el: 'text', def: t('Topic'), group: t('Form labels') },
++    { key: 'slots', label: t('Days and times'), el: 'text', def: t('Friday 19:00, Friday 20:30, Saturday 19:00, Saturday 20:30, Sunday 13:00'), hint: t('Separate with commas.') },
++    { key: 'guestOptions', label: t('Party sizes'), el: 'text', def: t('2 guests, 3 guests, 4 guests, 5 guests, 6 guests, 7 or more'), hint: t('Separate with commas.') },
++    { key: 'topics', label: t('Topics'), el: 'text', def: t('General question, Appointment, Prices, Other'), hint: t('Separate with commas.') },
++    { key: 'promises', label: t('Promises'), el: 'text', multiline: true, def: t('Free first conversation\nConfidential from the first call\nAn answer within one business day'), hint: t('One item per line.') },
++    { key: 'visitTitle', label: t('Address heading'), el: 'heading', def: t('Visit us'), group: t('Contact details') },
++    { key: 'callTitle', label: t('Phone heading'), el: 'heading', def: t('Call us'), group: t('Contact details') },
++    { key: 'writeTitle', label: t('Email heading'), el: 'heading', def: t('Write to us'), group: t('Contact details') },
++    { key: 'phoneNote', label: t('Phone note'), el: 'text', def: t('Weekdays 09:00 – 18:00'), group: t('Contact details') },
++    { key: 'emailNote', label: t('Email note'), el: 'text', def: t('We answer within one business day'), group: t('Contact details') },
+   ],
+   variants: [
+     { id: 'default', name: t('Two-column form'), tags: ['Modern'], blurb: t('Heading on the left, form on the right.') },
+@@ -698,5 +858,70 @@ export const FORM: KindVariants = {
+     { id: 'steps', name: t('Step by step'), tags: ['SaaS', 'Modern'], blurb: t('A form with a step indicator and a progress bar.'), C: FormSteps, extras: ['steps', 'nameLabel', 'emailLabel'] },
+     { id: 'chat', name: t('Support chat'), tags: ['SaaS', 'Modern'], blurb: t('A chat window that opens with a message from an agent.'), C: FormChat, extras: ['agentName', 'agentRole', 'email', 'hours'] },
+     { id: 'faq-notes', name: t('With FAQ notes'), tags: ['Corporate', 'Minimal'], blurb: t('Short frequently asked answers next to the form.'), C: FormFaq, extras: ['nameLabel', 'emailLabel', 'messageLabel', 'note', 'notes', 'email'] },
++    {
++      id: 'reservation',
++      name: t('Table reservation'),
++      tags: ['Modern', 'Editorial'],
++      sectors: ['Restaurant', 'Café', 'Events'],
++      blurb: t('A food photo with hours and phone next to a booking form: day and time, party size, name, phone and special requests.'),
++      C: FormReservation,
++      extras: ['image', 'hours', 'phone', 'dateLabel', 'slots', 'guestsLabel', 'guestOptions', 'nameLabel', 'phoneLabel', 'emailLabel', 'messageLabel', 'note'],
++      sample: {
++        content: {
++          eyebrow: t('Reservations'),
++          title: t('Book your table.'),
++          body: t('For groups of more than eight, or to book the whole terrace, please give us a call.'),
++          primary: t('Request a table'),
++          image: PHOTOS.terrace,
++          hours: t('Tue–Sun · 12:00 – 23:00'),
++          phone: '+90 212 555 01 01',
++          dateLabel: t('Day and time'),
++          messageLabel: t('Special requests'),
++          note: t('We confirm every booking by phone or email within two hours.'),
++        },
++      },
++    },
++    {
++      id: 'consultation',
++      name: t('Consultation request'),
++      tags: ['Corporate', 'Minimal'],
++      sectors: ['Law', 'Health', 'Agency', 'Education'],
++      blurb: t('Promises with check marks and a call line on the left; a form with phone and a topic picker in a card on the right.'),
++      C: FormConsultation,
++      extras: ['promises', 'hours', 'phone', 'nameLabel', 'phoneLabel', 'emailLabel', 'topicLabel', 'topics', 'messageLabel', 'note'],
++      sample: {
++        content: {
++          eyebrow: t('Free first consultation'),
++          title: t('Tell us about your case.'),
++          body: t('Write a few lines about your situation. A lawyer, not an assistant, will call you back within one business day.'),
++          primary: t('Request a consultation'),
++          promises: t('The first conversation is free\nEverything you share stays confidential\nFees agreed in writing before we start'),
++          hours: t('Or call us on weekdays, 09:00 – 18:00'),
++          topics: t('Family law, Contracts, Employment, Real estate, Company law, Something else'),
++          topicLabel: t('Area of law'),
++          note: t('Everything you send us is treated as confidential.'),
++        },
++      },
++    },
++    {
++      id: 'contact-cards',
++      name: t('Contact cards'),
++      tags: ['Modern', 'Corporate'],
++      sectors: ['Health', 'Restaurant', 'Café', 'Education', 'E-commerce'],
++      blurb: t('A centered heading, three cards for visiting, calling and writing, and a wide form card below.'),
++      C: FormContactCards,
++      extras: ['visitTitle', 'address', 'hours', 'callTitle', 'phone', 'phoneNote', 'writeTitle', 'email', 'emailNote', 'nameLabel', 'emailLabel', 'messageLabel', 'note'],
++      sample: {
++        content: {
++          eyebrow: t('Contact'),
++          title: t('We are here to help.'),
++          body: t('Drop by, give us a call or send a message. Whatever suits you best.'),
++          address: t('24 Linden Avenue, Kadikoy'),
++          hours: t('Mon–Sat · 08:00 – 20:00'),
++          phoneNote: t('Same-day appointments, if you call before noon'),
++          email: 'hello@cedarclinic.com',
++        },
++      },
++    },
+   ],
+ }
+diff --git a/src/builder/variants/hero.tsx b/src/builder/variants/hero.tsx
+index f2b6350..327d34d 100644
+--- a/src/builder/variants/hero.tsx
++++ b/src/builder/variants/hero.tsx
+@@ -1,7 +1,8 @@
+ import type { ReactNode } from 'react'
+-import { Star } from 'lucide-react'
++import { CalendarDays, Clock, MapPin, Phone, Star } from 'lucide-react'
+ import { IMAGES } from '../data'
+-import { E, EIcon, EImage, Logos, W, cn, initials } from './kit'
++import { E, EIcon, EImage, Logos, W, cn, initials, useType } from './kit'
++import { PHOTOS } from './photos'
+ import {
+   Actions,
+   Body,
+@@ -22,6 +23,7 @@ import {
+   hue,
+   tint,
+   vars,
++  veil,
+   type P,
+ } from './hero-parts'
+ import type { KindVariants } from './types'
+@@ -382,6 +384,165 @@ function HeroBento({ s }: P) {
+   )
+ }
+ 
++/* ---------- Sector designs (patch 0041) ---------- */
++/** A dark photo welcome with centered text and a glass strip of hours, address and phone. */
++function HeroRestaurant({ s }: P) {
++  const info = [
++    { el: 'hours', I: Clock },
++    { el: 'address', I: MapPin },
++    { el: 'phone', I: Phone },
++  ]
++  return (
++    <Shell s={s} className="isolate flex min-h-[min(860px,100cqi)] flex-col justify-end overflow-hidden">
++      <div className="absolute inset-0 -z-10" style={vars({ '--r-card': '0px' })}>
++        <EImage s={s} className="size-full">
++          <div aria-hidden className="absolute inset-0" style={{ background: `linear-gradient(180deg, ${veil(70)} 0%, ${veil(45)} 38%, ${veil(55)} 70%, ${veil(94)} 100%)` }} />
++        </EImage>
++      </div>
++      <W className="relative text-center">
++        <div className="flex items-center justify-center gap-4">
++          <span aria-hidden className="h-px w-10 bg-(--accent)" />
++          <Eyebrow s={s} look="label" />
++          <span aria-hidden className="h-px w-10 bg-(--accent)" />
++        </div>
++        <HeroTitle s={s} size={s.style.titleSize * 0.92} className="mx-auto mt-7 max-w-[56rem]" />
++        <Body s={s} className="mx-auto mt-6 max-w-[38rem] text-[18px]" />
++        <Actions s={s} center className="mt-10" />
++        <ul className="mx-auto mt-16 grid max-w-[64rem] overflow-hidden text-left backdrop-blur-md @3xl:mt-24 @3xl:grid-cols-3" style={{ background: veil(62), borderRadius: 'var(--r-card)', boxShadow: 'inset 0 0 0 1px var(--line)' }}>
++          {info.map(({ el, I }, n) => (
++            <li key={el} className={cn('flex items-center gap-3.5 px-6 py-5', n > 0 && 'border-t border-(--line) @3xl:border-l @3xl:border-t-0')}>
++              <span aria-hidden className="grid size-10 shrink-0 place-items-center rounded-full" style={{ background: tint('var(--accent)', 18), color: 'var(--accent)' }}>
++                <I size={17} />
++              </span>
++              <E s={s} el={el} kind={el === 'phone' ? 'link' : 'text'} as={el === 'phone' ? 'a' : 'span'} hint={el === 'phone' ? 'a' : undefined} className="min-w-0 text-[15px] font-medium" />
++            </li>
++          ))}
++        </ul>
++      </W>
++    </Shell>
++  )
++}
++
++/** Law office / clinic: portrait photo, a years-of-practice card, a rating chip and a credentials list. */
++function HeroTrust({ s }: P) {
++  const { title } = useType(s)
++  return (
++    <Shell s={s}>
++      <W className="grid items-center gap-14 @4xl:grid-cols-[1.08fr_.92fr] @4xl:gap-20">
++        <div>
++          <Eyebrow s={s} look="label" />
++          <HeroTitle s={s} size={s.style.titleSize * 0.72} min={36} className="mt-6" />
++          <Body s={s} className="mt-6 max-w-[36rem]" />
++          <Actions s={s} className="mt-9" />
++          <Highlights s={s} look="list" className="mt-11 max-w-[36rem] border-t border-(--line) pt-8 @md:grid-cols-2" />
++        </div>
++        <div className="relative mx-auto w-full max-w-[480px] @4xl:max-w-none">
++          <div aria-hidden className="absolute -right-4 -top-4 h-[70%] w-[70%] rounded-[var(--r-card)]" style={{ background: tint('var(--accent)', 14) }} />
++          <EImage s={s} className="relative aspect-[4/5] w-full shadow-[0_50px_90px_-45px_rgba(0,0,0,.6)]" />
++          <div className="absolute -bottom-8 left-4 flex items-center gap-4 rounded-[var(--r-card)] px-6 py-5 @3xl:-left-10" style={{ background: 'var(--btn-bg)', color: 'var(--btn-fg)', boxShadow: '0 30px 60px -24px rgba(0,0,0,.55)' }}>
++            <E s={s} el="stat1" kind="heading" as="p" hint="p" className="block" style={{ ...title(52, 40), lineHeight: 1, color: 'inherit' }} />
++            <E s={s} el="stat1Label" kind="text" as="p" hint="p" className="block max-w-[9rem] text-[13.5px] leading-snug" style={{ opacity: 0.85 }} />
++          </div>
++          <div className="absolute right-4 top-6 flex items-center gap-2.5 rounded-full px-4 py-2 text-[13px] font-medium backdrop-blur-md @3xl:-right-6" style={{ background: veil(88), boxShadow: 'inset 0 0 0 1px var(--line), 0 20px 40px -20px rgba(0,0,0,.45)' }}>
++            <Stars size={14} />
++            <E s={s} el="ratingNote" kind="text" />
++          </div>
++        </div>
++      </W>
++    </Shell>
++  )
++}
++
++/** Conference / event: date and venue chips, a poster photo with a ticket stub of two figures. */
++function HeroEvent({ s }: P) {
++  const { title } = useType(s)
++  const fig = (v: string, l: string) => (
++    <div className="flex items-baseline gap-2.5">
++      <E s={s} el={v} kind="heading" as="p" hint="p" className="block" style={{ ...title(40, 30), lineHeight: 1 }} />
++      <E s={s} el={l} kind="text" as="p" hint="p" className="block text-[13.5px]" style={{ color: 'var(--muted)' }} />
++    </div>
++  )
++  return (
++    <Shell s={s} className="overflow-hidden">
++      <div aria-hidden className="pointer-events-none absolute -left-40 top-0 size-[640px] rounded-full blur-3xl" style={{ background: tint('var(--accent)', 22) }} />
++      <W className="relative grid items-center gap-14 @4xl:grid-cols-[1.15fr_.85fr] @4xl:gap-16">
++        <div>
++          <Eyebrow s={s} />
++          <HeroTitle s={s} size={s.style.titleSize * 0.86} min={40} className="mt-7" />
++          <div className="mt-8 flex flex-wrap gap-3 text-[15px] font-medium">
++            {[
++              { el: 'eventDate', I: CalendarDays },
++              { el: 'venue', I: MapPin },
++            ].map(({ el, I }) => (
++              <span key={el} className="inline-flex h-11 items-center gap-2.5 rounded-full px-4" style={{ background: tint('var(--fg)', 7), boxShadow: 'inset 0 0 0 1px var(--line)' }}>
++                <I size={17} aria-hidden style={{ color: 'var(--accent)' }} />
++                <E s={s} el={el} kind="text" />
++              </span>
++            ))}
++          </div>
++          <Body s={s} className="mt-7 max-w-[34rem]" />
++          <Actions s={s} className="mt-9" />
++          <Highlights s={s} look="chips" className="mt-10" />
++        </div>
++        <div className="relative mx-auto w-full max-w-[440px]">
++          <EImage s={s} className="aspect-[4/5] w-full rotate-[2deg] shadow-[0_60px_100px_-40px_rgba(0,0,0,.7)]" />
++          <div className="relative mx-6 -mt-16 -rotate-[3deg] rounded-[min(var(--r-card),18px)] p-6 @3xl:absolute @3xl:-left-12 @3xl:bottom-10 @3xl:m-0 @3xl:w-[260px]" style={{ background: 'var(--bg)', boxShadow: 'inset 0 0 0 1px var(--line), 0 30px 60px -24px rgba(0,0,0,.55)' }}>
++            {fig('stat1', 'stat1Label')}
++            <div aria-hidden className="relative my-4 border-t border-dashed" style={{ borderColor: 'var(--line)' }}>
++              <span className="absolute -left-9 -top-3 size-6 rounded-full" style={{ background: 'var(--bg)', boxShadow: 'inset -1px 0 0 var(--line)' }} />
++              <span className="absolute -right-9 -top-3 size-6 rounded-full" style={{ background: 'var(--bg)', boxShadow: 'inset 1px 0 0 var(--line)' }} />
++            </div>
++            {fig('stat2', 'stat2Label')}
++          </div>
++        </div>
++      </W>
++    </Shell>
++  )
++}
++
++/** Online course / school: three figures in a row, a photo with a start-date card and a learner badge. */
++function HeroCourse({ s }: P) {
++  const { title } = useType(s)
++  return (
++    <Shell s={s}>
++      <W className="grid items-center gap-14 @4xl:grid-cols-2 @4xl:gap-16">
++        <div>
++          <Eyebrow s={s} />
++          <HeroTitle s={s} size={s.style.titleSize * 0.74} min={38} className="mt-7" />
++          <Body s={s} className="mt-6 max-w-[34rem]" />
++          <Actions s={s} className="mt-9" />
++          <dl className="mt-12 grid max-w-[34rem] grid-cols-3 gap-4">
++            {(['1', '2', '3'] as const).map((n) => (
++              <div key={n} className="flex flex-col-reverse gap-1.5 border-l-2 pl-4" style={{ borderColor: n === '1' ? 'var(--accent)' : 'var(--line)' }}>
++                <E s={s} el={`stat${n}Label`} kind="text" as="dt" hint="dt" className="block text-[13px] leading-snug" style={{ color: 'var(--muted)' }} />
++                <E s={s} el={`stat${n}`} kind="heading" as="dd" hint="dd" className="block" style={{ ...title(36, 26), lineHeight: 1 }} />
++              </div>
++            ))}
++          </dl>
++        </div>
++        <div className="relative mx-auto w-full max-w-[520px] @4xl:max-w-none">
++          <div aria-hidden className="absolute -inset-4 rotate-2 rounded-[calc(var(--r-card)+10px)]" style={{ background: tint('var(--accent)', 12) }} />
++          <EImage s={s} className="relative aspect-[5/4] w-full" />
++          <div className="absolute -bottom-7 right-4 flex items-center gap-3 rounded-[min(var(--r-card),16px)] px-5 py-4 @3xl:-right-6" style={{ background: 'var(--bg)', boxShadow: 'inset 0 0 0 1px var(--line), 0 30px 60px -24px rgba(0,0,0,.5)' }}>
++            <span aria-hidden className="grid size-10 shrink-0 place-items-center rounded-full" style={{ background: 'var(--btn-bg)', color: 'var(--btn-fg)' }}>
++              <CalendarDays size={18} />
++            </span>
++            <E s={s} el="startNote" kind="text" className="max-w-[12rem] text-[14px] font-semibold leading-snug" />
++          </div>
++          <div className="absolute -top-5 left-4 flex items-center gap-3 rounded-full py-2 pl-2 pr-4 @3xl:-left-6" style={{ background: 'var(--bg)', boxShadow: 'inset 0 0 0 1px var(--line), 0 20px 40px -20px rgba(0,0,0,.45)' }}>
++            <span aria-hidden className="flex -space-x-2">
++              {[24, 48, 72].map((p) => (
++                <span key={p} className="size-7 rounded-full ring-2 ring-(--bg)" style={{ background: `color-mix(in srgb, var(--accent) ${p}%, var(--bg))` }} />
++              ))}
++            </span>
++            <E s={s} el="ratingNote" kind="text" className="text-[13px] font-medium" />
++          </div>
++        </div>
++      </W>
++    </Shell>
++  )
++}
++
+ /* ---------- Registry ---------- */
+ const TERM = ['visual', 'floatCards', 'termTitle', 'terminal', 'card1Label', 'card1Value', 'card2Label', 'card2Value', 'card2Sub', 'html']
+ const NO_IMAGE = [...TERM, 'image']
+@@ -410,6 +571,12 @@ export const HERO: KindVariants = {
+     { key: 'ratingNote', label: t('Rating note'), el: 'text', def: '4.9 / 5 · 1,200+ developers', group: t('Review') },
+     { key: 'store1', label: t('Store 1 name'), el: 'text', def: t('App Store'), group: t('Stores') },
+     { key: 'store2', label: t('Store 2 name'), el: 'text', def: t('Google Play'), group: t('Stores') },
++    { key: 'hours', label: t('Opening hours'), el: 'text', def: t('Mon–Sat · 09:00 – 19:00'), group: 'Contact' },
++    { key: 'address', label: t('Address'), el: 'text', def: t('24 Market Street, Old Town'), group: 'Contact' },
++    { key: 'phone', label: t('Phone'), el: 'link', def: '+90 212 555 01 01', group: 'Contact' },
++    { key: 'eventDate', label: t('Date'), el: 'text', def: t('14–15 March 2027'), group: t('Event') },
++    { key: 'venue', label: t('Venue'), el: 'text', def: t('Golden Horn Congress Centre'), group: t('Event') },
++    { key: 'startNote', label: t('Start date note'), el: 'text', def: t('Next class starts on 6 January') },
+   ],
+   variants: [
+     { id: 'default', name: t('Classic terminal'), tags: ['SaaS', 'Modern'], blurb: t('A big heading on the left; a terminal, photo or HTML on the right.') },
+@@ -431,5 +598,125 @@ export const HERO: KindVariants = {
+     { id: 'layered', name: t('Layered 3D'), tags: ['Modern', 'SaaS'], blurb: t('A stack of images made of tilted, shadowed layers in perspective.'), C: HeroLayered, extras: ['image'], hide: TERM, bg: NO_DECOR },
+     { id: 'minimal', name: t('Plain text'), tags: ['Minimal'], blurb: t('A small heading, lots of space, only text and links.'), C: HeroMinimal, hide: NO_IMAGE, style: { palette: 'light', align: 'left' }, box: { padding: { t: 168, r: 0, b: 168, l: 0 } }, bg: NO_DECOR },
+     { id: 'bento', name: 'Bento', tags: ['Modern', 'SaaS'], blurb: t('A grid of heading, photo, number and highlight boxes.'), C: HeroBento, extras: ['image', 'stat1', 'stat1Label', 'stat2', 'stat2Label', 'stat3', 'stat3Label'], hide: TERM, style: { palette: 'soft' }, bg: NO_DECOR },
++    {
++      id: 'restaurant',
++      name: t('Restaurant welcome'),
++      tags: ['Dark', 'Editorial'],
++      sectors: ['Restaurant', 'Café', 'Events'],
++      blurb: t('A full-screen food photo with a centered welcome, a booking button and a glass strip of hours, address and phone.'),
++      C: HeroRestaurant,
++      extras: ['image', 'hours', 'address', 'phone'],
++      hide: TERM,
++      style: { palette: 'dark', align: 'center' },
++      bg: NO_DECOR,
++      sample: {
++        content: {
++          eyebrow: t('Seasonal Mediterranean kitchen'),
++          title: t('Slow dinners,'),
++          accent: t('honest flavours.'),
++          body: t('Fish from the morning market, vegetables from our own garden and a wine list chosen with love. In the heart of the old town since 2009.'),
++          primary: t('Book a table'),
++          secondary: t('See the menu'),
++          image: PHOTOS.dining,
++          hours: t('Tue–Sun · 12:00 – 23:00'),
++          address: t('18 Harbour Street, Old Town'),
++        },
++      },
++    },
++    {
++      id: 'trust',
++      name: t('Trust and credentials'),
++      tags: ['Corporate', 'Editorial'],
++      sectors: ['Law', 'Health', 'Agency'],
++      blurb: t('A portrait photo with a years-of-experience card and a rating chip; credentials with check marks under the buttons.'),
++      C: HeroTrust,
++      extras: ['image', 'stat1', 'stat1Label', 'ratingNote'],
++      hide: TERM,
++      style: { palette: 'light' },
++      bg: NO_DECOR,
++      sample: {
++        content: {
++          eyebrow: t('Business and family law'),
++          title: t('Clear advice'),
++          accent: t('when it matters most.'),
++          body: t('For 25 years we have helped families and companies with contracts, disputes and hard decisions: plain answers and fees agreed in writing before we start.'),
++          primary: t('Book a consultation'),
++          secondary: t('Our practice areas'),
++          image: PHOTOS.manSuit,
++          stat1: '25+',
++          stat1Label: t('years of practice in the city'),
++          ratingNote: t('4.9 / 5 from 180 clients'),
++        },
++        items: [
++          { title: t('First meeting free'), text: '', icon: 'badge-check' },
++          { title: t('Fixed fees in writing'), text: '', icon: 'scale' },
++          { title: t('Reply within one day'), text: '', icon: 'clock' },
++          { title: t('Strictly confidential'), text: '', icon: 'shield' },
++        ],
++      },
++    },
++    {
++      id: 'event',
++      name: t('Event announcement'),
++      tags: ['Daring', 'Modern'],
++      sectors: ['Events', 'Education'],
++      blurb: t('A big event title with date and venue chips, a poster photo and a ticket card with two figures.'),
++      C: HeroEvent,
++      extras: ['image', 'eventDate', 'venue', 'stat1', 'stat1Label', 'stat2', 'stat2Label'],
++      hide: TERM,
++      style: { palette: 'dark' },
++      bg: NO_DECOR,
++      sample: {
++        content: {
++          eyebrow: t('Tickets on sale now'),
++          title: t('Design Week'),
++          accent: t('Istanbul 2027'),
++          body: t('Two days of talks, hands-on workshops and long conversations with the people shaping product design today.'),
++          primary: t('Get your ticket'),
++          secondary: t('See the programme'),
++          image: PHOTOS.stage,
++          stat1: '40+',
++          stat1Label: t('speakers'),
++          stat2: '12',
++          stat2Label: t('workshops'),
++        },
++        items: [
++          { title: t('Keynotes'), text: '', icon: 'mic' },
++          { title: t('Workshops'), text: '', icon: 'pen' },
++          { title: t('Networking'), text: '', icon: 'users' },
++          { title: t('Live music'), text: '', icon: 'music' },
++        ],
++      },
++    },
++    {
++      id: 'course',
++      name: t('Course with numbers'),
++      tags: ['Modern', 'Corporate'],
++      sectors: ['Education', 'Health', 'Agency'],
++      blurb: t('A course or class intro with three key figures, a photo, a start-date card and a learner badge.'),
++      C: HeroCourse,
++      extras: ['image', 'stat1', 'stat1Label', 'stat2', 'stat2Label', 'stat3', 'stat3Label', 'startNote', 'ratingNote'],
++      hide: TERM,
++      style: { palette: 'soft' },
++      bg: NO_DECOR,
++      sample: {
++        content: {
++          eyebrow: t('Online course · 8 weeks'),
++          title: t('Learn to design'),
++          accent: t('websites people love.'),
++          body: t('Short video lessons, a live review with a mentor every week and a real project for your portfolio at the end. No experience needed.'),
++          primary: t('Join the next class'),
++          secondary: t('See the curriculum'),
++          image: PHOTOS.teamwork,
++          stat1: '4,800+',
++          stat1Label: t('students so far'),
++          stat2: '4.9',
++          stat2Label: t('average rating'),
++          stat3: '32',
++          stat3Label: t('video lessons'),
++          ratingNote: t('Join 4,800 students'),
++        },
++      },
++    },
+   ],
+ }
+diff --git a/src/builder/variants/index.ts b/src/builder/variants/index.ts
+index 5b6a668..680dbda 100644
+--- a/src/builder/variants/index.ts
++++ b/src/builder/variants/index.ts
+@@ -1,6 +1,6 @@
+ import { KINDS, createSection, uid } from '../data'
+ import type { DocState, Section, SectionKind, SectionStyle } from '../types'
+-import type { KindVariants, StyleTag, Variant } from './types'
++import type { KindVariants, Sector, StyleTag, Variant } from './types'
+ import { NAV } from './nav'
+ import { HERO } from './hero'
+ import { FOOTER } from './footer'
+@@ -12,9 +12,10 @@ import { FAQ } from './faq'
+ import { CTA } from './cta'
+ import { FORM } from './form'
+ import { BANNER } from './banner'
++import { SECTORS_OF } from './sectors'
+ import { t } from '../i18n'
+ 
+-export { STYLE_TAGS } from './types'
++export { SECTORS, STYLE_TAGS } from './types'
+ 
+ const TAG_LABELS: Record<StyleTag, string> = {
+   Minimal: t('Minimal'),
+@@ -34,16 +35,36 @@ const TAG_LABELS: Record<StyleTag, string> = {
+ export const tagLabel = (tag: StyleTag) => TAG_LABELS[tag] ?? tag
+ /** A design's tags for display: "Dark · SaaS". */
+ export const tagList = (v: Variant, sep = ' · ') => v.tags.map(tagLabel).join(sep)
+-export type { KindVariants, StyleTag, Variant } from './types'
++export type { KindVariants, Sector, StyleTag, Variant } from './types'
++
++const SECTOR_LABELS: Record<Sector, string> = {
++  Restaurant: t('Restaurant'),
++  Café: t('Café'),
++  Law: t('Law firm'),
++  Health: t('Health'),
++  Agency: t('Agency'),
++  Portfolio: t('Portfolio'),
++  'E-commerce': t('E-commerce'),
++  Events: t('Events'),
++  Education: t('Education'),
++}
++/** Display name of a sector in the UI language (sectors themselves are English identifiers). */
++export const sectorLabel = (sector: Sector) => SECTOR_LABELS[sector] ?? sector
+ 
+ export const DEFAULT_VARIANT = 'default'
+ 
+ /** Built-in section, or a design whose renderer is actually attached. Unwired entries stay out of the library. */
+ const isReady = (v: Variant) => v.id === DEFAULT_VARIANT || typeof v.C === 'function'
+ 
++/** Sector tags of the older designs live in sectors.ts; a design's own `sectors` win. */
++const withSectors = (kind: SectionKind) => (v: Variant) => {
++  if (!v.sectors && SECTORS_OF[kind]?.[v.id]) v.sectors = SECTORS_OF[kind]![v.id]
++  return v
++}
++
+ /** Design library, in category order. The first variant of every kind is the built-in design ('default'). */
+ export const LIBRARY: KindVariants[] = [NAV, HERO, FOOTER, FEATURES, MEDIA, STEPS, QUOTE, FAQ, CTA, FORM, BANNER]
+-  .map((k) => ({ ...k, variants: k.variants.filter(isReady) }))
++  .map((k) => ({ ...k, variants: k.variants.filter(isReady).map(withSectors(k.kind)) }))
+   .filter((k) => k.variants.length > 0)
+ 
+ const BY_KIND = new Map<SectionKind, KindVariants>(LIBRARY.map((k) => [k.kind, k]))
+@@ -133,9 +154,12 @@ export function applyVariant(s: Section, id: string): Section {
+   }
+ }
+ 
+-/** A new section of `kind` in design `id`. */
++/** A new section of `kind` in design `id`, with the design's finished sample copy when it has one. */
+ export function createVariantSection(kind: SectionKind, id: string): Section {
+-  return applyVariant(createSection(kind), id)
++  const sample = findVariant(kind, id)?.sample
++  const s = createSection(kind, sample?.content)
++  if (sample?.items) s.items = sample.items.map((i) => ({ ...i, id: uid('i') }))
++  return applyVariant(s, id)
+ }
+ 
+ /** The page with one top-level section switched to design `id` (null when nothing changes). */
+@@ -154,9 +178,11 @@ export function variantDoc(doc: DocState, sectionId: string, id: string): DocSta
+ /** History label of a design switch. */
+ export const variantLabel = (kind: SectionKind, id: string) => t('{name} design: {v}', { name: KINDS[kind].name, v: findVariant(kind, id)?.name ?? id })
+ 
+-/** Compact catalogue for the AI system prompt: "kind: id=Ad[etiket], …". */
++/** Compact catalogue for the AI system prompt: "kind: id=Name[tag/tag · sector/sector], …". */
+ export function variantCatalog() {
+-  return LIBRARY.map((k) => `- ${k.kind}: ${k.variants.map((v) => `${v.id}=${v.name}${v.tags.length ? ` [${v.tags.join('/')}]` : ''}`).join(', ')}`).join('\n')
++  const meta = (v: Variant) => [v.tags.join('/'), (v.sectors ?? []).join('/')].filter(Boolean).join(' · ')
++  return LIBRARY.map((k) => `- ${k.kind}: ${k.variants.map((v) => `${v.id}=${v.name}${meta(v) ? ` [${meta(v)}]` : ''}`).join(', ')}`).join('\n')
+ }
+ 
+ export const tagCount = (vs: Variant[], tag: StyleTag) => vs.filter((v) => v.tags.includes(tag)).length
++export const sectorCount = (vs: Variant[], sector: Sector) => vs.filter((v) => v.sectors?.includes(sector)).length
+diff --git a/src/builder/variants/media.tsx b/src/builder/variants/media.tsx
+index b99b9f8..51df716 100644
+--- a/src/builder/variants/media.tsx
++++ b/src/builder/variants/media.tsx
+@@ -1,5 +1,6 @@
+ import type { CSSProperties } from 'react'
+-import { ArrowRight, Check, Lock, Play } from 'lucide-react'
++import { ArrowRight, Check, ChevronsLeftRight, Lock, Play } from 'lucide-react'
++import { PHOTOS } from './photos'
+ import { IMAGES } from '../data'
+ import { useB } from '../store'
+ import type { Section } from '../types'
+@@ -378,6 +379,102 @@ function MediaEditorial({ s }: { s: Section }) {
+   )
+ }
+ 
++/* ---------- Sector designs (patch 0041) ---------- */
++const SCRIPT = "'Instrument Serif', Georgia, serif"
++
++/** About us: a tall photo with a smaller one over its corner, the story and a handwritten-style signature. */
++function MediaStory({ s }: { s: Section }) {
++  const left = isLeft(s)
++  return (
++    <div style={secPad(s)}>
++      <W className="grid items-center gap-14 @4xl:grid-cols-2 @4xl:gap-20">
++        <div className={cn('relative pb-10 @3xl:pb-14', left ? '@4xl:order-first' : '@4xl:order-last')}>
++          <EImage s={s} className={cn('aspect-[4/5] w-[82%]', left ? 'mr-auto' : 'ml-auto')} />
++          <div className={cn('absolute bottom-0 w-[44%] p-2', left ? 'right-0' : 'left-0')} style={{ background: 'var(--bg)', borderRadius: 'calc(var(--r-card) + 8px)', boxShadow: LIFT }}>
++            <EImage s={s} el="image2" className="aspect-square w-full" />
++          </div>
++        </div>
++        <div>
++          <Eyebrow s={s} />
++          <Title s={s} className="mt-4" />
++          <Body s={s} className="mt-6" />
++          <div className="mt-10 flex flex-wrap items-end gap-x-6 gap-y-3 border-t pt-8" style={{ borderColor: 'var(--line)' }}>
++            <div>
++              <E s={s} el="signature" kind="text" as="p" hint="p" className="block text-[38px] italic leading-none" style={{ fontFamily: SCRIPT, color: 'var(--fg)' }} />
++              <E s={s} el="signRole" kind="text" as="p" hint="p" className="mt-2 block text-[13px] font-medium uppercase tracking-[.12em]" style={{ color: 'var(--muted)' }} />
++            </div>
++            <ArrowLink s={s} className="@md:ml-auto" />
++          </div>
++        </div>
++      </W>
++    </div>
++  )
++}
++
++/** Before / after: the same frame split in the middle, the "before" photo dimmed and desaturated. */
++function MediaBeforeAfter({ s }: { s: Section }) {
++  const label = 'absolute top-4 z-10 rounded-full px-3 py-1 text-[12px] font-semibold uppercase tracking-[.1em] backdrop-blur-md'
++  return (
++    <div style={secPad(s)}>
++      <W>
++        <div className="grid gap-6 @4xl:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] @4xl:items-end @4xl:gap-16">
++          <div>
++            <Eyebrow s={s} />
++            <Title s={s} className="mt-4" />
++          </div>
++          <div className="@4xl:pb-2">
++            <Body s={s} />
++            <ArrowLink s={s} className="mt-6" />
++          </div>
++        </div>
++        <div className="relative mt-12 aspect-[4/3] overflow-hidden @3xl:aspect-[16/8]" style={{ borderRadius: 'var(--r-card)', boxShadow: LIFT }}>
++          <div className="absolute inset-0" style={{ '--r-card': '0px' } as CSSProperties}>
++            <EImage s={s} className="size-full" />
++          </div>
++          <div className="absolute inset-0 [&_img]:brightness-[.88] [&_img]:contrast-[.9] [&_img]:grayscale" style={{ clipPath: 'inset(0 50% 0 0)', '--r-card': '0px' } as CSSProperties}>
++            <EImage s={s} el="image2" className="size-full" />
++          </div>
++          <E s={s} el="beforeLabel" kind="badge" className={cn(label, 'left-4')} style={{ background: 'rgba(0,0,0,.55)', color: '#fff' }} />
++          <E s={s} el="afterLabel" kind="badge" className={cn(label, 'right-4')} style={{ background: 'rgba(255,255,255,.85)', color: '#111' }} />
++          <div aria-hidden className="pointer-events-none absolute inset-y-0 left-1/2 w-[3px] -translate-x-1/2 bg-white shadow-[0_0_20px_rgba(0,0,0,.35)]">
++            <span className="absolute left-1/2 top-1/2 grid size-12 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-white text-[#111] shadow-[0_10px_30px_-8px_rgba(0,0,0,.5)]">
++              <ChevronsLeftRight size={20} />
++            </span>
++          </div>
++        </div>
++      </W>
++    </div>
++  )
++}
++
++/** Three photos in a mosaic next to the text, with a short caption. */
++function MediaMosaic({ s }: { s: Section }) {
++  const left = isLeft(s)
++  return (
++    <div style={secPad(s)}>
++      <W className="grid items-center gap-14 @4xl:grid-cols-[minmax(0,.9fr)_minmax(0,1.1fr)] @4xl:gap-16">
++        <div className={cn(left && '@4xl:order-last')}>
++          <Eyebrow s={s} />
++          <Title s={s} className="mt-4" />
++          <Body s={s} className="mt-6" />
++          <ArrowLink s={s} className="mt-8" />
++        </div>
++        <figure>
++          <div className="grid grid-cols-2 grid-rows-2 gap-3 @3xl:gap-4">
++            <EImage s={s} className="row-span-2 min-h-[320px] w-full @3xl:min-h-[460px]" />
++            <EImage s={s} el="image2" className="aspect-[4/3.4] w-full" />
++            <EImage s={s} el="image3" className="aspect-[4/3.4] w-full" />
++          </div>
++          <figcaption className="mt-4 flex items-center gap-3 text-[13.5px]" style={{ color: 'var(--muted)' }}>
++            <span aria-hidden className="h-px w-8" style={{ background: 'var(--accent)' }} />
++            <E s={s} el="caption" kind="text" />
++          </figcaption>
++        </figure>
++      </W>
++    </div>
++  )
++}
++
+ export const MEDIA: KindVariants = {
+   kind: 'media',
+   fields: [
+@@ -386,6 +483,11 @@ export const MEDIA: KindVariants = {
+     { key: 'image2', label: t('Second photo'), el: 'image', def: IMAGES[1].url },
+     { key: 'points', label: t('List items'), el: 'text', multiline: true, def: t('Drag, drop and preview live\nUndo or redo every step\nStart with ready-made section designs\nCheck the mobile view instantly'), hint: t('One item per line.') },
+     { key: 'caption', label: t('Image caption'), el: 'text', def: t('A short caption for your picture') },
++    { key: 'image3', label: t('Third photo'), el: 'image', def: IMAGES[2].url },
++    { key: 'signature', label: t('Signature'), el: 'text', def: t('Alex Morgan') },
++    { key: 'signRole', label: t('Signature note'), el: 'text', def: t('Founder') },
++    { key: 'beforeLabel', label: t('Before label'), el: 'badge', def: t('Before') },
++    { key: 'afterLabel', label: t('After label'), el: 'badge', def: t('After') },
+   ],
+   variants: [
+     { id: 'default', name: t('Text next to an image'), tags: ['Modern'], blurb: t('The photo on one side, the story on the other.') },
+@@ -401,5 +503,69 @@ export const MEDIA: KindVariants = {
+     { id: 'checklist', name: t('Checklist'), tags: ['SaaS', 'Corporate'], blurb: t('A checked list below the text.'), C: MediaChecklist, extras: ['points'] },
+     { id: 'video', name: t('Video preview'), tags: ['Modern', 'Daring'], blurb: t('A wide video cover with a play button.'), C: MediaVideo, hide: ['imageSide'] },
+     { id: 'editorial', name: t('Magazine page'), tags: ['Editorial', 'Minimal'], blurb: t('A big heading, a captioned photo and a decorative drop cap.'), C: MediaEditorial, extras: ['caption'] },
++    {
++      id: 'story',
++      name: t('Our story with signature'),
++      tags: ['Editorial', 'Modern'],
++      sectors: ['Restaurant', 'Café', 'Law', 'Portfolio'],
++      blurb: t('A tall photo with a second one over its corner, the story and a signature with the owner\'s role.'),
++      C: MediaStory,
++      extras: ['image2', 'signature', 'signRole'],
++      sample: {
++        content: {
++          eyebrow: t('Our story'),
++          title: t('Three generations around the same table.'),
++          body: t('It started with our grandmother\'s recipes and twelve chairs. We still cook the same way: slowly, with what the season brings, for guests we know by name.'),
++          primary: t('Meet the team'),
++          image: PHOTOS.chef,
++          image2: PHOTOS.dinner,
++          signature: t('Marco Bellini'),
++          signRole: t('Head chef and owner'),
++          imageSide: 'left',
++        },
++      },
++    },
++    {
++      id: 'before-after',
++      name: t('Before and after'),
++      tags: ['Modern', 'Portfolio'],
++      sectors: ['Portfolio', 'Agency', 'E-commerce', 'Health'],
++      blurb: t('One wide frame split in the middle: the second photo on the left as "before" (dimmed), the main photo on the right as "after".'),
++      C: MediaBeforeAfter,
++      extras: ['image2', 'beforeLabel', 'afterLabel'],
++      hide: ['imageSide'],
++      sample: {
++        content: {
++          eyebrow: t('Photo editing'),
++          title: t('See the difference good editing makes.'),
++          body: t('Natural colours, balanced light and clean details, without making your photos look fake. Most orders are ready in two days.'),
++          primary: t('See prices'),
++          image: PHOTOS.interior,
++          image2: PHOTOS.interior,
++        },
++      },
++    },
++    {
++      id: 'mosaic',
++      name: t('Photo mosaic'),
++      tags: ['Modern', 'Editorial'],
++      sectors: ['Café', 'Restaurant', 'Events', 'Education', 'Portfolio'],
++      blurb: t('Three photos in a mosaic next to the text, with a short caption under them.'),
++      C: MediaMosaic,
++      extras: ['image2', 'image3', 'caption'],
++      sample: {
++        content: {
++          eyebrow: t('Visit us'),
++          title: t('A little corner for good coffee.'),
++          body: t('Beans roasted every week, pastries baked each morning and big windows for slow afternoons. Bring a book or bring a friend.'),
++          primary: t('See our menu'),
++          image: PHOTOS.cafe,
++          image2: PHOTOS.latte,
++          image3: PHOTOS.pancakes,
++          caption: t('Open every day from 07:30'),
++          imageSide: 'right',
++        },
++      },
++    },
+   ],
+ }
+diff --git a/src/builder/variants/nav.tsx b/src/builder/variants/nav.tsx
+index 188e650..7f40f1a 100644
+--- a/src/builder/variants/nav.tsx
++++ b/src/builder/variants/nav.tsx
+@@ -1,6 +1,6 @@
+ import { Fragment, useId, useState, type CSSProperties, type ReactNode } from 'react'
+ import { AnimatePresence, motion } from 'motion/react'
+-import { ChevronDown, CircleHelp, Cpu, LayoutTemplate, Mail, Map as MapIcon, Phone, Puzzle, Search, ShoppingBag, Sparkles, User, Zap } from 'lucide-react'
++import { ChevronDown, CircleHelp, Clock, Cpu, LayoutTemplate, Mail, Map as MapIcon, MapPin, Phone, Puzzle, Search, ShoppingBag, Sparkles, User, Zap } from 'lucide-react'
+ import { getGrid } from '../data'
+ import { useB } from '../store'
+ import type { Item, Section } from '../types'
+@@ -369,7 +369,7 @@ function NavDark({ s }: { s: Section }) {
+ }
+ 
+ function NavMinimal({ s }: { s: Section }) {
+-  const m = useMobileMenu(s, { breakpoint: 900 })
++  const m = useMobileMenu(s, { breakpoint: 960 })
+   const cta = 'inline-flex items-center text-[14px] font-medium underline decoration-1 underline-offset-[6px] transition-[text-decoration-thickness] hover:decoration-2'
+   return (
+     <header ref={m.ref} className="relative">
+@@ -601,6 +601,135 @@ function NavTabs({ s }: { s: Section }) {
+ }
+ 
+ /* ---------- Registry ---------- */
++/* ---------- Sector designs (patch 0041) ---------- */
++/** Inverted info strip (hours, address, phone) above a classic menu: restaurants, clinics, offices. */
++function NavInfoBar({ s }: { s: Section }) {
++  const m = useMobileMenu(s)
++  return (
++    <header ref={m.ref} className="relative">
++      <div className="text-[12.5px]" style={{ background: 'var(--fg)', color: 'var(--bg)' }}>
++        <W className="flex h-10 items-center justify-between gap-4">
++          <div className="flex min-w-0 items-center gap-6">
++            <span className="inline-flex min-w-0 items-center gap-1.5">
++              <Clock size={13} className="shrink-0 opacity-70" aria-hidden />
++              <E s={s} el="hours" kind="text" className="truncate" />
++            </span>
++            <span className="inline-flex min-w-0 items-center gap-1.5 @max-4xl:hidden">
++              <MapPin size={13} className="shrink-0 opacity-70" aria-hidden />
++              <E s={s} el="address" kind="text" className="truncate" />
++            </span>
++          </div>
++          <span className="inline-flex shrink-0 items-center gap-1.5">
++            <Phone size={13} className="shrink-0 opacity-70" aria-hidden />
++            <E s={s} el="phone" kind="link" as="a" hint="a" className="whitespace-nowrap font-semibold transition-opacity hover:opacity-75" />
++          </span>
++        </W>
++      </div>
++      <W className="flex h-[76px] items-center justify-between gap-6" style={{ boxShadow: 'inset 0 -1px 0 var(--line)' }}>
++        <Brand s={s} mark="ring" size={bsz(s)} />
++        <div className="flex items-center gap-7">
++          {!m.narrow && <Links s={s} className="text-[14.5px] font-medium" />}
++          {!m.narrow && <Btn s={s} size="sm" />}
++          {m.toggle}
++        </div>
++      </W>
++      {m.panel(<Btn s={s} size="md" className="flex-1" />)}
++    </header>
++  )
++}
++
++/** A phone block next to the booking button: clinics, law offices, schools. */
++function NavAppointment({ s }: { s: Section }) {
++  const m = useMobileMenu(s, { breakpoint: 1100 })
++  const call = (
++    <span className="flex items-center gap-3">
++      <span aria-hidden className="grid size-10 shrink-0 place-items-center rounded-full" style={{ background: 'color-mix(in srgb, var(--accent) 14%, transparent)', color: 'var(--accent)' }}>
++        <Phone size={17} />
++      </span>
++      <span className="flex flex-col leading-tight">
++        <E s={s} el="callLabel" kind="text" className="text-[12px]" style={{ color: 'var(--muted)' }} />
++        <E s={s} el="phone" kind="link" as="a" hint="a" className="whitespace-nowrap text-[15px] font-semibold transition-opacity hover:opacity-75" />
++      </span>
++    </span>
++  )
++  return (
++    <header ref={m.ref} className="relative" style={{ boxShadow: 'inset 0 -1px 0 var(--line)' }}>
++      <W className="flex h-[84px] items-center justify-between gap-6">
++        <Brand s={s} mark="soft" size={bsz(s)} />
++        {!m.narrow && <Links s={s} className="text-[14.5px] font-medium" />}
++        <div className="flex items-center gap-5">
++          {!m.narrow && call}
++          {!m.narrow && <Btn s={s} size="md" />}
++          {m.toggle}
++        </div>
++      </W>
++      {m.panel(
++        <>
++          {call}
++          <Btn s={s} size="md" className="w-full" />
++        </>,
++      )}
++    </header>
++  )
++}
++
++/**
++ * See-through bar over a photo hero: a soft dark scrim keeps the light text readable on any picture.
++ * Height must match the -88px bottom margin preset.
++ */
++function NavOverlayCta({ s }: { s: Section }) {
++  const m = useMobileMenu(s, { breakpoint: 1024 })
++  const solid = useSolidBg(s)
++  return (
++    <header ref={m.ref} className="relative" style={{ background: m.open ? solid : undefined }}>
++      <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-[140%]" style={{ background: 'linear-gradient(180deg, rgba(0,0,0,.5), rgba(0,0,0,.18) 60%, transparent)' }} />
++      <W className="relative grid h-[88px] grid-cols-[1fr_auto] items-center gap-6 @5xl:grid-cols-[1fr_auto_1fr]">
++        <Brand s={s} mark="ring" size={bsz(s)} />
++        {!m.narrow && <Links s={s} className="text-[12.5px] font-semibold uppercase tracking-[.16em]" linkClass="text-[color-mix(in_srgb,var(--fg)_85%,transparent)]" />}
++        <div className="flex items-center justify-end gap-2">
++          {!m.narrow && <Btn s={s} size="md" className="shadow-[0_10px_30px_-10px_rgba(0,0,0,.6)]" style={{ borderRadius: 999 }} />}
++          {m.toggle}
++        </div>
++      </W>
++      <div className="relative">{m.panel(<Btn s={s} size="md" className="flex-1" />)}</div>
++    </header>
++  )
++}
++
++/** Café / bistro: hours on the left, the name in the middle, the button on the right; links below. */
++function NavBistro({ s }: { s: Section }) {
++  const m = useMobileMenu(s, { breakpoint: 960 })
++  const { title } = useType(s)
++  return (
++    <header ref={m.ref} className="relative">
++      <W>
++        <div className={cn('grid items-center gap-4', m.narrow ? 'h-[72px] grid-cols-[1fr_auto]' : 'h-[96px] grid-cols-[1fr_auto_1fr]')}>
++          {!m.narrow && (
++            <span className="inline-flex min-w-0 items-center gap-2 text-[13px]" style={{ color: 'var(--muted)' }}>
++              <Clock size={14} className="shrink-0" aria-hidden />
++              <E s={s} el="hours" kind="text" className="truncate" />
++            </span>
++          )}
++          <div className={cn('flex flex-col', !m.narrow && 'items-center text-center')}>
++            <E s={s} el="brand" kind="heading" as="a" hint="a" className="block whitespace-nowrap" style={{ ...title(bsz(s) * 1.6, 24), lineHeight: 1 }} />
++            <E s={s} el="tagline" kind="text" className="mt-1.5 block text-[11px] font-semibold uppercase tracking-[.24em]" style={{ color: 'var(--accent)' }} />
++          </div>
++          <div className="flex items-center justify-end gap-2">
++            {!m.narrow && <Btn s={s} look="ghost" size="sm" style={OUTLINE} />}
++            {m.toggle}
++          </div>
++        </div>
++        {!m.narrow && (
++          <div className="border-y py-3.5" style={{ borderColor: 'var(--line)' }}>
++            <Links s={s} className="justify-center text-[13.5px] font-medium" sep={<span aria-hidden className="size-1 rounded-full" style={{ background: 'var(--accent)' }} />} />
++          </div>
++        )}
++      </W>
++      {m.panel(<Btn s={s} size="md" className="flex-1" />)}
++    </header>
++  )
++}
++
+ export const NAV: KindVariants = {
+   kind: 'nav',
+   fields: [
+@@ -616,6 +745,9 @@ export const NAV: KindVariants = {
+     { key: 'megaLabel', label: t('Dropdown menu link'), el: 'link', def: t('Product'), group: t('Mega menu') },
+     { key: 'megaTitle', label: t('Panel heading'), el: 'heading', def: t('One binary, a complete platform'), group: t('Mega menu') },
+     { key: 'megaText', label: t('Panel description'), el: 'text', def: t('A short description of what you find in this part of the site.'), multiline: true, group: t('Mega menu') },
++    { key: 'hours', label: t('Opening hours'), el: 'text', def: t('Mon–Sat · 09:00 – 19:00'), group: 'Contact' },
++    { key: 'address', label: t('Address'), el: 'text', def: t('24 Market Street, Old Town'), group: 'Contact' },
++    { key: 'callLabel', label: t('Phone label'), el: 'text', def: t('Call us'), group: 'Contact' },
+   ],
+   variants: [
+     { id: 'default', name: t('Classic'), tags: ['Modern', 'SaaS'], blurb: t('Logo on the left, menu and button on the right.') },
+@@ -678,5 +810,60 @@ export const NAV: KindVariants = {
+     },
+     { id: 'boxed', name: t('Framed'), tags: ['Minimal', 'Daring'], blurb: t('A box menu split into cells by thin lines; the button fills one cell.'), C: NavBoxed },
+     { id: 'tabs', name: t('Tabbed'), tags: ['Modern', 'SaaS'], blurb: t('Links in a segmented tab rail in the center; the first one looks active.'), C: NavTabs },
++    {
++      id: 'info-bar',
++      name: t('Info bar on top'),
++      tags: ['Corporate', 'Modern'],
++      sectors: ['Restaurant', 'Café', 'Health', 'Law'],
++      blurb: t('Opening hours, address and phone in a dark strip on top; the menu and a booking button below.'),
++      C: NavInfoBar,
++      extras: ['hours', 'address', 'phone'],
++      sample: {
++        content: { logo: 'O', brand: t('Olive & Thyme'), primary: t('Book a table'), hours: t('Tue–Sun · 12:00 – 23:00'), address: t('18 Harbour Street, Old Town'), phone: '+90 212 555 01 01' },
++        items: [t('Menu'), t('Our story'), t('Private dining'), t('Gallery'), t('Contact')].map((title) => ({ title, text: '' })),
++      },
++    },
++    {
++      id: 'appointment',
++      name: t('Call and book'),
++      tags: ['Corporate', 'Minimal'],
++      sectors: ['Health', 'Law', 'Education'],
++      blurb: t('A phone number with an icon next to the booking button, so visitors can call or book at once.'),
++      C: NavAppointment,
++      extras: ['callLabel', 'phone'],
++      sample: {
++        content: { logo: 'C', brand: t('Cedar Family Clinic'), primary: t('Book an appointment'), callLabel: t('Call us today'), phone: '+90 212 555 01 01' },
++        items: [t('Treatments'), t('Our doctors'), t('Prices'), t('Insurance'), t('Contact')].map((title) => ({ title, text: '' })),
++      },
++    },
++    {
++      id: 'overlay-cta',
++      name: t('Over the photo'),
++      tags: ['Daring', 'Modern'],
++      sectors: ['Restaurant', 'Events', 'Agency', 'Portfolio'],
++      blurb: t('A see-through menu with light text and a round button that sits on the photo of the next section.'),
++      C: NavOverlayCta,
++      style: { palette: 'dark', bg: 'transparent' },
++      box: { margin: { t: 0, r: 0, b: -88, l: 0 }, zIndex: 10 },
++      sample: {
++        content: { logo: 'N', brand: t('Northlight Studio'), primary: t('Start a project') },
++        items: [t('Work'), t('Services'), t('Studio'), t('Journal'), t('Contact')].map((title) => ({ title, text: '' })),
++      },
++    },
++    {
++      id: 'bistro',
++      name: t('Bistro'),
++      tags: ['Editorial', 'Minimal'],
++      sectors: ['Café', 'Restaurant', 'Events'],
++      blurb: t('The name in the middle with a small tagline, opening hours on the left and the links in a lined row below.'),
++      C: NavBistro,
++      extras: ['hours', 'tagline'],
++      hide: ['logo'],
++      style: { palette: 'sand' },
++      sample: {
++        content: { brand: t('Café Lumen'), tagline: t('Coffee · Bakery · Brunch'), primary: t('Order ahead'), hours: t('Open daily · 07:30 – 19:00') },
++        items: [t('Menu'), t('Breakfast'), t('Coffee'), t('Our story'), t('Visit')].map((title) => ({ title, text: '' })),
++      },
++    },
+   ],
+ }
+diff --git a/src/builder/variants/photos.ts b/src/builder/variants/photos.ts
+new file mode 100644
+index 0000000..754aa24
+--- /dev/null
++++ b/src/builder/variants/photos.ts
+@@ -0,0 +1,74 @@
++/**
++ * Sample photos of the sector designs (patch 0041), from Unsplash like data.ts IMAGES (same URL
++ * shape, so `sized()` can resize them). Only used as default content of new sections.
++ */
++const u = (id: string) => `https://images.unsplash.com/photo-${id}?auto=format&fit=crop&w=1400&q=80`
++
++export const PHOTOS = {
++  // Restaurant
++  dinner: u('1414235077428-338989a2e8c0'),
++  dining: u('1517248135467-4c7edcad34c4'),
++  terrace: u('1559339352-11d035aa65de'),
++  hall: u('1555396273-367ea4eb4db5'),
++  spread: u('1504674900247-0877df9cc836'),
++  salad: u('1540189549336-e6e99c3679fe'),
++  pizza: u('1565299624946-b28f40a0ae38'),
++  chef: u('1577219491135-ce391730fb2c'),
++  prep: u('1551218808-94e220e084d2'),
++  bowl: u('1546069901-ba9599a7e63c'),
++  // Café
++  latte: u('1495474472287-4d71bcdd2085'),
++  cafeSign: u('1501339847302-ac426a4a7cbb'),
++  cafe: u('1554118811-1e0d58224f24'),
++  cups: u('1509042239860-f550ce710b93'),
++  pourOver: u('1442512595331-e89e73853f31'),
++  coffeeBar: u('1453614512568-c4024d13c247'),
++  icedCoffee: u('1461023058943-07fcbe16d735'),
++  pancakes: u('1567620905732-2d1ec7ab7445'),
++  // Law
++  justice: u('1589829545856-d10d557cf95f'),
++  library: u('1505664194779-8beaceb93744'),
++  signing: u('1521791055366-0d553872125f'),
++  // Health
++  reception: u('1519494026892-80bbd2d6fd0d'),
++  doctor: u('1576091160399-112ba8d25d1d'),
++  stethoscope: u('1532938911079-1b06ac7ceec7'),
++  dental: u('1629909613654-28e377c37b09'),
++  // Agency / portfolio
++  pitch: u('1600880292203-757bb62b4baf'),
++  highFive: u('1556761175-5973dc0f32e7'),
++  teamwork: u('1522202176988-66273c2fd55f'),
++  swatches: u('1558655146-9f40138edfeb'),
++  sketching: u('1561070791-2526d30994b5'),
++  charts: u('1460925895917-afdab827c52f'),
++  interior: u('1586023492125-27b2c045efd7'),
++  house: u('1600585154340-be6161a56a0c'),
++  // Events
++  audience: u('1540575467063-178a50c2df87'),
++  hall2: u('1511578314322-379afb476865'),
++  stage: u('1505373877841-8d25f7d46678'),
++  mic: u('1475721027785-f74eccf877e2'),
++  confetti: u('1492684223066-81342ee5ff30'),
++  // Education
++  lecture: u('1524178232363-1fb2b075b655'),
++  apple: u('1503676260728-1c00da094a0b'),
++  stacks: u('1427504494785-3a9ca7044f45'),
++  books: u('1497633762265-9d179a990aa6'),
++  // E-commerce
++  watches: u('1523275335684-37898b6baf30'),
++  headphones: u('1505740420928-5e560c06d30e'),
++  sneaker: u('1542291026-7eec264c27ff'),
++  sunglasses: u('1572635196237-14b3f281503f'),
++  stool: u('1503602642458-232111445657'),
++  store: u('1441986300917-64674bd600d8'),
++  // Portraits
++  womanA: u('1438761681033-6461ffad8d80'),
++  womanB: u('1494790108377-be9c29b29330'),
++  womanC: u('1534528741775-53994a69daeb'),
++  womanD: u('1544005313-94ddf0286df2'),
++  manA: u('1472099645785-5658abf4ff4e'),
++  manB: u('1500648767791-00dcc994a43e'),
++  manC: u('1506794778202-cad84cf45f1d'),
++  manD: u('1507003211169-0a1dd7228f2d'),
++  manSuit: u('1556157382-97eda2d62296'),
++} as const
+diff --git a/src/builder/variants/quote.tsx b/src/builder/variants/quote.tsx
+index e2dd775..dd3ca92 100644
+--- a/src/builder/variants/quote.tsx
++++ b/src/builder/variants/quote.tsx
+@@ -1,8 +1,9 @@
+-import type { CSSProperties } from 'react'
++import type { CSSProperties, ReactNode } from 'react'
+ import { BadgeCheck, Heart, MessageCircle, Play, Repeat2, Star } from 'lucide-react'
+ import { IMAGES } from '../data'
+ import type { Section } from '../types'
+-import { E, EIcon, EImage, SocialIcon, W, cn, initials, secPad, useType } from './kit'
++import { E, EIcon, EImage, Slot, SocialIcon, W, cn, initials, secPad, useType } from './kit'
++import { PHOTOS } from './photos'
+ import type { KindVariants } from './types'
+ import { t } from '../i18n'
+ 
+@@ -397,6 +398,104 @@ function QuotePortrait({ s }: { s: Section }) {
+   )
+ }
+ 
++/* ---------- Sector designs (patch 0041) ---------- */
++/** "Review | Name | Source" lines of the reviews field. */
++const reviewRows = (v?: string) =>
++  (v ?? '')
++    .split('\n')
++    .map((x) => x.split('|').map((p) => p.trim()))
++    .filter((p) => p[0])
++
++function ReviewFoot({ name, source, children }: { name: string; source?: string; children?: ReactNode }) {
++  return (
++    <div className="mt-auto flex items-center gap-3 border-t pt-5" style={{ borderColor: 'var(--line)' }}>
++      <span aria-hidden className="grid size-10 shrink-0 place-items-center rounded-full text-[13px] font-semibold" style={{ background: 'color-mix(in srgb, var(--accent) 14%, transparent)', color: 'var(--accent)' }}>
++        {initials(name)}
++      </span>
++      {children ?? (
++        <span className="min-w-0 leading-tight">
++          <span className="block text-[14.5px] font-semibold">{name}</span>
++          {source && (
++            <span className="block text-[13px]" style={{ color: 'var(--muted)' }}>
++              {source}
++            </span>
++          )}
++        </span>
++      )}
++    </div>
++  )
++}
++
++const REVIEW_CARD = 'flex flex-col gap-5 p-7'
++const reviewCard: CSSProperties = { background: 'var(--card)', border: '1px solid var(--line)', borderRadius: 'var(--r-card)' }
++
++/** A rating summary and three review cards; the first is the section's quote, the others the reviews list. */
++function QuoteReviewCards({ s }: { s: Section }) {
++  const { title } = useType(s)
++  const rows = reviewRows(s.content.reviews)
++  return (
++    <div style={secPad(s)}>
++      <W>
++        <div className="flex flex-col gap-5 @4xl:flex-row @4xl:items-end @4xl:justify-between">
++          <E s={s} el="reviewsTitle" kind="heading" as="h2" hint="h2" className="block max-w-[34rem] text-balance" style={title(s.style.titleSize, 28)} />
++          <div className="flex items-center gap-3 text-[14px]" style={{ color: 'var(--muted)' }}>
++            <Stars size={17} />
++            <E s={s} el="ratingNote" kind="text" />
++          </div>
++        </div>
++        <div className="mt-12 grid gap-4 @4xl:grid-cols-3">
++          <figure className={REVIEW_CARD} style={reviewCard}>
++            <Stars size={15} />
++            <Quote s={s} className="text-[16.5px] leading-[1.6]" style={{ fontWeight: 500 }} />
++            <ReviewFoot name={plain(s.content.author)}>
++              <figcaption className="min-w-0 leading-tight">
++                <E s={s} el="author" kind="text" className="block text-[14.5px] font-semibold" />
++                <E s={s} el="role" kind="text" className="block text-[13px]" style={{ color: 'var(--muted)' }} />
++              </figcaption>
++            </ReviewFoot>
++          </figure>
++          <Slot s={s} el="reviews" className="grid gap-4 @3xl:grid-cols-2 @4xl:col-span-2">
++            {rows.map(([text, name, source], n) => (
++              <figure key={`${name}-${n}`} className={REVIEW_CARD} style={reviewCard}>
++                <Stars size={15} />
++                <blockquote className="text-[16.5px] font-medium leading-[1.6]">{text}</blockquote>
++                <ReviewFoot name={name ?? ''} source={source} />
++              </figure>
++            ))}
++          </Slot>
++        </div>
++      </W>
++    </div>
++  )
++}
++
++/** A big quote over a full-width photo with a dark veil. */
++function QuotePhotoOverlay({ s }: { s: Section }) {
++  const { title } = useType(s)
++  return (
++    <div className="relative isolate overflow-hidden" style={secPad(s)}>
++      <div className="absolute inset-0 -z-10" style={{ '--r-card': '0px' } as CSSProperties}>
++        <EImage s={s} className="size-full">
++          <div aria-hidden className="absolute inset-0" style={{ background: 'linear-gradient(180deg, color-mix(in srgb, var(--bg) 72%, transparent), color-mix(in srgb, var(--bg) 88%, transparent))' }} />
++        </EImage>
++      </div>
++      <W className="max-w-[1000px]">
++        <figure className="flex flex-col items-center py-10 text-center">
++          <Stars size={20} />
++          <Quote s={s} className="mt-8 text-balance" style={{ ...title(s.style.titleSize * 1.1, 26), lineHeight: 1.18 }} />
++          <figcaption className="mt-10 flex items-center gap-3.5">
++            <span aria-hidden className="h-px w-10" style={{ background: 'var(--accent)' }} />
++            <span className="text-left">
++              <E s={s} el="author" kind="text" className="block text-[16px] font-semibold" />
++              <E s={s} el="role" kind="text" className="block text-[14px]" style={{ color: 'var(--muted)' }} />
++            </span>
++          </figcaption>
++        </figure>
++      </W>
++    </div>
++  )
++}
++
+ export const QUOTE: KindVariants = {
+   kind: 'quote',
+   fields: [
+@@ -405,6 +504,16 @@ export const QUOTE: KindVariants = {
+     { key: 'handle', label: t('Username'), el: 'text', def: '@avamartin' },
+     { key: 'metric', label: t('Number'), el: 'heading', def: '3×' },
+     { key: 'metricLabel', label: t('Number description'), el: 'text', def: 'lower server bill, from the first month' },
++    { key: 'reviewsTitle', label: t('Heading'), el: 'heading', def: t('What our customers say') },
++    { key: 'ratingNote', label: t('Rating note'), el: 'text', def: t('4.9 out of 5 · 320 reviews') },
++    {
++      key: 'reviews',
++      label: t('More reviews'),
++      el: 'text',
++      multiline: true,
++      def: t('Friendly, quick and exactly what we asked for. We will be back. | Jamie Fox | Google\nGreat value and a team that really listens. | Priya Shah | Facebook'),
++      hint: t('Each line: Review | Name | Where it was posted'),
++    },
+   ],
+   variants: [
+     { id: 'default', name: t('Big quote'), tags: ['Editorial'], blurb: t('A big quotation mark, the quote and the person.') },
+@@ -421,5 +530,43 @@ export const QUOTE: KindVariants = {
+     { id: 'minimal-line', name: t('Plain line'), tags: ['Minimal'], blurb: t('A plain quote with an accent line and a one-line signature.'), C: QuoteMinimal },
+     { id: 'stats', name: t('Review with a number'), tags: ['SaaS', 'Corporate'], blurb: t('A customer quote next to a big result number and the company.'), C: QuoteStats, extras: ['metric', 'metricLabel', 'company'] },
+     { id: 'portrait', name: t('Portrait on top'), tags: ['Minimal', 'Portfolio'], blurb: t('A round portrait, a quote badge and a centered quote.'), C: QuotePortrait, extras: ['image'] },
++    {
++      id: 'review-cards',
++      name: t('Review cards'),
++      tags: ['Modern', 'E-commerce'],
++      sectors: ['Restaurant', 'Café', 'Health', 'E-commerce', 'Education'],
++      blurb: t('A heading with the star rating and three review cards: the section\'s quote first, then a list of further reviews.'),
++      C: QuoteReviewCards,
++      extras: ['reviewsTitle', 'ratingNote', 'reviews'],
++      style: { align: 'left', titleSize: 44 },
++      sample: {
++        content: {
++          reviewsTitle: t('What our guests say'),
++          quote: t('The best sea bass I have had outside of Italy. Warm service and a terrace you never want to leave.'),
++          author: t('Claire Dubois'),
++          role: t('Google review'),
++          ratingNote: t('4.9 out of 5 · 320 reviews on Google'),
++          reviews: t('We came for a birthday and they surprised us with a little cake. A lovely evening. | James Carter | Tripadvisor\nFresh, simple and full of flavour. The tasting menu is worth every penny. | Lucia Moreno | Google'),
++        },
++      },
++    },
++    {
++      id: 'photo-overlay',
++      name: t('Quote over a photo'),
++      tags: ['Dark', 'Editorial'],
++      sectors: ['Events', 'Restaurant', 'Agency'],
++      blurb: t('A big quote with stars, centered over a full-width photo with a dark veil.'),
++      C: QuotePhotoOverlay,
++      extras: ['image'],
++      style: { palette: 'dark', align: 'center' },
++      sample: {
++        content: {
++          quote: t('The best conference we have been to in years: brilliant talks, perfect organisation and people we still talk to every week.'),
++          author: t('Tom Becker'),
++          role: t('Product lead, attended in 2026'),
++          image: PHOTOS.audience,
++        },
++      },
++    },
+   ],
+ }
+diff --git a/src/builder/variants/sectors.ts b/src/builder/variants/sectors.ts
+new file mode 100644
+index 0000000..4727352
+--- /dev/null
++++ b/src/builder/variants/sectors.ts
+@@ -0,0 +1,164 @@
++import type { SectionKind } from '../types'
++import type { Sector } from './types'
++
++/**
++ * Sector tags of the designs that predate the sector filter (patch 0041), by kind and design id.
++ * Designs added since carry `sectors` themselves. A design may suit several sectors; the library
++ * filter and the AI catalogue read the merged list (index.ts).
++ */
++export const SECTORS_OF: Partial<Record<SectionKind, Record<string, Sector[]>>> = {
++  nav: {
++    default: ['Law', 'Health'],
++    'centered-logo': ['Restaurant', 'Café'],
++    split: ['Law', 'Agency'],
++    transparent: ['Restaurant', 'Events', 'Portfolio'],
++    'glass-sticky': ['Agency', 'Events'],
++    pill: ['Café', 'Portfolio'],
++    mega: ['Education', 'E-commerce'],
++    announce: ['Café', 'Health', 'E-commerce'],
++    search: ['E-commerce', 'Education'],
++    'two-cta': ['Health', 'Education'],
++    'dark-solid': ['Events', 'Agency'],
++    minimal: ['Portfolio', 'Agency'],
++    drawer: ['Agency', 'Portfolio'],
++    'double-row': ['Law', 'Health', 'Education'],
++    shop: ['E-commerce'],
++    'brand-bar': ['Events', 'E-commerce'],
++    editorial: ['Restaurant', 'Portfolio', 'Law'],
++    boxed: ['Portfolio', 'Agency'],
++    tabs: ['Education'],
++  },
++  hero: {
++    'split-right': ['Law', 'Health', 'E-commerce'],
++    'split-left': ['Restaurant', 'Café', 'Health'],
++    'big-type': ['Agency', 'Portfolio'],
++    'bg-image': ['Restaurant', 'Events', 'E-commerce'],
++    video: ['Events', 'Restaurant'],
++    mesh: ['Agency'],
++    email: ['E-commerce', 'Education'],
++    stats: ['Law', 'Health', 'Education'],
++    logos: ['Agency', 'Education'],
++    collage: ['Café', 'Agency', 'Portfolio'],
++    editorial: ['Portfolio', 'Café'],
++    neon: ['Events'],
++    app: ['E-commerce'],
++    testimonial: ['Law', 'Health', 'Café'],
++    minimal: ['Portfolio', 'Law'],
++    bento: ['Agency', 'E-commerce'],
++  },
++  footer: {
++    columns: ['Law', 'Health', 'Education'],
++    'big-cta': ['Events', 'Agency'],
++    newsletter: ['Café', 'E-commerce', 'Education'],
++    'one-line': ['Portfolio'],
++    'centered-social': ['Restaurant', 'Café', 'Events'],
++    'mega-dark': ['E-commerce'],
++    'app-badges': ['E-commerce'],
++    'contact-map': ['Restaurant', 'Café', 'Law', 'Health'],
++    wordmark: ['Agency', 'Portfolio'],
++    brand: ['Events', 'Agency'],
++    editorial: ['Restaurant', 'Portfolio'],
++    card: ['Health', 'Education'],
++    'two-tone': ['Agency'],
++    sitemap: ['Law', 'Education'],
++    creator: ['Portfolio'],
++    glass: ['Events'],
++    'big-links': ['Agency', 'Portfolio'],
++  },
++  features: {
++    default: ['Health'],
++    bento: ['Agency'],
++    'icon-list': ['Law', 'Health'],
++    'big-numbers': ['Agency'],
++    sticky: ['Agency', 'Education'],
++    minimal: ['Restaurant', 'Café'],
++    metrics: ['Events', 'Education'],
++    checklist: ['Law', 'Health'],
++    'image-list': ['E-commerce', 'Health'],
++    tabs: ['Events', 'Education'],
++    editorial: ['Law', 'Agency', 'Portfolio'],
++    bars: ['Education'],
++    gallery: ['Restaurant', 'Café', 'Portfolio', 'Events'],
++    carousel: ['Restaurant', 'Café', 'Portfolio', 'Events'],
++    pricing: ['E-commerce', 'Education'],
++    compare: ['E-commerce'],
++  },
++  media: {
++    'overlap-card': ['Law', 'Health'],
++    'full-bleed': ['Restaurant', 'Portfolio', 'Events'],
++    'stat-card': ['Health', 'Agency', 'Education'],
++    browser: ['Agency', 'E-commerce'],
++    arch: ['Restaurant', 'Café'],
++    stacked: ['Café', 'E-commerce'],
++    'dark-split': ['Events'],
++    collage: ['Restaurant', 'Café', 'Agency', 'Portfolio'],
++    quote: ['Law'],
++    checklist: ['Law', 'Health', 'Education'],
++    video: ['Events', 'E-commerce', 'Education'],
++    editorial: ['Portfolio'],
++  },
++  form: {
++    'card-center': ['Portfolio', 'Events'],
++    'contact-list': ['Law', 'Health'],
++    dark: ['Agency'],
++    image: ['Restaurant', 'Café', 'Portfolio', 'Events'],
++    underline: ['Agency', 'Portfolio'],
++    newsletter: ['Café', 'E-commerce', 'Events', 'Education'],
++    booking: ['Health', 'Law', 'Education'],
++    map: ['Restaurant', 'Café'],
++    steps: ['Agency', 'Education', 'Events'],
++    chat: ['E-commerce'],
++    'faq-notes': ['Law', 'Health', 'E-commerce', 'Education'],
++  },
++  cta: {
++    default: ['E-commerce', 'Events'],
++    split: ['Law'],
++    card: ['Health', 'Education'],
++    dark: ['Agency', 'Portfolio', 'Events'],
++    image: ['Restaurant', 'Café', 'Agency', 'Portfolio'],
++    strip: ['Café', 'E-commerce', 'Portfolio'],
++  },
++  quote: {
++    'centered-xl': ['Health', 'Education'],
++    'split-photo': ['Law', 'Health'],
++    'stars-card': ['Café', 'E-commerce'],
++    spotlight: ['Events'],
++    'pull-quote': ['Restaurant', 'Portfolio'],
++    'social-post': ['E-commerce'],
++    video: ['Events', 'Education'],
++    'logo-quote': ['Law', 'Agency'],
++    'giant-mark': ['Agency', 'Portfolio'],
++    'minimal-line': ['Law'],
++    stats: ['Agency'],
++    portrait: ['Café', 'Portfolio'],
++  },
++  steps: {
++    default: ['Health', 'Agency'],
++    timeline: ['Law', 'Events'],
++    'timeline-h': ['Education', 'Events'],
++    zigzag: ['Agency', 'Portfolio'],
++    split: ['Law', 'Health'],
++    'minimal-list': ['Restaurant', 'Café'],
++    checklist: ['E-commerce', 'Education'],
++  },
++  faq: {
++    default: ['Health', 'Education'],
++    centered: ['Restaurant', 'Café'],
++    'grid-open': ['Law', 'E-commerce'],
++    'sidebar-cta': ['Law', 'Health', 'Agency'],
++    bordered: ['Portfolio', 'Agency'],
++    numbered: ['Events', 'Education'],
++    tabs: ['E-commerce'],
++    minimal: ['Restaurant', 'Café', 'Portfolio'],
++    dark: ['Events'],
++  },
++  banner: {
++    notice: ['Health', 'Law', 'Restaurant'],
++    'icon-left': ['Café', 'Restaurant'],
++    countdown: ['E-commerce', 'Events'],
++    split: ['E-commerce'],
++    ticker: ['Agency', 'Events', 'Portfolio'],
++    'brand-arrow': ['Education'],
++    dismiss: ['Education', 'Café'],
++  },
++}
+diff --git a/src/builder/variants/types.ts b/src/builder/variants/types.ts
+index 4a96321..1c03e34 100644
+--- a/src/builder/variants/types.ts
++++ b/src/builder/variants/types.ts
+@@ -5,6 +5,10 @@ import type { BgSettings, ContainerBox, ElKind, GridSettings, Item, Section, Sec
+ export const STYLE_TAGS = ['Minimal', 'Modern', 'Corporate', 'Dark', 'Daring', 'Editorial', 'Glass', 'Gradient', 'E-commerce', 'SaaS', 'Agency', 'Portfolio'] as const
+ export type StyleTag = (typeof STYLE_TAGS)[number]
+ 
++/** Sector filters of the design library (patch 0041): the kinds of business a design suits. */
++export const SECTORS = ['Restaurant', 'Café', 'Law', 'Health', 'Agency', 'Portfolio', 'E-commerce', 'Events', 'Education'] as const
++export type Sector = (typeof SECTORS)[number]
++
+ /**
+  * A content key only some designs use (stats, logos, extra images…). Stored in `section.content`
+  * like the built-in fields; `def` fills it in when a design that needs it is applied.
+@@ -24,6 +28,8 @@ export interface Variant {
+   id: string
+   name: string
+   tags: StyleTag[]
++  /** Businesses the design suits (sector filter of the library, AI catalogue). */
++  sectors?: Sector[]
+   /** One line for the library tooltip and the AI catalogue. */
+   blurb: string
+   /** Renderer; omitted for the built-in design. */
+@@ -41,6 +47,12 @@ export interface Variant {
+   minItems?: number
+   /** Each card has a photo (Item.image), picked in the panels (patch 0036). */
+   itemImages?: boolean
++  /**
++   * Finished sample copy for a NEW section in this design (library thumbnails, "add"): content keys
++   * over the kind's defaults and, when given, the item list. Never applied when an existing section
++   * switches to the design (its texts are kept).
++   */
++  sample?: { content?: Record<string, string>; items?: Omit<Item, 'id'>[] }
+ }
+ 
+ export interface KindVariants {

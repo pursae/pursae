@@ -85,8 +85,11 @@ func (s *Server) wbMenu(menu []*menuTop, screen string, u *store.User) []*menuTo
 		}
 		top.Sub = append(top.Sub, sub)
 	}
-	if u.Can(webbuilder.TemplateCap, nil) {
-		add(strings.TrimPrefix(wbThemeBuilderURL(), "/wp-admin/"), "Theme Builder")
+	// The beginner's way first (Get Started, the ready designs), the Theme Builder's template list last
+	// and marked as the advanced tool.
+	can := u.Can(webbuilder.TemplateCap, nil)
+	if can {
+		add(strings.TrimPrefix(wbStartURL(), "/wp-admin/"), "Get Started")
 		add(strings.TrimPrefix(wbLibraryURL(), "/wp-admin/"), "Theme Library")
 	}
 	if wbWizMenuAllowed(u) {
@@ -94,6 +97,9 @@ func (s *Server) wbMenu(menu []*menuTop, screen string, u *store.User) []*menuTo
 	}
 	if u.Can("manage_options", nil) {
 		add("options-general?page="+wbSettingsPage, "Settings")
+	}
+	if can {
+		add(strings.TrimPrefix(wbThemeBuilderURL(), "/wp-admin/"), "Theme Builder (Advanced)")
 	}
 	if len(top.Sub) == 0 {
 		return menu
@@ -134,6 +140,9 @@ func (s *Server) wbTemplatesScreen(c *gin.Context) {
 	}
 	if a := bulkAction(c); a != "" {
 		s.wbTemplatesBulk(c, a)
+		return
+	}
+	if s.wbStartRedirect(c) { // a new builder site starts on Get Started (webbuilder_start.go)
 		return
 	}
 	// A row action names its template; the bulk selects also send action/action2 with a search,
@@ -195,6 +204,28 @@ type wbTBStarter struct {
 	ID, Label, Description string
 }
 
+// wbTBPurpose is one card of Add New: what the template is for, in plain words (the type behind it).
+type wbTBPurpose struct {
+	Type, Label, Description, Icon string
+	Selected                       bool
+}
+
+// wbTBPurposes are Add New's cards; the store ones only while Pursae Commerce is on. Every other type
+// (front page, 404, Single for a custom post type, popups) is under "More template types".
+var wbTBPurposes = []struct {
+	Type                     webbuilder.TemplateType
+	Label, Description, Icon string
+}{
+	{webbuilder.TemplateHeader, "Top of the site", "The menu and logo shown on every page.", "dashicons-table-row-before"},
+	{webbuilder.TemplateFooter, "Bottom of the site", "Contact details, links and copyright at the end of every page.", "dashicons-table-row-after"},
+	{webbuilder.TemplateSinglePost, "Blog posts", "How each blog post looks.", "dashicons-admin-post"},
+	{webbuilder.TemplateSinglePage, "Pages", "How your pages look, such as About or Contact.", "dashicons-admin-page"},
+	{webbuilder.TemplateArchive, "Blog list", "The list of posts: the blog, categories and tags.", "dashicons-list-view"},
+	{webbuilder.TemplateSearch, "Search results", "The page that shows what a search found.", "dashicons-search"},
+	{webbuilder.TemplateSingleProduct, "Product page", "How each product of your shop looks.", "dashicons-cart"},
+	{webbuilder.TemplateProductArchive, "Shop", "The shop page that lists your products.", "dashicons-store"},
+}
+
 type wbTemplatesData struct {
 	Views      []wbTBView
 	Rows       []wbTBRow
@@ -207,9 +238,15 @@ type wbTemplatesData struct {
 	Types       []wbTBOption // Add New: template types
 	PostTypes   []wbTBOption // Add New: custom post types for "Single"
 	Starters    []wbTBStarter
+	Purposes    []wbTBPurpose // Add New: the cards (wbTBPurposes)
 	CreateNonce string
-	Config      template.JS // the dialogs' settings (web-builder-templates.js)
-	Ver         string
+
+	// The empty list (no template yet): three ways to start instead of an empty table.
+	LibraryURL, AIURL, HeaderURL string
+	StartCards                   bool // the cards lead the list (no design of its own yet)
+
+	Config template.JS // the dialogs' settings (web-builder-templates.js)
+	Ver    string
 
 	ThemeNotice bool   // the active theme is not Hello Pursae
 	ThemeName   string // the active theme's name
@@ -225,6 +262,11 @@ func (s *Server) wbTemplatesList(c *gin.Context) {
 	d := wbTemplatesData{Search: strings.TrimSpace(c.Query("s")), BulkNonce: s.nonce(c, wbTBBulkNonce),
 		CreateNonce: s.nonce(c, wbTBCreateNonce), Ver: Version}
 	d.IsTrash = c.Query("post_status") == "trash"
+	d.LibraryURL, d.AIURL = wbLibraryURL(), "/wp-admin/ai-access"
+	d.HeaderURL = "/wp-admin/themes?page=web-builder-templates&action=create&type=" + string(webbuilder.TemplateHeader) + "&_wpnonce=" + url.QueryEscape(d.CreateNonce)
+	if hs, err := wb.Templates(ctx, store.WBTemplateFilter{Type: webbuilder.TemplateHeader, Limit: 1}); err == nil && len(hs) > 0 {
+		d.HeaderURL = wbEditURL(hs[0].ID)
+	}
 	if typ := webbuilder.TemplateType(c.Query(wbTBTypeParam)); typ != "" {
 		if _, ok := webbuilder.TemplateTypeLabels[typ]; ok {
 			d.Type = string(typ)
@@ -272,6 +314,14 @@ func (s *Server) wbTemplatesList(c *gin.Context) {
 	}
 	withHTML := s.wbTemplatesWithHTML(ctx, ids)
 	loc := s.loc()
+	// The three ways to start lead the list while the site has no design of its own: no template, or
+	// only the header and footer activation published (webbuilder_ready_parts.go).
+	d.StartCards = !d.IsTrash && d.Search == "" && d.Type == "" && len(list) <= 2
+	for _, t := range list {
+		if t.Type != webbuilder.TemplateHeader && t.Type != webbuilder.TemplateFooter {
+			d.StartCards = false
+		}
+	}
 	for _, t := range list {
 		d.Rows = append(d.Rows, s.wbTemplateRow(c, u, t, site, names, withHTML[t.ID], loc))
 	}
@@ -397,6 +447,13 @@ func (s *Server) wbTemplatesDialogs(c *gin.Context, d *wbTemplatesData, site web
 			}
 			rest[pt.Name] = base
 		}
+	}
+	for _, p := range wbTBPurposes {
+		if !s.wbTemplateTypeOffered(p.Type) {
+			continue
+		}
+		d.Purposes = append(d.Purposes, wbTBPurpose{Type: string(p.Type), Label: p.Label, Description: p.Description, Icon: p.Icon,
+			Selected: len(d.Purposes) == 0 && (d.Type == "" || d.Type == string(p.Type)) || d.Type == string(p.Type)})
 	}
 	for _, id := range webbuilder.StarterIDs {
 		if id == webbuilder.StarterProduct && !s.wbTemplateTypeOffered(webbuilder.TemplateSingleProduct) ||
@@ -847,6 +904,9 @@ func (s *Server) wbTemplateCreate(c *gin.Context) {
 		return
 	}
 	n := store.NewWBTemplate{Type: typ, Title: wbClip(strings.TrimSpace(c.Query("title")), wbTitleMax), Starter: starter, AuthorID: u.ID}
+	if n.Title == "" {
+		n.Title = s.__(c, webbuilder.TemplateTypeLabels[typ])
+	}
 	if typ == webbuilder.TemplateSingle {
 		pt := c.Query("post_type")
 		if pt == "" || siteCPT(pt) == nil {
@@ -854,6 +914,8 @@ func (s *Server) wbTemplateCreate(c *gin.Context) {
 			return
 		}
 		n.Conditions = []string{webbuilder.CondInclude + "/singular/" + pt}
+	} else if rules, ok := webbuilder.WhereRules(typ, c.Query("where")); ok && rules != nil {
+		n.Conditions = rules
 	}
 	t, err := s.store.WebBuilder().CreateTemplate(c, n)
 	if err != nil {
