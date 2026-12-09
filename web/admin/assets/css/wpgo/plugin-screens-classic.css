@@ -1,0 +1,55 @@
+/* Built-in plugin screens in the Classic admin theme (classicScreenStyles in admin.go): Pursae SMTP,
+ * Pursae Analytics, Pursae Forum and Pursae Multi Language. Boxes that sit side by side fit narrow screens, and boxes get
+ * no coloured left edge (the state is a light tint or the text colour). The templates' own <style>
+ * comes later in the page, so every rule starts with body.wp-admin to win. Pursae Modern keeps the
+ * templates' styles and its plugin-pages.css. */
+
+/* Pursae SMTP: the mailer tiles inside a settings row and the report boxes fit the screen. */
+@media screen and (max-width: 782px) {
+	body.wp-admin .wpms-mailers { grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: none; }
+	body.wp-admin .wpms-section .form-table td { max-width: none; }
+}
+body.wp-admin .wpms-stats .postbox { min-width: 0; }
+/* The SMTP boxes use the screen's whole width (the template caps them at 960px), the mailer tiles
+ * spread over six to eight columns, and the heading's envelope keeps a gap before the title. */
+body.wp-admin :is(.wpms-section, .wpms-route, .wpms-stats, .wpms-mailers) { max-width: none; }
+@media screen and (min-width: 1200px) {
+	body.wp-admin .wpms-mailers { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); }
+}
+body.wp-admin .wpms-logo .dashicons { margin-right: 8px; }
+body.wp-admin .wpms-group { border: 1px solid #dcdcde; background: #f6f7f7; }
+
+/* Pursae Analytics: Web Vitals boxes and the notice box. */
+body.wp-admin .pa-vital { border: 1px solid #dcdcde; background: #fff; }
+body.wp-admin .pa-vital.good { background: #edfaef; border-color: #b8e6bf; }
+body.wp-admin .pa-vital.needs-improvement { background: #fcf9e8; border-color: #f0d687; }
+body.wp-admin .pa-vital.poor { background: #fcf0f1; border-color: #f0b8bb; }
+body.wp-admin .pa-vital.none { background: #f6f7f7; }
+body.wp-admin .pa-notice { position: relative; border: 1px solid #c3c4c7; background: #f0f6fc; padding-left: 40px; }
+body.wp-admin .pa-notice::before { position: absolute; left: 12px; top: 9px; font: normal 20px/1 dashicons; content: "\f348"; color: #2271b1; }
+
+/* Pursae Forum: the moderation queue box on the overview. */
+body.wp-admin .pf-admin .pf-admin-queue { position: relative; border: 1px solid #c3c4c7; background: #edfaef; padding-left: 40px; }
+body.wp-admin .pf-admin .pf-admin-queue::before { position: absolute; left: 12px; top: 50%; margin-top: -10px; font: normal 20px/1 dashicons; content: "\f147"; color: #00a32a; }
+body.wp-admin .pf-admin .pf-admin-queue.has-items { background: #fcf9e8; }
+body.wp-admin .pf-admin .pf-admin-queue.has-items::before { content: "\f534"; color: #996800; }
+@media screen and (max-width: 600px) {
+	body.wp-admin .pf-admin-stats { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* Pursae Multi Language › Languages: the list sizes its columns to their content (the fixed layout
+ * squeezed the language name until it wrapped letter by letter), so a row is one line high when
+ * there is room; the short columns' headings may wrap on narrow screens instead of overflowing. */
+@media screen and (min-width: 783px) {
+	.pll-language-list.fixed { table-layout: auto; }
+	.pll-language-list .column-name { width: auto; }
+	.pll-language-list .column-name .row-title { white-space: nowrap; }
+	.pll-language-list :is(.column-locale, .column-slug, .column-default_lang, .column-term_group, .column-flag, .column-count, .column-untranslated, .column-outdated) { width: 1%; }
+	.pll-language-list tbody :is(.column-locale, .column-slug) { white-space: nowrap; }
+	.pll-language-list :is(.column-default_lang, .column-term_group, .column-flag, .column-count, .column-untranslated, .column-outdated) { text-align: center; }
+	.pll-language-list tbody td { vertical-align: middle; }
+}
+@media screen and (min-width: 783px) and (max-width: 1199px) {
+	.pll-language-list :is(th, td) { padding-left: 6px; padding-right: 6px; }
+	.languages_page_mlang #col-right .col-wrap { overflow-x: auto; }
+}

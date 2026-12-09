@@ -144,7 +144,9 @@ func TestAnalyticsFlow(t *testing.T) {
 	}
 
 	_, page, _ := get(t, c, base+"/wp-admin/analytics?range=today")
-	for _, want := range []string{"Unique visitors", "pa-chart-svg", "/hello-world/", "Google", "Türkiye", "Outbound link clicks", "launch", "Largest Contentful Paint", "1.8 s", "Good"} {
+	for _, want := range []string{"Unique visitors", "pa-chart-svg", "/hello-world/", "Google", "Türkiye", "Outbound link clicks", "launch", "Largest Contentful Paint", "1.8 s", "Good",
+		// Classic: the chart beside the world map and its top countries
+		`viewBox="0 0 700 360"`, `<svg class="pa-map"`, "Where visitors come from", "Top countries"} {
 		if !strings.Contains(page, want) {
 			t.Errorf("overview lacks %q", want)
 		}

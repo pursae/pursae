@@ -36,6 +36,7 @@ type adminView struct {
 	FooterScripts  template.HTML
 	ExtraStyles    template.HTML
 	ExtraBodyHTML  template.HTML // markup printed before the footer scripts (media templates, editor data)
+	NormalBoxesTop template.HTML // meta boxes printed first in the editor's normal column (the classic Pursae SEO box)
 	CacheBar       template.HTML // wpgo-cache toolbar node
 	LateFooterHTML template.HTML // markup printed after the footer scripts (TinyMCE settings, link dialog)
 	Help           *helpTab      // contextual Help panel (screen-meta), nil when the screen has none
@@ -355,6 +356,38 @@ func pmMenuGroups(menu []*menuTop) []*menuTop {
 // (the wp-admin style handle: common, forms, list-tables, edit, media, themes, nav-menus, … — see
 // partials/layout.html). Paths are relative to the admin theme's stylesheet layer (adminTheme.CSSBase, /wp-admin/assets/css/
 // for Classic) unless they start with "/".
+// classicScreenStyles replaces a screen's screenStyles entry in the Classic admin theme: Pursae screens
+// whose shared stylesheet follows the Pursae Modern design get plain WordPress admin styles there
+// (square .card boxes, #c3c4c7 edges, WP buttons), and Pursae Modern keeps the screenStyles entry.
+var classicScreenStyles = map[string][]string{
+	"admin/ai-access":          {"/wp-admin/assets/css/wpgo/connect-ai-classic.css"},
+	"admin/plugin-setup":       {"/wp-admin/assets/css/wpgo/plugin-setup-classic.css"},
+	"admin/mailsmtp":           {"/wp-admin/assets/css/wpgo/plugin-screens-classic.css"},
+	"admin/analytics":          {"/wp-admin/assets/css/wpgo/plugin-screens-classic.css"},
+	"admin/forum":              {"/wp-admin/assets/css/wpgo/plugin-screens-classic.css"},
+	"admin/tools":              {"/wp-admin/assets/css/wpgo/tools-classic.css"},
+	"admin/seogo":              {"/wp-admin/assets/css/wpgo/seogo-classic.css"},
+	"admin/golylang-languages": {"/wp-admin/assets/css/wpgo/plugin-screens-classic.css"},
+	"admin/acfgo-groups":       {"/wp-admin/assets/css/wpgo/acfgo-classic.css"},
+	"admin/acfgo-group-edit":   {"/wp-admin/assets/css/wpgo/acfgo-classic.css"},
+	"admin/acfgo-types":        {"/wp-admin/assets/css/wpgo/acfgo-classic.css"},
+	"admin/acfgo-type-edit":    {"/wp-admin/assets/css/wpgo/acfgo-classic.css"},
+	"admin/acfgo-tools":        {"/wp-admin/assets/css/wpgo/acfgo-classic.css"},
+	"admin/plugin-build":       {"/wp-admin/assets/css/wpgo/plugin-build.css", "/wp-admin/assets/css/wpgo/plugin-build-classic.css"},
+	"admin/theme-build":        {"/wp-admin/assets/css/wpgo/plugin-build.css", "/wp-admin/assets/css/wpgo/plugin-build-classic.css"},
+}
+
+// classicFormColumns lists the screens whose settings rows (.form-table) sit in boxes and open into
+// columns on wide screens in the Classic admin theme (wpgo/form-columns-classic.css): Users › Profile
+// and the built-in plugins' settings screens.
+var classicFormColumns = map[string]bool{
+	"admin/profile": true, "admin/adminsecgo": true, "admin/mailsmtp": true, "admin/seogo": true,
+	"admin/maintenance": true, "admin/gooike": true, "admin/pixelgo": true, "admin/headlessgo": true,
+	"admin/forum": true, "admin/gocdn": true, "admin/goo-settings": true, "admin/goo-ext-pricing": true,
+	"admin/gontact-integration": true, "admin/wpgo-cache": true, "admin/golylang-settings": true,
+	"admin/backup": true, "admin/web-builder-settings": true, "admin/plugin-settings": true, "admin/analytics": true,
+}
+
 var screenStyles = map[string][]string{
 	"admin/dashboard":            {"/wp-admin/css/site-health.min.css", "/wp-admin/assets/css/wpgo/pursae-brand.css"},
 	"admin/posts-list":           {},
@@ -379,7 +412,7 @@ var screenStyles = map[string][]string{
 	"admin/dashboard-modern":     {"/wp-admin/assets/css/wpgo/pursae-brand.css"},
 	"admin/user-new":             {"pages/users.css"},
 	"admin/user-delete":          {"pages/users.css"},
-	"admin/update-core":          {},
+	"admin/update-core":          {"/wp-admin/assets/css/wpgo/update-core-classic.css"}, // Classic only: Modern renders admin/update-core-modern
 	"admin/update-core-modern":   {},
 	"admin/update-core-restart":  {},
 	"admin/about":                {"/wp-admin/assets/css/wpgo/about-classic.css"}, // plain Classic page; Modern keeps the brand hero
@@ -392,7 +425,7 @@ var screenStyles = map[string][]string{
 	"admin/options-license":      {},
 	"admin/options-security":     {},
 	"admin/privacy-policy-guide": {},
-	"admin/theme-install":        {"wpgo/theme-install.css"},
+	"admin/theme-install":        {"wpgo/theme-install.css", "wpgo/theme-install-classic.css"}, // Classic only: Modern renders admin/theme-install-modern
 	"admin/theme-install-modern": {"wpgo/theme-install.css"},
 	"admin/theme-preview":        {},
 	"admin/site-health":          {"/wp-admin/css/site-health.min.css"},
@@ -428,7 +461,14 @@ func (s *Server) adminPage(c *gin.Context, screen, title, bodyClass, tmpl string
 	v.Theme = adminThemeFor(u)
 	v.SiteInitial = siteInitial(v.SiteName)
 	s.rememberAdminTheme(c, v.Theme)
-	for _, css := range screenStyles[tmpl] {
+	styles := screenStyles[tmpl]
+	if cs, ok := classicScreenStyles[tmpl]; ok && !v.Theme.Modern() {
+		styles = cs
+	}
+	if classicFormColumns[tmpl] && !v.Theme.Modern() {
+		styles = append(append([]string(nil), styles...), "/wp-admin/assets/css/wpgo/form-columns-classic.css")
+	}
+	for _, css := range styles {
 		if strings.HasPrefix(css, "/") {
 			v.Styles = append(v.Styles, css)
 		} else {
@@ -515,6 +555,9 @@ func (s *Server) adminPage(c *gin.Context, screen, title, bodyClass, tmpl string
 	v.FooterScripts = s.scriptTags(c, a, true) + s.pluginScriptTags("admin", true)
 	if extra, ok := c.Get("wpgo.bodyHTML"); ok {
 		v.ExtraBodyHTML = extra.(template.HTML)
+	}
+	if top, ok := c.Get("wpgo.normalBoxesTop"); ok {
+		v.NormalBoxesTop = top.(template.HTML)
 	}
 	if late, ok := c.Get("wpgo.lateFooterHTML"); ok {
 		v.LateFooterHTML = late.(template.HTML)

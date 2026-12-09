@@ -78,6 +78,7 @@ func (s *Server) wpEditor(c *gin.Context, p *store.Post) template.HTML {
 	// style in the footer. That puts it after the TinyMCE skin (which TinyMCE appends to <head>), and
 	// its .mce-btn.mce-active rules win over the skin's white active icons.
 	if r := registry.Styles["editor-buttons"]; r != nil {
+		a.Style("editor-buttons") // in <head> as well: without it the editor paints unstyled, then jumps
 		addLateFooterHTML(c, template.HTML(fmt.Sprintf("<link rel='stylesheet' id='editor-buttons-css' href='%s?ver=%s' media='all' />\n",
 			html.EscapeString(s.assetSrc(srcString(r.Src))), html.EscapeString(verString(r.Ver)))))
 	}

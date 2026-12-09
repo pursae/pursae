@@ -15,7 +15,7 @@
 .post-type-product .wp-list-table .column-sku { width: 10%; }
 .post-type-product .wp-list-table .column-is_in_stock { width: 10%; }
 .post-type-product .wp-list-table .column-price { width: 12%; }
-.post-type-product .wp-list-table .column-featured { width: 48px; text-align: left !important; }
+.post-type-product .wp-list-table .column-featured { width: 48px; text-align: center !important; }
 .post-type-product .wp-list-table .column-date { width: 11%; }
 .post-type-product .wp-list-table .column-price del { color: #a7aaad; }
 .post-type-product .wp-list-table .column-price ins { text-decoration: none; }

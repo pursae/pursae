@@ -204,6 +204,7 @@
 
 <div id="postbox-container-2" class="postbox-container">
 <div id="normal-sortables" class="meta-box-sortables">
+	{{$.NormalBoxesTop}}
 	{{.NormalPluginBoxes}}
 	{{if eq $p.Type "post"}}
 	{{template "edit-postbox-start" dict "ID" "postexcerpt" "Title" "Excerpt" "Class" (index .BoxClass "postexcerpt")}}

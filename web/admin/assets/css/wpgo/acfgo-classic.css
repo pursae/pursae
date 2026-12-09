@@ -1,0 +1,46 @@
+/* Pursae Custom Fields in the Classic admin theme (classicScreenStyles in admin.go): the screen's
+ * navigation is a white bar of tabs (the dark Pursae bar is the Modern design), with the active tab
+ * underlined in the admin blue, and the Key column keeps a key on one line. Pursae Modern keeps
+ * acfgo.css alone. Rules start with body.wp-admin to come after acfgo.css. */
+body.wp-admin .acf-admin-toolbar {
+	background: #fff;
+	border-bottom: 1px solid #c3c4c7;
+	margin: 0 0 0 -20px;
+	padding: 0 20px;
+	min-height: 0;
+	gap: 0;
+	align-items: stretch;
+}
+body.wp-admin .acf-admin-toolbar h2 {
+	color: #1d2327;
+	font-size: 14px;
+	font-weight: 600;
+	margin: 0 16px 0 0;
+	padding: 14px 0;
+	gap: 6px;
+}
+body.wp-admin .acf-admin-toolbar h2 .dashicons { color: #646970; }
+body.wp-admin .acf-admin-toolbar .acf-tab {
+	color: #50575e;
+	border-radius: 0;
+	padding: 14px 14px 11px;
+	border-bottom: 3px solid transparent;
+	gap: 6px;
+	background: none;
+}
+body.wp-admin .acf-admin-toolbar .acf-tab:hover { background: #f6f7f7; color: #2271b1; }
+body.wp-admin .acf-admin-toolbar .acf-tab:focus { box-shadow: inset 0 0 0 2px #2271b1; outline: none; }
+body.wp-admin .acf-admin-toolbar .acf-tab.is-active { background: none; color: #1d2327; font-weight: 600; border-bottom-color: #2271b1; }
+body.wp-admin .acf-admin-toolbar .acf-tab .dashicons { color: inherit; }
+
+/* The Key column fits a field group key on one line; a longer one ends in an ellipsis (its full
+ * text stays selectable in the cell). */
+body.wp-admin .acf-field-group-list .column-acf-key { width: 230px; }
+body.wp-admin .acf-field-group-list td.column-acf-key { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+body.wp-admin .acf-field-group-list td.column-acf-key code { white-space: nowrap; }
+@media screen and (max-width: 782px) {
+	body.wp-admin .acf-admin-toolbar { margin-left: -10px; padding: 0 10px; flex-wrap: nowrap; overflow-x: auto; }
+	body.wp-admin .acf-admin-toolbar h2 { white-space: nowrap; }
+	body.wp-admin .acf-admin-toolbar .acf-tab { white-space: nowrap; }
+	body.wp-admin .acf-field-group-list .column-acf-key { width: auto; }
+}

@@ -1,0 +1,89 @@
+/*
+ * Pursae SEO, Classic admin theme (classicScreenStyles["admin/seogo"]; seogo.css still loads from
+ * the template). Setup wizard: the card uses the width of the screen instead of 860px, and the step
+ * tabs become a step bar: numbered circles on a line, done steps ticked, the current one filled.
+ * The fields inside follow the settings grid of form-columns-classic.css.
+ */
+.seogo-wrap .seogo-wizard { max-width: none; }
+.seogo-wrap .seogo-steps {
+	display: grid;
+	grid-template-columns: repeat(5, minmax(0, 1fr));
+	gap: 0;
+	margin: 16px 0;
+	padding: 16px 12px 14px;
+	background: #fff;
+	border: 1px solid #c3c4c7;
+}
+.seogo-wrap .seogo-steps li {
+	position: relative;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 8px;
+	min-width: 0;
+	margin: 0;
+	padding: 0 6px;
+	background: none;
+	border-radius: 0;
+	color: #646970;
+	font-weight: 600;
+	text-align: center;
+}
+.seogo-wrap .seogo-steps li::before {
+	content: counter(step);
+	position: relative;
+	z-index: 1;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 28px;
+	height: 28px;
+	box-sizing: border-box;
+	border: 2px solid #c3c4c7;
+	border-radius: 50%;
+	background: #fff;
+	color: #646970;
+	font-size: 13px;
+	line-height: 1;
+}
+.seogo-wrap .seogo-steps li + li::after {
+	content: "";
+	position: absolute;
+	top: 13px;
+	left: calc(-50% + 18px);
+	right: calc(50% + 18px);
+	height: 2px;
+	background: #c3c4c7;
+}
+.seogo-wrap .seogo-steps li:is(.done, .current) { color: #1d2327; background: none; }
+.seogo-wrap .seogo-steps li:is(.done, .current)::before { border-color: #2271b1; background: #2271b1; color: #fff; }
+.seogo-wrap .seogo-steps li.done::before { content: "\f147" / ""; font: normal 20px/1 dashicons; }
+.seogo-wrap .seogo-steps li:is(.done, .current)::after { background: #2271b1; }
+
+.seogo-wrap .seogo-wizard .postbox { margin-bottom: 0; }
+.seogo-wrap .seogo-wizard .postbox .inside { padding: 8px 24px 16px; }
+.seogo-wrap .seogo-wizard .submit { display: flex; align-items: center; gap: 16px; }
+
+@media screen and (max-width: 782px) {
+	.seogo-wrap .seogo-steps { padding: 12px 4px; }
+	.seogo-wrap .seogo-steps li { font-size: 12px; font-weight: 400; }
+	.seogo-wrap .seogo-wizard .postbox .inside { padding: 8px 12px 12px; }
+}
+
+/* Tools and Role Manager: the boxes sit two to a row on wide screens instead of one long column.
+ * The robots.txt editor takes two rows; each role's permissions fit three to a line. */
+@media screen and (min-width: 1200px) {
+	.seogo-tools,
+	.seogo-admin .wrap form:has(> .postbox > .seogo-caps) {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		grid-auto-flow: row dense;
+		gap: 20px;
+		align-items: start;
+	}
+	.seogo-tools > .postbox,
+	.seogo-admin .wrap form:has(> .postbox > .seogo-caps) > .postbox { margin: 0; min-width: 0; }
+	.seogo-tools > .postbox:has(textarea) { grid-row: span 2; }
+	.seogo-admin .wrap form:has(> .postbox > .seogo-caps) > :not(.postbox) { grid-column: 1 / -1; }
+	.seogo-admin .wrap form > .postbox > .seogo-caps { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}

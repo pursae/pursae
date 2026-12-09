@@ -1,6 +1,6 @@
 {{define "admin/analytics"}}{{template "admin-header" .}}{{with .Data}}{{$d := .}}
 <style>
-.pa-wrap .pa-h1-icon{font-size:28px;width:28px;height:28px;margin-right:6px;color:#00a32a;vertical-align:-4px}
+.pa-wrap .pa-h1-icon{font-size:28px;width:28px;height:28px;margin-right:6px;color:#1d2327;vertical-align:-4px}
 .pa-wrap .pa-sub{color:#646970;margin:4px 0 14px}
 .pa-top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin:14px 0}
 .pa-ranges{display:flex;flex-wrap:wrap;gap:4px}
@@ -14,7 +14,25 @@
 .pa-card .pa-value{font-size:24px;font-weight:600;margin:4px 0 2px;color:#1d2327}
 .pa-card .pa-change{font-size:12px}
 .pa-change.good{color:#008a20}.pa-change.bad{color:#d63638}.pa-change.flat{color:#646970}
-.pa-chart{background:#fff;border:1px solid #c3c4c7;padding:12px 12px 4px;margin-bottom:16px}
+.pa-chart{background:#fff;border:1px solid #c3c4c7;padding:12px 12px 4px;margin-bottom:16px;min-width:0}
+.pa-row{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;margin-bottom:16px}
+.pa-row>.pa-chart{margin:0}
+.pa-row .pa-chart-svg{height:280px}
+@media (min-width:1200px){.pa-row:has(>.pa-geo){grid-template-columns:minmax(0,63fr) minmax(0,37fr)}.pa-row .pa-chart{display:flex;flex-direction:column}.pa-row .pa-chart-svg{height:auto;flex:1;min-height:280px}}
+.pa-geo{display:flex;flex-direction:column;min-width:0}
+.pa-geo-body{padding:12px;display:flex;flex-direction:column;gap:10px}
+.pa-map{display:block;width:100%;height:auto;max-height:260px}
+.pa-map path{fill:#f0f0f1;stroke:#fff;stroke-width:.5;vector-effect:non-scaling-stroke}
+.pa-map path:hover{stroke:#1d2327;stroke-width:1}
+.pa-l1{fill:#c5d9ed!important;background:#c5d9ed}.pa-l2{fill:#9ec2e6!important;background:#9ec2e6}.pa-l3{fill:#72aee6!important;background:#72aee6}.pa-l4{fill:#3582c4!important;background:#3582c4}.pa-l5{fill:#135e96!important;background:#135e96}
+.pa-map-legend{display:flex;align-items:center;gap:4px;font-size:12px;color:#646970}
+.pa-map-legend i{display:inline-block;width:18px;height:8px}
+.pa-map-legend span:first-child{margin-right:4px}.pa-map-legend span:last-child{margin-left:4px}
+.pa-geo h3{font-size:13px;margin:4px 0 0;color:#1d2327}
+.pa-geo-list{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:20px}
+.pa-geo-list li{display:flex;align-items:baseline;gap:8px;margin:0;padding:5px 0;border-bottom:1px solid #f0f0f1;font-size:13px}
+.pa-geo-list .pa-geo-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pa-geo-list b{font-weight:600;font-variant-numeric:tabular-nums}
 .pa-chart-svg{width:100%;height:240px;display:block}
 .pa-chart .pa-legend{display:flex;gap:16px;font-size:12px;color:#50575e;margin:0 0 6px}
 .pa-legend span:before{content:"";display:inline-block;width:10px;height:10px;margin-right:5px;vertical-align:-1px}
@@ -24,15 +42,16 @@
 .pa-line{fill:none;stroke:#00a32a;stroke-width:2;vector-effect:non-scaling-stroke}
 .pa-dot{fill:#2271b1;opacity:0}.pa-dot:hover{opacity:1}
 .pa-boxes{display:grid;grid-template-columns:repeat(auto-fit,minmax(380px,1fr));gap:16px}
-.pa-box{background:#fff;border:1px solid #c3c4c7}
+.pa-box{background:#fff;border:1px solid #c3c4c7;min-width:0}
 .pa-box h2{font-size:14px;margin:0;padding:10px 12px;border-bottom:1px solid #f0f0f1}
-.pa-box table{width:100%;border-collapse:collapse}
+.pa-box table{width:100%;border-collapse:collapse;table-layout:fixed}
 .pa-box th,.pa-box td{padding:6px 12px;text-align:left;font-size:13px}
 .pa-box th{color:#646970;font-weight:400;border-bottom:1px solid #f0f0f1}
-.pa-box td.num,.pa-box th.num{text-align:right;width:80px;white-space:nowrap}
+.pa-box td.num,.pa-box th.num{text-align:right;width:72px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.pa-box td:first-child,.pa-box th:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pa-bar{position:relative}
-.pa-bar>i{position:absolute;left:0;top:2px;bottom:2px;background:rgba(34,113,177,.1);border-radius:2px}
-.pa-bar>span{position:relative;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:420px}
+.pa-bar>i{position:absolute;left:12px;bottom:2px;height:3px;max-width:calc(100% - 12px);background:rgba(34,113,177,.35)}
+.pa-bar>span{position:relative;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pa-bar small{color:#646970;margin-left:6px}
 .pa-empty{color:#646970;padding:10px 12px;margin:0}
 .pa-vitals{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;padding:12px}
@@ -44,7 +63,7 @@
 .pa-r{font-weight:600}.pa-r.good{color:#008a20}.pa-r.needs-improvement{color:#996800}.pa-r.poor{color:#d63638}.pa-r.none{color:#646970}
 .pa-wide{grid-column:1/-1}
 .pa-notice{background:#fff;border:1px solid #c3c4c7;border-left:4px solid #72aee6;padding:10px 12px;margin:0 0 16px}
-@media (max-width:782px){.pa-boxes{grid-template-columns:1fr}.pa-chart-svg{height:180px}}
+@media (max-width:782px){.pa-boxes{grid-template-columns:1fr}.pa-geo-list{grid-template-columns:1fr}.pa-chart-svg{height:180px}}
 </style>
 <div class="wrap pa-wrap">
 <h1 class="wp-heading-inline"><span class="dashicons dashicons-chart-bar pa-h1-icon" aria-hidden="true"></span>Analytics</h1>
@@ -105,17 +124,24 @@
 </div>
 {{if not .HasData}}<div class="pa-notice"><p><strong>No visits recorded for {{.Range.Label}} yet.</strong> Visits are counted from the moment Pursae Analytics was activated. Signed-in users are not counted{{if not .Settings.ExcludeLoggedIn}} unless you change it in Settings{{end}}: open your site in a private window to see your own visit.</p></div>{{end}}
 <div class="pa-cards">{{range .Cards}}<div class="pa-card"><div class="pa-label">{{.Label}}</div><div class="pa-value">{{.Value}}</div>{{if .Change}}<div class="pa-change {{if .Flat}}flat{{else if .Good}}good{{else}}bad{{end}}">{{if not .Flat}}{{if .Up}}▲{{else}}▼{{end}} {{end}}{{.Change}} <span class="screen-reader-text">compared with the previous period</span></div>{{end}}</div>{{end}}</div>
+{{if or .Chart .Map}}<div class="pa-row">
 {{if .Chart}}<div class="pa-chart"><div class="pa-legend"><span class="v">Unique visitors</span><span class="p">Page views</span></div>{{.Chart}}</div>{{end}}
+{{with .Map}}<div class="pa-box pa-geo" id="pa-map"><h2>Where visitors come from</h2><div class="pa-geo-body">
+<svg class="pa-map" viewBox="0 0 {{.W}} {{.H}}" role="img" aria-label="Visitors by country">{{range .Paths}}<path{{if .Level}} class="pa-l{{.Level}}"{{end}} d="{{.D}}"><title>{{.Title}}</title></path>{{end}}</svg>
+<div class="pa-map-legend" aria-hidden="true"><span>Fewer</span><i class="pa-l1"></i><i class="pa-l2"></i><i class="pa-l3"></i><i class="pa-l4"></i><i class="pa-l5"></i><span>More</span></div>
+{{range $d.Tables}}{{if and (eq .ID "countries") .Rows}}<h3>Top countries</h3><ol class="pa-geo-list">{{range $i, $r := .Rows}}{{if lt $i 8}}<li><span class="pa-geo-name" title="{{.Label}}">{{if .Flag}}<span aria-hidden="true">{{.Flag}}</span> {{end}}{{.Label}}</span><b>{{.Visitors}}</b></li>{{end}}{{end}}</ol>{{end}}{{end}}
+</div></div>{{end}}
+</div>{{end}}
 <div class="pa-boxes">
 <div class="pa-box pa-wide" id="pa-vitals"><h2>Core Web Vitals <span style="font-weight:400;color:#646970">— 75th percentile of real visits</span></h2>
 	<div class="pa-vitals">{{range .Vitals}}<div class="pa-vital {{.Rating}}"><span class="pa-label">{{.Name}}</span><b>{{.Value}}</b><span class="pa-r {{.Rating}}">{{if eq .Rating "good"}}Good{{else if eq .Rating "needs-improvement"}}Needs improvement{{else if eq .Rating "poor"}}Poor{{else}}No data yet{{end}}</span>{{if .Samples}} <small>({{.Samples}} views)</small>{{end}}<p>{{.Help}}</p></div>{{end}}</div>
 	{{if .VitalPages}}<table><thead><tr><th>Slowest pages (LCP)</th><th class="num">LCP</th><th class="num">INP</th><th class="num">CLS</th><th class="num">Views</th></tr></thead><tbody>
-	{{range .VitalPages}}<tr><td><a href="{{.Path}}" target="_blank" rel="noopener">{{.Path}}</a></td><td class="num pa-r {{.LCPR}}">{{.LCP}}</td><td class="num pa-r {{.INPR}}">{{.INP}}</td><td class="num pa-r {{.CLSR}}">{{.CLS}}</td><td class="num">{{.Samples}}</td></tr>{{end}}
+	{{range .VitalPages}}<tr><td title="{{.Path}}"><a href="{{.Path}}" target="_blank" rel="noopener">{{.Path}}</a></td><td class="num pa-r {{.LCPR}}">{{.LCP}}</td><td class="num pa-r {{.INPR}}">{{.INP}}</td><td class="num pa-r {{.CLSR}}">{{.CLS}}</td><td class="num">{{.Samples}}</td></tr>{{end}}
 	</tbody></table>{{end}}
 </div>
 {{range .Tables}}<div class="pa-box" id="pa-{{.ID}}"><h2>{{.Title}}</h2>
 {{if .Rows}}<table><thead><tr><th>{{.Col}}</th><th class="num">Visitors</th>{{if .ShowViews}}<th class="num">{{if eq .ID "pages"}}Views{{else}}Count{{end}}</th>{{end}}</tr></thead><tbody>
-{{$t := .}}{{range .Rows}}<tr><td class="pa-bar"><i style="width:{{printf "%.1f" .Pct}}%"></i><span>{{if .Flag}}{{.Flag}} {{end}}{{if .Link}}<a href="{{.Link}}" target="_blank" rel="noopener">{{.Label}}</a>{{else}}{{.Label}}{{end}}{{if .Sub}}<small>{{.Sub}}</small>{{end}}</span></td><td class="num">{{.Visitors}}</td>{{if $t.ShowViews}}<td class="num">{{.Views}}</td>{{end}}</tr>{{end}}
+{{$t := .}}{{range .Rows}}<tr><td class="pa-bar"><i style="width:{{printf "%.1f" .Pct}}%"></i><span title="{{.Label}}">{{if .Flag}}{{.Flag}} {{end}}{{if .Link}}<a href="{{.Link}}" target="_blank" rel="noopener">{{.Label}}</a>{{else}}{{.Label}}{{end}}{{if .Sub}}<small>{{.Sub}}</small>{{end}}</span></td><td class="num">{{.Visitors}}</td>{{if $t.ShowViews}}<td class="num">{{.Views}}</td>{{end}}</tr>{{end}}
 </tbody></table>{{else}}<p class="pa-empty">{{if eq .ID "campaigns"}}No visits with UTM parameters (?utm_source=…) in this period.{{else}}Nothing recorded in this period.{{end}}</p>{{end}}
 {{if and (eq .ID "countries") $d.CountryOff}}<p class="pa-empty">Countries need a proxy or CDN that reports them, such as Cloudflare, or the country database. See Settings › Country database.</p>{{end}}
 </div>{{end}}

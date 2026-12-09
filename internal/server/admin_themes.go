@@ -38,7 +38,7 @@ func (t adminTheme) CSS(rel string) string {
 
 // adminThemes lists the admin themes in the order the profile screen shows them; the first is the default.
 var adminThemes = []adminTheme{
-	{Slug: "classic", Name: "Classic", Description: "The WordPress admin with Pursae's styles."},
+	{Slug: "classic", Name: "Classic", Description: "The WordPress admin with Pursae's styles.", Styles: []string{"classic-content.css"}},
 	{Slug: "pursae-modern", Name: "Pursae Modern", Description: "Pursae's new admin design (in progress).",
 		Styles: []string{"modern/menu.css", "modern/topbar.css", "modern/content-dark.css", "modern/home.css", "modern/components.css", "modern/lists.css", "modern/plugin-pages.css", "modern/analytics.css", "modern/updates.css", "modern/about.css", "modern/editor.css", "modern/editor-dark.css", "modern/plugins.css", "modern/plugin-install.css", "modern/themes.css", "modern/posts.css", "modern/terms.css", "modern/media.css", "modern/media-modal.css", "modern/menus.css", "modern/code.css", "modern/settings.css", "modern/users.css", "modern/mobile.css"}, LoginStyles: []string{"modern/login.css"}},
 }

@@ -1,0 +1,100 @@
+/*
+ * Dashboard › Updates, Classic admin theme (screenStyles["admin/update-core"]; Pursae Modern renders
+ * admin/update-core-modern instead). The same headings, texts, forms and notices, set in WordPress
+ * boxes (white, 1px #c3c4c7, square corners):
+ *  - a status box: a large icon (up to date / update available), the status heading, when it was
+ *    last checked and the Check again button on the right;
+ *  - the release notes in a box across the whole width;
+ *  - Automatic updates, Plugins and Themes as cards side by side (three a line from 1200px, two from
+ *    783px, one below), each with a Dashicon before its title; Translations and a card with an
+ *    update table take the whole line.
+ * The icons are drawn by CSS with empty alternative text, so screen readers skip them.
+ */
+.update-core-php .wrap {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	column-gap: 20px;
+}
+.update-core-php .wrap > * { grid-column: 1 / -1; min-width: 0; }
+
+/* Status. */
+.update-core-php .upd-status {
+	position: relative;
+	display: flex;
+	flex-direction: column;
+	min-height: 48px;
+	margin: 16px 0 4px;
+	padding: 16px 160px 16px 80px;
+	background: #fff;
+	border: 1px solid #c3c4c7;
+}
+.update-core-php .upd-status::before {
+	content: "\f12a" / "";
+	position: absolute;
+	top: 16px;
+	left: 20px;
+	width: 44px;
+	height: 44px;
+	font: normal 44px/1 dashicons;
+	color: #00a32a;
+	-webkit-font-smoothing: antialiased;
+}
+.update-core-php .upd-status.has-update::before { content: "\f463" / ""; color: #dba617; }
+.update-core-php .upd-status > h2 { order: -1; margin: 2px 0 6px; font-size: 1.3em; }
+.update-core-php .upd-status > .update-last-checked { margin: 0; color: #646970; }
+.update-core-php .upd-status > .update-last-checked .button { position: absolute; top: 16px; right: 20px; }
+.update-core-php .upd-status > .notice { margin: 4px 0 8px; }
+
+/* Release notes and going back to the previous version. */
+.update-core-php .wrap > #release-notes { margin-top: 24px; }
+.update-core-php .pursae-release-notes,
+.update-core-php .wrap > form[name="reinstall"] {
+	padding: 4px 20px 8px;
+	background: #fff;
+	border: 1px solid #c3c4c7;
+}
+.update-core-php .pursae-release-notes-body { max-width: none; }
+#wpbody-content .pursae-release-notes ul.pursae-notes-cards > li { border-radius: 0; }
+
+/* Automatic updates, Plugins, Themes, Translations. */
+.update-core-php .wrap > .upd-card {
+	margin-top: 20px;
+	padding: 0 20px 16px;
+	background: #fff;
+	border: 1px solid #c3c4c7;
+	box-sizing: border-box;
+}
+.update-core-php .upd-card > h2 {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	margin: 16px 0 8px;
+	font-size: 1.3em;
+}
+.update-core-php .upd-card > h2::before {
+	flex: none;
+	width: 20px;
+	height: 20px;
+	font: normal 20px/1 dashicons;
+	color: #646970;
+	-webkit-font-smoothing: antialiased;
+}
+.update-core-php .upd-card--auto > h2::before { content: "\f463" / ""; }
+.update-core-php .upd-card--plugins > h2::before { content: "\f106" / ""; }
+.update-core-php .upd-card--themes > h2::before { content: "\f100" / ""; }
+.update-core-php .upd-card--translations > h2::before { content: "\f326" / ""; }
+.update-core-php .upd-card > :last-child { margin-bottom: 0; }
+.update-core-php .upd-card form > p:last-child { margin-bottom: 0; }
+
+@media screen and (min-width: 783px) {
+	.update-core-php .wrap { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+	.update-core-php .wrap > .upd-card { grid-column: auto; }
+	.update-core-php .wrap > .upd-card:is(.upd-card--translations, :has(table)) { grid-column: 1 / -1; }
+}
+@media screen and (min-width: 1200px) {
+	.update-core-php .wrap { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media screen and (max-width: 782px) {
+	.update-core-php .upd-status { padding: 16px 16px 16px 72px; }
+	.update-core-php .upd-status > .update-last-checked .button { position: static; margin-top: 8px; }
+}

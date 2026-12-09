@@ -1,0 +1,35 @@
+/* Build your own theme / plugin in the Classic admin theme (classicScreenStyles in admin.go, after
+ * plugin-build.css): the guide uses the whole screen, and its boxes follow the WordPress admin
+ * (white, square, #c3c4c7 edge, no shadow or dotted backdrop). The four steps sit in one row of
+ * equal columns on wide screens and two by two below 1200px; every step keeps its button on the
+ * same line at the bottom. Pursae Modern keeps plugin-build.css alone. */
+body.wp-admin .pb { max-width: none; --pb-radius: 0; --pb-shadow: none; }
+body.wp-admin .pb .pb-head__icon { border-radius: 0; background: #fff; box-shadow: inset 0 0 0 1px #c3c4c7; }
+body.wp-admin .pb .pb-lede,
+body.wp-admin .pb .pb-ai p { max-width: none; }
+body.wp-admin .pb :is(.pb-ai, .pb-step, .pb-card, .pb-docs a) { border: 1px solid #c3c4c7; border-radius: 0; box-shadow: none; }
+body.wp-admin .pb .pb-ai { background: #fff; }
+body.wp-admin .pb .pb-badge { border-radius: 0; }
+
+body.wp-admin .pb .pb-steps { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+body.wp-admin .pb .pb-step:first-child { grid-column: auto; }
+body.wp-admin .pb .pb-step { min-width: 0; }
+body.wp-admin .pb .pb-step__n { border-radius: 50%; }
+body.wp-admin .pb .pb-step p { flex: 0 0 auto; }
+body.wp-admin .pb .pb-step .pb-code { margin-top: 0; margin-bottom: 14px; min-width: 0; max-width: 100%; }
+body.wp-admin .pb .pb-step .pb-code pre { border-radius: 0; box-shadow: inset 0 0 0 1px #dcdcde; padding-right: 56px; }
+body.wp-admin .pb .pb-step > .button,
+body.wp-admin .pb .pb-step > :last-child { margin-top: auto; }
+
+body.wp-admin .pb .pb-grid { gap: 16px; }
+body.wp-admin .pb .pb-card h3 .dashicons { border-radius: 0; background: #f6f7f7; box-shadow: inset 0 0 0 1px #dcdcde; }
+body.wp-admin .pb .pb-docs { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
+body.wp-admin .pb .pb-docs a:hover { background: #f6f7f7; color: #2271b1; }
+
+@media screen and (max-width: 1199px) {
+	body.wp-admin .pb .pb-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media screen and (max-width: 782px) {
+	body.wp-admin .pb .pb-steps,
+	body.wp-admin .pb .pb-grid { grid-template-columns: 1fr; }
+}

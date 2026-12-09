@@ -246,7 +246,7 @@
 
 	function initClassic() {
 		var target = document.getElementById( 'normal-sortables' );
-		if ( target ) { target.insertBefore( box, target.firstChild ); }
+		if ( target && box.parentNode !== target ) { target.insertBefore( box, target.firstChild ); }
 		[ 'title', 'content', 'excerpt', 'post_name' ].forEach( function ( id ) {
 			var el = document.getElementById( id );
 			if ( el ) { el.addEventListener( 'input', schedule ); }
@@ -326,7 +326,7 @@
 
 	function init() {
 		var src = document.getElementById( 'seogo-box-source' );
-		box = src && src.querySelector( '#seogo-metabox' );
+		box = ( src && src.querySelector( '#seogo-metabox' ) ) || document.getElementById( 'seogo-metabox' );
 		if ( ! box ) { return; }
 		bindBox();
 		if ( cfg.mode === 'block' && window.wp && wp.plugins ) {

@@ -124,8 +124,15 @@ func (s *Server) seogoEditor(c *gin.Context, p *store.Post, block bool) {
 		blocks = `<script` + cspNonceAttr() + ` src="/wp-admin/js/seogo-blocks.js?ver=1.1.0" defer></script>`
 	}
 	s.enqueueMedia(c, p.ID)
-	addBodyHTML(c, template.HTML(`<link rel="stylesheet" id="seogo-editor-css" href="/wp-admin/css/seogo.css?ver=1.0.0" media="all" />`+
-		`<div id="seogo-box-source" hidden>`)+box+template.HTML(`</div><script`+cspNonceAttr()+`>window.seogoEditor = `+string(cfg)+`;</script>`+
+	// The classic box is printed where it belongs, at the top of the normal meta-box column
+	// (post-edit.html, goo-product-edit.html): moving it there by script after load made the page
+	// jump. Gotenberg still takes it from the hidden source into its sidebar.
+	a.Style("seogo-editor")
+	if !block {
+		c.Set("wpgo.normalBoxesTop", box)
+		box = ""
+	}
+	addBodyHTML(c, template.HTML(`<div id="seogo-box-source" hidden>`)+box+template.HTML(`</div><script`+cspNonceAttr()+`>window.seogoEditor = `+string(cfg)+`;</script>`+
 		`<script`+cspNonceAttr()+` src="/wp-admin/js/seogo-admin.js?ver=1.0.0" defer></script>`+blocks+
 		`<script`+cspNonceAttr()+` src="/wp-admin/js/seogo-editor.js?ver=1.0.0" defer></script>`))
 }

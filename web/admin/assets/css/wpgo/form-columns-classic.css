@@ -1,0 +1,91 @@
+/*
+ * Settings in boxes and columns, Classic admin theme. Loaded only on the screens in classicFormColumns
+ * (admin.go): Users › Profile and the built-in plugins' settings screens. Narrow screens (782px and
+ * below) keep WordPress's single column exactly as it is.
+ *
+ * Box: from 783px each .form-table section sits on a light white box (1px #c3c4c7 border, square
+ * corners) under its h2, unless the screen already puts it inside a box of its own (postbox, card,
+ * a plugin's panel).
+ *
+ * Columns: from 1200px the rows of a .form-table share one four-track grid, label | field | label |
+ * field. Each row is a subgrid of two tracks, so every label column has the same width and every
+ * field starts at the same place, in every section of the page. Rows that need the room (a table, a
+ * code editor, a wide input, tiles to choose from, the profile's colour schemes and capabilities, a
+ * row without a label) take the whole line. The order of the fields stays as it is.
+ *
+ * Rows hidden with .hidden, [hidden] or .hide-if-js stay hidden; rows a script hides get an inline
+ * display:none, which still wins.
+ */
+@media screen and (min-width: 783px) {
+	.wrap .form-table:not(:is(.postbox, .card, .stuffbox, .hg-panel, .wpms-section, .pll-configure) .form-table) {
+		background: #fff;
+		border: 1px solid #c3c4c7;
+		border-collapse: separate;
+		border-spacing: 0;
+		border-radius: 0;
+		padding: 4px 20px;
+		box-sizing: border-box;
+	}
+
+	/* Profile › Application Passwords: the new password form in a box like the sections above. */
+	#application-passwords-section .create-application-password {
+		background: #fff;
+		border: 1px solid #c3c4c7;
+		padding: 16px 20px;
+		margin-bottom: 16px;
+	}
+}
+
+@media screen and (min-width: 1200px) {
+	@supports (grid-template-columns: subgrid) {
+		.wrap .form-table > tbody {
+			display: grid;
+			grid-template-columns: 200px minmax(0, 1fr) 200px minmax(0, 1fr);
+			column-gap: 32px;
+		}
+		.wrap .form-table > tbody > tr:where(:not(.hidden, [hidden], .hide-if-js)) {
+			display: grid;
+			grid-template-columns: subgrid;
+			grid-column: span 2;
+			align-items: start;
+			min-width: 0;
+		}
+		.wrap .form-table > tbody > tr > th,
+		.wrap .form-table > tbody > tr > td {
+			display: block;
+			width: auto;
+			min-width: 0;
+			padding-right: 0;
+		}
+		.wrap .form-table :is(input.regular-text, select) { max-width: 100%; }
+		.wrap .form-table td textarea { width: 100%; max-width: 100%; box-sizing: border-box; }
+
+		/* Rows that need the whole line; their field runs to the right edge. */
+		.wrap .form-table > tbody > tr:is(.user-admin-color-wrap, .user-caps-wrap, .user-sessions-wrap),
+		.wrap .form-table > tbody > tr:has(> td table, > td .CodeMirror, > td input.large-text, > td .wpms-mailers, > td .px-labels, > td .seogo-separators, > td[colspan], > td:only-child) {
+			grid-column: 1 / -1;
+		}
+		.wrap .form-table > tbody > tr:is(.user-admin-color-wrap, .user-caps-wrap, .user-sessions-wrap) > td,
+		.wrap .form-table > tbody > tr:has(> td table, > td .CodeMirror, > td input.large-text, > td .wpms-mailers, > td .px-labels, > td .seogo-separators) > td { grid-column: 2 / -1; }
+		.wrap .form-table > tbody > tr > td:only-child,
+		.wrap .form-table > tbody > tr > td[colspan] { grid-column: 1 / -1; }
+
+		/* Application Passwords: name, full access and the button on the left, the areas on the right. */
+		#application-passwords-section .create-application-password {
+			display: grid;
+			grid-template-columns: minmax(240px, 1fr) minmax(0, 2fr);
+			grid-auto-rows: min-content;
+			column-gap: 32px;
+			align-items: start;
+		}
+		#application-passwords-section .create-application-password > * { grid-column: 1; min-width: 0; }
+		#application-passwords-section .create-application-password > fieldset.application-password-scopes {
+			grid-column: 2;
+			grid-row: 1 / span 20;
+			max-width: none;
+			margin: 0;
+		}
+		#application-passwords-section .create-application-password > .button { justify-self: start; }
+		#application-passwords-section .create-application-password .form-field input.input { width: 100%; }
+	}
+}

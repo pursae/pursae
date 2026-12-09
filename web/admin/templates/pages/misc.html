@@ -3,6 +3,7 @@
 <div class="wrap">
 <h1>Pursae Updates</h1>
 {{template "notices" $}}
+<div class="upd-status{{if .Update}} has-update{{end}}">
 <p class="update-last-checked">Last checked on {{.Checked}}. <a class="button" href="/wp-admin/update-core?force-check=1">Check again</a></p>
 {{if .Update}}
 <h2>An updated version of Pursae is available.</h2>
@@ -25,6 +26,7 @@
 {{else}}
 <h2>You have the latest version of Pursae.</h2>
 {{end}}
+</div>
 {{if .Notes}}
 <h2 id="release-notes">Pursae {{.NotesVersion}} release notes</h2>
 <div class="pursae-release-notes"><div class="pursae-release-notes-body" translate="no">{{.Notes}}</div>
@@ -40,6 +42,7 @@
 {{end}}
 {{if .HubDisconnected}}<p class="description">Updates are off: Pursae Hub is disconnected. Connect it in Settings &rsaquo; License.</p>{{else if not .Hub}}<p class="description">Update checks are off: no Pursae Manager is configured.</p>{{end}}
 {{with .AutoUpdate}}
+<div class="upd-card upd-card--auto">
 <h2 id="core-auto-updates">Automatic updates</h2>
 <form method="post" action="/wp-admin/update-core?action=core-auto-update" name="core-auto-update" class="upgrade">
 <input type="hidden" name="_wpnonce" value="{{$.Data.Nonce}}" />
@@ -54,7 +57,9 @@
 {{if .Blocked}}<div class="notice notice-warning inline"><p>Automatic updates cannot run on this site: {{.Blocked}}.</p></div>{{end}}
 {{if .Skipped}}<p class="description">Pursae {{.Skipped}} was rolled back before, so it is not installed automatically; a newer release is, or you can update by hand.</p>{{end}}
 {{with .Last}}<p class="description">Last automatic update: Pursae {{.Version}}, {{$.Data.AutoUpdate.LastAt}} &mdash; {{if $.Data.AutoUpdate.LastOK}}installed.{{else if eq .Status "failed"}}failed, nothing was changed ({{.Error}}).{{else if eq .Status "rolled_back"}}rolled back to the previous version.{{else if eq .Status "skipped"}}skipped, nothing was changed: the database backup before the update failed ({{.Error}}).{{else if eq .Status "manual"}}a new minor version, which is not installed automatically: update by hand above.{{else}}installing&hellip;{{end}}{{if and .Backup (ne .Status "skipped")}} A database backup was taken first: {{.Backup}} (Backup Manager).{{end}}</p>{{end}}
+</div>
 {{end}}
+<div class="upd-card upd-card--plugins">
 <h2>Plugins</h2>
 {{if .PluginUpdates}}
 <p>The following plugins have new versions available. Check the ones you want to update and then click &#8220;Update Plugins&#8221;.</p>
@@ -78,6 +83,8 @@
 {{else}}
 <p>Your plugins are all up to date.</p>
 {{end}}
+</div>
+<div class="upd-card upd-card--themes">
 <h2>Themes</h2>
 {{if .ThemeUpdates}}
 <p>The following themes have new versions available. Check the ones you want to update and then click &#8220;Update Themes&#8221;.</p>
@@ -101,8 +108,11 @@
 {{else}}
 <p>Your themes are all up to date.</p>
 {{end}}
+</div>
+<div class="upd-card upd-card--translations">
 <h2>Translations</h2>
 <p>Your translations are all up to date.</p>
+</div>
 </div>
 {{end}}{{template "admin-footer" .}}{{end}}
 
@@ -304,12 +314,12 @@
 <div class="wrap">
 <h1>Tools</h1>
 {{template "notices" .}}
-<div class="card"><h2 class="title">Import and export</h2><p>Move content between WordPress sites and Pursae with the standard WordPress eXtended RSS (WXR) format.</p>
+<div class="card"><h2 class="title">{{if not $.Theme.Modern}}<span class="dashicons dashicons-migrate" aria-hidden="true"></span>{{end}}Import and export</h2><p>Move content between WordPress sites and Pursae with the standard WordPress eXtended RSS (WXR) format.</p>
 <p><a class="button" href="/wp-admin/import">Import</a> <a class="button" href="/wp-admin/export">Export</a></p></div>
-<div class="card"><h2 class="title">Site Health</h2><p>Check the status of the binary, the database, uploads, cache and plugin sandbox.</p><p><a class="button" href="/wp-admin/site-health">Open Site Health</a></p></div>
-<div class="card"><h2 class="title">Scheduled Actions</h2><p>See queued, running and failed background jobs (mail, cron events, imports) with their last error, and retry or delete them.</p><p><a class="button" href="/wp-admin/scheduled-actions">Open Scheduled Actions</a></p></div>
-<div class="card"><h2 class="title">Page cache</h2><p>Purge or warm the Pursae Cache.</p><p><a class="button" href="/wp-admin/admin?page=wpgo-cache-toolbox">Cache Toolbox</a></p></div>
-{{with .Data}}{{if .CanPrune}}<div class="card" id="revisions-cleanup"><h2 class="title">Revisions</h2>
+<div class="card"><h2 class="title">{{if not $.Theme.Modern}}<span class="dashicons dashicons-heart" aria-hidden="true"></span>{{end}}Site Health</h2><p>Check the status of the binary, the database, uploads, cache and plugin sandbox.</p><p><a class="button" href="/wp-admin/site-health">Open Site Health</a></p></div>
+<div class="card"><h2 class="title">{{if not $.Theme.Modern}}<span class="dashicons dashicons-clock" aria-hidden="true"></span>{{end}}Scheduled Actions</h2><p>See queued, running and failed background jobs (mail, cron events, imports) with their last error, and retry or delete them.</p><p><a class="button" href="/wp-admin/scheduled-actions">Open Scheduled Actions</a></p></div>
+<div class="card"><h2 class="title">{{if not $.Theme.Modern}}<span class="dashicons dashicons-performance" aria-hidden="true"></span>{{end}}Page cache</h2><p>Purge or warm the Pursae Cache.</p><p><a class="button" href="/wp-admin/admin?page=wpgo-cache-toolbox">Cache Toolbox</a></p></div>
+{{with .Data}}{{if .CanPrune}}<div class="card" id="revisions-cleanup"><h2 class="title">{{if not $.Theme.Modern}}<span class="dashicons dashicons-backup" aria-hidden="true"></span>{{end}}Revisions</h2>
 <p>{{.Total}} revision(s) are stored. {{if .Unlimited}}Posts keep every revision (PURSAE_POST_REVISIONS is negative).{{else}}Each post keeps its newest {{.Keep}} revisions when it is saved.{{end}} {{if .Excess}}{{.Excess}} older revision(s) can be deleted.{{else}}No post is over the number below.{{end}}</p>
 <form method="post" action="/wp-admin/tools"><input type="hidden" name="_wpnonce" value="{{.Nonce}}">
 <p><label for="revisions-keep">Revisions to keep per post</label> <input type="number" class="small-text" min="1" id="revisions-keep" name="keep" value="{{.Keep}}"> <input type="submit" class="button" value="Clean up old revisions"></p></form></div>{{end}}{{end}}
@@ -390,12 +400,17 @@
 		</ul>
 		<form class="search-form" method="get" action="/wp-admin/theme-install"><input type="hidden" name="browse" value="{{.Browse}}" />{{if .Category}}<input type="hidden" name="category" value="{{.Category}}" />{{end}}<p class="search-box"><label for="wp-filter-search-input">Search Themes</label><input type="search" name="search" value="{{.Search}}" id="wp-filter-search-input" class="wp-filter-search" /></p></form>
 	</div>
+	{{$cats := and (eq .Browse "library") (gt (len .Categories) 1)}}
+	<div class="wpgo-ti-body{{if $cats}} has-cats{{end}}">
+	{{if $cats}}<nav class="wpgo-ti-cats" aria-labelledby="wpgo-ti-cats-title">
+		<h2 class="screen-reader-text">Filter themes by category</h2>
+		<h2 class="wpgo-ti-cats__title" id="wpgo-ti-cats-title">Categories</h2>
+		<ul class="wpgo-theme-categories">
+		{{range .Categories}}<li class="{{if .Slug}}{{.Slug}}{{else}}all{{end}}"><a href="{{.URL}}"{{if .Current}} class="current" aria-current="page"{{end}}>{{.Label}} <span class="count">({{.Count}})</span></a></li>
+		{{end}}</ul>
+	</nav>{{end}}
+	<div class="wpgo-ti-main">
 	{{if eq .Browse "library"}}
-	{{if gt (len .Categories) 1}}<h2 class="screen-reader-text">Filter themes by category</h2>
-	<ul class="subsubsub wpgo-theme-categories">
-		{{range $i, $c := .Categories}}<li class="{{if $c.Slug}}{{$c.Slug}}{{else}}all{{end}}">{{if $i}} |{{end}} <a href="{{$c.URL}}"{{if $c.Current}} class="current" aria-current="page"{{end}}>{{$c.Label}} <span class="count">({{$c.Count}})</span></a></li>
-		{{end}}
-	</ul>{{end}}
 	{{if .LibraryNotice}}<div class="notice notice-warning inline wpgo-library-unavailable"><p>{{.LibraryNotice}}</p></div>{{end}}
 	<p class="wpgo-theme-install-help">{{if .FromManager}}Ready-made themes from Pursae Manager. <strong>Install</strong> adds a theme to Appearance &rsaquo; Themes like an uploaded package; themes with demo content can be installed, activated and filled with their sample pages, posts, menus and widgets in one step. <strong>Live Preview</strong> shows a theme with its demo content before you install anything.{{else}}Ready-made themes. <strong>Install</strong> adds a theme to Appearance &rsaquo; Themes like an uploaded package; themes with demo content can be installed, activated and filled with their sample pages, posts, menus and widgets in one step. <strong>Live Preview</strong> shows a theme with its demo content before you install anything.{{end}}</p>
 	{{if .Recommended}}<form method="post" action="/wp-admin/theme-install?action=install-recommended" class="wpgo-install-recommended"><input type="hidden" name="_wpnonce" value="{{.RecommendedNonce}}" /><span class="description">{{.Recommended}} recommended theme{{if ne .Recommended 1}}s are{{else}} is{{end}} not installed yet.</span> <input type="submit" class="button" value="Install recommended themes" /></form>{{end}}
@@ -435,6 +450,8 @@
 		</div>
 	</div>
 	{{else}}<p class="no-themes" style="display:block">No themes found. Try a different search.</p>{{end}}
+	</div>
+	</div>
 	{{end}}
 </div>
 {{end}}{{template "admin-footer" .}}{{end}}

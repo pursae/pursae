@@ -1,0 +1,153 @@
+/*
+ * Classic admin theme: the content area (#wpbody-content). Loaded after admin-overrides.css for the
+ * Classic theme only (adminThemes in admin_themes.go); Pursae Modern has its own layer.
+ *
+ * WordPress habits stay where they are: the h1 and "Add New" button, the search box top right,
+ * subsubsub filters, tablenav with bulk actions and paging, Screen Options and Help. The admin bar
+ * and the left menu are never styled here. This file only evens out what sits in the content:
+ * notices without a coloured left edge, calmer surfaces, clear focus rings and narrow screens.
+ * WordPress's own colours: #2271b1 (or the colour scheme's accent), #c3c4c7, #dcdcde, #f0f0f1.
+ */
+
+/* Notices: an icon on a light tint and a thin edge all round, no coloured left stripe. Inline
+ * plugin-row update messages (.update-message, .notice-alt) keep WordPress's own look. */
+#wpbody-content .notice:not(.update-message):not(.notice-alt),
+#wpbody-content div.updated:not(.update-message):not(.notice-alt),
+#wpbody-content div.error:not(.update-message):not(.notice-alt) {
+	position: relative;
+	border: 1px solid #c3c4c7;
+	border-left-width: 1px;
+	border-right-width: 1px;
+	padding-inline-start: 40px;
+	background: #f0f6fc;
+	box-shadow: none;
+}
+#wpbody-content .notice:not(.update-message):not(.notice-alt)::before,
+#wpbody-content div.updated:not(.update-message):not(.notice-alt)::before,
+#wpbody-content div.error:not(.update-message):not(.notice-alt)::before {
+	position: absolute;
+	inset-inline-start: 12px;
+	top: 14px; /* centred on the first line: 8px notice padding + 6.5px p margin, a 20px line */
+	font: normal 20px/1 dashicons;
+	speak: never;
+	-webkit-font-smoothing: antialiased;
+	content: "\f348";
+	color: #2271b1;
+}
+#wpbody-content .notice-success:not(.update-message):not(.notice-alt),
+#wpbody-content div.updated:not(.notice):not(.update-message) { background: #edfaef; border-color: #b8e6bf; }
+#wpbody-content .notice-success:not(.update-message):not(.notice-alt)::before,
+#wpbody-content div.updated:not(.notice):not(.update-message)::before { content: "\f12a"; color: #00a32a; }
+#wpbody-content .notice-warning:not(.update-message):not(.notice-alt) { background: #fcf9e8; border-color: #f0d687; }
+#wpbody-content .notice-warning:not(.update-message):not(.notice-alt)::before { content: "\f534"; color: #996800; }
+#wpbody-content .notice-error:not(.update-message):not(.notice-alt),
+#wpbody-content div.error:not(.notice):not(.update-message) { background: #fcf0f1; border-color: #f0b8bb; }
+#wpbody-content .notice-error:not(.update-message):not(.notice-alt)::before,
+#wpbody-content div.error:not(.notice):not(.update-message)::before { content: "\f534"; color: #d63638; }
+#wpbody-content .notice.inline { margin-top: 12px; margin-bottom: 12px; }
+
+/* Release notes on Updates: the section label and the tint carry the kind, not a left stripe. */
+#wpbody-content .pursae-release-notes ul.pursae-notes-cards > li { border-inline-start: 1px solid #dcdcde; }
+
+/* Surfaces: cards, postboxes and tables share one edge and one soft shadow. */
+.wrap .card,
+#wpbody-content .postbox,
+.wrap table.widefat,
+.wrap .stuffbox { border-color: #c3c4c7; box-shadow: 0 1px 1px rgba(0, 0, 0, .04); }
+#wpbody-content .postbox .postbox-header { border-bottom-color: #dcdcde; }
+.wrap .card { max-width: 640px; }
+
+/* Square corners, as in the WordPress Classic admin. The newer WordPress core CSS bundled here
+ * (dashboard, themes, plugin cards) and Pursae's own boxes round them; buttons and chips keep the
+ * small 3px corner of a WordPress button. */
+#wpbody-content .postbox,
+#wpbody-content .postbox .postbox-header,
+#wpbody-content .card,
+#wpbody-content .stuffbox,
+#wpbody-content table.widefat,
+#wpbody-content .welcome-panel,
+#wpbody-content #dashboard-widgets .meta-box-sortables,
+#wpbody-content #dashboard-widgets .postbox-container .empty-container,
+#wpbody-content .theme-browser .theme,
+#wpbody-content .theme-browser .theme .theme-screenshot,
+#wpbody-content .plugin-card,
+#wpbody-content .plugin-card-bottom,
+#wpbody-content .pursae-release-notes ul.pursae-notes-cards > li,
+#wpbody-content .asg-card,
+#wpbody-content .asg-stats > div,
+#wpbody-content .gk-card,
+#wpbody-content .px-card,
+#wpbody-content .seogo-module,
+#wpbody-content .wpms-mailer-tile,
+#wpbody-content .pfb-empty,
+#wpbody-content .pf-admin-badgepreview,
+#wpbody-content .pf-admin-iconpick__panel { border-radius: 0; }
+#wpbody-content .welcome-panel .px-btn,
+#wpbody-content .welcome-panel .welcome-panel-close,
+#wpbody-content .welcome-panel .px-eco a { border-radius: 0; }
+/* The primary button's blue glow, much softer than Pursae Modern's. */
+#wpbody-content .welcome-panel .px-hero .px-btn:not(.px-btn--line) { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .2), 0 4px 10px -6px rgba(76, 96, 239, .55); }
+#wpbody-content .welcome-panel .px-ico { border-radius: 2px; }
+/* The ecosystem links take the same shape as the outlined "What's in Pursae" button beside them:
+ * same height, padding, type and border, so the row reads as one set of buttons. */
+#wpbody-content .welcome-panel .px-eco a { height: 40px; padding: 0 18px; gap: 8px; font-size: 14px; font-weight: 500; letter-spacing: -.005em; color: #fff !important; background: transparent; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .28); }
+#wpbody-content .welcome-panel .px-eco a[href]:hover { background: rgba(255, 255, 255, .08); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .28); }
+#wpbody-content .welcome-panel .px-eco a[target]::after { font-size: 12px; }
+#web-builder-library-frame { border-radius: 0 !important; } /* rounded by the frame's own style attribute */
+
+/* Settings pages: a little more air between rows and before section titles. */
+.wrap .form-table th,
+.wrap .form-table td { padding-top: 16px; padding-bottom: 16px; }
+.wrap .form-table td p.description { margin-top: 6px; }
+.wrap > h2,
+.wrap form > h2 { margin-top: 28px; }
+
+/* Focus: one visible ring on links and controls in the content. */
+#wpbody-content a:focus-visible,
+#wpbody-content summary:focus-visible,
+#wpbody-content .button-link:focus-visible {
+	outline: 2px solid var(--wp-admin-theme-color, #2271b1);
+	outline-offset: 1px;
+	box-shadow: none;
+	border-radius: 2px;
+}
+
+/* Long values (URLs, code, keys) wrap instead of pushing the page sideways. */
+#wpbody-content .wrap { overflow-wrap: break-word; }
+#wpbody-content .wrap pre { white-space: pre-wrap; }
+#wpbody-content .wrap img,
+#wpbody-content .wrap video,
+#wpbody-content .wrap iframe { max-width: 100%; }
+#wpbody-content .wrap img { height: auto; }
+
+@media screen and (max-width: 782px) {
+	/* List tables: the title cell shows the title only. WordPress labels every other cell with its
+	 * column name; on the primary cell the label sat on top of the title. */
+	.wp-list-table tr:not(.inline-edit-row):not(.no-items) td.column-primary::before { display: none; }
+
+	/* Settings fields fit the screen. */
+	.wrap .form-table input.regular-text,
+	.wrap .form-table input.large-text,
+	.wrap .form-table textarea,
+	.wrap .form-table select { max-width: 100%; }
+	.wrap .form-table th { padding-bottom: 4px; }
+	.wrap .form-table td { padding-top: 4px; }
+
+	/* Boxes laid out in two columns by a plugin drop to one. */
+	#wpbody-content .postbox { min-width: 0; }
+	.wrap .card { max-width: none; }
+}
+
+/* Card rows of the built-in plugins (Pursae Security's score and glance, …): the cards share the
+ * whole row instead of leaving empty columns on the right (auto-fit, not auto-fill). */
+#wpbody-content .adminsecgo-admin .asg-cards { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+/* Pursae Security's checklist: two items per row on wide screens instead of one long column; each
+ * item keeps its icon, text and fix button, with the button under the text when space is short. */
+@media screen and (min-width: 1200px) {
+	#wpbody-content .adminsecgo-admin .asg-checks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 32px; }
+	#wpbody-content .adminsecgo-admin .asg-checks li,
+	#wpbody-content .adminsecgo-admin .asg-checks li:first-child { border-top: 1px solid #f0f0f1; }
+	#wpbody-content .adminsecgo-admin .asg-checks li:nth-child(-n+2) { border-top: 0; }
+	#wpbody-content .adminsecgo-admin .asg-checks li > div { flex: 1 1 auto; min-width: 0; }
+	#wpbody-content .adminsecgo-admin .asg-checks .asg-fix { flex: none; margin-inline-start: auto; }
+}

@@ -1,0 +1,69 @@
+/* Plugin setup screen (/wp-admin/plugin-setup, pages/plugin-setup.html) in the Classic admin theme:
+ * the first-activation question and the step guide as plain WordPress admin boxes (square .card
+ * edges, #c3c4c7 borders, WP buttons and type). Two boxes side by side drop to one column at
+ * WordPress's 782px break. Pursae Modern keeps the template's inline styles (plugin-pages.css). */
+.psg { max-width: 980px; }
+.psg .dashicons { color: #646970; }
+
+/* Head */
+.psg-welcome-head { display: flex; align-items: center; gap: 8px; }
+.psg-welcome-head h1 { padding: 9px 0 4px; }
+.psg .psg-badge .dashicons { color: #00a32a; font-size: 24px; width: 24px; height: 24px; }
+.psg-intro { color: #50575e; font-size: 14px; margin: 8px 0 12px; }
+
+/* First activation: two boxes, one per choice. */
+.psg-welcome { margin: 0; padding: 0; }
+.psg-choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.psg-choice { margin: 0; }
+.psg-choice button { display: block; box-sizing: border-box; width: 100%; height: 100%; margin: 0; padding: 16px 20px 18px; text-align: left; cursor: pointer; border: 1px solid #c3c4c7; border-radius: 0; background: #fff; box-shadow: 0 1px 1px rgba(0, 0, 0, .04); font: inherit; color: #1d2327; }
+.psg-choice button:hover { border-color: #8c8f94; }
+.psg-choice button:focus { border-color: #2271b1; box-shadow: 0 0 0 1px #2271b1; outline: 2px solid transparent; }
+.psg-choice .dashicons { display: block; margin: 0 0 8px; color: #2271b1; font-size: 24px; width: 24px; height: 24px; }
+.psg-choice b { display: block; margin: 0 0 6px; color: #2271b1; font-size: 14px; font-weight: 600; line-height: 1.4; }
+.psg-choice button:hover b { color: #135e96; }
+.psg-choice span.d { display: block; color: #50575e; font-size: 13px; line-height: 1.5; }
+.psg-choice.primary b::after { content: "\2192"; margin-left: 6px; }
+.psg-note { color: #646970; font-size: 13px; font-style: italic; margin: 16px 0 0; }
+
+/* The step guide */
+.psg-card { background: #fff; border: 1px solid #c3c4c7; box-shadow: 0 1px 1px rgba(0, 0, 0, .04); }
+.psg-welcome.psg-card { background: none; border: 0; box-shadow: none; }
+.psg-progress { display: flex; align-items: center; gap: 12px; margin: 0 0 16px; color: #50575e; }
+.psg-bar { flex: 1; max-width: 420px; height: 8px; background: #dcdcde; border-radius: 4px; overflow: hidden; }
+.psg-bar i { display: block; height: 100%; background: #2271b1; }
+.psg-body { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 20px; align-items: start; }
+.psg-steps { list-style: none; margin: 0; padding: 0; }
+.psg-steps li { margin: 0; border-top: 1px solid #f0f0f1; }
+.psg-steps li:first-child { border-top: 0; }
+.psg-steps a { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; text-decoration: none; color: #2271b1; }
+.psg-steps a:hover { color: #135e96; background: #f6f7f7; }
+.psg-steps li.active a { background: #f0f6fc; color: #1d2327; font-weight: 600; }
+.psg-steps li.done a { color: #50575e; }
+.psg-num { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 50%; border: 1px solid #8c8f94; font-size: 12px; font-weight: 600; color: #50575e; line-height: 1; background: #fff; }
+.psg-steps li.active .psg-num { border-color: #2271b1; color: #2271b1; }
+.psg-steps li.done .psg-num { border-color: #00a32a; background: #00a32a; color: #fff; }
+.psg-steps li.done .psg-num .dashicons { color: #fff; font-size: 16px; width: 16px; height: 16px; }
+.psg-panel { padding: 16px 20px 20px; }
+.psg-panel .psg-k { font-size: 13px; color: #646970; margin: 0 0 4px; }
+.psg-panel h2 { font-size: 1.3em; margin: 0 0 10px; }
+.psg-panel .psg-text { font-size: 14px; line-height: 1.6; color: #2c3338; margin: 0 0 16px; max-width: 620px; }
+.psg .psg-open { display: inline-flex; align-items: center; gap: 4px; }
+.psg .psg-open .dashicons { color: inherit; font-size: 16px; width: 16px; height: 16px; }
+.psg-done-tag { display: inline-flex; align-items: center; gap: 4px; color: #007017; font-size: 13px; font-weight: 600; margin-left: 10px; vertical-align: middle; }
+.psg-done-tag .dashicons { color: #00a32a; }
+.psg-nav { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-top: 20px; padding-top: 16px; border-top: 1px solid #f0f0f1; }
+.psg-nav form { display: inline; }
+.psg-nav .psg-right { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.psg-finished { margin: 0 0 20px; padding: 16px 20px; }
+.psg-finished .dashicons { color: #00a32a; font-size: 32px; width: 32px; height: 32px; }
+.psg-finished h2 { margin: 4px 0 8px; }
+.psg-foot { margin-top: 14px; color: #646970; font-size: 13px; }
+.psg-foot form { display: inline; }
+.psg-linkbtn { background: none; border: 0; padding: 0; color: #2271b1; text-decoration: underline; cursor: pointer; font: inherit; }
+.psg-linkbtn:hover { color: #135e96; }
+
+@media screen and (max-width: 782px) {
+	.psg-choices, .psg-body { grid-template-columns: minmax(0, 1fr); }
+	.psg-panel { padding: 12px 16px 16px; }
+	.psg-nav, .psg-nav .psg-right { align-items: stretch; }
+}

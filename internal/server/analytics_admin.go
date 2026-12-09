@@ -117,22 +117,23 @@ type analyticsVitalPage struct {
 }
 
 type analyticsData struct {
-	Tab        string
-	Ranges     []analyticsRange
-	Range      analyticsRange
-	Cards      []analyticsCard
-	Realtime   int64
-	Chart      template.HTML
-	Tables     []analyticsTable
-	Vitals     []analyticsVital
-	VitalPages []analyticsVitalPage
-	HasData    bool
-	Settings   analyticsSettings
-	Nonce      string
-	Saved      bool
-	CountryOff bool // no visit had a country and there is no IP database: explain where countries come from
-	GeoIP      geoipStatus
-	Map        *worldMap // visitors per country on a world map (Pursae Modern)
+	chartW, chartH float64 // the chart's drawing size; 0 is 1000×240 (full width)
+	Tab            string
+	Ranges         []analyticsRange
+	Range          analyticsRange
+	Cards          []analyticsCard
+	Realtime       int64
+	Chart          template.HTML
+	Tables         []analyticsTable
+	Vitals         []analyticsVital
+	VitalPages     []analyticsVitalPage
+	HasData        bool
+	Settings       analyticsSettings
+	Nonce          string
+	Saved          bool
+	CountryOff     bool // no visit had a country and there is no IP database: explain where countries come from
+	GeoIP          geoipStatus
+	Map            *worldMap // visitors per country on a world map
 }
 
 // analyticsAdmin is /wp-admin/analytics: the overview, or ?tab=settings.
@@ -192,13 +193,18 @@ func (s *Server) analyticsAdmin(c *gin.Context) {
 	d.GeoIP = s.geoipStatus()
 	if tab != "settings" {
 		d.Tab = ""
+		if !adminThemeFor(u).Modern() {
+			d.chartW, d.chartH = 700, 360 // beside the world map, pages/analytics.html
+		}
 		if err := s.analyticsOverview(c, &d, c.Query("range")); err != nil {
 			notices = append(notices, notice{Type: "error", Message: template.HTML(template.HTMLEscapeString("The statistics could not be read: " + err.Error()))})
 		}
 	}
 	tpl := "admin/analytics"
-	if adminThemeFor(u).Modern() && d.Tab != "settings" {
-		tpl = "admin/analytics-modern"
+	if d.Tab != "settings" {
+		if adminThemeFor(u).Modern() {
+			tpl = "admin/analytics-modern"
+		}
 		if d.HasData {
 			d.Map = s.analyticsWorldMap(c, d.Range.From, d.Range.To)
 		}
@@ -251,7 +257,7 @@ func (s *Server) analyticsOverview(ctx context.Context, d *analyticsData, key st
 		card("Visit duration", dur(cur.EngagedMs), cur.EngagedMs, prev.EngagedMs, true),
 	}
 	_ = s.store.Pool.QueryRow(ctx, `SELECT count(DISTINCT visitor) FROM analytics_events WHERE name = 'pageview' AND ts > now() - interval '5 minutes'`).Scan(&d.Realtime)
-	d.Chart, err = s.analyticsChart(ctx, r, loc)
+	d.Chart, err = s.analyticsChart(ctx, r, loc, d.chartW, d.chartH)
 	if err != nil {
 		return err
 	}
@@ -479,7 +485,12 @@ func (s *Server) analyticsVitals(ctx context.Context, r analyticsRange) ([]analy
 
 // analyticsChart draws visitors (area) and page views (line) per day, or per hour for Today, as an
 // inline SVG: no chart library, readable without JavaScript.
-func (s *Server) analyticsChart(ctx context.Context, r analyticsRange, loc *time.Location) (template.HTML, error) {
+// The chart is drawn W×H (1000×240 by default) and stretched to its box; the Classic overview draws it
+// 700×360, beside the world map.
+func (s *Server) analyticsChart(ctx context.Context, r analyticsRange, loc *time.Location, W, H float64) (template.HTML, error) {
+	if W <= 0 || H <= 0 {
+		W, H = 1000, 240
+	}
 	step := 24 * time.Hour
 	if r.Hourly {
 		step = time.Hour
@@ -518,7 +529,7 @@ func (s *Server) analyticsChart(ctx context.Context, r analyticsRange, loc *time
 	if len(pts) == 0 {
 		return "", nil
 	}
-	const W, H, padL, padR, padT, padB = 1000.0, 240.0, 44.0, 12.0, 12.0, 28.0
+	const padL, padR, padT, padB = 44.0, 12.0, 12.0, 28.0
 	var top int64 = 1
 	for _, p := range pts {
 		top = max(top, p.p, p.v)

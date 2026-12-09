@@ -1,5 +1,5 @@
 {{define "admin/plugin-setup"}}{{template "admin-header" .}}{{with .Data}}
-<style>
+{{if $.Theme.Modern}}<style>
 .psg{max-width:980px}
 .psg-card{background:#fff;border:1px solid #c3c4c7;border-radius:8px;box-shadow:0 1px 2px rgba(0,0,0,.04)}
 .psg-welcome-head{display:flex;align-items:center;gap:10px}
@@ -47,7 +47,7 @@
 .psg-foot form{display:inline}
 .psg-linkbtn{background:none;border:0;padding:0;color:#2271b1;text-decoration:underline;cursor:pointer;font:inherit}
 @media (max-width:782px){.psg-choices,.psg-body{grid-template-columns:1fr}.psg-welcome{padding:26px 20px}.psg-panel{padding:20px}}
-</style>
+</style>{{end}}
 <div class="wrap psg">
 {{$g := .Guide}}
 {{if .Welcome}}

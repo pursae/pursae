@@ -61,6 +61,7 @@ func init() {
 	}
 	// Handles WordPress Go adds on top of core.
 	registry.Styles["wpgo-admin-clone"] = &regStyle{Src: "/wp-admin/assets/css/admin-overrides.css", Ver: Version}
+	registry.Styles["seogo-editor"] = &regStyle{Src: "/wp-admin/css/seogo.css", Ver: "1.0.0"}
 }
 
 // assets collects enqueued handles for one page, like the global $wp_scripts/$wp_styles.

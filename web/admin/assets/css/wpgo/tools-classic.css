@@ -1,0 +1,47 @@
+/*
+ * Tools › Available Tools, Classic admin theme (classicScreenStyles["admin/tools"]). The tool cards
+ * stay WordPress .card boxes (white, 1px #c3c4c7, square corners) but sit in a grid instead of one
+ * narrow column: three a line from 1200px, two from 783px, one below. Cards in a line are the same
+ * height and their buttons line up at the bottom. Each title carries a decorative Dashicon, printed
+ * by the template in Classic only (aria-hidden). The page title and notices keep the whole line.
+ */
+.tools-php .wrap {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 20px;
+	align-items: stretch;
+}
+.tools-php .wrap > :not(.card) { grid-column: 1 / -1; }
+.tools-php .wrap > h1 { margin-bottom: 0; }
+.tools-php .wrap > .card {
+	display: flex;
+	flex-direction: column;
+	max-width: none;
+	min-width: 0;
+	margin: 0;
+	background: #fff;
+	border: 1px solid #c3c4c7;
+	border-radius: 0;
+	box-sizing: border-box;
+}
+.tools-php .wrap > .card > :last-child { margin-top: auto; margin-bottom: 0; padding-top: 4px; }
+.tools-php .wrap > .card > :last-child > p:last-child { margin-bottom: 0; }
+.tools-php .card .title {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+}
+.tools-php .card .title .dashicons {
+	flex: none;
+	width: 20px;
+	height: 20px;
+	font-size: 20px;
+	color: #646970;
+}
+
+@media screen and (min-width: 783px) {
+	.tools-php .wrap { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media screen and (min-width: 1200px) {
+	.tools-php .wrap { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}

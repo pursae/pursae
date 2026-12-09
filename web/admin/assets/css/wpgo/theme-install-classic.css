@@ -1,0 +1,40 @@
+/* Appearance › Add Themes in the Classic admin theme (pages/misc.html "admin/theme-install"): on the
+ * Library tab the categories sit in a vertical list on the left, like Pursae Modern's side list, and
+ * the themes fill the column on the right. The tabs, the search box and the title stay where
+ * WordPress has them. At 782px and below the list moves above the themes as one scrolling row. */
+.wpgo-ti-body { margin-top: 16px; }
+.wpgo-ti-body.has-cats { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 20px; align-items: start; }
+.wpgo-ti-main > .wpgo-theme-install-help:first-child { margin-top: 0; }
+
+.wpgo-ti-cats { position: sticky; top: 52px; max-height: calc(100vh - 72px); overflow-y: auto; background: #fff; border: 1px solid #c3c4c7; box-shadow: 0 1px 1px rgba(0, 0, 0, .04); }
+.wpgo-ti-cats .wpgo-ti-cats__title { margin: 0; padding: 8px 12px; border-bottom: 1px solid #dcdcde; font-size: 14px; line-height: 1.4; }
+.wpgo-ti-cats ul.wpgo-theme-categories { float: none; margin: 0; padding: 4px 0; list-style: none; }
+.wpgo-ti-cats ul.wpgo-theme-categories li { margin: 0; }
+.wpgo-ti-cats ul.wpgo-theme-categories a { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding: 6px 12px; color: #2271b1; text-decoration: none; line-height: 1.4; }
+.wpgo-ti-cats ul.wpgo-theme-categories a:hover { color: #135e96; background: #f6f7f7; }
+.wpgo-ti-cats ul.wpgo-theme-categories a:focus { outline: 2px solid #2271b1; outline-offset: -2px; box-shadow: none; }
+.wpgo-ti-cats ul.wpgo-theme-categories a.current { color: #1d2327; background: #f0f6fc; font-weight: 600; }
+.wpgo-ti-cats ul.wpgo-theme-categories .count { color: #646970; font-weight: 400; }
+
+/* The themes: a grid that fits the right column instead of the full screen's columns. */
+.wpgo-ti-body.has-cats .theme-browser .themes { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 20px; }
+.wpgo-ti-body.has-cats .theme-browser .themes::before,
+.wpgo-ti-body.has-cats .theme-browser .themes::after { display: none; }
+.wpgo-ti-body.has-cats .theme-browser .theme { float: none; width: auto; margin: 0; }
+/* On hover the buttons cover the name row: they span the card's footer from edge to edge and shrink
+ * (text cut with an ellipsis) instead of running out past the card's left edge on narrow cards. */
+.wpgo-ti-body.has-cats .theme-browser .theme .theme-actions { left: 0; right: 0; display: flex; align-items: center; justify-content: flex-end; gap: 6px; box-sizing: border-box; padding-left: 12px; padding-right: 12px; background: #fff; border-left: 0; }
+.wpgo-ti-body.has-cats .theme-browser .theme .theme-actions .button { flex: 0 1 auto; min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+@media screen and (max-width: 782px) {
+	.wpgo-ti-body.has-cats { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+	.wpgo-ti-cats { position: static; max-height: none; overflow: visible; }
+	.wpgo-ti-cats .wpgo-ti-cats__title { display: none; }
+	.wpgo-ti-cats ul.wpgo-theme-categories { display: flex; overflow-x: auto; padding: 0; -webkit-overflow-scrolling: touch; }
+	.wpgo-ti-cats ul.wpgo-theme-categories li { flex: none; }
+	.wpgo-ti-cats ul.wpgo-theme-categories a { white-space: nowrap; padding: 10px 12px; }
+	.wpgo-ti-body.has-cats .theme-browser .themes { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
+	/* Narrow screens show the buttons all the time: the name takes its own line above them. */
+	.wpgo-ti-body.has-cats .theme-browser .theme .theme-id-container { flex-wrap: wrap; }
+	.wpgo-ti-body.has-cats .theme-browser .theme .theme-name { flex: 1 1 100%; min-width: 0; }
+}
