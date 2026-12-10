@@ -2,7 +2,7 @@ module wpgo
 
 go 1.27.1
 
-toolchain go1.27.4
+toolchain go1.27.5
 
 require (
 	github.com/blevesearch/snowballstem v0.9.0
@@ -15,9 +15,9 @@ require (
 	github.com/microcosm-cc/bluemonday v1.0.27
 	github.com/oschwald/maxminddb-golang/v2 v2.9.1
 	github.com/tetratelabs/wazero v1.12.0
-	golang.org/x/crypto v0.59.0
+	golang.org/x/crypto v0.60.0
 	golang.org/x/image v0.48.0
-	golang.org/x/net v0.63.0
+	golang.org/x/net v0.64.0
 	golang.org/x/sys v0.50.0
 	golang.org/x/text v0.44.0
 	modernc.org/sqlite v1.62.0

@@ -3,7 +3,7 @@
 # The build stage runs on the builder's own platform and cross-compiles for the target (TARGETOS/TARGETARCH,
 # set by BuildKit), so a multi-platform build (`docker buildx build --platform linux/amd64,linux/arm64`,
 # .github/workflows/image.yml) compiles natively instead of under emulation.
-FROM --platform=$BUILDPLATFORM golang:1.27-alpine@sha256:70bd7ddea8b6cbe5d6943cde279d6b67feb10cc924fb9100d1d8757c1575b280 AS build
+FROM --platform=$BUILDPLATFORM golang:1.27-alpine@sha256:373193bcdbf03ded14f4fce730caddd5fd877bebf719d7829c50a75589e45c8d AS build
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
