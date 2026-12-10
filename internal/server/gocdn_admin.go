@@ -34,6 +34,7 @@ type gocdnAdminData struct {
 	Providers   []gocdnProvider
 	Blob        bool // the provider is Vercel Blob: its own fields on the Storage screen
 	BlobEnv     bool // BLOB_READ_WRITE_TOKEN is set
+	BlobDefault bool // no settings saved: the connected Blob store's defaults apply (gocdnBlobDefaults)
 	Provider    *gocdnProvider
 	SecretSaved bool
 	TokenSaved  bool
@@ -125,7 +126,7 @@ func (s *Server) gocdnRender(c *gin.Context, page, msg, errMsg string, details [
 		Configured: s.gocdnConfigured(st), Endpoint: gocdnEndpoint(st), PublicBase: gocdnPublicBase(st),
 		Msg: msg, Err: errMsg, Details: details, CacheOn: s.settings.Bool("wpgo_cache_enabled"), Home: s.links(c).HomeURL("/"),
 		JobKinds: gocdnJobKinds, WebP: gocdn.WebPAvailable(),
-		Blob: gocdnIsBlob(st), BlobEnv: strings.TrimSpace(os.Getenv(gocdnBlobTokenEnv)) != ""}
+		Blob: gocdnIsBlob(st), BlobDefault: s.gocdnBlobByDefault(), BlobEnv: strings.TrimSpace(os.Getenv(gocdnBlobTokenEnv)) != ""}
 	if d.Msg == "" {
 		d.Msg = c.Query("gocdn-msg")
 	}

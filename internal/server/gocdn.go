@@ -264,7 +264,34 @@ func gocdnDefaults() gocdnSettings {
 
 // gocdnOn reports whether the plugin is active: switched on in the admin, or by
 // PURSAE_CDN_SETTINGS (gocdnEnvActive).
-func (s *Server) gocdnOn() bool { return gocdnEnvActive() || s.settings.Bool(gocdnSetting) }
+func (s *Server) gocdnOn() bool {
+	return gocdnEnvActive() || s.settings.Bool(gocdnSetting) || (s.settings.Get(gocdnSetting) == nil && gocdnBlobConnected())
+}
+
+// gocdnBlobConnected reports whether a Vercel Blob store is connected to the deployment
+// (BLOB_READ_WRITE_TOKEN) and PURSAE_CDN_SETTINGS, which would decide instead, is not set. The
+// Deploy with Vercel button connects a public store next to the Neon database, so media must work
+// from the first upload without a step after the deploy: until the admin switches the plugin or
+// saves its settings, the plugin is on with gocdnBlobDefaults. Nothing is locked: the admin may
+// switch to other storage or turn it off like any saved setting.
+func gocdnBlobConnected() bool {
+	return strings.TrimSpace(config.Env(gocdnEnv)) == "" && strings.TrimSpace(os.Getenv(gocdnBlobTokenEnv)) != ""
+}
+
+// gocdnBlobDefaults are the settings a connected Blob store gives while none are saved: uploads go
+// to the store and leave no local copy (the container's disk is gone at the next restart), and are
+// delivered from the store's public address (the button creates a public store).
+func gocdnBlobDefaults(st gocdnSettings) gocdnSettings {
+	st.Provider = gocdnBlobProvider
+	st.PublicRead = true
+	st.RemoveLocal = true
+	return st
+}
+
+// gocdnBlobByDefault reports whether the saved settings are still gocdnBlobDefaults (none saved).
+func (s *Server) gocdnBlobByDefault() bool {
+	return gocdnBlobConnected() && s.settings.Get(gocdnOption) == nil
+}
 
 // gocdnEnvActiveKey in PURSAE_CDN_SETTINGS ("active": true) keeps the plugin on, whatever the saved
 // setting says, and the admin cannot deactivate it. It is for platforms without a persistent disk
@@ -312,6 +339,9 @@ func gocdnEnvSettings() (map[string]any, error) {
 // stay sealed (gocdnReveal opens them).
 func (s *Server) gocdnLoad() gocdnSettings {
 	st := gocdnDefaults()
+	if s.gocdnBlobByDefault() {
+		st = gocdnBlobDefaults(st)
+	}
 	if v := s.settings.Get(gocdnOption); v != nil {
 		if raw, err := json.Marshal(v); err == nil {
 			_ = json.Unmarshal(raw, &st)

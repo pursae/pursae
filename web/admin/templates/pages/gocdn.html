@@ -32,6 +32,7 @@
 {{if .Msg}}<div class="notice notice-success is-dismissible"><p>{{.Msg}}</p></div>{{end}}
 {{if .Err}}<div class="notice notice-error is-dismissible"><p>{{.Err}}</p></div>{{end}}
 {{if .Details}}<ol class="gc-steps">{{range .Details}}<li translate="no">{{.}}</li>{{end}}</ol>{{end}}
+{{if .BlobDefault}}<div class="notice notice-info"><p>A Vercel Blob store is connected to this deployment (<code>BLOB_READ_WRITE_TOKEN</code>), so uploads go to it and keep no copy on the server. Change the settings below to use other storage.</p></div>{{end}}
 {{if .Locked}}<div class="notice notice-info"><p>Some settings are defined in the <code>{{.EnvName}}</code> environment variable and cannot be changed here.</p></div>{{end}}
 
 {{if eq .Page ""}}

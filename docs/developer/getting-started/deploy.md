@@ -161,9 +161,10 @@ For PostgreSQL, add a DigitalOcean Managed Database and pass its connection stri
 
 ## Vercel (experimental)
 
-[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fpursae%2Fpursae&project-name=pursae&repository-name=pursae&env=PORT%2CPURSAE_SETUP_TOKEN&envDefaults=%7B%22PORT%22%3A%228080%22%7D&envDescription=PORT%3A%20keep%208080.%20PURSAE_SETUP_TOKEN%3A%20a%20long%20random%20value%20you%20choose%3B%20the%20installer%20asks%20for%20it.&envLink=https%3A%2F%2Fgithub.com%2Fpursae%2Fpursae%2Fblob%2Fmain%2Fdocs%2Fdeveloper%2Fgetting-started%2Fdeploy.md%23vercel-experimental&stores=%5B%7B%22type%22%3A%22integration%22%2C%22integrationSlug%22%3A%22neon%22%2C%22productSlug%22%3A%22neon%22%2C%22protocol%22%3A%22storage%22%7D%5D)
+[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fpursae%2Fpursae&project-name=pursae&repository-name=pursae&env=PORT%2CPURSAE_SETUP_TOKEN&envDefaults=%7B%22PORT%22%3A%228080%22%7D&envDescription=PORT%3A%20keep%208080.%20PURSAE_SETUP_TOKEN%3A%20a%20long%20random%20value%20you%20choose%3B%20the%20installer%20asks%20for%20it.&envLink=https%3A%2F%2Fgithub.com%2Fpursae%2Fpursae%2Fblob%2Fmain%2Fdocs%2Fdeveloper%2Fgetting-started%2Fdeploy.md%23vercel-experimental&stores=%5B%7B%22type%22%3A%22blob%22%2C%22access%22%3A%22public%22%7D%2C%7B%22type%22%3A%22integration%22%2C%22integrationSlug%22%3A%22neon%22%2C%22productSlug%22%3A%22neon%22%2C%22protocol%22%3A%22storage%22%7D%5D)
 
-The button clones the repository, adds a [Neon](https://neon.com) PostgreSQL database and deploys
+The button clones the repository, adds a [Neon](https://neon.com) PostgreSQL database and a public
+[Vercel Blob](https://vercel.com/docs/vercel-blob) store for media, and deploys
 [`Dockerfile.vercel`](https://github.com/pursae/pursae/blob/main/Dockerfile.vercel) on Vercel's container
 runtime: the published image `ghcr.io/pursae/pursae` with Vercel's limits taken into account. Enter a
 setup token of your own when Vercel asks, open `https://<project>.vercel.app/wp-admin/install` and enter
@@ -173,14 +174,15 @@ Vercel runs containers without a disk, starts several when traffic grows and sto
 works for a content site, with these limits:
 
 - **Media need object storage.** Only `/tmp` is writable, and it is gone when an instance stops. The
-  simplest is **Vercel Blob (Beta)**: create a Blob store under the project's Storage tab and connect it
-  (Vercel then sets `BLOB_READ_WRITE_TOKEN`), and set
-  `PURSAE_CDN_SETTINGS={"active":true,"provider":"vercel-blob","public-read":true,"remove-local-file":true}`.
-  Pursae CDN is then on from the first upload, takes the token from the environment and sends every upload
-  to the store. `public-read` must match the store's access: a public store serves media from
-  `https://<store>.public.blob.vercel-storage.com`; with a private store (`"public-read":false`) every file
-  is proxied through the site. An S3-compatible bucket (Cloudflare R2, AWS S3, Backblaze B2 …) works the
-  same way, connected on Plugins › Pursae CDN or in `PURSAE_CDN_SETTINGS`.
+  button connects a public **Vercel Blob (Beta)** store, and Vercel sets `BLOB_READ_WRITE_TOKEN`. While
+  `PURSAE_CDN_SETTINGS` is not set and nothing is saved on Plugins › Pursae CDN, that token is enough:
+  Pursae CDN is on from the first upload, sends every upload to the store without keeping a local copy,
+  and serves media from `https://<store>.public.blob.vercel-storage.com`. The settings stay yours to
+  change on Plugins › Pursae CDN. For a project deployed without the store, create one under the
+  project's Storage tab, connect it and redeploy. A private store needs
+  `PURSAE_CDN_SETTINGS={"active":true,"provider":"vercel-blob","public-read":false,"remove-local-file":true}`
+  (every file is then proxied through the site). An S3-compatible bucket (Cloudflare R2, AWS S3,
+  Backblaze B2 …) works too, connected on Plugins › Pursae CDN or in `PURSAE_CDN_SETTINGS`.
 - **Plugins and themes from the marketplace do not persist**: an instance that starts later does not have
   them. Built-in plugins (Commerce, SEO, Forum, Web Builder …) and bundled themes are in the binary and
   work.
