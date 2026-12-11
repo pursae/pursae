@@ -170,7 +170,6 @@ func (s *Server) jobHandlers() map[string]jobHandler {
 		hgTickJob:            func(ctx context.Context, _ map[string]any) error { return s.hgTick(ctx) },                       // HeadlessGo: schedules, webhook queue
 	}
 	for k, fn := range extraJobHandlers {
-		fn := fn
 		h[k] = func(ctx context.Context, _ map[string]any) error { return fn(s, ctx) }
 	}
 	return h
