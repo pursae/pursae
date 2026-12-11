@@ -10,6 +10,10 @@ under a new `## [x.y.z] - YYYY-MM-DD` heading, which `tools/release.sh` publishe
 
 ## [Unreleased]
 
+### Added
+
+- Internal extension hooks for registering recurring core jobs (`registerCoreJob`) and Commerce admin order bulk actions (`gooRegisterOrderBulkAction`).
+
 ## [0.8.1] - 2026-12-11
 
 ### Added

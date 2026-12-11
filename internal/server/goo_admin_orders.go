@@ -295,6 +295,11 @@ func (s *Server) gooAdminOrders(c *gin.Context) {
 	} else {
 		d.Bulk = []gooOpt{{"trash", "Move to Trash"}, {"mark_processing", "Change status to processing"}, {"mark_on-hold", "Change status to on-hold"},
 			{"mark_completed", "Change status to completed"}, {"mark_cancelled", "Change status to cancelled"}}
+		for _, a := range gooOrderBulkActions {
+			if a.Enabled == nil || a.Enabled(s) {
+				d.Bulk = append(d.Bulk, gooOpt{a.Key, a.Label})
+			}
+		}
 	}
 	// Months with orders.
 	rows, err := s.store.Pool.Query(ctx, `SELECT DISTINCT to_char(date_created AT TIME ZONE $1, 'YYYYMM') m FROM goo_orders WHERE type = 'shop_order' ORDER BY m DESC`, store.PGZone(s.loc()))
@@ -332,6 +337,19 @@ func (s *Server) gooCustomerOptions(ctx context.Context) []gooOpt {
 	return out
 }
 
+type gooOrderBulkActionDef struct {
+	Key, Label string
+	Enabled    func(*Server) bool
+	Run        func(s *Server, ctx context.Context, ids []int64) string
+}
+
+var gooOrderBulkActions []gooOrderBulkActionDef
+
+// gooRegisterOrderBulkAction registers a bulk action for the admin orders list.
+func gooRegisterOrderBulkAction(d gooOrderBulkActionDef) {
+	gooOrderBulkActions = append(gooOrderBulkActions, d)
+}
+
 // gooOrdersBulk runs a bulk action on the checked orders.
 func (s *Server) gooOrdersBulk(c *gin.Context) {
 	if !s.checkNonce(c, gooStoreNonce) {
@@ -347,14 +365,26 @@ func (s *Server) gooOrdersBulk(c *gin.Context) {
 	if !strings.HasPrefix(back, "/wp-admin/goocommerce") {
 		back = gooAdminURL("orders")
 	}
-	n := 0
-	by := s.gooAdminUserName(c)
+	var orders []*gooOrder
+	var ids []int64
 	for _, raw := range c.PostFormArray("id[]") {
 		id, _ := strconv.ParseInt(raw, 10, 64)
 		o, err := s.gooGetOrder(ctx, id)
 		if err != nil || o.Type != "shop_order" {
 			continue
 		}
+		orders = append(orders, o)
+		ids = append(ids, o.ID)
+	}
+	for _, a := range gooOrderBulkActions {
+		if a.Key == action && (a.Enabled == nil || a.Enabled(s)) && a.Run != nil {
+			gooRedirect(c, back, a.Run(s, ctx, ids), "")
+			return
+		}
+	}
+	n := 0
+	by := s.gooAdminUserName(c)
+	for _, o := range orders {
 		switch {
 		case strings.HasPrefix(action, "mark_"):
 			if s.gooSetStatus(ctx, o, strings.TrimPrefix(action, "mark_"), "Order status changed by bulk edit:", by) == nil {
