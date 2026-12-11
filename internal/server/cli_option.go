@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"net/url"
 	"sort"
 	"strconv"
@@ -512,7 +513,7 @@ func optionInput(c *cli.Ctx, i int) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return strings.TrimRight(string(b), "\r\n"), nil
+	return strings.TrimRight(strings.TrimPrefix(string(b), "\xef\xbb\xbf"), "\r\n"), nil
 }
 
 // optionAudit writes a settings_updated row to the Pursae Security log, as optionsSave does (only
@@ -561,7 +562,7 @@ func optionCoerce(key, raw string, asJSON bool, cur any, exists bool) (any, erro
 		return n, nil
 	case float64:
 		f, err := strconv.ParseFloat(strings.TrimSpace(raw), 64)
-		if err != nil {
+		if err != nil || math.IsNaN(f) || math.IsInf(f, 0) {
 			if ok { // a core float option (gmt_offset)
 				return nil, cli.Errorf("'%s' is a number option, got %q", key, raw)
 			}
