@@ -1,0 +1,51 @@
+/* About Pursae in the Classic admin theme (pages/misc.html "admin/about"): plain WordPress admin
+ * elements (tables, cards, buttons) instead of the Pursae Modern hero, so the page sits in the
+ * Classic admin like any other screen. Pursae Modern keeps pages/about-modern.html. */
+.pursae-about-classic { max-width: 1680px; }
+.pursae-about-classic .pac-title { font-size: 20px; line-height: 1.4; font-weight: 600; color: #1d2327; margin: 12px 0 4px; }
+.pursae-about-classic .pac-title span { color: #2271b1; }
+.pursae-about-classic .pac-lede { font-size: 14px; color: #50575e; max-width: 720px; margin-top: 0; }
+.pursae-about-classic .pac-actions .button { margin-right: 4px; }
+.pursae-about-classic .pac-actions a:not(.button) { margin-left: 8px; }
+.pursae-about-classic h2 { margin-top: 32px; margin-bottom: 4px; }
+.pursae-about-classic h2 + .description { margin-top: 0; margin-bottom: 12px; }
+.pursae-about-classic .pac-facts { max-width: 560px; margin-top: 16px; }
+/* Wide screens: the intro on the left, the version facts beside it, so the right side is used. */
+@media screen and (min-width: 1200px) {
+	.pursae-about-classic .pac-top { display: grid; grid-template-columns: minmax(0, 1fr) minmax(360px, 520px); gap: 32px; align-items: start; }
+	.pursae-about-classic .pac-top .pac-facts { max-width: none; margin-top: 12px; }
+}
+.pursae-about-classic .pac-facts th { width: 45%; font-weight: 600; }
+.pursae-about-classic .pac-bench td, .pursae-about-classic .pac-bench thead th { white-space: nowrap; }
+.pursae-about-classic .pac-bench td:last-child { color: #007017; font-weight: 600; }
+.pursae-about-classic .pac-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; }
+.pursae-about-classic .pac-grid .card { max-width: none; margin: 0; padding: 12px 16px; }
+.pursae-about-classic .pac-grid h3 { margin: 4px 0 6px; font-size: 14px; }
+.pursae-about-classic .pac-grid p { margin: 0; color: #50575e; }
+.pursae-about-classic .dashicons { color: #646970; font-size: 18px; width: 18px; height: 18px; vertical-align: text-bottom; }
+.pursae-about-classic .pac-features th { width: 220px; font-weight: 600; white-space: nowrap; }
+.pursae-about-classic .pac-links { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; }
+.pursae-about-classic .pac-links li { margin: 0; padding: 12px 16px; background: #fff; border: 1px solid #c3c4c7; box-shadow: 0 1px 1px rgba(0, 0, 0, .04); }
+.pursae-about-classic .pac-links li span { display: block; margin-top: 4px; }
+.pursae-about-classic .pac-links a { font-weight: 600; margin-right: 4px; }
+.pursae-about-classic .pac-links span { color: #50575e; }
+.pursae-about-classic .pursae-team__grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
+.pursae-about-classic .pursae-team-card { background: #fff; border: 1px solid #c3c4c7; box-shadow: 0 1px 1px rgba(0, 0, 0, .04); padding: 12px; margin: 0; text-align: center; }
+.pursae-about-classic .pursae-team-card__photo img { width: 72px; height: 72px; border-radius: 50%; object-fit: cover; display: block; margin: 0 auto 8px; }
+.pursae-about-classic .pursae-team-card h3 { font-size: 13px; margin: 0 0 2px; }
+.pursae-about-classic .pursae-team-card p { margin: 0 0 8px; color: #646970; font-size: 12px; }
+.pursae-about-classic .pursae-team-card__links { display: flex; justify-content: center; gap: 8px; }
+.pursae-about-classic .pursae-team-card__links a { color: #646970; display: inline-flex; }
+.pursae-about-classic .pursae-team-card__links svg { width: 16px; height: 16px; fill: currentColor; }
+.pursae-about-classic .pursae-team-card__links svg.is-stroke { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.pursae-about-classic .pursae-team-card__links a:hover, .pursae-about-classic .pursae-team-card__links a:focus { color: #2271b1; }
+.pursae-about-classic .px-foot { margin-top: 32px; color: #646970; font-style: italic; }
+@media screen and (max-width: 782px) {
+	.pursae-about-classic .pac-features th { white-space: normal; width: auto; }
+}
+/* Classic dark (classic-dark.css): the link and team cards and the fixed greys follow its surfaces. */
+html.pm-content-dark body.admin-theme-classic #wpbody .pursae-about-classic :is(.pac-links li, .pursae-team-card) { background: var(--pm-c-card); border-color: var(--pm-c-edge); box-shadow: none; }
+html.pm-content-dark body.admin-theme-classic #wpbody .pursae-about-classic .pac-title { color: var(--pm-c-ink); }
+html.pm-content-dark body.admin-theme-classic #wpbody .pursae-about-classic .pac-title span { color: var(--pm-c-link); }
+html.pm-content-dark body.admin-theme-classic #wpbody .pursae-about-classic :is(.pac-lede, .pac-grid p, .pac-links span, .pursae-team-card p, .px-foot, .dashicons, .pursae-team-card__links a) { color: var(--pm-c-ink-3); }
+html.pm-content-dark body.admin-theme-classic #wpbody .pursae-about-classic .pac-bench td:last-child { color: #46be78; }
