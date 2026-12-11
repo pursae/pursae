@@ -53,7 +53,7 @@ func init() {
 			{ID: "logo_url", Title: "Shop header / logo", Type: "text", Default: "", Holder: "https://…/wp-content/uploads/…/logo.jpg",
 				Desc: "The URL of an image in your Media Library (or its attachment ID). JPEG, PNG or GIF."},
 			{ID: "footer", Title: "Footer", Type: "textarea", Default: "", Desc: "Terms, conditions or policies printed at the bottom of each page."},
-			{ID: "paper_size", Title: "Paper size", Type: "select", Default: "a4", Options: []gooOpt{{"a4", "A4"}, {"letter", "Letter"}}},
+			{ID: "paper_size", Title: "Paper size", Type: "select", Default: "a4", Options: []gooOpt{{"a4", "A4"}, {"letter", "Letter"}, {"thermal_100x150", "Thermal 100x150 mm (4x6 in)"}}},
 			{ID: "shop_end", Type: "sectionend"},
 			{ID: "invoice", Title: "Invoice", Type: "title"},
 			{ID: "number_prefix", Title: "Number prefix", Type: "text", Default: "", Desc: "Placeholders: <code>[invoice_year]</code>, <code>[invoice_month]</code>, <code>[order_year]</code>, <code>[order_month]</code>, <code>[order_number]</code>."},
@@ -219,8 +219,11 @@ func (s *Server) gooPDFMarkPrinted(ctx context.Context, o *gooOrder, event strin
 // invoices get their number first.
 func (s *Server) gooPDFRender(ctx context.Context, doc string, orders []*gooOrder) ([]byte, error) {
 	w, h := gooPDFA4W, gooPDFA4H
-	if s.gooExtString(gooPDFKey, "paper_size") == "letter" {
+	switch s.gooExtString(gooPDFKey, "paper_size") {
+	case "letter":
 		w, h = gooPDFLetterW, gooPDFLetterH
+	case "thermal_100x150":
+		w, h = gooPDFThermalW, gooPDFThermalH
 	}
 	p := newGooPDF(w, h)
 	logo := -1
@@ -318,8 +321,25 @@ func gooPDFAddress(a map[string]string) []string {
 
 // gooPDFDocument draws one order's invoice or packing slip on new pages.
 func (s *Server) gooPDFDocument(ctx context.Context, p *gooPDF, doc string, o *gooOrder, logo int) {
-	const margin = 42.0
+	compact := p.W <= 300
+	margin := 42.0
+	bodySize, metaSize, lineH := 9.0, 7.5, 12.0
+	rowStep, metaStep := 11.0, 9.5
+	titleSize, shopSize := 18.0, 20.0
+	padX, colRightPad, colWrapPad := 6.0, 12.0, 14.0
+	hdrRectOff, hdrRectH, hdrStep := 12.0, 18.0, 20.0
+	totStep, footerSize, footerStep := 16.0, 7.5, 9.5
+	if compact {
+		margin = 14.0
+		bodySize, metaSize, lineH = 8.0, 7.0, 10.5
+		rowStep, metaStep = 10.0, 8.5
+		titleSize, shopSize = 13.0, 12.0
+		padX, colRightPad, colWrapPad = 4.0, 8.0, 8.0
+		hdrRectOff, hdrRectH, hdrStep = 10.0, 15.0, 16.0
+		totStep, footerSize, footerStep = 13.0, 6.5, 8.5
+	}
 	right := p.W - margin
+	tableW := p.W - 2*margin
 	firstPage := p.PageCount()
 	p.AddPage()
 	p.SetGray(0)
@@ -327,56 +347,84 @@ func (s *Server) gooPDFDocument(ctx context.Context, p *gooPDF, doc string, o *g
 	cur := o.Currency
 	money := func(v float64) string { return s.gooPricePlain(v, cur) }
 	shopName := defaultStr(strings.TrimSpace(s.gooExtString(gooPDFKey, "shop_name")), s.settings.String("blogname"))
+	shopAddr := strings.Split(strings.ReplaceAll(s.gooExtString(gooPDFKey, "shop_address"), "\r\n", "\n"), "\n")
 
-	// Header: logo (or the shop name) left, the shop's name and address right.
+	// Header: logo and shop details (side-by-side on A4/Letter, stacked on compact thermal).
 	y := margin
-	var headerBottom float64
-	if logo >= 0 {
-		iw, ih := p.ImageSize(logo)
-		maxW, maxH := 200.0, 70.0
-		scale := math.Min(maxW/float64(iw), maxH/float64(ih))
-		if scale > 1 {
-			scale = 1
+	if compact {
+		if logo >= 0 {
+			iw, ih := p.ImageSize(logo)
+			scale := math.Min(100.0/float64(iw), 36.0/float64(ih))
+			if scale > 1 {
+				scale = 1
+			}
+			dw, dh := float64(iw)*scale, float64(ih)*scale
+			p.Image(logo, margin, y, dw, dh)
+			y += dh + 6
 		}
-		dw, dh := float64(iw)*scale, float64(ih)*scale
-		p.Image(logo, margin, y, dw, dh)
-		headerBottom = y + dh
+		p.Text(margin, y+shopSize, shopSize, true, shopName)
+		y += shopSize + 4
+		for _, line := range shopAddr {
+			line = strings.TrimSpace(line)
+			if line == "" {
+				continue
+			}
+			for _, wl := range gooPDFWrap(line, bodySize, false, tableW) {
+				p.Text(margin, y, bodySize, false, wl)
+				y += lineH
+			}
+		}
+		y += 8
 	} else {
-		p.Text(margin, y+18, 20, true, shopName)
-		headerBottom = y + 24
-	}
-	ry := y + 10
-	p.TextRight(right, ry, 10, true, shopName)
-	ry += 13
-	for _, line := range strings.Split(strings.ReplaceAll(s.gooExtString(gooPDFKey, "shop_address"), "\r\n", "\n"), "\n") {
-		if strings.TrimSpace(line) == "" {
-			continue
+		var headerBottom float64
+		if logo >= 0 {
+			iw, ih := p.ImageSize(logo)
+			maxW, maxH := 200.0, 70.0
+			scale := math.Min(maxW/float64(iw), maxH/float64(ih))
+			if scale > 1 {
+				scale = 1
+			}
+			dw, dh := float64(iw)*scale, float64(ih)*scale
+			p.Image(logo, margin, y, dw, dh)
+			headerBottom = y + dh
+		} else {
+			p.Text(margin, y+18, shopSize, true, shopName)
+			headerBottom = y + 24
 		}
-		p.TextRight(right, ry, 9, false, strings.TrimSpace(line))
-		ry += 12
+		ry := y + 10
+		p.TextRight(right, ry, 10, true, shopName)
+		ry += 13
+		for _, line := range shopAddr {
+			if strings.TrimSpace(line) == "" {
+				continue
+			}
+			p.TextRight(right, ry, bodySize, false, strings.TrimSpace(line))
+			ry += lineH
+		}
+		y = math.Max(headerBottom, ry) + 24
 	}
-	y = math.Max(headerBottom, ry) + 24
 
 	title := "INVOICE"
 	if !invoice {
 		title = "PACKING SLIP"
 	}
-	p.Text(margin, y, 18, true, title)
-	y += 26
+	p.Text(margin, y, titleSize, true, title)
+	if compact {
+		y += 17
+	} else {
+		y += 26
+	}
 
 	// Addresses and the document data.
-	colW := (p.W - 2*margin) / 3
-	ay := y
-	writeBlock := func(x float64, heading string, lines []string) float64 {
-		yy := ay
+	writeBlock := func(x, yy, w float64, heading string, lines []string) float64 {
 		if heading != "" {
-			p.Text(x, yy, 9, true, heading)
-			yy += 13
+			p.Text(x, yy, bodySize, true, heading)
+			yy += lineH + 1
 		}
 		for _, l := range lines {
-			for _, wl := range gooPDFWrap(l, 9, false, colW-10) {
-				p.Text(x, yy, 9, false, wl)
-				yy += 12
+			for _, wl := range gooPDFWrap(l, bodySize, false, w) {
+				p.Text(x, yy, bodySize, false, wl)
+				yy += lineH
 			}
 		}
 		return yy
@@ -389,25 +437,15 @@ func (s *Server) gooPDFDocument(ctx context.Context, p *gooPDF, doc string, o *g
 		billing = append(billing, o.Billing["phone"])
 	}
 	shipping := gooPDFAddress(o.Shipping)
-	var bottoms []float64
-	if invoice {
-		bottoms = append(bottoms, writeBlock(margin, "Billing address:", billing))
-		if s.gooExtBool(gooPDFKey, "display_shipping_address") && len(shipping) > 0 {
-			bottoms = append(bottoms, writeBlock(margin+colW, "Ship to:", shipping))
-		}
-	} else {
+	if !invoice {
 		if len(shipping) == 0 {
 			shipping = gooPDFAddress(o.Billing)
 		}
 		if s.gooExtBool(gooPDFKey, "display_phone") && (o.Shipping["phone"] != "" || o.Billing["phone"] != "") {
 			shipping = append(shipping, defaultStr(o.Shipping["phone"], o.Billing["phone"]))
 		}
-		bottoms = append(bottoms, writeBlock(margin, "Shipping address:", shipping))
-		if len(o.Shipping) > 0 {
-			bottoms = append(bottoms, writeBlock(margin+colW, "Billing address:", gooPDFAddress(o.Billing)))
-		}
 	}
-	// Document data, right column.
+
 	type kv struct{ k, v string }
 	var data []kv
 	dateFmt := defaultStr(s.settings.String("date_format"), "F j, Y")
@@ -428,47 +466,97 @@ func (s *Server) gooPDFDocument(ctx context.Context, p *gooPDF, doc string, o *g
 			data = append(data, kv{"Shipping Method:", strings.Join(methods, ", ")})
 		}
 	}
-	dy := ay
-	dx := margin + 2*colW
-	for _, d := range data {
-		p.Text(dx, dy, 9, true, d.k)
-		for _, wl := range gooPDFWrap(d.v, 9, false, colW-82) {
-			p.Text(dx+82, dy, 9, false, wl)
-			dy += 12
+
+	if compact {
+		const kvOffset = 72.0
+		for _, d := range data {
+			p.Text(margin, y, bodySize, true, d.k)
+			for _, wl := range gooPDFWrap(d.v, bodySize, false, tableW-kvOffset) {
+				p.Text(margin+kvOffset, y, bodySize, false, wl)
+				y += lineH
+			}
 		}
+		y += 6
+		if invoice {
+			y = writeBlock(margin, y, tableW, "Billing address:", billing) + 4
+			if s.gooExtBool(gooPDFKey, "display_shipping_address") && len(shipping) > 0 {
+				y = writeBlock(margin, y, tableW, "Ship to:", shipping) + 4
+			}
+		} else {
+			y = writeBlock(margin, y, tableW, "Shipping address:", shipping) + 4
+			if len(o.Shipping) > 0 {
+				y = writeBlock(margin, y, tableW, "Billing address:", gooPDFAddress(o.Billing)) + 4
+			}
+		}
+		y += 8
+	} else {
+		colW := tableW / 3
+		ay := y
+		var bottoms []float64
+		if invoice {
+			bottoms = append(bottoms, writeBlock(margin, ay, colW-10, "Billing address:", billing))
+			if s.gooExtBool(gooPDFKey, "display_shipping_address") && len(shipping) > 0 {
+				bottoms = append(bottoms, writeBlock(margin+colW, ay, colW-10, "Ship to:", shipping))
+			}
+		} else {
+			bottoms = append(bottoms, writeBlock(margin, ay, colW-10, "Shipping address:", shipping))
+			if len(o.Shipping) > 0 {
+				bottoms = append(bottoms, writeBlock(margin+colW, ay, colW-10, "Billing address:", gooPDFAddress(o.Billing)))
+			}
+		}
+		dy := ay
+		dx := margin + 2*colW
+		for _, d := range data {
+			p.Text(dx, dy, bodySize, true, d.k)
+			for _, wl := range gooPDFWrap(d.v, bodySize, false, colW-82) {
+				p.Text(dx+82, dy, bodySize, false, wl)
+				dy += lineH
+			}
+		}
+		bottoms = append(bottoms, dy)
+		for _, b := range bottoms {
+			y = math.Max(y, b)
+		}
+		y += 22
 	}
-	bottoms = append(bottoms, dy)
-	for _, b := range bottoms {
-		y = math.Max(y, b)
-	}
-	y += 22
 
 	// Items table.
 	bottomLimit := p.H - margin - 50
+	if compact {
+		bottomLimit = p.H - margin - 38
+	}
 	type col struct {
 		title string
 		w     float64
 		right bool
 	}
-	tableW := p.W - 2*margin
-	cols := []col{{"Product", tableW - 260, false}, {"SKU", 90, false}, {"Quantity", 50, true}, {"Price", 60, true}, {"Total", 60, true}}
-	if !invoice {
-		cols = []col{{"Product", tableW - 200, false}, {"SKU", 110, false}, {"Weight", 40, true}, {"Quantity", 50, true}}
+	var cols []col
+	if compact {
+		if invoice {
+			cols = []col{{"Product", tableW - 85, false}, {"Qty", 30, true}, {"Total", 55, true}}
+		} else {
+			cols = []col{{"Product", tableW - 40, false}, {"Qty", 40, true}}
+		}
+	} else {
+		cols = []col{{"Product", tableW - 260, false}, {"SKU", 90, false}, {"Quantity", 50, true}, {"Price", 60, true}, {"Total", 60, true}}
+		if !invoice {
+			cols = []col{{"Product", tableW - 200, false}, {"SKU", 110, false}, {"Weight", 40, true}, {"Quantity", 50, true}}
+		}
 	}
 	header := func() {
-		p.Rect(margin, y-12, tableW, 18, 0.15)
+		p.Rect(margin, y-hdrRectOff, tableW, hdrRectH, 0.15)
 		p.SetGray(1)
-		x := margin + 6
+		x := margin + padX
 		for _, c := range cols {
 			if c.right {
-				p.TextRight(x+c.w-12, y, 9, true, c.title)
+				p.TextRight(x+c.w-colRightPad, y, bodySize, true, c.title)
 			} else {
-				p.Text(x, y, 9, true, c.title)
+				p.Text(x, y, bodySize, true, c.title)
 			}
 			x += c.w
 		}
 		p.SetGray(0)
-		y += 20
+		y += hdrStep
 	}
 	newPage := func() {
 		p.AddPage()
@@ -499,7 +587,7 @@ func (s *Server) gooPDFDocument(ctx context.Context, p *gooPDF, doc string, o *g
 			}
 		}
 		name := html.UnescapeString(wp.StripTags(it.Name))
-		nameLines := gooPDFWrap(name, 9, false, cols[0].w-14)
+		nameLines := gooPDFWrap(name, bodySize, false, cols[0].w-colWrapPad)
 		// Item meta (variation attributes, add-ons) in small type.
 		var metaLines []string
 		if disp, ok := it.Meta["_display"].([]any); ok {
@@ -507,55 +595,73 @@ func (s *Server) gooPDFDocument(ctx context.Context, p *gooPDF, doc string, o *g
 				if m, ok := d.(map[string]any); ok {
 					k, _ := m["key"].(string)
 					v, _ := m["value"].(string)
-					metaLines = append(metaLines, gooPDFWrap(html.UnescapeString(wp.StripTags(k+": "+v)), 7.5, false, cols[0].w-14)...)
+					metaLines = append(metaLines, gooPDFWrap(html.UnescapeString(wp.StripTags(k+": "+v)), metaSize, false, cols[0].w-colWrapPad)...)
 				}
 			}
 		}
-		rowH := float64(len(nameLines))*11 + float64(len(metaLines))*9.5 + 8
+		rowPad := 8.0
+		if compact {
+			rowPad = 6.0
+		}
+		rowH := float64(len(nameLines))*rowStep + float64(len(metaLines))*metaStep + rowPad
 		if y+rowH > bottomLimit {
 			newPage()
 		}
-		x := margin + 6
+		x := margin + padX
 		ly := y
 		for _, l := range nameLines {
-			p.Text(x, ly, 9, false, l)
-			ly += 11
+			p.Text(x, ly, bodySize, false, l)
+			ly += rowStep
 		}
 		p.SetGray(0.35)
 		for _, l := range metaLines {
-			p.Text(x, ly, 7.5, false, l)
-			ly += 9.5
+			p.Text(x, ly, metaSize, false, l)
+			ly += metaStep
 		}
 		p.SetGray(0)
 		x += cols[0].w
-		p.Text(x, y, 9, false, sku)
-		x += cols[1].w
-		if invoice {
-			qty := it.Quantity
-			line := it.Subtotal
-			total := it.Total
-			if incl {
-				line += it.SubtotalTax
-				total += it.TotalTax
-			}
-			unit := 0.0
-			if qty != 0 {
-				unit = line / qty
-			}
-			p.TextRight(x+cols[2].w-12, y, 9, false, strconv.FormatFloat(qty, 'f', -1, 64))
-			x += cols[2].w
-			p.TextRight(x+cols[3].w-12, y, 9, false, money(unit))
-			x += cols[3].w
-			p.TextRight(x+cols[4].w-12, y, 9, false, money(line))
-			if math.Abs(line-total) > 0.004 {
-				p.SetGray(0.35)
-				p.TextRight(x+cols[4].w-12, y+10, 7.5, false, money(total)+" after discount")
-				p.SetGray(0)
+		if compact {
+			if invoice {
+				line := it.Subtotal
+				if incl {
+					line += it.SubtotalTax
+				}
+				p.TextRight(x+cols[1].w-colRightPad, y, bodySize, false, strconv.FormatFloat(it.Quantity, 'f', -1, 64))
+				x += cols[1].w
+				p.TextRight(x+cols[2].w-colRightPad, y, bodySize, false, money(line))
+			} else {
+				p.TextRight(x+cols[1].w-colRightPad, y, bodySize, true, strconv.FormatFloat(it.Quantity, 'f', -1, 64))
 			}
 		} else {
-			p.TextRight(x+cols[2].w-12, y, 9, false, weight)
-			x += cols[2].w
-			p.TextRight(x+cols[3].w-12, y, 9, true, strconv.FormatFloat(it.Quantity, 'f', -1, 64))
+			p.Text(x, y, bodySize, false, sku)
+			x += cols[1].w
+			if invoice {
+				qty := it.Quantity
+				line := it.Subtotal
+				total := it.Total
+				if incl {
+					line += it.SubtotalTax
+					total += it.TotalTax
+				}
+				unit := 0.0
+				if qty != 0 {
+					unit = line / qty
+				}
+				p.TextRight(x+cols[2].w-colRightPad, y, bodySize, false, strconv.FormatFloat(qty, 'f', -1, 64))
+				x += cols[2].w
+				p.TextRight(x+cols[3].w-colRightPad, y, bodySize, false, money(unit))
+				x += cols[3].w
+				p.TextRight(x+cols[4].w-colRightPad, y, bodySize, false, money(line))
+				if math.Abs(line-total) > 0.004 {
+					p.SetGray(0.35)
+					p.TextRight(x+cols[4].w-colRightPad, y+10, metaSize, false, money(total)+" after discount")
+					p.SetGray(0)
+				}
+			} else {
+				p.TextRight(x+cols[2].w-colRightPad, y, bodySize, false, weight)
+				x += cols[2].w
+				p.TextRight(x+cols[3].w-colRightPad, y, bodySize, true, strconv.FormatFloat(it.Quantity, 'f', -1, 64))
+			}
 		}
 		y += rowH
 		p.Line(margin, y-10, right, y-10, 0.5, 0.8)
@@ -635,36 +741,42 @@ func (s *Server) gooPDFDocument(ctx context.Context, p *gooPDF, doc string, o *g
 			rows = append(rows, row{"Net total", money(o.Total - refunded), true})
 		}
 		y += 4
-		if y+float64(len(rows))*16+10 > bottomLimit {
+		if y+float64(len(rows))*totStep+10 > bottomLimit {
 			p.AddPage()
 			y = margin + 12
 		}
 		lx := right - 250
+		labelW := 140.0
+		if compact {
+			lx = margin
+			labelW = tableW - 80
+		}
 		for _, r := range rows {
 			if r.bold {
 				p.Line(lx, y-11, right, y-11, 0.8, 0.2)
 			}
-			for i, l := range gooPDFWrap(r.label, 9, r.bold, 140) {
-				p.Text(lx, y+float64(i)*11, 9, r.bold, l)
+			wrapped := gooPDFWrap(r.label, bodySize, r.bold, labelW)
+			for i, l := range wrapped {
+				p.Text(lx, y+float64(i)*rowStep, bodySize, r.bold, l)
 			}
-			p.TextRight(right-6, y, 9, r.bold, r.value)
-			y += 16 + float64(len(gooPDFWrap(r.label, 9, r.bold, 140))-1)*11
+			p.TextRight(right-padX, y, bodySize, r.bold, r.value)
+			y += totStep + float64(len(wrapped)-1)*rowStep
 		}
 	}
 
 	// Customer note.
 	if note := strings.TrimSpace(o.CustomerNote); note != "" {
-		lines := gooPDFWrap(html.UnescapeString(wp.StripTags(note)), 9, false, p.W-2*margin)
-		if y+20+float64(len(lines))*12 > bottomLimit {
+		lines := gooPDFWrap(html.UnescapeString(wp.StripTags(note)), bodySize, false, tableW)
+		if y+20+float64(len(lines))*lineH > bottomLimit {
 			p.AddPage()
 			y = margin + 12
 		}
-		y += 12
-		p.Text(margin, y, 9, true, "Customer note:")
-		y += 13
+		y += lineH
+		p.Text(margin, y, bodySize, true, "Customer note:")
+		y += lineH + 1
 		for _, l := range lines {
-			p.Text(margin, y, 9, false, l)
-			y += 12
+			p.Text(margin, y, bodySize, false, l)
+			y += lineH
 		}
 	}
 
@@ -673,20 +785,23 @@ func (s *Server) gooPDFDocument(ctx context.Context, p *gooPDF, doc string, o *g
 	n := p.PageCount() - firstPage
 	for i := firstPage; i < p.PageCount(); i++ {
 		fy := p.H - margin + 6
+		if compact {
+			fy = p.H - margin
+		}
 		if footer != "" {
-			lines := gooPDFWrap(html.UnescapeString(wp.StripTags(footer)), 7.5, false, p.W-2*margin)
+			lines := gooPDFWrap(html.UnescapeString(wp.StripTags(footer)), footerSize, false, tableW)
 			if len(lines) > 3 {
 				lines = lines[:3]
 			}
 			p.SetGray(0.3)
 			for j := len(lines) - 1; j >= 0; j-- {
-				p.TextCenterOn(i, p.W/2, fy-float64(len(lines)-1-j)*9.5-12, 7.5, false, lines[j])
+				p.TextCenterOn(i, p.W/2, fy-float64(len(lines)-1-j)*footerStep-12, footerSize, false, lines[j])
 			}
 			p.SetGray(0)
 		}
 		if n > 1 {
 			p.SetGray(0.3)
-			p.TextCenterOn(i, p.W/2, fy, 7.5, false, "Page "+strconv.Itoa(i-firstPage+1)+" of "+strconv.Itoa(n))
+			p.TextCenterOn(i, p.W/2, fy, footerSize, false, "Page "+strconv.Itoa(i-firstPage+1)+" of "+strconv.Itoa(n))
 			p.SetGray(0)
 		}
 	}

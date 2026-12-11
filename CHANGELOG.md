@@ -10,6 +10,10 @@ under a new `## [x.y.z] - YYYY-MM-DD` heading, which `tools/release.sh` publishe
 
 ## [Unreleased]
 
+### Added
+
+- **PDF Invoices & Packing Slips: 100×150 mm (4×6 in) thermal label paper size** (`thermal_100x150`) with a compact stacked layout for shipping labels and thermal printers.
+
 ## [0.8.1] - 2026-12-11
 
 ### Added

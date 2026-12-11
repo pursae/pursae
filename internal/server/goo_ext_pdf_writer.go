@@ -37,8 +37,9 @@ type gooPDFImage struct {
 
 // Paper sizes in points.
 const (
-	gooPDFA4W, gooPDFA4H         = 595.28, 841.89
-	gooPDFLetterW, gooPDFLetterH = 612, 792
+	gooPDFA4W, gooPDFA4H           = 595.28, 841.89
+	gooPDFLetterW, gooPDFLetterH   = 612, 792
+	gooPDFThermalW, gooPDFThermalH = 283.46, 425.20
 )
 
 func newGooPDF(w, h float64) *gooPDF { return &gooPDF{W: w, H: h} }
