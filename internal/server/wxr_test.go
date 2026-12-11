@@ -552,3 +552,18 @@ func TestWXRImportRejectsNonWXRAndBadToken(t *testing.T) {
 		t.Errorf("bad token: %d", code)
 	}
 }
+
+func TestWXRScanStripsLeadingUTF8BOM(t *testing.T) {
+	var authors int
+	err := wxrScan(context.Background(), strings.NewReader("\xef\xbb\xbf"+wxrAuthorsFixture), func(v any) {
+		if _, ok := v.(*wxrAuthor); ok {
+			authors++
+		}
+	}, nil)
+	if err != nil {
+		t.Fatalf("wxrScan with leading UTF-8 BOM: %v", err)
+	}
+	if authors == 0 {
+		t.Fatalf("expected authors from WXR fixture, got 0")
+	}
+}

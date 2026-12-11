@@ -339,3 +339,61 @@ func TestGooExtPDF(t *testing.T) {
 		t.Error("not marked as printed after the admin download")
 	}
 }
+
+func TestGooExtPDFThermal100x150(t *testing.T) {
+	_, _, srv := gooSite(t)
+	ctx := context.Background()
+	_ = srv.gooSetOpts(ctx, map[string]any{"currency": "EUR", "currency_pos": "left"})
+	gooExtSwitch(t, srv, gooPDFKey, true)
+	_ = srv.gooSetOpts(ctx, map[string]any{"ext_pdf_invoices_settings": map[string]any{
+		"shop_name": "Kahve Dükkanı", "shop_address": "Moda Cd. 1\nKadıköy, İstanbul",
+		"footer": "Thank you for shopping with us.", "paper_size": "thermal_100x150",
+		"number_prefix": "INV-", "number_padding": float64(4), "next_number": float64(1),
+		"display_shipping_address": true, "display_email": true, "display_phone": true,
+	}})
+	o := gooPDFTestOrder(t, srv, 2, 46.6)
+
+	// Thermal invoice: 100x150 mm MediaBox, invoice number, address, item, totals.
+	inv, err := srv.gooPDFRender(ctx, "invoice", []*gooOrder{o})
+	if err != nil {
+		t.Fatal(err)
+	}
+	gooPDFCheck(t, inv)
+	if !bytes.Contains(inv, []byte("/MediaBox [0 0 "+gooPDFNum(gooPDFThermalW)+" "+gooPDFNum(gooPDFThermalH)+"]")) {
+		t.Fatalf("thermal invoice missing 100x150 MediaBox")
+	}
+	for _, want := range []string{"INV-0001", "INVOICE", "Order Number:", "(" + o.Number() + ")", "Ayse Yilmaz", "Istanbul", "Caf\xe9 cr\xe8me mug 1", "Subtotal", "Total", "\x8040.00"} {
+		if !bytes.Contains(inv, []byte(want)) {
+			t.Errorf("thermal invoice lacks %q", want)
+		}
+	}
+
+	// Thermal packing slip: 100x150 mm MediaBox, address & items, no prices.
+	slip, err := srv.gooPDFRender(ctx, "packing-slip", []*gooOrder{o})
+	if err != nil {
+		t.Fatal(err)
+	}
+	gooPDFCheck(t, slip)
+	if !bytes.Contains(slip, []byte("/MediaBox [0 0 "+gooPDFNum(gooPDFThermalW)+" "+gooPDFNum(gooPDFThermalH)+"]")) {
+		t.Fatalf("thermal packing slip missing 100x150 MediaBox")
+	}
+	for _, want := range []string{"PACKING SLIP", "(" + o.Number() + ")", "Ayse Yilmaz", "Ankara", "Caf\xe9 cr\xe8me mug 1"} {
+		if !bytes.Contains(slip, []byte(want)) {
+			t.Errorf("thermal packing slip lacks %q", want)
+		}
+	}
+	if bytes.Contains(slip, []byte("\x8040.00")) || bytes.Contains(slip, []byte("(Total)")) {
+		t.Error("thermal packing slip should not contain prices")
+	}
+
+	// Multi-page thermal label breaks cleanly across pages.
+	big := gooPDFTestOrder(t, srv, 35, 500)
+	long, err := srv.gooPDFRender(ctx, "invoice", []*gooOrder{big})
+	if err != nil {
+		t.Fatal(err)
+	}
+	gooPDFCheck(t, long)
+	if !bytes.Contains(long, []byte("Page 1 of")) || bytes.Contains(long, []byte("/Count 1 ")) {
+		t.Error("no page break in multi-page thermal invoice")
+	}
+}
