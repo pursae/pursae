@@ -10,6 +10,12 @@ under a new `## [x.y.z] - YYYY-MM-DD` heading, which `tools/release.sh` publishe
 
 ## [Unreleased]
 
+### Fixed
+
+- **CLI `option` input and float coercion:** `option` commands now strip a leading UTF-8 BOM from
+  piped STDIN (fixing `--format=json` and auto-detected JSON on Windows), and `optionCoerce` rejects
+  non-finite floats (`NaN`, `±Inf`) instead of storing them in `settings`.
+
 ## [0.8.1] - 2026-12-11
 
 ### Added

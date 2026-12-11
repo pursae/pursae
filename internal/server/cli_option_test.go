@@ -27,11 +27,17 @@ func TestOptionCoerce(t *testing.T) {
 		{"users_can_register", "yes", false, nil, false, true, false},
 		{"users_can_register", "maybe", false, nil, false, nil, true},
 		{"gmt_offset", "3.5", false, nil, false, 3.5, false},
+		{"gmt_offset", "NaN", false, nil, false, nil, true},
+		{"gmt_offset", "Inf", false, nil, false, nil, true},
+		{"gmt_offset", "-Inf", false, nil, false, nil, true},
 		{"blogname", "42", false, nil, false, "42", false},
 		{"my_option", "hello", false, nil, false, "hello", false},
 		{"my_option", "12", false, nil, false, "12", false},
 		{"my_option", `{"a":1}`, false, nil, false, map[string]any{"a": 1.0}, false},
 		{"my_option", "12", false, 3.0, true, int64(12), false},
+		{"my_option", "NaN", false, 3.0, true, "NaN", false},
+		{"my_option", "Inf", false, 3.0, true, "Inf", false},
+		{"my_option", "-Inf", false, 3.0, true, "-Inf", false},
 		{"my_option", "true", false, false, true, true, false},
 		{"my_option", `[1,2]`, true, nil, false, []any{1.0, 2.0}, false},
 		{"my_option", `{bad`, true, nil, false, nil, true},
@@ -271,6 +277,12 @@ func TestOptionCLI(t *testing.T) {
 	}
 	if code, _, _ := run("", "option", "add", "cli_test_obj", `{"a":{"b":1}}`, "--format=json"); code != 0 {
 		t.Fatalf("add json: %d", code)
+	}
+	if code, _, errs := run("\xef\xbb\xbf{\"a\":1}\r\n", "option", "add", "cli_test_bom", "--format=json"); code != 0 {
+		t.Fatalf("add json with UTF-8 BOM from stdin: %d %s", code, errs)
+	}
+	if code, _, _ := run("", "option", "delete", "cli_test_bom", "--yes"); code != 0 {
+		t.Errorf("delete cli_test_bom: %d", code)
 	}
 	if code, _, _ := run("", "option", "patch", "update", "cli_test_obj", "a", "b", "2"); code != 0 {
 		t.Errorf("patch: %d", code)
