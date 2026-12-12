@@ -10,8 +10,11 @@ under a new `## [x.y.z] - YYYY-MM-DD` heading, which `tools/release.sh` publishe
 
 ## [Unreleased]
 
+## [0.8.2] - 2026-12-12
+
 ### Added
 
+- **MCP and REST: install native themes by slug.** New `list_theme_library` tool (`GET /pursae/v1/theme-library`) lists the Pursae theme library and deleted bundled themes with categories, demo availability and updates; `install_theme` takes a `slug` (the site fetches the package itself, or puts a bundled theme back) and `demo: true` to activate the theme and import its demo content. Add Themes › Install uses the same code.
 - Internal extension hooks for registering recurring core jobs (`registerCoreJob`) and Commerce admin order bulk actions (`gooRegisterOrderBulkAction`).
 - **PDF Invoices & Packing Slips: 100×150 mm (4×6 in) thermal label paper size** (`thermal_100x150`) with a compact stacked layout for shipping labels and thermal printers.
 
