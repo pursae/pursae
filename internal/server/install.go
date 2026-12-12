@@ -318,8 +318,8 @@ func (s *Server) install(ctx context.Context, v installView) (err error) {
 			return err
 		}
 		if _, err := tx.Exec(ctx, `INSERT INTO comments(post_id, author_name, author_email, author_url, content, status, created_at)
-			VALUES ($1, $2, 'wapuu@wordpress.example', 'https://wordpress.org/', $3, 'approved', $4)`,
-			postID, tr("A Pursae Commenter"), tr("Hi, this is a comment.")+"\n"+
+			VALUES ($1, $2, $3, 'https://pursae.com/', $4, 'approved', $5)`,
+			postID, tr("A Pursae Commenter"), defaultCommenterEmail, tr("Hi, this is a comment.")+"\n"+
 				tr("To get started with moderating, editing, and deleting comments, please visit the Comments screen in the dashboard.")+"\n"+
 				tr("Commenters who have an account can pick their avatar from the Media Library on their profile."), now); err != nil {
 			return err

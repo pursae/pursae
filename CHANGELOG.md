@@ -16,9 +16,16 @@ under a new `## [x.y.z] - YYYY-MM-DD` heading, which `tools/release.sh` publishe
   and Pursae Modern) the "Our team" section is gone, with its photos (`web/admin/assets/images/team/`), its
   CSS and its strings. The Hosting card now reads "Managed Pursae sites with SSL. Join the beta: the first 6
   months are free.", translated in every language pack.
+- **The sample comment on "Hello world!" comes from Pursae, with a gopher avatar.** New installs give
+  "A Pursae Commenter" the address `hello@pursae.com` and the site `https://pursae.com/` (was
+  `wapuu@wordpress.example` and `wordpress.org`), and its avatar is a gopher drawn for Pursae and shipped
+  in `wp-includes/images/` (no Gravatar or other outside request). Existing sites keep their comment.
 
 ### Fixed
 
+- **The Avatar block in a comment template shows the commenter.** Like WordPress, `core/avatar` inside
+  the Comments block renders the comment author's avatar (alt "Name Avatar", linked to their website when
+  `isLink` is on) instead of the post author's.
 - **Vercel Blob stores connected with OIDC now work** ([#338](https://github.com/pursae/pursae/issues/338)).
   Since June 2026 Vercel connects a new Blob store with OIDC: the project gets `BLOB_STORE_ID` and no
   `BLOB_READ_WRITE_TOKEN`, so Pursae CDN stayed "Not configured" and uploads stayed on the container's disk,

@@ -621,14 +621,29 @@ func renderSocialLinksBlock(ctx context.Context, b *blocks.Block, _ string) stri
 
 // Avatar -------------------------------------------------------------------------------------------
 
-// renderAvatarBlock is render_block_core_avatar() for the post author (userId attribute, the rendering
-// post's author or the author archive).
+// renderAvatarBlock is render_block_core_avatar(): inside a comment template the comment's author
+// (linked to their website), otherwise the post author (userId attribute, the rendering post's author or
+// the author archive).
 func renderAvatarBlock(ctx context.Context, b *blocks.Block, _ string) string {
 	rc := renderFrom(ctx)
 	if rc == nil {
 		return ""
 	}
 	size := attrInt(b, "size", 96)
+	if cs := commentsFrom(ctx); cs != nil && cs.cm != nil {
+		name := defaultStr(cs.cm.AuthorName, "Anonymous")
+		img := fmt.Sprintf(`<img alt='%s' src='%s' srcset='%s 2x' class='avatar avatar-%d photo wp-block-avatar__image' height='%d' width='%d' loading='lazy' decoding='async'/>`,
+			html.EscapeString(name+" Avatar"), html.EscapeString(rc.s.avatarFor(ctx, cs.cm.AuthorEmail, size)), html.EscapeString(rc.s.avatarFor(ctx, cs.cm.AuthorEmail, size*2)), size, size, size)
+		if link := commentAuthorURL(cs.cm.AuthorURL); link != "" && attrBool(b, "isLink", false) {
+			target := attrStr(b, "linkTarget", "_self")
+			label := ""
+			if target == "_blank" {
+				label = `aria-label="` + html.EscapeString("("+name+" website link, opens in a new tab)") + `"`
+			}
+			img = fmt.Sprintf(`<a href="%s" target="%s" %s class="wp-block-avatar__link">%s</a>`, html.EscapeString(link), html.EscapeString(target), label, img)
+		}
+		return `<div ` + wrapperAttrs(ctx, b, "") + `>` + img + `</div>`
+	}
 	var authorID int64
 	if id, ok := b.Attrs["userId"].(float64); ok {
 		authorID = int64(id)

@@ -231,6 +231,8 @@ func TestInstallLoginPublishAndView(t *testing.T) {
 	}
 	if _, single, _ := get(t, c, attr(t, body, `href="([^"]*/hello-world/)"`)); !strings.Contains(single, "A Pursae Commenter") || !strings.Contains(single, `class="wp-block-comments`) {
 		t.Error("Hello world! misses its comment")
+	} else if !strings.Contains(single, `<img alt='A Pursae Commenter Avatar' src='/wp-includes/images/pursae-gopher.svg'`) || !strings.Contains(single, `https://pursae.com/`) {
+		t.Error("Hello world!'s comment lacks the gopher avatar or the pursae.com link")
 	}
 
 	// Wrong password, then the right one.
@@ -241,6 +243,17 @@ func TestInstallLoginPublishAndView(t *testing.T) {
 	code, _, loc := post(t, c, base+"/wp-login", url.Values{"log": {"admin"}, "pwd": {"correct horse"}})
 	if code != http.StatusFound || !strings.HasSuffix(loc, "/wp-admin/") {
 		t.Fatalf("login failed: %d %s", code, loc)
+	}
+
+	// The sample comment's commenter is hello@pursae.com with the Pursae gopher as a local avatar.
+	_, body, _ = get(t, c, base+"/wp-admin/edit-comments")
+	for _, want := range []string{"hello@pursae.com", ">pursae.com<", `src='/wp-includes/images/pursae-gopher.svg'`} {
+		if !strings.Contains(body, want) {
+			t.Errorf("Comments screen misses %q", want)
+		}
+	}
+	if strings.Contains(body, "wordpress.example") || strings.Contains(body, "gravatar") {
+		t.Error("Comments screen still shows the WordPress sample commenter or a Gravatar")
 	}
 
 	for _, screen := range []string{"/wp-admin/", "/wp-admin/edit", "/wp-admin/edit?post_type=page",

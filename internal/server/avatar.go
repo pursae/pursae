@@ -10,6 +10,17 @@ import (
 // defaultAvatar is WordPress Go's built-in "mystery person": no third-party avatar service is contacted.
 const defaultAvatar = "/wp-includes/images/wpgo-avatar.svg"
 
+// defaultCommenterEmail is the address of the sample comment the installer adds to "Hello world!"
+// (install.go). It is not a user, so it has no media library avatar; builtinAvatars gives it the
+// Pursae gopher, an original drawing shipped with Pursae (no attribution needed, no outside request).
+const defaultCommenterEmail = "hello@pursae.com"
+
+// builtinAvatars are local avatars for addresses that are not users (lower-cased email → image).
+// A user with that email who picks an avatar on their profile still wins.
+var builtinAvatars = map[string]string{
+	defaultCommenterEmail: "/wp-includes/images/pursae-gopher.svg",
+}
+
 // avatarURL is get_avatar_url(): a user's chosen avatar from the media library, or the local default.
 // Users pick their avatar on the Profile screen with the same media modal used for featured images.
 // Without a request memo (admin screens, the toolbar) the lookups share one kept on the gin context, so
@@ -37,6 +48,9 @@ func (s *Server) avatarFor(ctx context.Context, email string, size int) string {
 	}
 	id := s.avatarID(ctx, email) // request memo (site_memo.go): one lookup per email and page
 	if id == 0 {
+		if b, ok := builtinAvatars[email]; ok {
+			return b
+		}
 		return defaultAvatar
 	}
 	a, err := s.attachment(ctx, id)
