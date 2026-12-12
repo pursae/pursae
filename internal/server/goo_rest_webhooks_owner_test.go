@@ -206,9 +206,9 @@ func TestGooWebhookRefusedRowLeavesDeliverySet(t *testing.T) {
 	gooWebhookAssertRow(t, srv, id, "disabled", 0)
 }
 
-// A webhook stored without an owner predates owner tracking and keeps delivering, both on an event and
-// on a test delivery.
-func TestGooWebhookOwnerlessRowDelivers(t *testing.T) {
+// A webhook stored with user_id 0 has no owner. It does not skip the capability check: an event
+// and a test delivery make no request, the reason is logged, and the row is disabled.
+func TestGooWebhookOwnerlessRowDoesNotDeliver(t *testing.T) {
 	gooWebhookAllowPrivate.Store(true) // deliveries go to httptest servers on 127.0.0.1
 	defer gooWebhookAllowPrivate.Store(false)
 	_, _, srv := gooSite(t)
@@ -219,21 +219,22 @@ func TestGooWebhookOwnerlessRowDelivers(t *testing.T) {
 	id := gooWebhookInsert(t, srv, "order.created", hook.URL, 0)
 	srv.gooWebhookFireAny(ctx, []string{"order.created"}, 1, map[string]any{"id": 1})
 	gooWebhookWG.Wait()
-	if hits.Load() != 1 {
-		t.Fatalf("requests after an event: %d, want 1", hits.Load())
+	if hits.Load() != 0 {
+		t.Fatalf("requests after an event: %d, want 0", hits.Load())
 	}
-	gooWebhookAssertRow(t, srv, id, "active", 0)
+	gooWebhookAssertRow(t, srv, id, "disabled", 0)
+	gooWebhookAssertLastDelivery(t, srv, id, false, gooWebhookOwnerRefused)
 	rec, err := srv.gooWebhookPing(ctx, id)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !rec.Success || rec.StatusCode != http.StatusOK || rec.Error != "" {
+	if rec.Success || rec.StatusCode != 0 || !strings.Contains(rec.Error, gooWebhookOwnerRefused) {
 		t.Errorf("ping record: success %v status %d error %q", rec.Success, rec.StatusCode, rec.Error)
 	}
-	if hits.Load() != 2 {
-		t.Errorf("requests after a test delivery: %d, want 2", hits.Load())
+	if hits.Load() != 0 {
+		t.Errorf("requests after a test delivery: %d, want 0", hits.Load())
 	}
-	gooWebhookAssertRow(t, srv, id, "active", 0)
+	gooWebhookAssertRow(t, srv, id, "disabled", 0)
 }
 
 // Holding manage_woocommerce still covers every topic: its own capability is only an addition, so an

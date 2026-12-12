@@ -361,12 +361,9 @@ func gooWebhookOwnerCap(topic string) string {
 // exists, is not a front-end-only account and holds manage_woocommerce or the topic's read capability.
 // definitive is true when trying again cannot change the answer (missing owner, front-end account or
 // lost capability); only such a refusal disables the row. A store error is not definitive, so one
-// database hiccup cannot disable every active webhook at once. Rows without an owner (user_id 0)
-// predate owner tracking and keep delivering.
+// database hiccup cannot disable every active webhook at once. A row with user_id 0 has no owner
+// and does not skip this check: the account does not exist, so the delivery is refused.
 func (s *Server) gooWebhookOwnerAllowed(ctx context.Context, h gooWebhookRow) (allowed bool, reason string, definitive bool) {
-	if h.UserID == 0 {
-		return true, "", false
-	}
 	cap := gooWebhookOwnerCap(h.Topic)
 	u, err := s.store.UserByID(ctx, h.UserID)
 	if errors.Is(err, store.ErrNotFound) {

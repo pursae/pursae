@@ -21,8 +21,9 @@ func gooWebhookInsertStatus(t *testing.T, srv *Server, name, status, topic, url 
 
 // Deleting a user disables the active webhooks it owns in the same transaction, so the admin list and
 // the delivery set show the outcome of the deletion at once. A paused row keeps the status the admin
-// chose, and rows owned by another user or by nobody keep theirs; no row and no delivery-log entry is
-// removed, and the next event of the topic reaches no endpoint of the deleted owner.
+// chose, and a row owned by another user keeps its status. A row with no owner (user_id 0) is refused
+// by the delivery check and disabled; the deletion does not remove it. No row and no delivery-log
+// entry is removed, and the next event of the topic reaches no endpoint of the deleted owner.
 func TestGooWebhookDeleteUserDisablesOwnedRows(t *testing.T) {
 	gooWebhookAllowPrivate.Store(true) // deliveries go to httptest servers on 127.0.0.1
 	defer gooWebhookAllowPrivate.Store(false)
@@ -60,9 +61,10 @@ func TestGooWebhookDeleteUserDisablesOwnedRows(t *testing.T) {
 	if got := owned.Load(); got != 1 {
 		t.Fatalf("requests before the deletion: %d, want 1", got)
 	}
-	if got := others.Load(); got != 2 {
-		t.Fatalf("requests of the other rows before the deletion: %d, want 2", got)
+	if got := others.Load(); got != 1 {
+		t.Fatalf("requests of the other rows before the deletion: %d, want 1", got)
 	}
+	gooWebhookAssertRow(t, srv, ownerlessID, "disabled", 0)
 
 	deliveriesBefore := asCount(t, `SELECT count(*) FROM goo_webhook_deliveries`)
 	if err := srv.store.DeleteUser(ctx, owner, 0); err != nil {
@@ -71,7 +73,7 @@ func TestGooWebhookDeleteUserDisablesOwnedRows(t *testing.T) {
 	gooWebhookAssertRow(t, srv, activeID, "disabled", 0)
 	gooWebhookAssertRow(t, srv, pausedID, "paused", 0)
 	gooWebhookAssertRow(t, srv, bystanderID, "active", 0)
-	gooWebhookAssertRow(t, srv, ownerlessID, "active", 0)
+	gooWebhookAssertRow(t, srv, ownerlessID, "disabled", 0)
 	if got := asCount(t, `SELECT count(*) FROM goo_webhooks`); got != hooksBefore {
 		t.Errorf("webhook rows after the deletion: %d, want %d", got, hooksBefore)
 	}
@@ -88,8 +90,8 @@ func TestGooWebhookDeleteUserDisablesOwnedRows(t *testing.T) {
 	if got := owned.Load(); got != 1 {
 		t.Errorf("requests after the deletion: %d, want 1", got)
 	}
-	if got := others.Load(); got != 4 {
-		t.Errorf("requests of the other rows after the deletion: %d, want 4", got)
+	if got := others.Load(); got != 2 {
+		t.Errorf("requests of the other rows after the deletion: %d, want 2", got)
 	}
 	if got := asCount(t, `SELECT count(*) FROM goo_webhook_deliveries WHERE webhook_id = $1`, activeID); got != 2 {
 		t.Errorf("delivery log of the deleted owner's webhook after an event: %d entries, want 2", got)
