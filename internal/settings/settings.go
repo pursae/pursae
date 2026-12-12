@@ -67,6 +67,7 @@ var Defaults = map[string]any{
 	"plugin_allow_unsigned":      false,
 	"csp_mode":                   "report",         // script CSP: "report" (nonce policy report-only), "enforce" or "off" (csp_nonce.go)
 	"csp_admin_scripts":          true,             // scripts in stored unfiltered_html markup get the nonce (csp_trusted.go)
+	"csp_ads_analytics":          false,            // enforce only: connect-src and font-src open to https: for ad/analytics scripts (csp_nonce.go)
 	"csp_extra_sources":          map[string]any{}, // directive → external origins added to the front-end policy (csp_extra.go)
 	"pursae_license_key":         "",               // Settings › License: the key sent to Pursae Manager
 	"wpgo_hub_trust_keys":        true,             // packages signed by the Hub install without extra setup

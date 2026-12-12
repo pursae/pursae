@@ -977,7 +977,8 @@ func themeTemplateCandidates(q *siteQuery) []string {
 }
 
 // parsePackageTemplates parses the templates of a package theme: every templates/**/*.html file is a
-// template named by its path without the extension ("index", "header", "content-page", …).
+// template named by its path without the extension ("index", "header", "content-page", …). The
+// <script> tags written in the files get the CSP nonce (cspNonceTemplateScripts).
 func parsePackageTemplates(fsys fs.FS, dir string, funcs template.FuncMap) (*template.Template, error) {
 	root := template.New("").Funcs(funcs)
 	n := 0
@@ -1002,6 +1003,7 @@ func parsePackageTemplates(fsys fs.FS, dir string, funcs template.FuncMap) (*tem
 	if root.Lookup("index") == nil {
 		return nil, errors.New("templates/index.html is missing")
 	}
+	cspNonceTemplateScripts(root) // the template files' own <script> tags carry the nonce (csp_theme.go)
 	return root, nil
 }
 
