@@ -41,6 +41,9 @@ type Config struct {
 	// HubOff (PURSAE_HUB=off) switches Pursae Manager off in any build: the site sends nothing and gets
 	// no updates, marketplace or licenses; every admin page then says how to turn it back on.
 	HubOff bool
+	// LoginLinksOff (PURSAE_LOGIN_LINKS=off) switches one-time sign-in links off: "pursae user login-link"
+	// refuses to make one and links already made do not sign in (server/login_link.go).
+	LoginLinksOff bool
 	// ThemeLibraryDir (PURSAE_THEME_LIBRARY_DIR) serves the theme library from a directory of theme package
 	// directories (development, offline sites, tests) instead of Pursae Manager.
 	ThemeLibraryDir string
@@ -90,6 +93,7 @@ func Load() Config {
 		WebDir:               Env("WEB_DIR"),
 		HubURL:               hubURL(),
 		HubOff:               hubOff(Env("HUB")),
+		LoginLinksOff:        hubOff(Env("LOGIN_LINKS")),
 		ThemeLibraryDir:      Env("THEME_LIBRARY_DIR"),
 		TrustedProxies:       Env("TRUSTED_PROXIES"),
 		ExposeUsers:          Env("EXPOSE_USERS") == "1",

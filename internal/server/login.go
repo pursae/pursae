@@ -33,6 +33,10 @@ type loginView struct {
 
 // login handles wp-login.php: the form, the POST and ?action=logout.
 func (s *Server) login(c *gin.Context) {
+	// A one-time sign-in link (login_link.go); a bad or used one goes on as a normal login page request.
+	if c.Query("action") == loginLinkAction && s.loginWithLink(c) {
+		return
+	}
 	if s.adminsecLoginGate(c) { // AdminSecGo: /wp-login is hidden behind the custom login URL
 		return
 	}

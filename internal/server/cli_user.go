@@ -292,6 +292,21 @@ func registerUserCoreCLI(r *cli.Registry, e *cliEnv) {
 	})
 
 	r.Add(cli.Command{
+		Path:  "user login-link",
+		Short: "Print a one-time sign-in link for a user.",
+		Long: "Prints an address that signs the user in without the password, once, within 2 minutes (for a\n" +
+			"hosting panel's one-click admin sign-in). Only the token's hash is stored; the first visit uses it up.\n" +
+			"With Pursae Security on, the sign-in is audited and its gates apply; no second factor is asked.",
+		Args: []cli.Arg{{Name: "user", Usage: "User ID, e-mail or login."}},
+		Flags: []cli.Flag{
+			{Name: "redirect", Usage: "Local path to open after signing in (default /wp-admin/)."},
+			{Name: "porcelain", Bool: true, Usage: "Print only the link."},
+		},
+		Examples: []string{"user login-link admin", "user login-link 1 --redirect=/wp-admin/edit?post_type=page --porcelain"},
+		Run:      func(c *cli.Ctx) error { return cliUserLoginLink(c, e) },
+	})
+
+	r.Add(cli.Command{
 		Path:  "user reset-password",
 		Short: "Set a new password for one or more users.",
 		Long: "Sets a new password (generated unless --password is given; generated passwords are printed).\n" +
@@ -553,6 +568,36 @@ func cliUserUpdate(c *cli.Ctx, e *cliEnv) error {
 	}
 	// Names appear in bylines and comment lists across the site (the profile screen purges too).
 	return e.PurgeAll(ctx)
+}
+
+func cliUserLoginLink(c *cli.Ctx, e *cliEnv) error {
+	ctx := c.Context
+	s, err := e.Server(ctx)
+	if err != nil {
+		return err
+	}
+	if len(c.Args) != 1 {
+		return cli.Usagef("login-link takes one user")
+	}
+	u, err := e.User(ctx, c.Args[0])
+	if err != nil {
+		return err
+	}
+	redirect := c.Flag("redirect")
+	if redirect != "" && safeRedirect(redirect, "") == "" {
+		return cli.Usagef("--redirect must be a local path such as /wp-admin/")
+	}
+	link, err := s.createLoginLink(ctx, u, redirect)
+	if err != nil {
+		return err
+	}
+	if c.Bool("porcelain") {
+		c.Println(link)
+		return nil
+	}
+	c.Println("One-time sign-in link for " + u.Login + " (valid for 2 minutes, works once):")
+	c.Println(link)
+	return nil
 }
 
 func cliUserResetPassword(c *cli.Ctx, e *cliEnv) error {
