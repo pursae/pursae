@@ -734,9 +734,7 @@ func (s *Server) golylangMediaColumns(c *gin.Context, d *mediaListData, list []*
 	if len(langs) < 2 {
 		return
 	}
-	for _, l := range langs {
-		d.PluginHeads = append(d.PluginHeads, pllColumnHead(l))
-	}
+	d.PluginHeads = append(d.PluginHeads, pllColumnHeads(langs)...) // golylang_columns.go
 	ids := make([]int64, len(list))
 	for i, a := range list {
 		ids[i] = a.ID
@@ -747,24 +745,22 @@ func (s *Server) golylangMediaColumns(c *gin.Context, d *mediaListData, list []*
 			break
 		}
 		a := list[i]
+		edit := "/wp-admin/post?post=" + itoa64(a.ID) + "&amp;action=edit"
+		cells := make([]pllCell, 0, len(langs))
 		for _, l := range langs {
 			name := html.EscapeString(l.Name)
-			edit := "/wp-admin/post?post=" + itoa64(a.ID) + "&amp;action=edit"
-			var cell string
 			switch {
 			case !d.Rows[i].CanEdit:
+				cells = append(cells, pllCell{l: l})
 			case l.IsDefault:
-				cell = fmt.Sprintf(`<a href="%s" class="pll_icon_tick" title="Edit this item"><span class="dashicons dashicons-yes" aria-hidden="true"></span><span class="screen-reader-text">Edit this item</span></a>`, edit)
+				cells = append(cells, pllCell{l: l, class: "pll_icon_tick", href: edit, icon: "yes", title: "Edit this item"})
 			case rows[a.ID][l.Slug] != nil:
-				cell = fmt.Sprintf(`<a href="%s#pll-media-i18n-%s" class="pll_icon_edit" title="Edit the translation in %s"><span class="dashicons dashicons-edit" aria-hidden="true"></span><span class="screen-reader-text">Edit the translation in %s</span></a>`,
-					edit, html.EscapeString(l.Slug), name, name)
+				cells = append(cells, pllCell{l: l, class: "pll_icon_edit", href: edit + "#pll-media-i18n-" + html.EscapeString(l.Slug), icon: "edit", title: "Edit the translation in " + name})
 			default:
-				cell = fmt.Sprintf(`<a href="%s#pll-media-i18n-%s" class="pll_icon_add" title="Add a translation in %s"><span class="dashicons dashicons-plus" aria-hidden="true"></span><span class="screen-reader-text">Add a translation in %s</span></a>`,
-					edit, html.EscapeString(l.Slug), name, name)
+				cells = append(cells, pllCell{l: l, class: "pll_icon_add", href: edit + "#pll-media-i18n-" + html.EscapeString(l.Slug), icon: "plus", title: "Add a translation in " + name})
 			}
-			d.Rows[i].PluginCols = append(d.Rows[i].PluginCols, template.HTML(fmt.Sprintf(`<td class="language_%s column-language_%s" data-colname="%s">%s</td>`,
-				html.EscapeString(l.Slug), html.EscapeString(l.Slug), name, cell)))
 		}
+		d.Rows[i].PluginCols = append(d.Rows[i].PluginCols, pllRowCells(cells)...)
 	}
 }
 
