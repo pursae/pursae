@@ -289,3 +289,44 @@ func TestHungJobTimesOut(t *testing.T) {
 		t.Errorf("hung job: status %q attempts %d last_error %q", status, attempts, lastErr)
 	}
 }
+
+func TestRegisterCoreJob(t *testing.T) {
+	origEvents := append([]struct{ Name, Recurrence string }(nil), coreEvents...)
+	origHandlers := make(map[string]func(*Server, context.Context) error, len(extraJobHandlers))
+	for k, v := range extraJobHandlers {
+		origHandlers[k] = v
+	}
+	t.Cleanup(func() {
+		coreEvents = origEvents
+		extraJobHandlers = origHandlers
+	})
+
+	called := false
+	registerCoreJob("wpgo_test_registered_job", "hourly", func(s *Server, ctx context.Context) error {
+		called = s != nil && ctx != nil
+		return nil
+	})
+
+	found := false
+	for _, e := range coreEvents {
+		if e.Name == "wpgo_test_registered_job" && e.Recurrence == "hourly" {
+			found = true
+			break
+		}
+	}
+	if !found {
+		t.Fatal("registerCoreJob did not append event to coreEvents")
+	}
+
+	_, _, srv := testServerBuilderOff(t)
+	h, ok := srv.jobHandlers()["wpgo_test_registered_job"]
+	if !ok {
+		t.Fatal("jobHandlers missing registered core job")
+	}
+	if err := h(context.Background(), nil); err != nil {
+		t.Fatalf("registered handler failed: %v", err)
+	}
+	if !called {
+		t.Fatal("registered handler was not invoked with server and context")
+	}
+}

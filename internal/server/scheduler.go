@@ -53,6 +53,16 @@ var coreEvents = []struct{ Name, Recurrence string }{
 	{"wxr_import_cleanup", "hourly"},                // Import (WXR): delete abandoned uploads older than a day (wxr_import.go)
 }
 
+var extraJobHandlers = map[string]func(*Server, context.Context) error{}
+
+// registerCoreJob registers a recurring core job and its handler.
+func registerCoreJob(hook, recurrence string, fn func(*Server, context.Context) error) {
+	coreEvents = append(coreEvents, struct{ Name, Recurrence string }{hook, recurrence})
+	if fn != nil {
+		extraJobHandlers[hook] = fn
+	}
+}
+
 // recurrenceInterval maps a recurrence name to its interval: the WordPress names above, or
 // "every:<seconds>" for plugin events (schedule_event). Unknown names fall back to a day.
 func recurrenceInterval(rec string) time.Duration {
@@ -66,7 +76,7 @@ func recurrenceInterval(rec string) time.Duration {
 }
 
 func (s *Server) jobHandlers() map[string]jobHandler {
-	return map[string]jobHandler{
+	h := map[string]jobHandler{
 		"wxr_import":  s.wxrImportJob,  // the Import screen's background run (wxr_import.go)
 		"wp2p_import": s.wp2pImportJob, // WP to Pursae imports (wp2p_import.go; a long job)
 		"wp2p_cleanup": func(ctx context.Context, _ map[string]any) error {
@@ -159,6 +169,10 @@ func (s *Server) jobHandlers() map[string]jobHandler {
 		gooHourlyJob:         func(ctx context.Context, _ map[string]any) error { return s.gooHourly(ctx) },                    // Goocommerce: held stock
 		hgTickJob:            func(ctx context.Context, _ map[string]any) error { return s.hgTick(ctx) },                       // HeadlessGo: schedules, webhook queue
 	}
+	for k, fn := range extraJobHandlers {
+		h[k] = func(ctx context.Context, _ map[string]any) error { return fn(s, ctx) }
+	}
+	return h
 }
 
 // emptyTrashDays is EMPTY_TRASH_DAYS: how long trashed posts and comments are kept before
