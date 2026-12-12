@@ -345,8 +345,20 @@ func (s *Server) gooPayApply(ctx context.Context, db gooPayDB, g *gooPayGateway,
 }
 
 func (s *Server) gooPayApplySuccess(ctx context.Context, db gooPayDB, g *gooPayGateway, a *gooPayAttempt, res *pay.Result) (err error) {
-	if a.Status == "paid" || a.Code == "amount_mismatch" {
-		return nil // a repeated or late confirmation: everything was done the first time
+	if a.Status == "paid" {
+		return nil // a repeated confirmation: the order was already marked
+	}
+	if a.Code == "amount_mismatch" {
+		cur := res.Currency
+		if cur == "" {
+			cur = a.Currency
+		}
+		// A retry of the same mismatch changes nothing. A later confirmation that covers the
+		// amount this payment was started for is applied below, so a provider retry with the
+		// real amount can still mark the order paid.
+		if res.PaidAmount < a.Amount || !strings.EqualFold(cur, a.Currency) {
+			return nil
+		}
 	}
 	// The provider's count when it reports one, else the count the payment was started with.
 	inst := a.Installment

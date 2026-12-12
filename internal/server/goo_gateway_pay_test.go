@@ -194,6 +194,62 @@ func gooFakePayNotes(t *testing.T, srv *Server, orderID int64, like string) int 
 	return n
 }
 
+// A verified payment that does not match the order is stored as amount_mismatch and does not mark
+// the order paid. A later confirmation of that same attempt, with the amount the payment was
+// started for, does. A repeated mismatch does not add another review note. Signature checks stay
+// in the provider (sig=ok); this test goes through the notification path.
+func TestGooPayAmountMismatchThenMatch(t *testing.T) {
+	base, _, srv := gooSite(t)
+	ctx := context.Background()
+	gooFakePayRegister(t, srv)
+	guest := gooGuestClient()
+	cb := base + "/wc-api/" + gooFakePayID + "/?pay=notify"
+	notify := func(v url.Values) (int, string) {
+		t.Helper()
+		code, body, _ := post(t, guest, cb, v)
+		return code, body
+	}
+	o, _ := gooFakePayCheckout(t, srv, "Mismatch Lamp", 12.5)
+	a := gooFakePayAttempts(t, srv, o.ID)[0]
+	bad := url.Values{"ref": {a.Ref}, "sig": {"ok"}, "status": {"success"}, "amount": {"2499"}, "cur": {"USD"}}
+	if code, body := notify(bad); code != http.StatusOK || body != "FAKE-OK" {
+		t.Fatalf("mismatch notify: %d %q", code, body)
+	}
+	if code, body := notify(bad); code != http.StatusOK || body != "FAKE-OK" {
+		t.Fatalf("repeated mismatch: %d %q", code, body)
+	}
+	got, err := srv.gooGetOrder(ctx, o.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.IsPaid() || got.Status != "on-hold" {
+		t.Fatalf("after mismatch: status %s paid %v", got.Status, got.IsPaid())
+	}
+	if as := gooFakePayAttempts(t, srv, o.ID); len(as) != 1 || as[0].Status != "failed" || as[0].Code != "amount_mismatch" {
+		t.Fatalf("attempt after mismatch: %+v", as)
+	}
+	if n := gooFakePayNotes(t, srv, o.ID, "was not accepted"); n != 1 {
+		t.Fatalf("review notes: %d", n)
+	}
+	if code, _ := notify(url.Values{"ref": {a.Ref}, "sig": {"bad"}, "status": {"success"}, "amount": {"2500"}, "cur": {"USD"}}); code == http.StatusOK {
+		t.Fatal("an unsigned confirmation was accepted")
+	}
+	good := url.Values{"ref": {a.Ref}, "sig": {"ok"}, "status": {"success"}, "amount": {"2500"}, "cur": {"USD"}}
+	if code, body := notify(good); code != http.StatusOK || body != "FAKE-OK" {
+		t.Fatalf("matching notify: %d %q", code, body)
+	}
+	got, err = srv.gooGetOrder(ctx, o.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !got.IsPaid() || got.TransactionID != "txn_"+a.Ref || gxaStr(got.Meta, "_goo_pay_ref") != a.Ref {
+		t.Fatalf("after the matching confirmation: status %s txn %q ref %q", got.Status, got.TransactionID, gxaStr(got.Meta, "_goo_pay_ref"))
+	}
+	if as := gooFakePayAttempts(t, srv, o.ID); as[0].Status != "paid" || as[0].Code != "" || as[0].Paid != 2500 {
+		t.Fatalf("attempt after the match: %+v", as[0])
+	}
+}
+
 func TestGooPayBridge(t *testing.T) {
 	base, admin, srv := gooSite(t)
 	ctx := context.Background()
