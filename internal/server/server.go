@@ -52,6 +52,7 @@ type Server struct {
 	// package directory per slug. Nil: the library comes from Pursae Manager (theme_library.go).
 	themeLibrary fs.FS
 	library      libraryState
+	themeRestore themeRestoreState // reinstalling theme packages missing on this instance (theme_restore.go)
 	// brandStock caches whether the logo is the stock Pursae mark (brand_mascot.go).
 	brandStock  brandStockState
 	tmpl        *templates
@@ -171,6 +172,7 @@ func newServer(ctx context.Context, cfg config.Config, d db.DB, sb *sandboxInfo)
 		}
 	}
 	s.configureCache()
+	s.startThemeRestore(ctx) // theme packages recorded in the database but missing on this disk (theme_restore.go)
 	if s.acfgoOn() {
 		s.acfgoStart(ctx) // ACF-Go: content types, post types and taxonomies
 	}

@@ -217,9 +217,11 @@ const defaultTheme = "twentytwentyfive"
 // activeTheme is the theme in the stylesheet option, falling back to the default theme when that
 // theme is not installed (or was deleted).
 func (s *Server) activeTheme() *Theme {
-	if t := s.installedTheme(s.settings.String("stylesheet")); t != nil {
+	slug := s.settings.String("stylesheet")
+	if t := s.installedTheme(slug); t != nil {
 		return t
 	}
+	s.activeThemeMissing(slug) // not silently: logged, and its package is fetched again (theme_restore.go)
 	return themeBySlug(defaultTheme)
 }
 
@@ -265,6 +267,9 @@ func (t *Theme) widgetArea(id string) *WidgetArea {
 // has not configured yet (like retrieve_widgets()) and purges the page cache.
 func (s *Server) switchTheme(ctx context.Context, slug string) error {
 	t := s.installedTheme(slug)
+	if t == nil && s.restoreThemePackages(ctx, slug) > 0 { // installed on another instance (theme_restore.go)
+		t = s.installedTheme(slug)
+	}
 	if t == nil {
 		return fmt.Errorf("theme %q is not installed", slug)
 	}
@@ -501,6 +506,13 @@ func (s *Server) themesScreen(c *gin.Context) {
 	if !u.Can("switch_themes", nil) {
 		c.String(http.StatusForbidden, "Sorry, you are not allowed to edit theme options on this site.")
 		return
+	}
+	// Packages installed on another instance, or before this one started on an empty disk, are
+	// fetched again before the list is drawn (theme_restore.go).
+	{
+		rctx, cancel := context.WithTimeout(c, themeRestoreScreen)
+		s.restoreThemePackages(rctx, "")
+		cancel()
 	}
 	if c.Query("action") == "activate" {
 		slug := c.Query("stylesheet")

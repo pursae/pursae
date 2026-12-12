@@ -309,8 +309,11 @@ func (s *Server) installThemePackageFrom(ctx context.Context, data []byte, sourc
 	}
 	clearThemeLoadFailure(dir, t.Slug)
 	s.registerPackage(t)
+	s.recordThemePackage(ctx, t, source, data) // so an instance without these files can fetch them again (theme_restore.go)
 	s.afterThemeChange(ctx, t.Slug)
-	s.hubEvent(event, "theme", t.Slug, t.Version) // statistics (hub_telemetry.go)
+	if !packageRestoring(ctx) { // a reinstall of missing files is not a new install
+		s.hubEvent(event, "theme", t.Slug, t.Version) // statistics (hub_telemetry.go)
+	}
 	return t, nil
 }
 

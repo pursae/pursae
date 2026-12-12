@@ -139,6 +139,9 @@ func (s *Server) hubConfigured() bool {
 // its translated wording.
 var errHubOff = errors.New("Pursae Manager is switched off in this build")
 
+// errHubNotFound: the Manager does not have the package (or the version) asked for.
+var errHubNotFound = errors.New("the Manager does not have this package")
+
 func (s *Server) hubClient() *http.Client {
 	return hubHTTPClient(20 * time.Second)
 }
@@ -432,6 +435,9 @@ func (s *Server) hubDownload(ctx context.Context, it *hubItem) ([]byte, error) {
 	defer resp.Body.Close()
 	if resp.StatusCode == http.StatusForbidden {
 		return nil, errors.New("hub: this package needs a license that includes it (Settings › License)")
+	}
+	if resp.StatusCode == http.StatusNotFound {
+		return nil, fmt.Errorf("hub: download: HTTP 404: %w", errHubNotFound)
 	}
 	if resp.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("hub: download: HTTP %d", resp.StatusCode)

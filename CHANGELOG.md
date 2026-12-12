@@ -20,6 +20,7 @@ under a new `## [x.y.z] - YYYY-MM-DD` heading, which `tools/release.sh` publishe
   header Vercel adds to requests; a header token is used only once its signature checks against Vercel's
   keys). A read-write token, when set, still comes first. Media uploaded before the fix were lost with the
   instance that held them and must be uploaded again.
+- **Themes and plugins from the marketplace no longer disappear on hosts without a lasting disk** (Vercel, containers whose data directory is not a volume; [#339](https://github.com/pursae/pursae/issues/339)). A Pursae Manager theme used to vanish a few minutes after it was installed, and the site went back to the default theme, because the next instance started without its files. Each theme install now records its source and the SHA-256 of the package in the database (`themes.source`, `themes.package_sha256`, migration 0121); an instance missing a recorded package downloads the same version from Pursae Manager again, checked against that checksum (plugins: against their signature and the recorded digest). The active theme and active plugins come back before the first request, other themes when Appearance › Themes is opened. When a package cannot be fetched (an uploaded package, a checksum that does not match, the Manager unreachable) the site keeps the chosen theme, logs it and shows why on the Themes screen and the dashboard instead of falling back without a word.
 
 ## [0.8.3] - 2026-12-12
 

@@ -187,9 +187,17 @@ works for a content site, with these limits:
   `PURSAE_CDN_SETTINGS={"active":true,"provider":"vercel-blob","public-read":false,"remove-local-file":true}`
   (every file is then proxied through the site). An S3-compatible bucket (Cloudflare R2, AWS S3,
   Backblaze B2 …) works too, connected on Plugins › Pursae CDN or in `PURSAE_CDN_SETTINGS`.
-- **Plugins and themes from the marketplace do not persist**: an instance that starts later does not have
-  them. Built-in plugins (Commerce, SEO, Forum, Web Builder …) and bundled themes are in the binary and
-  work.
+- **Plugins and themes from the marketplace are downloaded again by each instance.** Every install
+  records the package's version, where it came from and its checksum in the database. An instance that
+  starts without the files fetches that same version from Pursae Manager and checks it (themes against the
+  recorded SHA-256, plugins against their signature and the recorded digest): the active theme and the
+  active plugins before the instance serves its first request, the other themes when Appearance › Themes
+  is opened or one is activated. If Pursae Manager no longer has that version of a theme, its current
+  version is installed and logged. The site never switches themes on its own: while a theme cannot be
+  fetched, the Themes screen and the dashboard say why and visitors see the default theme until it is
+  back. **Uploaded packages** (Upload Theme, Upload Plugin) cannot be fetched again; install from the
+  marketplace instead. Built-in plugins (Commerce, SEO, Forum, Web Builder …) and bundled themes are in
+  the binary and always work.
 - **Requests are limited to 4.5 MB**, so larger uploads fail.
 - **Scheduled jobs run only while an instance is up** (scheduled posts publish at the next visit).
 - **Core updates come from the image**: Dashboard › Updates cannot replace the binary; redeploy to get a
@@ -197,7 +205,7 @@ works for a content site, with these limits:
 
 Pursae uses Neon's direct connection (`DATABASE_URL_UNPOOLED`, which the integration sets next to the
 pooled `DATABASE_URL`): it needs `LISTEN` and session locks, which a transaction pool does not carry. For
-a site with many media files or marketplace plugins, prefer a platform with a disk above.
+a site with many media files or uploaded plugins and themes, prefer a platform with a disk above.
 
 ## Cloudflare (experimental)
 
