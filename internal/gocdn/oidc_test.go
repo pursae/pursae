@@ -190,6 +190,42 @@ func TestVercelOIDCHeaderToken(t *testing.T) {
 	}
 }
 
+// With VERCEL_PROJECT_ID unset, the first header token that verifies is this deployment's
+// credential. A longer-lived token for another project must not replace it; a longer-lived token
+// for the same project still does.
+func TestVercelOIDCForeignProjectWithoutEnv(t *testing.T) {
+	is := newOIDCIssuer(t)
+	now := time.Now()
+	v := &VercelOIDC{
+		Getenv:   func(string) string { return "" },
+		HTTP:     is.Client(),
+		Now:      func() time.Time { return now },
+		IssuerOK: func(u *url.URL) bool { return u.Scheme+"://"+u.Host == is.URL },
+	}
+	claims := func(project string, exp time.Time) map[string]any {
+		return map[string]any{"iss": is.URL + "/team", "exp": exp.Unix(), "project_id": project}
+	}
+	ctx := context.Background()
+	ours := is.sign(t, is.key, "RS256", claims("prj_1", now.Add(time.Hour)))
+	if err := v.Accept(ctx, ours); err != nil {
+		t.Fatalf("deployment token: %v", err)
+	}
+	foreign := is.sign(t, is.key, "RS256", claims("prj_2", now.Add(3*time.Hour)))
+	if err := v.Accept(ctx, foreign); err == nil {
+		t.Fatal("a token from another project was accepted")
+	}
+	if tok, err := v.Token(); err != nil || tok != ours {
+		t.Fatalf("Token = %q, %v; a foreign project replaced the deployment credential", tok, err)
+	}
+	later := is.sign(t, is.key, "RS256", claims("prj_1", now.Add(2*time.Hour)))
+	if err := v.Accept(ctx, later); err != nil {
+		t.Fatalf("same project: %v", err)
+	}
+	if tok, _ := v.Token(); tok != later {
+		t.Fatal("a longer-lived token for the same project was not kept")
+	}
+}
+
 func TestVercelOIDCIssuerCheck(t *testing.T) {
 	v := &VercelOIDC{}
 	for iss, ok := range map[string]bool{

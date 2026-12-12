@@ -33,8 +33,10 @@ import (
 // The two first come from the platform and are taken as they are (while not expired). The header
 // arrives with a request, so a visitor could send one of their own: it is kept only when its RS256
 // signature checks against the JWKS of Vercel's issuer (https://oidc.vercel.com), it has not
-// expired, and, when VERCEL_PROJECT_ID is set, it was issued to this project. Work that runs
-// without a request (housekeeping) uses the last good header token while it is valid.
+// expired, and it was issued to this project. VERCEL_PROJECT_ID names the project when it is set;
+// otherwise the first header token that verifies pins the project, and a token for another project
+// cannot replace it. Work that runs without a request (housekeeping) uses the last good header
+// token while it is valid.
 
 // BlobStoreIDEnv is the variable Vercel sets when a Blob store is connected with OIDC.
 const BlobStoreIDEnv = "BLOB_STORE_ID"
@@ -174,8 +176,8 @@ func (v *VercelOIDC) Offer(tok string) {
 	}()
 }
 
-// Accept verifies a header token and keeps it (the newest expiry wins). Errors are returned for
-// tests; Offer drops them.
+// Accept verifies a header token and keeps it when it expires later than the one already kept, and
+// only when it is for the same project. Errors are returned for tests; Offer drops them.
 func (v *VercelOIDC) Accept(ctx context.Context, tok string) error {
 	exp, err := v.verify(ctx, tok)
 	v.mu.Lock()
@@ -183,6 +185,14 @@ func (v *VercelOIDC) Accept(ctx context.Context, tok string) error {
 	if err != nil {
 		v.rejected = tok
 		return err
+	}
+	if v.header != "" {
+		kept, kerr := oidcClaimsOf(v.header)
+		next, nerr := oidcClaimsOf(tok)
+		if kerr != nil || nerr != nil || next.ProjectID != kept.ProjectID {
+			v.rejected = tok
+			return errors.New("OIDC token: issued to another project")
+		}
 	}
 	if exp.After(v.headerTo) {
 		v.header, v.headerTo = tok, exp
