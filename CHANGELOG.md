@@ -10,7 +10,22 @@ under a new `## [x.y.z] - YYYY-MM-DD` heading, which `tools/release.sh` publishe
 
 ## [Unreleased]
 
+## [0.8.4] - 2026-12-13
+
+### Added
+
+- **One-time sign-in links** (`pursae user login-link <user>`). The CLI prints a link that signs that user
+  in once, within 2 minutes, without the password, so a hosting panel can open the site admin for a user
+  it has already signed in. Only someone who can run the binary against the site's database can make one;
+  only the token's SHA-256 is stored, a link works once, `--redirect` takes a local path only, and with
+  Pursae Security on the sign-in is audited like any other. `PURSAE_LOGIN_LINKS=off` turns it off.
+
 ### Changed
+
+- **Admin lists: a calmer Translations column.** The flags sit in a tight grid without frames, yellow
+  grounds or corner badges: the post's own language has a light green ring, an outdated translation a
+  short amber line, a missing one is faded. The SEO score badge keeps 8px from "Keyword:" (above the text
+  in a narrow column), and at 1440px the Title column no longer collapses to 0px.
 
 - **About Pursae: no team section; the Pursae Hosting card offers the beta.** In both admin themes (Classic
   and Pursae Modern) the "Our team" section is gone, with its photos (`web/admin/assets/images/team/`), its
