@@ -52,7 +52,7 @@ func TestPllColumnsFoldPastLimit(t *testing.T) {
 			t.Errorf("Translations cell lacks %q", want)
 		}
 	}
-	if strings.Contains(got, "column-language_") || strings.Count(got, "pll-chip ") != 15 {
+	if strings.Contains(got, "column-language_") || strings.Contains(got, "pll-chip-state") || strings.Count(got, "pll-chip ") != 15 {
 		t.Errorf("Translations cell: %s", got)
 	}
 }

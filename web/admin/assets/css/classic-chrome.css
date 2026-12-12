@@ -207,11 +207,20 @@ html.pm-content-dark body.admin-theme-classic #wpadminbar .pm-notify .pm-notify_
 /* ---- Pursae SEO's "SEO Details" list column: two details to a line, not five rows ------------------ */
 body.admin-theme-classic .wp-list-table th.column-seogo-details { width: 340px !important; }
 body.admin-theme-classic .wp-list-table td.column-seogo-details { font-size: 12px; line-height: 1.5; }
-body.admin-theme-classic .wp-list-table td.column-seogo-details .seogo-score-badge { margin-bottom: 2px; border-radius: 0 !important; }
+/* The score badge keeps 8px from "Keyword:" beside it; where the details stack (≤1280px) it has a line of its own above them. */
+body.admin-theme-classic .wp-list-table td.column-seogo-details .seogo-score-badge { margin: 0 8px 2px 0; border-radius: 0 !important; vertical-align: top; }
 body.admin-theme-classic .wp-list-table td.column-seogo-details .seogo-detail { display: inline-block; box-sizing: border-box; width: 50%; margin: 2px 0 0 !important; padding-right: 8px; vertical-align: top; }
 @media screen and (max-width: 1280px) {
 	body.admin-theme-classic .wp-list-table th.column-seogo-details { width: 220px !important; }
 	body.admin-theme-classic .wp-list-table td.column-seogo-details .seogo-detail { display: block; width: auto; }
+	body.admin-theme-classic .wp-list-table td.column-seogo-details .seogo-score-badge { margin-bottom: 4px; }
+}
+/* Beside Golylang's Translations column (golylang_columns.go) the details stack below 1600px already: both
+   wide columns at full width left Title nothing on a 1440px screen. */
+@media screen and (max-width: 1600px) {
+	body.admin-theme-classic .wp-list-table:has(> thead .column-translations) th.column-seogo-details { width: 220px !important; }
+	body.admin-theme-classic .wp-list-table:has(> thead .column-translations) td.column-seogo-details .seogo-detail { display: block; width: auto; }
+	body.admin-theme-classic .wp-list-table:has(> thead .column-translations) td.column-seogo-details .seogo-score-badge { margin-bottom: 4px; }
 }
 
 /* ---- Screen Options and Help tabs: square, like every Classic box -------------------------------- */

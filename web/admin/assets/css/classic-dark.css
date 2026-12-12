@@ -353,6 +353,7 @@ html.pm-content-dark body.admin-theme-classic #wpbody :is(
 html.pm-content-dark body.admin-theme-classic #wpbody .seogo-serp-title { color: #8ab4f8; }
 html.pm-content-dark body.admin-theme-classic #wpbody .pf-admin .pf-admin-queue__clear span { color: #6fd296; }
 html.pm-content-dark body.admin-theme-classic #wpbody .seogo-score-badge.na { background: #4a4a4a !important; color: var(--pm-c-ink) !important; } /* its colours are inline (seogo_admin.go) */
+html.pm-content-dark body.admin-theme-classic #wpbody td.column-seogo-details span[style*="color:#646970"] { color: var(--pm-c-muted) !important; } /* "Not set" */
 html.pm-content-dark body.admin-theme-classic #wpbody .mce-listbox .mce-txt { color: var(--pm-c-ink-2); }
 /* Forum level and badge chips: the chip's colour on the dark card */
 html.pm-content-dark body.admin-theme-classic #wpbody { --pf-surface: var(--pm-c-card); }
