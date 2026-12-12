@@ -267,7 +267,7 @@ func (s *Server) restoreThemePackage(ctx context.Context, r themeRecord) (*Theme
 func (s *Server) restoreHubTheme(ctx context.Context, r themeRecord) (*Theme, error) {
 	base := s.hubBase()
 	if base == "" {
-		return nil, fmt.Errorf("its files are not on this server and %v", errHubOff)
+		return nil, fmt.Errorf("its files are not on this server and %w", errHubOff)
 	}
 	if r.SHA256 != "" && r.Version != "" {
 		it := &hubItem{Slug: r.Slug, SHA256: r.SHA256,
@@ -276,7 +276,7 @@ func (s *Server) restoreHubTheme(ctx context.Context, r themeRecord) (*Theme, er
 		if err == nil {
 			_, m, err := unpackThemeZip(data)
 			if err != nil {
-				return nil, fmt.Errorf("the package from Pursae Manager is not a valid theme: %v", err)
+				return nil, fmt.Errorf("the package from Pursae Manager is not a valid theme: %w", err)
 			}
 			if m.Slug != r.Slug || m.Version != r.Version {
 				return nil, fmt.Errorf("the package from Pursae Manager (%s %s) is not %s %s", m.Slug, m.Version, r.Slug, r.Version)
@@ -289,7 +289,7 @@ func (s *Server) restoreHubTheme(ctx context.Context, r themeRecord) (*Theme, er
 	}
 	lt, err := s.hubThemeListing(ctx, r.Slug)
 	if err != nil {
-		return nil, fmt.Errorf("its files are not on this server and Pursae Manager has no listing for it: %v", err)
+		return nil, fmt.Errorf("its files are not on this server and Pursae Manager has no listing for it: %w", err)
 	}
 	t, err := s.installLibraryTheme(ctx, lt)
 	if err == nil && r.Version != "" && t.Version != r.Version {

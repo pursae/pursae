@@ -309,8 +309,11 @@ func (s *Server) loadPlugin(ctx context.Context, slug string, rawPerms []byte) e
 	if ps.rt == nil {
 		return ps.initErr
 	}
+	if !plugins.ValidSlug(slug) {
+		return fmt.Errorf("invalid plugin slug %q", slug)
+	}
 	zipPath := filepath.Join(ps.dir, slug+".zip")
-	if _, err := os.Stat(zipPath); errors.Is(err, os.ErrNotExist) {
+	if _, err := os.Stat(zipPath); errors.Is(err, os.ErrNotExist) { //nolint:gosec // G703: slug passed plugins.ValidSlug above
 		// Installed (on another instance, or before this one started on an empty disk) but not here
 		// (#339): a Manager package is fetched again (plugin_restore.go).
 		if err := s.restorePluginPackage(ctx, slug); err != nil {

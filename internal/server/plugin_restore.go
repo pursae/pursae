@@ -10,6 +10,8 @@ import (
 	"path/filepath"
 
 	"wpgo/internal/plugins"
+
+	"github.com/jackc/pgx/v5"
 )
 
 // errPluginUploadLost: an uploaded plugin whose package file is gone can only be uploaded again.
@@ -28,7 +30,10 @@ func (s *Server) restorePluginPackage(ctx context.Context, slug string) error {
 	var version, source, digest string
 	if err := s.store.Pool.QueryRow(ctx, `SELECT version, source, signature FROM plugins WHERE slug = $1`, slug).
 		Scan(&version, &source, &digest); err != nil {
-		return nil // not installed: the caller reports the missing file
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil // not installed: the caller reports the missing file
+		}
+		return err
 	}
 	switch source {
 	case pluginSourceHub:
@@ -39,19 +44,19 @@ func (s *Server) restorePluginPackage(ctx context.Context, slug string) error {
 	}
 	base := s.hubBase()
 	if base == "" {
-		return fmt.Errorf("its package is not on this server and %v", errHubOff)
+		return fmt.Errorf("its package is not on this server and %w", errHubOff)
 	}
 	if _, err := s.hubIndexCached(ctx); err != nil { // the Manager's signing keys
-		return fmt.Errorf("its package is not on this server and Pursae Manager could not be reached: %v", err)
+		return fmt.Errorf("its package is not on this server and Pursae Manager could not be reached: %w", err)
 	}
 	it := &hubItem{Slug: slug, DownloadURL: base + "/api/v1/plugins/" + url.PathEscape(slug) + "/download/" + url.PathEscape(version)}
 	data, err := s.hubDownload(ctx, it)
 	if err != nil {
-		return fmt.Errorf("its package is not on this server and could not be fetched again from Pursae Manager: %v", err)
+		return fmt.Errorf("its package is not on this server and could not be fetched again from Pursae Manager: %w", err)
 	}
 	pkg, err := plugins.LoadPackage(bytes.NewReader(data), int64(len(data)), s.plugins.trusted(), !s.allowUnsignedPlugins())
 	if err != nil {
-		return fmt.Errorf("the package fetched again from Pursae Manager was refused: %v", err)
+		return fmt.Errorf("the package fetched again from Pursae Manager was refused: %w", err)
 	}
 	if pkg.Manifest.Slug != slug || pkg.Manifest.Version != version {
 		return fmt.Errorf("the package fetched again from Pursae Manager is %s %s, not %s %s", pkg.Manifest.Slug, pkg.Manifest.Version, slug, version)
