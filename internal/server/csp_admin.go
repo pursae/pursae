@@ -180,7 +180,7 @@ func (s *Server) cspLogPolicyChange(c *gin.Context, u *store.User, via string, b
 func (s *Server) cspSecurityView(c *gin.Context) cspSettingsView {
 	v := cspSettingsView{Nonce: s.nonce(c, "pursae-security"), Mode: s.cspMode(), AdminScripts: s.cspTrustOn(), ReportPath: cspReportPath,
 		AdsAnalytics: s.settings.Bool(cspAdsOption),
-		Extra: cspExtraRows(s.cspExtraSources(), nil, nil)}
+		Extra:        cspExtraRows(s.cspExtraSources(), nil, nil)}
 	v.Reports, v.Dropped = cspReportLog.list()
 	return v
 }
