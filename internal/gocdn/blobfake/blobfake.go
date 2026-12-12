@@ -40,6 +40,8 @@ type Server struct {
 	*httptest.Server
 	Token, Store string
 	Public       bool
+	// OIDCToken, when set, is accepted as the bearer as well (a store connected with OIDC).
+	OIDCToken string
 
 	mu      sync.Mutex
 	objects map[string]*Object
@@ -61,6 +63,12 @@ func New(store string, public bool) *Server {
 	mux.HandleFunc("/content/", s.content)
 	s.Server = httptest.NewServer(mux)
 	return s
+}
+
+// authorized: the read-write token, or the OIDC token when one is set.
+func (s *Server) authorized(r *http.Request) bool {
+	a := r.Header.Get("Authorization")
+	return a == "Bearer "+s.Token || (s.OIDCToken != "" && a == "Bearer "+s.OIDCToken)
 }
 
 // API is the API base to give the client.
@@ -148,7 +156,7 @@ func (s *Server) access() string {
 func (s *Server) api(w http.ResponseWriter, r *http.Request) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if r.Header.Get("Authorization") != "Bearer "+s.Token {
+	if !s.authorized(r) {
 		s.fail(w, http.StatusForbidden, "forbidden", "Access denied, please provide a valid token for this resource.")
 		return
 	}
@@ -363,7 +371,7 @@ func (s *Server) content(w http.ResponseWriter, r *http.Request) {
 		c = *o
 	}
 	s.mu.Unlock()
-	if !s.Public && r.Header.Get("Authorization") != "Bearer "+s.Token {
+	if !s.Public && !s.authorized(r) {
 		http.Error(w, "Forbidden", http.StatusForbidden)
 		return
 	}

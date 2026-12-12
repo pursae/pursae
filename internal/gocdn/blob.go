@@ -23,7 +23,7 @@ import (
 // moving between buckets, the image service, remote browsing) do not change. Mapping:
 //
 //	Bucket     the store id (the fourth "_" field of the token: vercel_blob_rw_<store id>_<secret>)
-//	SecretKey  the read-write token
+//	SecretKey  the read-write token, or "" with BlobOIDC (a store connected with OIDC, oidc.go)
 //	Endpoint   the API base (BlobAPIBase)
 //	key        the blob's pathname
 //
@@ -81,8 +81,8 @@ func (c *Client) blobAccess() string {
 
 func (c *Client) blobValidate() error {
 	switch {
-	case c.SecretKey == "":
-		return errors.New("no Vercel Blob read-write token (BLOB_READ_WRITE_TOKEN)")
+	case c.SecretKey == "" && c.BlobOIDC == nil:
+		return errors.New("no Vercel Blob read-write token (BLOB_READ_WRITE_TOKEN) or store id (BLOB_STORE_ID)")
 	case c.Bucket == "":
 		return errors.New("no Vercel Blob store id: the token should look like vercel_blob_rw_<store id>_…")
 	}
@@ -93,6 +93,14 @@ func (c *Client) blobValidate() error {
 		}
 	}
 	return nil
+}
+
+// blobBearer is the token to send: the read-write token, else the current OIDC token.
+func (c *Client) blobBearer() (string, error) {
+	if c.SecretKey != "" || c.BlobOIDC == nil {
+		return c.SecretKey, nil
+	}
+	return c.BlobOIDC()
 }
 
 func (c *Client) blobAPI() string {
@@ -131,6 +139,10 @@ func (c *Client) blobDo(ctx context.Context, method, path string, query url.Valu
 	if err := c.blobValidate(); err != nil {
 		return nil, err
 	}
+	bearer, err := c.blobBearer()
+	if err != nil {
+		return nil, err
+	}
 	u := c.blobAPI() + path
 	if len(query) > 0 {
 		u += "?" + query.Encode()
@@ -151,7 +163,7 @@ func (c *Client) blobDo(ctx context.Context, method, path string, query url.Valu
 	}
 	var rid [8]byte
 	_, _ = rand.Read(rid[:])
-	req.Header.Set("Authorization", "Bearer "+c.SecretKey)
+	req.Header.Set("Authorization", "Bearer "+bearer)
 	req.Header.Set("X-Api-Version", blobAPIVersion)
 	req.Header.Set("X-Vercel-Blob-Store-Id", c.Bucket)
 	req.Header.Set("X-Api-Blob-Request-Id", c.Bucket+":"+strconv.FormatInt(c.now().UnixMilli(), 10)+":"+hex.EncodeToString(rid[:]))
@@ -284,7 +296,11 @@ func (c *Client) blobGet(ctx context.Context, key string, h http.Header) (*http.
 		req.Header[k] = vs
 	}
 	if !c.BlobPublic {
-		req.Header.Set("Authorization", "Bearer "+c.SecretKey)
+		bearer, err := c.blobBearer()
+		if err != nil {
+			return nil, err
+		}
+		req.Header.Set("Authorization", "Bearer "+bearer)
 		q := req.URL.Query()
 		q.Set("cache", "0") // the private host caches answers; reads after a write must see it
 		req.URL.RawQuery = q.Encode()

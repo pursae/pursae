@@ -27,6 +27,7 @@ func TestGoCDNVercelBlobDefaultsFromToken(t *testing.T) {
 	t.Cleanup(func() { gocdnBlobAPI, gocdnBlobContent = "", "" })
 	t.Setenv(gocdnEnv, "")
 	t.Setenv(gocdnBlobTokenEnv, f.Token)
+	t.Setenv(gocdnBlobStoreEnv, "")
 
 	ts, c, srv := testServerBuilderOff(t)
 	installAndLogin(t, ts, c)
@@ -102,6 +103,7 @@ func TestGoCDNVercelBlobDefaultsNeedTokenOnly(t *testing.T) {
 	ts, c, srv := testServerBuilderOff(t)
 	installAndLogin(t, ts, c)
 	t.Setenv(gocdnBlobTokenEnv, "")
+	t.Setenv(gocdnBlobStoreEnv, "")
 	t.Setenv(gocdnEnv, "")
 	if srv.gocdnOn() || srv.gocdnLoad().Provider == gocdnBlobProvider {
 		t.Fatal("Blob defaults apply without BLOB_READ_WRITE_TOKEN")

@@ -10,6 +10,17 @@ under a new `## [x.y.z] - YYYY-MM-DD` heading, which `tools/release.sh` publishe
 
 ## [Unreleased]
 
+### Fixed
+
+- **Vercel Blob stores connected with OIDC now work** ([#338](https://github.com/pursae/pursae/issues/338)).
+  Since June 2026 Vercel connects a new Blob store with OIDC: the project gets `BLOB_STORE_ID` and no
+  `BLOB_READ_WRITE_TOKEN`, so Pursae CDN stayed "Not configured" and uploads stayed on the container's disk,
+  which Vercel throws away. Pursae now takes the store from `BLOB_STORE_ID` and signs in with Vercel's
+  short-lived OIDC token (from `VERCEL_OIDC_TOKEN_FILE`, `VERCEL_OIDC_TOKEN`, or the `x-vercel-oidc-token`
+  header Vercel adds to requests; a header token is used only once its signature checks against Vercel's
+  keys). A read-write token, when set, still comes first. Media uploaded before the fix were lost with the
+  instance that held them and must be uploaded again.
+
 ## [0.8.3] - 2026-12-12
 
 ### Added

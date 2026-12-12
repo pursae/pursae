@@ -30,12 +30,15 @@ type Client struct {
 	BlobPublic bool
 	// BlobContentBase replaces https://<store>.<access>.blob.vercel-storage.com (tests).
 	BlobContentBase string
-	Endpoint        string // https://s3.eu-central-1.amazonaws.com, https://<account>.r2.cloudflarestorage.com, http://127.0.0.1:9000 …
-	Region          string // "auto" for R2
-	Bucket          string
-	AccessKey       string
-	SecretKey       string
-	PathStyle       bool // https://endpoint/bucket/key instead of https://bucket.endpoint/key
+	// BlobOIDC gives the bearer token of a store connected with OIDC (SecretKey ""): called for
+	// every request, because the token is short-lived (VercelOIDC.Token).
+	BlobOIDC  func() (string, error)
+	Endpoint  string // https://s3.eu-central-1.amazonaws.com, https://<account>.r2.cloudflarestorage.com, http://127.0.0.1:9000 …
+	Region    string // "auto" for R2
+	Bucket    string
+	AccessKey string
+	SecretKey string
+	PathStyle bool // https://endpoint/bucket/key instead of https://bucket.endpoint/key
 	// SSECKey is the 256-bit customer key of SSE-C: sent with every request that reads or writes
 	// object data (PUT, multipart, GET, HEAD, the source of a COPY). Objects written with it cannot
 	// be read without it, nor through a public or presigned URL. Never logged.

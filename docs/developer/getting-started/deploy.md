@@ -174,12 +174,16 @@ Vercel runs containers without a disk, starts several when traffic grows and sto
 works for a content site, with these limits:
 
 - **Media need object storage.** Only `/tmp` is writable, and it is gone when an instance stops. The
-  button connects a public **Vercel Blob (Beta)** store, and Vercel sets `BLOB_READ_WRITE_TOKEN`. While
-  `PURSAE_CDN_SETTINGS` is not set and nothing is saved on Plugins › Pursae CDN, that token is enough:
+  button connects a public **Vercel Blob (Beta)** store, and Vercel sets `BLOB_STORE_ID` (a store connected
+  with OIDC, Vercel's default since June 2026) or `BLOB_READ_WRITE_TOKEN` (older stores, or the box "Add a
+  read-write token env var" ticked when connecting). While `PURSAE_CDN_SETTINGS` is not set and nothing is
+  saved on Plugins › Pursae CDN, either is enough:
   Pursae CDN is on from the first upload, sends every upload to the store without keeping a local copy,
   and serves media from `https://<store>.public.blob.vercel-storage.com`. The settings stay yours to
   change on Plugins › Pursae CDN. For a project deployed without the store, create one under the
-  project's Storage tab, connect it and redeploy. A private store needs
+  project's Storage tab, connect it and redeploy. With OIDC, Pursae signs in with Vercel's short-lived OIDC
+  token, which Vercel passes with each request: right after a cold start, background work (offloading
+  older files) waits for the first visit. A private store needs
   `PURSAE_CDN_SETTINGS={"active":true,"provider":"vercel-blob","public-read":false,"remove-local-file":true}`
   (every file is then proxied through the site). An S3-compatible bucket (Cloudflare R2, AWS S3,
   Backblaze B2 …) works too, connected on Plugins › Pursae CDN or in `PURSAE_CDN_SETTINGS`.

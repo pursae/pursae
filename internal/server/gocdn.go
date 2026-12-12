@@ -194,7 +194,7 @@ var gocdnProviders = []gocdnProvider{
 	{Key: "minio", Name: "MinIO / other S3-compatible", Region: "us-east-1", PathStyle: true,
 		Help: "Any S3 API: MinIO, Wasabi, Scaleway, Linode, Ceph RGW, Garage… Enter the endpoint URL."},
 	{Key: gocdnBlobProvider, Name: "Vercel Blob (Beta)", Endpoint: gocdn.BlobAPIBase,
-		Help: "Not S3: Pursae talks to the Vercel Blob API with the store's read-write token (BLOB_READ_WRITE_TOKEN). Connect a Blob store to the Vercel project and the variable is set for you."},
+		Help: "Not S3: Pursae talks to the Vercel Blob API. Connect a Blob store to the Vercel project: Pursae uses its read-write token (BLOB_READ_WRITE_TOKEN) or, for a store connected with OIDC, BLOB_STORE_ID and Vercel's OIDC token."},
 }
 
 // gocdnBlobProvider is the provider key of Vercel Blob (gocdn.KindVercelBlob, internal/gocdn/blob.go).
@@ -209,9 +209,17 @@ var gocdnBlobAPI, gocdnBlobContent = "", ""
 
 func gocdnIsBlob(st gocdnSettings) bool { return st.Provider == gocdnBlobProvider }
 
+// gocdnBlobStoreEnv is the variable Vercel sets for a Blob store connected with OIDC (the default
+// for stores connected since June 2026), which then sets no BLOB_READ_WRITE_TOKEN.
+const gocdnBlobStoreEnv = gocdn.BlobStoreIDEnv
+
+// gocdnVercelOIDC hands out Vercel's OIDC token for such a store (internal/gocdn/oidc.go); the
+// request header carrying it is offered by gocdnOIDCHeader.
+var gocdnVercelOIDC = &gocdn.VercelOIDC{}
+
 // gocdnBlobToken is the Vercel Blob read-write token: the saved one, else BLOB_READ_WRITE_TOKEN.
 // A saved secret that is no Blob token (an S3 key left over when PURSAE_CDN_SETTINGS switched the
-// provider) does not hide the variable.
+// provider) does not hide the variable. "" with a store connected with OIDC (gocdnBlobOIDCStore).
 func (s *Server) gocdnBlobToken(st gocdnSettings) string {
 	if t := s.gocdnReveal(st.SecretKey); gocdn.BlobStoreID(t) != "" {
 		return t
@@ -219,15 +227,42 @@ func (s *Server) gocdnBlobToken(st gocdnSettings) string {
 	return strings.TrimSpace(os.Getenv(gocdnBlobTokenEnv))
 }
 
+// gocdnBlobOIDCStore is the store of BLOB_STORE_ID ("" when unset or malformed).
+func gocdnBlobOIDCStore() string {
+	return gocdn.NormalizeBlobStoreID(os.Getenv(gocdnBlobStoreEnv))
+}
+
+// gocdnBlobEnv reports whether the deployment names a Blob store: a read-write token or a store id.
+func gocdnBlobEnv() bool {
+	return strings.TrimSpace(os.Getenv(gocdnBlobTokenEnv)) != "" || gocdnBlobOIDCStore() != ""
+}
+
 // gocdnResolveBlob fills the store id (the "bucket") of a Vercel Blob connection from its token,
-// so items and remembered connections name the store they live in.
+// else from BLOB_STORE_ID, so items and remembered connections name the store they live in.
 func (s *Server) gocdnResolveBlob(st gocdnSettings) gocdnSettings {
 	if gocdnIsBlob(st) {
-		if id := gocdn.BlobStoreID(s.gocdnBlobToken(st)); id != "" {
+		if t := s.gocdnBlobToken(st); t != "" {
+			if id := gocdn.BlobStoreID(t); id != "" {
+				st.Bucket = id
+			}
+		} else if id := gocdnBlobOIDCStore(); id != "" {
 			st.Bucket = id
 		}
 	}
 	return st
+}
+
+// gocdnOIDCHeader passes the OIDC token Vercel adds to each request on to gocdnVercelOIDC, which
+// keeps it only once its signature checks (in the background: the request does not wait). Only
+// while a store is connected with OIDC and no read-write token is set.
+func (s *Server) gocdnOIDCHeader() gin.HandlerFunc {
+	return func(c *gin.Context) {
+		if tok := c.GetHeader(gocdn.OIDCHeader); tok != "" && gocdnBlobOIDCStore() != "" &&
+			strings.TrimSpace(os.Getenv(gocdnBlobTokenEnv)) == "" {
+			gocdnVercelOIDC.Offer(tok)
+		}
+		c.Next()
+	}
 }
 
 func gocdnProviderByKey(k string) *gocdnProvider {
@@ -269,13 +304,13 @@ func (s *Server) gocdnOn() bool {
 }
 
 // gocdnBlobConnected reports whether a Vercel Blob store is connected to the deployment
-// (BLOB_READ_WRITE_TOKEN) and PURSAE_CDN_SETTINGS, which would decide instead, is not set. The
+// (BLOB_READ_WRITE_TOKEN or BLOB_STORE_ID) and PURSAE_CDN_SETTINGS, which would decide instead, is not set. The
 // Deploy with Vercel button connects a public store next to the Neon database, so media must work
 // from the first upload without a step after the deploy: until the admin switches the plugin or
 // saves its settings, the plugin is on with gocdnBlobDefaults. Nothing is locked: the admin may
 // switch to other storage or turn it off like any saved setting.
 func gocdnBlobConnected() bool {
-	return strings.TrimSpace(config.Env(gocdnEnv)) == "" && strings.TrimSpace(os.Getenv(gocdnBlobTokenEnv)) != ""
+	return strings.TrimSpace(config.Env(gocdnEnv)) == "" && gocdnBlobEnv()
 }
 
 // gocdnBlobDefaults are the settings a connected Blob store gives while none are saved: uploads go
@@ -626,6 +661,13 @@ func (s *Server) gocdnClient(st gocdnSettings) (*gocdn.Client, error) {
 		}
 		c := &gocdn.Client{Kind: gocdn.KindVercelBlob, Endpoint: gocdnEndpoint(st), Bucket: store, SecretKey: token,
 			BlobPublic: st.PublicRead, BlobContentBase: gocdnBlobContent, HTTP: gocdnStorageHTTP}
+		// No read-write token: a store connected with OIDC signs in with Vercel's OIDC token.
+		if token == "" && gocdnBlobOIDCStore() != "" {
+			if store == "" {
+				c.Bucket = gocdnBlobOIDCStore()
+			}
+			c.BlobOIDC = gocdnVercelOIDC.Token
+		}
 		return c, c.Validate()
 	}
 	httpClient := gocdnStorageHTTP

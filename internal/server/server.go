@@ -278,7 +278,8 @@ func (s *Server) routes() *gin.Engine {
 	}
 	r.Use(removeMultipartFiles(), writesRunToEnd(), gin.Recovery(), accessLog(), s.requestOrigin(), s.securityHeaders(), s.loadUser(), s.requireInstall(), s.golylangRequest())
 	r.HandleMethodNotAllowed = false
-	r.Use(s.gocdnRewrite()) // GoCDN: media and asset URLs to the CDN (gocdn_rewrite.go)
+	r.Use(s.gocdnOIDCHeader()) // Vercel Blob connected with OIDC: the token comes with requests (gocdn.go)
+	r.Use(s.gocdnRewrite())    // GoCDN: media and asset URLs to the CDN (gocdn_rewrite.go)
 
 	s.static(r, "/wp-admin/assets", "admin/assets")
 	for _, th := range allThemes() {

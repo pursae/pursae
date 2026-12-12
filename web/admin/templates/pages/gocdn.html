@@ -32,7 +32,7 @@
 {{if .Msg}}<div class="notice notice-success is-dismissible"><p>{{.Msg}}</p></div>{{end}}
 {{if .Err}}<div class="notice notice-error is-dismissible"><p>{{.Err}}</p></div>{{end}}
 {{if .Details}}<ol class="gc-steps">{{range .Details}}<li translate="no">{{.}}</li>{{end}}</ol>{{end}}
-{{if .BlobDefault}}<div class="notice notice-info"><p>A Vercel Blob store is connected to this deployment (<code>BLOB_READ_WRITE_TOKEN</code>), so uploads go to it and keep no copy on the server. Change the settings below to use other storage.</p></div>{{end}}
+{{if .BlobDefault}}<div class="notice notice-info"><p>A Vercel Blob store is connected to this deployment ({{if .BlobOIDC}}<code>BLOB_STORE_ID</code>{{else}}<code>BLOB_READ_WRITE_TOKEN</code>{{end}}), so uploads go to it and keep no copy on the server. Change the settings below to use other storage.</p></div>{{end}}
 {{if .Locked}}<div class="notice notice-info"><p>Some settings are defined in the <code>{{.EnvName}}</code> environment variable and cannot be changed here.</p></div>{{end}}
 
 {{if eq .Page ""}}
@@ -48,11 +48,11 @@ Status: {{if .Configured}}<span class="gc-badge ok">Configured</span>{{else}}<sp
 	<p class="description">Changing the provider: save to see its fields.</p></td></tr>
 {{if .Blob}}<tr><th scope="row"><label for="gc-secret">Read-write token</label></th><td><div class="gc-secret">
 	{{if .Lock "secret-access-key"}}<span class="gc-badge ok">set in {{.EnvName}}</span>{{else}}
-	<input type="password" id="gc-secret" name="secret-access-key" class="regular-text code" value="" autocomplete="new-password" placeholder="{{if .SecretSaved}}•••••••• saved — type to replace{{else if .BlobEnv}}from BLOB_READ_WRITE_TOKEN{{end}}">
-	{{if .SecretSaved}}<span class="gc-badge ok">Saved</span> <label><input type="checkbox" name="secret-access-key-clear" value="1"> Clear</label>{{else if .BlobEnv}}<span class="gc-badge ok">set in BLOB_READ_WRITE_TOKEN</span>{{end}}{{end}}</div>
-	<p class="description">The store's <code>BLOB_READ_WRITE_TOKEN</code> (Vercel › Storage › your Blob store). Leave empty to use the environment variable of that name, which Vercel sets when the store is connected to the project. A token typed here is stored encrypted with the server secret and never shown again.</p></td></tr>
+	<input type="password" id="gc-secret" name="secret-access-key" class="regular-text code" value="" autocomplete="new-password" placeholder="{{if .SecretSaved}}•••••••• saved — type to replace{{else if .BlobEnv}}from BLOB_READ_WRITE_TOKEN{{else if .BlobOIDC}}not needed: Vercel OIDC{{end}}">
+	{{if .SecretSaved}}<span class="gc-badge ok">Saved</span> <label><input type="checkbox" name="secret-access-key-clear" value="1"> Clear</label>{{else if .BlobEnv}}<span class="gc-badge ok">set in BLOB_READ_WRITE_TOKEN</span>{{else if .BlobOIDC}}<span class="gc-badge ok">Vercel OIDC (BLOB_STORE_ID)</span>{{end}}{{end}}</div>
+	<p class="description">The store's <code>BLOB_READ_WRITE_TOKEN</code> (Vercel › Storage › your Blob store). Leave empty to use the environment variable of that name, which Vercel sets when the store is connected to the project. A store connected with OIDC (<code>BLOB_STORE_ID</code>, no read-write token) needs none: Pursae signs in with Vercel's short-lived OIDC token. A token typed here is stored encrypted with the server secret and never shown again.</p></td></tr>
 <tr><th scope="row">Store</th><td>{{if .S.Bucket}}<code translate="no">{{.S.Bucket}}</code>{{else}}<span class="gc-badge warn">No token yet</span>{{end}}
-	<p class="description">Read from the token.</p></td></tr>
+	<p class="description">{{if .BlobOIDC}}Read from <code>BLOB_STORE_ID</code>.{{else}}Read from the token.{{end}}</p></td></tr>
 {{else}}<tr><th scope="row"><label for="gc-endpoint">Endpoint</label></th><td>
 	<input type="url" id="gc-endpoint" name="endpoint" class="regular-text code" value="{{.S.Endpoint}}" placeholder="{{with .Provider}}{{.Endpoint}}{{end}}" translate="no"{{if .Lock "endpoint"}} disabled{{end}}>
 	<p class="description">{{if .Endpoint}}Leave empty to use the provider's endpoint for the region (now <code translate="no">{{.Endpoint}}</code>). Cloudflare R2: <code>https://&lt;ACCOUNT_ID&gt;.r2.cloudflarestorage.com</code>; MinIO: e.g. <code>http://127.0.0.1:9000</code>.{{else}}Leave empty to use the provider's endpoint for the region. Cloudflare R2: <code>https://&lt;ACCOUNT_ID&gt;.r2.cloudflarestorage.com</code>; MinIO: e.g. <code>http://127.0.0.1:9000</code>.{{end}}</p></td></tr>
