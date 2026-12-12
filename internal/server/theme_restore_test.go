@@ -120,23 +120,34 @@ func TestThemeRestoreOnNewInstance(t *testing.T) {
 		t.Fatalf("retried at once: %d", n)
 	}
 
-	// The Manager no longer has the recorded version: its current version is installed (checked
-	// against the listing) and recorded.
+	// The Manager no longer has the recorded version. Its current package is a different zip, so
+	// the restore refuses it instead of installing it over the recorded digest.
 	hub.mu.Lock()
 	delete(hub.themeLib.list[0].zips, "1.0.0")
 	hub.mu.Unlock()
 	s3.themeRestore.forget(slug)
-	// The instance's own loop (woken when the theme was found missing) may get there first; either
-	// way it is back once this call returns.
+	s3.restoreThemePackages(ctx, "")
+	if themeBySlug(slug) != nil {
+		t.Fatal("a fallback package with a different digest was installed")
+	}
+	fails = s3.themeLoadFailures()
+	if len(fails) != 1 || fails[0].Slug != slug || !strings.Contains(fails[0].Reason, "digest") {
+		t.Fatalf("fallback failure: %+v", fails)
+	}
+	if v, _, _, sha := themeRow(t, srv, slug); v != "1.0.0" || sha != strings.Repeat("0", 64) {
+		t.Errorf("record changed by a refused fallback: %s %s", v, sha)
+	}
+	// The same bytes under the current listing (the stored digest matches) are installed.
+	if _, err := srv.store.Pool.Exec(ctx, `UPDATE themes SET package_sha256 = $2 WHERE slug = $1`, slug, sha11); err != nil {
+		t.Fatal(err)
+	}
+	s3.themeRestore.forget(slug)
 	s3.restoreThemePackages(ctx, "")
 	if th := themeBySlug(slug); th == nil || th.Version != "1.1.0" {
-		t.Fatalf("after the Manager dropped 1.0.0: %+v", th)
+		t.Fatalf("matching fallback: %+v", th)
 	}
 	if s3.activeTheme().Slug != slug || len(s3.themeLoadFailures()) != 0 {
 		t.Error("the theme is not back, or its failure is still shown")
-	}
-	if v, _, _, sha := themeRow(t, srv, slug); v != "1.1.0" || sha == "" || sha == strings.Repeat("0", 64) {
-		t.Errorf("record after the restore: %s %s", v, sha)
 	}
 
 	// An uploaded package cannot be fetched again: it is reported, with what to do.

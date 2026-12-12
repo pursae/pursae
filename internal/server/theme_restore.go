@@ -10,6 +10,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"time"
 )
@@ -27,8 +28,10 @@ import (
 //
 //   - hub: the same version from the Manager's versioned download (…/download/<version>), accepted only
 //     when it has the recorded SHA-256 (themes are not signed: the checksum is what vouches for them).
-//     When the Manager no longer has that version, or nothing was recorded (installed before #339),
-//     the Manager's current listing is installed, checked against the listing's checksum, and logged.
+//     When the Manager no longer has that version, its current listing is installed only when that
+//     package's digest is the one recorded at install (or nothing was recorded, as before #339).
+//     A different package is refused, the same rule as a plugin restore. The listing's checksum is
+//     what the download is checked against.
 //   - library: from PURSAE_THEME_LIBRARY_DIR again.
 //   - upload: cannot be fetched again; it shows as a theme that could not be loaded (theme_safety.go),
 //     with the reason, instead of the site switching themes without a word.
@@ -262,8 +265,8 @@ func (s *Server) restoreThemePackage(ctx context.Context, r themeRecord) (*Theme
 }
 
 // restoreHubTheme fetches the recorded version of a Manager theme and checks it against the recorded
-// checksum; without one, or when the Manager no longer has that version, it installs the Manager's
-// current listing.
+// checksum. When the Manager no longer has that version, it installs the current listing only when
+// that package's digest is the one recorded (or nothing was recorded).
 func (s *Server) restoreHubTheme(ctx context.Context, r themeRecord) (*Theme, error) {
 	base := s.hubBase()
 	if base == "" {
@@ -290,6 +293,12 @@ func (s *Server) restoreHubTheme(ctx context.Context, r themeRecord) (*Theme, er
 	lt, err := s.hubThemeListing(ctx, r.Slug)
 	if err != nil {
 		return nil, fmt.Errorf("its files are not on this server and Pursae Manager has no listing for it: %w", err)
+	}
+	// The current listing is another zip. Accept it only when it is the package that was installed
+	// (the digest recorded then). An empty record (installed before the checksum was stored) still
+	// takes the listing. Plugins refuse a digest mismatch the same way.
+	if r.SHA256 != "" && (lt.Item == nil || !strings.EqualFold(lt.Item.SHA256, r.SHA256)) {
+		return nil, errors.New("the package from Pursae Manager is not the one that was installed (its digest differs)")
 	}
 	t, err := s.installLibraryTheme(ctx, lt)
 	if err == nil && r.Version != "" && t.Version != r.Version {
