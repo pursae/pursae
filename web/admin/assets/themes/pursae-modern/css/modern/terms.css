@@ -109,3 +109,5 @@ html:root body.admin-theme-pursae-modern.edit-tags-php #wpbody .inline-edit-row 
 @media screen and (max-width: 782px) {
 	html:root body.admin-theme-pursae-modern.edit-tags-php #wpbody .inline-edit-row fieldset .inline-edit-col { grid-template-columns: minmax(0, 1fr); gap: 12px; }
 }
+/* Golylang's Translations column (more than five languages): the table sits beside the add form, so three chips a row. */
+html:root body.admin-theme-pursae-modern.edit-tags-php #wpbody table.wp-list-table :is(th, td).column-translations { width: 96px; box-sizing: content-box; }

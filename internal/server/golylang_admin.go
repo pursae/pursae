@@ -132,7 +132,7 @@ func (s *Server) golylangAdminView(c *gin.Context, v *adminView) {
 				cur.FlagHTML(), html.EscapeString(cur.Name), html.EscapeString(pllWithLang(c, "all"))))})
 		}
 	}
-	v.ExtraStyles += template.HTML(`<style id="golylang-admin-css">` + pllAdminCSS + `</style>`)
+	v.ExtraStyles += template.HTML(`<style id="golylang-admin-css">` + pllAdminCSS + "\n" + pllChipCSS + `</style>`)
 }
 
 const pllAdminCSS = `.pll-flag{font-size:16px;line-height:1;vertical-align:middle;font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif}
@@ -808,15 +808,6 @@ func (s *Server) pllColumnLangs(c *gin.Context) []*pllLanguage {
 	return out
 }
 
-func pllColumnHead(l *pllLanguage) template.HTML {
-	label := string(l.FlagHTML())
-	if label == "" {
-		label = html.EscapeString(l.Slug)
-	}
-	return template.HTML(fmt.Sprintf(`<th scope="col" class="manage-column column-language_%s">%s<span class="screen-reader-text">%s</span></th>`,
-		html.EscapeString(l.Slug), label, html.EscapeString(l.Name)))
-}
-
 // golylangPostColumns adds a column per language to edit.php: a tick for the post's own language, a pencil
 // for an existing translation and a plus to add one.
 func (s *Server) golylangPostColumns(c *gin.Context, d *postsListData, posts []*store.Post) {
@@ -827,10 +818,9 @@ func (s *Server) golylangPostColumns(c *gin.Context, d *postsListData, posts []*
 	if len(langs) == 0 {
 		return
 	}
-	for _, l := range langs {
-		d.PluginHeads = append(d.PluginHeads, pllColumnHead(l))
-	}
-	d.ColCount += len(langs)
+	heads := pllColumnHeads(langs) // golylang_columns.go: one per language, or one Translations column
+	d.PluginHeads = append(d.PluginHeads, heads...)
+	d.ColCount += len(heads)
 	ids := make([]int64, len(posts))
 	for i, p := range posts {
 		ids[i] = p.ID
@@ -852,24 +842,23 @@ func (s *Server) golylangPostColumns(c *gin.Context, d *postsListData, posts []*
 		if p.Status == "publish" {
 			d.Rows[i].TranslateURL = s.pllVisualRowAction(c, d.Rows[i].ViewURL, own) // golylang_visual.go
 		}
+		cells := make([]pllCell, 0, len(langs))
 		for _, l := range langs {
-			var cell string
+			name := html.EscapeString(l.Name)
 			switch {
 			case own == l.Slug:
-				cell = fmt.Sprintf(`<a href="/wp-admin/post?post=%d&amp;action=edit" class="pll_icon_tick" title="Edit this item"><span class="dashicons dashicons-yes" aria-hidden="true"></span><span class="screen-reader-text">Edit this item</span></a>`, p.ID)
+				cells = append(cells, pllCell{l: l, class: "pll_icon_tick", href: fmt.Sprintf("/wp-admin/post?post=%d&amp;action=edit", p.ID), icon: "yes", title: "Edit this item"})
 			case m[l.Slug] > 0 && outdated[m[l.Slug]]:
-				cell = fmt.Sprintf(`<a href="/wp-admin/post?post=%d&amp;action=edit" class="pll_icon_edit pll_icon_outdated" title="The translation in %s is older than its source: edit it"><span class="dashicons dashicons-update" aria-hidden="true"></span><span class="screen-reader-text">The translation in %s is outdated: edit it</span></a>`,
-					m[l.Slug], html.EscapeString(l.Name), html.EscapeString(l.Name))
+				cells = append(cells, pllCell{l: l, class: "pll_icon_edit pll_icon_outdated", href: fmt.Sprintf("/wp-admin/post?post=%d&amp;action=edit", m[l.Slug]), icon: "update",
+					title: "The translation in " + name + " is older than its source: edit it", srText: "The translation in " + name + " is outdated: edit it"})
 			case m[l.Slug] > 0:
-				cell = fmt.Sprintf(`<a href="/wp-admin/post?post=%d&amp;action=edit" class="pll_icon_edit" title="Edit the translation in %s"><span class="dashicons dashicons-edit" aria-hidden="true"></span><span class="screen-reader-text">Edit the translation in %s</span></a>`,
-					m[l.Slug], html.EscapeString(l.Name), html.EscapeString(l.Name))
+				cells = append(cells, pllCell{l: l, class: "pll_icon_edit", href: fmt.Sprintf("/wp-admin/post?post=%d&amp;action=edit", m[l.Slug]), icon: "edit", title: "Edit the translation in " + name})
 			default:
-				cell = fmt.Sprintf(`<a href="/wp-admin/post-new?post_type=%s&amp;from_post=%d&amp;new_lang=%s&amp;_wpnonce=%s" class="pll_icon_add" title="Add a translation in %s"><span class="dashicons dashicons-plus" aria-hidden="true"></span><span class="screen-reader-text">Add a translation in %s</span></a>`,
-					url.QueryEscape(p.Type), p.ID, url.QueryEscape(l.Slug), nonce, html.EscapeString(l.Name), html.EscapeString(l.Name))
+				cells = append(cells, pllCell{l: l, class: "pll_icon_add", icon: "plus", title: "Add a translation in " + name,
+					href: fmt.Sprintf("/wp-admin/post-new?post_type=%s&amp;from_post=%d&amp;new_lang=%s&amp;_wpnonce=%s", url.QueryEscape(p.Type), p.ID, url.QueryEscape(l.Slug), nonce)})
 			}
-			d.Rows[i].PluginCols = append(d.Rows[i].PluginCols, template.HTML(fmt.Sprintf(`<td class="language_%s column-language_%s" data-colname="%s">%s</td>`,
-				html.EscapeString(l.Slug), html.EscapeString(l.Slug), html.EscapeString(l.Name), cell)))
 		}
+		d.Rows[i].PluginCols = append(d.Rows[i].PluginCols, pllRowCells(cells)...)
 	}
 }
 
@@ -878,11 +867,9 @@ func (s *Server) golylangTermsList(c *gin.Context, tax string, d *termsData) {
 	if !s.golylangOn() || !s.pllTranslatedTaxonomy(tax) || len(s.pllLanguages(c)) == 0 {
 		return
 	}
-	langs := s.pllColumnLangs(c)
-	for _, l := range langs {
-		d.PluginHeads = append(d.PluginHeads, pllColumnHead(l))
-	}
-	d.ColCount += len(langs)
+	heads := pllColumnHeads(s.pllColumnLangs(c))
+	d.PluginHeads = append(d.PluginHeads, heads...)
+	d.ColCount += len(heads)
 	sel := s.pllCurrent(c)
 	from, _ := strconv.ParseInt(c.Query("from_tag"), 10, 64)
 	if nl := s.pllLang(c, c.Query("new_lang")); nl != nil {
@@ -919,20 +906,21 @@ func (s *Server) golylangTermCols(c *gin.Context, t *store.Term) []template.HTML
 	}
 	m := s.pllTranslations(c, pllTerm, t.ID)
 	own := s.pllObjLang(c, pllTerm, t.ID)
-	var out []template.HTML
-	for _, l := range s.pllColumnLangs(c) {
-		var cell string
+	langs := s.pllColumnLangs(c)
+	cells := make([]pllCell, 0, len(langs))
+	tax := url.QueryEscape(t.Taxonomy)
+	for _, l := range langs {
+		name := html.EscapeString(l.Name)
 		switch {
 		case own == l.Slug:
-			cell = fmt.Sprintf(`<a href="/wp-admin/term?taxonomy=%s&amp;tag_ID=%d" class="pll_icon_tick" title="Edit this item"><span class="dashicons dashicons-yes" aria-hidden="true"></span></a>`, url.QueryEscape(t.Taxonomy), t.ID)
+			cells = append(cells, pllCell{l: l, class: "pll_icon_tick", href: fmt.Sprintf("/wp-admin/term?taxonomy=%s&amp;tag_ID=%d", tax, t.ID), icon: "yes", title: "Edit this item"})
 		case m[l.Slug] > 0:
-			cell = fmt.Sprintf(`<a href="/wp-admin/term?taxonomy=%s&amp;tag_ID=%d" class="pll_icon_edit" title="Edit the translation in %s"><span class="dashicons dashicons-edit" aria-hidden="true"></span></a>`, url.QueryEscape(t.Taxonomy), m[l.Slug], html.EscapeString(l.Name))
+			cells = append(cells, pllCell{l: l, class: "pll_icon_edit", href: fmt.Sprintf("/wp-admin/term?taxonomy=%s&amp;tag_ID=%d", tax, m[l.Slug]), icon: "edit", title: "Edit the translation in " + name})
 		default:
-			cell = fmt.Sprintf(`<a href="/wp-admin/edit-tags?taxonomy=%s&amp;from_tag=%d&amp;new_lang=%s" class="pll_icon_add" title="Add a translation in %s"><span class="dashicons dashicons-plus" aria-hidden="true"></span></a>`, url.QueryEscape(t.Taxonomy), t.ID, url.QueryEscape(l.Slug), html.EscapeString(l.Name))
+			cells = append(cells, pllCell{l: l, class: "pll_icon_add", href: fmt.Sprintf("/wp-admin/edit-tags?taxonomy=%s&amp;from_tag=%d&amp;new_lang=%s", tax, t.ID, url.QueryEscape(l.Slug)), icon: "plus", title: "Add a translation in " + name})
 		}
-		out = append(out, template.HTML(fmt.Sprintf(`<td class="language_%s column-language_%s" data-colname="%s">%s</td>`, html.EscapeString(l.Slug), html.EscapeString(l.Slug), html.EscapeString(l.Name), cell)))
 	}
-	return out
+	return pllRowCells(cells)
 }
 
 // golylangTermFields are the Language and Translations rows of the term edit form.
