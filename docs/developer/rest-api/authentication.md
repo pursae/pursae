@@ -71,7 +71,7 @@ scope still cannot activate plugins.
 |-------|--------|-------------------|
 | `content` | `/wp/v2/posts`, `pages`, `blocks`, `categories`, `tags`, `comments`, `types`, `taxonomies`, `search`, `block-renderer`, `/web-builder/v2`, `/pll/v1`, `/batch/v1`, `/pursae/v1/forum` | post and page caps, `manage_categories`, `moderate_comments` (HTML is filtered as for a user without `unfiltered_html`; see below) |
 | `media` | `/wp/v2/media` | `upload_files` and the post caps attachments use |
-| `themes` | `/wp/v2/templates`, `template-parts`, `global-styles`, `themes`, `menus`, `menu-items`, `menu-locations`, `navigation`, `sidebars`, `widgets`, `/pursae/v1/themes` | `switch_themes`, `edit_theme_options`, `edit_themes`, `install_themes`, `delete_themes`, `unfiltered_html` |
+| `themes` | `/wp/v2/templates`, `template-parts`, `global-styles`, `themes`, `menus`, `menu-items`, `menu-locations`, `navigation`, `sidebars`, `widgets`, `/pursae/v1/themes`, `/pursae/v1/theme-library` | `switch_themes`, `edit_theme_options`, `edit_themes`, `install_themes`, `delete_themes`, `unfiltered_html` |
 | `plugins` | `/pursae/v1/plugins`, `/pursae/v1/updates` | `activate_plugins`, `install_plugins`, `delete_plugins` |
 | `cache` | `/pursae/v1/cache` | `manage_options` |
 | `seo` | `/seogo/v1`, `/pursae/v1/seo` | post caps, `manage_options`, the `seogo_*` caps |

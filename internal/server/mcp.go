@@ -372,8 +372,13 @@ var mcpTools = func() []*mcpTool {
 	add(&mcpTool{Name: "list_themes", Desc: "List installed themes and which one is active.", Method: http.MethodGet, Path: "/pursae/v1/themes"})
 	add(&mcpTool{Name: "activate_theme", Desc: "Switch the site to a theme.", Method: http.MethodPost, Path: "/pursae/v1/themes/{slug}/activate",
 		Props: map[string]any{"slug": theme}, Required: []string{"slug"}})
-	add(&mcpTool{Name: "install_theme", Desc: "Install a theme package (zip with theme.json, base64; see the theme-package docs).", Method: http.MethodPost, Path: "/pursae/v1/themes",
-		Props: map[string]any{"package": str("The theme zip, base64."), "activate": flag("Activate after installing.")}, Required: []string{"package"}})
+	add(&mcpTool{Name: "list_theme_library", Desc: "List the native themes install_theme can install by slug: the Pursae theme library and deleted bundled themes, with category, style, whether each has demo content, and what is installed or has an update.",
+		Method: http.MethodGet, Path: "/pursae/v1/theme-library",
+		Props: map[string]any{"search": str("Words to match in name, style, description and tags."), "category": str("A library category slug (blog, portfolio, restaurant, shop, …).")}})
+	add(&mcpTool{Name: "install_theme", Desc: "Install or update a theme. A native theme by slug (see list_theme_library): the site fetches it from the Pursae theme library itself, or puts a deleted bundled theme back; with demo it is also activated and its demo content imported. Or your own theme package: a zip with theme.json, base64 (see the theme-package docs). Give slug or package.",
+		Method: http.MethodPost, Path: "/pursae/v1/themes",
+		Props: map[string]any{"slug": str("A native theme's slug from list_theme_library."), "package": str("Your own theme zip, base64 (instead of slug)."),
+			"activate": flag("Activate after installing."), "demo": flag("With slug: activate the theme and import its demo content (pages, posts, media, menus, widgets). Only for themes list_theme_library shows with has_demo.")}})
 	add(&mcpTool{Name: "list_theme_files", Desc: "List a theme's editable files (CSS, JS, JSON, SVG, Go templates).", Method: http.MethodGet, Path: "/pursae/v1/themes/{slug}/files",
 		Props: map[string]any{"slug": theme}, Required: []string{"slug"}})
 	add(&mcpTool{Name: "read_theme_file", Desc: "Read a theme file.", Method: http.MethodGet, Path: "/pursae/v1/themes/{slug}/file",

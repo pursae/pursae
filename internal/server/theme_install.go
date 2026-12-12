@@ -614,68 +614,100 @@ func (s *Server) themeInstall(c *gin.Context) {
 	s.adminPage(c, "themes", "Add Themes", bodyClass, tpl, data, notices...)
 }
 
-// themeInstallAction is Add Themes › Install (and Update, and Install & Import Demo): a deleted
-// bundled theme is put back; a library theme is installed or updated through the package installer
-// and, with demo=1, activated and given its demo content.
+// themeInstallAction is Add Themes › Install (and Update, and Install & Import Demo): the panel's
+// face of installNativeTheme.
 func (s *Server) themeInstallAction(c *gin.Context) {
 	slug := c.Query("theme")
 	if !s.checkNonce(c, "install-theme_"+slug) {
 		s.denyNonce(c)
 		return
 	}
-	fail := func(msg string) {
+	res, err := s.installNativeTheme(c.Request.Context(), currentUser(c), slug, c.Query("demo") == "1")
+	if err != nil {
+		msg := err.Error()
+		if !errors.Is(err, errNativeThemeNotFound) && !errors.Is(err, errNativeThemeNoDemo) {
+			msg = "Installation failed: " + msg
+		}
 		c.Redirect(http.StatusFound, "/wp-admin/theme-install?error="+url.QueryEscape(msg))
+		return
 	}
-	if t := themeBySlug(slug); t != nil && t.Package == nil {
-		if err := s.restoreTheme(c, slug); err != nil {
-			fail(err.Error())
-			return
-		}
+	switch {
+	case res.DemoErr != nil:
+		c.Redirect(http.StatusFound, "/wp-admin/themes?activated=true&error="+url.QueryEscape("The demo content could not be imported: "+res.DemoErr.Error()))
+	case res.Demo != nil:
+		c.Redirect(http.StatusFound, "/wp-admin/themes?activated=true&"+res.Demo.query())
+	case res.Result == "updated":
+		c.Redirect(http.StatusFound, "/wp-admin/themes?updated="+url.QueryEscape(slug))
+	default:
 		c.Redirect(http.StatusFound, "/wp-admin/themes?installed="+url.QueryEscape(slug))
-		return
 	}
-	lt := s.libraryTheme(c, slug)
-	if lt == nil {
-		fail("The requested theme does not exist.")
-		return
-	}
-	u := currentUser(c)
-	demo := c.Query("demo") == "1"
-	if demo && (lt.Manifest.Demo == "" || !u.Can("switch_themes", nil) || !u.Can("import", nil)) {
-		fail("This theme’s demo content cannot be imported here.")
-		return
-	}
-	installed := themeBySlug(slug)
-	updated := false
-	if installed == nil || semverLess(installed.Version, lt.Manifest.Version) {
-		updated = installed != nil
-		t, err := s.installLibraryTheme(withExtActor(c.Request.Context(), u), lt)
-		if err != nil {
-			fail("Installation failed: " + err.Error())
-			return
+}
+
+var (
+	errNativeThemeNotFound = errors.New("The requested theme does not exist.")
+	errNativeThemeNoDemo   = errors.New("This theme’s demo content cannot be imported here.")
+)
+
+// nativeThemeInstall is what installNativeTheme did.
+type nativeThemeInstall struct {
+	Theme   *Theme
+	Result  string      // "restored" (a deleted bundled theme), "installed", "updated" or "current" (already up to date)
+	Demo    *demoReport // with demo: what was imported
+	DemoErr error       // with demo: the theme is installed and active, the import failed
+}
+
+// installNativeTheme installs a theme by slug, the way Add Themes › Install does, for the panel, the
+// REST API and MCP (install_theme with slug): a deleted bundled theme is put back; a library theme
+// (Pursae Manager, or PURSAE_THEME_LIBRARY_DIR) is downloaded by the site and installed or updated
+// through the package installer; with demo, the theme is then activated and given its demo content.
+// The caller checked install_themes; demo also needs switch_themes and import, checked here before
+// anything is installed.
+func (s *Server) installNativeTheme(ctx context.Context, u *store.User, slug string, demo bool) (*nativeThemeInstall, error) {
+	if t := themeBySlug(slug); t != nil && t.Package == nil {
+		if demo {
+			return nil, errNativeThemeNoDemo // bundled themes carry no demo content
 		}
-		installed = t
+		result := "current"
+		if s.themeDeleted(slug) {
+			if err := s.restoreTheme(ctx, slug); err != nil {
+				return nil, err
+			}
+			result = "restored"
+		}
+		return &nativeThemeInstall{Theme: t, Result: result}, nil
+	}
+	lt := s.libraryTheme(ctx, slug)
+	if lt == nil {
+		return nil, errNativeThemeNotFound
+	}
+	if demo && (lt.Manifest.Demo == "" || u == nil || !u.Can("switch_themes", nil) || !u.Can("import", nil)) {
+		return nil, errNativeThemeNoDemo
+	}
+	res := &nativeThemeInstall{Theme: themeBySlug(slug), Result: "current"}
+	if res.Theme == nil || semverLess(res.Theme.Version, lt.Manifest.Version) {
+		res.Result = "installed"
+		if res.Theme != nil {
+			res.Result = "updated"
+		}
+		t, err := s.installLibraryTheme(withExtActor(ctx, u), lt)
+		if err != nil {
+			return nil, err
+		}
+		res.Theme = t
 	}
 	if !demo {
-		if updated {
-			c.Redirect(http.StatusFound, "/wp-admin/themes?updated="+url.QueryEscape(slug))
-		} else {
-			c.Redirect(http.StatusFound, "/wp-admin/themes?installed="+url.QueryEscape(slug))
-		}
-		return
+		return res, nil
 	}
 	if s.activeTheme().Slug != slug {
-		if err := s.switchTheme(c, slug); err != nil {
-			fail(err.Error())
-			return
+		if err := s.switchTheme(ctx, slug); err != nil {
+			return nil, err
 		}
 	}
-	rep, err := s.importThemeDemo(c.Request.Context(), u.ID, installed)
-	if err != nil {
-		c.Redirect(http.StatusFound, "/wp-admin/themes?activated=true&error="+url.QueryEscape("The demo content could not be imported: "+err.Error()))
-		return
+	res.Demo, res.DemoErr = s.importThemeDemo(ctx, u.ID, res.Theme)
+	if res.DemoErr != nil {
+		res.Demo = nil
 	}
-	c.Redirect(http.StatusFound, "/wp-admin/themes?activated=true&"+rep.query())
+	return res, nil
 }
 
 // themeInstallRecommended is Add Themes › Library › Install recommended themes: the themes Pursae

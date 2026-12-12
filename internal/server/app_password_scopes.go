@@ -192,7 +192,7 @@ var appScopeRoutes = map[string]string{
 	"/wp/v2/media": "media", "/pursae/v1/media": "media",
 	"/wp/v2/templates": "themes", "/wp/v2/template-parts": "themes", "/wp/v2/global-styles": "themes", "/wp/v2/themes": "themes",
 	"/wp/v2/menus": "themes", "/wp/v2/menu-items": "themes", "/wp/v2/menu-locations": "themes", "/wp/v2/navigation": "themes",
-	"/wp/v2/sidebars": "themes", "/wp/v2/widgets": "themes", "/wp/v2/widget-types": "themes", "/pursae/v1/themes": "themes",
+	"/wp/v2/sidebars": "themes", "/wp/v2/widgets": "themes", "/wp/v2/widget-types": "themes", "/pursae/v1/themes": "themes", "/pursae/v1/theme-library": "themes",
 	"/pursae/v1/plugins": "plugins",
 	"/pursae/v1/cache":   "cache",
 	"/seogo/v1":          "seo", "/pursae/v1/seo": "seo",

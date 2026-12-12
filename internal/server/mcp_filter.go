@@ -15,7 +15,7 @@ func mcpToolRoute(t *mcpTool) string {
 // mcpRouteCaps are the capabilities a route's handlers need, by prefix (longest wins); a route
 // without an entry is not filtered by capability (its handler checks per object).
 var mcpRouteCaps = map[string]string{
-	"/pursae/v1/plugins": "activate_plugins", "/pursae/v1/themes": "switch_themes", "/pursae/v1/cache": "manage_options",
+	"/pursae/v1/plugins": "activate_plugins", "/pursae/v1/themes": "switch_themes", "/pursae/v1/theme-library": "install_themes", "/pursae/v1/cache": "manage_options",
 	"/pursae/v1/seo": "manage_options", "/pursae/v1/options": "manage_options", "/pursae/v1/headless": "manage_options",
 	"/wp/v2/settings": "manage_options", "/wp/v2/users": "list_users", "/pursae/v1/mcp/activity": "manage_options",
 	"/pursae/v1/health": "manage_options", "/pursae/v1/csp": "manage_options", "/pursae/v1/backups": "manage_options", "/pursae/v1/updates": "update_plugins",
