@@ -3,6 +3,7 @@ package server
 import (
 	"bytes"
 	"context"
+	"io"
 	"net/http"
 	"net/http/cookiejar"
 	"net/url"
@@ -109,9 +110,18 @@ func TestLoginLink(t *testing.T) {
 		t.Errorf("link with a hidden login: %q", link)
 	}
 	c = client()
-	if code, _, loc := get(t, c, link); code != http.StatusFound || !signedIn(c) {
-		t.Errorf("link with Pursae Security: %d -> %q", code, loc)
+	resp, err := c.Get(link)
+	if err != nil {
+		t.Fatal(err)
 	}
+	loc := resp.Header.Get("Location")
+	if resp.StatusCode != http.StatusFound || !signedIn(c) {
+		t.Errorf("link with Pursae Security: %d -> %q", resp.StatusCode, loc)
+	}
+	if resp.Header.Get("Referrer-Policy") != "no-referrer" {
+		t.Errorf("Referrer-Policy %q, want no-referrer", resp.Header.Get("Referrer-Policy"))
+	}
+	resp.Body.Close()
 	var n int
 	_ = srv.store.Pool.QueryRow(ctx, `SELECT count(*) FROM adminsec_log WHERE event = 'login_success' AND message LIKE '%one-time%'`).Scan(&n)
 	if n != 1 {
@@ -119,5 +129,33 @@ func TestLoginLink(t *testing.T) {
 	}
 	if code, body, _ := get(t, client(), ts.URL+"/wp-login?action=onetime&token="+tok); code == http.StatusOK && strings.Contains(body, `name="pwd"`) {
 		t.Error("a used link showed the hidden login form")
+	}
+
+	// An enabled second factor is asked: the link does not start a session, and the answer still
+	// withholds the token from the next request's Referer.
+	var bossID int64
+	if err := srv.store.Pool.QueryRow(ctx, `SELECT id FROM users WHERE login = 'boss'`).Scan(&bossID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := srv.store.Pool.Exec(ctx, `INSERT INTO adminsec_factors (user_id, email_enabled, email_address) VALUES ($1, true, 'boss@example.com')`, bossID); err != nil {
+		t.Fatal(err)
+	}
+	link = run(0, "user", "login-link", "boss", "--porcelain")
+	c = client()
+	resp, err = c.Get(link)
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, _ := io.ReadAll(resp.Body)
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusOK || signedIn(c) || !strings.Contains(string(body), `name="adminsec_token"`) {
+		t.Fatalf("link with 2FA: %d, signed in %v, body %.200q", resp.StatusCode, signedIn(c), body)
+	}
+	if resp.Header.Get("Referrer-Policy") != "no-referrer" {
+		t.Errorf("2FA Referrer-Policy %q, want no-referrer", resp.Header.Get("Referrer-Policy"))
+	}
+	_ = srv.store.Pool.QueryRow(ctx, `SELECT count(*) FROM adminsec_log WHERE event = 'login_success' AND message LIKE '%one-time%'`).Scan(&n)
+	if n != 1 {
+		t.Errorf("%d audit rows after a link that still needs a second factor", n)
 	}
 }

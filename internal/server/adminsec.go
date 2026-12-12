@@ -425,7 +425,9 @@ func (w *asWriter) finalize() {
 	if st.FrameOptions != "" {
 		h.Set("X-Frame-Options", st.FrameOptions)
 	}
-	if st.ReferrerPolicy != "" {
+	// A response that already asks for no-referrer keeps it. A one-time sign-in link sets that
+	// because its token is in the address; replacing it would send the token as Referer next.
+	if st.ReferrerPolicy != "" && !strings.EqualFold(h.Get("Referrer-Policy"), "no-referrer") {
 		h.Set("Referrer-Policy", st.ReferrerPolicy)
 	}
 	if st.PermissionsPolicy != "" {

@@ -8,8 +8,11 @@ package server
 // The token is 32 random bytes; only its SHA-256 is stored (a transient), and the request that uses it
 // deletes the row first, so a link works once even when two requests race. The link goes to the login
 // address (the hidden one when Pursae Security hides it; /wp-login then stays closed, so a link never
-// opens a way around the gate). A bad or used link is a normal request for the login page. With Pursae Security on, the sign-in is audited and its gates apply; the second
-// factor is not asked, as the panel that made the link already authenticated its user.
+// opens a way around the gate). A bad or used link is a normal request for the login page. With Pursae
+// Security on, the sign-in is audited and its gates apply. A user who has a second factor is sent to
+// that challenge instead of a session (a remembered device is honoured the same way as a password
+// login). The answer asks for Referrer-Policy: no-referrer so the token in the address is not sent
+// on the next request.
 //
 // PURSAE_LOGIN_LINKS=off (config.LoginLinksOff) switches the feature off: no link is made, and a link made
 // before does not sign in (it is not even looked up).
@@ -98,7 +101,20 @@ func (s *Server) loginWithLink(c *gin.Context) bool {
 		return false
 	}
 	if s.adminsecOn() { // audit, new-IP alert, forced password change and enrolment gates
-		s.asFinishLogin(c, u, false, g.RedirectTo, "a one-time sign-in link")
+		f := s.asFactors(c, u.ID)
+		// Same gate as a password login: an enabled second factor is asked, unless a remembered
+		// device may stand in for it. A passkey the role requires is never skipped that way.
+		passkeyRequired := f.Passkeys > 0 && strings.Contains(s.asLoad().required(u), "passkey")
+		if !f.any() || (!passkeyRequired && s.asRememberedDevice(c, u)) {
+			s.asFinishLogin(c, u, false, g.RedirectTo, "a one-time sign-in link")
+			return true
+		}
+		v := loginView{
+			Title: "Log In", Action: "login", SiteName: s.settings.String("blogname"),
+			HomeURL: s.links(c).HomeURL("/"), Login: u.Login, RedirectTo: g.RedirectTo,
+			CanRegister: s.settings.Bool("users_can_register"),
+		}
+		s.asStartChallenge(c, v, u, f, "login")
 		return true
 	}
 	ip := clientIP(c)
