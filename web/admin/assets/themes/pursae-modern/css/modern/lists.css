@@ -299,3 +299,16 @@ html:root body.admin-theme-pursae-modern #wpbody #the-comment-list tr.unapproved
 	html:root body.admin-theme-pursae-modern #wpbody table.comments :is(th, td).column-author { width: 20%; }
 }
 html:root body.admin-theme-pursae-modern #wpbody #the-comment-list td.column-author > a { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
+
+/* Golylang's Translations column (more than five languages, golylang_columns.go): flag chips that wrap.
+   The item's own language is a green chip, a missing translation a faded dashed one, an outdated amber. */
+html:root body.admin-theme-pursae-modern #wpbody table.wp-list-table :is(th, td).column-translations { width: 218px; }
+html:root body.admin-theme-pursae-modern #wpbody table.wp-list-table .pll-chips { gap: 4px; }
+html:root body.admin-theme-pursae-modern #wpbody table.wp-list-table .pll-chip { width: 28px; height: 24px; border: .5px solid var(--pm-h-row); border-radius: 7px; background: var(--pm-h-tray); color: var(--pm-h-ink-2); }
+html:root body.admin-theme-pursae-modern #wpbody table.wp-list-table .pll-chip:is(:hover, :focus-visible) { border-color: var(--pm-h-ink-3); background: var(--pm-h-hover); color: var(--pm-h-ink); }
+html:root body.admin-theme-pursae-modern #wpbody table.wp-list-table .pll-chip .pll-chip-state { background: var(--pm-h-card); box-shadow: none; }
+html:root body.admin-theme-pursae-modern #wpbody table.wp-list-table .pll-chip.pll_icon_tick { border-color: rgb(0 163 42 / .45); background: rgb(0 163 42 / .1); color: #008a20; }
+html:root body.admin-theme-pursae-modern #wpbody table.wp-list-table .pll-chip.pll_icon_outdated { border-color: rgb(219 166 23 / .5); background: rgb(219 166 23 / .14); color: #996800; }
+html:root body.admin-theme-pursae-modern #wpbody table.wp-list-table .pll-chip.pll_icon_add { border-style: dashed; background: transparent; }
+html.pm-content-dark body.admin-theme-pursae-modern #wpbody table.wp-list-table .pll-chip.pll_icon_tick { border-color: rgb(62 196 109 / .4); background: rgb(62 196 109 / .14); color: #5fd58a; }
+html.pm-content-dark body.admin-theme-pursae-modern #wpbody table.wp-list-table .pll-chip.pll_icon_outdated { color: #e8c15a; }

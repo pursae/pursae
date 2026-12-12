@@ -194,7 +194,14 @@
 <input type="hidden" name="csp_admin_scripts" value="0" /><label for="csp_admin_scripts"><input name="csp_admin_scripts" type="checkbox" id="csp_admin_scripts" value="1"{{if .AdminScripts}} checked="checked"{{end}} /> Run scripts that administrators added to content</label>
 <p class="description">Scripts in posts and pages, Custom HTML blocks and widgets, Web Builder HTML sections, the maintenance page and other stored settings get the nonce. Only users who may post unfiltered HTML can save a script; everyone else's markup is filtered. <strong>As in WordPress, that includes Editors and Shop Managers</strong>, so with this on a script saved from one of those accounts runs under the enforced policy too. Untick to block every stored script when the policy is enforced (the strictest setting).</p></fieldset></td>
 </tr>
+<tr class="csp-ads-row">
+<th scope="row">Ad and analytics scripts</th>
+<td><fieldset><legend class="screen-reader-text"><span>Ad and analytics scripts</span></legend>
+<input type="hidden" name="csp_ads_analytics" value="0" /><label for="csp_ads_analytics"><input name="csp_ads_analytics" type="checkbox" id="csp_ads_analytics" value="1" aria-describedby="csp_ads_analytics-description"{{if .AdsAnalytics}} checked="checked"{{end}} /> Allow third-party ad and analytics scripts (AdSense, Tag Manager)</label>
+<p class="description" id="csp_ads_analytics-description">Enforce mode only. A loader that carries the nonce, such as AdSense&#8217;s <code>adsbygoogle.js</code> or Tag Manager&#8217;s <code>gtm.js</code> in your theme&#8217;s template, may already load further scripts; this also lets pages <strong>connect to and load fonts from any https address</strong>, which those services need for measurement and ad verification, from hosts that change over time. It does not let any script run that lacks the nonce. Leave it off unless your site shows ads or uses Tag Manager.</p></fieldset></td>
+</tr>
 </table>
+<style>.wrap form:has(input[name="csp_mode"][value="enforce"]:not(:checked)) .csp-ads-row{opacity:.55}.wrap form:has(input[name="csp_mode"][value="enforce"]:not(:checked)) .csp-ads-row td{pointer-events:none}</style>
 <h2 class="title">Allowed external sources</h2>
 <p>Pages on this site may only connect to, and load fonts and stylesheets from, this site. Add the outside services your theme or content needs, one address per line: <code>https://host</code>, <code>https://host:port</code> or <code>https://*.example.com</code> (<code>wss://host</code> for connections). Images, media and embedded frames from any https address are already allowed; scripts are never opened here.</p>
 <p><strong>Addresses added here become reachable from every page of your site. Only add services you trust.</strong></p>

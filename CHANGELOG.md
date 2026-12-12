@@ -10,6 +10,20 @@ under a new `## [x.y.z] - YYYY-MM-DD` heading, which `tools/release.sh` publishe
 
 ## [Unreleased]
 
+## [0.8.3] - 2026-12-12
+
+### Added
+
+- **Content Security Policy: ad and analytics scripts.** New option in Settings › Security, "Allow third-party ad and analytics scripts (AdSense, Tag Manager)" (`csp_ads_analytics`, off by default, Enforce mode only): adds `connect-src 'self' https:` and `font-src 'self' data: https:` so AdSense and Tag Manager can measure and verify ads from hosts that change over time. It grants no script; changes go to the server log and the activity log (`csp_policy_changed`).
+- **Theme templates: `<script>` tags get the CSP nonce.** Scripts written in a theme package's template files (an AdSense or Tag Manager loader in `header.html`, inline snippets) carry the response's nonce, like the theme's `theme.json` scripts; content printed at run time does not. Templates can also write `nonce="{{.CSPNonce}}"`.
+
+### Changed
+
+- **Enforced CSP:** the front-end `script-src` is now `'nonce-…' 'strict-dynamic' https: 'self' 'unsafe-inline'` (the last three are fallbacks for old browsers only), so scripts loaded by a nonced loader run. Off and Report only send the same headers as before.
+- **Multi Language:** past five languages the posts, products, terms and media lists show one Translations column of flag chips instead of one column per language.
+- **Pursae Cookie:** the Banner design page fits the Classic admin (settings as stacked panels).
+- Dependencies: Go modules (minor), Web Builder packages (motion 15, lucide-react, Fontsource), Docker base image Alpine 3.25.
+
 ## [0.8.2] - 2026-12-12
 
 ### Added

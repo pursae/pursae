@@ -77,6 +77,7 @@ Every template receives the same **site view** (`.`):
 | `.CustomCSS` | string | Additional CSS (already printed in `.Head`) |
 | `.Theme`, `.ThemeURI` | | the theme (`.Theme.Name`, `.Theme.Version`) and `/wp-content/themes/<slug>` |
 | `.Data` | map | free-form data a bundled theme's Go code adds (`.Data.Classic`); empty for packages |
+| `.CSPNonce` | string | the Content-Security-Policy nonce of this response, for `<script nonce="{{.CSPNonce}}">` (inside `{{range}}` or `{{with}}`: `$.CSPNonce`). Each response, a page-cache hit included, gets its own value; see [Scripts and the CSP nonce](#scripts-and-the-csp-nonce) |
 
 ### Content
 
@@ -149,6 +150,7 @@ markup rather than building them from the file name.
 | `texturize s` | escape and apply `wptexturize()` to a plain string |
 | `query s` | URL-encode a query value |
 | `json v` | encode as JSON inside a `<script>` |
+| `cspNonce` | the whole `nonce="…"` attribute of this response: `<script {{cspNonce}}>` |
 | `version` | the Pursae version |
 
 ### Translatable strings
@@ -180,6 +182,37 @@ strings — translate the posts themselves.
 The theme package spec also lists WordPress-named helpers (`wp_head`, `wp_footer`, `body_class`,
 `post_class`, `the_content`, `wp_nav_menu`, `dynamic_sidebar`, `get_template_part`) as aliases of
 the fields and templates above; prefer the fields, which work in every theme.
+
+## Scripts and the CSP nonce
+
+With **Enforce** on (Settings › Security) browsers run only scripts that carry the response's
+nonce, and what those scripts load (`'strict-dynamic'`). In a theme package you rarely have to do
+anything for it:
+
+- `scripts` in `theme.json` are printed with the nonce.
+- Every `<script>` tag **written in your template files** gets the nonce when the templates are
+  parsed: an AdSense or Tag Manager loader in `header.html`, a JSON-LD block, a small inline
+  snippet. So this works as it is:
+
+  ```html
+  <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-…" crossorigin="anonymous"></script>
+  {{.Head}}</head>
+  ```
+
+  Scripts the loader adds (the Google ad and measurement scripts) are then allowed through
+  `'strict-dynamic'`, whatever host they come from. For the requests those scripts make, turn on
+  **Allow third-party ad and analytics scripts** (see
+  [Security](../operations/security.md)).
+- A tag that already names a nonce (`<script nonce="{{.CSPNonce}}">`, `<script {{cspNonce}}>`) is
+  left as written.
+- Only the template file's own markup is touched. Whatever a template prints at run time —
+  `{{.Content}}`, comments, widgets, `{{.Head}}`, a theme mod — is not: scripts in post content
+  follow the content rules (they run only when saved by a user with `unfiltered_html`, and only
+  with **Administrator scripts** on), and a script anywhere else is blocked. So do not build a
+  `<script>` out of a setting (`{{safe (theme_mod . "snippet")}}`): it gets no nonce.
+
+Theme packages are installed by administrators only, so their template code has the same trust as
+the scripts in `theme.json`.
 
 ## Patterns
 

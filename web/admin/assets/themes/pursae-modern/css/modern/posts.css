@@ -131,7 +131,7 @@ html:root body.admin-theme-pursae-modern.edit-php:is(.post-type-post, .post-type
 html:root body.admin-theme-pursae-modern.edit-php:is(.post-type-post, .post-type-page) #wpbody table.wp-list-table:is(.posts, .pages) > tbody > tr > td.column-tags:has(> span[aria-hidden]) { visibility: hidden; }
 
 /* Right-hand cells: fixed widths so every row lines up with the header. */
-html:root body.admin-theme-pursae-modern.edit-php:is(.post-type-post, .post-type-page) #wpbody table.wp-list-table:is(.posts, .pages) tr > :is([class*="column-language_"], .column-seogo-details, .column-comments, .column-date) {
+html:root body.admin-theme-pursae-modern.edit-php:is(.post-type-post, .post-type-page) #wpbody table.wp-list-table:is(.posts, .pages) tr > :is([class*="column-language_"], .column-translations, .column-seogo-details, .column-comments, .column-date) {
 	grid-row: 1 / 3;
 	align-self: center;
 	box-sizing: border-box;
@@ -141,6 +141,7 @@ html:root body.admin-theme-pursae-modern.edit-php:is(.post-type-post, .post-type
 html:root body.admin-theme-pursae-modern.edit-php:is(.post-type-post, .post-type-page) #wpbody table.wp-list-table:is(.posts, .pages) tr > [class*="column-language_"] { width: 30px; text-align: center; }
 html:root body.admin-theme-pursae-modern.edit-php:is(.post-type-post, .post-type-page) #wpbody table.wp-list-table:is(.posts, .pages) tr > [class*="column-language_"]:first-of-type,
 html:root body.admin-theme-pursae-modern.edit-php:is(.post-type-post, .post-type-page) #wpbody table.wp-list-table:is(.posts, .pages) tr > .column-author + * + * + [class*="column-language_"] { margin-left: 16px; }
+html:root body.admin-theme-pursae-modern.edit-php:is(.post-type-post, .post-type-page) #wpbody table.wp-list-table:is(.posts, .pages) tr > .column-translations { width: 218px; margin-left: 16px; }
 html:root body.admin-theme-pursae-modern.edit-php:is(.post-type-post, .post-type-page) #wpbody table.wp-list-table:is(.posts, .pages) tr > .column-seogo-details { width: 268px !important; margin-left: 20px; }
 html:root body.admin-theme-pursae-modern.edit-php:is(.post-type-post, .post-type-page) #wpbody table.wp-list-table:is(.posts, .pages) tr > .column-comments { width: 56px; text-align: center; }
 html:root body.admin-theme-pursae-modern.edit-php:is(.post-type-post, .post-type-page) #wpbody table.wp-list-table:is(.posts, .pages) tr > .column-date { width: 150px; padding-left: 8px; }
@@ -197,7 +198,7 @@ html:root body.admin-theme-pursae-modern.edit-php:is(.post-type-post, .post-type
 html:root body.admin-theme-pursae-modern.edit-php:is(.post-type-post, .post-type-page) #wpbody table.wp-list-table:is(.posts, .pages) thead > tr { border-bottom: .5px solid var(--pm-h-row); }
 html:root body.admin-theme-pursae-modern.edit-php:is(.post-type-post, .post-type-page) #wpbody table.wp-list-table:is(.posts, .pages) thead > tr > .column-title { grid-column: 2 / 6; grid-row: 1; padding-left: 0; }
 html:root body.admin-theme-pursae-modern.edit-php:is(.post-type-post, .post-type-page) #wpbody table.wp-list-table:is(.posts, .pages) thead > tr > :is(.column-author, .column-categories, .column-tags) { display: none; }
-html:root body.admin-theme-pursae-modern.edit-php:is(.post-type-post, .post-type-page) #wpbody table.wp-list-table:is(.posts, .pages) thead > tr > :is([class*="column-language_"], .column-seogo-details, .column-comments, .column-date) { grid-row: 1; }
+html:root body.admin-theme-pursae-modern.edit-php:is(.post-type-post, .post-type-page) #wpbody table.wp-list-table:is(.posts, .pages) thead > tr > :is([class*="column-language_"], .column-translations, .column-seogo-details, .column-comments, .column-date) { grid-row: 1; }
 html:root body.admin-theme-pursae-modern.edit-php:is(.post-type-post, .post-type-page) #wpbody table.wp-list-table:is(.posts, .pages) thead .seogo-col-title { font-size: 12px; }
 
 /* Quick / Bulk Edit keep WordPress's full-width row. */
@@ -210,7 +211,7 @@ html:root body.admin-theme-pursae-modern.edit-php:is(.post-type-post, .post-type
 	html:root body.admin-theme-pursae-modern.edit-php:is(.post-type-post, .post-type-page) #wpbody table.wp-list-table:is(.posts, .pages) tr > .column-seogo-details { width: 210px !important; margin-left: 12px; }
 }
 @media screen and (max-width: 1100px) {
-	html:root body.admin-theme-pursae-modern.edit-php:is(.post-type-post, .post-type-page) #wpbody table.wp-list-table:is(.posts, .pages) tr > [class*="column-language_"] { display: none; }
+	html:root body.admin-theme-pursae-modern.edit-php:is(.post-type-post, .post-type-page) #wpbody table.wp-list-table:is(.posts, .pages) tr > :is([class*="column-language_"], .column-translations) { display: none; }
 }
 /* Phones: one column — tile, title, meta, then SEO · comments · date on a line, actions always shown. */
 @media screen and (max-width: 782px) {

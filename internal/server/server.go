@@ -35,7 +35,7 @@ import (
 // Version is shown in the admin footer and the generator meta tag, sent to Pursae Manager and compared
 // with its core releases. It is a variable so release builds set it:
 // go build -ldflags "-X wpgo/internal/server.Version=0.2.0" ./cmd/wpgo
-var Version = "0.8.2"
+var Version = "0.8.3"
 
 type Server struct {
 	cfg      config.Config
@@ -551,9 +551,7 @@ func (s *Server) securityHeaders() gin.HandlerFunc {
 				"worker-src 'self' blob:; connect-src 'self'; frame-src 'self' https: blob:; object-src 'none'; base-uri 'self'; frame-ancestors 'self'; form-action 'self'")
 			cspReportOnly(h, mode, true)
 		} else {
-			h.Set("Content-Security-Policy", "default-src 'self'; img-src 'self' data: https:; media-src 'self' https:; "+
-				"style-src 'self' 'unsafe-inline'; font-src 'self' data:; script-src "+cspScriptSrc(mode, false)+"; "+
-				"frame-src 'self' https:; object-src 'none'; base-uri 'self'; frame-ancestors 'self'; form-action 'self'")
+			h.Set("Content-Security-Policy", s.cspFrontPolicy(mode)) // csp_nonce.go
 			cspReportOnly(h, mode, false)
 			if !strings.HasPrefix(p, "/wp-json") {
 				s.cspAllowExtra(c) // the site's allowed external sources (csp_extra.go); merged into HTML responses only

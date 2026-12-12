@@ -63,6 +63,7 @@ var asEventLabels = [][2]string{
 	{"theme_switched", "Theme switched"},
 	{"settings_updated", "Settings changed"},
 	{"csp_sources_changed", "Allowed external sources changed"},
+	{"csp_policy_changed", "Content Security Policy changed"},
 	{"adminsec_settings", "Pursae Security settings changed"},
 	{"firewall_blocked", "Request blocked by the firewall"},
 	{"rate_limited", "Rate limit reached"},
