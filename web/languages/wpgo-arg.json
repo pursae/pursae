@@ -4572,14 +4572,6 @@
  "Built into the binary. Switch on what you need from the Plugins screen.": "Integrau en o binario. Activa o que necesites dende a pantalla de Plugins.",
  "Ecosystem": "Ecosistema",
  "Everything around the core: marketplace, packages, SDK, themes and docs.": "Tot o que ye arredol d'o nucleo: mercau, paquetes, SDK, temas y documentación.",
- "Our team": "O nuestro equipo",
- "The small team that builds, tests and designs Pursae.": "O chiquet equipo que construye, prebea y diseña Pursae.",
- "Co-Founder, Engineering": "Cofundador, Ingenieria",
- "Co-Founder, Design & Strategy": "Cofundador, Diseño y Estrategia",
- "AI System Architect": "Arquitecto de sistemas d'IA",
- "Could it be you?": "Podría estar-ie tu?",
- "Frontend Developer wanted": "Se busca desarrollador frontend",
- "Apply →": "Aplicar →",
  "Import HTML site": "Importar puesto HTML",
  "Start over": "Tornar a empecipiar",
  "Upload the zip of a finished static website (its HTML pages with their CSS, JavaScript, fonts and images). Pursae Web Builder imports every page one to one as code sections, splits the shared header and footer into Theme Builder templates and keeps the design's files as a design kit. Nothing is written to your site until you start the import.": "Puya o zip d'un puesto web estatico acabau (as suyas pachinas HTML con os suyos CSS, JavaScript, tipos de letra y imáchens). Pursae Web Builder importa cada pachina una a una como seccions de codigo, divide a capitera y o piet de pachina compartius en plantillas d'o Constructor de temas y guarda os fichers d'o diseño como kit de diseño. No s'escribe cosa en o tuyo puesto dica que empeciptes a importación.",
@@ -5030,5 +5022,6 @@
  "Where a template shows (its display conditions) and its priority are set after it is created, from the template list.": "Án s’amuestra una plantilla (as suyas condicions de visualización) y a suya prioridat se definen dimpués de creyar-la, dende a lista de plantillas.",
  "Where should it show?": "An s'ha de veyer?",
  "Your site has no design yet, so visitors see a short “getting ready” page. Set it up from the admin panel: it takes a few minutes.": "O tuyo puesto no tiene encara garra diseño, asinas que os visitants veyen una pachina curta de «se ye aparellando». Configura-lo dende o panel d’administración: leva bells minutos.",
- "Your site has no designs yet. How would you like to start?": "O tuyo puesto no tiene encara garra diseño. Cómo quiers empecipiar?"
+ "Your site has no designs yet. How would you like to start?": "O tuyo puesto no tiene encara garra diseño. Cómo quiers empecipiar?",
+ "Managed Pursae sites with SSL. Join the beta: the first 6 months are free.": "Puestos Pursae chestionaus con SSL. Une-te a la beta: os primers 6 meses son de baldes."
 }

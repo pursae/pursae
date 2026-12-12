@@ -4572,14 +4572,6 @@
  "Built into the binary. Switch on what you need from the Plugins screen.": "Intégré au binaire. Activez ce dont vous avez besoin depuis l’écran des extensions.",
  "Ecosystem": "Écosystème",
  "Everything around the core: marketplace, packages, SDK, themes and docs.": "Tout ce qui entoure le noyau : marketplace, paquets, SDK, thèmes et documentation.",
- "Our team": "Notre équipe",
- "The small team that builds, tests and designs Pursae.": "La petite équipe qui construit, teste et conçoit Pursae.",
- "Co-Founder, Engineering": "Cofondateur, ingénierie",
- "Co-Founder, Design & Strategy": "Cofondatrice, design et stratégie",
- "AI System Architect": "Architecte système IA",
- "Could it be you?": "Et si c’était vous ?",
- "Frontend Developer wanted": "Développeur front-end recherché",
- "Apply →": "Postuler →",
  "Import HTML site": "Importer un site HTML",
  "Start over": "Recommencer",
  "Upload the zip of a finished static website (its HTML pages with their CSS, JavaScript, fonts and images). Pursae Web Builder imports every page one to one as code sections, splits the shared header and footer into Theme Builder templates and keeps the design's files as a design kit. Nothing is written to your site until you start the import.": "Téléversez le zip d’un site web statique terminé (ses pages HTML avec leurs CSS, JavaScript, polices et images). Pursae Web Builder importe chaque page à l’identique sous forme de sections de code, sépare l’entête et le pied de page communs en modèles du Theme Builder et conserve les fichiers du design sous forme de kit de design. Rien n’est écrit sur votre site tant que vous ne lancez pas l’importation.",
@@ -5030,5 +5022,6 @@
  "Where a template shows (its display conditions) and its priority are set after it is created, from the template list.": "L’endroit où un modèle s’affiche (ses conditions d’affichage) et sa priorité se règlent après sa création, depuis la liste des modèles.",
  "Where should it show?": "Où l’afficher ?",
  "Your site has no design yet, so visitors see a short “getting ready” page. Set it up from the admin panel: it takes a few minutes.": "Votre site n’a pas encore de conception, les visiteurs voient donc une courte page « en préparation ». Configurez-le depuis l’administration : cela ne prend que quelques minutes.",
- "Your site has no designs yet. How would you like to start?": "Votre site n’a pas encore de conception. Comment souhaitez-vous commencer ?"
+ "Your site has no designs yet. How would you like to start?": "Votre site n’a pas encore de conception. Comment souhaitez-vous commencer ?",
+ "Managed Pursae sites with SSL. Join the beta: the first 6 months are free.": "Sites Pursae gérés avec SSL. Rejoignez la bêta : les 6 premiers mois sont gratuits."
 }

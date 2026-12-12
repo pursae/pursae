@@ -4565,14 +4565,6 @@
  "Built into the binary. Switch on what you need from the Plugins screen.": "바이너리에 내장되어 있습니다. 플러그인 화면에서 필요한 기능을 켜세요.",
  "Ecosystem": "생태계",
  "Everything around the core: marketplace, packages, SDK, themes and docs.": "코어를 둘러싼 모든 것: 마켓플레이스, 패키지, SDK, 테마, 문서.",
- "Our team": "우리 팀",
- "The small team that builds, tests and designs Pursae.": "Pursae를 만들고, 테스트하고, 디자인하는 소규모 팀입니다.",
- "Co-Founder, Engineering": "공동 창업자, 엔지니어링",
- "Co-Founder, Design & Strategy": "공동 창업자, 디자인 및 전략",
- "AI System Architect": "AI 시스템 아키텍트",
- "Could it be you?": "당신이 될 수도 있습니다",
- "Frontend Developer wanted": "프론트엔드 개발자 모집",
- "Apply →": "지원하기 →",
  "Import HTML site": "HTML 사이트 가져오기",
  "Start over": "처음부터 다시 시작",
  "Upload the zip of a finished static website (its HTML pages with their CSS, JavaScript, fonts and images). Pursae Web Builder imports every page one to one as code sections, splits the shared header and footer into Theme Builder templates and keeps the design's files as a design kit. Nothing is written to your site until you start the import.": "완성된 정적 웹사이트(HTML 페이지와 CSS, JavaScript, 글꼴, 이미지)의 zip 파일을 업로드하세요. Pursae Web Builder는 모든 페이지를 코드 섹션으로 그대로 가져오고, 공통 헤더와 푸터를 테마 빌더 템플릿으로 분리하며, 디자인 파일은 디자인 키트로 보관합니다. 가져오기를 시작하기 전에는 사이트에 아무것도 기록되지 않습니다.",
@@ -5023,5 +5015,6 @@
  "Where a template shows (its display conditions) and its priority are set after it is created, from the template list.": "템플릿이 표시되는 위치(표시 조건)와 우선순위는 템플릿을 만든 후 템플릿 목록에서 설정합니다.",
  "Where should it show?": "어디에 표시할까요?",
  "Your site has no design yet, so visitors see a short “getting ready” page. Set it up from the admin panel: it takes a few minutes.": "사이트에 아직 디자인이 없어서 방문자에게는 짧은 ‘준비 중’ 페이지가 표시됩니다. 관리자 패널에서 설정하세요. 몇 분이면 됩니다.",
- "Your site has no designs yet. How would you like to start?": "사이트에 아직 디자인이 없습니다. 어떻게 시작하시겠습니까?"
+ "Your site has no designs yet. How would you like to start?": "사이트에 아직 디자인이 없습니다. 어떻게 시작하시겠습니까?",
+ "Managed Pursae sites with SSL. Join the beta: the first 6 months are free.": "SSL이 포함된 관리형 Pursae 사이트. 베타에 참여하세요. 처음 6개월은 무료입니다."
 }

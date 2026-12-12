@@ -4572,14 +4572,6 @@
  "Built into the binary. Switch on what you need from the Plugins screen.": "বাইনাৰীৰ ভিতৰতে নিৰ্মিত। প্লাগইন পৰ্দাৰ পৰা যি লাগে চালু কৰক।",
  "Ecosystem": "ইকোছিষ্টেম",
  "Everything around the core: marketplace, packages, SDK, themes and docs.": "মূলৰ চাৰিওফালে থকা সকলো: মাৰ্কেটপ্লেচ, পেকেজ, SDK, থীম আৰু ডকুমেণ্টেচন।",
- "Our team": "আমাৰ দল",
- "The small team that builds, tests and designs Pursae.": "Pursae নিৰ্মাণ, পৰীক্ষা আৰু ডিজাইন কৰা সৰু দলটো।",
- "Co-Founder, Engineering": "সহ-প্ৰতিষ্ঠাপক, ইঞ্জিনিয়াৰিং",
- "Co-Founder, Design & Strategy": "সহ-প্ৰতিষ্ঠাপক, ডিজাইন আৰু কৌশল",
- "AI System Architect": "AI ছিষ্টেম আৰ্কিটেক্ট",
- "Could it be you?": "আপুনিয়ে হ'ব পাৰে নেকি?",
- "Frontend Developer wanted": "ফ্ৰণ্টএণ্ড ডেভেলপাৰ লাগিব",
- "Apply →": "আবেদন কৰক →",
  "Import HTML site": "HTML ছাইট আমদানি কৰক",
  "Start over": "আকৌ আৰম্ভ কৰক",
  "Upload the zip of a finished static website (its HTML pages with their CSS, JavaScript, fonts and images). Pursae Web Builder imports every page one to one as code sections, splits the shared header and footer into Theme Builder templates and keeps the design's files as a design kit. Nothing is written to your site until you start the import.": "এখন সম্পূৰ্ণ স্থিৰ ৱেবছাইটৰ zip আপল'ড কৰক (ইয়াৰ HTML পৃষ্ঠাসমূহ CSS, JavaScript, ফণ্ট আৰু ছবিসহ)। Pursae Web Builder-এ প্ৰতিখন পৃষ্ঠা এটাৰ পিছত এটা কোড শাখা হিচাপে আমদানি কৰে, ভাগ-বতৰা হেডাৰ আৰু ফুটাৰ Theme Builder টেমপ্লেটত ভাগ কৰে আৰু ডিজাইনৰ ফাইলসমূহ ডিজাইন কিট হিচাপে ৰাখে। আপুনি আমদানি আৰম্ভ নকৰালৈকে আপোনাৰ ছাইটত একো লিখা নহয়।",
@@ -5030,5 +5022,6 @@
  "Where a template shows (its display conditions) and its priority are set after it is created, from the template list.": "টেমপ্লেট ক’ত দেখা যায় (ইয়াৰ প্ৰদৰ্শনৰ চৰ্ত) আৰু ইয়াৰ অগ্ৰাধিকাৰ ইয়াক সৃষ্টি কৰাৰ পিছত টেমপ্লেট তালিকাৰ পৰা ছেট কৰা হয়।",
  "Where should it show?": "ই ক'ত দেখুৱাব?",
  "Your site has no design yet, so visitors see a short “getting ready” page. Set it up from the admin panel: it takes a few minutes.": "আপোনাৰ ছাইটত এতিয়ালৈকে কোনো ডিজাইন নাই, সেয়েহে দৰ্শকসকলে এটা চমু “সাজু কৰা হৈছে” পৃষ্ঠা দেখে। প্ৰশাসনিক পেনেলৰ পৰা ইয়াক ছেট আপ কৰক: ইয়াত কেইমিনিটমান লাগে।",
- "Your site has no designs yet. How would you like to start?": "আপোনাৰ ছাইটত এতিয়ালৈকে কোনো ডিজাইন নাই। আপুনি কেনেকৈ আৰম্ভ কৰিব বিচাৰে?"
+ "Your site has no designs yet. How would you like to start?": "আপোনাৰ ছাইটত এতিয়ালৈকে কোনো ডিজাইন নাই। আপুনি কেনেকৈ আৰম্ভ কৰিব বিচাৰে?",
+ "Managed Pursae sites with SSL. Join the beta: the first 6 months are free.": "SSL সহ পৰিচালিত Pursae ছাইট। বিটাত যোগদান কৰক: প্ৰথম 6 মাহ বিনামূলীয়া।"
 }

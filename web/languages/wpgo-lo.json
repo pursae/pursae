@@ -4565,14 +4565,6 @@
  "Built into the binary. Switch on what you need from the Plugins screen.": "ຝັງໃນໄບນາຣີ. ເປີດສິ່ງທີ່ທ່ານຕ້ອງການຈາກໜ້າປລັກອິນ.",
  "Ecosystem": "ລະບົບນິເວດ",
  "Everything around the core: marketplace, packages, SDK, themes and docs.": "ທຸກຢ່າງອ້ອມຮອບແກນຫຼັກ: ຕະຫຼາດ, ແພັກເກັດ, SDK, ທີມ ແລະເອກະສານ.",
- "Our team": "ທີມງານຂອງເຮົາ",
- "The small team that builds, tests and designs Pursae.": "ທີມງານນ້ອຍທີ່ສ້າງ, ທົດສອບ ແລະອອກແບບ Pursae.",
- "Co-Founder, Engineering": "ຜູ້ຮ່ວມກໍ່ຕັ້ງ, ວິສະວະກຳ",
- "Co-Founder, Design & Strategy": "ຜູ້ຮ່ວມກໍ່ຕັ້ງ, ການອອກແບບແລະຍຸດທະສາດ",
- "AI System Architect": "ສະຖາປະນິກລະບົບ AI",
- "Could it be you?": "ອາດຈະແມ່ນທ່ານ?",
- "Frontend Developer wanted": "ຮັບສະໝັກນັກພັດທະນາ Frontend",
- "Apply →": "ສະໝັກ →",
  "Import HTML site": "ນຳເຂົ້າເວັບໄຊ HTML",
  "Start over": "ເລີ່ມໃໝ່",
  "Upload the zip of a finished static website (its HTML pages with their CSS, JavaScript, fonts and images). Pursae Web Builder imports every page one to one as code sections, splits the shared header and footer into Theme Builder templates and keeps the design's files as a design kit. Nothing is written to your site until you start the import.": "ອັບໂຫຼດໄຟລ໌ zip ຂອງເວັບໄຊສະຖິດທີ່ສຳເລັດແລ້ວ (ໜ້າ HTML ພ້ອມ CSS, JavaScript, ຟອນ ແລະຮູບພາບ). Pursae Web Builder ນຳເຂົ້າທຸກໜ້າແບບໜຶ່ງຕໍ່ໜຶ່ງເປັນສ່ວນໂຄດ, ແຍກສ່ວນຫົວແລະສ່ວນທ້າຍທີ່ໃຊ້ຮ່ວມກັນເປັນແມ່ແບບຕົວສ້າງທີມ ແລະເກັບໄຟລ໌ຂອງການອອກແບບໄວ້ເປັນຊຸດອອກແບບ. ຈະບໍ່ມີຫຍັງຖືກຂຽນລົງເວັບໄຊຂອງທ່ານຈົນກວ່າທ່ານຈະເລີ່ມນຳເຂົ້າ.",
@@ -5023,5 +5015,6 @@
  "Where a template shows (its display conditions) and its priority are set after it is created, from the template list.": "ບ່ອນທີ່ແມ່ແບບສະແດງ (ເງື່ອນໄຂການສະແດງ) ແລະ ລຳດັບຄວາມສຳຄັນຂອງມັນ ຈະຖືກຕັ້ງຫຼັງຈາກສ້າງແລ້ວ ຈາກລາຍການແມ່ແບບ.",
  "Where should it show?": "ຄວນສະແດງຢູ່ໃສ?",
  "Your site has no design yet, so visitors see a short “getting ready” page. Set it up from the admin panel: it takes a few minutes.": "ເວັບໄຊຂອງທ່ານຍັງບໍ່ມີການອອກແບບ, ສະນັ້ນຜູ້ເຂົ້າຊົມຈະເຫັນໜ້າ “ກຳລັງກຽມພ້ອມ” ສັ້ນໆ. ຕັ້ງຄ່າມັນຈາກແຜງຜູ້ດູແລ: ໃຊ້ເວລາພຽງບໍ່ເທົ່າໃດນາທີ.",
- "Your site has no designs yet. How would you like to start?": "ເວັບໄຊຂອງທ່ານຍັງບໍ່ມີການອອກແບບ. ທ່ານຕ້ອງການເລີ່ມຕົ້ນແນວໃດ?"
+ "Your site has no designs yet. How would you like to start?": "ເວັບໄຊຂອງທ່ານຍັງບໍ່ມີການອອກແບບ. ທ່ານຕ້ອງການເລີ່ມຕົ້ນແນວໃດ?",
+ "Managed Pursae sites with SSL. Join the beta: the first 6 months are free.": "ເວັບໄຊ Pursae ທີ່ມີການຈັດການພ້ອມ SSL. ເຂົ້າຮ່ວມເບຕາ: 6 ເດືອນທຳອິດແມ່ນຟຣີ."
 }

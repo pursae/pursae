@@ -4572,14 +4572,6 @@
  "Built into the binary. Switch on what you need from the Plugins screen.": "ಬೈನರಿಯೊಳಗೇ ಅಂತರ್ಗತ. ಪ್ಲಗಿನ್‌ಗಳ ಪರದೆಯಿಂದ ನಿಮಗೆ ಬೇಕಾದದ್ದನ್ನು ಆನ್ ಮಾಡಿ.",
  "Ecosystem": "ಪರಿಸರ ವ್ಯವಸ್ಥೆ",
  "Everything around the core: marketplace, packages, SDK, themes and docs.": "ಕೋರ್ ಸುತ್ತಲಿನ ಎಲ್ಲವೂ: ಮಾರ್ಕೆಟ್‌ಪ್ಲೇಸ್, ಪ್ಯಾಕೇಜ್‌ಗಳು, SDK, ಥೀಮ್‌ಗಳು ಮತ್ತು ಡಾಕ್ಸ್.",
- "Our team": "ನಮ್ಮ ತಂಡ",
- "The small team that builds, tests and designs Pursae.": "Pursae ಅನ್ನು ನಿರ್ಮಿಸುವ, ಪರೀಕ್ಷಿಸುವ ಮತ್ತು ವಿನ್ಯಾಸಗೊಳಿಸುವ ಸಣ್ಣ ತಂಡ.",
- "Co-Founder, Engineering": "ಸಹ-ಸಂಸ್ಥಾಪಕ, ಇಂಜಿನಿಯರಿಂಗ್",
- "Co-Founder, Design & Strategy": "ಸಹ-ಸಂಸ್ಥಾಪಕ, ವಿನ್ಯಾಸ ಮತ್ತು ಕಾರ್ಯತಂತ್ರ",
- "AI System Architect": "AI ಸಿಸ್ಟಮ್ ಆರ್ಕಿಟೆಕ್ಟ್",
- "Could it be you?": "ಅದು ನೀವೇ ಆಗಿರಬಹುದೇ?",
- "Frontend Developer wanted": "ಫ್ರಂಟೆಂಡ್ ಡೆವಲಪರ್ ಬೇಕಾಗಿದ್ದಾರೆ",
- "Apply →": "ಅರ್ಜಿ ಸಲ್ಲಿಸಿ →",
  "Import HTML site": "HTML ಸೈಟ್ ಆಮದು ಮಾಡಿ",
  "Start over": "ಮತ್ತೆ ಪ್ರಾರಂಭಿಸಿ",
  "Upload the zip of a finished static website (its HTML pages with their CSS, JavaScript, fonts and images). Pursae Web Builder imports every page one to one as code sections, splits the shared header and footer into Theme Builder templates and keeps the design's files as a design kit. Nothing is written to your site until you start the import.": "ಮುಗಿದ ಸ್ಥಿರ ವೆಬ್‌ಸೈಟ್‌ನ (ಅದರ HTML ಪುಟಗಳು ಮತ್ತು CSS, JavaScript, ಫಾಂಟ್‌ಗಳು ಹಾಗೂ ಚಿತ್ರಗಳು) ಜಿಪ್ ಅನ್ನು ಅಪ್‌ಲೋಡ್ ಮಾಡಿ. Pursae Web Builder ಪ್ರತಿ ಪುಟವನ್ನು ಕೋಡ್ ವಿಭಾಗಗಳಾಗಿ ಯಥಾವತ್ತಾಗಿ ಆಮದು ಮಾಡುತ್ತದೆ, ಹಂಚಿಕೆಯ ಹೆಡರ್ ಮತ್ತು ಫೂಟರ್ ಅನ್ನು ಥೀಮ್ ಬಿಲ್ಡರ್ ಟೆಂಪ್ಲೇಟ್‌ಗಳಾಗಿ ವಿಭಜಿಸುತ್ತದೆ ಮತ್ತು ವಿನ್ಯಾಸದ ಫೈಲ್‌ಗಳನ್ನು ಡಿಸೈನ್ ಕಿಟ್ ಆಗಿ ಇಟ್ಟುಕೊಳ್ಳುತ್ತದೆ. ನೀವು ಆಮದು ಪ್ರಾರಂಭಿಸುವವರೆಗೆ ನಿಮ್ಮ ಸೈಟ್‌ಗೆ ಏನೂ ಬರೆಯಲಾಗುವುದಿಲ್ಲ.",
@@ -5030,5 +5022,6 @@
  "Where a template shows (its display conditions) and its priority are set after it is created, from the template list.": "ಟೆಂಪ್ಲೇಟ್ ಎಲ್ಲಿ ತೋರಿಸುತ್ತದೆ (ಅದರ ಪ್ರದರ್ಶನ ಷರತ್ತುಗಳು) ಮತ್ತು ಅದರ ಆದ್ಯತೆಯನ್ನು ಅದನ್ನು ರಚಿಸಿದ ನಂತರ ಟೆಂಪ್ಲೇಟ್ ಪಟ್ಟಿಯಿಂದ ಹೊಂದಿಸಲಾಗುತ್ತದೆ.",
  "Where should it show?": "ಇದು ಎಲ್ಲಿ ಕಾಣಿಸಬೇಕು?",
  "Your site has no design yet, so visitors see a short “getting ready” page. Set it up from the admin panel: it takes a few minutes.": "ನಿಮ್ಮ ಸೈಟ್‌ಗೆ ಇನ್ನೂ ವಿನ್ಯಾಸವಿಲ್ಲ, ಆದ್ದರಿಂದ ಸಂದರ್ಶಕರು ಚಿಕ್ಕ “ಸಿದ್ಧವಾಗುತ್ತಿದೆ” ಪುಟವನ್ನು ನೋಡುತ್ತಾರೆ. ಆಡಳಿತ ಫಲಕದಿಂದ ಅದನ್ನು ಹೊಂದಿಸಿ: ಇದಕ್ಕೆ ಕೆಲವೇ ನಿಮಿಷಗಳು ಬೇಕು.",
- "Your site has no designs yet. How would you like to start?": "ನಿಮ್ಮ ಸೈಟ್‌ನಲ್ಲಿ ಇನ್ನೂ ಯಾವುದೇ ವಿನ್ಯಾಸಗಳಿಲ್ಲ. ನೀವು ಹೇಗೆ ಪ್ರಾರಂಭಿಸಲು ಬಯಸುತ್ತೀರಿ?"
+ "Your site has no designs yet. How would you like to start?": "ನಿಮ್ಮ ಸೈಟ್‌ನಲ್ಲಿ ಇನ್ನೂ ಯಾವುದೇ ವಿನ್ಯಾಸಗಳಿಲ್ಲ. ನೀವು ಹೇಗೆ ಪ್ರಾರಂಭಿಸಲು ಬಯಸುತ್ತೀರಿ?",
+ "Managed Pursae sites with SSL. Join the beta: the first 6 months are free.": "SSL ಜೊತೆಗೆ ನಿರ್ವಹಿತ Pursae ಸೈಟ್‌ಗಳು. ಬೀಟಾಗೆ ಸೇರಿ: ಮೊದಲ 6 ತಿಂಗಳು ಉಚಿತ."
 }

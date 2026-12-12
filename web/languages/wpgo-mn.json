@@ -4572,14 +4572,6 @@
  "Built into the binary. Switch on what you need from the Plugins screen.": "Хоёртын файлд суулгагдсан. Хэрэгтэйгээ Плагинууд дэлгэцээс асаана уу.",
  "Ecosystem": "Экосистем",
  "Everything around the core: marketplace, packages, SDK, themes and docs.": "Цөмийг тойрсон бүх зүйл: зах зээл, багцууд, SDK, загварууд, баримтжуулалт.",
- "Our team": "Манай баг",
- "The small team that builds, tests and designs Pursae.": "Pursae-г бүтээж, турших, зохиомжилдог жижиг баг.",
- "Co-Founder, Engineering": "Хамтран үүсгэгч, Инженерчлэл",
- "Co-Founder, Design & Strategy": "Хамтран үүсгэгч, Дизайн ба стратеги",
- "AI System Architect": "ХМ системийн архитектор",
- "Could it be you?": "Чи байж болох уу?",
- "Frontend Developer wanted": "Фронтенд хөгжүүлэгч хайж байна",
- "Apply →": "Өргөдөл гаргах →",
  "Import HTML site": "HTML сайт импортлох",
  "Start over": "Дахин эхлэх",
  "Upload the zip of a finished static website (its HTML pages with their CSS, JavaScript, fonts and images). Pursae Web Builder imports every page one to one as code sections, splits the shared header and footer into Theme Builder templates and keeps the design's files as a design kit. Nothing is written to your site until you start the import.": "Дууссан статик вэбсайтын zip-ийг байршуулна уу (HTML хуудсууд, CSS, JavaScript, фонт, зураг). Pursae Web Builder хуудас бүрийг код хэсэг болгон нэг нэгээр нь импортолж, нийтлэг толгой, хөлийг Theme Builder темплейт болгон салгаж, дизайны файлуудыг дизайны иж бүрдэл болгон хадгална. Та импортыг эхлүүлэх хүртэл сайтад юу ч бичигдэхгүй.",
@@ -5030,5 +5022,6 @@
  "Where a template shows (its display conditions) and its priority are set after it is created, from the template list.": "Загвар хаана харагдах (харуулах нөхцөл) болон түүний эрэмбийг үүсгэсний дараа загварын жагсаалтаас тохируулна.",
  "Where should it show?": "Хаана харуулах вэ?",
  "Your site has no design yet, so visitors see a short “getting ready” page. Set it up from the admin panel: it takes a few minutes.": "Таны сайтад одоогоор дизайн байхгүй тул зочид богино «бэлтгэгдэж байна» хуудас харна. Үүнийг удирдлагын самбараас тохируулна уу: хэдхэн минут болно.",
- "Your site has no designs yet. How would you like to start?": "Таны сайтад одоогоор дизайн алга. Хэрхэн эхлэхийг хүсэж байна вэ?"
+ "Your site has no designs yet. How would you like to start?": "Таны сайтад одоогоор дизайн алга. Хэрхэн эхлэхийг хүсэж байна вэ?",
+ "Managed Pursae sites with SSL. Join the beta: the first 6 months are free.": "SSL-тэй удирдлагатай Pursae сайтууд. Бета хувилбарт нэгдээрэй: эхний 6 сар үнэгүй."
 }

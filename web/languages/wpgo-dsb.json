@@ -4586,14 +4586,6 @@
  "Built into the binary. Switch on what you need from the Plugins screen.": "Zasajźone do binarneje dataje. Zmóžniśo, což trjebaśo, na wobrazowce Tykace.",
  "Ecosystem": "Ekosystem",
  "Everything around the core: marketplace, packages, SDK, themes and docs.": "Wšykno wokoło jadra: marketplace, pakety, SDK, drastwy a dokumentacija.",
- "Our team": "Nasz team",
- "The small team that builds, tests and designs Pursae.": "Mały team, kótaryž twóri, testujo a designujo Pursae.",
- "Co-Founder, Engineering": "Sobuzałožaŕ, inženjerstwo",
- "Co-Founder, Design & Strategy": "Sobuzałožaŕ, design a strategija",
- "AI System Architect": "Architekt AI-systemow",
- "Could it be you?": "Móžo to wy byś?",
- "Frontend Developer wanted": "Frontend Developer se pytaju",
- "Apply →": "Pśizjawiś se →",
  "Import HTML site": "HTML-sedło importěrowaś",
  "Start over": "Znowego zachopiś",
  "Upload the zip of a finished static website (its HTML pages with their CSS, JavaScript, fonts and images). Pursae Web Builder imports every page one to one as code sections, splits the shared header and footer into Theme Builder templates and keeps the design's files as a design kit. Nothing is written to your site until you start the import.": "Nagrajśo zip gótowego statiskego websedła (jogo HTML-boki z CSS, JavaScript, pismami a wobrazami). Pursae Web Builder importěrujo kuždy bok 1:1 ako kodowe wótrězki, źěli zgromadnu głowu a nogu do pśedłogow Theme Builder a wobchowajo dataje designa ako design-kit. Nic se do Wašogo websedła njepišo, až importěrowanje zachopijośo.",
@@ -5044,5 +5036,6 @@
  "Where a template shows (its display conditions) and its priority are set after it is created, from the template list.": "Źo se pśedłoga pokazujo (jeje pokazowańske wuměnjenja) a jeje prioritu se pó napóranju w lisćinje pśedłogow nastajijotej.",
  "Where should it show?": "Źo ma se pokazaś?",
  "Your site has no design yet, so visitors see a short “getting ready” page. Set it up from the admin panel: it takes a few minutes.": "Wašo sedło hyšći njama žeden design, togodla woglědowarje widu krotki bok „Pśigótujo se“. Zarědujśo jo z administraciskego póla: trajo jano někotare minuty.",
- "Your site has no designs yet. How would you like to start?": "Wašo sedło hyšći njama žedne designy. Kak cośo zachopiś?"
+ "Your site has no designs yet. How would you like to start?": "Wašo sedło hyšći njama žedne designy. Kak cośo zachopiś?",
+ "Managed Pursae sites with SSL. Join the beta: the first 6 months are free.": "Zastarane websedła Pursae z SSL. Wobźělśo se na beśe: prědne 6 mjasecy su dermo."
 }

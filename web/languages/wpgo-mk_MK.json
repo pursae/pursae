@@ -4572,14 +4572,6 @@
  "Built into the binary. Switch on what you need from the Plugins screen.": "Вградено во програмата. Вклучете го она што ви треба од екранот Додатоци.",
  "Ecosystem": "Екосистем",
  "Everything around the core: marketplace, packages, SDK, themes and docs.": "Сè околу јадрото: пазар, пакети, SDK, теми и документација.",
- "Our team": "Нашиот тим",
- "The small team that builds, tests and designs Pursae.": "Мал тим што го гради, тестира и дизајнира Pursae.",
- "Co-Founder, Engineering": "Ко-основач, инженерство",
- "Co-Founder, Design & Strategy": "Ко-основач, дизајн и стратегија",
- "AI System Architect": "Архитект на AI системи",
- "Could it be you?": "Можеби сте токму вие?",
- "Frontend Developer wanted": "Се бара Frontend програмер",
- "Apply →": "Аплицирај →",
  "Import HTML site": "Увези HTML сајт",
  "Start over": "Започни одново",
  "Upload the zip of a finished static website (its HTML pages with their CSS, JavaScript, fonts and images). Pursae Web Builder imports every page one to one as code sections, splits the shared header and footer into Theme Builder templates and keeps the design's files as a design kit. Nothing is written to your site until you start the import.": "Прикачете го zip-от на готов статичен веб-сајт (неговите HTML страници со CSS, JavaScript, фонтови и слики). Pursae Web Builder ја увезува секоја страница еден-на-еден како кодни секции, го дели заедничкото заглавје и подножје во шаблони на Градителот на теми и ги чува датотеките на дизајнот како комплет за дизајн. Ништо не се запишува на вашиот сајт додека не го започнете увозот.",
@@ -5030,5 +5022,6 @@
  "Where a template shows (its display conditions) and its priority are set after it is created, from the template list.": "Каде се прикажува шаблонот (неговите услови за прикажување) и неговиот приоритет се поставуваат откако ќе се создаде, од листата на шаблони.",
  "Where should it show?": "Каде да се прикажува?",
  "Your site has no design yet, so visitors see a short “getting ready” page. Set it up from the admin panel: it takes a few minutes.": "Вашето мрежно место сè уште нема дизајн, па посетителите гледаат кратка страница „се подготвува“. Поставете го од административниот панел: трае неколку минути.",
- "Your site has no designs yet. How would you like to start?": "Вашето мрежно место сè уште нема дизајни. Како сакате да започнете?"
+ "Your site has no designs yet. How would you like to start?": "Вашето мрежно место сè уште нема дизајни. Како сакате да започнете?",
+ "Managed Pursae sites with SSL. Join the beta: the first 6 months are free.": "Управувани Pursae страници со SSL. Приклучете се на бетата: првите 6 месеци се бесплатни."
 }

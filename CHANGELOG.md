@@ -10,6 +10,13 @@ under a new `## [x.y.z] - YYYY-MM-DD` heading, which `tools/release.sh` publishe
 
 ## [Unreleased]
 
+### Changed
+
+- **About Pursae: no team section; the Pursae Hosting card offers the beta.** In both admin themes (Classic
+  and Pursae Modern) the "Our team" section is gone, with its photos (`web/admin/assets/images/team/`), its
+  CSS and its strings. The Hosting card now reads "Managed Pursae sites with SSL. Join the beta: the first 6
+  months are free.", translated in every language pack.
+
 ### Fixed
 
 - **Vercel Blob stores connected with OIDC now work** ([#338](https://github.com/pursae/pursae/issues/338)).

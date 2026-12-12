@@ -4579,14 +4579,6 @@
  "Built into the binary. Switch on what you need from the Plugins screen.": "Iebūvēts programmā. Ieslēdziet to, kas vajadzīgs, ekrānā Spraudņi.",
  "Ecosystem": "Ekosistēma",
  "Everything around the core: marketplace, packages, SDK, themes and docs.": "Viss ap kodolu: tirgus, pakotnes, SDK, tēmas un dokumentācija.",
- "Our team": "Mūsu komanda",
- "The small team that builds, tests and designs Pursae.": "Neliela komanda, kas veido, testē un projektē Pursae.",
- "Co-Founder, Engineering": "Līdzdibinātājs, inženierija",
- "Co-Founder, Design & Strategy": "Līdzdibinātājs, dizains un stratēģija",
- "AI System Architect": "MI sistēmu arhitekts",
- "Could it be you?": "Vai tas varētu būt jūs?",
- "Frontend Developer wanted": "Meklējam frontend izstrādātāju",
- "Apply →": "Pieteikties →",
  "Import HTML site": "Importēt HTML vietni",
  "Start over": "Sākt no jauna",
  "Upload the zip of a finished static website (its HTML pages with their CSS, JavaScript, fonts and images). Pursae Web Builder imports every page one to one as code sections, splits the shared header and footer into Theme Builder templates and keeps the design's files as a design kit. Nothing is written to your site until you start the import.": "Augšupielādējiet gatavas statiskas vietnes zip failu (tās HTML lapas ar CSS, JavaScript, fontiem un attēliem). Pursae Web Builder importē katru lapu viens pret vienu kā koda sadaļas, sadala kopīgo galveni un kājeni Tēmu veidotāja veidnēs un saglabā dizaina failus kā dizaina komplektu. Jūsu vietnē nekas netiek rakstīts, kamēr nesākat importēšanu.",
@@ -5037,5 +5029,6 @@
  "Where a template shows (its display conditions) and its priority are set after it is created, from the template list.": "Kur veidne tiek rādīta (tās attēlošanas nosacījumi) un tās prioritāte tiek iestatīta pēc izveides veidņu sarakstā.",
  "Where should it show?": "Kur to rādīt?",
  "Your site has no design yet, so visitors see a short “getting ready” page. Set it up from the admin panel: it takes a few minutes.": "Jūsu vietnei vēl nav dizaina, tāpēc apmeklētāji redz īsu “tiek sagatavota” lapu. Iestatiet to administrācijas panelī: tas aizņem dažas minūtes.",
- "Your site has no designs yet. How would you like to start?": "Jūsu vietnei vēl nav dizainu. Kā vēlaties sākt?"
+ "Your site has no designs yet. How would you like to start?": "Jūsu vietnei vēl nav dizainu. Kā vēlaties sākt?",
+ "Managed Pursae sites with SSL. Join the beta: the first 6 months are free.": "Pārvaldītas Pursae vietnes ar SSL. Pievienojieties beta versijai: pirmie 6 mēneši ir bez maksas."
 }

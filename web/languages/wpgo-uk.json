@@ -4579,14 +4579,6 @@
  "Built into the binary. Switch on what you need from the Plugins screen.": "Вбудовано в бінарний файл. Вмикайте потрібне на екрані «Плагіни».",
  "Ecosystem": "Екосистема",
  "Everything around the core: marketplace, packages, SDK, themes and docs.": "Усе навколо ядра: маркетплейс, пакети, SDK, теми й документація.",
- "Our team": "Наша команда",
- "The small team that builds, tests and designs Pursae.": "Невелика команда, що створює, тестує й проєктує Pursae.",
- "Co-Founder, Engineering": "Співзасновник, інженерія",
- "Co-Founder, Design & Strategy": "Співзасновник, дизайн і стратегія",
- "AI System Architect": "Архітектор ШІ-систем",
- "Could it be you?": "Може, це ви?",
- "Frontend Developer wanted": "Шукаємо фронтенд-розробника",
- "Apply →": "Подати заявку →",
  "Import HTML site": "Імпорт HTML-сайту",
  "Start over": "Почати спочатку",
  "Upload the zip of a finished static website (its HTML pages with their CSS, JavaScript, fonts and images). Pursae Web Builder imports every page one to one as code sections, splits the shared header and footer into Theme Builder templates and keeps the design's files as a design kit. Nothing is written to your site until you start the import.": "Завантажте zip-архів готового статичного вебсайту (його HTML-сторінки з CSS, JavaScript, шрифтами й зображеннями). Pursae Web Builder імпортує кожну сторінку один до одного як кодові секції, розділяє спільні шапку й підвал на шаблони Конструктора тем і зберігає файли дизайну як набір дизайну. Нічого не записується на ваш сайт, доки ви не почнете імпорт.",
@@ -5037,5 +5029,6 @@
  "Where a template shows (its display conditions) and its priority are set after it is created, from the template list.": "Де показується шаблон (умови показу) і його пріоритет налаштовуються після створення, у списку шаблонів.",
  "Where should it show?": "Де показувати?",
  "Your site has no design yet, so visitors see a short “getting ready” page. Set it up from the admin panel: it takes a few minutes.": "Ваш сайт ще не має дизайну, тож відвідувачі бачать коротку сторінку «готується». Налаштуйте його в панелі керування: це займе кілька хвилин.",
- "Your site has no designs yet. How would you like to start?": "На вашому сайті ще немає дизайнів. З чого бажаєте почати?"
+ "Your site has no designs yet. How would you like to start?": "На вашому сайті ще немає дизайнів. З чого бажаєте почати?",
+ "Managed Pursae sites with SSL. Join the beta: the first 6 months are free.": "Керовані сайти Pursae з SSL. Долучайтеся до бета-тесту: перші 6 місяців безкоштовно."
 }

@@ -4572,14 +4572,6 @@
  "Built into the binary. Switch on what you need from the Plugins screen.": "ද්වීමය ගොනුව තුළ ඇතුළත්ය. ඔබට අවශ්‍ය දේ ප්ලගින තිරයෙන් සක්‍රිය කරන්න.",
  "Ecosystem": "පරිසර පද්ධතිය",
  "Everything around the core: marketplace, packages, SDK, themes and docs.": "හරය වටා ඇති සියල්ල: වෙළඳපොළ, පැකේජ, SDK, තේමා සහ ලේඛන.",
- "Our team": "අපගේ කණ්ඩායම",
- "The small team that builds, tests and designs Pursae.": "Pursae ගොඩනගන, පරීක්ෂා කරන සහ නිර්මාණය කරන කුඩා කණ්ඩායම.",
- "Co-Founder, Engineering": "සම-නිර්මාතෘ, ඉංජිනේරු",
- "Co-Founder, Design & Strategy": "සම-නිර්මාතෘ, නිර්මාණ සහ උපාය මාර්ග",
- "AI System Architect": "AI පද්ධති ගෘහ නිර්මාණ ශිල්පී",
- "Could it be you?": "ඒ ඔබ විය හැකිද?",
- "Frontend Developer wanted": "Frontend සංවර්ධකයෙකු අවශ්‍යයි",
- "Apply →": "අයදුම් කරන්න →",
  "Import HTML site": "HTML අඩවියක් ආයාත කරන්න",
  "Start over": "නැවත ආරම්භ කරන්න",
  "Upload the zip of a finished static website (its HTML pages with their CSS, JavaScript, fonts and images). Pursae Web Builder imports every page one to one as code sections, splits the shared header and footer into Theme Builder templates and keeps the design's files as a design kit. Nothing is written to your site until you start the import.": "නිම කළ ස්ථිතික වෙබ් අඩවියක zip එක උඩුගත කරන්න (එහි CSS, JavaScript, අකුරු සහ රූප සහිත HTML පිටු). Pursae Web Builder සෑම පිටුවක්ම කේත කොටස් ලෙස එකින් එක ආයාත කරයි, හවුල් ශීර්ෂකය සහ පාදකය Theme Builder සැකිලි වලට වෙන් කරයි, සහ නිර්මාණයේ ගොනු නිර්මාණ කට්ටලයක් ලෙස තබාගනී. ඔබ ආයාතය ආරම්භ කරන තෙක් ඔබේ අඩවියට කිසිවක් ලියැවෙන්නේ නැත.",
@@ -5030,5 +5022,6 @@
  "Where a template shows (its display conditions) and its priority are set after it is created, from the template list.": "අච්චුව පෙන්වන තැන (එහි දර්ශන කොන්දේසි) සහ එහි ප්‍රමුඛතාව, එය සෑදූ පසු අච්චු ලැයිස්තුවෙන් සකසනු ලැබේ.",
  "Where should it show?": "මෙය පෙන්විය යුත්තේ කොහේද?",
  "Your site has no design yet, so visitors see a short “getting ready” page. Set it up from the admin panel: it takes a few minutes.": "ඔබේ අඩවියට තවම නිර්මාණයක් නැති නිසා අමුත්තන්ට කෙටි “සූදානම් වෙමින්” පිටුවක් පෙනේ. පරිපාලක පුවරුවෙන් එය සකසන්න: විනාඩි කිහිපයක් ගතවේ.",
- "Your site has no designs yet. How would you like to start?": "ඔබේ අඩවියේ තවම නිර්මාණ නැත. ඔබ ආරම්භ කිරීමට කැමති කෙසේද?"
+ "Your site has no designs yet. How would you like to start?": "ඔබේ අඩවියේ තවම නිර්මාණ නැත. ඔබ ආරම්භ කිරීමට කැමති කෙසේද?",
+ "Managed Pursae sites with SSL. Join the beta: the first 6 months are free.": "SSL සහිත කළමනාකරණය කළ Pursae අඩවි. බීටා එකට එක්වන්න: පළමු මාස 6 නොමිලේ."
 }

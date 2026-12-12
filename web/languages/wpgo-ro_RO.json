@@ -4579,14 +4579,6 @@
  "Built into the binary. Switch on what you need from the Plugins screen.": "Integrate în binar. Activați ce vă trebuie din ecranul Pluginuri.",
  "Ecosystem": "Ecosistem",
  "Everything around the core: marketplace, packages, SDK, themes and docs.": "Tot ce înconjoară nucleul: marketplace, pachete, SDK, teme și documentație.",
- "Our team": "Echipa noastră",
- "The small team that builds, tests and designs Pursae.": "Echipa mică ce construiește, testează și proiectează Pursae.",
- "Co-Founder, Engineering": "Cofondator, Inginerie",
- "Co-Founder, Design & Strategy": "Cofondator, Design și strategie",
- "AI System Architect": "Arhitect de sisteme AI",
- "Could it be you?": "Ați putea fi dvs.?",
- "Frontend Developer wanted": "Căutăm dezvoltator Frontend",
- "Apply →": "Aplică →",
  "Import HTML site": "Importă un site HTML",
  "Start over": "Reîncepe",
  "Upload the zip of a finished static website (its HTML pages with their CSS, JavaScript, fonts and images). Pursae Web Builder imports every page one to one as code sections, splits the shared header and footer into Theme Builder templates and keeps the design's files as a design kit. Nothing is written to your site until you start the import.": "Încărcați arhiva zip a unui site web static finalizat (paginile HTML cu CSS, JavaScript, fonturi și imagini). Pursae Web Builder importă fiecare pagină una la una ca secțiuni de cod, împarte antetul și subsolul comune în șabloane Theme Builder și păstrează fișierele designului ca set de design. Nimic nu este scris pe site-ul dvs. până nu începeți importul.",
@@ -5037,5 +5029,6 @@
  "Where a template shows (its display conditions) and its priority are set after it is created, from the template list.": "Unde apare un șablon (condițiile lui de afișare) și prioritatea lui se setează după ce este creat, din lista de șabloane.",
  "Where should it show?": "Unde să apară?",
  "Your site has no design yet, so visitors see a short “getting ready” page. Set it up from the admin panel: it takes a few minutes.": "Site-ul tău nu are încă un design, așa că vizitatorii văd o pagină scurtă „în pregătire”. Configurează-l din panoul de administrare: durează câteva minute.",
- "Your site has no designs yet. How would you like to start?": "Site-ul tău nu are încă niciun design. Cum vrei să începi?"
+ "Your site has no designs yet. How would you like to start?": "Site-ul tău nu are încă niciun design. Cum vrei să începi?",
+ "Managed Pursae sites with SSL. Join the beta: the first 6 months are free.": "Site-uri Pursae administrate, cu SSL. Alătură-te versiunii beta: primele 6 luni sunt gratuite."
 }

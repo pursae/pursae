@@ -4565,14 +4565,6 @@
  "Built into the binary. Switch on what you need from the Plugins screen.": "Бинар эчендә. Кирәкне Плагиннар битеннән кабызыгыз.",
  "Ecosystem": "Экосистема",
  "Everything around the core: marketplace, packages, SDK, themes and docs.": "Үзәк тирәсендәге барысы: маркетплейс, пакетлар, SDK, темалар һәм документлар.",
- "Our team": "Безнең команда",
- "The small team that builds, tests and designs Pursae.": "Pursae'ны төзүче, сынаучы һәм дизайн ясаучы кечкенә команда.",
- "Co-Founder, Engineering": "Нигез салучы, инженерия",
- "Co-Founder, Design & Strategy": "Нигез салучы, дизайн һәм стратегия",
- "AI System Architect": "AI системалары архитекторы",
- "Could it be you?": "Бәлки, сез булырсызмы?",
- "Frontend Developer wanted": "Frontend-программист кирәк",
- "Apply →": "Гариза бирү →",
  "Import HTML site": "HTML сайтны импортлау",
  "Start over": "Яңадан башлау",
  "Upload the zip of a finished static website (its HTML pages with their CSS, JavaScript, fonts and images). Pursae Web Builder imports every page one to one as code sections, splits the shared header and footer into Theme Builder templates and keeps the design's files as a design kit. Nothing is written to your site until you start the import.": "Әзер статик сайтның zip архивын йөкләгез (аның HTML битләре CSS, JavaScript, шрифтлар һәм рәсемнәр белән). Pursae Web Builder һәр битне бер-бер артлы код секцияләре итеп импортлый, уртак баш һәм аскы өлешләрне Theme Builder шаблоннарына аера һәм дизайн файлларын дизайн җыелмасы итеп саклый. Импортны башлаганчы сайтыгызга бернәрсә дә язылмый.",
@@ -5023,5 +5015,6 @@
  "Where a template shows (its display conditions) and its priority are set after it is created, from the template list.": "Шаблон кайда күрсәтелә (күрсәтү шартлары) һәм аның өстенлеге ул төзелгәннән соң шаблоннар исемлегеннән көйләнә.",
  "Where should it show?": "Кайда күрсәтергә?",
  "Your site has no design yet, so visitors see a short “getting ready” page. Set it up from the admin panel: it takes a few minutes.": "Сайтыгызның әлегә дизайны юк, шуңа күрә килүчеләр кыска «әзерләнә» битен күрә. Аны идарә панеленнән көйләгез: берничә минут ала.",
- "Your site has no designs yet. How would you like to start?": "Сайтыгызда әлегә дизайннар юк. Ничек башларга телисез?"
+ "Your site has no designs yet. How would you like to start?": "Сайтыгызда әлегә дизайннар юк. Ничек башларга телисез?",
+ "Managed Pursae sites with SSL. Join the beta: the first 6 months are free.": "SSL белән идарә ителгән Pursae сайтлары. Бетага кушылыгыз: беренче 6 ай бушлай."
 }

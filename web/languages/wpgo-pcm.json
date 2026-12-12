@@ -4572,14 +4572,6 @@
  "Built into the binary. Switch on what you need from the Plugins screen.": "E dey inside di binary. Switch on wetin you need from di Plugins screen.",
  "Ecosystem": "Ecosystem",
  "Everything around the core: marketplace, packages, SDK, themes and docs.": "Everything wey dey around di core: marketplace, packages, SDK, themes and docs.",
- "Our team": "Our team",
- "The small team that builds, tests and designs Pursae.": "Di small team wey dey build, test and design Pursae.",
- "Co-Founder, Engineering": "Co-Founder, Engineering",
- "Co-Founder, Design & Strategy": "Co-Founder, Design & Strategy",
- "AI System Architect": "AI System Architect",
- "Could it be you?": "Fit be you?",
- "Frontend Developer wanted": "We dey look for Frontend Developer",
- "Apply →": "Apply →",
  "Import HTML site": "Import HTML site",
  "Start over": "Start over",
  "Upload the zip of a finished static website (its HTML pages with their CSS, JavaScript, fonts and images). Pursae Web Builder imports every page one to one as code sections, splits the shared header and footer into Theme Builder templates and keeps the design's files as a design kit. Nothing is written to your site until you start the import.": "Upload di zip of one finished static website (di HTML pages with dia CSS, JavaScript, fonts and images). Pursae Web Builder dey import every page one to one as code sections, e dey split di shared header and footer into Theme Builder templates and e dey keep di design files as a design kit. Nothing go write for your site until you start di import.",
@@ -5030,5 +5022,6 @@
  "Where a template shows (its display conditions) and its priority are set after it is created, from the template list.": "Where template go show (im display conditions) and im priority, you go set dem after you don create am, from di template list.",
  "Where should it show?": "Where e go show?",
  "Your site has no design yet, so visitors see a short “getting ready” page. Set it up from the admin panel: it takes a few minutes.": "Your site never get design, so visitors dey see short “getting ready” page. Set am up from di admin panel: e go take few minutes.",
- "Your site has no designs yet. How would you like to start?": "Your site never get any design. How you wan take start?"
+ "Your site has no designs yet. How would you like to start?": "Your site never get any design. How you wan take start?",
+ "Managed Pursae sites with SSL. Join the beta: the first 6 months are free.": "Pursae sites wey dem dey manage wit SSL. Join di beta: di first 6 months na free."
 }

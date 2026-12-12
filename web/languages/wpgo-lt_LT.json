@@ -4579,14 +4579,6 @@
  "Built into the binary. Switch on what you need from the Plugins screen.": "Įtaisyta programos viduje. Įjunkite, ko reikia, skiltyje Įskiepiai.",
  "Ecosystem": "Ekosistema",
  "Everything around the core: marketplace, packages, SDK, themes and docs.": "Viskas aplink branduolį: prekyvietė, paketai, SDK, temos ir dokumentacija.",
- "Our team": "Mūsų komanda",
- "The small team that builds, tests and designs Pursae.": "Maža komanda, kuri kuria, testuoja ir projektuoja Pursae.",
- "Co-Founder, Engineering": "Bendraįkūrėjas, inžinerija",
- "Co-Founder, Design & Strategy": "Bendraįkūrėjas, dizainas ir strategija",
- "AI System Architect": "DI sistemų architektas",
- "Could it be you?": "Gal tai būtumėte jūs?",
- "Frontend Developer wanted": "Ieškome priekinės dalies programuotojo",
- "Apply →": "Teikti paraišką →",
  "Import HTML site": "Importuoti HTML svetainę",
  "Start over": "Pradėti iš naujo",
  "Upload the zip of a finished static website (its HTML pages with their CSS, JavaScript, fonts and images). Pursae Web Builder imports every page one to one as code sections, splits the shared header and footer into Theme Builder templates and keeps the design's files as a design kit. Nothing is written to your site until you start the import.": "Įkelkite baigtos statinės svetainės zip failą (jos HTML puslapius su CSS, JavaScript, šriftais ir paveikslėliais). Pursae Web Builder importuoja kiekvieną puslapį vienas su vienu kaip kodo sekcijas, išskaido bendrą antraštę ir poraštę į Temų kūrėjo šablonus ir išsaugo dizaino failus kaip dizaino rinkinį. Nieko nerašoma į jūsų svetainę, kol nepradėsite importavimo.",
@@ -5037,5 +5029,6 @@
  "Where a template shows (its display conditions) and its priority are set after it is created, from the template list.": "Kur šablonas rodomas (jo rodymo sąlygos) ir jo prioritetas nustatomi jį sukūrus, šablonų sąraše.",
  "Where should it show?": "Kur rodyti?",
  "Your site has no design yet, so visitors see a short “getting ready” page. Set it up from the admin panel: it takes a few minutes.": "Jūsų svetainė dar neturi dizaino, todėl lankytojai mato trumpą „ruošiama“ puslapį. Nustatykite ją administravimo skydelyje: tai užtruks kelias minutes.",
- "Your site has no designs yet. How would you like to start?": "Jūsų svetainėje dar nėra dizainų. Kaip norėtumėte pradėti?"
+ "Your site has no designs yet. How would you like to start?": "Jūsų svetainėje dar nėra dizainų. Kaip norėtumėte pradėti?",
+ "Managed Pursae sites with SSL. Join the beta: the first 6 months are free.": "Valdomos Pursae svetainės su SSL. Prisijunkite prie beta versijos: pirmieji 6 mėnesiai nemokami."
 }

@@ -4565,14 +4565,6 @@
  "Built into the binary. Switch on what you need from the Plugins screen.": "ཟུང་ཡིག་ཡིག་ཆའི་ནང་འདུས་ཡོད། ཁ་སྣོན་ཐོག་ནས་དགོས་པ་རྣམས་ཁ་ཕྱེ།",
  "Ecosystem": "ཁོར་ཡུག་མཐུན་སྒྲིག",
  "Everything around the core: marketplace, packages, SDK, themes and docs.": "སྙིང་འགྲིག་མཐའ་འཁོར་གྱི་ཐམས་ཅད། ཚོང་ར། ཁུག་མ། SDK། བརྗོད་གཞི་དང་ཡིག་ཆ།",
- "Our team": "ང་ཚོའི་ཐེམ་ཚོགས།",
- "The small team that builds, tests and designs Pursae.": "Pursae བཟོ་བ། ཚོད་ལྟ་བྱེད་པ། བཅའ་བཀོད་བྱེད་པའི་ཐེམ་ཚོགས་ཆུང་ཆུང་།",
- "Co-Founder, Engineering": "མཉམ་འཛུགས་པ། ལག་རྩལ།",
- "Co-Founder, Design & Strategy": "མཉམ་འཛུགས་པ། བཅའ་བཀོད་དང་ཐབས་ཇུས།",
- "AI System Architect": "AI མ་ལག་གི་བཟོ་སྒྲིག་པ།",
- "Could it be you?": "དེ་ཁྱེད་རང་ཡིན་སྲིད་དམ།",
- "Frontend Developer wanted": "མདུན་ངོས་གསར་སྤེལ་པ་དགོས།",
- "Apply →": "རེ་ཞུ་ཞུ། →",
  "Import HTML site": "HTML དྲ་ཚིགས་ནང་འདྲེན།",
  "Start over": "བསྐྱར་དུ་འགོ་འཛུགས།",
  "Upload the zip of a finished static website (its HTML pages with their CSS, JavaScript, fonts and images). Pursae Web Builder imports every page one to one as code sections, splits the shared header and footer into Theme Builder templates and keeps the design's files as a design kit. Nothing is written to your site until you start the import.": "འགྲུབ་ཟིན་པའི་འགྱུར་མེད་དྲ་ཚིགས་ཀྱི་zip ཡར་འཇུག་བྱོས། (དེའི་HTML ཤོག་ངོས་དང་CSS JavaScript ཡིག་གཟུགས་པར་རིས་བཅས།) Pursae Web Builder ཡིས་ཤོག་ངོས་རེ་རེ་ཐད་ཀར་ཀོ་ཌི་ཆ་ཤས་སུ་ནང་འདྲེན་བྱེད། མཉམ་སྤྱོད་མགོ་ཡིག་དང་ཞབས་ཡིག་བརྗོད་གཞི་བཟོ་ཆས་ཀྱི་དཔེ་གཞིར་བགོ་ནས་བཅའ་བཀོད་ཀྱི་ཡིག་ཆ་རྣམས་བཅའ་བཀོད་ཁུག་མར་ཉར། ཁྱེད་ཀྱིས་ནང་འདྲེན་འགོ་མ་བརྩམས་གོང་དུ་ཁྱེད་ཀྱི་དྲ་ཚིགས་སུ་ཅི་ཡང་མི་འབྲི།",
@@ -5023,5 +5015,6 @@
  "Where a template shows (its display conditions) and its priority are set after it is created, from the template list.": "དཔེ་པང་གང་དུ་མངོན་པ། (དེའི་མངོན་པའི་ཆ་རྐྱེན།) དང་དེའི་སྔོན་འགྲོ་རིམ་པ་བཟོས་རྗེས་དཔེ་པང་ཐོ་གཞུང་ནས་སྒྲིག",
  "Where should it show?": "འདི་གང་དུ་སྟོན་དགོས།",
  "Your site has no design yet, so visitors see a short “getting ready” page. Set it up from the admin panel: it takes a few minutes.": "ཁྱེད་ཀྱི་དྲ་ཚིགས་ལ་ད་དུང་བཀོད་པ་མེད་པས། ལྟ་མཁན་གྱིས་“གྲ་སྒྲིག་བྱེད་བཞིན་ཡོད”ཅེས་པའི་ཤོག་ངོས་ཐུང་ངུ་ཞིག་མཐོང་། དོ་དམ་པང་ལེབ་ནས་སྒྲིག་རོགས། སྐར་མ་འགའ་ཙམ་དགོས།",
- "Your site has no designs yet. How would you like to start?": "ཁྱེད་ཀྱི་དྲ་ཚིགས་ལ་ད་དུང་བཀོད་པ་མེད། ཇི་ལྟར་འགོ་འཛུགས་འདོད་དམ།"
+ "Your site has no designs yet. How would you like to start?": "ཁྱེད་ཀྱི་དྲ་ཚིགས་ལ་ད་དུང་བཀོད་པ་མེད། ཇི་ལྟར་འགོ་འཛུགས་འདོད་དམ།",
+ "Managed Pursae sites with SSL. Join the beta: the first 6 months are free.": "SSL ཡོད་པའི་དོ་དམ་བྱས་པའི་ Pursae དྲ་ཚིགས། བེ་ཊ་ལ་ཞུགས་དང་། ཟླ་བ་དང་པོ་ 6 རིན་མེད་རེད།"
 }

@@ -4572,14 +4572,6 @@
  "Built into the binary. Switch on what you need from the Plugins screen.": "Innebygd i binærfila. Slå på det du treng frå Utvidingar-skjermen.",
  "Ecosystem": "Økosystem",
  "Everything around the core: marketplace, packages, SDK, themes and docs.": "Alt rundt kjernen: marknadsplass, pakkar, SDK, tema og dokumentasjon.",
- "Our team": "Teamet vårt",
- "The small team that builds, tests and designs Pursae.": "Det vesle teamet som bygger, testar og designar Pursae.",
- "Co-Founder, Engineering": "Medgrunnleggjar, utvikling",
- "Co-Founder, Design & Strategy": "Medgrunnleggjar, design og strategi",
- "AI System Architect": "AI-systemarkitekt",
- "Could it be you?": "Kan det vere deg?",
- "Frontend Developer wanted": "Frontend-utviklar ønskt",
- "Apply →": "Søk →",
  "Import HTML site": "Importer HTML-nettstad",
  "Start over": "Start på nytt",
  "Upload the zip of a finished static website (its HTML pages with their CSS, JavaScript, fonts and images). Pursae Web Builder imports every page one to one as code sections, splits the shared header and footer into Theme Builder templates and keeps the design's files as a design kit. Nothing is written to your site until you start the import.": "Last opp zip-fila til ein ferdig statisk nettstad (HTML-sidene med CSS, JavaScript, skrifter og bilete). Pursae Web Builder importerer kvar side éin til ein som kodeseksjonar, deler den felles toppteksten og botnteksten i malar for Temabyggjar og held designets filer som eit designsett. Ingenting blir skrive til nettstaden din før du startar importen.",
@@ -5030,5 +5022,6 @@
  "Where a template shows (its display conditions) and its priority are set after it is created, from the template list.": "Kvar ein mal vert vist (visingsvilkåra) og prioriteten vert sette etter at han er oppretta, frå mallista.",
  "Where should it show?": "Kvar skal han visast?",
  "Your site has no design yet, so visitors see a short “getting ready” page. Set it up from the admin panel: it takes a few minutes.": "Nettstaden din har ikkje noko design enno, så besøkjande ser ei kort «vert gjort klar»-side. Set det opp frå administrasjonspanelet: det tek nokre minutt.",
- "Your site has no designs yet. How would you like to start?": "Nettstaden din har ingen design enno. Korleis vil du starte?"
+ "Your site has no designs yet. How would you like to start?": "Nettstaden din har ingen design enno. Korleis vil du starte?",
+ "Managed Pursae sites with SSL. Join the beta: the first 6 months are free.": "Administrerte Pursae-nettstader med SSL. Bli med i betaen: dei første 6 månadene er gratis."
 }

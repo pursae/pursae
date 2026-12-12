@@ -4579,14 +4579,6 @@
  "Built into the binary. Switch on what you need from the Plugins screen.": "Zabudováno v binárce. Zapněte, co potřebujete, na obrazovce Pluginy.",
  "Ecosystem": "Ekosystém",
  "Everything around the core: marketplace, packages, SDK, themes and docs.": "Vše kolem jádra: tržiště, balíčky, SDK, šablony vzhledu a dokumentace.",
- "Our team": "Náš tým",
- "The small team that builds, tests and designs Pursae.": "Malý tým, který Pursae vyvíjí, testuje a navrhuje.",
- "Co-Founder, Engineering": "Spoluzakladatel, vývoj",
- "Co-Founder, Design & Strategy": "Spoluzakladatelka, design a strategie",
- "AI System Architect": "Architekt AI systémů",
- "Could it be you?": "Mohli byste to být vy?",
- "Frontend Developer wanted": "Hledáme frontendového vývojáře",
- "Apply →": "Přihlásit se →",
  "Import HTML site": "Importovat HTML web",
  "Start over": "Začít znovu",
  "Upload the zip of a finished static website (its HTML pages with their CSS, JavaScript, fonts and images). Pursae Web Builder imports every page one to one as code sections, splits the shared header and footer into Theme Builder templates and keeps the design's files as a design kit. Nothing is written to your site until you start the import.": "Nahrajte zip hotového statického webu (jeho HTML stránky s CSS, JavaScriptem, písmy a obrázky). Pursae Web Builder importuje každou stránku jedna ku jedné jako kódové sekce, rozdělí společné záhlaví a zápatí do šablon Theme Builderu a soubory návrhu uchová jako návrhovou sadu. Na váš web se nic nezapíše, dokud import nespustíte.",
@@ -5037,5 +5029,6 @@
  "Where a template shows (its display conditions) and its priority are set after it is created, from the template list.": "Kde se šablona zobrazuje (podmínky zobrazení) a její priorita se nastavují po vytvoření, ze seznamu šablon.",
  "Where should it show?": "Kde se má zobrazit?",
  "Your site has no design yet, so visitors see a short “getting ready” page. Set it up from the admin panel: it takes a few minutes.": "Váš web zatím nemá žádný návrh, proto návštěvníci vidí krátkou stránku „Připravujeme“. Nastavte ho v administraci: zabere to jen pár minut.",
- "Your site has no designs yet. How would you like to start?": "Váš web zatím nemá žádné návrhy. Jak chcete začít?"
+ "Your site has no designs yet. How would you like to start?": "Váš web zatím nemá žádné návrhy. Jak chcete začít?",
+ "Managed Pursae sites with SSL. Join the beta: the first 6 months are free.": "Spravované weby Pursae s SSL. Připojte se k betě: prvních 6 měsíců je zdarma."
 }

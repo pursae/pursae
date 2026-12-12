@@ -4579,14 +4579,6 @@
  "Built into the binary. Switch on what you need from the Plugins screen.": "Встроено в бинарный файл. Включайте нужное на экране «Плагины».",
  "Ecosystem": "Экосистема",
  "Everything around the core: marketplace, packages, SDK, themes and docs.": "Всё вокруг ядра: маркетплейс, пакеты, SDK, темы и документация.",
- "Our team": "Наша команда",
- "The small team that builds, tests and designs Pursae.": "Небольшая команда, которая создаёт, тестирует и проектирует Pursae.",
- "Co-Founder, Engineering": "Сооснователь, разработка",
- "Co-Founder, Design & Strategy": "Сооснователь, дизайн и стратегия",
- "AI System Architect": "Архитектор ИИ-систем",
- "Could it be you?": "Это можете быть вы?",
- "Frontend Developer wanted": "Требуется Frontend-разработчик",
- "Apply →": "Откликнуться →",
  "Import HTML site": "Импорт HTML-сайта",
  "Start over": "Начать заново",
  "Upload the zip of a finished static website (its HTML pages with their CSS, JavaScript, fonts and images). Pursae Web Builder imports every page one to one as code sections, splits the shared header and footer into Theme Builder templates and keeps the design's files as a design kit. Nothing is written to your site until you start the import.": "Загрузите zip-архив готового статического сайта (его HTML-страницы с CSS, JavaScript, шрифтами и изображениями). Pursae Web Builder импортирует каждую страницу один в один как кодовые секции, выделяет общие шапку и подвал в шаблоны Theme Builder и сохраняет файлы дизайна как набор дизайна. Ничего не записывается на ваш сайт, пока вы не начнёте импорт.",
@@ -5037,5 +5029,6 @@
  "Where a template shows (its display conditions) and its priority are set after it is created, from the template list.": "Где показывается шаблон (условия отображения) и его приоритет задаются после создания, в списке шаблонов.",
  "Where should it show?": "Где показывать?",
  "Your site has no design yet, so visitors see a short “getting ready” page. Set it up from the admin panel: it takes a few minutes.": "У вашего сайта пока нет дизайна, поэтому посетители видят короткую страницу «готовится к запуску». Настройте его в панели администратора: это займёт несколько минут.",
- "Your site has no designs yet. How would you like to start?": "На вашем сайте пока нет дизайнов. Как вы хотите начать?"
+ "Your site has no designs yet. How would you like to start?": "На вашем сайте пока нет дизайнов. Как вы хотите начать?",
+ "Managed Pursae sites with SSL. Join the beta: the first 6 months are free.": "Управляемые сайты Pursae с SSL. Присоединяйтесь к бета-тесту: первые 6 месяцев бесплатно."
 }

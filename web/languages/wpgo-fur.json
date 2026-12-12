@@ -4572,14 +4572,6 @@
  "Built into the binary. Switch on what you need from the Plugins screen.": "Integrât tal binari. Ative ce che ti covente de schermade dai Plugins.",
  "Ecosystem": "Ecosisteme",
  "Everything around the core: marketplace, packages, SDK, themes and docs.": "Dut ce che al è ator dal nucleu: marcjât, pacjets, SDK, temis e documentazion.",
- "Our team": "La nestre scuadre",
- "The small team that builds, tests and designs Pursae.": "La piçule scuadre che e costruìs, e prove e e progjete Pursae.",
- "Co-Founder, Engineering": "Co-fondadôr, inzegnerie",
- "Co-Founder, Design & Strategy": "Co-fondadore, design e strategjie",
- "AI System Architect": "Architet di sistemis di IA",
- "Could it be you?": "Podaressistu jessi tu?",
- "Frontend Developer wanted": "Si cîr un sviluipadôr frontend",
- "Apply →": "Candiditi →",
  "Import HTML site": "Impuarte un sît HTML",
  "Start over": "Torne a tacâ",
  "Upload the zip of a finished static website (its HTML pages with their CSS, JavaScript, fonts and images). Pursae Web Builder imports every page one to one as code sections, splits the shared header and footer into Theme Builder templates and keeps the design's files as a design kit. Nothing is written to your site until you start the import.": "Cjame il zip di un sît web static finît (lis sôs pagjinis HTML cui lôr CSS, JavaScript, caratars e imagjins). Pursae Web Builder al impuarte ogni pagjine tal stes mût come sezions di codiç, al divît la intestazion e il pît di pagjine condividûts in modei dal Costrutôr di temis e al ten i files dal progjet come kit di progjet. Nol ven scrit nuie sul to sît fintremai che no tu tachis la impuartazion.",
@@ -5030,5 +5022,6 @@
  "Where a template shows (its display conditions) and its priority are set after it is created, from the template list.": "Dulà che un model al ven mostrât (lis sôs condizions di visualizazion) e la sô prioritât si stabilissin dopo vêlu creât, de liste dai modei.",
  "Where should it show?": "Dulà vegnial mostrât?",
  "Your site has no design yet, so visitors see a short “getting ready” page. Set it up from the admin panel: it takes a few minutes.": "Il to sît nol à ancjemò un design, duncje i visitadôrs a viodin une pagjine curte «in preparazion». Configurilu dal panel di aministrazion: al covente cualchi minût.",
- "Your site has no designs yet. How would you like to start?": "Il to sît nol à ancjemò nissun design. Cemût vuelistu scomençâ?"
+ "Your site has no designs yet. How would you like to start?": "Il to sît nol à ancjemò nissun design. Cemût vuelistu scomençâ?",
+ "Managed Pursae sites with SSL. Join the beta: the first 6 months are free.": "Sîts Pursae gjestîts cun SSL. Partecipe ae beta: i prins 6 mês a son gratuits."
 }

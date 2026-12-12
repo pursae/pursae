@@ -4572,14 +4572,6 @@
  "Built into the binary. Switch on what you need from the Plugins screen.": "Sisäänrakennettu binääriin. Ota tarvitsemasi käyttöön Lisäosat-näkymässä.",
  "Ecosystem": "Ekosysteemi",
  "Everything around the core: marketplace, packages, SDK, themes and docs.": "Kaikki ytimen ympärillä: markkinapaikka, paketit, SDK, teemat ja dokumentaatio.",
- "Our team": "Tiimimme",
- "The small team that builds, tests and designs Pursae.": "Pieni tiimi, joka rakentaa, testaa ja suunnittelee Pursaen.",
- "Co-Founder, Engineering": "Perustaja, kehitys",
- "Co-Founder, Design & Strategy": "Perustaja, suunnittelu ja strategia",
- "AI System Architect": "Tekoälyjärjestelmien arkkitehti",
- "Could it be you?": "Voisitko olla sinä?",
- "Frontend Developer wanted": "Etsimme frontend-kehittäjää",
- "Apply →": "Hae →",
  "Import HTML site": "Tuo HTML-sivusto",
  "Start over": "Aloita alusta",
  "Upload the zip of a finished static website (its HTML pages with their CSS, JavaScript, fonts and images). Pursae Web Builder imports every page one to one as code sections, splits the shared header and footer into Theme Builder templates and keeps the design's files as a design kit. Nothing is written to your site until you start the import.": "Lataa valmiin staattisen verkkosivuston zip-paketti (HTML-sivut sekä niiden CSS, JavaScript, fontit ja kuvat). Pursae Web Builder tuo jokaisen sivun sellaisenaan koodiosioina, jakaa yhteisen ylä- ja alatunnisteen Teemarakentajan mallipohjiksi ja säilyttää suunnittelun tiedostot suunnittelupakettina. Sivustollesi ei kirjoiteta mitään, ennen kuin aloitat tuonnin.",
@@ -5030,5 +5022,6 @@
  "Where a template shows (its display conditions) and its priority are set after it is created, from the template list.": "Missä sivupohja näkyy (sen näyttöehdot) ja sen prioriteetti asetetaan luomisen jälkeen sivupohjaluettelosta.",
  "Where should it show?": "Missä se näytetään?",
  "Your site has no design yet, so visitors see a short “getting ready” page. Set it up from the admin panel: it takes a few minutes.": "Sivustollasi ei ole vielä ulkoasua, joten vierailijat näkevät lyhyen ”valmistellaan”-sivun. Määritä se hallintapaneelista: se vie muutaman minuutin.",
- "Your site has no designs yet. How would you like to start?": "Sivustollasi ei ole vielä ulkoasuja. Miten haluat aloittaa?"
+ "Your site has no designs yet. How would you like to start?": "Sivustollasi ei ole vielä ulkoasuja. Miten haluat aloittaa?",
+ "Managed Pursae sites with SSL. Join the beta: the first 6 months are free.": "Hallinnoidut Pursae-sivustot SSL:llä. Liity betaan: ensimmäiset 6 kuukautta ovat ilmaisia."
 }

@@ -4572,14 +4572,6 @@
  "Built into the binary. Switch on what you need from the Plugins screen.": "பைனரிக்குள்ளேயே உள்ளன. செருகுநிரல்கள் திரையிலிருந்து தேவையானதை இயக்குங்கள்.",
  "Ecosystem": "சூழலமைப்பு",
  "Everything around the core: marketplace, packages, SDK, themes and docs.": "மையத்தைச் சுற்றியுள்ள அனைத்தும்: சந்தை, தொகுப்புகள், SDK, தீம்கள் மற்றும் ஆவணங்கள்.",
- "Our team": "எங்கள் குழு",
- "The small team that builds, tests and designs Pursae.": "Pursae-ஐ உருவாக்கி, சோதித்து, வடிவமைக்கும் சிறிய குழு.",
- "Co-Founder, Engineering": "இணை நிறுவனர், பொறியியல்",
- "Co-Founder, Design & Strategy": "இணை நிறுவனர், வடிவமைப்பு & உத்தி",
- "AI System Architect": "AI அமைப்புக் கட்டமைப்பாளர்",
- "Could it be you?": "அது நீங்களாக இருக்கலாமா?",
- "Frontend Developer wanted": "ஃப்ரண்டெண்ட் டெவலப்பர் தேவை",
- "Apply →": "விண்ணப்பிக்க →",
  "Import HTML site": "HTML தளத்தை இறக்குமதி செய்",
  "Start over": "மீண்டும் தொடங்கு",
  "Upload the zip of a finished static website (its HTML pages with their CSS, JavaScript, fonts and images). Pursae Web Builder imports every page one to one as code sections, splits the shared header and footer into Theme Builder templates and keeps the design's files as a design kit. Nothing is written to your site until you start the import.": "முடிக்கப்பட்ட நிலையான இணையதளத்தின் ஜிப்பைப் பதிவேற்றுங்கள் (அதன் HTML பக்கங்கள், CSS, JavaScript, எழுத்துருக்கள் மற்றும் படங்களுடன்). Pursae Web Builder ஒவ்வொரு பக்கத்தையும் அப்படியே குறியீட்டுப் பிரிவுகளாக இறக்குமதி செய்கிறது, பொதுவான தலைப்பகுதியையும் அடிப்பகுதியையும் Theme Builder வார்ப்புருக்களாகப் பிரிக்கிறது, வடிவமைப்பின் கோப்புகளை வடிவமைப்புத் தொகுப்பாக வைத்திருக்கிறது. இறக்குமதியைத் தொடங்கும் வரை உங்கள் தளத்தில் எதுவும் எழுதப்படாது.",
@@ -5030,5 +5022,6 @@
  "Where a template shows (its display conditions) and its priority are set after it is created, from the template list.": "வார்ப்புரு எங்கே காட்டப்படும் (அதன் காட்சி நிபந்தனைகள்) மற்றும் அதன் முன்னுரிமை, உருவாக்கிய பின் வார்ப்புரு பட்டியலில் இருந்து அமைக்கப்படும்.",
  "Where should it show?": "இது எங்கே காட்டப்பட வேண்டும்?",
  "Your site has no design yet, so visitors see a short “getting ready” page. Set it up from the admin panel: it takes a few minutes.": "உங்கள் தளத்திற்கு இன்னும் வடிவமைப்பு இல்லை, எனவே பார்வையாளர்கள் ஒரு சிறிய “தயாராகிறது” பக்கத்தைப் பார்க்கிறார்கள். நிர்வாகப் பலகையில் இருந்து அமைக்கவும்: சில நிமிடங்களே ஆகும்.",
- "Your site has no designs yet. How would you like to start?": "உங்கள் தளத்தில் இன்னும் வடிவமைப்புகள் இல்லை. எப்படித் தொடங்க விரும்புகிறீர்கள்?"
+ "Your site has no designs yet. How would you like to start?": "உங்கள் தளத்தில் இன்னும் வடிவமைப்புகள் இல்லை. எப்படித் தொடங்க விரும்புகிறீர்கள்?",
+ "Managed Pursae sites with SSL. Join the beta: the first 6 months are free.": "SSL உடன் நிர்வகிக்கப்படும் Pursae தளங்கள். பீட்டாவில் சேருங்கள்: முதல் 6 மாதங்கள் இலவசம்."
 }

@@ -4565,14 +4565,6 @@
  "Built into the binary. Switch on what you need from the Plugins screen.": "Terbina dalam binari. Hidupkan apa yang anda perlukan daripada skrin Pemalam.",
  "Ecosystem": "Ekosistem",
  "Everything around the core: marketplace, packages, SDK, themes and docs.": "Segala-galanya di sekitar teras: pasar, pakej, SDK, tema dan dokumen.",
- "Our team": "Pasukan kami",
- "The small team that builds, tests and designs Pursae.": "Pasukan kecil yang membina, menguji dan mereka bentuk Pursae.",
- "Co-Founder, Engineering": "Pengasas Bersama, Kejuruteraan",
- "Co-Founder, Design & Strategy": "Pengasas Bersama, Reka Bentuk & Strategi",
- "AI System Architect": "Arkitek Sistem AI",
- "Could it be you?": "Mungkinkah anda?",
- "Frontend Developer wanted": "Pembangun Frontend dicari",
- "Apply →": "Mohon →",
  "Import HTML site": "Import tapak HTML",
  "Start over": "Mula semula",
  "Upload the zip of a finished static website (its HTML pages with their CSS, JavaScript, fonts and images). Pursae Web Builder imports every page one to one as code sections, splits the shared header and footer into Theme Builder templates and keeps the design's files as a design kit. Nothing is written to your site until you start the import.": "Muat naik zip tapak web statik yang siap (halaman HTML beserta CSS, JavaScript, fon dan imejnya). Pursae Web Builder mengimport setiap halaman satu demi satu sebagai bahagian kod, memisahkan pengepala dan pengaki yang dikongsi ke dalam templat Theme Builder dan menyimpan fail reka bentuk sebagai kit reka bentuk. Tiada apa-apa ditulis ke tapak anda sehingga anda memulakan import.",
@@ -5023,5 +5015,6 @@
  "Where a template shows (its display conditions) and its priority are set after it is created, from the template list.": "Di mana templat dipaparkan (syarat paparannya) dan keutamaannya ditetapkan selepas ia dicipta, daripada senarai templat.",
  "Where should it show?": "Di mana ia dipaparkan?",
  "Your site has no design yet, so visitors see a short “getting ready” page. Set it up from the admin panel: it takes a few minutes.": "Laman anda belum mempunyai reka bentuk, jadi pelawat melihat halaman “sedang disediakan” yang ringkas. Sediakannya dari panel pentadbir: ia mengambil masa beberapa minit.",
- "Your site has no designs yet. How would you like to start?": "Laman anda belum mempunyai reka bentuk. Bagaimanakah anda mahu bermula?"
+ "Your site has no designs yet. How would you like to start?": "Laman anda belum mempunyai reka bentuk. Bagaimanakah anda mahu bermula?",
+ "Managed Pursae sites with SSL. Join the beta: the first 6 months are free.": "Laman Pursae terurus dengan SSL. Sertai beta: 6 bulan pertama adalah percuma."
 }

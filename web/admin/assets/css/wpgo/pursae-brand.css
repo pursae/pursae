@@ -149,15 +149,15 @@
 
 /* ---------------------------------------------------------------- About Pursae
  * One dark page with bands that alternate dark and light: hero and stats dark, then performance (light),
- * core (dark), plugins (light), ecosystem (dark), team (light). A dark band sets --a-* to light-on-dark,
- * .px-sec--light and .pursae-team set them back to the light palette. */
+ * core (dark), plugins (light), ecosystem (dark). A dark band sets --a-* to light-on-dark,
+ * .px-sec--light sets them back to the light palette. */
 .about-php #wpcontent{background:var(--px-canvas,#ECEDEF)}
 .px-about{--a-ink:#fff;--a-ink-2:rgba(255,255,255,.82);--a-muted:rgba(255,255,255,.6);--a-faint:rgba(255,255,255,.42);--a-bg:#111215;--a-card:#17181C;--a-card-2:#1C1D22;
 	--a-line:rgba(255,255,255,.08);--a-line-2:rgba(255,255,255,.14);--a-accent:#8C9BFF;--a-good:#6CC9A4;
 	max-width:1240px;margin:20px auto 48px;padding:0 20px 0 0;font-size:14px}
 /* The dark page sits inside .wrap, so admin notices (moved to the top of .wrap) stay on the light canvas above it. */
 .px-about__page{margin-top:4px;border-radius:22px;overflow:hidden;background:var(--a-bg);color:var(--a-ink);box-shadow:0 30px 60px -36px rgba(0,0,0,.6)}
-.px-about .px-sec--light,.px-about .pursae-team{--a-ink:var(--px-ink);--a-ink-2:var(--px-ink-2);--a-muted:var(--px-muted);--a-faint:var(--px-faint);--a-bg:#F6F7F9;--a-card:#fff;--a-card-2:#fff;
+.px-about .px-sec--light{--a-ink:var(--px-ink);--a-ink-2:var(--px-ink-2);--a-muted:var(--px-muted);--a-faint:var(--px-faint);--a-bg:#F6F7F9;--a-card:#fff;--a-card-2:#fff;
 	--a-line:var(--px-line);--a-line-2:#CDD1D8;--a-accent:var(--px-blu-ink);--a-good:#0F7A55}
 
 .px-about__hero{position:relative;overflow:hidden;padding:56px 56px 52px;color:#fff;
@@ -197,10 +197,10 @@
 .px-about .px-sec__head p{font-size:14px;color:var(--a-muted)}
 
 /* Icon tiles on dark: the logo pastels as tints; light bands keep the pastel tiles of .px-ico. */
-.px-about .px-sec:not(.px-sec--light):not(.pursae-team) .px-ico{background:rgba(127,184,222,.14);color:#7FB8DE}
-.px-about .px-sec:not(.px-sec--light):not(.pursae-team) .px-ico--peach{background:rgba(233,168,107,.14);color:#E9A86B}
-.px-about .px-sec:not(.px-sec--light):not(.pursae-team) .px-ico--mint{background:rgba(108,201,164,.14);color:#6CC9A4}
-.px-about .px-sec:not(.px-sec--light):not(.pursae-team) .px-ico--lilac{background:rgba(156,143,230,.16);color:#9C8FE6}
+.px-about .px-sec:not(.px-sec--light) .px-ico{background:rgba(127,184,222,.14);color:#7FB8DE}
+.px-about .px-sec:not(.px-sec--light) .px-ico--peach{background:rgba(233,168,107,.14);color:#E9A86B}
+.px-about .px-sec:not(.px-sec--light) .px-ico--mint{background:rgba(108,201,164,.14);color:#6CC9A4}
+.px-about .px-sec:not(.px-sec--light) .px-ico--lilac{background:rgba(156,143,230,.16);color:#9C8FE6}
 .px-about .px-ico--blu{background:var(--px-blu) !important;color:#fff !important}
 
 .px-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
@@ -235,39 +235,12 @@
 .px-row .px-ico{width:34px;height:34px;border-radius:10px}
 .px-row .px-ico .dashicons{width:17px;height:17px;font-size:17px}
 
-/* Team: photo cards, each photo on its logo pastel (as on pursae.com). */
-.pursae-team__grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:14px;margin:0;padding:0;list-style:none}
-.pursae-team-card{--pt-tint:var(--px-sky);display:flex;flex-direction:column;margin:0;padding:10px 10px 18px;border-radius:20px;background:#fff;box-shadow:inset 0 0 0 1px var(--px-line),0 1px 2px rgba(22,23,26,.04);
-	transition:transform .3s var(--px-ease),box-shadow .3s var(--px-ease)}
-.pursae-team-card--bora{--pt-tint:#D6ECFA}
-.pursae-team-card--aleyna{--pt-tint:#D3F1E5}
-.pursae-team-card--davut{--pt-tint:#FFE7CF}
-.pursae-team-card--talha{--pt-tint:#E6E2FA}
-.pursae-team-card--open{--pt-tint:#ECEDEF;background:transparent;box-shadow:inset 0 0 0 1px #CDD1D8}
-.pursae-team-card__photo{aspect-ratio:1;border-radius:14px;overflow:hidden;background:var(--pt-tint)}
-.pursae-team-card__photo img{display:block;width:100%;height:100%;object-fit:cover;transition:transform .6s var(--px-ease)}
-.px .pursae-team-card h3{margin:14px 8px 0;font-size:15px;line-height:1.25;font-weight:600;letter-spacing:-.01em;color:var(--px-ink)}
-.px .pursae-team-card p{margin:3px 8px 0;font-size:13px;line-height:1.45;color:var(--px-muted)}
-.pursae-team-card__links{display:flex;flex-wrap:wrap;gap:6px;margin:14px 8px 0}
-.pursae-team-card__links a{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;border-radius:9px;background:#F1F2F5;color:var(--px-ink-2) !important;text-decoration:none;
-	transition:background-color .2s,color .2s,transform .14s var(--px-ease)}
-.pursae-team-card__links a:hover{background:var(--px-ink);color:#fff !important}
-.pursae-team-card__links a:active{transform:scale(.94)}
-.pursae-team-card__links a:focus-visible,.pursae-team-card__apply:focus-visible{outline:2px solid var(--px-blu);outline-offset:2px;box-shadow:none}
-.pursae-team-card__links svg{width:15px;height:15px;fill:currentColor}
-.pursae-team-card__links svg.is-stroke{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-.pursae-team-card__apply{display:inline-flex;align-items:center;align-self:flex-start;height:34px;margin:14px 8px 0;padding:0 16px;border-radius:999px;background:var(--px-ink);color:#fff !important;
-	font-size:13.5px;font-weight:550;text-decoration:none;transition:background-color .2s,transform .14s var(--px-ease)}
-.pursae-team-card__apply:hover{background:var(--px-blu)}
-.pursae-team-card__apply:active{transform:scale(.97)}
-@media (hover:hover){.pursae-team-card:hover{transform:translateY(-3px);box-shadow:inset 0 0 0 1px var(--px-line),0 24px 48px -32px rgba(22,23,26,.45)}.pursae-team-card:hover .pursae-team-card__photo img{transform:scale(1.04)}}
 .px-about .px-foot{margin:0;padding:22px 56px 26px;border-top:1px solid var(--a-line);font-size:12.5px;color:rgba(255,255,255,.42)}
 
-@media (prefers-reduced-motion:reduce){.pursae-team-card,.pursae-team-card__photo img,.px-about__tilt{transition:none}.pursae-team-card:hover{transform:none}.pursae-team-card:hover .pursae-team-card__photo img{transform:none}
+@media (prefers-reduced-motion:reduce){.px-about__tilt{transition:none}
 	.px-about__float,.px-about__big:before{animation:none}}
 @media (max-width:1100px){.px-stats{grid-template-columns:repeat(3,minmax(0,1fr))}.px-stat:nth-child(4){border-inline-start:0}.px-stat:nth-child(n+4){border-top:1px solid var(--a-line)}
-	.px-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.pursae-team__grid{grid-template-columns:repeat(3,minmax(0,1fr))}.px-about__big{display:none}}
+	.px-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.px-about__big{display:none}}
 @media (max-width:782px){.px-about{margin:12px 0 32px;padding:0 10px}.px-about__hero,.px-about .px-sec{padding-inline:22px}.px-about__hero{padding-top:40px}.px-about .px-foot{padding-inline:22px}
 	.px-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.px-stat{border-inline-start:0 !important;border-top:1px solid var(--a-line)}.px-stat:nth-child(-n+2){border-top:0}.px-stat:nth-child(even){border-inline-start:1px solid var(--a-line) !important}
-	.px-grid,.px-bench,.px-list{grid-template-columns:1fr}.pursae-team__grid{grid-template-columns:repeat(2,minmax(0,1fr))}.px-bar{grid-template-columns:80px 1fr 60px}}
-@media (max-width:420px){.pursae-team__grid{grid-template-columns:minmax(0,1fr)}}
+	.px-grid,.px-bench,.px-list{grid-template-columns:1fr}.px-bar{grid-template-columns:80px 1fr 60px}}

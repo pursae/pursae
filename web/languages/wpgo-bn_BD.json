@@ -4572,14 +4572,6 @@
  "Built into the binary. Switch on what you need from the Plugins screen.": "বাইনারির ভেতরেই বিল্ট-ইন। প্লাগইন স্ক্রিন থেকে যা দরকার চালু করুন।",
  "Ecosystem": "ইকোসিস্টেম",
  "Everything around the core: marketplace, packages, SDK, themes and docs.": "কোরের চারপাশের সবকিছু: মার্কেটপ্লেস, প্যাকেজ, SDK, থিম ও ডকুমেন্টেশন।",
- "Our team": "আমাদের টিম",
- "The small team that builds, tests and designs Pursae.": "ছোট টিম যারা Pursae তৈরি, পরীক্ষা ও ডিজাইন করে।",
- "Co-Founder, Engineering": "সহ-প্রতিষ্ঠাতা, ইঞ্জিনিয়ারিং",
- "Co-Founder, Design & Strategy": "সহ-প্রতিষ্ঠাতা, ডিজাইন ও কৌশল",
- "AI System Architect": "এআই সিস্টেম আর্কিটেক্ট",
- "Could it be you?": "এটা কি আপনি হতে পারেন?",
- "Frontend Developer wanted": "ফ্রন্টএন্ড ডেভেলপার চাই",
- "Apply →": "আবেদন করুন →",
  "Import HTML site": "HTML সাইট ইম্পোর্ট",
  "Start over": "আবার শুরু করুন",
  "Upload the zip of a finished static website (its HTML pages with their CSS, JavaScript, fonts and images). Pursae Web Builder imports every page one to one as code sections, splits the shared header and footer into Theme Builder templates and keeps the design's files as a design kit. Nothing is written to your site until you start the import.": "একটি সম্পূর্ণ স্ট্যাটিক ওয়েবসাইটের জিপ আপলোড করুন (এর HTML পাতা, CSS, JavaScript, ফন্ট ও ছবিসহ)। Pursae Web Builder প্রতিটি পাতা হুবহু কোড সেকশন হিসেবে ইম্পোর্ট করে, শেয়ার্ড হেডার ও ফুটার থিম বিল্ডার টেমপ্লেটে ভাগ করে এবং ডিজাইনের ফাইলগুলো ডিজাইন কিট হিসেবে রাখে। আপনি ইম্পোর্ট শুরু না করা পর্যন্ত আপনার সাইটে কিছু লেখা হয় না।",
@@ -5030,5 +5022,6 @@
  "Where a template shows (its display conditions) and its priority are set after it is created, from the template list.": "টেমপ্লেট কোথায় দেখাবে (এর প্রদর্শনের শর্ত) এবং এর অগ্রাধিকার তৈরি করার পরে টেমপ্লেট তালিকা থেকে ঠিক করা হয়।",
  "Where should it show?": "এটি কোথায় দেখাবে?",
  "Your site has no design yet, so visitors see a short “getting ready” page. Set it up from the admin panel: it takes a few minutes.": "আপনার সাইটে এখনও কোনো ডিজাইন নেই, তাই দর্শকরা একটি ছোট “প্রস্তুত হচ্ছে” পাতা দেখেন। অ্যাডমিন প্যানেল থেকে এটি সেট আপ করুন: এতে কয়েক মিনিট লাগে।",
- "Your site has no designs yet. How would you like to start?": "আপনার সাইটে এখনও কোনো ডিজাইন নেই। আপনি কীভাবে শুরু করতে চান?"
+ "Your site has no designs yet. How would you like to start?": "আপনার সাইটে এখনও কোনো ডিজাইন নেই। আপনি কীভাবে শুরু করতে চান?",
+ "Managed Pursae sites with SSL. Join the beta: the first 6 months are free.": "SSL সহ পরিচালিত Pursae সাইট। বেটায় যোগ দিন: প্রথম 6 মাস বিনামূল্যে।"
 }

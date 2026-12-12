@@ -4572,14 +4572,6 @@
  "Built into the binary. Switch on what you need from the Plugins screen.": "Të integruara në binar. Aktivizoni çfarë ju duhet nga skena Shtojca.",
  "Ecosystem": "Ekosistem",
  "Everything around the core: marketplace, packages, SDK, themes and docs.": "Çdo gjë rreth bërthamës: treg, paketa, SDK, tema dhe dokumentim.",
- "Our team": "Ekipi ynë",
- "The small team that builds, tests and designs Pursae.": "Ekipi i vogël që ndërton, provon dhe dizajnon Pursae.",
- "Co-Founder, Engineering": "Bashkëpunëtar themelues, Inxhinieri",
- "Co-Founder, Design & Strategy": "Bashkëpunëtar themelues, Dizajn dhe Strategji",
- "AI System Architect": "Arkitekt Sistemi AI",
- "Could it be you?": "Mund të jeni ju?",
- "Frontend Developer wanted": "Kërkohet Zhvillues Frontend",
- "Apply →": "Aplikoni →",
  "Import HTML site": "Importoni sajt HTML",
  "Start over": "Nisni nga e para",
  "Upload the zip of a finished static website (its HTML pages with their CSS, JavaScript, fonts and images). Pursae Web Builder imports every page one to one as code sections, splits the shared header and footer into Theme Builder templates and keeps the design's files as a design kit. Nothing is written to your site until you start the import.": "Ngarkoni zip-in e një sajti statik të përfunduar (faqet e tij HTML me CSS, JavaScript, shkronja dhe figura). Pursae Web Builder i importon të gjitha faqet një me një si seksione kodi, ndan kryefaqen dhe fundfaqen e përbashkët në shabllone të Ndërtuesit të Temave dhe i mban kartelat e dizajnit si kit dizajni. Në sajtin tuaj nuk shkruhet gjë përpara se të nisni importimin.",
@@ -5030,5 +5022,6 @@
  "Where a template shows (its display conditions) and its priority are set after it is created, from the template list.": "Ku shfaqet një gjedhe (kushtet e shfaqjes) dhe përparësia e saj caktohen pasi të krijohet, që nga lista e gjedheve.",
  "Where should it show?": "Ku duhet të shfaqet?",
  "Your site has no design yet, so visitors see a short “getting ready” page. Set it up from the admin panel: it takes a few minutes.": "Sajti juaj s’ka ende dizajn, ndaj vizitorët shohin një faqe të shkurtër “po bëhet gati”. Ujdiseni që nga paneli i administrimit: zgjat pak minuta.",
- "Your site has no designs yet. How would you like to start?": "Sajti juaj s’ka ende dizajne. Si do të donit të fillonit?"
+ "Your site has no designs yet. How would you like to start?": "Sajti juaj s’ka ende dizajne. Si do të donit të fillonit?",
+ "Managed Pursae sites with SSL. Join the beta: the first 6 months are free.": "Sajte Pursae të menaxhuara me SSL. Bashkohuni me betën: 6 muajt e parë janë falas."
 }

@@ -4572,14 +4572,6 @@
  "Built into the binary. Switch on what you need from the Plugins screen.": "Ingebou in die binêre lêer. Skakel aan wat jy nodig het op die Inproppe-skerm.",
  "Ecosystem": "Ekosisteem",
  "Everything around the core: marketplace, packages, SDK, themes and docs.": "Alles rondom die kern: markplein, pakkette, SDK, temas en dokumentasie.",
- "Our team": "Ons span",
- "The small team that builds, tests and designs Pursae.": "Die klein span wat Pursae bou, toets en ontwerp.",
- "Co-Founder, Engineering": "Medestigter, Ingenieurswese",
- "Co-Founder, Design & Strategy": "Medestigter, Ontwerp en Strategie",
- "AI System Architect": "KI-stelselargitek",
- "Could it be you?": "Kan dit jy wees?",
- "Frontend Developer wanted": "Frontend-ontwikkelaar gesoek",
- "Apply →": "Doen aansoek →",
  "Import HTML site": "Voer HTML-webwerf in",
  "Start over": "Begin van voor af",
  "Upload the zip of a finished static website (its HTML pages with their CSS, JavaScript, fonts and images). Pursae Web Builder imports every page one to one as code sections, splits the shared header and footer into Theme Builder templates and keeps the design's files as a design kit. Nothing is written to your site until you start the import.": "Laai die zip-lêer van 'n voltooide statiese webwerf op (sy HTML-bladsye met hul CSS, JavaScript, fonte en beelde). Pursae Web Builder voer elke bladsy een-tot-een in as kodeafdelings, verdeel die gedeelde kopskrif en voetskrif in Temabouer-sjablone en hou die ontwerp se lêers as 'n ontwerpstel. Niks word na jou webwerf geskryf voordat jy die invoer begin nie.",
@@ -5030,5 +5022,6 @@
  "Where a template shows (its display conditions) and its priority are set after it is created, from the template list.": "Waar ’n sjabloon gewys word (sy vertoonvoorwaardes) en sy prioriteit word ná skepping in die sjabloonlys gestel.",
  "Where should it show?": "Waar moet dit wys?",
  "Your site has no design yet, so visitors see a short “getting ready” page. Set it up from the admin panel: it takes a few minutes.": "Jou werf het nog geen ontwerp nie, dus sien besoekers ’n kort “word gereed gemaak”-bladsy. Stel dit op vanaf die adminpaneel: dit neem ’n paar minute.",
- "Your site has no designs yet. How would you like to start?": "Jou werf het nog geen ontwerpe nie. Hoe wil jy begin?"
+ "Your site has no designs yet. How would you like to start?": "Jou werf het nog geen ontwerpe nie. Hoe wil jy begin?",
+ "Managed Pursae sites with SSL. Join the beta: the first 6 months are free.": "Bestuurde Pursae-werwe met SSL. Sluit by die beta aan: die eerste 6 maande is gratis."
 }

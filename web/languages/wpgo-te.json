@@ -4572,14 +4572,6 @@
  "Built into the binary. Switch on what you need from the Plugins screen.": "బైనరీలోనే నిర్మితం. ప్లగిన్‌ల తెర నుండి మీకు కావాల్సినవి ఆన్ చేయండి.",
  "Ecosystem": "పర్యావరణ వ్యవస్థ",
  "Everything around the core: marketplace, packages, SDK, themes and docs.": "కోర్ చుట్టూ ఉన్న ప్రతిదీ: మార్కెట్‌ప్లేస్, ప్యాకేజీలు, SDK, థీమ్‌లు, డాక్యుమెంటేషన్.",
- "Our team": "మా బృందం",
- "The small team that builds, tests and designs Pursae.": "Pursaeను నిర్మించి, పరీక్షించి, డిజైన్ చేసే చిన్న బృందం.",
- "Co-Founder, Engineering": "సహ వ్యవస్థాపకుడు, ఇంజనీరింగ్",
- "Co-Founder, Design & Strategy": "సహ వ్యవస్థాపకుడు, డిజైన్ & వ్యూహం",
- "AI System Architect": "AI సిస్టమ్ ఆర్కిటెక్ట్",
- "Could it be you?": "అది మీరే కావచ్చా?",
- "Frontend Developer wanted": "ఫ్రంట్‌ఎండ్ డెవలపర్ కావాలి",
- "Apply →": "దరఖాస్తు చేయండి →",
  "Import HTML site": "HTML సైట్‌ను దిగుమతి చేయి",
  "Start over": "మళ్లీ మొదలుపెట్టు",
  "Upload the zip of a finished static website (its HTML pages with their CSS, JavaScript, fonts and images). Pursae Web Builder imports every page one to one as code sections, splits the shared header and footer into Theme Builder templates and keeps the design's files as a design kit. Nothing is written to your site until you start the import.": "పూర్తయిన స్టాటిక్ వెబ్‌సైట్ జిప్‌ను అప్‌లోడ్ చేయండి (దాని HTML పేజీలు, CSS, JavaScript, ఫాంట్‌లు, చిత్రాలతో). Pursae Web Builder ప్రతి పేజీని యథాతథంగా కోడ్ విభాగాలుగా దిగుమతి చేస్తుంది, ఉమ్మడి హెడర్, ఫుటర్‌ను Theme Builder టెంప్లేట్‌లుగా విడదీస్తుంది, డిజైన్ ఫైళ్లను డిజైన్ కిట్‌గా ఉంచుతుంది. మీరు దిగుమతి ప్రారంభించే వరకు మీ సైట్‌లో ఏదీ రాయబడదు.",
@@ -5030,5 +5022,6 @@
  "Where a template shows (its display conditions) and its priority are set after it is created, from the template list.": "టెంప్లేట్ ఎక్కడ కనిపిస్తుందో (దాని ప్రదర్శన షరతులు) మరియు దాని ప్రాధాన్యత, సృష్టించిన తర్వాత టెంప్లేట్ జాబితా నుండి అమర్చబడతాయి.",
  "Where should it show?": "ఇది ఎక్కడ కనిపించాలి?",
  "Your site has no design yet, so visitors see a short “getting ready” page. Set it up from the admin panel: it takes a few minutes.": "మీ సైట్‌కు ఇంకా డిజైన్ లేదు, కాబట్టి సందర్శకులు చిన్న “సిద్ధమవుతోంది” పేజీని చూస్తారు. నిర్వాహక ప్యానెల్ నుండి అమర్చండి: కొన్ని నిమిషాలే పడుతుంది.",
- "Your site has no designs yet. How would you like to start?": "మీ సైట్‌లో ఇంకా డిజైన్లు లేవు. మీరు ఎలా ప్రారంభించాలనుకుంటున్నారు?"
+ "Your site has no designs yet. How would you like to start?": "మీ సైట్‌లో ఇంకా డిజైన్లు లేవు. మీరు ఎలా ప్రారంభించాలనుకుంటున్నారు?",
+ "Managed Pursae sites with SSL. Join the beta: the first 6 months are free.": "SSL తో నిర్వహించబడే Pursae సైట్‌లు. బీటాలో చేరండి: మొదటి 6 నెలలు ఉచితం."
 }

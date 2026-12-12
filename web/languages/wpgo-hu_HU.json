@@ -4572,14 +4572,6 @@
  "Built into the binary. Switch on what you need from the Plugins screen.": "A binárisba építve. Kapcsolja be, amire szüksége van, a Bővítmények képernyőn.",
  "Ecosystem": "Ökoszisztéma",
  "Everything around the core: marketplace, packages, SDK, themes and docs.": "Minden, ami a mag körül van: piactér, csomagok, SDK, sablonok és dokumentáció.",
- "Our team": "Csapatunk",
- "The small team that builds, tests and designs Pursae.": "A kis csapat, amely a Pursae-t építi, teszteli és tervezi.",
- "Co-Founder, Engineering": "Társalapító, fejlesztés",
- "Co-Founder, Design & Strategy": "Társalapító, design és stratégia",
- "AI System Architect": "MI-rendszerarchitekt",
- "Could it be you?": "Lehet, hogy Ön az?",
- "Frontend Developer wanted": "Frontend-fejlesztőt keresünk",
- "Apply →": "Jelentkezés →",
  "Import HTML site": "HTML-webhely importálása",
  "Start over": "Újrakezdés",
  "Upload the zip of a finished static website (its HTML pages with their CSS, JavaScript, fonts and images). Pursae Web Builder imports every page one to one as code sections, splits the shared header and footer into Theme Builder templates and keeps the design's files as a design kit. Nothing is written to your site until you start the import.": "Töltse fel egy kész statikus webhely zip-fájlját (a HTML-oldalakat a CSS-ükkel, JavaScriptjükkel, betűtípusaikkal és képeikkel). A Pursae Web Builder minden oldalt egy az egyben, kódszakaszokként importál, a közös fejlécet és láblécet Sablonkészítő-sablonokra bontja, a terv fájljait pedig tervkészletként megőrzi. Az importálás megkezdéséig semmi sem íródik a webhelyére.",
@@ -5030,5 +5022,6 @@
  "Where a template shows (its display conditions) and its priority are set after it is created, from the template list.": "Hogy hol jelenik meg egy sablon (megjelenítési feltételek) és mi a prioritása, a létrehozás után a sablonlistában állítható be.",
  "Where should it show?": "Hol jelenjen meg?",
  "Your site has no design yet, so visitors see a short “getting ready” page. Set it up from the admin panel: it takes a few minutes.": "A honlapnak még nincs dizájnja, ezért a látogatók egy rövid „hamarosan elkészül” oldalt látnak. Beállítható a vezérlőpultról: néhány percet vesz igénybe.",
- "Your site has no designs yet. How would you like to start?": "A honlapnak még nincs dizájnja. Hogyan kezdjük?"
+ "Your site has no designs yet. How would you like to start?": "A honlapnak még nincs dizájnja. Hogyan kezdjük?",
+ "Managed Pursae sites with SSL. Join the beta: the first 6 months are free.": "Felügyelt Pursae-oldalak SSL-lel. Csatlakozzon a bétához: az első 6 hónap ingyenes."
 }

@@ -4572,14 +4572,6 @@
  "Built into the binary. Switch on what you need from the Plugins screen.": "Innbyggt í keyrsluskrána. Kveiktu á því sem þú þarft í viðbótaskjánum.",
  "Ecosystem": "Vistkerfi",
  "Everything around the core: marketplace, packages, SDK, themes and docs.": "Allt í kringum kjarnann: markaðstorg, pakkar, SDK, þemu og skjölun.",
- "Our team": "Teymið okkar",
- "The small team that builds, tests and designs Pursae.": "Litla teymið sem smíðar, prófar og hannar Pursae.",
- "Co-Founder, Engineering": "Stofnandi, verkfræði",
- "Co-Founder, Design & Strategy": "Stofnandi, hönnun og stefna",
- "AI System Architect": "Kerfisarkitekt gervigreindar",
- "Could it be you?": "Gætir þú verið næst?",
- "Frontend Developer wanted": "Vantar framendaforritara",
- "Apply →": "Sækja um →",
  "Import HTML site": "Flytja inn HTML-vef",
  "Start over": "Byrja upp á nýtt",
  "Upload the zip of a finished static website (its HTML pages with their CSS, JavaScript, fonts and images). Pursae Web Builder imports every page one to one as code sections, splits the shared header and footer into Theme Builder templates and keeps the design's files as a design kit. Nothing is written to your site until you start the import.": "Hladdu upp zip-skrá með fullgerðum kyrrstæðum vef (HTML-síðum með CSS, JavaScript, letri og myndum). Pursae Web Builder flytur hverja síðu inn eina í einu sem kóðaeiningar, skiptir sameiginlegum haus og fæti í sniðmát Þemasmiðs og geymir skrár hönnunarinnar sem hönnunarsett. Ekkert er skrifað á vefinn þinn fyrr en þú ræsir innflutninginn.",
@@ -5030,5 +5022,6 @@
  "Where a template shows (its display conditions) and its priority are set after it is created, from the template list.": "Hvar sniðmát birtist (birtingarskilyrði þess) og forgangur þess eru stillt eftir að það er búið til, úr sniðmátalistanum.",
  "Where should it show?": "Hvar á þetta að birtast?",
  "Your site has no design yet, so visitors see a short “getting ready” page. Set it up from the admin panel: it takes a few minutes.": "Vefurinn þinn er ekki enn með hönnun, svo gestir sjá stutta „í undirbúningi“-síðu. Settu hann upp í stjórnborðinu: það tekur nokkrar mínútur.",
- "Your site has no designs yet. How would you like to start?": "Vefurinn þinn er ekki enn með neina hönnun. Hvernig viltu byrja?"
+ "Your site has no designs yet. How would you like to start?": "Vefurinn þinn er ekki enn með neina hönnun. Hvernig viltu byrja?",
+ "Managed Pursae sites with SSL. Join the beta: the first 6 months are free.": "Hýstir Pursae-vefir með SSL. Taktu þátt í beta-prófuninni: fyrstu 6 mánuðirnir eru ókeypis."
 }

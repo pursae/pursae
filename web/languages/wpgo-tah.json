@@ -4572,14 +4572,6 @@
  "Built into the binary. Switch on what you need from the Plugins screen.": "Tei roto i te binary. A fa'aara i tā 'oe e hina'aro mai te 'api Plugin.",
  "Ecosystem": "Ecosystem",
  "Everything around the core: marketplace, packages, SDK, themes and docs.": "Te mau mea atoa e haaati ana'e i te tumu: te ho'ora'a, te mau pūpū, te SDK, te mau theme e te mau parau fa'ata'a.",
- "Our team": "Tō tātou pupu",
- "The small team that builds, tests and designs Pursae.": "Te pupu iti e patu, e tāmata e e fa'ahiti i Pursae.",
- "Co-Founder, Engineering": "Taote-fa'atupu, Ihirau",
- "Co-Founder, Design & Strategy": "Taote-fa'atupu, Fa'ahitira'a e Fa'anahora'a",
- "AI System Architect": "Ta'ata patu i te mau fa'anahora'a AI",
- "Could it be you?": "E 'oe anei?",
- "Frontend Developer wanted": "Te 'imi nei i te Frontend Developer",
- "Apply →": "Ani mai →",
  "Import HTML site": "Tomo mai i te tahua HTML",
  "Start over": "Tīmata fa'ahou",
  "Upload the zip of a finished static website (its HTML pages with their CSS, JavaScript, fonts and images). Pursae Web Builder imports every page one to one as code sections, splits the shared header and footer into Theme Builder templates and keeps the design's files as a design kit. Nothing is written to your site until you start the import.": "A ha'apa'o i te zip o te hō'ē tahua tāmau 'ī'ite ua oti (tōna mau 'api HTML e te CSS, JavaScript, te mau reta e te mau hōho'a). E tomo mai Pursae Web Builder i te mau 'api atoa mai tā'u e tā'u mai te mau tuha'a code, e vaeha'a i te upo'o e te raro 'ōmono i roto i te mau template Theme Builder e e tāpe'a i te mau 'āpi'i o te fa'ahitira'a ei pūpū fa'ahitira'a. 'Aita e mea e papa'ihia i tō 'oe tahua e tae roa i te taime e tīmata 'oe i te tomora'a.",
@@ -5030,5 +5022,6 @@
  "Where a template shows (its display conditions) and its priority are set after it is created, from the template list.": "Te vāhi e itehia ai te hōhoʻa (tōna mau huru faʻaiteraa) e tōna faufaa mātāmua, e faʻanahohia ia oti ana i te hāmanihia, mai te tāpura hōhoʻa.",
  "Where should it show?": "Ihea e fa'a'itehia ai?",
  "Your site has no design yet, so visitors see a short “getting ready” page. Set it up from the admin panel: it takes a few minutes.": "ʻAore ā tō ʻoe vāhi e hōhoʻa, nō reira e ʻite te feiā hāmani i te hōʻē ʻapi poto “te faʻaineinehia nei”. Faʻanaho i te reira mai te ʻāpapa faʻatere: e mau minuti noa.",
- "Your site has no designs yet. How would you like to start?": "ʻAore ā tō ʻoe vāhi e hōhoʻa. Nāhea ʻoe e hinaaro ai e haamata?"
+ "Your site has no designs yet. How would you like to start?": "ʻAore ā tō ʻoe vāhi e hōhoʻa. Nāhea ʻoe e hinaaro ai e haamata?",
+ "Managed Pursae sites with SSL. Join the beta: the first 6 months are free.": "Te mau tahua Pursae aratahia e te SSL. A tāhōʻē i te beta: e aufauhia ʻore nā ʻāvaʻe 6 mātāmua."
 }

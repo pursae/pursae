@@ -4565,14 +4565,6 @@
  "Built into the binary. Switch on what you need from the Plugins screen.": "binary ထဲတွင် ထည့်သွင်းပြီးသား။ လိုအပ်သည်များကို ပလပ်ဂင်များ မျက်နှာပြင်မှ ဖွင့်ပါ။",
  "Ecosystem": "ဂေဟစနစ်",
  "Everything around the core: marketplace, packages, SDK, themes and docs.": "အူတိုင်ပတ်ဝန်းကျင်ရှိ အရာအားလုံး- စျေးကွက်၊ ပက်ကေ့ချ်များ၊ SDK၊ သီမ်းများနှင့် စာတမ်းများ။",
- "Our team": "ကျွန်ုပ်တို့အဖွဲ့",
- "The small team that builds, tests and designs Pursae.": "Pursae ကို တည်ဆောက်၊ စမ်းသပ်၊ ဒီဇိုင်းဆွဲသော အဖွဲ့ငယ်။",
- "Co-Founder, Engineering": "ပူးတွဲတည်ထောင်သူ၊ အင်ဂျင်နီယာ",
- "Co-Founder, Design & Strategy": "ပူးတွဲတည်ထောင်သူ၊ ဒီဇိုင်းနှင့် မဟာဗျူဟာ",
- "AI System Architect": "AI စနစ် ဗိသုကာ",
- "Could it be you?": "ဒါ သင်ဖြစ်နိုင်မလား။",
- "Frontend Developer wanted": "Frontend Developer ခေါ်ယူနေသည်",
- "Apply →": "လျှောက်ထားရန် →",
  "Import HTML site": "HTML ဆိုက် တင်သွင်းရန်",
  "Start over": "အစမှ ပြန်စရန်",
  "Upload the zip of a finished static website (its HTML pages with their CSS, JavaScript, fonts and images). Pursae Web Builder imports every page one to one as code sections, splits the shared header and footer into Theme Builder templates and keeps the design's files as a design kit. Nothing is written to your site until you start the import.": "ပြီးစီးသော static ဝက်ဘ်ဆိုက်၏ zip ကို တင်ပါ (HTML စာမျက်နှာများနှင့် ၎င်းတို့၏ CSS၊ JavaScript၊ ဖောင့်များနှင့် ပုံများ)။ Pursae Web Builder သည် စာမျက်နှာတိုင်းကို ကုဒ်အပိုင်းများအဖြစ် တစ်ခုချင်း တင်သွင်းပြီး မျှဝေထားသော header နှင့် footer ကို Theme Builder template များအဖြစ် ခွဲထုတ်ကာ ဒီဇိုင်း၏ ဖိုင်များကို ဒီဇိုင်းကစ်အဖြစ် သိမ်းထားသည်။ သင်က တင်သွင်းမှု မစတင်မချင်း သင့်ဆိုက်သို့ ဘာမှ မရေးသွင်းပါ။",
@@ -5023,5 +5015,6 @@
  "Where a template shows (its display conditions) and its priority are set after it is created, from the template list.": "ပုံစံခွက် ပြသမည့်နေရာ (၎င်း၏ ပြသမှုအခြေအနေများ) နှင့် ၎င်း၏ ဦးစားပေးမှုကို ဖန်တီးပြီးနောက် ပုံစံခွက်စာရင်းမှ သတ်မှတ်ပါသည်။",
  "Where should it show?": "ဘယ်မှာ ပြသမလဲ။",
  "Your site has no design yet, so visitors see a short “getting ready” page. Set it up from the admin panel: it takes a few minutes.": "သင့်ဆိုက်တွင် ဒီဇိုင်း မရှိသေးသဖြင့် ဧည့်သည်များသည် “ပြင်ဆင်နေဆဲ” စာမျက်နှာတိုကို မြင်ရပါသည်။ စီမံခန့်ခွဲမှု panel မှ စီစဉ်ပါ- မိနစ်အနည်းငယ်သာ ကြာပါသည်။",
- "Your site has no designs yet. How would you like to start?": "သင့်ဆိုက်တွင် ဒီဇိုင်း မရှိသေးပါ။ မည်သို့ စတင်လိုပါသနည်း။"
+ "Your site has no designs yet. How would you like to start?": "သင့်ဆိုက်တွင် ဒီဇိုင်း မရှိသေးပါ။ မည်သို့ စတင်လိုပါသနည်း။",
+ "Managed Pursae sites with SSL. Join the beta: the first 6 months are free.": "SSL ပါဝင်သော စီမံခန့်ခွဲထားသည့် Pursae ဆိုက်များ။ ဘီတာတွင် ပါဝင်ပါ- ပထမ 6 လ အခမဲ့ ဖြစ်သည်။"
 }

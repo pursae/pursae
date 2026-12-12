@@ -4572,14 +4572,6 @@
  "Built into the binary. Switch on what you need from the Plugins screen.": "بائنری میں شامل۔ جو چاہیے اسے پلگ انز اسکرین سے آن کریں۔",
  "Ecosystem": "ایکو سسٹم",
  "Everything around the core: marketplace, packages, SDK, themes and docs.": "کور کے ارد گرد سب کچھ: مارکیٹ پلیس، پیکیجز، SDK، تھیمز اور دستاویزات۔",
- "Our team": "ہماری ٹیم",
- "The small team that builds, tests and designs Pursae.": "چھوٹی ٹیم جو Pursae بناتی، جانچتی اور ڈیزائن کرتی ہے۔",
- "Co-Founder, Engineering": "شریک بانی، انجینئرنگ",
- "Co-Founder, Design & Strategy": "شریک بانی، ڈیزائن اور حکمت عملی",
- "AI System Architect": "AI سسٹم آرکیٹیکٹ",
- "Could it be you?": "کیا یہ آپ ہو سکتے ہیں؟",
- "Frontend Developer wanted": "فرنٹ اینڈ ڈویلپر درکار ہے",
- "Apply →": "درخواست دیں ←",
  "Import HTML site": "HTML سائٹ درآمد کریں",
  "Start over": "دوبارہ شروع کریں",
  "Upload the zip of a finished static website (its HTML pages with their CSS, JavaScript, fonts and images). Pursae Web Builder imports every page one to one as code sections, splits the shared header and footer into Theme Builder templates and keeps the design's files as a design kit. Nothing is written to your site until you start the import.": "تیار شدہ جامد ویب سائٹ کی زپ اپ لوڈ کریں (اس کے HTML صفحات مع CSS، JavaScript، فونٹس اور تصاویر)۔ Pursae Web Builder ہر صفحے کو جوں کا توں کوڈ سیکشنز کے طور پر درآمد کرتا ہے، مشترکہ ہیڈر اور فوٹر کو تھیم بلڈر ٹیمپلیٹس میں تقسیم کرتا ہے اور ڈیزائن کی فائلوں کو ڈیزائن کٹ کے طور پر رکھتا ہے۔ جب تک آپ درآمد شروع نہ کریں آپ کی سائٹ پر کچھ نہیں لکھا جاتا۔",
@@ -5030,5 +5022,6 @@
  "Where a template shows (its display conditions) and its priority are set after it is created, from the template list.": "سانچہ کہاں دکھایا جائے (اس کی نمائش کی شرائط) اور اس کی ترجیح، بنانے کے بعد سانچوں کی فہرست سے طے کی جاتی ہے۔",
  "Where should it show?": "یہ کہاں دکھایا جائے؟",
  "Your site has no design yet, so visitors see a short “getting ready” page. Set it up from the admin panel: it takes a few minutes.": "آپ کی سائٹ کا ابھی کوئی ڈیزائن نہیں، اس لیے زائرین ایک مختصر “تیار ہو رہی ہے” صفحہ دیکھتے ہیں۔ اسے انتظامی پینل سے ترتیب دیں: چند منٹ لگتے ہیں۔",
- "Your site has no designs yet. How would you like to start?": "آپ کی سائٹ میں ابھی کوئی ڈیزائن نہیں۔ آپ کیسے شروع کرنا چاہیں گے؟"
+ "Your site has no designs yet. How would you like to start?": "آپ کی سائٹ میں ابھی کوئی ڈیزائن نہیں۔ آپ کیسے شروع کرنا چاہیں گے؟",
+ "Managed Pursae sites with SSL. Join the beta: the first 6 months are free.": "SSL کے ساتھ منظم Pursae سائٹس۔ بیٹا میں شامل ہوں: پہلے 6 مہینے مفت ہیں۔"
 }

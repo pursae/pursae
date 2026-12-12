@@ -4572,14 +4572,6 @@
  "Built into the binary. Switch on what you need from the Plugins screen.": "بىنارى ھۆججەتنىڭ ئىچىگە قوشۇلغان. ئېھتىياجلىق نەرسىلەرنى قىستۇرمىلار ئېكرانىدىن ئېچىڭ.",
  "Ecosystem": "ئېكولوگىيەلىك سىستېما",
  "Everything around the core: marketplace, packages, SDK, themes and docs.": "يادروغا مۇناسىۋەتلىك ھەممە نەرسە: بازار، بوغچىلار، SDK، ئۆرنەكلەر ۋە ھۆججەتلەر.",
- "Our team": "ئەترىتىمىز",
- "The small team that builds, tests and designs Pursae.": "Pursae نى ياسايدىغان، سىنايدىغان ۋە لايىھىلەيدىغان كىچىك ئەترەت.",
- "Co-Founder, Engineering": "ئورتاق ئاساسچى، ئىنژېنېرلىق",
- "Co-Founder, Design & Strategy": "ئورتاق ئاساسچى، لايىھە ۋە ئىستراتېگىيە",
- "AI System Architect": "سۈنئىي ئەقىل سىستېمىسى قۇرۇلمىچىسى",
- "Could it be you?": "ئەجەبا سىز بولۇپ قالامسىز؟",
- "Frontend Developer wanted": "Frontend ئىشلەپچىقارغۇچى لازىم",
- "Apply →": "ئىلتىماس قىلىش →",
  "Import HTML site": "HTML تور بېكەتنى ئىمپورت قىلىش",
  "Start over": "قايتا باشلاش",
  "Upload the zip of a finished static website (its HTML pages with their CSS, JavaScript, fonts and images). Pursae Web Builder imports every page one to one as code sections, splits the shared header and footer into Theme Builder templates and keeps the design's files as a design kit. Nothing is written to your site until you start the import.": "تامام بولغان ستاتىك تور بېكەتنىڭ zip ھۆججىتىنى يۈكلەڭ (ئۇنىڭ HTML بەتلىرى CSS، JavaScript، خەت نۇسخىلىرى ۋە رەسىملەر بىلەن). Pursae Web Builder ھەر بىر بەتنى بىرمۇبىر كود بۆلەكلىرى سۈپىتىدە ئىمپورت قىلىدۇ، ئورتاق بەت بېشى ۋە بەت ئاستىنى Theme Builder قېلىپلىرىغا ئايرىيدۇ ھەمدە لايىھىنىڭ ھۆججەتلىرىنى لايىھە سومكىسى سۈپىتىدە ساقلايدۇ. ئىمپورتنى باشلىمىغۇچە تور بېكىتىڭىزگە ھېچنېمە يېزىلمايدۇ.",
@@ -5030,5 +5022,6 @@
  "Where a template shows (its display conditions) and its priority are set after it is created, from the template list.": "قېلىپنىڭ قەيەردە كۆرسىتىلىشى (كۆرسىتىش شەرتلىرى) ۋە ئالدىنلىقى قۇرۇلغاندىن كېيىن قېلىپ تىزىمىدىن تەڭشىلىدۇ.",
  "Where should it show?": "قەيەردە كۆرسىتىلسۇن؟",
  "Your site has no design yet, so visitors see a short “getting ready” page. Set it up from the admin panel: it takes a few minutes.": "تور بېكىتىڭىزدە تېخى لايىھە يوق، شۇڭا زىيارەتچىلەر قىسقا «تەييارلىنىۋاتىدۇ» بېتىنى كۆرىدۇ. ئۇنى باشقۇرۇش تاختىسىدىن تەڭشەڭ: بىر نەچچە مىنۇت كېتىدۇ.",
- "Your site has no designs yet. How would you like to start?": "تور بېكىتىڭىزدە تېخى لايىھە يوق. قانداق باشلىماقچى؟"
+ "Your site has no designs yet. How would you like to start?": "تور بېكىتىڭىزدە تېخى لايىھە يوق. قانداق باشلىماقچى؟",
+ "Managed Pursae sites with SSL. Join the beta: the first 6 months are free.": "SSL بىلەن باشقۇرۇلىدىغان Pursae تور بېكەتلىرى. بېتاغا قاتنىشىڭ: دەسلەپكى 6 ئاي ھەقسىز."
 }

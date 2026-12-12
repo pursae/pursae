@@ -4565,14 +4565,6 @@
  "Built into the binary. Switch on what you need from the Plugins screen.": "バイナリに組み込まれています。プラグイン画面から必要なものをオンにしてください。",
  "Ecosystem": "エコシステム",
  "Everything around the core: marketplace, packages, SDK, themes and docs.": "コアを取り巻くすべて: マーケットプレイス、パッケージ、SDK、テーマ、ドキュメント。",
- "Our team": "チーム紹介",
- "The small team that builds, tests and designs Pursae.": "Pursae を開発、テスト、デザインする少人数のチームです。",
- "Co-Founder, Engineering": "共同創業者、エンジニアリング",
- "Co-Founder, Design & Strategy": "共同創業者、デザイン＆戦略",
- "AI System Architect": "AI システムアーキテクト",
- "Could it be you?": "あなたかもしれません",
- "Frontend Developer wanted": "フロントエンド開発者募集",
- "Apply →": "応募する →",
  "Import HTML site": "HTML サイトをインポート",
  "Start over": "最初からやり直す",
  "Upload the zip of a finished static website (its HTML pages with their CSS, JavaScript, fonts and images). Pursae Web Builder imports every page one to one as code sections, splits the shared header and footer into Theme Builder templates and keeps the design's files as a design kit. Nothing is written to your site until you start the import.": "完成した静的ウェブサイトの zip（HTML ページと、その CSS、JavaScript、フォント、画像）をアップロードしてください。Pursae Web Builder は、すべてのページを 1 対 1 でコードセクションとしてインポートし、共通のヘッダーとフッターをテーマビルダーのテンプレートに分割し、デザインのファイルをデザインキットとして保存します。インポートを開始するまで、サイトには何も書き込まれません。",
@@ -5023,5 +5015,6 @@
  "Where a template shows (its display conditions) and its priority are set after it is created, from the template list.": "テンプレートの表示場所 (表示条件) と優先度は、作成後にテンプレート一覧から設定します。",
  "Where should it show?": "どこに表示しますか？",
  "Your site has no design yet, so visitors see a short “getting ready” page. Set it up from the admin panel: it takes a few minutes.": "サイトにはまだデザインがないため、訪問者には短い「準備中」ページが表示されます。管理画面から設定してください。数分で完了します。",
- "Your site has no designs yet. How would you like to start?": "サイトにはまだデザインがありません。どのように始めますか ?"
+ "Your site has no designs yet. How would you like to start?": "サイトにはまだデザインがありません。どのように始めますか ?",
+ "Managed Pursae sites with SSL. Join the beta: the first 6 months are free.": "SSL 付きのマネージド Pursae サイト。ベータに参加すると、最初の 6 か月は無料です。"
 }

@@ -4572,14 +4572,6 @@
  "Built into the binary. Switch on what you need from the Plugins screen.": "በሁለትዮሽ ፋይሉ ውስጥ ተካትቷል። የሚፈልጉትን ከተሰኪዎች ማያ ገጽ ያብሩ።",
  "Ecosystem": "ሥነ ምህዳር",
  "Everything around the core: marketplace, packages, SDK, themes and docs.": "ከዋናው ዙሪያ ያለው ሁሉ፦ የገበያ ቦታ፣ ጥቅሎች፣ SDK፣ ገጽታዎች እና ሰነዶች።",
- "Our team": "ቡድናችን",
- "The small team that builds, tests and designs Pursae.": "Pursaeን የሚገነባ፣ የሚፈትን እና የሚነድፍ ትንሹ ቡድን።",
- "Co-Founder, Engineering": "ተባባሪ መስራች፣ ኢንጂነሪንግ",
- "Co-Founder, Design & Strategy": "ተባባሪ መስራች፣ ዲዛይን እና ስትራቴጂ",
- "AI System Architect": "የAI ሲስተም አርክቴክት",
- "Could it be you?": "እርስዎ ሊሆኑ ይችላሉ?",
- "Frontend Developer wanted": "የፊት-ለፊት ገንቢ ይፈለጋል",
- "Apply →": "ያመልክቱ →",
  "Import HTML site": "የHTML ጣቢያ አስመጣ",
  "Start over": "እንደገና ጀምር",
  "Upload the zip of a finished static website (its HTML pages with their CSS, JavaScript, fonts and images). Pursae Web Builder imports every page one to one as code sections, splits the shared header and footer into Theme Builder templates and keeps the design's files as a design kit. Nothing is written to your site until you start the import.": "የተጠናቀቀ ቋሚ ድር ጣቢያ ዚፕ ይስቀሉ (የHTML ገጾቹ ከCSS፣ JavaScript፣ ቅርጸ ቁምፊዎች እና ምስሎች ጋር)። Pursae Web Builder እያንዳንዱን ገጽ አንድ ለአንድ እንደ ኮድ ክፍሎች ያስመጣል፣ የጋራውን ራስጌ እና ግርጌ ወደ Theme Builder አብነቶች ይከፍላል እና የንድፉን ፋይሎች እንደ ንድፍ ኪት ያቆያል። ማስመጣቱን እስኪጀምሩ ድረስ በጣቢያዎ ላይ ምንም አይጻፍም።",
@@ -5030,5 +5022,6 @@
  "Where a template shows (its display conditions) and its priority are set after it is created, from the template list.": "ቅንብሩ የት እንደሚታይ (የማሳያ ሁኔታዎቹ) እና ቅድሚያው ከተፈጠረ በኋላ ከቅንብሮች ዝርዝር ይዘጋጃሉ።",
  "Where should it show?": "የት ይታይ?",
  "Your site has no design yet, so visitors see a short “getting ready” page. Set it up from the admin panel: it takes a few minutes.": "ድረ-ገጽዎ እስካሁን ንድፍ የለውም፣ ስለዚህ ጎብኚዎች አጭር “እየተዘጋጀ ነው” ገጽ ያያሉ። ከአስተዳዳሪ ፓነሉ ያዋቅሩት፦ ጥቂት ደቂቃዎች ይወስዳል።",
- "Your site has no designs yet. How would you like to start?": "ድረ-ገጽዎ እስካሁን ምንም ንድፍ የለውም። እንዴት መጀመር ይፈልጋሉ?"
+ "Your site has no designs yet. How would you like to start?": "ድረ-ገጽዎ እስካሁን ምንም ንድፍ የለውም። እንዴት መጀመር ይፈልጋሉ?",
+ "Managed Pursae sites with SSL. Join the beta: the first 6 months are free.": "በSSL የሚተዳደሩ የPursae ድረ-ገጾች። ቤታውን ይቀላቀሉ፦ የመጀመሪያዎቹ 6 ወራት ነፃ ናቸው።"
 }

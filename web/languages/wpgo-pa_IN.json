@@ -4572,14 +4572,6 @@
  "Built into the binary. Switch on what you need from the Plugins screen.": "ਬਾਈਨਰੀ ਦੇ ਅੰਦਰ ਹੀ। ਜੋ ਲੋੜੀਂਦਾ ਹੈ ਉਹ ਪਲੱਗਇਨ ਸਕ੍ਰੀਨ ਤੋਂ ਚਾਲੂ ਕਰੋ।",
  "Ecosystem": "ਈਕੋਸਿਸਟਮ",
  "Everything around the core: marketplace, packages, SDK, themes and docs.": "ਕੋਰ ਦੇ ਆਲੇ-ਦੁਆਲੇ ਸਭ ਕੁਝ: ਮਾਰਕੀਟਪਲੇਸ, ਪੈਕੇਜ, SDK, ਥੀਮ ਅਤੇ ਦਸਤਾਵੇਜ਼।",
- "Our team": "ਸਾਡੀ ਟੀਮ",
- "The small team that builds, tests and designs Pursae.": "ਛੋਟੀ ਟੀਮ ਜੋ Pursae ਬਣਾਉਂਦੀ, ਪਰਖਦੀ ਅਤੇ ਡਿਜ਼ਾਈਨ ਕਰਦੀ ਹੈ।",
- "Co-Founder, Engineering": "ਸਹਿ-ਸੰਸਥਾਪਕ, ਇੰਜੀਨੀਅਰਿੰਗ",
- "Co-Founder, Design & Strategy": "ਸਹਿ-ਸੰਸਥਾਪਕ, ਡਿਜ਼ਾਈਨ ਅਤੇ ਰਣਨੀਤੀ",
- "AI System Architect": "AI ਸਿਸਟਮ ਆਰਕੀਟੈਕਟ",
- "Could it be you?": "ਕੀ ਇਹ ਤੁਸੀਂ ਹੋ ਸਕਦੇ ਹੋ?",
- "Frontend Developer wanted": "ਫਰੰਟਐਂਡ ਡਿਵੈਲਪਰ ਦੀ ਲੋੜ ਹੈ",
- "Apply →": "ਅਰਜ਼ੀ ਦਿਓ →",
  "Import HTML site": "HTML ਸਾਈਟ ਇੰਪੋਰਟ ਕਰੋ",
  "Start over": "ਦੁਬਾਰਾ ਸ਼ੁਰੂ ਕਰੋ",
  "Upload the zip of a finished static website (its HTML pages with their CSS, JavaScript, fonts and images). Pursae Web Builder imports every page one to one as code sections, splits the shared header and footer into Theme Builder templates and keeps the design's files as a design kit. Nothing is written to your site until you start the import.": "ਮੁਕੰਮਲ ਸਟੈਟਿਕ ਵੈੱਬਸਾਈਟ ਦੀ ਜ਼ਿਪ ਅੱਪਲੋਡ ਕਰੋ (ਇਸਦੇ HTML ਸਫ਼ੇ CSS, JavaScript, ਫੌਂਟ ਅਤੇ ਚਿੱਤਰਾਂ ਸਮੇਤ)। Pursae Web Builder ਹਰ ਸਫ਼ੇ ਨੂੰ ਇੱਕ ਤੋਂ ਇੱਕ ਕੋਡ ਸੈਕਸ਼ਨਾਂ ਵਜੋਂ ਇੰਪੋਰਟ ਕਰਦਾ ਹੈ, ਸਾਂਝੇ ਹੈੱਡਰ ਅਤੇ ਫੁੱਟਰ ਨੂੰ ਥੀਮ ਬਿਲਡਰ ਟੈਂਪਲੇਟਾਂ ਵਿੱਚ ਵੰਡਦਾ ਹੈ ਅਤੇ ਡਿਜ਼ਾਈਨ ਦੀਆਂ ਫ਼ਾਈਲਾਂ ਨੂੰ ਡਿਜ਼ਾਈਨ ਕਿੱਟ ਵਜੋਂ ਰੱਖਦਾ ਹੈ। ਜਦੋਂ ਤੱਕ ਤੁਸੀਂ ਇੰਪੋਰਟ ਸ਼ੁਰੂ ਨਹੀਂ ਕਰਦੇ, ਤੁਹਾਡੀ ਸਾਈਟ ’ਤੇ ਕੁਝ ਵੀ ਨਹੀਂ ਲਿਖਿਆ ਜਾਂਦਾ।",
@@ -5030,5 +5022,6 @@
  "Where a template shows (its display conditions) and its priority are set after it is created, from the template list.": "ਟੈਂਪਲੇਟ ਕਿੱਥੇ ਦਿਖਦਾ ਹੈ (ਇਸ ਦੀਆਂ ਦਿਖਾਉਣ ਦੀਆਂ ਸ਼ਰਤਾਂ) ਅਤੇ ਇਸ ਦੀ ਤਰਜੀਹ ਇਸ ਨੂੰ ਬਣਾਉਣ ਤੋਂ ਬਾਅਦ ਟੈਂਪਲੇਟ ਸੂਚੀ ਤੋਂ ਸੈੱਟ ਕੀਤੀ ਜਾਂਦੀ ਹੈ।",
  "Where should it show?": "ਇਹ ਕਿੱਥੇ ਦਿਖੇ?",
  "Your site has no design yet, so visitors see a short “getting ready” page. Set it up from the admin panel: it takes a few minutes.": "ਤੁਹਾਡੀ ਸਾਈਟ ਦਾ ਹਾਲੇ ਕੋਈ ਡਿਜ਼ਾਈਨ ਨਹੀਂ ਹੈ, ਇਸ ਲਈ ਵਿਜ਼ਟਰ ਇੱਕ ਛੋਟਾ “ਤਿਆਰ ਹੋ ਰਹੀ ਹੈ” ਪੰਨਾ ਦੇਖਦੇ ਹਨ। ਇਸ ਨੂੰ ਐਡਮਿਨ ਪੈਨਲ ਤੋਂ ਸੈੱਟ ਕਰੋ: ਇਸ ਵਿੱਚ ਕੁਝ ਮਿੰਟ ਲੱਗਦੇ ਹਨ।",
- "Your site has no designs yet. How would you like to start?": "ਤੁਹਾਡੀ ਸਾਈਟ ਵਿੱਚ ਹਾਲੇ ਕੋਈ ਡਿਜ਼ਾਈਨ ਨਹੀਂ ਹੈ। ਤੁਸੀਂ ਕਿਵੇਂ ਸ਼ੁਰੂ ਕਰਨਾ ਚਾਹੋਗੇ?"
+ "Your site has no designs yet. How would you like to start?": "ਤੁਹਾਡੀ ਸਾਈਟ ਵਿੱਚ ਹਾਲੇ ਕੋਈ ਡਿਜ਼ਾਈਨ ਨਹੀਂ ਹੈ। ਤੁਸੀਂ ਕਿਵੇਂ ਸ਼ੁਰੂ ਕਰਨਾ ਚਾਹੋਗੇ?",
+ "Managed Pursae sites with SSL. Join the beta: the first 6 months are free.": "SSL ਨਾਲ ਪ੍ਰਬੰਧਿਤ Pursae ਸਾਈਟਾਂ। ਬੀਟਾ ਵਿੱਚ ਸ਼ਾਮਲ ਹੋਵੋ: ਪਹਿਲੇ 6 ਮਹੀਨੇ ਮੁਫ਼ਤ ਹਨ।"
 }

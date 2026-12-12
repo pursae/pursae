@@ -4586,14 +4586,6 @@
  "Built into the binary. Switch on what you need from the Plugins screen.": "W binarnej dataji zatwarjene. Zapińće, štož trjebaće, na wobrazowce Tykače.",
  "Ecosystem": "Ekosystem",
  "Everything around the core: marketplace, packages, SDK, themes and docs.": "Wšo wokoło jadra: marketplace, pakety, SDK, drasty a dokumentacija.",
- "Our team": "Naš team",
- "The small team that builds, tests and designs Pursae.": "Mały team, kotryž Pursae twari, testuje a designuje.",
- "Co-Founder, Engineering": "Sobuzałožer, inženjerstwo",
- "Co-Founder, Design & Strategy": "Sobuzałožer, design a strategija",
- "AI System Architect": "AI-systemowy architekt",
- "Could it be you?": "Bychu to wy byli?",
- "Frontend Developer wanted": "Pyta so frontend-wuwiwar",
- "Apply →": "Přizjewić →",
  "Import HTML site": "HTML-sydło importować",
  "Start over": "Znowa započeć",
  "Upload the zip of a finished static website (its HTML pages with their CSS, JavaScript, fonts and images). Pursae Web Builder imports every page one to one as code sections, splits the shared header and footer into Theme Builder templates and keeps the design's files as a design kit. Nothing is written to your site until you start the import.": "Nahrajće zip hotoweho statiskeho websydła (jeho HTML-strony z CSS, JavaScript, pismami a wobrazami). Pursae Web Builder importuje kóždu stronu jedyn k jedyn jako kodowe wotrězki, dźěli zhromadnu hłowu a nóžku do šablonow Twarca drastow a wobchowa dataje designa jako design-kit. Na waše sydło so ničo njepisa, doniž importa njestartujeće.",
@@ -5044,5 +5036,6 @@
  "Where a template shows (its display conditions) and its priority are set after it is created, from the template list.": "Hdźe so předłoha pokazuje (jeje zwobraznjenske wuměnjenja) a jeje priorita so po wutworjenju w lisćinje předłohow nastajitej.",
  "Where should it show?": "Hdźe ma so pokazać?",
  "Your site has no design yet, so visitors see a short “getting ready” page. Set it up from the admin panel: it takes a few minutes.": "Waše sydło hišće žadyn design nima, tohodla wopytowarjo krótku stronu „so přihotuje“ widźa. Konfigurujće jo z administraciskeho pultu: traje to někotre mjeńšiny.",
- "Your site has no designs yet. How would you like to start?": "Waše sydło hišće žane designy nima. Kak chceće započeć?"
+ "Your site has no designs yet. How would you like to start?": "Waše sydło hišće žane designy nima. Kak chceće započeć?",
+ "Managed Pursae sites with SSL. Join the beta: the first 6 months are free.": "Zrjadowane websydła Pursae z SSL. Wobdźělće so na beće: prěnje 6 měsacow su darmo."
 }

@@ -4572,14 +4572,6 @@
  "Built into the binary. Switch on what you need from the Plugins screen.": "Integrat al binari. Activa el que necessitis des de la pantalla d’Extensions.",
  "Ecosystem": "Ecosistema",
  "Everything around the core: marketplace, packages, SDK, themes and docs.": "Tot al voltant del nucli: mercat, paquets, SDK, temes i documentació.",
- "Our team": "El nostre equip",
- "The small team that builds, tests and designs Pursae.": "L’equip petit que construeix, prova i dissenya Pursae.",
- "Co-Founder, Engineering": "Cofundador, enginyeria",
- "Co-Founder, Design & Strategy": "Cofundador, disseny i estratègia",
- "AI System Architect": "Arquitecte de sistemes d’IA",
- "Could it be you?": "Pots ser tu?",
- "Frontend Developer wanted": "Es cerca desenvolupador/a de frontend",
- "Apply →": "Sol·licita-ho →",
  "Import HTML site": "Importa un lloc HTML",
  "Start over": "Torna a començar",
  "Upload the zip of a finished static website (its HTML pages with their CSS, JavaScript, fonts and images). Pursae Web Builder imports every page one to one as code sections, splits the shared header and footer into Theme Builder templates and keeps the design's files as a design kit. Nothing is written to your site until you start the import.": "Puja el zip d’un lloc web estàtic acabat (les seves pàgines HTML amb CSS, JavaScript, tipus de lletra i imatges). Pursae Web Builder importa cada pàgina un a un com a seccions de codi, divideix la capçalera i el peu de pàgina compartits en plantilles del Theme Builder i conserva els fitxers del disseny com a kit de disseny. No s’escriu res al teu lloc fins que inicïis la importació.",
@@ -5030,5 +5022,6 @@
  "Where a template shows (its display conditions) and its priority are set after it is created, from the template list.": "On es mostra una plantilla (les condicions de visualització) i la seva prioritat es defineixen després de crear-la, des de la llista de plantilles.",
  "Where should it show?": "On s'ha de mostrar?",
  "Your site has no design yet, so visitors see a short “getting ready” page. Set it up from the admin panel: it takes a few minutes.": "El vostre lloc encara no té disseny, així que els visitants veuen una pàgina breu de «s’està preparant». Configureu-lo des del tauler d’administració: només calen uns minuts.",
- "Your site has no designs yet. How would you like to start?": "El vostre lloc encara no té cap disseny. Com voleu començar?"
+ "Your site has no designs yet. How would you like to start?": "El vostre lloc encara no té cap disseny. Com voleu començar?",
+ "Managed Pursae sites with SSL. Join the beta: the first 6 months are free.": "Llocs Pursae gestionats amb SSL. Uniu-vos a la beta: els primers 6 mesos són gratuïts."
 }

@@ -4565,14 +4565,6 @@
  "Built into the binary. Switch on what you need from the Plugins screen.": "Бинарнай билэҕэ киллэриллибит. Наадалааҕы Плагиннар экрааҥҥа холбооҥ.",
  "Ecosystem": "Экосистема",
  "Everything around the core: marketplace, packages, SDK, themes and docs.": "Ядро эргиниттэн барыта: маркетплейс, пакеттар, SDK, тиэмэлэр уонна дьиҥ докумуоннар.",
- "Our team": "Биһиги хамаандабыт",
- "The small team that builds, tests and designs Pursae.": "Pursae-ны оҥорор, тургутар уонна тус оҥорор кыра хамаанда.",
- "Co-Founder, Engineering": "Бииргэ төрүттээччи, инженерия",
- "Co-Founder, Design & Strategy": "Бииргэ төрүттээччи, тус оҥоһук уонна стратегия",
- "AI System Architect": "ИИ тиһиктэрин архитектора",
- "Could it be you?": "Эн буолуоҥ сөп дуо?",
- "Frontend Developer wanted": "Frontend-тыгы оҥорооччу наада",
- "Apply →": "Сайаапкалаа →",
  "Import HTML site": "HTML сайты импортта",
  "Start over": "Саҥаттан саҕалаа",
  "Upload the zip of a finished static website (its HTML pages with their CSS, JavaScript, fonts and images). Pursae Web Builder imports every page one to one as code sections, splits the shared header and footer into Theme Builder templates and keeps the design's files as a design kit. Nothing is written to your site until you start the import.": "Бэлэм статическай сайт zip-арчыыбын хачайдааҥ (HTML сирэйдэрэ CSS, JavaScript, шрифтэр уонна ойуулар кытта). Pursae Web Builder хас биирдии сирэйи биир биирдии код секциялара курдук импортуур, ортотугу хаппаҕы уонна аллараа чаһы Theme Builder халыыптарыгар араарар уонна тус оҥоһук билэлэрин тус оҥоһук комплеһа курдук хаһаайдыыр. Импортту саҕалыылларыҥ диэри сайтыҥҥа туох да суруллубат.",
@@ -5023,5 +5015,6 @@
  "Where a template shows (its display conditions) and its priority are set after it is created, from the template list.": "Халыып ханна көстөрө (көрдөрүү усулуобуйалара) уонна кини чинчитэ оҥоһуллубутун кэннэ халыып испииһэгиттэн туруоруллар.",
  "Where should it show?": "Ханна көрдөрүөххэ?",
  "Your site has no design yet, so visitors see a short “getting ready” page. Set it up from the admin panel: it takes a few minutes.": "Эн саайтыгар өссө дизайн суох, онон ыалдьыттар кылгас «бэлэмнэнэ турар» сирэйи көрөллөр. Дьаһайар панельтан туруор: хас да мүнүүтэ ылар.",
- "Your site has no designs yet. How would you like to start?": "Эн саайтыгар өссө дизайн суох. Хайдах саҕалыаххын баҕараҕын?"
+ "Your site has no designs yet. How would you like to start?": "Эн саайтыгар өссө дизайн суох. Хайдах саҕалыаххын баҕараҕын?",
+ "Managed Pursae sites with SSL. Join the beta: the first 6 months are free.": "SSL-лаах салайыллар Pursae саайттара. Бетаҕа кыттыһыҥ: бастакы 6 ый босхо."
 }

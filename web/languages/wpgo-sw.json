@@ -4572,14 +4572,6 @@
  "Built into the binary. Switch on what you need from the Plugins screen.": "Imejengewa ndani ya binary. Washa unachohitaji kutoka skrini ya Programu-jalizi.",
  "Ecosystem": "Mfumo ikolojia",
  "Everything around the core: marketplace, packages, SDK, themes and docs.": "Kila kitu kuzunguka kiini: soko, vifurushi, SDK, mandhari na nyaraka.",
- "Our team": "Timu yetu",
- "The small team that builds, tests and designs Pursae.": "Timu ndogo inayojenga, kujaribu na kubuni Pursae.",
- "Co-Founder, Engineering": "Mwanzilishi Mwenza, Uhandisi",
- "Co-Founder, Design & Strategy": "Mwanzilishi Mwenza, Muundo na Mkakati",
- "AI System Architect": "Mbunifu wa Mfumo wa AI",
- "Could it be you?": "Inaweza kuwa wewe?",
- "Frontend Developer wanted": "Mhandisi wa Frontend anatafutwa",
- "Apply →": "Omba →",
  "Import HTML site": "Ingiza tovuti ya HTML",
  "Start over": "Anza upya",
  "Upload the zip of a finished static website (its HTML pages with their CSS, JavaScript, fonts and images). Pursae Web Builder imports every page one to one as code sections, splits the shared header and footer into Theme Builder templates and keeps the design's files as a design kit. Nothing is written to your site until you start the import.": "Pakia zip ya tovuti tuli iliyokamilika (kurasa zake za HTML pamoja na CSS, JavaScript, fonti na picha). Pursae Web Builder huingiza kila ukurasa kama ulivyo kama sehemu za msimbo, hugawanya kichwa na kijachini vinavyoshirikiwa kuwa violezo vya Mjenzi wa Mandhari na kuhifadhi faili za muundo kama kifurushi cha muundo. Hakuna kinachoandikwa kwenye tovuti yako hadi uanze kuingiza.",
@@ -5030,5 +5022,6 @@
  "Where a template shows (its display conditions) and its priority are set after it is created, from the template list.": "Mahali kiolezo kinapoonyeshwa (masharti yake ya kuonyesha) na kipaumbele chake huwekwa baada ya kuundwa, kutoka kwenye orodha ya violezo.",
  "Where should it show?": "Ionyeshwe wapi?",
  "Your site has no design yet, so visitors see a short “getting ready” page. Set it up from the admin panel: it takes a few minutes.": "Tovuti yako bado haina muundo, kwa hivyo wageni wanaona ukurasa mfupi wa “inaandaliwa”. Iweke kutoka kwenye paneli ya usimamizi: inachukua dakika chache.",
- "Your site has no designs yet. How would you like to start?": "Tovuti yako bado haina miundo. Ungependa kuanza vipi?"
+ "Your site has no designs yet. How would you like to start?": "Tovuti yako bado haina miundo. Ungependa kuanza vipi?",
+ "Managed Pursae sites with SSL. Join the beta: the first 6 months are free.": "Tovuti za Pursae zinazosimamiwa zenye SSL. Jiunge na beta: miezi 6 ya kwanza ni bure."
 }

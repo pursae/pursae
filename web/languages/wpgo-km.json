@@ -4565,14 +4565,6 @@
  "Built into the binary. Switch on what you need from the Plugins screen.": "ភ្ជាប់ក្នុងប្រព័ន្ធគោលពីរ។ បើកអ្វីដែលអ្នកត្រូវការពីអេក្រង់កម្មវិធីជំនួយ។",
  "Ecosystem": "ប្រព័ន្ធអេកូ",
  "Everything around the core: marketplace, packages, SDK, themes and docs.": "អ្វីៗទាំងអស់ជុំវិញស្នូល៖ ទីផ្សារ កញ្ចប់ SDK ស្បែក និងឯកសារ។",
- "Our team": "ក្រុមការងាររបស់យើង",
- "The small team that builds, tests and designs Pursae.": "ក្រុមការងារតូចដែលសាងសង់ សាកល្បង និងរចនា Pursae។",
- "Co-Founder, Engineering": "សហស្ថាបនិក វិស្វកម្ម",
- "Co-Founder, Design & Strategy": "សហស្ថាបនិក ការរចនា និងយុទ្ធសាស្ត្រ",
- "AI System Architect": "ស្ថាបត្យករប្រព័ន្ធ AI",
- "Could it be you?": "តើអាចជាអ្នកទេ?",
- "Frontend Developer wanted": "ត្រូវការអ្នកអភិវឌ្ឍន៍ Frontend",
- "Apply →": "ដាក់ពាក្យ →",
  "Import HTML site": "នាំចូលគេហទំព័រ HTML",
  "Start over": "ចាប់ផ្តើមឡើងវិញ",
  "Upload the zip of a finished static website (its HTML pages with their CSS, JavaScript, fonts and images). Pursae Web Builder imports every page one to one as code sections, splits the shared header and footer into Theme Builder templates and keeps the design's files as a design kit. Nothing is written to your site until you start the import.": "ផ្ទុកឡើងឯកសារ zip នៃគេហទំព័រឋិតិវន្តដែលបានបញ្ចប់ (ទំព័រ HTML ជាមួយ CSS, JavaScript, ពុម្ពអក្សរ និងរូបភាព)។ Pursae Web Builder នាំចូលគ្រប់ទំព័រមួយទល់មួយជាផ្នែកកូដ បំបែកក្បាល និងបាតកថាដែលប្រើរួមទៅជាគំរូកម្មវិធីបង្កើតស្បែក ហើយរក្សាឯកសាររបស់ការរចនាជាកញ្ចប់រចនា។ គ្មានអ្វីត្រូវបានសរសេរទៅគេហទំព័ររបស់អ្នកទេ រហូតដល់អ្នកចាប់ផ្តើមការនាំចូល។",
@@ -5023,5 +5015,6 @@
  "Where a template shows (its display conditions) and its priority are set after it is created, from the template list.": "កន្លែងដែលគំរូបង្ហាញ (លក្ខខណ្ឌបង្ហាញរបស់វា) និងអាទិភាពរបស់វា ត្រូវកំណត់បន្ទាប់ពីបង្កើតវា ពីបញ្ជីគំរូ។",
  "Where should it show?": "តើគួរបង្ហាញនៅឯណា?",
  "Your site has no design yet, so visitors see a short “getting ready” page. Set it up from the admin panel: it takes a few minutes.": "គេហទំព័ររបស់អ្នកមិនទាន់មានការរចនានៅឡើយទេ ដូច្នេះអ្នកទស្សនាឃើញទំព័រ “កំពុងរៀបចំ” ខ្លីមួយ។ រៀបចំវាពីផ្ទាំងគ្រប់គ្រង៖ វាចំណាយពេលតែប៉ុន្មាននាទីប៉ុណ្ណោះ។",
- "Your site has no designs yet. How would you like to start?": "គេហទំព័ររបស់អ្នកមិនទាន់មានការរចនានៅឡើយទេ។ តើអ្នកចង់ចាប់ផ្ដើមដោយរបៀបណា?"
+ "Your site has no designs yet. How would you like to start?": "គេហទំព័ររបស់អ្នកមិនទាន់មានការរចនានៅឡើយទេ។ តើអ្នកចង់ចាប់ផ្ដើមដោយរបៀបណា?",
+ "Managed Pursae sites with SSL. Join the beta: the first 6 months are free.": "គេហទំព័រ Pursae ដែលបានគ្រប់គ្រងជាមួយ SSL។ ចូលរួមកំណែបេតា៖ 6 ខែដំបូងគឺឥតគិតថ្លៃ។"
 }

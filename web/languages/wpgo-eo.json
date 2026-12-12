@@ -4572,14 +4572,6 @@
  "Built into the binary. Switch on what you need from the Plugins screen.": "Enkonstruitaj en la binaron. Ŝaltu tion, kion vi bezonas, en la ekrano Kromprogramoj.",
  "Ecosystem": "Ekosistemo",
  "Everything around the core: marketplace, packages, SDK, themes and docs.": "Ĉio ĉirkaŭ la kerno: foirejo, pakaĵoj, SDK, etosoj kaj dokumentaro.",
- "Our team": "Nia teamo",
- "The small team that builds, tests and designs Pursae.": "La malgranda teamo, kiu konstruas, testas kaj desegnas Pursae.",
- "Co-Founder, Engineering": "Kunfondinto, Inĝenierado",
- "Co-Founder, Design & Strategy": "Kunfondinto, Dezajno kaj strategio",
- "AI System Architect": "Arkitekto de AI-sistemoj",
- "Could it be you?": "Ĉu povus esti vi?",
- "Frontend Developer wanted": "Oni serĉas Frontend-programiston",
- "Apply →": "Kandidatiĝi →",
  "Import HTML site": "Importi HTML-retejon",
  "Start over": "Komenci denove",
  "Upload the zip of a finished static website (its HTML pages with their CSS, JavaScript, fonts and images). Pursae Web Builder imports every page one to one as code sections, splits the shared header and footer into Theme Builder templates and keeps the design's files as a design kit. Nothing is written to your site until you start the import.": "Alŝutu la zip-dosieron de finita statika retejo (ĝiaj HTML-paĝoj kun iliaj CSS, JavaScript, tiparoj kaj bildoj). Pursae Web Builder importas ĉiun paĝon unu-al-unue kiel kodajn sekciojn, dividas la komunan kaplinion kaj piedlinion en ŝablonojn de la Etosa konstruilo kaj konservas la dosierojn de la dezajno kiel dezajnan ilaron. Nenio estas skribita al via retejo ĝis vi komencos la importon.",
@@ -5030,5 +5022,6 @@
  "Where a template shows (its display conditions) and its priority are set after it is created, from the template list.": "Kie ŝablono montriĝas (ĝiaj montraj kondiĉoj) kaj ĝia prioritato estas agordataj post ĝia kreo, el la ŝablona listo.",
  "Where should it show?": "Kie ĝi aperu?",
  "Your site has no design yet, so visitors see a short “getting ready” page. Set it up from the admin panel: it takes a few minutes.": "Via retejo ankoraŭ ne havas desegnon, do vizitantoj vidas mallongan paĝon “preparata”. Agordu ĝin el la administra panelo: tio daŭras kelkajn minutojn.",
- "Your site has no designs yet. How would you like to start?": "Via retejo ankoraŭ ne havas desegnojn. Kiel vi volas komenci?"
+ "Your site has no designs yet. How would you like to start?": "Via retejo ankoraŭ ne havas desegnojn. Kiel vi volas komenci?",
+ "Managed Pursae sites with SSL. Join the beta: the first 6 months are free.": "Administrataj Pursae-retejoj kun SSL. Aliĝu al la beta: la unuaj 6 monatoj estas senpagaj."
 }

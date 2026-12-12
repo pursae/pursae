@@ -4579,14 +4579,6 @@
  "Built into the binary. Switch on what you need from the Plugins screen.": "Уграђено у бинарни фајл. Укључите шта вам треба на екрану Додаци.",
  "Ecosystem": "Екосистем",
  "Everything around the core: marketplace, packages, SDK, themes and docs.": "Све око језгра: продавница, пакети, SDK, теме и документација.",
- "Our team": "Наш тим",
- "The small team that builds, tests and designs Pursae.": "Мали тим који гради, тестира и дизајнира Pursae.",
- "Co-Founder, Engineering": "Суоснивач, инжењеринг",
- "Co-Founder, Design & Strategy": "Суоснивач, дизајн и стратегија",
- "AI System Architect": "Архитекта AI система",
- "Could it be you?": "Можда баш ви?",
- "Frontend Developer wanted": "Тражи се Frontend програмер",
- "Apply →": "Пријавите се →",
  "Import HTML site": "Увези HTML сајт",
  "Start over": "Почни испочетка",
  "Upload the zip of a finished static website (its HTML pages with their CSS, JavaScript, fonts and images). Pursae Web Builder imports every page one to one as code sections, splits the shared header and footer into Theme Builder templates and keeps the design's files as a design kit. Nothing is written to your site until you start the import.": "Отпремите zip готовог статичког сајта (његове HTML странице са CSS-ом, JavaScript-ом, фонтовима и сликама). Pursae Web Builder увози сваку страницу једну на једну као секције кода, дели заједничко заглавље и подножје у шаблоне Градитеља тема и чува датотеке дизајна као комплет дизајна. Ништа се не уписује на ваш сајт док не покренете увоз.",
@@ -5037,5 +5029,6 @@
  "Where a template shows (its display conditions) and its priority are set after it is created, from the template list.": "Где се шаблон приказује (услови приказа) и његов приоритет подешавају се након прављења, са списка шаблона.",
  "Where should it show?": "Где да се приказује?",
  "Your site has no design yet, so visitors see a short “getting ready” page. Set it up from the admin panel: it takes a few minutes.": "Ваш сајт још нема дизајн, па посетиоци виде кратку страницу „у припреми“. Подесите га са административне табле: потребно је неколико минута.",
- "Your site has no designs yet. How would you like to start?": "Ваш сајт још нема дизајне. Како желите да почнете?"
+ "Your site has no designs yet. How would you like to start?": "Ваш сајт још нема дизајне. Како желите да почнете?",
+ "Managed Pursae sites with SSL. Join the beta: the first 6 months are free.": "Управљани Pursae сајтови са SSL-ом. Придружите се бета верзији: првих 6 месеци је бесплатно."
 }

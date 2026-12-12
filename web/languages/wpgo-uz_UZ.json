@@ -4572,14 +4572,6 @@
  "Built into the binary. Switch on what you need from the Plugins screen.": "Binar faylga o‘rnatilgan. Kerakli narsalarni Plaginlar ekranidan yoqing.",
  "Ecosystem": "Ekotizim",
  "Everything around the core: marketplace, packages, SDK, themes and docs.": "Yadro atrofidagi hamma narsa: bozor, paketlar, SDK, mavzular va hujjatlar.",
- "Our team": "Bizning jamoa",
- "The small team that builds, tests and designs Pursae.": "Pursae’ni yaratadigan, sinaydigan va loyihalaydigan kichik jamoa.",
- "Co-Founder, Engineering": "Hammuassis, muhandislik",
- "Co-Founder, Design & Strategy": "Hammuassis, dizayn va strategiya",
- "AI System Architect": "Sun’iy intellekt tizimlari arxitektori",
- "Could it be you?": "Bu siz bo‘lishingiz mumkinmi?",
- "Frontend Developer wanted": "Frontend dasturchi kerak",
- "Apply →": "Ariza berish →",
  "Import HTML site": "HTML saytni import qilish",
  "Start over": "Qaytadan boshlash",
  "Upload the zip of a finished static website (its HTML pages with their CSS, JavaScript, fonts and images). Pursae Web Builder imports every page one to one as code sections, splits the shared header and footer into Theme Builder templates and keeps the design's files as a design kit. Nothing is written to your site until you start the import.": "Tayyor statik veb-saytning zip faylini yuklang (uning HTML sahifalari CSS, JavaScript, shriftlar va rasmlar bilan). Pursae Web Builder har bir sahifani birma-bir kod bo‘limlari sifatida import qiladi, umumiy sarlavha va futerni Mavzu konstruktori andozalariga ajratadi va dizayn fayllarini dizayn to‘plami sifatida saqlaydi. Import boshlanmaguncha saytingizga hech narsa yozilmaydi.",
@@ -5030,5 +5022,6 @@
  "Where a template shows (its display conditions) and its priority are set after it is created, from the template list.": "Shablon qayerda ko‘rsatilishi (ko‘rsatish shartlari) va uning ustuvorligi yaratilgandan so‘ng shablonlar ro‘yxatidan sozlanadi.",
  "Where should it show?": "Qayerda ko‘rsatilsin?",
  "Your site has no design yet, so visitors see a short “getting ready” page. Set it up from the admin panel: it takes a few minutes.": "Saytingizda hali dizayn yo‘q, shuning uchun tashrifchilar qisqa “tayyorlanmoqda” sahifasini ko‘radi. Uni boshqaruv panelidan sozlang: bir necha daqiqa oladi.",
- "Your site has no designs yet. How would you like to start?": "Saytingizda hali dizayn yo‘q. Qanday boshlamoqchisiz?"
+ "Your site has no designs yet. How would you like to start?": "Saytingizda hali dizayn yo‘q. Qanday boshlamoqchisiz?",
+ "Managed Pursae sites with SSL. Join the beta: the first 6 months are free.": "SSL bilan boshqariladigan Pursae saytlari. Betaga qo‘shiling: dastlabki 6 oy bepul."
 }

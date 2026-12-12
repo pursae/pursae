@@ -4579,14 +4579,6 @@
  "Built into the binary. Switch on what you need from the Plugins screen.": "Убудавана ў бінарны файл. Уключайце патрэбнае на экране «Плагіны».",
  "Ecosystem": "Экасістэма",
  "Everything around the core: marketplace, packages, SDK, themes and docs.": "Усё вакол ядра: маркетплэйс, пакеты, SDK, тэмы і дакументацыя.",
- "Our team": "Наша каманда",
- "The small team that builds, tests and designs Pursae.": "Невялікая каманда, якая стварае, тэстуе і праектуе Pursae.",
- "Co-Founder, Engineering": "Сузаснавальнік, інжынірынг",
- "Co-Founder, Design & Strategy": "Сузаснавальнік, дызайн і стратэгія",
- "AI System Architect": "Архітэктар ІІ-сістэм",
- "Could it be you?": "Можа, гэта вы?",
- "Frontend Developer wanted": "Патрэбны фронтэнд-распрацоўшчык",
- "Apply →": "Падаць заяўку →",
  "Import HTML site": "Імпарт HTML-сайта",
  "Start over": "Пачаць нанова",
  "Upload the zip of a finished static website (its HTML pages with their CSS, JavaScript, fonts and images). Pursae Web Builder imports every page one to one as code sections, splits the shared header and footer into Theme Builder templates and keeps the design's files as a design kit. Nothing is written to your site until you start the import.": "Загрузіце zip-архіў гатовага статычнага сайта (яго HTML-старонкі з CSS, JavaScript, шрыфтамі і выявамі). Pursae Web Builder імпартуе кожную старонку адзін у адзін як кодавыя секцыі, падзеліць агульную шапку і падвал на шаблоны Канструктара тэм і захавае файлы дызайну як камплект дызайну. Нічога не запісваецца на ваш сайт, пакуль вы не пачняце імпарт.",
@@ -5037,5 +5029,6 @@
  "Where a template shows (its display conditions) and its priority are set after it is created, from the template list.": "Дзе паказваецца шаблон (умовы паказу) і яго прыярытэт задаюцца пасля стварэння, са спіса шаблонаў.",
  "Where should it show?": "Дзе гэта паказваць?",
  "Your site has no design yet, so visitors see a short “getting ready” page. Set it up from the admin panel: it takes a few minutes.": "У вашага сайта яшчэ няма дызайну, таму наведвальнікі бачаць кароткую старонку «рыхтуецца». Наладзьце яго з панэлі адміністратара: гэта зойме некалькі хвілін.",
- "Your site has no designs yet. How would you like to start?": "На вашым сайце яшчэ няма дызайнаў. Як вы хочаце пачаць?"
+ "Your site has no designs yet. How would you like to start?": "На вашым сайце яшчэ няма дызайнаў. Як вы хочаце пачаць?",
+ "Managed Pursae sites with SSL. Join the beta: the first 6 months are free.": "Кіраваныя сайты Pursae з SSL. Далучайцеся да бэта-версіі: першыя 6 месяцаў бясплатна."
 }

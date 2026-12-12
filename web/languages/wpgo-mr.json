@@ -4572,14 +4572,6 @@
  "Built into the binary. Switch on what you need from the Plugins screen.": "बायनरीमध्येच अंगभूत. प्लगइन्स स्क्रीनवरून हवे ते चालू करा.",
  "Ecosystem": "इकोसिस्टम",
  "Everything around the core: marketplace, packages, SDK, themes and docs.": "कोअरभोवतीचे सर्व काही: मार्केटप्लेस, पॅकेजेस, SDK, थीम्स आणि दस्तऐवज.",
- "Our team": "आमची टीम",
- "The small team that builds, tests and designs Pursae.": "Pursae बनवणारी, तपासणारी आणि डिझाइन करणारी छोटी टीम.",
- "Co-Founder, Engineering": "सह-संस्थापक, इंजिनिअरिंग",
- "Co-Founder, Design & Strategy": "सह-संस्थापक, डिझाइन आणि धोरण",
- "AI System Architect": "AI सिस्टम आर्किटेक्ट",
- "Could it be you?": "कदाचित तुम्हीच असाल?",
- "Frontend Developer wanted": "फ्रंटएंड डेव्हलपर हवा आहे",
- "Apply →": "अर्ज करा →",
  "Import HTML site": "HTML साइट आयात करा",
  "Start over": "पुन्हा सुरू करा",
  "Upload the zip of a finished static website (its HTML pages with their CSS, JavaScript, fonts and images). Pursae Web Builder imports every page one to one as code sections, splits the shared header and footer into Theme Builder templates and keeps the design's files as a design kit. Nothing is written to your site until you start the import.": "तयार स्टॅटिक वेबसाइटची zip अपलोड करा (तिची HTML पृष्ठे आणि त्यांचे CSS, JavaScript, फॉन्ट्स व प्रतिमा). Pursae Web Builder प्रत्येक पृष्ठ जसेच्या तसे कोड सेक्शन म्हणून आयात करते, सामायिक हेडर आणि फूटर Theme Builder टेम्पलेट्समध्ये वेगळे करते आणि डिझाइनच्या फाइल्स डिझाइन किट म्हणून ठेवते. तुम्ही आयात सुरू करेपर्यंत तुमच्या साइटवर काहीही लिहिले जात नाही.",
@@ -5030,5 +5022,6 @@
  "Where a template shows (its display conditions) and its priority are set after it is created, from the template list.": "साचा कुठे दिसतो (त्याच्या प्रदर्शन अटी) आणि त्याचे प्राधान्य तो तयार केल्यानंतर साचा यादीतून सेट केले जाते.",
  "Where should it show?": "हे कुठे दिसावे?",
  "Your site has no design yet, so visitors see a short “getting ready” page. Set it up from the admin panel: it takes a few minutes.": "तुमच्या साइटला अद्याप डिझाइन नाही, म्हणून अभ्यागतांना एक छोटे “तयार होत आहे” पान दिसते. ॲडमिन पॅनेलमधून ते सेट करा: याला काही मिनिटे लागतात.",
- "Your site has no designs yet. How would you like to start?": "तुमच्या साइटवर अद्याप कोणतेही डिझाइन नाहीत. तुम्हाला कशी सुरुवात करायची आहे?"
+ "Your site has no designs yet. How would you like to start?": "तुमच्या साइटवर अद्याप कोणतेही डिझाइन नाहीत. तुम्हाला कशी सुरुवात करायची आहे?",
+ "Managed Pursae sites with SSL. Join the beta: the first 6 months are free.": "SSL सह व्यवस्थापित Pursae साइट्स. बीटामध्ये सामील व्हा: पहिले 6 महिने विनामूल्य आहेत."
 }

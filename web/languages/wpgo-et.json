@@ -4572,14 +4572,6 @@
  "Built into the binary. Switch on what you need from the Plugins screen.": "Binaarfaili sisse ehitatud. Lülita vajalik sisse Pluginate kuvalt.",
  "Ecosystem": "Ökosüsteem",
  "Everything around the core: marketplace, packages, SDK, themes and docs.": "Kõik tuuma ümber: turuplats, paketid, SDK, teemad ja dokumentatsioon.",
- "Our team": "Meie meeskond",
- "The small team that builds, tests and designs Pursae.": "Väike meeskond, kes ehitab, testib ja kujundab Pursae'd.",
- "Co-Founder, Engineering": "Kaasasutaja, tehnika",
- "Co-Founder, Design & Strategy": "Kaasasutaja, kujundus ja strateegia",
- "AI System Architect": "AI-süsteemide arhitekt",
- "Could it be you?": "Kas see võid olla sina?",
- "Frontend Developer wanted": "Otsime frontend-arendajat",
- "Apply →": "Kandideeri →",
  "Import HTML site": "Impordi HTML-sait",
  "Start over": "Alusta otsast peale",
  "Upload the zip of a finished static website (its HTML pages with their CSS, JavaScript, fonts and images). Pursae Web Builder imports every page one to one as code sections, splits the shared header and footer into Theme Builder templates and keeps the design's files as a design kit. Nothing is written to your site until you start the import.": "Laadi üles valmis staatilise veebisaidi zip (selle HTML-lehed koos CSS-i, JavaScripti, fontide ja piltidega). Pursae Web Builder impordib iga lehe üks ühele koodisektsioonidena, jagab ühise päise ja jaluse Teemaehitaja mallideks ning säilitab kujunduse failid kujunduskomplektina. Sinu saidile ei kirjutata midagi enne, kui impordi käivitad.",
@@ -5030,5 +5022,6 @@
  "Where a template shows (its display conditions) and its priority are set after it is created, from the template list.": "Kus mall kuvatakse (kuvamistingimused) ja selle prioriteet määratakse pärast loomist mallide loendist.",
  "Where should it show?": "Kus see peaks näha olema?",
  "Your site has no design yet, so visitors see a short “getting ready” page. Set it up from the admin panel: it takes a few minutes.": "Su saidil pole veel kujundust, seega näevad külastajad lühikest „valmistumise“ lehte. Seadista see halduspaneelist: see võtab paar minutit.",
- "Your site has no designs yet. How would you like to start?": "Su saidil pole veel kujundusi. Kuidas soovid alustada?"
+ "Your site has no designs yet. How would you like to start?": "Su saidil pole veel kujundusi. Kuidas soovid alustada?",
+ "Managed Pursae sites with SSL. Join the beta: the first 6 months are free.": "Hallatud Pursae saidid koos SSL-iga. Liitu beetaga: esimesed 6 kuud on tasuta."
 }

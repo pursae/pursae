@@ -4572,14 +4572,6 @@
  "Built into the binary. Switch on what you need from the Plugins screen.": "बाइनरी में ही शामिल। जो चाहिए उसे प्लगइन स्क्रीन से चालू करें।",
  "Ecosystem": "इकोसिस्टम",
  "Everything around the core: marketplace, packages, SDK, themes and docs.": "कोर के आसपास सब कुछ: मार्केटप्लेस, पैकेज, SDK, थीम और दस्तावेज़।",
- "Our team": "हमारी टीम",
- "The small team that builds, tests and designs Pursae.": "वह छोटी टीम जो Pursae को बनाती, परखती और डिज़ाइन करती है।",
- "Co-Founder, Engineering": "सह-संस्थापक, इंजीनियरिंग",
- "Co-Founder, Design & Strategy": "सह-संस्थापक, डिज़ाइन और रणनीति",
- "AI System Architect": "AI सिस्टम आर्किटेक्ट",
- "Could it be you?": "क्या यह आप हो सकते हैं?",
- "Frontend Developer wanted": "फ़्रंटएंड डेवलपर चाहिए",
- "Apply →": "आवेदन करें →",
  "Import HTML site": "HTML साइट आयात करें",
  "Start over": "फिर से शुरू करें",
  "Upload the zip of a finished static website (its HTML pages with their CSS, JavaScript, fonts and images). Pursae Web Builder imports every page one to one as code sections, splits the shared header and footer into Theme Builder templates and keeps the design's files as a design kit. Nothing is written to your site until you start the import.": "किसी तैयार स्टैटिक वेबसाइट की ज़िप फ़ाइल अपलोड करें (उसके HTML पृष्ठ, साथ में CSS, JavaScript, फ़ॉन्ट और छवियाँ)। Pursae Web Builder हर पृष्ठ को हू-बहू कोड सेक्शन के रूप में आयात करता है, साझा हेडर और फ़ुटर को थीम बिल्डर टेम्पलेट में बाँटता है और डिज़ाइन की फ़ाइलों को डिज़ाइन किट के रूप में रखता है। आयात शुरू करने तक आपकी साइट पर कुछ भी नहीं लिखा जाता।",
@@ -5030,5 +5022,6 @@
  "Where a template shows (its display conditions) and its priority are set after it is created, from the template list.": "टेम्पलेट कहाँ दिखता है (उसकी प्रदर्शन शर्तें) और उसकी प्राथमिकता उसके बनने के बाद टेम्पलेट सूची से सेट की जाती है।",
  "Where should it show?": "यह कहाँ दिखे?",
  "Your site has no design yet, so visitors see a short “getting ready” page. Set it up from the admin panel: it takes a few minutes.": "आपकी साइट में अभी कोई डिज़ाइन नहीं है, इसलिए आगंतुक एक छोटा “तैयार हो रही है” पेज देखते हैं। इसे एडमिन पैनल से सेट करें: इसमें कुछ मिनट लगते हैं।",
- "Your site has no designs yet. How would you like to start?": "आपकी साइट में अभी कोई डिज़ाइन नहीं है। आप कैसे शुरू करना चाहेंगे?"
+ "Your site has no designs yet. How would you like to start?": "आपकी साइट में अभी कोई डिज़ाइन नहीं है। आप कैसे शुरू करना चाहेंगे?",
+ "Managed Pursae sites with SSL. Join the beta: the first 6 months are free.": "SSL के साथ प्रबंधित Pursae साइटें। बीटा से जुड़ें: पहले 6 महीने मुफ़्त हैं।"
 }

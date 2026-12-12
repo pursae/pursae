@@ -4572,14 +4572,6 @@
  "Built into the binary. Switch on what you need from the Plugins screen.": "ჩაშენებულია ბინარულ ფაილში. ჩართეთ საჭირო პლაგინების ეკრანიდან.",
  "Ecosystem": "ეკოსისტემა",
  "Everything around the core: marketplace, packages, SDK, themes and docs.": "ყველაფერი ბირთვის გარშემო: მარკეტპლეისი, პაკეტები, SDK, თემები და დოკუმენტაცია.",
- "Our team": "ჩვენი გუნდი",
- "The small team that builds, tests and designs Pursae.": "პატარა გუნდი, რომელიც ქმნის, ტესტავს და აპროექტებს Pursae-ს.",
- "Co-Founder, Engineering": "თანადამფუძნებელი, ინჟინერია",
- "Co-Founder, Design & Strategy": "თანადამფუძნებელი, დიზაინი და სტრატეგია",
- "AI System Architect": "AI სისტემების არქიტექტორი",
- "Could it be you?": "შეიძლება თქვენ იყოთ?",
- "Frontend Developer wanted": "საჭიროა ფრონტენდ დეველოპერი",
- "Apply →": "გაგზავნა →",
  "Import HTML site": "HTML საიტის იმპორტი",
  "Start over": "თავიდან დაწყება",
  "Upload the zip of a finished static website (its HTML pages with their CSS, JavaScript, fonts and images). Pursae Web Builder imports every page one to one as code sections, splits the shared header and footer into Theme Builder templates and keeps the design's files as a design kit. Nothing is written to your site until you start the import.": "ატვირთეთ დასრულებული სტატიკური ვებსაიტის zip (მისი HTML გვერდები CSS-ით, JavaScript-ით, შრიფტებითა და სურათებით). Pursae Web Builder ყველა გვერდს ერთი ერთში შემოიტანს კოდის სექციებად, საერთო ჰედერსა და ფუტერს გაყოფს Theme Builder-ის შაბლონებად და დიზაინის ფაილებს შეინახავს დიზაინის ნაკრებად. თქვენს საიტზე არაფერი ჩაიწერება, სანამ იმპორტს არ დაიწყებთ.",
@@ -5030,5 +5022,6 @@
  "Where a template shows (its display conditions) and its priority are set after it is created, from the template list.": "სად ჩანს შაბლონი (მისი ჩვენების პირობები) და მისი პრიორიტეტი შექმნის შემდეგ, შაბლონების სიიდან დგინდება.",
  "Where should it show?": "სად გამოჩნდეს?",
  "Your site has no design yet, so visitors see a short “getting ready” page. Set it up from the admin panel: it takes a few minutes.": "თქვენს საიტს ჯერ დიზაინი არ აქვს, ამიტომ ვიზიტორები ხედავენ მოკლე „მზადდება“ გვერდს. დააყენეთ ის მართვის პანელიდან: ამას რამდენიმე წუთი სჭირდება.",
- "Your site has no designs yet. How would you like to start?": "თქვენს საიტს ჯერ დიზაინი არ აქვს. როგორ გსურთ დაწყება?"
+ "Your site has no designs yet. How would you like to start?": "თქვენს საიტს ჯერ დიზაინი არ აქვს. როგორ გსურთ დაწყება?",
+ "Managed Pursae sites with SSL. Join the beta: the first 6 months are free.": "მართული Pursae საიტები SSL-ით. შემოუერთდით ბეტას: პირველი 6 თვე უფასოა."
 }

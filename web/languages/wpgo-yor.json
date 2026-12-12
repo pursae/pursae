@@ -4565,14 +4565,6 @@
  "Built into the binary. Switch on what you need from the Plugins screen.": "A kọ́ ọ sínú binary náà. Mú ohun tí o nílò ṣiṣẹ́ láti ojú-ewé Àwọn Plugin.",
  "Ecosystem": "Ètò àyíká",
  "Everything around the core: marketplace, packages, SDK, themes and docs.": "Gbogbo nǹkan yíká ipìlẹ̀: ọjà ọjà, àwọn àpò, SDK, àwọn àkòrí àti àwọn ìwé àkọsílẹ̀.",
- "Our team": "Ẹgbẹ́ wa",
- "The small team that builds, tests and designs Pursae.": "Ẹgbẹ́ kékeré tó ń kọ́, tó ń dán wò, tó sì ń ṣe àwòrán Pursae.",
- "Co-Founder, Engineering": "Olùdásílẹ̀ Àjùmọ̀ṣe, Ìmọ̀-ẹ̀rọ",
- "Co-Founder, Design & Strategy": "Olùdásílẹ̀ Àjùmọ̀ṣe, Àwòrán àti Ọgbọ́n-ìlànà",
- "AI System Architect": "Ayàwòrán Ètò AI",
- "Could it be you?": "Ṣé ìwọ ni?",
- "Frontend Developer wanted": "A fẹ́ Olùgbéṣẹ́ Frontend",
- "Apply →": "Béèrè →",
  "Import HTML site": "Kó ojú-òpó HTML wọlé",
  "Start over": "Bẹ̀rẹ̀ lẹ́ẹ̀kan sí i",
  "Upload the zip of a finished static website (its HTML pages with their CSS, JavaScript, fonts and images). Pursae Web Builder imports every page one to one as code sections, splits the shared header and footer into Theme Builder templates and keeps the design's files as a design kit. Nothing is written to your site until you start the import.": "Gbé zip ojú-òpó aláìyípadà tí a ti parí sókè (àwọn ojú-ewé HTML rẹ̀ pẹ̀lú CSS, JavaScript, àwọn ọ̀rọ̀ àti àwọn àwòrán). Pursae Web Builder ń kó gbogbo ojú-ewé wọlé ọ̀kan sí ọ̀kan gẹ́gẹ́ bí àwọn apá kóòdù, ó ń pín header àti footer tí a pín sí àwọn àwòṣe Theme Builder, ó sì ń pa àwọn fáìlì àwòrán náà mọ́ gẹ́gẹ́ bí ohun-èlò àwòrán. A kò kọ nǹkan kan sí ojú-òpó rẹ títí o fi bẹ̀rẹ̀ ìkówọlé.",
@@ -5023,5 +5015,6 @@
  "Where a template shows (its display conditions) and its priority are set after it is created, from the template list.": "Ibi tí àdàkọ kan ti ń hàn (àwọn ipò ìfihàn rẹ̀) àti ipò àkọ́kọ́ rẹ̀ ni a ń ṣètò lẹ́yìn tí a bá ṣẹ̀dá rẹ̀, láti inú àkójọ àdàkọ.",
  "Where should it show?": "Níbo ni kí ó hàn?",
  "Your site has no design yet, so visitors see a short “getting ready” page. Set it up from the admin panel: it takes a few minutes.": "Ojú òpó rẹ kò tíì ní àwòṣe, nítorí náà àwọn àlejò ń rí ojú ìwé kúkúrú “ń múra sílẹ̀”. Ṣètò rẹ̀ láti inú pánẹ́ẹ̀lì alábòójútó: ìṣẹ́jú díẹ̀ ni yóò gbà.",
- "Your site has no designs yet. How would you like to start?": "Ojú òpó rẹ kò tíì ní àwòṣe kankan. Báwo ni o ṣe fẹ́ bẹ̀rẹ̀?"
+ "Your site has no designs yet. How would you like to start?": "Ojú òpó rẹ kò tíì ní àwòṣe kankan. Báwo ni o ṣe fẹ́ bẹ̀rẹ̀?",
+ "Managed Pursae sites with SSL. Join the beta: the first 6 months are free.": "Àwọn ojú-òpó Pursae tí a ń ṣàkóso pẹ̀lú SSL. Darapọ̀ mọ́ beta: oṣù 6 àkọ́kọ́ jẹ́ ọ̀fẹ́."
 }

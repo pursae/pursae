@@ -4572,14 +4572,6 @@
  "Built into the binary. Switch on what you need from the Plugins screen.": "Innbygt í binæra. Tendra tað, tú hevur brúk fyri, frá Ískoyti-skíggjanum.",
  "Ecosystem": "Vistskipan",
  "Everything around the core: marketplace, packages, SDK, themes and docs.": "Alt rundan um kjarnan: marknaðarpláss, pakkar, SDK, tema og skjalfesting.",
- "Our team": "Okkara toymi",
- "The small team that builds, tests and designs Pursae.": "Lítla toymið, sum byggir, royndir og teknar Pursae.",
- "Co-Founder, Engineering": "Stovnari, verkfrøði",
- "Co-Founder, Design & Strategy": "Stovnari, hugskot og ætlan",
- "AI System Architect": "AI-skipanararkitektur",
- "Could it be you?": "Kundi tað verið tú?",
- "Frontend Developer wanted": "Frontend-menning ynskt",
- "Apply →": "Søk →",
  "Import HTML site": "Innflyt HTML-síðu",
  "Start over": "Byrja av nýggjum",
  "Upload the zip of a finished static website (its HTML pages with their CSS, JavaScript, fonts and images). Pursae Web Builder imports every page one to one as code sections, splits the shared header and footer into Theme Builder templates and keeps the design's files as a design kit. Nothing is written to your site until you start the import.": "Legg zip-fíluna hjá einari liðugari støðugari heimasíðu upp (HTML-síðurnar við CSS, JavaScript, skriftsløgum og myndum). Pursae Web Builder innflytur hvørja síðu eins og hon er sum kotuparta, deilir felags høvd og fót í Temabyggjara-skapilonir og varðveitir fílurnar hjá tekningini sum tekningarpakka. Einki verður skrivað á síðuna hjá tær, fyrr enn tú byrjar innflytingina.",
@@ -5030,5 +5022,6 @@
  "Where a template shows (its display conditions) and its priority are set after it is created, from the template list.": "Hvar ein skabelón verður víst (víslutreytirnar) og raðfesting hennara verða settar, eftir at hon er stovnað, frá skabelónlistanum.",
  "Where should it show?": "Hvar skal hetta vísast?",
  "Your site has no design yet, so visitors see a short “getting ready” page. Set it up from the admin panel: it takes a few minutes.": "Síðan hjá tær hevur onga sniðgeving enn, so vitjandi síggja eina stutta „verður gjørd klár“-síðu. Set hana upp frá umsitingarborðinum: tað tekur nakrar minuttir.",
- "Your site has no designs yet. How would you like to start?": "Síðan hjá tær hevur ongar sniðgevingar enn. Hvussu vilt tú byrja?"
+ "Your site has no designs yet. How would you like to start?": "Síðan hjá tær hevur ongar sniðgevingar enn. Hvussu vilt tú byrja?",
+ "Managed Pursae sites with SSL. Join the beta: the first 6 months are free.": "Umsitnar Pursae-síður við SSL. Ver við í betuni: fyrstu 6 mánaðirnar eru ókeypis."
 }

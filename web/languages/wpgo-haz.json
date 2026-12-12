@@ -4572,14 +4572,6 @@
  "Built into the binary. Switch on what you need from the Plugins screen.": "داخل فایل اجرایی ساخته شده. آنچه ره که لازم دارید از صفحهٔ افزونه‌ها روشن کنید.",
  "Ecosystem": "اکوسیستم",
  "Everything around the core: marketplace, packages, SDK, themes and docs.": "همه‌چیز دور هسته: بازار، بسته‌ها، SDK، پوسته‌ها و مستندات.",
- "Our team": "تیم ما",
- "The small team that builds, tests and designs Pursae.": "تیم کوچکی که Pursae ره می‌سازه، آزمایش می‌کنه و طراحی می‌کنه.",
- "Co-Founder, Engineering": "هم‌بنیان‌گذار، مهندسی",
- "Co-Founder, Design & Strategy": "هم‌بنیان‌گذار، طراحی و راهبرد",
- "AI System Architect": "معمار سیستم هوش مصنوعی",
- "Could it be you?": "شاید شما باشید؟",
- "Frontend Developer wanted": "توسعه‌دهندهٔ Frontend لازم استه",
- "Apply →": "درخواست ←",
  "Import HTML site": "درون‌ریزی سایت HTML",
  "Start over": "از اول شروع کنید",
  "Upload the zip of a finished static website (its HTML pages with their CSS, JavaScript, fonts and images). Pursae Web Builder imports every page one to one as code sections, splits the shared header and footer into Theme Builder templates and keeps the design's files as a design kit. Nothing is written to your site until you start the import.": "فایل zip یک وب‌سایت ایستای تمام‌شده ره بارگذاری کنید (برگه‌های HTML آن با CSS، JavaScript، قلم‌ها و تصویرها). Pursae Web Builder هر برگه ره یک به یک به‌شکل بخش‌های کد درون‌ریزی می‌کنه، سربرگ و پابرگ مشترک ره به قالب‌های سازندهٔ پوسته جدا می‌کنه و فایل‌های طراحی ره به‌عنوان کیت طراحی نگه می‌کنه. تا وقتی که درون‌ریزی ره شروع نکنید، هیچ چیزی در سایت شما نوشته نمی‌شه.",
@@ -5030,5 +5022,6 @@
  "Where a template shows (its display conditions) and its priority are set after it is created, from the template list.": "جای نمایش قالب (شرایط نمایش) و اولویت شی بعد از ساختو، از فهرست قالب‌ها تنظیم موشه.",
  "Where should it show?": "ای کجا نشان دده شنه؟",
  "Your site has no design yet, so visitors see a short “getting ready” page. Set it up from the admin panel: it takes a few minutes.": "سایت شمو هنوز طرح نَدره، امزی خاطر بازدیدکننده‌ها یک صفحهٔ کوتاه «د حال آماده شدو» ره مینگرن. از پنل مدیریت تنظیم کنین: چند دقیقه وخت مِیگیره.",
- "Your site has no designs yet. How would you like to start?": "سایت شمو هنوز طرح نَدره. چی رقم مُخاین شروع کنین؟"
+ "Your site has no designs yet. How would you like to start?": "سایت شمو هنوز طرح نَدره. چی رقم مُخاین شروع کنین؟",
+ "Managed Pursae sites with SSL. Join the beta: the first 6 months are free.": "سایت‌های مدیریت‌شدهٔ Pursae قد SSL. د بتا شامل شوید: ۶ ماه اول مفت اَسته."
 }

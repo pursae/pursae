@@ -4572,14 +4572,6 @@
  "Built into the binary. Switch on what you need from the Plugins screen.": "لەناو فایلی دووانەییەکەدا چێندراوە. ئەوەی پێویستتە لە شاشەی پێوەکراوەکان بیکەرەوە.",
  "Ecosystem": "ژینگەی گشتی",
  "Everything around the core: marketplace, packages, SDK, themes and docs.": "هەموو شتێک لە دەوری ناوکەکە: بازاڕ، پاکێجەکان، SDK، ڕووکارەکان و بەڵگەنامەکان.",
- "Our team": "تیمەکەمان",
- "The small team that builds, tests and designs Pursae.": "تیمە بچووکەکەی کە Pursae دروست دەکات، تاقی دەکاتەوە و دیزاینی دەکات.",
- "Co-Founder, Engineering": "هاوبەشی دامەزرێنەر، ئەندازیاری",
- "Co-Founder, Design & Strategy": "هاوبەشی دامەزرێنەر، دیزاین و ستراتیژی",
- "AI System Architect": "دیزاینەری سیستەمی AI",
- "Could it be you?": "دەکرێت تۆ بیت؟",
- "Frontend Developer wanted": "گەشەپێدەری Frontend پێویستە",
- "Apply →": "پێشکەشکردن →",
  "Import HTML site": "هاوردەکردنی سایتی HTML",
  "Start over": "دووبارە دەست پێ بکەوە",
  "Upload the zip of a finished static website (its HTML pages with their CSS, JavaScript, fonts and images). Pursae Web Builder imports every page one to one as code sections, splits the shared header and footer into Theme Builder templates and keeps the design's files as a design kit. Nothing is written to your site until you start the import.": "zipـی ماڵپەڕێکی ستاتیکی تەواوبوو بار بکە (پەڕە HTMLـەکانی لەگەڵ CSS، JavaScript، فۆنت و وێنەکان). Pursae Web Builder هەر پەڕەیەک یەک بە یەک وەک بەشی کۆد هاوردە دەکات، سەرپەڕە و ژێرپەڕە هاوبەشەکان دەکات بە قاڵبی Theme Builder و فایلەکانی دیزاینەکە وەک کیتی دیزاین دەهێڵێتەوە. هیچ شتێک نانووسرێت بۆ سایتەکەت تا هاوردەکردنەکە دەست پێ نەکەیت.",
@@ -5030,5 +5022,6 @@
  "Where a template shows (its display conditions) and its priority are set after it is created, from the template list.": "شوێنی پیشاندانی قاڵب (مەرجەکانی پیشاندان) و ئەولەویەتەکەی دوای دروستکردنی، لە لیستی قاڵبەکانەوە دیاری دەکرێن.",
  "Where should it show?": "لە کوێ پیشان بدرێت؟",
  "Your site has no design yet, so visitors see a short “getting ready” page. Set it up from the admin panel: it takes a few minutes.": "ماڵپەڕەکەت هێشتا هیچ دیزاینێکی نییە، بۆیە سەردانکەران پەڕەیەکی کورتی «ئامادە دەکرێت» دەبینن. لە پانێڵی بەڕێوەبردنەوە ڕێکی بخە: چەند خولەکێک دەخایەنێت.",
- "Your site has no designs yet. How would you like to start?": "ماڵپەڕەکەت هێشتا هیچ دیزاینێکی نییە. دەتەوێت چۆن دەست پێبکەیت؟"
+ "Your site has no designs yet. How would you like to start?": "ماڵپەڕەکەت هێشتا هیچ دیزاینێکی نییە. دەتەوێت چۆن دەست پێبکەیت؟",
+ "Managed Pursae sites with SSL. Join the beta: the first 6 months are free.": "ماڵپەڕە بەڕێوەبراوەکانی Pursae لەگەڵ SSL. بەشداری بێتا بکە: یەکەم 6 مانگ بێبەرامبەرە."
 }

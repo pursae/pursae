@@ -4572,14 +4572,6 @@
  "Built into the binary. Switch on what you need from the Plugins screen.": "बाइनरीभित्रै समावेश। चाहिने कुरा प्लगइन स्क्रिनबाट खोल्नुहोस्।",
  "Ecosystem": "इकोसिस्टम",
  "Everything around the core: marketplace, packages, SDK, themes and docs.": "कोरवरिपरिका सबै कुरा: बजार, प्याकेजहरू, SDK, थिमहरू र कागजात।",
- "Our team": "हाम्रो टोली",
- "The small team that builds, tests and designs Pursae.": "Pursae बनाउने, परीक्षण गर्ने र डिजाइन गर्ने सानो टोली।",
- "Co-Founder, Engineering": "सह-संस्थापक, इन्जिनियरिङ",
- "Co-Founder, Design & Strategy": "सह-संस्थापक, डिजाइन र रणनीति",
- "AI System Architect": "AI प्रणाली आर्किटेक्ट",
- "Could it be you?": "के त्यो तपाईं हुन सक्नुहुन्छ?",
- "Frontend Developer wanted": "फ्रन्टएन्ड डेभलपर चाहिएको छ",
- "Apply →": "आवेदन दिनुहोस् →",
  "Import HTML site": "HTML साइट आयात गर्नुहोस्",
  "Start over": "फेरि सुरु गर्नुहोस्",
  "Upload the zip of a finished static website (its HTML pages with their CSS, JavaScript, fonts and images). Pursae Web Builder imports every page one to one as code sections, splits the shared header and footer into Theme Builder templates and keeps the design's files as a design kit. Nothing is written to your site until you start the import.": "तयार स्थिर वेबसाइटको zip अपलोड गर्नुहोस् (यसका HTML पृष्ठहरू CSS, JavaScript, फन्ट र छविसहित)। Pursae Web Builder ले हरेक पृष्ठ एक-एक गरी कोड खण्डका रूपमा आयात गर्छ, साझा हेडर र फुटरलाई थिम बिल्डर टेम्प्लेटहरूमा विभाजन गर्छ र डिजाइनका फाइलहरू डिजाइन किटका रूपमा राख्छ। तपाईंले आयात सुरु नगरेसम्म तपाईंको साइटमा केही लेखिँदैन।",
@@ -5030,5 +5022,6 @@
  "Where a template shows (its display conditions) and its priority are set after it is created, from the template list.": "टेम्प्लेट कहाँ देखिन्छ (यसको प्रदर्शन सर्तहरू) र यसको प्राथमिकता यो सिर्जना भएपछि टेम्प्लेट सूचीबाट सेट गरिन्छ।",
  "Where should it show?": "यो कहाँ देखाउने?",
  "Your site has no design yet, so visitors see a short “getting ready” page. Set it up from the admin panel: it takes a few minutes.": "तपाईंको साइटमा अझै डिजाइन छैन, त्यसैले आगन्तुकहरूले छोटो “तयार हुँदैछ” पृष्ठ देख्छन्। यसलाई प्रशासक प्यानलबाट सेट गर्नुहोस्: केही मिनेट मात्र लाग्छ।",
- "Your site has no designs yet. How would you like to start?": "तपाईंको साइटमा अझै कुनै डिजाइन छैन। तपाईं कसरी सुरु गर्न चाहनुहुन्छ?"
+ "Your site has no designs yet. How would you like to start?": "तपाईंको साइटमा अझै कुनै डिजाइन छैन। तपाईं कसरी सुरु गर्न चाहनुहुन्छ?",
+ "Managed Pursae sites with SSL. Join the beta: the first 6 months are free.": "SSL सहित व्यवस्थित Pursae साइटहरू। बिटामा सामेल हुनुहोस्: पहिलो 6 महिना निःशुल्क छ।"
 }

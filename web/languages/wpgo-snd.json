@@ -4572,14 +4572,6 @@
  "Built into the binary. Switch on what you need from the Plugins screen.": "بائنري اندر ٺهيل. جيڪو گهرجي اهو پلگ ان اسڪرين مان آن ڪريو.",
  "Ecosystem": "ايڪو سسٽم",
  "Everything around the core: marketplace, packages, SDK, themes and docs.": "ڪور جي چوڌاري سڀ ڪجهه: مارڪيٽ پليس، پيڪيجز، SDK، ٿيمز ۽ دستاويز.",
- "Our team": "اسان جي ٽيم",
- "The small team that builds, tests and designs Pursae.": "ننڍي ٽيم جيڪا Pursae ٺاهي ٿي، ٽيسٽ ڪري ٿي ۽ ڊزائن ڪري ٿي.",
- "Co-Founder, Engineering": "شريڪ باني، انجنيئرنگ",
- "Co-Founder, Design & Strategy": "شريڪ باني، ڊزائن ۽ حڪمت عملي",
- "AI System Architect": "AI سسٽم آرڪيٽيڪٽ",
- "Could it be you?": "ڇا اهو توهان ٿي سگهو ٿا؟",
- "Frontend Developer wanted": "فرنٽ اينڊ ڊولپر گهربل آهي",
- "Apply →": "درخواست ڏيو →",
  "Import HTML site": "HTML سائيٽ درآمد ڪريو",
  "Start over": "نئين سر شروع ڪريو",
  "Upload the zip of a finished static website (its HTML pages with their CSS, JavaScript, fonts and images). Pursae Web Builder imports every page one to one as code sections, splits the shared header and footer into Theme Builder templates and keeps the design's files as a design kit. Nothing is written to your site until you start the import.": "مڪمل اسٽيٽڪ ويب سائيٽ جي زپ اپلوڊ ڪريو (ان جا HTML صفحا CSS، JavaScript، فونٽس ۽ تصويرن سان). Pursae Web Builder هر صفحو هڪ کان هڪ ڪوڊ سيڪشنز طور درآمد ڪري ٿو، گڏيل هيڊر ۽ فوٽر کي ٿيم بلڊر ٽيمپليٽس ۾ ورهائي ٿو ۽ ڊزائن جون فائلون ڊزائن ڪٽ طور رکي ٿو. جيستائين توهان درآمد شروع نه ڪريو، توهان جي سائيٽ تي ڪجهه به نه لکيو ويندو.",
@@ -5030,5 +5022,6 @@
  "Where a template shows (its display conditions) and its priority are set after it is created, from the template list.": "سانچو ڪٿي ڏيکاريو وڃي (ان جون ڏيکارڻ جون شرطون) ۽ ان جي ترجيح، ٺاهڻ کان پوءِ سانچن جي فهرست مان مقرر ڪئي وڃي ٿي.",
  "Where should it show?": "اهو ڪٿي ڏيکارجي؟",
  "Your site has no design yet, so visitors see a short “getting ready” page. Set it up from the admin panel: it takes a few minutes.": "توهان جي سائيٽ جي اڃا ڪا ڊزائين ناهي، تنهنڪري گهمڻ وارا هڪ ننڍو “تيار ٿي رهي آهي” صفحو ڏسن ٿا. ان کي ايڊمن پينل مان سيٽ ڪريو: ڪجهه منٽ لڳن ٿا.",
- "Your site has no designs yet. How would you like to start?": "توهان جي سائيٽ ۾ اڃا ڪا ڊزائين ناهي. توهان ڪيئن شروع ڪرڻ چاهيندا؟"
+ "Your site has no designs yet. How would you like to start?": "توهان جي سائيٽ ۾ اڃا ڪا ڊزائين ناهي. توهان ڪيئن شروع ڪرڻ چاهيندا؟",
+ "Managed Pursae sites with SSL. Join the beta: the first 6 months are free.": "SSL سان منظم ڪيل Pursae سائيٽون. بيٽا ۾ شامل ٿيو: پهريان 6 مهينا مفت آهن."
 }

@@ -4565,14 +4565,6 @@
  "Built into the binary. Switch on what you need from the Plugins screen.": "binary ནང་ གཞི་བཙུགས་འབད་ཡོདཔ། པ་ལག་ཨིན་ཤོག་ལེབ་ལས་ ཁྱོད་ལུ་ དགོ་མི་ ཁ་ཕྱེ།",
  "Ecosystem": "ཁོར་ཡུག་",
  "Everything around the core: marketplace, packages, SDK, themes and docs.": "སྙིང་པོའི་མཐའ་འཁོར་གྱི་ ཐམས་ཅད: ཚོང་ཁང་ ཐུམ་སྒྲིལ་ SDK བརྗོད་དོན་དང་ ཡིག་ཆ།",
- "Our team": "ངེད་རའི་ སྡེ་ཚན་",
- "The small team that builds, tests and designs Pursae.": "Pursae བཟོ་ བརྟག་དཔྱད་དང་ བཀོད་བཟོ་འབད་མི་ སྡེ་ཚན་ཆུང་ཀུ།",
- "Co-Founder, Engineering": "མཉམ་གཞི་བཙུགས་པ་ ལག་རྩལ་",
- "Co-Founder, Design & Strategy": "མཉམ་གཞི་བཙུགས་པ་ བཀོད་བཟོ་དང་ འཆར་ལམ་",
- "AI System Architect": "AI མ་ལག་ འཆར་གཞི་བཟོ་མི་",
- "Could it be you?": "ཁྱོད་ཨིན་འོང་ན?",
- "Frontend Developer wanted": "Frontend Developer དགོཔ་ཨིན།",
- "Apply →": "ཞུ་ཡིག་བཙུགས། →",
  "Import HTML site": "HTML དྲ་ཚིགས་ ནང་འདྲེན།",
  "Start over": "ལོག་སྟེ་ འགོ་བཙུགས།",
  "Upload the zip of a finished static website (its HTML pages with their CSS, JavaScript, fonts and images). Pursae Web Builder imports every page one to one as code sections, splits the shared header and footer into Theme Builder templates and keeps the design's files as a design kit. Nothing is written to your site until you start the import.": "ཚར་ཡོད་པའི་ ངེས་དྲ་ཚིགས་ཅིག་གི་ zip (ཁོང་གི་ HTML ཤོག་ལེབ་ཚུ་ CSS JavaScript ཡིག་གཟུགས་དང་ གཟུགས་བརྙན་ཚུ་དང་བཅསཔ) སྐྱེལ་བཙུགས་འབད། Pursae Web Builder གིས་ ཤོག་ལེབ་རེ་རེ་ ཐད་ཀར་ ཀོཌ་དབྱེ་ཚན་སྦེ་ ནང་འདྲེན་འབདཝ་ཨིན། མཐུན་མོང་གི་ མགོ་ཡིག་དང་ མཇུག་ཡིག་ Theme Builder ཊེམ་པེལེཊི་ནང་ ཁ་བྱེད་དེ་ བཀོད་བཟོའི་ ཡིག་ཆ་ཚུ་ བཀོད་བཟོ་ཆ་ཚན་སྦེ་ བཞགཔ་ཨིན། ནང་འདྲེན་འགོ་མ་བཙུགས་ཚུན་ ཁྱོད་ཀྱི་ དྲ་ཚིགས་ལུ་ ག་ཅི་ཡང་ མི་བྲིས།",
@@ -5023,5 +5015,6 @@
  "Where a template shows (its display conditions) and its priority are set after it is created, from the template list.": "ཊེམ་པེལེཊི་ག་ཏེ་སྟོན་ནི་ཨིན་ན། (དེའི་སྟོན་པའི་ཆ་རྐྱེན།) དང་དེའི་གཙོ་རིམ་ཚུ་ གསར་བསྐྲུན་འབད་བའི་ཤུལ་ལས་ཊེམ་པེལེཊི་ཐོ་ཡིག་ནང་ལས་གཞི་སྒྲིག་འབདཝ་ཨིན།",
  "Where should it show?": "འདི་ག་ཏེ་སྟོན་ནི་ཨིན།",
  "Your site has no design yet, so visitors see a short “getting ready” page. Set it up from the admin panel: it takes a few minutes.": "ཁྱོད་ཀྱི་ས་ཁོངས་ལུ་ད་ལྟོ་བཀོད་རིས་མེདཔ་ལས་ འགྲུལ་སྐྱོད་པ་ཚུ་གིས་“གྲ་སྒྲིག་འབད་དོ”ཟེར་བའི་ཤོག་ལེབ་ཐུང་ཀུ་ཅིག་མཐོངམ་ཨིན། བདག་སྐྱོང་པེ་ནཱལ་ལས་གཞི་སྒྲིག་འབད། སྐར་མ་ལེ་ཤ་ཅིག་རྐྱངམ་གཅིག་འགོརཝ་ཨིན།",
- "Your site has no designs yet. How would you like to start?": "ཁྱོད་ཀྱི་ས་ཁོངས་ལུ་ད་ལྟོ་བཀོད་རིས་མེད། ག་དེ་སྦེ་འགོ་བཙུགས་ནི་ཨིན་ན?"
+ "Your site has no designs yet. How would you like to start?": "ཁྱོད་ཀྱི་ས་ཁོངས་ལུ་ད་ལྟོ་བཀོད་རིས་མེད། ག་དེ་སྦེ་འགོ་བཙུགས་ནི་ཨིན་ན?",
+ "Managed Pursae sites with SSL. Join the beta: the first 6 months are free.": "SSL དང་གཅིག་ཁར་འཛིན་སྐྱོང་འབད་མི་ Pursae ཡིག་ཐོག་ཚུ། བི་ཊ་ནང་ཐོབ་བཅུག་འབད། ཟླཝ་དང་པ་ 6 རིན་མེད་ཨིན།"
 }

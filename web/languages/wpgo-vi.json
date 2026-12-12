@@ -4565,14 +4565,6 @@
  "Built into the binary. Switch on what you need from the Plugins screen.": "Được tích hợp trong tệp thực thi. Bật những gì bạn cần từ màn hình Plugin.",
  "Ecosystem": "Hệ sinh thái",
  "Everything around the core: marketplace, packages, SDK, themes and docs.": "Mọi thứ xung quanh lõi: marketplace, gói, SDK, giao diện và tài liệu.",
- "Our team": "Đội ngũ của chúng tôi",
- "The small team that builds, tests and designs Pursae.": "Đội ngũ nhỏ xây dựng, kiểm thử và thiết kế Pursae.",
- "Co-Founder, Engineering": "Đồng sáng lập, Kỹ thuật",
- "Co-Founder, Design & Strategy": "Đồng sáng lập, Thiết kế & Chiến lược",
- "AI System Architect": "Kiến trúc sư hệ thống AI",
- "Could it be you?": "Có thể là bạn?",
- "Frontend Developer wanted": "Cần tuyển Lập trình viên Frontend",
- "Apply →": "Ứng tuyển →",
  "Import HTML site": "Nhập trang web HTML",
  "Start over": "Bắt đầu lại",
  "Upload the zip of a finished static website (its HTML pages with their CSS, JavaScript, fonts and images). Pursae Web Builder imports every page one to one as code sections, splits the shared header and footer into Theme Builder templates and keeps the design's files as a design kit. Nothing is written to your site until you start the import.": "Tải lên tệp zip của một trang web tĩnh đã hoàn chỉnh (các trang HTML cùng CSS, JavaScript, phông chữ và hình ảnh). Pursae Web Builder nhập từng trang một cách nguyên bản dưới dạng các phần mã, tách đầu trang và chân trang dùng chung thành các mẫu Theme Builder và giữ các tệp của thiết kế làm bộ thiết kế. Không có gì được ghi vào trang của bạn cho đến khi bạn bắt đầu nhập.",
@@ -5023,5 +5015,6 @@
  "Where a template shows (its display conditions) and its priority are set after it is created, from the template list.": "Nơi mẫu hiển thị (điều kiện hiển thị) và mức ưu tiên được thiết lập sau khi tạo, từ danh sách mẫu.",
  "Where should it show?": "Hiển thị ở đâu?",
  "Your site has no design yet, so visitors see a short “getting ready” page. Set it up from the admin panel: it takes a few minutes.": "Trang web của bạn chưa có thiết kế, nên khách truy cập sẽ thấy một trang ngắn “đang chuẩn bị”. Hãy thiết lập trong trang quản trị: chỉ mất vài phút.",
- "Your site has no designs yet. How would you like to start?": "Trang web của bạn chưa có thiết kế nào. Bạn muốn bắt đầu thế nào?"
+ "Your site has no designs yet. How would you like to start?": "Trang web của bạn chưa có thiết kế nào. Bạn muốn bắt đầu thế nào?",
+ "Managed Pursae sites with SSL. Join the beta: the first 6 months are free.": "Trang Pursae được quản lý với SSL. Tham gia bản beta: 6 tháng đầu miễn phí."
 }

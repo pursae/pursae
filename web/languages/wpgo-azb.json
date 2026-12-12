@@ -4572,14 +4572,6 @@
  "Built into the binary. Switch on what you need from the Plugins screen.": "ایجرا فایلینین ایچینده‌دیر. لازیم اولانی افزونه‌لر صفحه‌سیندن آچین.",
  "Ecosystem": "اکوسیستم",
  "Everything around the core: marketplace, packages, SDK, themes and docs.": "هسته‌نین اطرافیندا هر شئی: بازار، بسته‌لر، SDK، پوسته‌لر و بلگه‌لر.",
- "Our team": "کومانداميز",
- "The small team that builds, tests and designs Pursae.": "Pursae-نی قورا‌ن، سینایان و دیزاین ائدن کیچیک کوماند.",
- "Co-Founder, Engineering": "هم‌بنیانگذار، مهندسلیک",
- "Co-Founder, Design & Strategy": "هم‌بنیانگذار، دیزاین و استراتژی",
- "AI System Architect": "سونی زکا سیستمی معماری",
- "Could it be you?": "بو سیز اولا بیلر؟",
- "Frontend Developer wanted": "فرانت‌اند ائتکیلدیریجی آختاریلیر",
- "Apply →": "مراجعت ائت →",
  "Import HTML site": "HTML سایتینی ایچری گتیر",
  "Start over": "یئنیدن باشلا",
  "Upload the zip of a finished static website (its HTML pages with their CSS, JavaScript, fonts and images). Pursae Web Builder imports every page one to one as code sections, splits the shared header and footer into Theme Builder templates and keeps the design's files as a design kit. Nothing is written to your site until you start the import.": "حاضیر ساکین سایتین زیپ آرشیوینی یوکلهین (HTML صفحه‌لری CSS، JavaScript، یازی‌تیپلری و شکیللرله). Pursae Web Builder هر صفحه‌نی بیر-بیر کود بؤلمه‌لری کیمی ایچری گتیریر، اورتاق باشلیق و آلت بیلگینی Theme Builder شابلونلارینا آییریر و دیزاینین فایللارینی دیزاین دستی کیمی ساخلایار. ایچری گتیرمه‌یه باشلایانا قدر سایتینیزده هئچ نه یازیلمیر.",
@@ -5030,5 +5022,6 @@
  "Where a template shows (its display conditions) and its priority are set after it is created, from the template list.": "قالیبین هارادا گؤستریلدیگی (گؤستەرمه شرطلری) و اونون اولویتی یارادیلاندان سونرا قالیب لیستیندن تنظیم اولونور.",
  "Where should it show?": "هارادا گؤرونسون؟",
  "Your site has no design yet, so visitors see a short “getting ready” page. Set it up from the admin panel: it takes a few minutes.": "سایتینیزین هله طراحیسی یوخدور، بونا گؤره زیارتچیلر قیسا بیر «حاضیرلانیر» صفحه‌سی گؤرورلر. اونو یؤنتیم پانلیندن قورون: بیر نئچه دقیقه چکیر.",
- "Your site has no designs yet. How would you like to start?": "سایتینیزین هله طراحیسی یوخدور. نئجه باشلاماق ایسته‌ییرسینیز؟"
+ "Your site has no designs yet. How would you like to start?": "سایتینیزین هله طراحیسی یوخدور. نئجه باشلاماق ایسته‌ییرسینیز؟",
+ "Managed Pursae sites with SSL. Join the beta: the first 6 months are free.": "SSL ایله ایداره اولونان Pursae سایتلاری. بتایا قوشولون: ایلک 6 آی پولسوزدور."
 }

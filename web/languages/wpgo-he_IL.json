@@ -4720,14 +4720,6 @@
  "Built into the binary. Switch on what you need from the Plugins screen.": "מובנה בקובץ הבינארי. הפעילו מה שצריך ממסך התוספים.",
  "Ecosystem": "אקוסיסטם",
  "Everything around the core: marketplace, packages, SDK, themes and docs.": "כל מה שסביב הליבה: שוק, חבילות, SDK, ערכות עיצוב ותיעוד.",
- "Our team": "הצוות שלנו",
- "The small team that builds, tests and designs Pursae.": "הצוות הקטן שבונה, בודק ומעצב את Pursae.",
- "Co-Founder, Engineering": "שותף מייסד, הנדסה",
- "Co-Founder, Design & Strategy": "שותפה מייסדת, עיצוב ואסטרטגיה",
- "AI System Architect": "אדריכל מערכות AI",
- "Could it be you?": "אולי זה אתם?",
- "Frontend Developer wanted": "דרוש/ה מפתח/ת Frontend",
- "Apply →": "הגשת מועמדות ←",
  "Import HTML site": "ייבוא אתר HTML",
  "Start over": "להתחיל מחדש",
  "Upload the zip of a finished static website (its HTML pages with their CSS, JavaScript, fonts and images). Pursae Web Builder imports every page one to one as code sections, splits the shared header and footer into Theme Builder templates and keeps the design's files as a design kit. Nothing is written to your site until you start the import.": "העלו את קובץ ה-zip של אתר סטטי מוכן (דפי ה-HTML שלו עם ה-CSS, ה-JavaScript, הגופנים והתמונות). Pursae Web Builder מייבא כל עמוד אחד לאחד כמקטעי קוד, מפצל את הכותרת העליונה והפוטר המשותפים לתבניות של בונה ערכות העיצוב ושומר את קבצי העיצוב כערכת עיצוב. שום דבר לא נכתב לאתר שלכם עד שתתחילו את הייבוא.",
@@ -5178,5 +5170,6 @@
  "Where a template shows (its display conditions) and its priority are set after it is created, from the template list.": "היכן תבנית מוצגת (תנאי התצוגה שלה) והעדיפות שלה נקבעים לאחר יצירתה, מרשימת התבניות.",
  "Where should it show?": "איפה זה יוצג?",
  "Your site has no design yet, so visitors see a short “getting ready” page. Set it up from the admin panel: it takes a few minutes.": "לאתר שלך עדיין אין עיצוב, ולכן המבקרים רואים עמוד קצר של „בהכנה”. אפשר להגדיר אותו מלוח הבקרה: זה לוקח כמה דקות.",
- "Your site has no designs yet. How would you like to start?": "לאתר שלך עדיין אין עיצובים. איך ברצונך להתחיל?"
+ "Your site has no designs yet. How would you like to start?": "לאתר שלך עדיין אין עיצובים. איך ברצונך להתחיל?",
+ "Managed Pursae sites with SSL. Join the beta: the first 6 months are free.": "אתרי Pursae מנוהלים עם SSL. הצטרפו לבטא: 6 החודשים הראשונים בחינם."
 }

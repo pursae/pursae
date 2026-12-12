@@ -4586,14 +4586,6 @@
  "Built into the binary. Switch on what you need from the Plugins screen.": "Wedi'u hadeiladu i mewn i'r deuaidd. Trowch ymlaen yr hyn sydd ei angen arnoch o sgrin yr Ategion.",
  "Ecosystem": "Ecosystem",
  "Everything around the core: marketplace, packages, SDK, themes and docs.": "Popeth o amgylch y craidd: marchnad, pecynnau, SDK, themâu a dogfennau.",
- "Our team": "Ein tîm",
- "The small team that builds, tests and designs Pursae.": "Y tîm bach sy'n adeiladu, profi a dylunio Pursae.",
- "Co-Founder, Engineering": "Cyd-sylfaenydd, Peirianneg",
- "Co-Founder, Design & Strategy": "Cyd-sylfaenydd, Dylunio a Strategaeth",
- "AI System Architect": "Pensaer Systemau AI",
- "Could it be you?": "Allech chi fod yn chi?",
- "Frontend Developer wanted": "Eisiau Datblygwr Pen Blaen",
- "Apply →": "Gwneud cais →",
  "Import HTML site": "Mewnforio gwefan HTML",
  "Start over": "Dechrau eto",
  "Upload the zip of a finished static website (its HTML pages with their CSS, JavaScript, fonts and images). Pursae Web Builder imports every page one to one as code sections, splits the shared header and footer into Theme Builder templates and keeps the design's files as a design kit. Nothing is written to your site until you start the import.": "Llwythwch i fyny zip gwefan statig orffenedig (ei thudalennau HTML gyda'u CSS, JavaScript, ffontiau a delweddau). Mae Pursae Web Builder yn mewnforio pob tudalen un i un fel adrannau cod, yn hollti'r pennyn a'r troedyn a rennir yn dempledi Adeiladwr Themâu ac yn cadw ffeiliau'r dyluniad fel pecyn dylunio. Ni chaiff dim ei ysgrifennu i'ch gwefan nes i chi ddechrau'r mewnforio.",
@@ -5044,5 +5036,6 @@
  "Where a template shows (its display conditions) and its priority are set after it is created, from the template list.": "Mae lle mae templed yn dangos (ei amodau dangos) a’i flaenoriaeth yn cael eu gosod ar ôl ei greu, o’r rhestr templedi.",
  "Where should it show?": "Ble dylai ymddangos?",
  "Your site has no design yet, so visitors see a short “getting ready” page. Set it up from the admin panel: it takes a few minutes.": "Does gan eich gwefan ddim dyluniad eto, felly mae ymwelwyr yn gweld tudalen fer “yn paratoi”. Gosodwch hi o’r panel gweinyddu: mae’n cymryd ychydig funudau.",
- "Your site has no designs yet. How would you like to start?": "Does gan eich gwefan ddim dyluniadau eto. Sut hoffech chi ddechrau?"
+ "Your site has no designs yet. How would you like to start?": "Does gan eich gwefan ddim dyluniadau eto. Sut hoffech chi ddechrau?",
+ "Managed Pursae sites with SSL. Join the beta: the first 6 months are free.": "Gwefannau Pursae wedi'u rheoli gyda SSL. Ymunwch â'r beta: mae'r 6 mis cyntaf am ddim."
 }

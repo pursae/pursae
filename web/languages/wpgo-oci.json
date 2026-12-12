@@ -4572,14 +4572,6 @@
  "Built into the binary. Switch on what you need from the Plugins screen.": "Integrat dins lo binari. Activatz çò que vos cal dempuèi l’ecran de las Extensions.",
  "Ecosystem": "Ecosistèma",
  "Everything around the core: marketplace, packages, SDK, themes and docs.": "Tot çò qu’i a ator del nuclèu : mercat, paquets, SDK, tèmas e documentacion.",
- "Our team": "La nòstra còla",
- "The small team that builds, tests and designs Pursae.": "La pichona còla que bastís, teste e concep Pursae.",
- "Co-Founder, Engineering": "Cofondator, Ingenhariá",
- "Co-Founder, Design & Strategy": "Cofondatriç, Concepcion e Estrategia",
- "AI System Architect": "Arquitècte de sistèmas IA",
- "Could it be you?": "Poiriá èsser vos ?",
- "Frontend Developer wanted": "Cercam un desvolopaire frontend",
- "Apply →": "Candidatar →",
  "Import HTML site": "Importar un site HTML",
  "Start over": "Tornar començar",
  "Upload the zip of a finished static website (its HTML pages with their CSS, JavaScript, fonts and images). Pursae Web Builder imports every page one to one as code sections, splits the shared header and footer into Theme Builder templates and keeps the design's files as a design kit. Nothing is written to your site until you start the import.": "Mandatz lo zip d’un site web estatic acabat (sas paginas HTML amb lor CSS, JavaScript, poliças e imatges). Pursae Web Builder importa cada pagina una per una coma seccions de còde, devesís l’entèsta e lo pè de pagina partejats en modèls del Constructor de tèmas e servar los fichièrs del design coma kit de design. Res es pas escrit sus vòstre site abans que lancetz l’importacion.",
@@ -5030,5 +5022,6 @@
  "Where a template shows (its display conditions) and its priority are set after it is created, from the template list.": "Ont s’aficha un modèl (sas condicions d’afichatge) e sa prioritat son definits aprèp sa creacion, a partir de la lista dels modèls.",
  "Where should it show?": "Ont se deu afichar?",
  "Your site has no design yet, so visitors see a short “getting ready” page. Set it up from the admin panel: it takes a few minutes.": "Vòstre site a pas encara de modèl, alara los visitaires vesent una corta pagina « en preparacion ». Configuratz-lo a partir del panèl d’administracion : pren qualques minutas.",
- "Your site has no designs yet. How would you like to start?": "Vòstre site a pas encara de modèls. Cossí volètz començar ?"
+ "Your site has no designs yet. How would you like to start?": "Vòstre site a pas encara de modèls. Cossí volètz començar ?",
+ "Managed Pursae sites with SSL. Join the beta: the first 6 months are free.": "Sites Pursae gerits amb SSL. Rejonhètz la beta : los 6 primièrs meses son gratuits."
 }

@@ -4572,14 +4572,6 @@
  "Built into the binary. Switch on what you need from the Plugins screen.": "بائنری دے اندر بݨے ہوئے۔ جیڑھا چاہی دا ہے اوہ پلگ ان سکرین توں آن کرو۔",
  "Ecosystem": "ایکو سسٹم",
  "Everything around the core: marketplace, packages, SDK, themes and docs.": "کور دے آلے دوالے سب کجھ: مارکیٹ پلیس، پیکیجز، SDK، تھیماں تے دستاویزات۔",
- "Our team": "ساݙی ٹیم",
- "The small team that builds, tests and designs Pursae.": "نکی جیہی ٹیم جیڑھی Pursae بݨیندی، ٹیسٹ کریندی تے ڈیزائن کریندی ہے۔",
- "Co-Founder, Engineering": "شریک بانی، انجینئرنگ",
- "Co-Founder, Design & Strategy": "شریک بانی، ڈیزائن تے حکمت عملی",
- "AI System Architect": "AI سسٹم آرکیٹیکٹ",
- "Could it be you?": "کیا ایہ تساں ہوسڳدے ہو؟",
- "Frontend Developer wanted": "فرنٹ اینڈ ڈویلپر دی ضرورت ہے",
- "Apply →": "درخواست ݙیو →",
  "Import HTML site": "HTML سائٹ امپورٹ کرو",
  "Start over": "نواں شروع کرو",
  "Upload the zip of a finished static website (its HTML pages with their CSS, JavaScript, fonts and images). Pursae Web Builder imports every page one to one as code sections, splits the shared header and footer into Theme Builder templates and keeps the design's files as a design kit. Nothing is written to your site until you start the import.": "تیار سٹیٹک ویب سائٹ دی زپ اپ لوڈ کرو (اینہدے HTML صفحے CSS، JavaScript، فونٹس تے تصویراں نال)۔ Pursae Web Builder ہر صفحہ اک توں اک کوڈ سیکشنز دے طور تے امپورٹ کریندا ہے، سانجھا ہیڈر تے فوٹر تھیم بلڈر ٹیمپلیٹس وچ ورھیندا ہے تے ڈیزائن دیاں فائلاں ڈیزائن کٹ دے طور تے رکھیندا ہے۔ جݙاں تئیں تساں امپورٹ شروع نہ کرو، تہاݙی سائٹ تے کجھ نہیں لکھیا ویندا۔",
@@ -5030,5 +5022,6 @@
  "Where a template shows (its display conditions) and its priority are set after it is created, from the template list.": "سانچہ کتھاں ݙکھایا ونڄے (اوندیاں ݙکھاوݨ دیاں شرطاں) تے اوندی ترجیح، بݨاوݨ دے بعد سانچیاں دی لسٹ توں طے کیتی ویندی ہے۔",
  "Where should it show?": "ایہ کتھاں ݙکھاوݨ؟",
  "Your site has no design yet, so visitors see a short “getting ready” page. Set it up from the admin panel: it takes a few minutes.": "تہاݙی سائٹ دا ہݨ تئیں کوئی ڈیزائن کائنی، ایں کیتے آوݨ آلے ہک مختصر “تیار تھیندی پئی ہے” ورقہ ݙیکھدے ہن۔ اینکوں ایڈمن پینل توں سیٹ کرو: کجھ منٹ لڳدے ہن۔",
- "Your site has no designs yet. How would you like to start?": "تہاݙی سائٹ وچ ہݨ تئیں کوئی ڈیزائن کائنی۔ تساں کیویں شروع کرݨ چاہسو؟"
+ "Your site has no designs yet. How would you like to start?": "تہاݙی سائٹ وچ ہݨ تئیں کوئی ڈیزائن کائنی۔ تساں کیویں شروع کرݨ چاہسو؟",
+ "Managed Pursae sites with SSL. Join the beta: the first 6 months are free.": "SSL نال منظم کیتیاں Pursae سائٹاں۔ بیٹا وچ شامل تھیوو: پہلے 6 مہینے مفت ہن۔"
 }

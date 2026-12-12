@@ -4572,14 +4572,6 @@
  "Built into the binary. Switch on what you need from the Plugins screen.": "Ներկառուցված է բինարում։ Միացրեք անհրաժեշտը Պլագիններ էկրանից։",
  "Ecosystem": "Էկոհամակարգ",
  "Everything around the core: marketplace, packages, SDK, themes and docs.": "Ամեն ինչ միջուկի շուրջ՝ մարկետփլեյս, փաթեթներ, SDK, թեմաներ և փաստաթղթեր։",
- "Our team": "Մեր թիմը",
- "The small team that builds, tests and designs Pursae.": "Փոքր թիմը, որը կառուցում, փորձարկում և նախագծում է Pursae-ը։",
- "Co-Founder, Engineering": "Համահիմնադիր, ճարտարագիտություն",
- "Co-Founder, Design & Strategy": "Համահիմնադիր, դիզայն և ռազմավարություն",
- "AI System Architect": "AI համակարգերի ճարտարապետ",
- "Could it be you?": "Գուցե դա դո՞ւք եք",
- "Frontend Developer wanted": "Փնտրվում է Frontend մշակող",
- "Apply →": "Դիմել →",
  "Import HTML site": "Ներմուծել HTML կայք",
  "Start over": "Սկսել նորից",
  "Upload the zip of a finished static website (its HTML pages with their CSS, JavaScript, fonts and images). Pursae Web Builder imports every page one to one as code sections, splits the shared header and footer into Theme Builder templates and keeps the design's files as a design kit. Nothing is written to your site until you start the import.": "Վերբեռնեք պատրաստի ստատիկ կայքի zip-ը (դրա HTML էջերը՝ CSS-ով, JavaScript-ով, տառատեսակներով և պատկերներով)։ Pursae Web Builder-ը ներմուծում է յուրաքանչյուր էջ մեկ առ մեկ՝ որպես կոդային բաժիններ, բաժանում է ընդհանուր վերնագիրն ու ստորագիրը Թեմաների կառուցիչի ձևանմուշների և պահում է դիզայնի ֆայլերը որպես դիզայնի հավաքածու։ Ձեր կայքում ոչինչ չի գրվում, մինչև չսկսեք ներմուծումը։",
@@ -5030,5 +5022,6 @@
  "Where a template shows (its display conditions) and its priority are set after it is created, from the template list.": "Որտեղ է ցուցադրվում ձևանմուշը (ցուցադրման պայմանները) և դրա առաջնահերթությունը սահմանվում են ստեղծելուց հետո՝ ձևանմուշների ցանկից։",
  "Where should it show?": "Որտե՞ղ ցուցադրել։",
  "Your site has no design yet, so visitors see a short “getting ready” page. Set it up from the admin panel: it takes a few minutes.": "Ձեր կայքը դեռ ձևավորում չունի, ուստի այցելուները տեսնում են կարճ «պատրաստվում է» էջ։ Կարգավորեք այն կառավարման վահանակից․ դա մի քանի րոպե է տևում։",
- "Your site has no designs yet. How would you like to start?": "Ձեր կայքը դեռ ձևավորումներ չունի։ Ինչպե՞ս կցանկանաք սկսել։"
+ "Your site has no designs yet. How would you like to start?": "Ձեր կայքը դեռ ձևավորումներ չունի։ Ինչպե՞ս կցանկանաք սկսել։",
+ "Managed Pursae sites with SSL. Join the beta: the first 6 months are free.": "Կառավարվող Pursae կայքեր SSL-ով։ Միացեք բետային․ առաջին 6 ամիսն անվճար է։"
 }

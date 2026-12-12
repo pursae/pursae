@@ -4572,14 +4572,6 @@
  "Built into the binary. Switch on what you need from the Plugins screen.": "બાઇનરીમાં બનેલું. પ્લગઇન્સ સ્ક્રીનમાંથી તમને જે જોઈએ તે ચાલુ કરો.",
  "Ecosystem": "ઇકોસિસ્ટમ",
  "Everything around the core: marketplace, packages, SDK, themes and docs.": "કોરની આસપાસનું બધું: માર્કેટપ્લેસ, પૅકેજ, SDK, થીમ્સ અને દસ્તાવેજીકરણ.",
- "Our team": "અમારી ટીમ",
- "The small team that builds, tests and designs Pursae.": "નાની ટીમ જે Pursae બનાવે છે, ચકાસે છે અને ડિઝાઇન કરે છે.",
- "Co-Founder, Engineering": "સહ-સ્થાપક, એન્જિનિયરિંગ",
- "Co-Founder, Design & Strategy": "સહ-સ્થાપક, ડિઝાઇન અને વ્યૂહરચના",
- "AI System Architect": "AI સિસ્ટમ આર્કિટેક્ટ",
- "Could it be you?": "શું તે તમે હોઈ શકો?",
- "Frontend Developer wanted": "ફ્રન્ટએન્ડ ડેવલપર જોઈએ છે",
- "Apply →": "અરજી કરો →",
  "Import HTML site": "HTML સાઇટ આયાત કરો",
  "Start over": "ફરી શરૂ કરો",
  "Upload the zip of a finished static website (its HTML pages with their CSS, JavaScript, fonts and images). Pursae Web Builder imports every page one to one as code sections, splits the shared header and footer into Theme Builder templates and keeps the design's files as a design kit. Nothing is written to your site until you start the import.": "તૈયાર સ્ટેટિક વેબસાઇટની ઝિપ અપલોડ કરો (તેના HTML પૃષ્ઠો, CSS, JavaScript, ફૉન્ટ અને છબીઓ સાથે). Pursae Web Builder દરેક પૃષ્ઠને કોડ વિભાગો તરીકે એક-એક કરીને આયાત કરે છે, વહેંચાયેલ હેડર અને ફૂટરને થીમ બિલ્ડર ટેમ્પલેટ્સમાં વહેંચે છે અને ડિઝાઇનની ફાઇલોને ડિઝાઇન કિટ તરીકે રાખે છે. તમે આયાત શરૂ ન કરો ત્યાં સુધી તમારી સાઇટ પર કંઈ લખાતું નથી.",
@@ -5030,5 +5022,6 @@
  "Where a template shows (its display conditions) and its priority are set after it is created, from the template list.": "ટેમ્પ્લેટ ક્યાં દેખાય છે (તેની પ્રદર્શન શરતો) અને તેની પ્રાથમિકતા તે બન્યા પછી ટેમ્પ્લેટ સૂચિમાંથી સેટ થાય છે.",
  "Where should it show?": "આ ક્યાં દેખાવું જોઈએ?",
  "Your site has no design yet, so visitors see a short “getting ready” page. Set it up from the admin panel: it takes a few minutes.": "તમારી સાઇટમાં હજી કોઈ ડિઝાઇન નથી, તેથી મુલાકાતીઓ ટૂંકું “તૈયાર થઈ રહ્યું છે” પાનું જુએ છે. તેને એડમિન પેનલમાંથી સેટ કરો: થોડી મિનિટો લાગે છે.",
- "Your site has no designs yet. How would you like to start?": "તમારી સાઇટમાં હજી કોઈ ડિઝાઇન નથી. તમે કેવી રીતે શરૂ કરવા માંગો છો?"
+ "Your site has no designs yet. How would you like to start?": "તમારી સાઇટમાં હજી કોઈ ડિઝાઇન નથી. તમે કેવી રીતે શરૂ કરવા માંગો છો?",
+ "Managed Pursae sites with SSL. Join the beta: the first 6 months are free.": "SSL સાથે સંચાલિત Pursae સાઇટ્સ. બીટામાં જોડાઓ: પહેલા 6 મહિના મફત છે."
 }

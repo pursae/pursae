@@ -4565,14 +4565,6 @@
  "Built into the binary. Switch on what you need from the Plugins screen.": "內建於二進位檔中。可在「外掛」畫面開啟您需要的功能。",
  "Ecosystem": "生態系統",
  "Everything around the core: marketplace, packages, SDK, themes and docs.": "核心之外的一切：市集、套件、SDK、佈景主題和文件。",
- "Our team": "我們的團隊",
- "The small team that builds, tests and designs Pursae.": "負責建構、測試和設計 Pursae 的小團隊。",
- "Co-Founder, Engineering": "共同創辦人，工程",
- "Co-Founder, Design & Strategy": "共同創辦人，設計與策略",
- "AI System Architect": "AI 系統架構師",
- "Could it be you?": "也許就是您？",
- "Frontend Developer wanted": "徵求前端開發人員",
- "Apply →": "應徵 →",
  "Import HTML site": "匯入 HTML 網站",
  "Start over": "重新開始",
  "Upload the zip of a finished static website (its HTML pages with their CSS, JavaScript, fonts and images). Pursae Web Builder imports every page one to one as code sections, splits the shared header and footer into Theme Builder templates and keeps the design's files as a design kit. Nothing is written to your site until you start the import.": "上傳已完成靜態網站的 zip 壓縮檔（包含其 HTML 頁面及 CSS、JavaScript、字型和圖片）。Pursae Web Builder 會將每個頁面原樣匯入為程式碼區段，把共用的頁首和頁尾拆分為佈景主題建構工具範本，並將設計的檔案保留為設計套件。在您開始匯入之前，不會對您的網站寫入任何內容。",
@@ -5023,5 +5015,6 @@
  "Where a template shows (its display conditions) and its priority are set after it is created, from the template list.": "範本的顯示位置（顯示條件）和優先順序，會在建立後從範本列表中設定。",
  "Where should it show?": "要顯示在哪裡？",
  "Your site has no design yet, so visitors see a short “getting ready” page. Set it up from the admin panel: it takes a few minutes.": "你的網站還沒有設計，因此訪客會看到簡短的「準備中」頁面。請從管理面板進行設定：只需幾分鐘。",
- "Your site has no designs yet. How would you like to start?": "你的網站還沒有任何設計。你想如何開始？"
+ "Your site has no designs yet. How would you like to start?": "你的網站還沒有任何設計。你想如何開始？",
+ "Managed Pursae sites with SSL. Join the beta: the first 6 months are free.": "附 SSL 的託管 Pursae 網站。加入測試版：首 6 個月免費。"
 }

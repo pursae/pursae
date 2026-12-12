@@ -4572,14 +4572,6 @@
  "Built into the binary. Switch on what you need from the Plugins screen.": "Bitarraren barruan dago. Aktibatu behar duzuna Pluginak pantailatik.",
  "Ecosystem": "Ekosistema",
  "Everything around the core: marketplace, packages, SDK, themes and docs.": "Nukleoaren inguruko guztia: merkatua, paketeak, SDK, itxurak eta dokumentazioa.",
- "Our team": "Gure taldea",
- "The small team that builds, tests and designs Pursae.": "Pursae eraiki, probatu eta diseinatzen duen talde txikia.",
- "Co-Founder, Engineering": "Sortzailekidea, Ingeniaritza",
- "Co-Founder, Design & Strategy": "Sortzailekidea, Diseinua eta Estrategia",
- "AI System Architect": "AA sistemen arkitektoa",
- "Could it be you?": "Zu izan zintezke?",
- "Frontend Developer wanted": "Frontend garatzailea behar dugu",
- "Apply →": "Eskatu →",
  "Import HTML site": "Inportatu HTML gunea",
  "Start over": "Hasi berriro",
  "Upload the zip of a finished static website (its HTML pages with their CSS, JavaScript, fonts and images). Pursae Web Builder imports every page one to one as code sections, splits the shared header and footer into Theme Builder templates and keeps the design's files as a design kit. Nothing is written to your site until you start the import.": "Igo amaitutako webgune estatiko baten zip-a (bere HTML orriak CSS, JavaScript, letra-tipo eta irudiekin). Pursae Web Builderrek orri bakoitza bat batean inportatzen du kode-atal gisa, partekatutako goiburua eta orri-oina Itxura-eraikitzailearen txantiloietan banatzen ditu eta diseinuaren fitxategiak diseinu-kit gisa gordetzen ditu. Ez da ezer idazten zure gunean inportazioa hasi arte.",
@@ -5030,5 +5022,6 @@
  "Where a template shows (its display conditions) and its priority are set after it is created, from the template list.": "Txantiloia non erakusten den (bistaratze-baldintzak) eta haren lehentasuna sortu ondoren ezartzen dira, txantiloien zerrendatik.",
  "Where should it show?": "Non erakutsi behar da?",
  "Your site has no design yet, so visitors see a short “getting ready” page. Set it up from the admin panel: it takes a few minutes.": "Zure guneak ez du diseinurik oraindik, beraz bisitariek «prestatzen» orri labur bat ikusten dute. Konfiguratu administrazio-paneletik: minutu batzuk behar dira.",
- "Your site has no designs yet. How would you like to start?": "Zure guneak ez du diseinurik oraindik. Nola hasi nahi duzu?"
+ "Your site has no designs yet. How would you like to start?": "Zure guneak ez du diseinurik oraindik. Nola hasi nahi duzu?",
+ "Managed Pursae sites with SSL. Join the beta: the first 6 months are free.": "SSL duten Pursae gune kudeatuak. Batu betara: lehen 6 hilabeteak doan dira."
 }

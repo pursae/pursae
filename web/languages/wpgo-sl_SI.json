@@ -4586,14 +4586,6 @@
  "Built into the binary. Switch on what you need from the Plugins screen.": "Vgrajeno v izvršljivo datoteko. Vklopite, kar potrebujete, na zaslonu Vtičniki.",
  "Ecosystem": "Ekosistem",
  "Everything around the core: marketplace, packages, SDK, themes and docs.": "Vse okoli jedra: tržnica, paketi, SDK, teme in dokumentacija.",
- "Our team": "Naša ekipa",
- "The small team that builds, tests and designs Pursae.": "Majhna ekipa, ki Pursae razvija, testira in oblikuje.",
- "Co-Founder, Engineering": "Soustanovitelj, razvoj",
- "Co-Founder, Design & Strategy": "Soustanovitelj, oblikovanje in strategija",
- "AI System Architect": "Arhitekt sistemov UI",
- "Could it be you?": "Ste lahko to vi?",
- "Frontend Developer wanted": "Iščemo frontend razvijalca",
- "Apply →": "Prijavi se →",
  "Import HTML site": "Uvozi HTML spletno mesto",
  "Start over": "Začni znova",
  "Upload the zip of a finished static website (its HTML pages with their CSS, JavaScript, fonts and images). Pursae Web Builder imports every page one to one as code sections, splits the shared header and footer into Theme Builder templates and keeps the design's files as a design kit. Nothing is written to your site until you start the import.": "Naložite zip dokončanega statičnega spletnega mesta (njegove strani HTML s CSS, JavaScriptom, pisavami in slikami). Pursae Web Builder uvozi vsako stran ena na ena kot kodne razdelke, skupno glavo in nogo razdeli v predloge Theme Builder, datoteke dizajna pa shrani kot komplet dizajna. Dokler ne zaženete uvoza, se na vaše spletno mesto ne zapiše nič.",
@@ -5044,5 +5036,6 @@
  "Where a template shows (its display conditions) and its priority are set after it is created, from the template list.": "Kje se predloga prikaže (pogoji prikaza) in njena prednost se nastavita po ustvarjanju, na seznamu predlog.",
  "Where should it show?": "Kje naj se prikaže?",
  "Your site has no design yet, so visitors see a short “getting ready” page. Set it up from the admin panel: it takes a few minutes.": "Vaše spletišče še nima oblikovanja, zato obiskovalci vidijo kratko stran „v pripravi“. Nastavite ga v skrbniški plošči: vzame nekaj minut.",
- "Your site has no designs yet. How would you like to start?": "Vaše spletišče še nima oblikovanj. Kako želite začeti?"
+ "Your site has no designs yet. How would you like to start?": "Vaše spletišče še nima oblikovanj. Kako želite začeti?",
+ "Managed Pursae sites with SSL. Join the beta: the first 6 months are free.": "Upravljana spletna mesta Pursae s SSL. Pridružite se beti: prvih 6 mesecev je brezplačnih."
 }

@@ -4572,14 +4572,6 @@
  "Built into the binary. Switch on what you need from the Plugins screen.": "Yettwasdukkel deg ufaylu. Rmed ayen i ak-d-yehwi seg ugdil n yisiɣzaf.",
  "Ecosystem": "Anagraw",
  "Everything around the core: marketplace, packages, SDK, themes and docs.": "Kullec i d-yezzin ɣer ulmad: asuq, tikebbanin, SDK, isental d tmawt.",
- "Our team": "Agraw-nneɣ",
- "The small team that builds, tests and designs Pursae.": "Agraw amecṭuḥ i yebnan, i yettesɛun asenqed u i yesleḍ Pursae.",
- "Co-Founder, Engineering": "Amaẓzar yedukklen, tafrayt",
- "Co-Founder, Design & Strategy": "Amaẓzar yedukklen, taɣessa d tastratijit",
- "AI System Architect": "Amaẓrag n unagraw AI",
- "Could it be you?": "Yezmer ad tili d kečč?",
- "Frontend Developer wanted": "Nettnadi ɣef umsedday n ɣer-ɣer",
- "Apply →": "Suter →",
  "Import HTML site": "Kter asmel HTML",
  "Start over": "Ales seg zwar",
  "Upload the zip of a finished static website (its HTML pages with their CSS, JavaScript, fonts and images). Pursae Web Builder imports every page one to one as code sections, splits the shared header and footer into Theme Builder templates and keeps the design's files as a design kit. Nothing is written to your site until you start the import.": "Sali afaylu zip n usmel aɣelsan i yemmed (isebtar-is HTML d CSS, JavaScript, tisefsit d tugniwin). Pursae Web Builder yettakter yal asebter amek-it-id yella am yiḥricen n tengalt, yebḍa aqerru d uḍar yebḍan ɣer tmudmin n Theme Builder u yeḥrez ifuyla n usleḍ am ukemmus n usleḍ. Ula d acu ur yettwaru ɣef usmel-ik skud ur tebdiḍ ara aktar.",
@@ -5030,5 +5022,6 @@
  "Where a template shows (its display conditions) and its priority are set after it is created, from the template list.": "Anida ara d-tban tneɣruft (tiwtilin-is n uskan) d tazwart-is ttwasbadun mi ara tettwarnu, seg tebdart n tneɣrufin.",
  "Where should it show?": "Anda ara d-yettwaskan?",
  "Your site has no design yet, so visitors see a short “getting ready” page. Set it up from the admin panel: it takes a few minutes.": "Asmel-ik ur ɣur-s ara yakan asuneɣ, ihi inerzafen ttwalin asebter wezzilen « yettheggi ». Sbadu-t seg ugalis n unedbal: ad yeṭṭef kra n tesdatin.",
- "Your site has no designs yet. How would you like to start?": "Asmel-ik ur ɣur-s ara yakan isuneɣ. Amek i tebɣiḍ ad tebduḍ?"
+ "Your site has no designs yet. How would you like to start?": "Asmel-ik ur ɣur-s ara yakan isuneɣ. Amek i tebɣiḍ ad tebduḍ?",
+ "Managed Pursae sites with SSL. Join the beta: the first 6 months are free.": "Ismal n Pursae yettusefraken s SSL. Rnu ɣer beta: 6 n wayyuren imezwura d ilelli."
 }

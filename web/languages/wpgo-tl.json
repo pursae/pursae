@@ -4572,14 +4572,6 @@
  "Built into the binary. Switch on what you need from the Plugins screen.": "Nakapaloob sa binary. I-on ang kailangan mo mula sa screen ng Mga Plugin.",
  "Ecosystem": "Ecosystem",
  "Everything around the core: marketplace, packages, SDK, themes and docs.": "Lahat ng nasa paligid ng core: marketplace, mga package, SDK, mga tema at mga doc.",
- "Our team": "Ang aming team",
- "The small team that builds, tests and designs Pursae.": "Ang maliit na team na bumubuo, sumusubok at nagdidisenyo ng Pursae.",
- "Co-Founder, Engineering": "Co-Founder, Engineering",
- "Co-Founder, Design & Strategy": "Co-Founder, Design at Strategy",
- "AI System Architect": "AI System Architect",
- "Could it be you?": "Ikaw kaya?",
- "Frontend Developer wanted": "Naghahanap ng Frontend Developer",
- "Apply →": "Mag-apply →",
  "Import HTML site": "Mag-import ng HTML site",
  "Start over": "Magsimulang muli",
  "Upload the zip of a finished static website (its HTML pages with their CSS, JavaScript, fonts and images). Pursae Web Builder imports every page one to one as code sections, splits the shared header and footer into Theme Builder templates and keeps the design's files as a design kit. Nothing is written to your site until you start the import.": "I-upload ang zip ng tapos nang static na website (ang mga HTML page nito kasama ang CSS, JavaScript, font at larawan). Ini-import ng Pursae Web Builder ang bawat pahina nang isa-isa bilang mga code section, hinahati ang magkakabahaging header at footer sa mga template ng Theme Builder at itinatago ang mga file ng disenyo bilang design kit. Walang isusulat sa iyong site hangga't hindi mo sinisimulan ang pag-import.",
@@ -5030,5 +5022,6 @@
  "Where a template shows (its display conditions) and its priority are set after it is created, from the template list.": "Kung saan lalabas ang template (ang mga kondisyon ng pagpapakita nito) at ang priyoridad nito ay itinatakda pagkatapos itong magawa, mula sa listahan ng template.",
  "Where should it show?": "Saan ito ipapakita?",
  "Your site has no design yet, so visitors see a short “getting ready” page. Set it up from the admin panel: it takes a few minutes.": "Wala pang disenyo ang iyong site, kaya nakikita ng mga bisita ang maikling pahinang “inihahanda”. I-set up ito mula sa admin panel: ilang minuto lang.",
- "Your site has no designs yet. How would you like to start?": "Wala pang disenyo ang iyong site. Paano mo gustong magsimula?"
+ "Your site has no designs yet. How would you like to start?": "Wala pang disenyo ang iyong site. Paano mo gustong magsimula?",
+ "Managed Pursae sites with SSL. Join the beta: the first 6 months are free.": "Mga pinamamahalaang Pursae site na may SSL. Sumali sa beta: libre ang unang 6 na buwan."
 }

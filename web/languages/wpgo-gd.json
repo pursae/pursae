@@ -4586,14 +4586,6 @@
  "Built into the binary. Switch on what you need from the Plugins screen.": "Togte a-steach dhan bhinary. Cuir air na tha a dhìth ort bho sgrìn nam Plugan.",
  "Ecosystem": "Eag-shiostam",
  "Everything around the core: marketplace, packages, SDK, themes and docs.": "A h-uile rud timcheall a’ chridhe: margaidh, pacaidean, SDK, ùrlaran is docaichean.",
- "Our team": "An sgioba againn",
- "The small team that builds, tests and designs Pursae.": "An sgioba bheag a thogas, a dhearbhas is a dhealbhaicheas Pursae.",
- "Co-Founder, Engineering": "Co-stèidheadair, Einnseanaireachd",
- "Co-Founder, Design & Strategy": "Co-stèidheadair, Dealbhadh is Ro-innleachd",
- "AI System Architect": "Ailtire Shiostam AI",
- "Could it be you?": "An e thusa a th’ ann?",
- "Frontend Developer wanted": "Tha Leasaiche Aghaidh ag iarraidh",
- "Apply →": "Cuir iarrtas a-steach →",
  "Import HTML site": "Ion-phortaich làrach HTML",
  "Start over": "Tòisich a-rithist",
  "Upload the zip of a finished static website (its HTML pages with their CSS, JavaScript, fonts and images). Pursae Web Builder imports every page one to one as code sections, splits the shared header and footer into Theme Builder templates and keeps the design's files as a design kit. Nothing is written to your site until you start the import.": "Luchdaich suas zip làrach-lìn statach deiseil (na duilleagan HTML aice le CSS, JavaScript, cruthan-clò is dealbhan). Ion-phortaichidh Pursae Web Builder gach duilleag aon ri aon mar earrannan còd, roinnidh e am bann-cinn is am bann-coise cho-roinnte ann an teamplaidean Togalaiche nan ùrlaran is cumaidh e faidhlichean an dealbhaidh mar phasgan dealbhaidh. Cha tèid dad a sgrìobhadh dhan làrach agad gus an tòisich thu an ion-phortadh.",
@@ -5044,5 +5036,6 @@
  "Where a template shows (its display conditions) and its priority are set after it is created, from the template list.": "Far an nochd teamplaid (cumhaichean an t-seallaidh) agus a prìomhachas, suidhichear iad an dèidh a cruthachadh, o liosta nan teamplaidean.",
  "Where should it show?": "Càite am bu chòir a shealltainn?",
  "Your site has no design yet, so visitors see a short “getting ready” page. Set it up from the admin panel: it takes a few minutes.": "Chan eil dealbhadh air an làrach agad fhathast, mar sin chì na h-aoighean duilleag ghoirid “ga deasachadh”. Suidhich i on phanail rianachd: bheir e beagan mhionaidean.",
- "Your site has no designs yet. How would you like to start?": "Chan eil dealbhadh air an làrach agad fhathast. Ciamar a bu toigh leat tòiseachadh?"
+ "Your site has no designs yet. How would you like to start?": "Chan eil dealbhadh air an làrach agad fhathast. Ciamar a bu toigh leat tòiseachadh?",
+ "Managed Pursae sites with SSL. Join the beta: the first 6 months are free.": "Làraichean Pursae fo stiùireadh le SSL. Gabh pàirt sa bheta: tha a' chiad 6 mìosan an-asgaidh."
 }

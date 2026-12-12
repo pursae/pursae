@@ -4572,14 +4572,6 @@
  "Built into the binary. Switch on what you need from the Plugins screen.": "ബൈനറിയിൽ ഉൾപ്പെടുത്തിയത്. പ്ലഗിനുകൾ സ്ക്രീനിൽ നിന്ന് നിങ്ങൾക്ക് വേണ്ടത് ഓണാക്കുക.",
  "Ecosystem": "ഇക്കോസിസ്റ്റം",
  "Everything around the core: marketplace, packages, SDK, themes and docs.": "കോറിന് ചുറ്റുമുള്ളതെല്ലാം: മാർക്കറ്റ്പ്ലേസ്, പാക്കേജുകൾ, SDK, തീമുകൾ, ഡോക്സ്.",
- "Our team": "ഞങ്ങളുടെ ടീം",
- "The small team that builds, tests and designs Pursae.": "Pursae നിർമ്മിക്കുകയും പരിശോധിക്കുകയും ഡിസൈൻ ചെയ്യുകയും ചെയ്യുന്ന ചെറിയ ടീം.",
- "Co-Founder, Engineering": "സഹസ്ഥാപകൻ, എഞ്ചിനീയറിംഗ്",
- "Co-Founder, Design & Strategy": "സഹസ്ഥാപകൻ, ഡിസൈൻ & സ്ട്രാറ്റജി",
- "AI System Architect": "AI സിസ്റ്റം ആർക്കിടെക്റ്റ്",
- "Could it be you?": "അത് നിങ്ങളാകാം?",
- "Frontend Developer wanted": "ഫ്രണ്ട്എൻഡ് ഡെവലപ്പറെ ആവശ്യമുണ്ട്",
- "Apply →": "അപേക്ഷിക്കുക →",
  "Import HTML site": "HTML സൈറ്റ് ഇറക്കുമതി ചെയ്യുക",
  "Start over": "ആദ്യം മുതൽ തുടങ്ങുക",
  "Upload the zip of a finished static website (its HTML pages with their CSS, JavaScript, fonts and images). Pursae Web Builder imports every page one to one as code sections, splits the shared header and footer into Theme Builder templates and keeps the design's files as a design kit. Nothing is written to your site until you start the import.": "പൂർത്തിയായ ഒരു സ്റ്റാറ്റിക് വെബ്സൈറ്റിന്റെ സിപ്പ് അപ്‌ലോഡ് ചെയ്യുക (CSS, JavaScript, ഫോണ്ടുകൾ, ചിത്രങ്ങൾ എന്നിവയുള്ള അതിന്റെ HTML താളുകൾ). Pursae Web Builder ഓരോ താളും കോഡ് വിഭാഗങ്ങളായി ഒന്നിനൊന്ന് ഇറക്കുമതി ചെയ്യുന്നു, പൊതുവായ ഹെഡറും ഫൂട്ടറും Theme Builder ടെംപ്ലേറ്റുകളായി വിഭജിക്കുന്നു, ഡിസൈനിന്റെ ഫയലുകൾ ഒരു ഡിസൈൻ കിറ്റായി സൂക്ഷിക്കുന്നു. നിങ്ങൾ ഇറക്കുമതി ആരംഭിക്കുന്നതുവരെ നിങ്ങളുടെ സൈറ്റിൽ ഒന്നും എഴുതുന്നില്ല.",
@@ -5030,5 +5022,6 @@
  "Where a template shows (its display conditions) and its priority are set after it is created, from the template list.": "ഒരു ടെംപ്ലേറ്റ് എവിടെ കാണിക്കുന്നു (അതിന്റെ പ്രദർശന വ്യവസ്ഥകൾ), അതിന്റെ മുൻഗണന എന്നിവ സൃഷ്ടിച്ചശേഷം ടെംപ്ലേറ്റ് പട്ടികയിൽ നിന്ന് സജ്ജമാക്കുന്നു.",
  "Where should it show?": "ഇത് എവിടെ കാണിക്കണം?",
  "Your site has no design yet, so visitors see a short “getting ready” page. Set it up from the admin panel: it takes a few minutes.": "നിങ്ങളുടെ സൈറ്റിന് ഇതുവരെ ഡിസൈൻ ഇല്ല, അതിനാൽ സന്ദർശകർ ഒരു ചെറിയ “തയ്യാറായിക്കൊണ്ടിരിക്കുന്നു” പേജ് കാണുന്നു. അഡ്മിൻ പാനലിൽ നിന്ന് ഇത് സജ്ജമാക്കുക: കുറച്ച് മിനിറ്റുകൾ മതി.",
- "Your site has no designs yet. How would you like to start?": "നിങ്ങളുടെ സൈറ്റിന് ഇതുവരെ ഡിസൈനുകളൊന്നുമില്ല. എങ്ങനെ ആരംഭിക്കാനാണ് നിങ്ങൾ ആഗ്രഹിക്കുന്നത്?"
+ "Your site has no designs yet. How would you like to start?": "നിങ്ങളുടെ സൈറ്റിന് ഇതുവരെ ഡിസൈനുകളൊന്നുമില്ല. എങ്ങനെ ആരംഭിക്കാനാണ് നിങ്ങൾ ആഗ്രഹിക്കുന്നത്?",
+ "Managed Pursae sites with SSL. Join the beta: the first 6 months are free.": "SSL ഉള്ള നിയന്ത്രിത Pursae സൈറ്റുകൾ. ബീറ്റയിൽ ചേരൂ: ആദ്യ 6 മാസം സൗജന്യമാണ്."
 }

@@ -4572,14 +4572,6 @@
  "Built into the binary. Switch on what you need from the Plugins screen.": "Indbygget i den binære fil. Slå til, hvad du har brug for, på skærmen Plugins.",
  "Ecosystem": "Økosystem",
  "Everything around the core: marketplace, packages, SDK, themes and docs.": "Alt omkring kernen: markedsplads, pakker, SDK, temaer og dokumentation.",
- "Our team": "Vores team",
- "The small team that builds, tests and designs Pursae.": "Det lille team, der bygger, tester og designer Pursae.",
- "Co-Founder, Engineering": "Medstifter, udvikling",
- "Co-Founder, Design & Strategy": "Medstifter, design og strategi",
- "AI System Architect": "AI-systemarkitekt",
- "Could it be you?": "Kunne det være dig?",
- "Frontend Developer wanted": "Frontend-udvikler søges",
- "Apply →": "Ansøg →",
  "Import HTML site": "Importér HTML-websted",
  "Start over": "Start forfra",
  "Upload the zip of a finished static website (its HTML pages with their CSS, JavaScript, fonts and images). Pursae Web Builder imports every page one to one as code sections, splits the shared header and footer into Theme Builder templates and keeps the design's files as a design kit. Nothing is written to your site until you start the import.": "Upload zip-filen fra et færdigt statisk websted (dets HTML-sider med CSS, JavaScript, skrifttyper og billeder). Pursae Web Builder importerer hver side én til én som kodesektioner, deler den fælles header og footer op i Temabygger-skabeloner og beholder designets filer som et designkit. Der skrives intet til dit websted, før du starter importen.",
@@ -5030,5 +5022,6 @@
  "Where a template shows (its display conditions) and its priority are set after it is created, from the template list.": "Hvor en skabelon vises (dens visningsbetingelser) og dens prioritet indstilles, efter den er oprettet, fra skabelonlisten.",
  "Where should it show?": "Hvor skal den vises?",
  "Your site has no design yet, so visitors see a short “getting ready” page. Set it up from the admin panel: it takes a few minutes.": "Dit websted har endnu intet design, så besøgende ser en kort “bliver klar”-side. Opsæt det fra administrationspanelet: det tager et par minutter.",
- "Your site has no designs yet. How would you like to start?": "Dit websted har endnu ingen designs. Hvordan vil du starte?"
+ "Your site has no designs yet. How would you like to start?": "Dit websted har endnu ingen designs. Hvordan vil du starte?",
+ "Managed Pursae sites with SSL. Join the beta: the first 6 months are free.": "Administrerede Pursae-sites med SSL. Vær med i betaen: de første 6 måneder er gratis."
 }

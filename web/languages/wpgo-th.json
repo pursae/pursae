@@ -4565,14 +4565,6 @@
  "Built into the binary. Switch on what you need from the Plugins screen.": "อยู่ในไบนารีแล้ว เปิดสิ่งที่ต้องการได้จากหน้าปลั๊กอิน",
  "Ecosystem": "ระบบนิเวศ",
  "Everything around the core: marketplace, packages, SDK, themes and docs.": "ทุกอย่างรอบแกนหลัก: มาร์เก็ตเพลส แพ็กเกจ SDK ธีม และเอกสาร",
- "Our team": "ทีมของเรา",
- "The small team that builds, tests and designs Pursae.": "ทีมเล็กๆ ที่สร้าง ทดสอบ และออกแบบ Pursae",
- "Co-Founder, Engineering": "ผู้ร่วมก่อตั้ง ฝ่ายวิศวกรรม",
- "Co-Founder, Design & Strategy": "ผู้ร่วมก่อตั้ง ฝ่ายออกแบบและกลยุทธ์",
- "AI System Architect": "สถาปนิกระบบ AI",
- "Could it be you?": "อาจเป็นคุณก็ได้",
- "Frontend Developer wanted": "รับสมัครนักพัฒนาฟรอนต์เอนด์",
- "Apply →": "สมัคร →",
  "Import HTML site": "นำเข้าเว็บไซต์ HTML",
  "Start over": "เริ่มใหม่",
  "Upload the zip of a finished static website (its HTML pages with their CSS, JavaScript, fonts and images). Pursae Web Builder imports every page one to one as code sections, splits the shared header and footer into Theme Builder templates and keeps the design's files as a design kit. Nothing is written to your site until you start the import.": "อัปโหลดไฟล์ zip ของเว็บไซต์สแตติกที่เสร็จแล้ว (หน้า HTML พร้อม CSS, JavaScript, ฟอนต์ และรูปภาพ) Pursae Web Builder จะนำเข้าทุกหน้าแบบหนึ่งต่อหนึ่งเป็นส่วนโค้ด แยกส่วนหัวและส่วนท้ายที่ใช้ร่วมกันเป็นเทมเพลต Theme Builder และเก็บไฟล์ของดีไซน์ไว้เป็นชุดดีไซน์ จะไม่มีการเขียนอะไรลงเว็บไซต์จนกว่าคุณจะเริ่มนำเข้า",
@@ -5023,5 +5015,6 @@
  "Where a template shows (its display conditions) and its priority are set after it is created, from the template list.": "ตำแหน่งที่แม่แบบแสดง (เงื่อนไขการแสดงผล) และลำดับความสำคัญ ตั้งค่าได้หลังสร้างแล้ว จากรายการแม่แบบ",
  "Where should it show?": "ควรแสดงที่ไหน?",
  "Your site has no design yet, so visitors see a short “getting ready” page. Set it up from the admin panel: it takes a few minutes.": "เว็บไซต์ของคุณยังไม่มีดีไซน์ ผู้เยี่ยมชมจึงเห็นหน้า “กำลังเตรียมพร้อม” สั้นๆ ตั้งค่าได้จากแผงผู้ดูแล: ใช้เวลาเพียงไม่กี่นาที",
- "Your site has no designs yet. How would you like to start?": "เว็บไซต์ของคุณยังไม่มีดีไซน์ คุณต้องการเริ่มอย่างไร?"
+ "Your site has no designs yet. How would you like to start?": "เว็บไซต์ของคุณยังไม่มีดีไซน์ คุณต้องการเริ่มอย่างไร?",
+ "Managed Pursae sites with SSL. Join the beta: the first 6 months are free.": "เว็บไซต์ Pursae แบบจัดการให้พร้อม SSL เข้าร่วมเบต้า: ใช้ฟรี 6 เดือนแรก"
 }
