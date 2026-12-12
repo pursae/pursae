@@ -56,6 +56,32 @@ section: operations
   `unfiltered_html` users can save a script there; untick **Administrator scripts** to block them as
   well. A proxy or CDN that caches pages serves one nonce to every visitor until the page expires
   there.
+  Under **Enforce** a page gets **one** policy with one script rule, `script-src 'nonce-…'
+  'strict-dynamic' https: 'self' 'unsafe-inline'`: the old host-based `script-src 'self'
+  'unsafe-inline'` is no longer sent beside it (browsers apply every policy they get, so it would
+  block what `'strict-dynamic'` allows). Browsers that know `'strict-dynamic'` ignore `https:`,
+  `'self'` and `'unsafe-inline'`, and every browser that knows nonces ignores `'unsafe-inline'`; they
+  are a fallback for old browsers only. Off and Report only send the same headers as before.
+  `<script>` tags written in a theme package's template files get the nonce like the theme's
+  `theme.json` scripts ([Templates](../themes/templates.md#scripts-and-the-csp-nonce)); markup a
+  template prints at run time (post content, comments) does not.
+- **Ad and analytics scripts** (Settings › Security, "Allow third-party ad and analytics scripts
+  (AdSense, Tag Manager)", option `csp_ads_analytics`, **off** by default, available with Enforce
+  only): AdSense and Google Tag Manager load further scripts and send measurement and ad
+  verification requests to Google hosts that change over time, so no list of addresses keeps up.
+  What they need:
+  1. the loader (`adsbygoogle.js`, `gtm.js`) carries the nonce: put it in the theme template, a
+     Custom HTML block or widget, or post content saved by an `unfiltered_html` user; the scripts it
+     loads then run through `'strict-dynamic'`. An ad unit's
+     `<ins class="adsbygoogle" …></ins><script>(adsbygoogle = window.adsbygoogle || []).push({});</script>`
+     in content saved by such a user keeps its `<ins>` and its script gets the nonce;
+  2. this option, which adds `connect-src 'self' https:` and turns `font-src` into
+     `'self' data: https:`. `img-src` and `frame-src` already allow `https:`.
+  It grants no script: what runs is still decided by the nonce, and a script injected without it
+  stays blocked. Saved with another mode it is stored off. Page-cache entries remember the policy
+  they were stored under (the option is part of that state), so a change needs no purge. Changes to
+  the mode, Administrator scripts and this option go to the server log and, with Pursae Security on,
+  its activity log (`csp_policy_changed`).
 - **Allowed external sources** (Settings › Security, `GET`/`POST /wp-json/pursae/v1/csp`, the MCP
   tools `csp_get_settings` / `csp_update_settings`): the front-end policy keeps `connect-src`,
   `font-src` and `style-src` on the site itself. The site owner may add named origins to those three

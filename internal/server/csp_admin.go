@@ -1,10 +1,13 @@
 package server
 
 import (
+	"log/slog"
 	"net/http"
 	"strings"
 
 	"github.com/gin-gonic/gin"
+
+	"wpgo/internal/store"
 )
 
 // Settings › Security (options-security): the script Content-Security-Policy. The site owner picks
@@ -15,6 +18,7 @@ type cspSettingsView struct {
 	Nonce        string
 	Mode         string
 	AdminScripts bool
+	AdsAnalytics bool // csp_ads_analytics (stored value; it applies under Enforce only)
 	Reports      []cspViolation
 	Dropped      int
 	ReportPath   string
@@ -96,15 +100,26 @@ func (s *Server) optionsSecurity(c *gin.Context) {
 		if _, issues := cspNormalizeExtra(update); len(issues) > 0 {
 			v := s.cspSecurityView(c)
 			v.Mode, v.AdminScripts = mode, admin
+			if vals := c.Request.PostForm[cspAdsOption]; len(vals) > 0 {
+				v.AdsAnalytics = vals[len(vals)-1] == "1"
+			}
 			v.Extra = cspExtraRows(nil, text, issues)
 			s.adminPage(c, "options-security", "Security Settings", "options-security-php", "admin/options-security", v,
 				notice{Type: "error", Message: "The settings were not saved: check the allowed external sources below.", Dismissible: true})
 			return
 		}
-		if err := s.settings.Set(c.Request.Context(), map[string]any{"csp_mode": mode, "csp_admin_scripts": admin}); err != nil {
+		// The ad and analytics allowance is chosen with Enforce only: under the other modes the old
+		// policy applies, which blocks those scripts anyway, and the box is saved off.
+		ads := false
+		if vals := c.Request.PostForm[cspAdsOption]; len(vals) > 0 && mode == cspModeEnforce {
+			ads = vals[len(vals)-1] == "1"
+		}
+		before := s.cspPolicyState()
+		if err := s.settings.Set(c.Request.Context(), map[string]any{"csp_mode": mode, "csp_admin_scripts": admin, cspAdsOption: ads}); err != nil {
 			c.Redirect(http.StatusFound, "/wp-admin/options-security?error=save")
 			return
 		}
+		s.cspLogPolicyChange(c, currentUser(c), "Settings › Security", before)
 		if len(update) > 0 {
 			if _, _, err := s.cspSaveExtra(c, currentUser(c), "Settings › Security", update); err != nil {
 				c.Redirect(http.StatusFound, "/wp-admin/options-security?error=save")
@@ -128,8 +143,43 @@ func (s *Server) optionsSecurity(c *gin.Context) {
 	s.adminPage(c, "options-security", "Security Settings", "options-security-php", "admin/options-security", v, notices...)
 }
 
+// cspPolicyState is the policy settings in effect, for the change log (cspLogPolicyChange).
+func (s *Server) cspPolicyState() map[string]string {
+	onOff := func(b bool) string {
+		if b {
+			return "on"
+		}
+		return "off"
+	}
+	return map[string]string{"mode": s.cspMode(), "admin-scripts": onOff(s.cspTrustOn()), "ads-analytics": onOff(s.cspAdsOn())}
+}
+
+// cspLogPolicyChange writes a change of the policy settings (mode, administrator scripts, the ad and
+// analytics allowance) to the server log and, with Pursae Security on, to the activity log, like a
+// change of the allowed external sources (cspSaveExtra).
+func (s *Server) cspLogPolicyChange(c *gin.Context, u *store.User, via string, before map[string]string) {
+	after := s.cspPolicyState()
+	var parts []string
+	for _, k := range []string{"mode", "admin-scripts", "ads-analytics"} {
+		if before[k] != after[k] {
+			parts = append(parts, k+": "+before[k]+" → "+after[k])
+		}
+	}
+	if len(parts) == 0 {
+		return
+	}
+	diff := strings.Join(parts, "; ")
+	login := ""
+	if u != nil {
+		login = u.Login
+	}
+	slog.Info("csp: policy settings changed", "user", login, "via", via, "change", diff)
+	s.asAudit(c, asEvent{Event: "csp_policy_changed", Severity: "notice", User: u, Object: via, Message: diff})
+}
+
 func (s *Server) cspSecurityView(c *gin.Context) cspSettingsView {
 	v := cspSettingsView{Nonce: s.nonce(c, "pursae-security"), Mode: s.cspMode(), AdminScripts: s.cspTrustOn(), ReportPath: cspReportPath,
+		AdsAnalytics: s.settings.Bool(cspAdsOption),
 		Extra: cspExtraRows(s.cspExtraSources(), nil, nil)}
 	v.Reports, v.Dropped = cspReportLog.list()
 	return v

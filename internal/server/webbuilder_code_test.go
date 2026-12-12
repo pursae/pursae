@@ -235,7 +235,9 @@ func TestWBCodeCSP(t *testing.T) {
 			"img-src":     {"'self'", "https:"},
 		} {
 			for _, w := range wants {
-				if !strings.Contains(dir(policy, d), " "+w+" ") {
+				// An https:// host is covered when the directive allows the https: scheme (the enforced
+				// front-end script-src does, as a fallback for browsers without 'strict-dynamic').
+				if got := dir(policy, d); !strings.Contains(got, " "+w+" ") && !(strings.HasPrefix(w, "https://") && strings.Contains(got, " https: ")) {
 					t.Errorf("%s: %s lacks %s: %s", mode, d, w, policy)
 				}
 			}
@@ -248,7 +250,9 @@ func TestWBCodeCSP(t *testing.T) {
 		}
 		switch mode {
 		case cspModeEnforce:
-			if s := dir(policy, "script-src"); !strings.Contains(s, "'strict-dynamic'") || strings.Contains(s, "'unsafe-inline'") {
+			// 'unsafe-inline' is there only as the fallback of browsers without nonces: next to a nonce
+			// every other browser ignores it.
+			if s := dir(policy, "script-src"); !strings.Contains(s, "'strict-dynamic'") || !strings.HasPrefix(s, " 'nonce-") {
 				t.Errorf("enforced script-src: %s", s)
 			}
 		case cspModeReport:

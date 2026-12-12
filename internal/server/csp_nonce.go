@@ -208,7 +208,35 @@ func (s *Server) cspCacheState() string {
 	if _, h := s.cspExtraState(); h != "" {
 		st += ":extra-" + h // the allowed external sources (csp_extra.go) are part of the stored header
 	}
+	if s.cspAdsOn() {
+		st += ":ads" // connect-src and font-src open to https: (cspFrontPolicy)
+	}
 	return st
+}
+
+// cspAdsOption is the "Allow third-party ad and analytics scripts" setting (off by default). It
+// takes effect only under the enforced nonce policy: there the scripts AdSense or Tag Manager load
+// run through 'strict-dynamic', and this opens what they need besides scripts, whose hosts change
+// over time: connect-src (measurement, ad verification) and font-src. Images and frames already
+// allow https:. It grants no script: what runs is still decided by the nonce.
+const cspAdsOption = "csp_ads_analytics"
+
+// cspAdsOn reports whether the front-end policy opens connect-src and font-src to https:.
+func (s *Server) cspAdsOn() bool {
+	return s.settings != nil && s.settings.Bool(cspAdsOption) && s.cspMode() == cspModeEnforce
+}
+
+// cspFrontPolicy is the enforced policy of site pages for mode. Off and report mode send the old
+// policy, unchanged since before the nonce policy; enforce sends one script rule, the nonce one
+// (cspScriptSrc), with nothing host-based beside it that would block what 'strict-dynamic' allows.
+func (s *Server) cspFrontPolicy(mode string) string {
+	font, connect := "'self' data:", ""
+	if mode == cspModeEnforce && s.cspAdsOn() {
+		font, connect = "'self' data: https:", "connect-src 'self' https:; "
+	}
+	return "default-src 'self'; img-src 'self' data: https:; media-src 'self' https:; " +
+		"style-src 'self' 'unsafe-inline'; font-src " + font + "; script-src " + cspScriptSrc(mode, false) + "; " +
+		connect + "frame-src 'self' https:; object-src 'none'; base-uri 'self'; frame-ancestors 'self'; form-action 'self'"
 }
 
 // cspNonceScriptSrc is the nonce policy's script-src: only scripts carrying the response's nonce, and
@@ -229,9 +257,20 @@ func cspNonceScriptSrc(admin bool) string {
 // <script>document.currentScript.parentElement.remove()</script>. It cannot carry a nonce.
 const cspEditorIframeHash = "'sha256-ehBD9wGNfnN0flaZIjbVClW1//FJFsATigcdVB4VdMQ='"
 
+// cspStrictScriptSrc is the enforced script-src of site pages: the nonce and 'strict-dynamic', so a
+// nonced loader (adsbygoogle.js, gtm.js) may load scripts from hosts nobody can list in advance.
+// Browsers that support 'strict-dynamic' ignore https:, 'self' and 'unsafe-inline' (and 'unsafe-inline'
+// is ignored by every browser that knows nonces); they are the fallback for older browsers only.
+func cspStrictScriptSrc() string {
+	return cspNonceSource() + " 'strict-dynamic' https: 'self' 'unsafe-inline'"
+}
+
 // cspScriptSrc is the enforced policy's script-src for mode.
 func cspScriptSrc(mode string, admin bool) string {
 	if mode == cspModeEnforce {
+		if !admin {
+			return cspStrictScriptSrc()
+		}
 		return cspNonceScriptSrc(admin)
 	}
 	if admin {
