@@ -130,7 +130,8 @@ Every attempt also checks the account that created the webhook (`goo_webhooks.us
 exist, must not be a front-end-only account and must hold `manage_woocommerce` or the read capability
 of the topic's resource (`edit_shop_orders`, `edit_shop_coupons`, `edit_products` or `list_users`; the
 module and `action.` topics use `manage_woocommerce`). A row with no owner (`user_id` 0) does not
-skip that check, so it is refused and disabled. Deleting the account that owns a webhook disables its `active` rows in the same
+skip that check, so it is refused and disabled. Turning a webhook back on (status Active, on the edit screen or
+through the REST API) makes the user who does it its owner and starts its failure count over. Deleting the account that owns a webhook disables its `active` rows in the same
 operation (a `paused` row keeps the status the admin chose) with no row or delivery-log entry removed. A
 refused attempt makes no request, records the reason as `success` false plus `error` in
 `goo_webhook_deliveries` - shown in the Result column of the webhook edit screen and returned by

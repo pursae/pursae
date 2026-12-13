@@ -352,6 +352,39 @@ func TestGooStoreAPIKeysAndWebhooks(t *testing.T) {
 	if list := gooStoreGet(t, c, hooks); !strings.Contains(list, "https://example.test/hook") {
 		t.Error("webhooks list lacks the webhook")
 	}
+	// A disabled row with no owner (made before owner tracking) is turned back on from this screen:
+	// the admin who saves it becomes its owner and its failure count starts over. Saving an active row
+	// keeps its owner.
+	var legacy, adminID int64
+	_ = srv.store.Pool.QueryRow(ctx, `SELECT id FROM users WHERE login = 'admin'`).Scan(&adminID)
+	if err := srv.store.Pool.QueryRow(ctx, `INSERT INTO goo_webhooks (name, status, topic, delivery_url, secret, user_id, failures)
+		VALUES ('Legacy', 'disabled', 'order.created', 'https://example.test/old', 's', 0, 5) RETURNING id`).Scan(&legacy); err != nil {
+		t.Fatal(err)
+	}
+	save := func(id int64, status string) {
+		t.Helper()
+		body := gooStoreGet(t, c, hooks+"&edit-webhook="+itoa64(id))
+		_, _, loc := post(t, c, hooks, url.Values{"_wpnonce": {formNonce(t, body)}, "webhook_id": {itoa64(id)}, "webhook_name": {"Legacy"},
+			"webhook_status": {status}, "webhook_topic": {"order.created"}, "webhook_delivery_url": {"https://example.test/old"}, "webhook_secret": {"s"}})
+		if !strings.Contains(loc, "edit-webhook=") {
+			t.Fatalf("webhook save: %s", loc)
+		}
+	}
+	row := func() (status string, uid, failures int64) {
+		_ = srv.store.Pool.QueryRow(ctx, `SELECT status, user_id, failures FROM goo_webhooks WHERE id = $1`, legacy).Scan(&status, &uid, &failures)
+		return
+	}
+	save(legacy, "active")
+	if st, uid, f := row(); st != "active" || adminID == 0 || uid != adminID || f != 0 {
+		t.Errorf("re-enabled ownerless webhook: status %s owner %d (admin %d) failures %d", st, uid, adminID, f)
+	}
+	if _, err := srv.store.Pool.Exec(ctx, `UPDATE goo_webhooks SET user_id = 999, failures = 2 WHERE id = $1`, legacy); err != nil {
+		t.Fatal(err)
+	}
+	save(legacy, "active")
+	if _, uid, f := row(); uid != 999 || f != 2 {
+		t.Errorf("saving an active webhook changed its owner or failures: %d %d", uid, f)
+	}
 }
 
 func TestGooStoreCoupons(t *testing.T) {

@@ -372,7 +372,13 @@ func (s *Server) gooWebhooksPost(c *gin.Context) {
 		uid = u.ID
 	}
 	if id > 0 {
-		_, _ = s.store.Pool.Exec(ctx, `UPDATE goo_webhooks SET name=$2, status=$3, topic=$4, delivery_url=$5, secret=$6 WHERE id=$1`, id, name, status, topic, delivery, s.sealSecret(secret))
+		// As the REST update: turning a webhook back on starts its failure count over, and the admin who
+		// does it owns it from now on (deliveries run with the owner's rights; a row with no owner is
+		// refused, so this is how one made before owner tracking is revived).
+		_, _ = s.store.Pool.Exec(ctx, `UPDATE goo_webhooks SET name=$2, status=$3, topic=$4, delivery_url=$5, secret=$6,
+			failures = CASE WHEN status <> 'active' AND $3 = 'active' THEN 0 ELSE failures END,
+			user_id = CASE WHEN status <> 'active' AND $3 = 'active' AND $7 <> 0 THEN $7 ELSE user_id END
+			WHERE id=$1`, id, name, status, topic, delivery, s.sealSecret(secret), uid)
 	} else if err := s.store.Pool.QueryRow(ctx, `INSERT INTO goo_webhooks (name, status, topic, delivery_url, secret, user_id) VALUES ($1,$2,$3,$4,$5,$6) RETURNING id`,
 		name, status, topic, delivery, s.sealSecret(secret), uid).Scan(&id); err != nil {
 		gooRedirect(c, back, "", err.Error())
