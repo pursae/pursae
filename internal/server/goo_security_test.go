@@ -131,7 +131,7 @@ func TestGooWebhookRefusesPrivateAddresses(t *testing.T) {
 	internal := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { hits.Add(1) }))
 	defer internal.Close()
 	var id int64
-	if err := srv.store.Pool.QueryRow(ctx, `INSERT INTO goo_webhooks (name, status, topic, delivery_url, secret) VALUES ('Internal', 'active', 'product.created', $1, 's')
+	if err := srv.store.Pool.QueryRow(ctx, `INSERT INTO goo_webhooks (name, status, topic, delivery_url, secret, user_id) VALUES ('Internal', 'active', 'product.created', $1, 's', 1)
 		RETURNING id`, internal.URL+"/admin").Scan(&id); err != nil {
 		t.Fatal(err)
 	}

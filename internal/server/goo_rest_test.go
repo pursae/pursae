@@ -767,8 +767,8 @@ func TestGooAPIWebhooks(t *testing.T) {
 	}))
 	defer failing.Close()
 	var okID, badID int64
-	_ = srv.store.Pool.QueryRow(ctx, `INSERT INTO goo_webhooks (name, status, topic, delivery_url, secret) VALUES ('Orders', 'active', 'order.created', $1, 's3cret') RETURNING id`, hook.URL).Scan(&okID)
-	_ = srv.store.Pool.QueryRow(ctx, `INSERT INTO goo_webhooks (name, status, topic, delivery_url, secret) VALUES ('Broken', 'active', 'product.created', $1, 'x') RETURNING id`, failing.URL).Scan(&badID)
+	_ = srv.store.Pool.QueryRow(ctx, `INSERT INTO goo_webhooks (name, status, topic, delivery_url, secret, user_id) VALUES ('Orders', 'active', 'order.created', $1, 's3cret', 1) RETURNING id`, hook.URL).Scan(&okID)
+	_ = srv.store.Pool.QueryRow(ctx, `INSERT INTO goo_webhooks (name, status, topic, delivery_url, secret, user_id) VALUES ('Broken', 'active', 'product.created', $1, 'x', 1) RETURNING id`, failing.URL).Scan(&badID)
 	p := gooMakeSimple(t, srv, "Hook product", 3, nil)
 	v3 := gooAdminAPI(t, base, c)
 	o := v3("POST", "/orders", map[string]any{"billing": gooTestAddress, "line_items": []any{map[string]any{"product_id": p.ID, "quantity": 1}}})
@@ -871,7 +871,7 @@ func TestGooAPIWebhooksFromAdmin(t *testing.T) {
 	}))
 	defer hook.Close()
 	for _, topic := range []string{"order.deleted", "order.restored", "product.deleted", "product.restored"} {
-		_, _ = srv.store.Pool.Exec(ctx, `INSERT INTO goo_webhooks (name, status, topic, delivery_url, secret) VALUES ($1, 'active', $1, $2, 's')`, topic, hook.URL)
+		_, _ = srv.store.Pool.Exec(ctx, `INSERT INTO goo_webhooks (name, status, topic, delivery_url, secret, user_id) VALUES ($1, 'active', $1, $2, 's', 1)`, topic, hook.URL)
 	}
 	p := gooMakeSimple(t, srv, "Admin hook product", 3, nil)
 	o := &gooOrder{Status: "pending", Billing: map[string]string{"email": "a@example.test"}}

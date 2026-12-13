@@ -92,7 +92,7 @@ func TestGooWebhookSecretsSealed(t *testing.T) {
 
 	// Legacy plain row: works, then sealed at start-up, then still signs the same way.
 	var legacy int64
-	_ = srv.store.Pool.QueryRow(ctx, `INSERT INTO goo_webhooks (name, status, topic, delivery_url, secret) VALUES ('Old', 'active', 'order.created', $1, 'plain-old') RETURNING id`, hook.URL).Scan(&legacy)
+	_ = srv.store.Pool.QueryRow(ctx, `INSERT INTO goo_webhooks (name, status, topic, delivery_url, secret, user_id) VALUES ('Old', 'active', 'order.created', $1, 'plain-old', 1) RETURNING id`, hook.URL).Scan(&legacy)
 	srv.sealStoredSecrets(ctx)
 	_ = srv.store.Pool.QueryRow(ctx, `SELECT secret FROM goo_webhooks WHERE id = $1`, legacy).Scan(&stored)
 	if !strings.HasPrefix(stored, secretSealPrefix) {

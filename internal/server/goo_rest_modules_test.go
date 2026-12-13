@@ -52,7 +52,7 @@ func TestGooWebhookActionModuleTopicsAndLog(t *testing.T) {
 		}
 	}
 	var failID int64
-	_ = srv.store.Pool.QueryRow(ctx, `INSERT INTO goo_webhooks (name, status, topic, delivery_url, secret) VALUES ('Bad', 'active', 'order.created', $1, 'x') RETURNING id`, failing.URL).Scan(&failID)
+	_ = srv.store.Pool.QueryRow(ctx, `INSERT INTO goo_webhooks (name, status, topic, delivery_url, secret, user_id) VALUES ('Bad', 'active', 'order.created', $1, 'x', 1) RETURNING id`, failing.URL).Scan(&failID)
 	defer func(d []time.Duration) { gooWebhookRetryDelays = d }(gooWebhookRetryDelays)
 	gooWebhookRetryDelays = nil
 
