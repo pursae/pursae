@@ -8,6 +8,7 @@ import (
 	"math"
 	"net/url"
 	"regexp"
+	"sort"
 	"strings"
 )
 
@@ -181,6 +182,7 @@ func ConvertExtract(desk *Extract, mobile *Extract, opts ...ExtractOptions) (*Ex
 	for f := range c.fonts {
 		res.Fonts = append(res.Fonts, f)
 	}
+	sort.Strings(res.Fonts)
 	res.Warnings, res.Nodes = c.warnings, c.nodes
 	return res, nil
 }

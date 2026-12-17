@@ -3,6 +3,7 @@ package server
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"strconv"
 
@@ -179,7 +180,13 @@ func (s *Server) pursaeHGEntries(c *gin.Context, r *restRequest) {
 		status = "draft"
 	}
 	page, pageSize := 1, 25
-	if n, ok := r.Int(c, "page"); ok && n > 0 && n < hgMaxPage {
+	// Same bounds as the delivery API's pagination[page] (hgPagination): 1..hgMaxPage, else 400.
+	if _, set := r.get(c, "page"); set {
+		n, ok := r.Int(c, "page")
+		if !ok || n < 1 || n > hgMaxPage {
+			restErr(c, http.StatusBadRequest, "rest_invalid_param", fmt.Sprintf("Invalid parameter(s): page (must be a whole number from 1 to %d)", hgMaxPage))
+			return
+		}
 		page = int(n)
 	}
 	if n, ok := r.Int(c, "per_page"); ok && n > 0 && n <= 100 {

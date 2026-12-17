@@ -169,3 +169,18 @@ func TestBorderSidesOK(t *testing.T) {
 		}
 	}
 }
+
+// The fonts of an extraction come sorted, so the import's answer (whose font warnings follow them)
+// is the same for the same page.
+func TestConvertExtractFontsAreSorted(t *testing.T) {
+	desk, mob := loadExtractFixture(t)
+	for i := 0; i < 100; i++ {
+		res, err := ConvertExtract(desk, mob)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := strings.Join(res.Fonts, ","); got != "Arial,Georgia" {
+			t.Fatalf("run %d: fonts %q, want Arial,Georgia", i, got)
+		}
+	}
+}

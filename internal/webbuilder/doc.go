@@ -649,6 +649,17 @@ func newValidator(opts DocOptions) *validator {
 	return &validator{opts: opts, prefix: opts.PathPrefix}
 }
 
+// sortedMapKeys lists the keys of a request's map in a fixed order, so the validation errors (and
+// which of them fit under maxValidationErrors) are the same for the same request.
+func sortedMapKeys[V any](m map[string]V) []string {
+	keys := make([]string, 0, len(m))
+	for k := range m {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	return keys
+}
+
 func (v *validator) add(path, code, msg string) {
 	if len(v.errs) >= maxValidationErrors {
 		return
@@ -740,12 +751,12 @@ func (v *validator) strings(x any, path string, depth int) {
 			}
 			v.codePaths[path] = true
 		}
-		for k, val := range t {
+		for _, k := range sortedMapKeys(t) {
 			if len(k) > 256 {
 				v.add(path, VErrTooLong, "key too long")
 				continue
 			}
-			v.strings(val, ptr(path, k), depth+1)
+			v.strings(t[k], ptr(path, k), depth+1)
 		}
 	case []any:
 		for i, val := range t {
@@ -827,7 +838,8 @@ func (v *validator) section(s *Section, path string, depth int) {
 		v.add(ptr(path, "items"), VErrTooMany, fmt.Sprintf("more than %d items", MaxItems))
 		return
 	}
-	for k, val := range s.Content {
+	for _, k := range sortedMapKeys(s.Content) {
+		val := s.Content[k]
 		kp := ptr(path, "content", k)
 		if !contentKeyRE.MatchString(k) {
 			v.add(kp, VErrEnum, "bad content key")
@@ -855,7 +867,7 @@ func (v *validator) section(s *Section, path string, depth int) {
 	if s.Box != nil {
 		v.box(s.Box, ptr(path, "box"))
 	}
-	for k := range s.Els {
+	for _, k := range sortedMapKeys(s.Els) {
 		es := s.Els[k]
 		if !elKeyRE.MatchString(k) {
 			v.add(ptr(path, "els", k), VErrEnum, "bad element key")
@@ -993,11 +1005,11 @@ func (v *validator) elStyle(e *ElStyle, path string) {
 	if e.Border != "" && !CSSValueOK(e.Border) && !BorderSidesOK(e.Border) {
 		v.css(ptr(path, "border"), e.Border)
 	}
-	for k, val := range map[string]string{"color": e.Color, "bg": e.Bg, "iconColor": e.IconColor, "shadow": e.Shadow, "bgSize": e.BgSize, "bgPos": e.BgPos, "list": e.List} {
-		v.css(ptr(path, k), val)
+	for _, p := range []struct{ k, val string }{{"color", e.Color}, {"bg", e.Bg}, {"iconColor", e.IconColor}, {"shadow", e.Shadow}, {"bgSize", e.BgSize}, {"bgPos", e.BgPos}, {"list", e.List}} {
+		v.css(ptr(path, p.k), p.val)
 	}
-	for from, to := range e.IconColors {
-		if !CSSValueOK(from) || !CSSValueOK(to) {
+	for _, from := range sortedMapKeys(e.IconColors) {
+		if to := e.IconColors[from]; !CSSValueOK(from) || !CSSValueOK(to) {
 			v.add(ptr(path, "iconColors", from), VErrCSS, "bad color")
 		}
 	}
@@ -1014,9 +1026,9 @@ func (v *validator) site(s *SiteSettings, path string) {
 	v.enum(ptr(path, "fontPair"), "fontPair", s.FontPair)
 	v.enum(ptr(path, "corners"), "corners", s.Corners)
 	v.css(ptr(path, "brand"), s.Brand)
-	for k, f := range map[string]string{"headingFont": s.HeadingFont, "bodyFont": s.BodyFont} {
-		if f != "" && !fontNameRE.MatchString(f) {
-			v.add(ptr(path, k), VErrEnum, "bad font name")
+	for _, p := range []struct{ k, f string }{{"headingFont", s.HeadingFont}, {"bodyFont", s.BodyFont}} {
+		if p.f != "" && !fontNameRE.MatchString(p.f) {
+			v.add(ptr(path, p.k), VErrEnum, "bad font name")
 		}
 	}
 	if len(s.CustomFonts) > MaxCustomFonts {

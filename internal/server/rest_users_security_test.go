@@ -63,3 +63,32 @@ func TestUserURLSanitize(t *testing.T) {
 		}
 	}
 }
+
+// POST /wp/v2/users takes a slug like wp_insert_user() does: a slug that sanitizes to nothing falls
+// back to the login-derived nicename, and one another user already has gets a numeric suffix. It
+// must neither store an empty nicename (a broken author URL) nor drop the slug silently.
+func TestRESTUsers_CreateSlugEmptyOrTaken(t *testing.T) {
+	s := secStart(t)
+	mk := func(name, slug string) map[string]any {
+		code, out, _, _ := s.admin.do("POST", "/wp/v2/users", map[string]any{"username": name, "email": name + "@example.test", "password": "Str0ng-Pass-123!x", "slug": slug})
+		if code != http.StatusCreated {
+			t.Fatalf("create %s: %d %v", name, code, out)
+		}
+		return out
+	}
+	if got := mk("alice", "team")["slug"]; got != "team" {
+		t.Fatalf("free slug: got %v, want team", got)
+	}
+	if got := mk("bob", "team")["slug"]; got != "team-2" {
+		t.Errorf("taken slug: got %v, want team-2", got)
+	}
+	if got := mk("erin", "Team")["slug"]; got != "team-3" {
+		t.Errorf("third taken slug: got %v, want team-3", got)
+	}
+	if got := mk("carol", "!!!")["slug"]; got != "carol" {
+		t.Errorf("slug that sanitizes to nothing: got %q, want the login-derived carol", got)
+	}
+	if got := mk("dave", "!!!")["slug"]; got != "dave" {
+		t.Errorf("second empty slug: got %q, want dave", got)
+	}
+}

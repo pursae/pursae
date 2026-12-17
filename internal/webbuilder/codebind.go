@@ -210,8 +210,8 @@ func checkBind(b *CodeBind) []string {
 		if len(b.Items) > MaxCodeBindItems {
 			bad("more than %d menu items", MaxCodeBindItems)
 		}
-		for k, v := range b.Items {
-			if _, ok := parseID(k); !ok || !wbcIDRE.MatchString(v) {
+		for _, k := range sortedMapKeys(b.Items) {
+			if _, ok := parseID(k); !ok || !wbcIDRE.MatchString(b.Items[k]) {
 				bad("bad menu item template %q", trunc(k, 20))
 				break
 			}
@@ -220,10 +220,10 @@ func checkBind(b *CodeBind) []string {
 		if len(b.Query) > 16 {
 			bad("too many query keys")
 		}
-		for k, v := range b.Query {
+		for _, k := range sortedMapKeys(b.Query) {
 			switch k {
 			case LoopSource, LoopPostType, LoopPerPage, LoopOrderBy, LoopOrder, LoopTerms, LoopAuthor, LoopExclude, LoopOffset, LoopParent, LoopPagination:
-				short("query "+k, v, 400)
+				short("query "+k, b.Query[k], 400)
 			default:
 				bad("unknown query key %q", trunc(k, 20))
 			}
@@ -260,8 +260,8 @@ func checkBind(b *CodeBind) []string {
 		if len(b.Fields) > MaxCodeFormFields {
 			bad("more than %d fields", MaxCodeFormFields)
 		}
-		for in, f := range b.Fields {
-			if !formInputRE.MatchString(in) || (f != "-" && !FormFieldOK(f)) {
+		for _, in := range sortedMapKeys(b.Fields) {
+			if f := b.Fields[in]; !formInputRE.MatchString(in) || (f != "-" && !FormFieldOK(f)) {
 				bad("bad field mapping %q", trunc(in, 30))
 				break
 			}

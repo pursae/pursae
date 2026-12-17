@@ -372,3 +372,22 @@ func TestCodeFormChoicesAndInputErrors(t *testing.T) {
 		t.Errorf("builder form errors: %v", got)
 	}
 }
+
+// The messages for one binds value are the same on every call: the keys of a binding's maps are
+// visited sorted, so the unknown keys come in order and the key named for a bad entry is the first.
+func TestCheckCodeBindsMessagesAreStable(t *testing.T) {
+	for _, c := range []struct{ name, binds, want string }{
+		{"loop query", `{"1":{"kind":"loop","query":{"qc":"x","qa":"x","qb":"x"}}}`,
+			`binding 1: unknown query key "qa" | binding 1: unknown query key "qb" | binding 1: unknown query key "qc"`},
+		{"menu items", `{"1":{"kind":"menu","location":"primary","items":{"ic":"1","ia":"1","ib":"1"}}}`,
+			`binding 1: bad menu item template "ia"`},
+		{"form fields", `{"1":{"kind":"form","fields":{"a b":"email","c d":"email","e f":"email"}}}`,
+			`binding 1: bad field mapping "a b"`},
+	} {
+		for i := 0; i < 100; i++ {
+			if got := strings.Join(CheckCodeBinds(c.binds), " | "); got != c.want {
+				t.Fatalf("%s run %d: %q, want %q", c.name, i, got, c.want)
+			}
+		}
+	}
+}

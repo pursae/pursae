@@ -1285,8 +1285,12 @@ func (api *restAPI) createUser(c *gin.Context, r *restRequest) {
 		}
 	}
 	u.URL = userURL(u.URL) // pre_user_url: esc_url_raw
-	if v, ok := r.Str(c, "slug"); ok && v != "" {
-		u.Nicename, changed = wp.SanitizeTitle(v), true
+	if v, ok := r.Str(c, "slug"); ok {
+		// wp_insert_user(): a slug that sanitizes to nothing keeps the login-derived nicename, one that
+		// another user has gets "-2", "-3", … (the column is unique, and an empty value is no author URL).
+		if slug := wp.SanitizeTitle(v); slug != "" {
+			u.Nicename, changed = s.uniqueNicename(c, slug, u.ID), true
+		}
 	}
 	if changed {
 		_ = s.store.UpdateUserFields(c, u)
@@ -1294,6 +1298,18 @@ func (api *restAPI) createUser(c *gin.Context, r *restRequest) {
 	}
 	c.Header("Location", s.links(c).HomeURL("/wp-json/wp/v2/users/"+itoa64(u.ID)))
 	restJSON(c, http.StatusCreated, s.restUser(c, u, "edit"))
+}
+
+// uniqueNicename is slug, or slug-2, slug-3, … for the first one no other user has.
+func (s *Server) uniqueNicename(ctx context.Context, slug string, selfID int64) string {
+	out := slug
+	for i := 2; i < 1000; i++ {
+		if taken, err := s.store.NicenameTaken(ctx, out, selfID); err != nil || !taken {
+			return out
+		}
+		out = slug + "-" + strconv.Itoa(i)
+	}
+	return out
 }
 
 func (api *restAPI) deleteMe(c *gin.Context, r *restRequest) {

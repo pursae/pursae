@@ -304,3 +304,28 @@ func TestParseDocKeepStored(t *testing.T) {
 		t.Errorf("privileged save changed: %s", r.JSON)
 	}
 }
+
+// The errors of one request come in one order (the order of the doc, keys sorted within a map), so
+// the answer, whose message is the first error's, does not change from one call to the next.
+func TestParseDocErrorsAreInAStableOrder(t *testing.T) {
+	const bad = "url(javascript:1)"
+	raw := `{"sections":[{"id":"a","kind":"text","name":"n","hidden":false,"content":{},"items":[],"style":{"palette":"light","align":"left","padding":0,"titleSize":1,"hideOn":[]},` +
+		`"els":{"title":{"color":"` + bad + `","bg":"` + bad + `","shadow":"` + bad + `"},"text":{"color":"` + bad + `"},"cta":{"color":"` + bad + `"}}}],` +
+		`"site":{"brand":"#000","fontPair":"elegant","corners":"soft"}}`
+	want := []string{
+		"/doc/sections/0/els/cta/color",
+		"/doc/sections/0/els/text/color",
+		"/doc/sections/0/els/title/color",
+		"/doc/sections/0/els/title/bg",
+		"/doc/sections/0/els/title/shadow",
+	}
+	for i := 0; i < 100; i++ {
+		var got []string
+		for _, e := range mustParse(t, raw, DocOptions{PathPrefix: "/doc"}).Errors {
+			got = append(got, e.Path)
+		}
+		if strings.Join(got, " ") != strings.Join(want, " ") {
+			t.Fatalf("run %d: error paths %v, want %v", i, got, want)
+		}
+	}
+}

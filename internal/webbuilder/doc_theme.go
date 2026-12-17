@@ -348,9 +348,9 @@ func (v *validator) dyn(d *DynSettings, path string) {
 	num("columns", d.Columns, 1, MaxShopColumns)
 	num("limit", d.Limit, 1, MaxShopLimit)
 	num("product", d.Product, 1, 9e15)
-	for key, ids := range map[string]string{"cats": d.Cats, "tags": d.Tags, "ids": d.IDs} {
-		if ids != "" && !shopIDsRE.MatchString(ids) {
-			v.add(ptr(path, key), VErrEnum, fmt.Sprintf("%s must be up to %d comma-separated ids", key, MaxShopIDs))
+	for _, p := range []struct{ key, ids string }{{"cats", d.Cats}, {"tags", d.Tags}, {"ids", d.IDs}} {
+		if p.ids != "" && !shopIDsRE.MatchString(p.ids) {
+			v.add(ptr(path, p.key), VErrEnum, fmt.Sprintf("%s must be up to %d comma-separated ids", p.key, MaxShopIDs))
 		}
 	}
 	if d.Parent != "" && d.Parent != "0" {
