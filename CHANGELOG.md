@@ -10,6 +10,37 @@ under a new `## [x.y.z] - YYYY-MM-DD` heading, which `tools/release.sh` publishe
 
 ## [Unreleased]
 
+### Changed
+
+- **Headless REST API: a bad `page` is an error.** `GET /pursae/v1/headless/entries/{uid}` answers 400
+  `rest_invalid_param` for a `page` that is empty, not a number or outside 1 to 1,000,000,000, as the delivery API
+  does. It used to answer with page 1, so a client could read the first page again and again.
+
+### Fixed
+
+- **iyzico: a refund with an unreadable answer is no longer reported as failed.** iyzico may have processed it,
+  so the order screen now says the outcome is unknown and asks to check the iyzico panel before trying again.
+  A same-day cancel with such an answer is not followed by a refund.
+- **VakıfBank: payments of customers who did not come back are settled.** The status check was implemented but
+  not declared, so open payments were never asked about and the order screen did not offer **Check payment
+  status**. VakıfBank is still in Beta and was not run against the real bank.
+- **Hourly backups run every hour.** Every other run was skipped as a repeat. The number of backups kept is
+  unchanged, so the same number now covers about half the time; raise it to keep the same history.
+- **Cart: an empty quantity no longer removes the product.** A box that is blank or has no digits leaves the line
+  as it is, and only 0 removes it. A minus sign is ignored, as in WooCommerce, so `-1` counts as 1.
+- **Profile: a new password must be typed in both fields.** A form sent without the page's script could change
+  the password from the first field alone.
+- **Comments: the inline Reply checks the comment it answers.** A comment that was deleted or belongs to another
+  post is refused, instead of showing a database error or storing the reply under the wrong post's comment.
+- **REST API: `slug` when creating a user.** A taken slug gets `-2`, `-3` and so on instead of being dropped, and
+  one with no usable characters keeps the slug made from the username instead of storing an empty one.
+- **`pursae post empty-trash` fails when a post could not be deleted.** It printed a success line and exited 0.
+- **Shortcodes: an empty quoted value is skipped,** as in WordPress, so `[tag "" foo]` has `foo` as its first value.
+- **`PURSAE_SITE_URL` is read without spaces around it,** and a value of only spaces counts as not set.
+- **`DATABASE_URL` in keyword form keeps its `pool_*` settings** when a value, such as the password, has a `?`.
+- **Web Builder: validation errors and imported fonts come in a fixed order,** so the same page gives the same
+  message every time.
+
 ## [0.8.7] - 2026-12-17
 
 ### Added
