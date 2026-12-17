@@ -334,7 +334,7 @@ delete moves children up to the deleted post's parent and recounts its terms.
 			if err := c.Confirm("Permanently delete %d trashed post(s)?", len(ids)); err != nil {
 				return err
 			}
-			n := 0
+			n, failed := 0, 0
 			for _, id := range ids {
 				p, err := s.store.GetPost(c.Context, id)
 				if err != nil || p.Status != "trash" {
@@ -342,9 +342,13 @@ delete moves children up to the deleted post's parent and recounts its terms.
 				}
 				if err := s.contentDeletePost(c.Context, p, true); err != nil {
 					c.Warning("post %d: %v", id, err)
+					failed++
 					continue
 				}
 				n++
+			}
+			if failed > 0 { // like the other batch commands: a partial failure is not a success
+				return cli.Errorf("deleted %d of %d trashed post(s); %d could not be deleted", n, len(ids), failed)
 			}
 			c.Success("Deleted %d of %d trashed post(s).", n, len(ids))
 			return nil

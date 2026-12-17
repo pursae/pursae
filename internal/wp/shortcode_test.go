@@ -147,3 +147,30 @@ func BenchmarkAutop(b *testing.B) {
 		Autop(text)
 	}
 }
+
+// shortcode_parse_atts() skips an empty quoted string (its strlen() checks are 0), so it neither
+// becomes a positional attribute nor shifts the ones after it.
+func TestParseShortcodeAttrsSkipsEmptyQuoted(t *testing.T) {
+	if got := ParseShortcodeAttrs(`"a" b`); len(got) != 2 || got["0"] != "a" || got["1"] != "b" {
+		t.Fatalf(`"a" b: %v`, got)
+	}
+	for in, want := range map[string]map[string]string{
+		`"" foo`:     {"0": "foo"},
+		`'' foo`:     {"0": "foo"},
+		`foo ""`:     {"0": "foo"},
+		`""`:         {},
+		`x="" "" y`:  {"x": "", "0": "y"},
+		`"a" '' "b"`: {"0": "a", "1": "b"},
+	} {
+		got := ParseShortcodeAttrs(in)
+		if len(got) != len(want) {
+			t.Errorf("%s: %v, want %v", in, got, want)
+			continue
+		}
+		for k, v := range want {
+			if gv, ok := got[k]; !ok || gv != v {
+				t.Errorf("%s: %v, want %v", in, got, want)
+			}
+		}
+	}
+}

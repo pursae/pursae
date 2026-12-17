@@ -711,3 +711,45 @@ func TestGooFrontAccountPasswordPolicy(t *testing.T) {
 		t.Error("no password_changed audit event")
 	}
 }
+
+// A blank or non-numeric quantity field on the cart form leaves the line alone
+// (WC_Form_Handler::update_cart_action skips an empty quantity); only a real 0 removes it.
+func TestGooFrontCartBlankQuantityKeepsLine(t *testing.T) {
+	base, _, srv := gooSite(t)
+	f := gooFrontCatalog(t, srv)
+	v := gooFrontClient()
+	get(t, v, base+"/shop/?add-to-cart="+itoa64(f.mug.ID)+"&quantity=2")
+	get(t, v, base+"/shop/?add-to-cart="+itoa64(f.shirt.ID))
+	_, body, _ := get(t, v, base+"/cart/")
+	rows := regexp.MustCompile(`name="cart\[([0-9a-f]{32})\]\[qty\]" value="(\d+)"`).FindAllStringSubmatch(body, -1)
+	if len(rows) != 2 {
+		t.Fatalf("cart rows: %v", rows)
+	}
+	nonce := gooHidden(t, body, "woocommerce-cart-nonce")
+	lines := func() int {
+		_, b, _ := get(t, v, base+"/cart/")
+		return len(regexp.MustCompile(`name="cart\[[0-9a-f]{32}\]\[qty\]"`).FindAllString(b, -1))
+	}
+	update := func(qty string) {
+		form := url.Values{"woocommerce-cart-nonce": {nonce}, "update_cart": {"1"}}
+		form.Set("cart["+rows[0][1]+"][qty]", qty)
+		form.Set("cart["+rows[1][1]+"][qty]", rows[1][2])
+		if code, _, _ := post(t, v, base+"/cart/", form); code != http.StatusFound {
+			t.Fatalf("update cart: %d", code)
+		}
+	}
+	update("3")
+	if n := lines(); n != 2 {
+		t.Fatalf("after a valid update: %d lines, want 2", n)
+	}
+	for _, blank := range []string{"", "  ", "abc"} {
+		update(blank)
+		if n := lines(); n != 2 {
+			t.Fatalf("quantity %q removed the line: %d lines, want 2", blank, n)
+		}
+	}
+	update("0")
+	if n := lines(); n != 1 {
+		t.Fatalf("quantity 0 left %d lines, want 1", n)
+	}
+}

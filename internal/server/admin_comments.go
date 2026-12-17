@@ -391,6 +391,12 @@ func (s *Server) replyToCommentAjax(c *gin.Context) {
 		content = wp.KsesData(content)
 	}
 	parentID, _ := strconv.ParseInt(c.PostForm("comment_ID"), 10, 64)
+	if parentID > 0 { // as on the front end (site_comments.go): a reply belongs to a comment of the same post
+		if parent, err := s.store.GetComment(ctx, parentID); err != nil || parent.PostID != pid {
+			c.String(http.StatusOK, "-1")
+			return
+		}
+	}
 	var parentApproved *store.Comment
 	if c.PostForm("approve_parent") != "" && parentID > 0 {
 		if parent, err := s.store.GetComment(ctx, parentID); err == nil && parent.Status == "pending" && parent.PostID == pid {

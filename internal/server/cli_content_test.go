@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"wpgo/internal/config"
+	"wpgo/internal/db"
 	"wpgo/internal/store"
 )
 
@@ -301,4 +302,46 @@ func TestCLIContentIntegration(t *testing.T) {
 	run(1, "", "post", "exists", dup)
 	run(1, "", "post", "delete", page, "--force")
 	run(0, "", "post", "delete", page, "--force", "--yes")
+}
+
+// post empty-trash must fail (exit 1) when a trashed post could not be deleted, like the other batch
+// commands (post untrash, plugin delete, media delete): it printed a Success line and exited 0.
+func TestCLIPostEmptyTrashReportsFailure(t *testing.T) {
+	_, _, srv := newTestServerSetup(t, false, "")
+	if !db.IsSQLite(srv.store.Pool) {
+		t.Skip("the failure is injected with a SQLite trigger")
+	}
+	cliTestInstalled(t, srv)
+	cfg := srv.cfg
+	cfg.DatabaseURL = config.Env("TEST_DB")
+	ctx := context.Background()
+	if _, err := srv.store.CreateUser(ctx, store.NewUser{Login: "admin", Email: "admin@example.com", PasswordHash: "x", Role: "administrator"}); err != nil {
+		t.Fatal(err)
+	}
+	run := func(args ...string) (int, string, string) {
+		var out, errb bytes.Buffer
+		code := CLI(ctx, cfg, "pursae", args, strings.NewReader(""), &out, &errb)
+		return code, out.String(), errb.String()
+	}
+	_, id, _ := run("post", "create", "--post_title=T", "--porcelain")
+	id = strings.TrimSpace(id)
+	if code, _, e := run("post", "delete", id); code != 0 {
+		t.Fatal(e)
+	}
+	if _, err := srv.store.Pool.Exec(ctx, `CREATE TRIGGER cli_no_delete BEFORE DELETE ON posts BEGIN SELECT RAISE(ABORT, 'delete blocked'); END`); err != nil {
+		t.Fatal(err)
+	}
+	if code, _, e := run("post", "delete", id, "--force", "--yes"); code != 1 { // control: the single delete reports it
+		t.Fatalf("post delete --force exit %d (%s)", code, e)
+	}
+	code, out, errs := run("post", "empty-trash", "--yes")
+	if code != 1 || strings.Contains(out, "Success") || !strings.Contains(errs, "could not be deleted") {
+		t.Errorf("empty-trash with a failing delete: exit %d, stdout %q, stderr %q; want exit 1 and no Success line", code, out, errs)
+	}
+	if _, err := srv.store.Pool.Exec(ctx, `DROP TRIGGER cli_no_delete`); err != nil {
+		t.Fatal(err)
+	}
+	if code, _, e := run("post", "empty-trash", "--yes"); code != 0 {
+		t.Errorf("empty-trash once deletes work: exit %d (%s)", code, e)
+	}
 }

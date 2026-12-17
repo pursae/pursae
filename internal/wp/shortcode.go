@@ -493,10 +493,11 @@ func ParseShortcodeAttrs(text string) map[string]string {
 		case m[8] != "":
 			out[strconv.Itoa(pos)] = m[8]
 			pos++
-		default:
+		case m[9] != "":
 			out[strconv.Itoa(pos)] = m[9]
 			pos++
 		}
+		// else: an empty quoted string, which shortcode_parse_atts() skips (strlen() is 0).
 	}
 	return out
 }

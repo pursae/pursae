@@ -734,8 +734,8 @@ func (s *Server) gooUpdateCartAction(c *gin.Context) {
 		if !ok || len(raw) == 0 {
 			continue
 		}
-		qty := gooAtoi(raw[0])
-		if qty == it.Quantity {
+		qty, ok := gooPostedCartQty(raw[0])
+		if !ok || qty == it.Quantity {
 			continue
 		}
 		if err := cart.SetQuantity(ctx, it.Key, qty); err != nil {
@@ -752,6 +752,26 @@ func (s *Server) gooUpdateCartAction(c *gin.Context) {
 		s.gooAddNotice(c, "success", "Cart updated.")
 	}
 	s.gooRedirect(c, cartURL)
+}
+
+// gooPostedCartQty reads a posted cart quantity like WC_Form_Handler::update_cart_action(): everything but
+// digits and dots is dropped and the whole part counts; a field with nothing left (blank, "abc") is not a
+// quantity (ok false), so the line keeps its quantity instead of being removed as a quantity of 0.
+func gooPostedCartQty(raw string) (int, bool) {
+	clean := strings.Map(func(r rune) rune {
+		if (r >= '0' && r <= '9') || r == '.' {
+			return r
+		}
+		return -1
+	}, raw)
+	if clean == "" {
+		return 0, false
+	}
+	f, err := strconv.ParseFloat(clean, 64)
+	if err != nil {
+		return 0, false
+	}
+	return int(min(f, gooMaxLineQty+1)), true
 }
 
 // gooShippingCalcAction is WC_Shortcode_Cart::calculate_shipping().

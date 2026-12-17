@@ -296,7 +296,7 @@ func (s *Server) saveUser(c *gin.Context, target *store.User) {
 		}
 	}
 	pass1, pass2 := c.PostForm("pass1"), c.PostForm("pass2")
-	if pass1 != "" && pass2 != "" && pass1 != pass2 {
+	if pass1 != pass2 { // edit_user(): $pass1 !== $pass2, so a password typed only once is refused too
 		errs = append(errs, "<strong>Error:</strong> Passwords do not match. Please enter the same password in both password fields.")
 	} else if pass1 != "" {
 		if msg := s.adminsecUserPasswordProblem(target, pass1); msg != "" { // AdminSecGo password policy
