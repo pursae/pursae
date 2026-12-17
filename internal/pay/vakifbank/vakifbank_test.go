@@ -274,6 +274,25 @@ func TestQuery(t *testing.T) {
 	}
 }
 
+// VakıfBank sends no server notification, so a customer who pays and never returns is settled only by
+// the pending resolver, which asks the providers that declare pay.FeatureQuery (as does the order
+// screen's status check). Query is implemented, so the Spec must say so.
+func TestSpecDeclaresQuery(t *testing.T) {
+	found := false
+	for _, f := range Spec().Features {
+		found = found || f == pay.FeatureQuery
+	}
+	if !found {
+		t.Errorf("Features = %v, want %q: Query is implemented", Spec().Features, pay.FeatureQuery)
+	}
+	// The answers the resolver acts on: a decline is a failure, never a success.
+	p, _ := newTest(t, map[string]string{resultPath: result(map[string]string{"Rc": "0051", "Message": "Bakiye Yetersiz", "AmountCode": "", "Amount": ""})})
+	a := pay.Attempt{Ref: ref, ProviderRef: token}
+	if res, err := p.Query(context.Background(), a); err != nil || res.Status != pay.StatusFailure || res.Code != pay.CodeInsufficientFunds {
+		t.Errorf("declined: %+v %v", res, err)
+	}
+}
+
 func vposReply(code string) string {
 	return `<?xml version="1.0" encoding="utf-8"?><VposResponse><MerchantId>` + fakeMerchant + `</MerchantId><TransactionId>R` + code +
 		`</TransactionId><ResultCode>` + code + `</ResultCode><ResultDetail>detail</ResultDetail></VposResponse>`

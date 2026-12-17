@@ -86,7 +86,7 @@ func Load() Config {
 	c := Config{
 		Addr:                 listenAddr(),
 		DatabaseURL:          databaseURLFromEnv(),
-		SiteURL:              strings.TrimRight(env("PURSAE_SITE_URL", "http://localhost:8080"), "/"),
+		SiteURL:              "http://localhost:8080",
 		UploadsDir:           env("PURSAE_UPLOADS_DIR", "./data/uploads"),
 		Secret:               Env("SECRET"),
 		SetupToken:           strings.TrimSpace(Env("SETUP_TOKEN")),
@@ -116,7 +116,12 @@ func Load() Config {
 	if c.HubOff {
 		c.HubURL = "off" // hubBase() treats it as no Manager
 	}
-	c.SiteURLFromRequest = strings.TrimSpace(Env("SITE_URL")) == ""
+	// Blanks around PURSAE_SITE_URL are not part of the address, and a blank value is no value.
+	if u := strings.TrimSpace(Env("SITE_URL")); u != "" {
+		c.SiteURL = strings.TrimRight(u, "/")
+	} else {
+		c.SiteURLFromRequest = true
+	}
 	if c.DatabaseURL == "" {
 		c.DatabaseURL = ReadDatabaseURLFile(c.UploadsDir)
 	}

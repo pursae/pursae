@@ -57,7 +57,7 @@ func Spec() pay.Spec {
 			"The terminal must be enabled for common payment.",
 		Region:     pay.RegionTR,
 		Kind:       pay.KindBank,
-		Features:   []pay.Feature{pay.Feature3DS, pay.FeatureInstallments, pay.FeatureRefunds},
+		Features:   []pay.Feature{pay.Feature3DS, pay.FeatureInstallments, pay.FeatureRefunds, pay.FeatureQuery},
 		Currencies: []string{"TRY", "USD", "EUR", "GBP"},
 		Fields: []pay.Field{
 			{ID: "merchant_id", Title: "Merchant ID", Type: "text", Required: true,

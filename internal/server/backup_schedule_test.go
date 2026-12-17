@@ -205,3 +205,72 @@ func TestBmgrVerifyArchive(t *testing.T) {
 		t.Errorf("an archive without checksums: %v", err)
 	}
 }
+
+// An hourly schedule must run every hour. The scheduler keeps the slots of a recurring job on a fixed
+// grid (finishJob), so the next run is due one interval after the previous run was due, while the run
+// itself recorded its finish time: the repeat guard of bmgrScheduledRun then saw "a backup less than an
+// hour ago" and skipped every other run.
+func TestBmgrHourlyScheduleRunsEveryHour(t *testing.T) {
+	_, _, srv := testServerBuilderOff(t)
+	ctx := context.Background()
+	t.Setenv("PURSAE_BACKUPS_DIR", t.TempDir())
+	if err := srv.bmgrPluginAction(ctx, "activate"); err != nil {
+		t.Fatal(err)
+	}
+	if err := srv.settings.Set(ctx, map[string]any{bmgrOptSchedule: "hourly", bmgrOptCats: "settings"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := srv.bmgrSyncSchedule(ctx, true); err != nil {
+		t.Fatal(err)
+	}
+	runAt := func() time.Time {
+		var at time.Time
+		if err := srv.store.Pool.QueryRow(ctx, `SELECT run_at FROM jobs WHERE name = $1`, bmgrScheduleJob).Scan(&at); err != nil {
+			t.Fatal(err)
+		}
+		return at
+	}
+	// The first run, through the scheduler: its slot was due a second ago.
+	var slot time.Time
+	if err := srv.store.Pool.QueryRow(ctx, `UPDATE jobs SET run_at = now() - interval '1 second', status = 'queued' WHERE name = $1 RETURNING run_at`, bmgrScheduleJob).Scan(&slot); err != nil {
+		t.Fatal(err)
+	}
+	srv.runDueJobs(ctx, "test", srv.jobHandlers())
+	last, _ := srv.settings.Get(bmgrOptLast).(map[string]any)
+	if e := strAny(last["error"]); e != "" || strAny(last["file"]) == "" {
+		t.Fatalf("first run: %v", last)
+	}
+	// The scheduler keeps its slots on the grid: the next one is due an hour after this one.
+	if d := runAt().Sub(slot); d != time.Hour {
+		t.Fatalf("next slot is %v after this one, want 1h", d)
+	}
+	// A backup that takes two minutes records its finish two minutes after its slot, so at the next
+	// slot the recorded run is 58 minutes old.
+	gap := time.Hour - 2*time.Minute
+	before := len(srv.bmgrList())
+	attempt := func(ago time.Duration) int {
+		_ = srv.settings.Set(ctx, map[string]any{bmgrOptLast: map[string]any{"time": time.Now().Add(-ago).UTC().Format(time.RFC3339)}})
+		time.Sleep(1100 * time.Millisecond) // distinct archive names
+		if err := srv.bmgrScheduledRun(ctx); err != nil {
+			t.Fatal(err)
+		}
+		return len(srv.bmgrList())
+	}
+	// Control: the last run is two hours old, so the run goes ahead.
+	if got := attempt(2 * time.Hour); got != before+1 {
+		t.Fatalf("CONTROL FAILED: %d archives, want %d", got, before+1)
+	}
+	t.Log("CONTROL OK")
+	// The next hourly slot: the recorded run is `gap` old, just under an hour.
+	got := attempt(gap)
+	if got != before+2 {
+		t.Logf("EXPECTED: %d archives (the hourly run went ahead)", before+2)
+		t.Logf("ACTUAL: %d archives (the run was skipped %v after the previous one)", got, gap.Round(time.Second))
+		t.Fatal("PROBLEM CONFIRMED")
+	}
+	// A repeat call a minute after a run is still ignored.
+	if again := attempt(time.Minute); again != got {
+		t.Fatalf("a repeat call a minute after a run made a backup: %d archives, want %d", again, got)
+	}
+	t.Log("PROBLEM NOT REPRODUCED")
+}

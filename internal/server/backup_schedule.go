@@ -37,6 +37,7 @@ const (
 	bmgrKeepDefault  = 7
 	bmgrKeepMax      = 100
 	bmgrScheduleKind = "scheduled"
+	bmgrRepeatGuard  = 30 * time.Minute // a scheduled run this soon after the last one is a repeat call
 )
 
 // bmgrScheduleSettings is the schedule as the screen edits it.
@@ -143,9 +144,11 @@ func (s *Server) bmgrScheduledRun(ctx context.Context) error {
 	if !s.bmgrOn() || o.Freq == "off" {
 		return nil
 	}
-	// The action is reachable through the hook registry, so a second call within the hour is ignored.
+	// The action is reachable through the hook registry, so a repeat call right after a run is ignored.
+	// The window is shorter than the hourly slot: the run records when it finished, which is after its
+	// slot, so the next hourly slot finds the record a little less than an hour old.
 	if last, ok := s.settings.Get(bmgrOptLast).(map[string]any); ok {
-		if t, err := time.Parse(time.RFC3339, strAny(last["time"])); err == nil && time.Since(t) < time.Hour {
+		if t, err := time.Parse(time.RFC3339, strAny(last["time"])); err == nil && time.Since(t) < bmgrRepeatGuard {
 			return nil
 		}
 	}

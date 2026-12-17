@@ -34,6 +34,26 @@ func TestLoadTrimsTrailingSlashes(t *testing.T) {
 	}
 }
 
+// PURSAE_SITE_URL is read trimmed: blanks around the address are not part of it, and a blank value is
+// no value (SiteURLFromRequest already counts it as unset, so SiteURL must be the local default).
+func TestLoadTrimsBlanksAroundSiteURL(t *testing.T) {
+	for in, want := range map[string]struct {
+		url     string
+		fromReq bool
+	}{
+		"   ":                        {"http://localhost:8080", true},
+		"\t\n":                       {"http://localhost:8080", true},
+		" https://example.com/ ":     {"https://example.com", false},
+		"\thttps://example.com///\n": {"https://example.com", false},
+	} {
+		t.Setenv("PURSAE_SITE_URL", in)
+		c := Load()
+		if c.SiteURL != want.url || c.SiteURLFromRequest != want.fromReq {
+			t.Errorf("PURSAE_SITE_URL=%q: SiteURL = %q, from request %v; want %q, %v", in, c.SiteURL, c.SiteURLFromRequest, want.url, want.fromReq)
+		}
+	}
+}
+
 func TestHubOff(t *testing.T) {
 	for v, off := range map[string]bool{"": false, "on": false, "https://x.example": false, "off": true, "OFF": true, " none ": true, "0": true, "false": true, "no": true} {
 		t.Setenv("PURSAE_HUB", v)

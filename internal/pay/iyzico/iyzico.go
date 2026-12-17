@@ -161,11 +161,27 @@ func (p *provider) post(ctx context.Context, path string, req, out any) error {
 	}
 	if err := json.Unmarshal(resp, out); err != nil {
 		if status >= 500 {
-			return pay.Errorf(pay.CodeProviderDown, strconv.Itoa(status), "iyzico HTTP %d", status)
+			return &unreadable{pay.Errorf(pay.CodeProviderDown, strconv.Itoa(status), "iyzico HTTP %d", status)}
 		}
-		return fmt.Errorf("iyzico: unreadable response (HTTP %d)", status)
+		return &unreadable{fmt.Errorf("iyzico: unreadable response (HTTP %d)", status)}
 	}
 	return nil
+}
+
+// unreadable marks an answer that reached us but could not be read: the request itself was processed
+// or not, which only the provider knows.
+type unreadable struct{ error }
+
+func (u *unreadable) Unwrap() error { return u.error }
+
+// moneyErr is post's error for a request that moves money (cancel, refund): an unreadable answer leaves
+// the outcome open, so it is pay.ErrUnknownOutcome and the caller must not retry blindly.
+func moneyErr(err error) error {
+	var u *unreadable
+	if errors.As(err, &u) {
+		return fmt.Errorf("%w: %w", pay.ErrUnknownOutcome, err)
+	}
+	return err
 }
 
 func providerError(r apiResponse) *pay.Error {
@@ -486,7 +502,7 @@ func (p *provider) Refund(ctx context.Context, r pay.RefundRequest) (*pay.Result
 		var res moneyResponse
 		err := p.post(ctx, pathCancel, cancelRequest{Locale: "tr", ConversationID: r.RefundRef, PaymentID: a.TxnID}, &res)
 		if err != nil {
-			return nil, err
+			return nil, moneyErr(err)
 		}
 		if res.Status == "success" {
 			return p.moneyResult(res, r)
@@ -501,7 +517,7 @@ func (p *provider) Refund(ctx context.Context, r pay.RefundRequest) (*pay.Result
 		Currency:       a.Currency,
 	}, &res)
 	if err != nil {
-		return nil, err
+		return nil, moneyErr(err)
 	}
 	if res.Status != "success" {
 		return nil, providerError(res.apiResponse)

@@ -352,6 +352,53 @@ func TestRefundTimeout(t *testing.T) {
 	}
 }
 
+// An answer that cannot be read leaves a cancel or refund's outcome open (pay.Provider.Refund: never
+// retried; ErrUnknownOutcome), like the other providers' refunds. A request that never left (connection
+// refused) stays a plain error.
+func TestRefundUnreadableAnswerIsUnknownOutcome(t *testing.T) {
+	for name, c := range map[string]struct {
+		status int
+		body   string
+		full   bool
+	}{
+		"200 not JSON":        {200, "<html>garbled</html>", false},
+		"502 not JSON":        {502, "Bad Gateway", false},
+		"cancel 200 not JSON": {200, "garbled", true},
+		"cancel 503 not JSON": {503, "", true},
+	} {
+		var paths []string
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			paths = append(paths, r.URL.Path)
+			w.WriteHeader(c.status)
+			io.WriteString(w, c.body)
+		}))
+		pv, _ := Spec().New(pay.Config{
+			Values: map[string]string{"api_key": testAPIKey, "secret_key": testSecretKey},
+			HTTP:   &http.Client{Timeout: 2 * time.Second}, BaseURL: srv.URL,
+		})
+		now := time.Date(2026, 11, 27, 15, 0, 0, 0, time.UTC)
+		pv.(*provider).now = func() time.Time { return now }
+		_, err := pv.Refund(context.Background(), pay.RefundRequest{Attempt: paidAttempt(now), Amount: 12050, Full: c.full, RefundRef: "RF6"})
+		srv.Close()
+		if !errors.Is(err, pay.ErrUnknownOutcome) {
+			t.Errorf("%s: err = %v, want ErrUnknownOutcome", name, err)
+		}
+		if len(paths) != 1 {
+			t.Errorf("%s: %d requests %v, want 1: an unknown cancel must not fall through to a refund", name, len(paths), paths)
+		}
+	}
+	// Nothing was sent: not an unknown outcome.
+	srv := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
+	url := srv.URL
+	srv.Close()
+	pv, _ := Spec().New(pay.Config{Values: map[string]string{"api_key": testAPIKey, "secret_key": testSecretKey},
+		HTTP: &http.Client{Timeout: 2 * time.Second}, BaseURL: url})
+	_, err := pv.Refund(context.Background(), pay.RefundRequest{Attempt: paidAttempt(time.Now()), Amount: 100, RefundRef: "RF7"})
+	if err == nil || errors.Is(err, pay.ErrUnknownOutcome) {
+		t.Errorf("connection refused: err = %v, want a plain error", err)
+	}
+}
+
 func TestRefundError(t *testing.T) {
 	p, _ := newTestProvider(t, func(string, map[string]any) any {
 		return map[string]any{"status": "failure", "errorCode": "10232", "errorMessage": "invalid amount"}

@@ -55,3 +55,21 @@ func TestDefaultMaxConns(t *testing.T) {
 		}
 	}
 }
+
+// pgx accepts the keyword/value form too (poolParamSet), and a '?' in one of its values (a password)
+// must not make it read as a URL with a query string.
+func TestPoolConfigKeywordDSNWinsWithQuestionMark(t *testing.T) {
+	for _, dsn := range []string{
+		"host=localhost user=u password=secret dbname=x pool_max_conns=3",
+		"host=localhost user=u password=se?cret dbname=x pool_max_conns=3",
+		"pool_max_conns=3 host=localhost user=u password=se?cret dbname=x",
+	} {
+		cfg, err := PoolConfig(dsn)
+		if err != nil {
+			t.Fatalf("%q: %v", dsn, err)
+		}
+		if cfg.MaxConns != 3 {
+			t.Errorf("%q: MaxConns = %d, want the DSN's 3", dsn, cfg.MaxConns)
+		}
+	}
+}

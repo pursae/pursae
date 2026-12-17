@@ -107,9 +107,13 @@ func PoolConfig(rawURL string) (*pgxpool.Config, error) {
 // poolParamSet reports whether param is an exact connection-string key. A substring check would,
 // for example, mistake xpool_max_conns for pool_max_conns and suppress the intended default.
 func poolParamSet(raw, param string) bool {
-	if u, err := url.Parse(raw); err == nil && u.RawQuery != "" {
-		_, ok := u.Query()[param]
-		return ok
+	// Only a postgres:// or postgresql:// string is a URL, as in pgx: a keyword/value string with a "?"
+	// in a value (a password) would otherwise parse as a URL with a query string.
+	if strings.HasPrefix(raw, "postgres://") || strings.HasPrefix(raw, "postgresql://") {
+		if u, err := url.Parse(raw); err == nil {
+			_, ok := u.Query()[param]
+			return ok
+		}
 	}
 	// pgx also accepts the PostgreSQL keyword/value connection-string form.
 	for _, field := range strings.Fields(raw) {
