@@ -227,8 +227,9 @@ How it works:
     `PURSAE_CDN_SETTINGS` (`"active": true`), so no upload stays on the disk. The site serves the files
     itself, so the bucket stays private and needs no public URL.
 - **Sleeping.** After `SLEEP_AFTER_MINUTES` (30 by default) without a request, the Worker stops the
-  container. It sends SIGTERM first, so the last writes reach R2. The next visit starts it again: a cold
-  start restores the database and answers in a few seconds.
+  container. It sends SIGTERM first and waits up to 75 seconds for Pursae and Litestream to finish, so the
+  last writes reach R2. A visit during that stop waits for it and starts a new container. The next visit
+  starts it again: a cold start restores the database and answers in a few seconds.
 
 ### Deploy
 
