@@ -94,7 +94,7 @@ The **Schedule** tab turns on automatic local backups:
   deletes the oldest scheduled archives beyond *Keep*. Manual backups, uploads and safety snapshots are never
   pruned. If another backup or restore is running, the run fails and the error is shown under *Last scheduled
   backup* (`backup_manager_schedule_last`).
-* A restore keeps this site's schedule options.
+* A restore keeps this site's schedule options (frequency, hour, retention, parts, e-mail choice and last run).
 
 ## Remote storage
 

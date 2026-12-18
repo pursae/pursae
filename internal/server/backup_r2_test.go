@@ -292,6 +292,35 @@ func TestBmgrRestoreRuntimeTables(t *testing.T) {
 	}
 }
 
+// A restore keeps this site's whole schedule: the hour and the e-mail choice too, not only how often and
+// how many (the archive's hour would show on the screen while the queued job kept the old one).
+func TestBmgrRestoreKeepsScheduleHourAndNotify(t *testing.T) {
+	ts, c, srv := testServerBuilderOff(t)
+	installAndLogin(t, ts, c)
+	ctx := context.Background()
+	if err := srv.bmgrPluginAction(ctx, "activate"); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PURSAE_BACKUPS_DIR", t.TempDir())
+	if err := srv.settings.Set(ctx, map[string]any{bmgrOptHour: "3", bmgrOptNotify: "never"}); err != nil {
+		t.Fatal(err)
+	}
+	var archive string
+	bmgrRun(t, srv, "backup", func(j *bmgrJob) (err error) {
+		archive, err = srv.bmgrRunBackup(ctx, j, bmgrSelection{Categories: []string{"settings"}, UserMode: "all"})
+		return err
+	})
+	if err := srv.settings.Set(ctx, map[string]any{bmgrOptHour: "5", bmgrOptNotify: "always"}); err != nil {
+		t.Fatal(err)
+	}
+	bmgrRun(t, srv, "restore", func(j *bmgrJob) error {
+		return srv.bmgrRunRestore(ctx, j, bmgrRestoreReq{File: archive, Categories: []string{"settings"}, Me: 1})
+	})
+	if h, n := srv.settings.String(bmgrOptHour), srv.settings.String(bmgrOptNotify); h != "5" || n != "always" {
+		t.Errorf("after the restore: hour %q, notify %q", h, n)
+	}
+}
+
 // Secrets sealed on the archive's site open on this one after a restore: a site restored elsewhere keeps
 // its mail password and its users' authenticator apps.
 func TestBmgrRestoreResealsSecrets(t *testing.T) {
