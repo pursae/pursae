@@ -180,6 +180,9 @@ func (s *Server) wbTemplatesMap(c *gin.Context, all []*store.WBTemplate, createN
 				}
 			case !card.Disabled:
 				card.State, p.Live = "live", true
+			case layout && (def.Type == webbuilder.TemplateHeader || def.Type == webbuilder.TemplateFooter):
+				// A site-wide layout draws the header and the footer: using a disabled one would
+				// say "on the site now" while visitors keep seeing the layout. Disable the layout first.
 			default:
 				card.UseURL = use
 			}

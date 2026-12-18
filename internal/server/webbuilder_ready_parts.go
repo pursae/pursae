@@ -24,8 +24,8 @@ import (
 //   - Unless a site-wide site layout is live (it draws both regions), a header and a footer
 //     template are created from the editor's own starters (bundle __wbStarter,
 //     builder dynamic/starters.ts) and published with the server renderer, exactly as Pursae MCP
-//     publishes a page (mcpSaveDoc: REST documents/{id}/publish with serverRender), when no published
-//     template of that type exists.
+//     publishes a page (mcpSaveDoc: REST documents/{id}/publish with serverRender), when no template
+//     of that type exists, live or disabled (a disabled one is the owner's choice).
 //
 // Failures are logged and skipped: the parts are a convenience, activation must not fail on them.
 
@@ -54,7 +54,7 @@ func (s *Server) wbReadyParts(c *gin.Context) {
 		typ   webbuilder.TemplateType
 		title string
 	}{{webbuilder.TemplateHeader, "Header"}, {webbuilder.TemplateFooter, "Footer"}} {
-		if s.wbHasLiveTemplate(c, p.typ) {
+		if s.wbHasTemplate(c, p.typ) {
 			continue
 		}
 		if err := s.wbPublishStarter(c, r, u, p.typ, s.__(c, p.title)); err != nil {
@@ -78,9 +78,12 @@ func (s *Server) wbSiteWideLayout(c *gin.Context) bool {
 	return false
 }
 
-// wbHasLiveTemplate reports whether a published template of typ exists.
-func (s *Server) wbHasLiveTemplate(c *gin.Context, typ webbuilder.TemplateType) bool {
-	list, err := s.store.WebBuilder().Templates(c, store.WBTemplateFilter{Type: typ, Statuses: []string{"publish"}, Limit: 1})
+// wbHasTemplate reports whether a template of typ exists, live or disabled: a header or footer the
+// owner disabled (to show the theme's own) is a choice, which turning the builder off and on again
+// or importing a theme must not undo by publishing a new one.
+func (s *Server) wbHasTemplate(c *gin.Context, typ webbuilder.TemplateType) bool {
+	list, err := s.store.WebBuilder().Templates(c, store.WBTemplateFilter{Type: typ,
+		Statuses: []string{"publish", "draft", "pending", "private", "future"}, Limit: 1})
 	return err != nil || len(list) > 0 // on a read error do nothing rather than add a duplicate
 }
 

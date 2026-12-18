@@ -212,3 +212,40 @@ func TestWBLayoutDocUniqueIDs(t *testing.T) {
 		t.Errorf("ids: %v", seen)
 	}
 }
+
+// A footer hidden on some views the header shows on (or drawn with its own site look) cannot become
+// part of one site layout without changing the site: Make a site layout refuses and says why.
+func TestWBMakeLayoutRefusesMismatch(t *testing.T) {
+	ts, c, srv := testServerBuilderOff(t)
+	base := ts.URL
+	installAndLogin(t, ts, c)
+	ctx := context.Background()
+	togglePlugin(t, c, base, "activate")
+	if err := srv.settings.Set(ctx, map[string]any{wbStartOption: "done"}); err != nil {
+		t.Fatal(err)
+	}
+	wb := srv.store.WebBuilder()
+	ftr, _ := wb.Templates(ctx, store.WBTemplateFilter{Type: webbuilder.TemplateFooter, Statuses: []string{"publish"}})
+	if len(ftr) != 1 {
+		t.Fatalf("footers: %d", len(ftr))
+	}
+	if err := wb.SetTemplateConditions(ctx, ftr[0].ID, []string{"include/general", "exclude/singular/page"}, ftr[0].Priority); err != nil {
+		t.Fatal(err)
+	}
+	srv.wbTemplatesChanged(ctx)
+	_, body, _ := get(t, c, base+wbThemeBuilderURL())
+	m := regexp.MustCompile(`<a href="([^"]+)" class="button" id="web-builder-make-layout">`).FindStringSubmatch(body)
+	if m == nil {
+		t.Fatal("no Make a site layout offer")
+	}
+	r, _, loc := get(t, c, base+html.UnescapeString(m[1]))
+	if r != http.StatusFound || !strings.Contains(loc, "layout-mismatch") {
+		t.Fatalf("make layout with a mismatched footer: %d %s", r, loc)
+	}
+	if ls, _ := wb.Templates(ctx, store.WBTemplateFilter{Type: webbuilder.TemplateLayout, Statuses: []string{"publish"}}); len(ls) != 0 {
+		t.Error("a layout was made")
+	}
+	if f, _ := wb.Templates(ctx, store.WBTemplateFilter{Type: webbuilder.TemplateFooter, Statuses: []string{"publish"}}); len(f) != 1 {
+		t.Error("the footer was turned off")
+	}
+}
