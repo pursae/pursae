@@ -118,6 +118,12 @@ func gooAttributionRows(o *gooOrder) []gooOpt {
 	return rows
 }
 
+// gooOrderPersonalMetaDrop removes the personal data an order keeps in its meta besides the billing
+// and shipping columns: Pursae Pixel's checkout snapshot (IP address, user agent, advertising cookies)
+// and the order attribution's referrer URL. What was sent where (_pixelgo_sent) and the campaign
+// values stay. Used as "meta <this>" in an UPDATE.
+const gooOrderPersonalMetaDrop = `- '` + pixelOrderMeta + `' - '_wc_order_attribution_referrer'`
+
 // gooErasePersonalData applies the erasure options to an erasure request for email.
 // Orders are matched on billing_email and, when the address belongs to an account, customer_id.
 // Download permissions are matched on user_email and user_id. A database error is returned
@@ -126,7 +132,7 @@ func (s *Server) gooErasePersonalData(ctx context.Context, email string) error {
 	uid, orderMatch := gooPrivacySubject(ctx, s, email)
 	if s.gooOptBool("erasure_request_removes_order_data") {
 		if _, err := s.store.Pool.Exec(ctx, `UPDATE goo_orders SET billing = '{}', shipping = '{}', billing_email = '', customer_ip = '', user_agent = '',
-			customer_note = '', customer_id = 0, meta = meta || '{"_anonymized":true}'
+			customer_note = '', customer_id = 0, meta = (meta `+gooOrderPersonalMetaDrop+`) || '{"_anonymized":true}'
 			WHERE type = 'shop_order' AND `+orderMatch+` AND status IN ('completed','cancelled','refunded','failed')`, email, uid); err != nil {
 			return err
 		}

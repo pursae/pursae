@@ -199,3 +199,37 @@ func TestPersonalDataCommerceAccount(t *testing.T) {
 		t.Fatalf("wishlists %d, anonymized subs %d, %+v", lists, anon, res)
 	}
 }
+
+// Erasing an order's personal data also removes what it keeps in its meta: Pursae Pixel's checkout
+// snapshot (IP address, user agent, advertising cookies) and the attribution referrer.
+func TestPersonalDataEraseOrderPixelSnapshot(t *testing.T) {
+	ts, c, srv := testServerBuilderOff(t)
+	installAndLogin(t, ts, c)
+	ctx := context.Background()
+	_ = srv.settings.Set(ctx, map[string]any{gooSetting: true, gooOptPrefix + "erasure_request_removes_order_data": true})
+	meta := `{"_pixelgo":{"ip":"1.2.3.4","ua":"UA","cookies":{"fbp":"fb.1.2"}},"_pixelgo_sent":{"meta":"x"},"_wc_order_attribution_referrer":"https://ref.example/?u=ada","_wc_order_attribution_utm_source":"news"}`
+	for _, e := range []string{"ada@example.test", "bob@example.test"} {
+		if _, err := srv.store.Pool.Exec(ctx, `INSERT INTO goo_orders (type, status, billing_email, meta) VALUES ('shop_order', 'completed', $1, $2)`, e, meta); err != nil {
+			t.Fatal(err)
+		}
+	}
+	check := func(email string) {
+		t.Helper()
+		var raw string
+		if err := srv.store.Pool.QueryRow(ctx, `SELECT meta::text FROM goo_orders WHERE id = (SELECT max(id) FROM goo_orders WHERE billing_email = 'deleted@site.invalid' OR billing_email = '')`).Scan(&raw); err != nil {
+			t.Fatal(err)
+		}
+		if strings.Contains(raw, "1.2.3.4") || strings.Contains(raw, "fb.1.2") || strings.Contains(raw, "ref.example") {
+			t.Errorf("%s: personal data left in the order meta: %s", email, raw)
+		}
+		if !strings.Contains(raw, "_pixelgo_sent") || !strings.Contains(raw, "news") {
+			t.Errorf("%s: the delivery record or the campaign went too: %s", email, raw)
+		}
+	}
+	srv.erasePersonalDataRegistered(ctx, "ada@example.test")
+	check("ada (registered eraser)")
+	if err := srv.gooErasePersonalData(ctx, "bob@example.test"); err != nil {
+		t.Fatal(err)
+	}
+	check("bob (Commerce erasure option)")
+}
