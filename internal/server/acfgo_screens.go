@@ -183,6 +183,13 @@ func (s *Server) acfgoSaveScreen(c *gin.Context, screen string) {
 	if !strings.Contains(c.ContentType(), "form") {
 		return
 	}
+	switch screen {
+	case "post", "profile", "user-edit", "term", "comment", "edit-tags", "user-new":
+	default:
+		// Other screens (admin-ajax, nav-menus, …) read their own form: parsing it here would
+		// fail on a form of many fields before the handler can read it its own way.
+		return
+	}
 	// The Backup Manager upload streams its multipart body itself (bmgrUpload); parsing it here
 	// would consume the body (and spool a multi-GB archive to disk) before the handler runs.
 	if screen == "admin" && c.Query("page") == bmgrSlug && c.Query("action") == "upload" {
@@ -239,6 +246,9 @@ func (s *Server) acfgoSaveScreen(c *gin.Context, screen string) {
 		if err != nil || !u.Can("edit_post", p) || strings.HasPrefix(p.Type, "acf-") {
 			return
 		}
+		sink := &acfgoTermsSink{terms: map[string][]int64{}}
+		editorCtx = context.WithValue(editorCtx, acfgoTermsSinkKey{}, sink)
+		c.Set(acfgoTermsSinkCtx, sink)
 		save(s.acfgoPostObject(p), s.acfgoPostScreen(ctx, p, u))
 	case "profile", "user-edit":
 		id := u.ID
@@ -666,8 +676,10 @@ func (s *Server) acfgoValidateAjax(c *gin.Context) {
 // acfgoMetaBoxSave stores the field boxes of the block editor: the editor posts its meta box
 // forms to window._wpMetaBoxUrl, which acfgo-input.js points here.
 func (s *Server) acfgoMetaBoxSave(c *gin.Context) {
-	if c.Request.PostForm == nil {
-		_ = c.Request.ParseMultipartForm(32 << 20)
+	// A repeater with many rows sends more fields than ParseMultipartForm accepts.
+	if err := parseManyFieldsForm(c.Request); err != nil {
+		c.JSON(http.StatusRequestEntityTooLarge, gin.H{"success": false, "data": gin.H{"message": "The custom fields could not be saved: the form is too large to read."}})
+		return
 	}
 	if !s.checkNonceValue(c, c.PostForm("_acfnonce"), "acfgo-save") {
 		c.String(http.StatusForbidden, "-1")
@@ -684,7 +696,8 @@ func (s *Server) acfgoMetaBoxSave(c *gin.Context) {
 	// Only the fields of the groups this post's screen renders for this user, like acfgoSaveScreen.
 	in := acfgoKeepGroupFields(acfgoParseForm(c.Request.PostForm, "acf"), s.acfgoGroupsFor(ctx, s.acfgoPostScreen(ctx, p, u)))
 	if errs := s.acfgoValidate(ctx, in); len(errs) > 0 {
-		c.JSON(http.StatusOK, gin.H{"success": false, "data": gin.H{"errors": errs}})
+		// An error status, so the editor's meta box request fails visibly instead of looking saved.
+		c.JSON(http.StatusUnprocessableEntity, gin.H{"success": false, "data": gin.H{"errors": errs}})
 		return
 	}
 	if err := s.acfgoSaveInput(acfgoWithEditor(ctx, u), s.acfgoPostObject(p), in, u.Can("unfiltered_html", nil)); err != nil {
