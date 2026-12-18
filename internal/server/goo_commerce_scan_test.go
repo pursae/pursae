@@ -8,6 +8,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/gin-gonic/gin"
 
@@ -512,4 +513,57 @@ func TestGooRecalculateDiscountTaxWithFee(t *testing.T) {
 	srv.gooRecalculate(o)
 	gooAlmost(t, "discount tax", o.DiscountTax, 2)
 	gooAlmost(t, "total tax", o.TotalTax, 20)
+}
+
+// Reports: a fully refunded order nets to zero (not below), the shipping tax is counted once, and the
+// tax a refund gave back is not reported as collected.
+func TestGooReportTotalsRefundedAndShippingTax(t *testing.T) {
+	_, _, srv := gooSite(t)
+	ctx := context.Background()
+	from, to := time.Now().Add(-time.Hour), time.Now().Add(time.Hour)
+	p := gooMakeSimple(t, srv, "Report Lamp", 100, nil)
+	mk := func() *gooOrder {
+		o := &gooOrder{Status: "pending", Billing: map[string]string{"email": "r@example.test"}, Shipping: map[string]string{}, Meta: map[string]any{},
+			Items: []*gooOrderItem{
+				{Type: "line_item", Name: p.Name, ProductID: p.ID, Quantity: 1, Subtotal: 100, Total: 100, SubtotalTax: 10, TotalTax: 10, Meta: map[string]any{}},
+				{Type: "shipping", Name: "Flat", Quantity: 1, Total: 20, TotalTax: 2, Meta: map[string]any{}},
+			}}
+		srv.gooRecalculate(o)
+		if err := srv.gooSaveOrder(ctx, o, true); err != nil {
+			t.Fatal(err)
+		}
+		if err := srv.gooSetStatus(ctx, o, "completed", "", ""); err != nil {
+			t.Fatal(err)
+		}
+		return o
+	}
+	o := mk()
+	gooAlmost(t, "order total", o.Total, 132)
+	tot := srv.gooTotals(ctx, from, to)
+	gooAlmost(t, "net sales", tot.Net, 100)
+	gooAlmost(t, "taxes", tot.Taxes(), 12)
+	// A partial refund of the item with its tax: net and taxes both lose their part.
+	line := o.ItemsOf("line_item")[0]
+	taxKey := "1"
+	if _, err := srv.gooCreateRefund(ctx, o, 55, "", []gooRefundLine{{ItemID: line.ID, Qty: 0, Total: 50, TaxTotal: map[string]float64{taxKey: 5}}}, false, false, 1); err != nil {
+		t.Fatal(err)
+	}
+	tot = srv.gooTotals(ctx, from, to)
+	gooAlmost(t, "net sales after a partial refund", tot.Net, 50)
+	gooAlmost(t, "taxes after a partial refund", tot.Taxes(), 7)
+	// The rest refunded: the order is refunded and nets to zero.
+	if _, err := srv.gooCreateRefund(ctx, o, 77, "", nil, false, false, 1); err != nil {
+		t.Fatal(err)
+	}
+	if o, _ = srv.gooGetOrder(ctx, o.ID); o.Status != "refunded" {
+		t.Fatalf("status: %s", o.Status)
+	}
+	tot = srv.gooTotals(ctx, from, to)
+	gooAlmost(t, "total sales of a fully refunded order", tot.Gross-tot.Refunds, 0)
+	if tot.Orders != 1 {
+		t.Errorf("orders: %d", tot.Orders)
+	}
+	byIv := srv.gooTotalsByInterval(ctx, []gooInterval{{Start: from, End: to}})
+	gooAlmost(t, "interval net", byIv[0].Net, tot.Net)
+	gooAlmost(t, "interval total sales", byIv[0].Gross-byIv[0].Refunds, 0)
 }
