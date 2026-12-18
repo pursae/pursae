@@ -82,8 +82,10 @@ func (s *Server) bkICS(ctx context.Context, list []*bkBooking) string {
 		add(fmt.Sprintf("UID:booking-%d@%s", b.ID, host))
 		add("DTSTAMP:" + stamp)
 		if b.AllDay {
-			add("DTSTART;VALUE=DATE:" + b.Start.Format("20060102"))
-			add("DTEND;VALUE=DATE:" + b.End.Format("20060102"))
+			// The site's calendar day, not the server's (a UTC server would shift a booking made for
+			// midnight in Istanbul to the day before).
+			add("DTSTART;VALUE=DATE:" + b.Start.In(s.gxLoc()).Format("20060102"))
+			add("DTEND;VALUE=DATE:" + b.End.In(s.gxLoc()).Format("20060102"))
 		} else {
 			add("DTSTART:" + b.Start.UTC().Format("20060102T150405Z"))
 			add("DTEND:" + b.End.UTC().Format("20060102T150405Z"))
