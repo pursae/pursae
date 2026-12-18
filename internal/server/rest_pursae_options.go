@@ -464,7 +464,7 @@ func (s *Server) pursaeRedirectDelete(c *gin.Context, r *restRequest) {
 		restErr(c, http.StatusNotFound, "rest_redirect_not_found", "Redirect not found.")
 		return
 	}
-	s.seogoRedirectsChanged()
+	s.seogoRedirectsChanged(c.Request.Context())
 	restJSON(c, http.StatusOK, map[string]any{"deleted": true, "id": id})
 }
 

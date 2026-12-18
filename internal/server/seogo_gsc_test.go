@@ -194,7 +194,7 @@ func TestSEOGoRedirectsExportAndImageSEO(t *testing.T) {
 	if _, err := srv.store.Pool.Exec(ctx, `DELETE FROM redirects`); err != nil {
 		t.Fatal(err)
 	}
-	srv.seogoRedirectsChanged()
+	srv.seogoRedirectsChanged(t.Context())
 	if n, err := srv.seogoImportRedirects(ctx, []byte(body)); err != nil || n != 1 {
 		t.Fatalf("re-import: %d %v", n, err)
 	}
