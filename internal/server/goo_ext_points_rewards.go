@@ -239,6 +239,30 @@ func (s *Server) gptsDescription(ctx context.Context, e *gptsEntry) string {
 // gptsOrderPoints are the points an order earns (its line items with the earn rules).
 func (s *Server) gptsOrderPoints(ctx context.Context, o *gooOrder) int {
 	discounted := s.gooExtBool(gptsKey, "earn_on_discounted_price")
+	// Discounts added as negative fees (points redeemed, cart rules) are spread over the lines like a
+	// coupon: the part of the order paid with points earns nothing. A gift card is a payment, not a
+	// discount, and is left alone.
+	share := 1.0
+	if discounted {
+		lines, off := 0.0, 0.0
+		for _, it := range o.ItemsOf("line_item") {
+			lines += it.Total
+			if o.PricesIncludeTax {
+				lines += it.TotalTax
+			}
+		}
+		for _, f := range o.ItemsOf("fee") {
+			if f.Total < 0 && f.Meta["gift_card_id"] == nil {
+				off -= f.Total
+				if o.PricesIncludeTax {
+					off -= f.TotalTax
+				}
+			}
+		}
+		if lines > 0 && off > 0 {
+			share = max(lines-off, 0) / lines
+		}
+	}
 	total := 0.0
 	for _, it := range o.ItemsOf("line_item") {
 		if it.Quantity <= 0 {
@@ -262,14 +286,30 @@ func (s *Server) gptsOrderPoints(ctx context.Context, o *gooOrder) int {
 				line = it.Total + it.TotalTax
 			}
 		}
-		total += s.gptsProductPoints(ctx, p, line/it.Quantity) * it.Quantity
+		total += s.gptsProductPoints(ctx, p, line*share/it.Quantity) * it.Quantity
 	}
 	return s.gptsRound(total)
 }
 
 // gptsAward credits an order's points once (the order meta _wc_points_earned).
 func (s *Server) gptsAward(ctx context.Context, o *gooOrder) {
-	if o.CustomerID == 0 || o.Meta["_wc_points_earned"] != nil || o.Meta["_subscription_renewal"] != nil && !s.gooExtBool(gptsKey, "earn_on_renewals") {
+	if o.CustomerID == 0 {
+		return
+	}
+	if o.Meta["_wc_points_earned"] != nil {
+		// A cancelled or refunded order paid again (reactivated): the points it earned come back.
+		if o.Meta["_wc_points_earned_reversed"] != nil {
+			pts := gxaInt(o.Meta, "_wc_points_earned") - gxaInt(o.Meta, "_wc_points_refund_removed")
+			delete(o.Meta, "_wc_points_earned_reversed")
+			_ = s.gooSaveOrder(ctx, o, false)
+			if pts > 0 {
+				_ = s.gptsLog(ctx, o.CustomerID, pts, "order-placed", o.ID, "Order reactivated")
+				_ = s.gooAddOrderNote(ctx, o, fmt.Sprintf("%d %s credited again.", pts, s.gptsLabel(pts)), false, "")
+			}
+		}
+		return
+	}
+	if o.Meta["_subscription_renewal"] != nil && !s.gooExtBool(gptsKey, "earn_on_renewals") {
 		return
 	}
 	pts := s.gptsOrderPoints(ctx, o)
@@ -288,10 +328,13 @@ func (s *Server) gptsReverse(ctx context.Context, o *gooOrder, refundRedeemed bo
 		return
 	}
 	changed := false
-	if earned := gxaInt(o.Meta, "_wc_points_earned"); earned > 0 && o.Meta["_wc_points_earned_reversed"] == nil {
-		_ = s.gptsLog(ctx, o.CustomerID, -earned, "order-cancelled", o.ID, "")
+	if earned := gxaInt(o.Meta, "_wc_points_earned") - gxaInt(o.Meta, "_wc_points_refund_removed"); gxaInt(o.Meta, "_wc_points_earned") > 0 && o.Meta["_wc_points_earned_reversed"] == nil {
+		// What partial refunds already took back is not taken twice.
+		if earned > 0 {
+			_ = s.gptsLog(ctx, o.CustomerID, -earned, "order-cancelled", o.ID, "")
+			_ = s.gooAddOrderNote(ctx, o, fmt.Sprintf("%d %s removed.", earned, s.gptsLabel(earned)), false, "")
+		}
 		o.Meta["_wc_points_earned_reversed"] = true
-		_ = s.gooAddOrderNote(ctx, o, fmt.Sprintf("%d %s removed.", earned, s.gptsLabel(earned)), false, "")
 		changed = true
 	}
 	if red := gxaInt(o.Meta, "_wc_points_redeemed"); refundRedeemed && red > 0 && o.Meta["_wc_points_logged_redemption"] == true && o.Meta["_wc_points_redeem_refunded"] == nil {
@@ -302,6 +345,25 @@ func (s *Server) gptsReverse(ctx context.Context, o *gooOrder, refundRedeemed bo
 	}
 	if changed {
 		_ = s.gooSaveOrder(ctx, o, false)
+	}
+}
+
+// gptsPartialRefund takes back the share of an order's earned points that its refunds return (WooCommerce
+// Points and Rewards deducts points in proportion on a partial refund): 49 of 50 refunded leaves 2 of
+// 100 points. The points already taken back are kept in _wc_points_refund_removed.
+func (s *Server) gptsPartialRefund(ctx context.Context, o *gooOrder) {
+	earned := gxaInt(o.Meta, "_wc_points_earned")
+	if o.CustomerID == 0 || earned <= 0 || o.Meta["_wc_points_earned_reversed"] != nil || o.Total <= 0 {
+		return
+	}
+	refunded := s.gooTotalRefunded(ctx, o.ID)
+	target := min(earned, int(math.Round(float64(earned)*refunded/o.Total)))
+	removed := gxaInt(o.Meta, "_wc_points_refund_removed")
+	if d := target - removed; d > 0 {
+		_ = s.gptsLog(ctx, o.CustomerID, -d, "order-cancelled", o.ID, "Partial refund")
+		o.Meta["_wc_points_refund_removed"] = float64(target)
+		_ = s.gooSaveOrder(ctx, o, false)
+		_ = s.gooAddOrderNote(ctx, o, fmt.Sprintf("%d %s removed for the refund.", d, s.gptsLabel(d)), false, "")
 	}
 }
 
@@ -519,6 +581,11 @@ func init() {
 		case ch.To == "failed":
 			// Redeemed points stay spent: the order can still be paid (Pay for order) with their discount.
 			s.gptsReverse(ctx, o, false)
+		}
+	})
+	gooOn("order_partially_refunded", 50, func(s *Server, ctx context.Context, arg any) {
+		if ev, ok := arg.(*gooRefundEvent); ok && s.gooExtOn(gptsKey) {
+			s.gptsPartialRefund(ctx, ev.Order)
 		}
 	})
 	gooOn("customer_created", 50, func(s *Server, ctx context.Context, arg any) {
