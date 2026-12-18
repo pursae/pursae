@@ -247,7 +247,7 @@ var optionGroups = map[string]optionGroup{
 			if err := maintHashNewPassword(s.maintLoad().SitePassword, &v); err != nil {
 				return err
 			}
-			return s.maintSave(ctx, v)
+			return s.maintSaveNotify(ctx, v)
 		}, (*Server).maintCheckRaw, (*Server).maintCheckAPIPassword),
 	"headless": fullAccessOnly(groupOf(hgSlug, "Pursae Headless", (*Server).hgLoad,
 		func(s *Server, ctx context.Context, v hgSettings) error { return s.hgSaveSettings(ctx, v) })),
