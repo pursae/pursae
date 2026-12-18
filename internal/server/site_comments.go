@@ -230,11 +230,14 @@ func (s *Server) pageOfComment(ctx context.Context, cm *store.Comment) int {
 	}
 	root := cm
 	if depth > 1 {
+		// seen stops a parent loop in old data (a comment that is its own ancestor).
+		seen := map[int64]bool{cm.ID: true}
 		for root.ParentID != 0 {
 			parent, ok := byID[root.ParentID]
-			if !ok {
+			if !ok || seen[parent.ID] {
 				break
 			}
+			seen[parent.ID] = true
 			root = parent
 		}
 	}

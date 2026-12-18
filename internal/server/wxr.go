@@ -1445,7 +1445,7 @@ func (s *Server) importWXRStream(ctx context.Context, u *store.User, open func()
 	// backfill_parents(): parents that were imported after their children.
 	for id, oldParent := range postParents {
 		if parent, ok := idMap[oldParent]; ok {
-			_, _ = s.store.Pool.Exec(ctx, `UPDATE posts SET parent_id = $2 WHERE id = $1`, id, parent)
+			_ = s.store.SetPostParent(ctx, id, parent, false) // a file whose parents loop is kept loop-free
 		}
 	}
 	for id, oldParent := range attParents {
@@ -1467,7 +1467,7 @@ func (s *Server) importWXRStream(ctx context.Context, u *store.User, open func()
 	}
 	for id, oldParent := range knownParents {
 		if parent, ok := idMap[oldParent]; ok && parent != id {
-			_, _ = s.store.Pool.Exec(ctx, `UPDATE posts SET parent_id = $2 WHERE id = $1 AND parent_id IS NULL`, id, parent)
+			_ = s.store.SetPostParent(ctx, id, parent, true)
 		}
 	}
 	// backfill_attachment_urls(): links to the old site's uploads point at the imported files, longest URLs first.
