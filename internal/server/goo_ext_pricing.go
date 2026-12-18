@@ -332,6 +332,10 @@ func gooDPCartItemPrice(s *Server, ctx context.Context, cart *gooCart, it *gooCa
 	if !s.gooExtBool(gooDPKey, "apply_to_sale") && it.product.IsOnSale() {
 		return
 	}
+	if bnBundledBy(it) != "" && it.Price == 0 {
+		// Included in its bundle's price (Product Bundles): the bundle is what the customer pays for.
+		return
+	}
 	stack := s.gooExtBool(gooDPKey, "stack_rules")
 	u := gooDPCartUser(cart)
 	price := it.Price
@@ -344,8 +348,8 @@ func gooDPCartItemPrice(s *Server, ctx context.Context, cart *gooCart, it *gooCa
 			break
 		}
 		np, ok := gooDPRulePrice(r, cart, it, price)
-		if !ok {
-			continue
+		if !ok || np > price {
+			continue // a pricing rule discounts; it never raises the price
 		}
 		if !applied {
 			st.original[it.Key] = it.Price
@@ -640,7 +644,7 @@ func (s *Server) gooDPAdmin(c *gin.Context) {
 				r = have
 			}
 		}
-		gooDPReadForm(c, r)
+		gooDPReadForm(c, r, s.gxLoc())
 		if r.Name == "" {
 			r.Name = "Pricing rule"
 		}
@@ -688,7 +692,7 @@ func (s *Server) gooDPAdmin(c *gin.Context) {
 			if t == nil {
 				return ""
 			}
-			return t.Format("2006-01-02")
+			return t.In(s.gxLoc()).Format("2006-01-02")
 		}
 		title := "Add rule set"
 		if r.ID != 0 {
@@ -712,7 +716,7 @@ func (s *Server) gooDPAdmin(c *gin.Context) {
 	}
 	var rows []row
 	for _, r := range rules {
-		rows = append(rows, row{r, s.gooDPSummary(r), gooDPDates(r)})
+		rows = append(rows, row{r, s.gooDPSummary(r), gooDPDates(r, s.gxLoc())})
 	}
 	s.adminPage(c, "goocommerce?page=pricing-rules", "Pricing rules", "goocommerce_page_goo-pricing-rules", "admin/goo-ext-pricing",
 		map[string]any{"Edit": false, "Rows": rows, "Types": gooDPTypes, "Nonce": nonce, "On": s.gooExtOn(gooDPKey)}, append(gooFlash(c), notices...)...)
@@ -723,14 +727,16 @@ type gooDPOption struct {
 	Selected, Collector bool
 }
 
-func gooDPDates(r *gooDPRule) string {
+// gooDPDates is a rule's dates as the site's days.
+func gooDPDates(r *gooDPRule, loc *time.Location) string {
+	day := func(t *time.Time) string { return t.In(loc).Format("2006-01-02") }
 	switch {
 	case r.DateFrom != nil && r.DateTo != nil:
-		return r.DateFrom.Format("2006-01-02") + " – " + r.DateTo.Format("2006-01-02")
+		return day(r.DateFrom) + " – " + day(r.DateTo)
 	case r.DateFrom != nil:
-		return "From " + r.DateFrom.Format("2006-01-02")
+		return "From " + day(r.DateFrom)
 	case r.DateTo != nil:
-		return "Until " + r.DateTo.Format("2006-01-02")
+		return "Until " + day(r.DateTo)
 	}
 	return "Always"
 }
@@ -780,7 +786,7 @@ func (s *Server) gooDPSummary(r *gooDPRule) string {
 }
 
 // gooDPReadForm reads the rule editor.
-func gooDPReadForm(c *gin.Context, r *gooDPRule) {
+func gooDPReadForm(c *gin.Context, r *gooDPRule, loc *time.Location) {
 	num := func(k string) float64 {
 		f, _ := strconv.ParseFloat(strings.TrimSpace(strings.ReplaceAll(c.PostForm(k), ",", ".")), 64)
 		if math.IsNaN(f) || math.IsInf(f, 0) {
@@ -804,12 +810,13 @@ func gooDPReadForm(c *gin.Context, r *gooDPRule) {
 		if v == "" {
 			return nil
 		}
-		t, err := time.ParseInLocation("2006-01-02", v, time.Local)
+		// The site's day, not the server's: a campaign "from January 1" starts at midnight in the store.
+		t, err := time.ParseInLocation("2006-01-02", v, loc)
 		if err != nil {
 			return nil
 		}
 		if end {
-			t = t.Add(24*time.Hour - time.Second)
+			t = t.AddDate(0, 0, 1).Add(-time.Second)
 		}
 		return &t
 	}
