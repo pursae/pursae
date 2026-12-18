@@ -108,7 +108,10 @@ and its payments included; the CI runs the full test suite on both databases.
 - **Known differences**: search stems words for the languages with a Go Snowball stemmer and
   matches only exact words for the others (Armenian, Basque, Catalan, Greek, Hindi, Indonesian,
   Lithuanian, Nepali, Serbian, Yiddish); stop words are not removed; money columns sum exactly, but
-  a single amount halfway between two cents may round differently from PostgreSQL.
+  a single amount halfway between two cents may round differently from PostgreSQL. Lists sorted by a
+  name (title, name, display name, login, slug, e-mail, or `lower(…)` of anything) use the Unicode
+  root order like PostgreSQL's `en_US.utf8` (lower case next to capitals, Ç next to C); other text
+  sorts by bytes.
 
 ## Mail
 

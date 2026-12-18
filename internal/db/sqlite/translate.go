@@ -1990,8 +1990,60 @@ func isIDColumn(item []token) bool {
 	return false
 }
 
-// nullsItem appends NULLS LAST (ascending) or NULLS FIRST (DESC) to one ORDER BY item without NULLS.
+// textOrderColumns are the columns that hold names people read in a list sorted A to Z.
+var textOrderColumns = map[string]bool{"title": true, "name": true, "display_name": true, "login": true, "nicename": true,
+	"slug": true, "label": true, "first_name": true, "last_name": true, "email": true}
+
+// textOrderItem reports whether an ORDER BY item (spaces trimmed, without ASC/DESC/NULLS) sorts text by a
+// name: one of textOrderColumns, bare or qualified, or lower(…)/upper(…) of anything. Other items keep
+// SQLite's own comparison, so an index on a date or a number still serves the order.
+func textOrderItem(words []token) bool {
+	switch n := len(words); {
+	case n == 1:
+		return words[0].kind == tIdent && textOrderColumns[strings.ToLower(words[0].text)]
+	case n == 3 && words[0].kind == tIdent && words[1].is(tPunct, ".") && words[2].kind == tIdent:
+		return textOrderColumns[strings.ToLower(words[2].text)]
+	case n >= 3 && (words[0].kw("lower") || words[0].kw("upper") || words[0].kw("pursae_lower") || words[0].kw("pursae_upper")) && words[1].is(tPunct, "("):
+		return matchClose(words, 1) == n-1
+	}
+	return false
+}
+
+// collateItem gives an ORDER BY item that sorts by a name the TextCollation (PostgreSQL sorts text by its
+// locale, SQLite by bytes). An item that names a collation keeps it.
+func collateItem(item []token) []token {
+	var pos []int // the item's words
+	for i, t := range item {
+		if t.kw("COLLATE") {
+			return item
+		}
+		if t.kind != tSpace {
+			pos = append(pos, i)
+		}
+	}
+	n := len(pos)
+	if n >= 2 && item[pos[n-2]].kw("NULLS") {
+		n -= 2
+	}
+	if n >= 1 && (item[pos[n-1]].kw("ASC") || item[pos[n-1]].kw("DESC")) {
+		n--
+	}
+	words := make([]token, 0, n)
+	for _, p := range pos[:n] {
+		words = append(words, item[p])
+	}
+	if n == 0 || !textOrderItem(words) {
+		return item
+	}
+	at := pos[n-1] + 1
+	out := append(clone(item[:at]), space(), ident("COLLATE"), space(), ident(TextCollation))
+	return append(out, item[at:]...)
+}
+
+// nullsItem appends NULLS LAST (ascending) or NULLS FIRST (DESC) to one ORDER BY item without NULLS, and
+// sorts an item that orders by a name with TextCollation (collateItem).
 func nullsItem(item []token) []token {
+	item = collateItem(item)
 	trimmed := trimSpace(item)
 	if len(trimmed) == 0 {
 		return item
