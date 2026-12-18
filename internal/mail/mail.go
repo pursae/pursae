@@ -351,5 +351,9 @@ func (m *Mailer) Send(ctx context.Context, msg Message) error {
 	if err := w.Close(); err != nil {
 		return err
 	}
-	return c.Quit()
+	// The server accepted the message with its reply to the end of DATA. A relay that then closes
+	// the connection without answering QUIT (or a deadline that runs out here) changes nothing about
+	// that: reporting it as a failure would have the queue send the same mail again.
+	_ = c.Quit()
+	return nil
 }
