@@ -60,7 +60,10 @@ Without `--domain` the site answers on `http://<server address>:8080`; put your 
 system without apt, install Caddy yourself: the script prints the `Caddyfile` block to use.
 
 Running the script again upgrades the binary to the latest (or `--version`) release and keeps
-`/etc/pursae/pursae.env` and the data. Day to day:
+`/etc/pursae/pursae.env` and the data. The port stays the one in that file (`--port` only applies to a first
+install; Caddy is pointed at the file's port). A `--domain` given later moves `PURSAE_ADDR` to `127.0.0.1` behind
+Caddy and adds `PURSAE_SITE_URL=https://<domain>` when the file has none; the previous file is kept as
+`pursae.env.bak`. Day to day:
 
 ```bash
 journalctl -u pursae -f                       # the log
