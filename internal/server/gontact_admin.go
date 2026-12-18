@@ -216,7 +216,7 @@ func (s *Server) gontactNotices(c *gin.Context) []notice {
 	var extra []notice
 	if c.Query("page") == "wpcf7" {
 		if n := s.gontactFailedMails(c); n > 0 {
-			extra = append(extra, notice{Type: "warning", Message: template.HTML(fmt.Sprintf("%d form submission(s) in the last 7 days could not be delivered by e-mail. See <a href=\"%s\">Entries</a>.", n, gontactAdminURL(gontactEntriesPage, url.Values{"mail_status": {"failed"}})))})
+			extra = append(extra, notice{Type: "warning", Message: template.HTML(fmt.Sprintf("%d form submission(s) in the last 7 days could not be delivered by e-mail. See <a href=\"%s\">Entries</a>.", n, gontactAdminURL(gontactEntriesPage, nil)))})
 		}
 	}
 	msg := map[string]string{"created": "Contact form created.", "saved": "Contact form saved.", "deleted": "Contact form deleted.",

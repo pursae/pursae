@@ -618,3 +618,30 @@ func TestGontactDefaultTemplateKeepsFieldLabels(t *testing.T) {
 		t.Fatalf("administrator's template changed:\n%q", admin.Form)
 	}
 }
+
+// On a Turkish site the default form, its messages and both e-mails are in Turkish and the form
+// carries the site locale (CF7 builds them with __()); the field names and mail tags do not change.
+func TestGontactDefaultFormInSiteLanguage(t *testing.T) {
+	_, _, srv := gontactSetup(t, true)
+	en := srv.gontactDefaultForm()
+	if en.Locale != "en_US" || en.Form != gfDefaultFormTemplate {
+		t.Fatalf("English site: locale %q, form changed: %v", en.Locale, en.Form != gfDefaultFormTemplate)
+	}
+	gooTRSetup(t, srv)
+	f := srv.gontactDefaultForm()
+	if f.Locale != "tr_TR" {
+		t.Errorf("locale %q, want tr_TR", f.Locale)
+	}
+	for _, want := range []string{"Adınız", "[text* your-name autocomplete:name]", "[email* your-email autocomplete:email]", `[submit "Gönder"]`} {
+		if !strings.Contains(f.Form, want) {
+			t.Errorf("form lacks %q:\n%s", want, f.Form)
+		}
+	}
+	if f.Messages["mail_sent_ok"] != "Mesajınız için teşekkürler. Mesajınız gönderildi." {
+		t.Errorf("mail_sent_ok = %q", f.Messages["mail_sent_ok"])
+	}
+	if !strings.Contains(f.Mail.Body, "Gönderen: [your-name] [your-email]") || !strings.Contains(f.Mail.Body, "([_site_title] [_site_url])") ||
+		!strings.Contains(f.Mail2.Body, "[your-message]") || strings.Contains(f.Mail2.Body, "This email is a receipt") {
+		t.Errorf("mail bodies not in Turkish:\n%s\n---\n%s", f.Mail.Body, f.Mail2.Body)
+	}
+}

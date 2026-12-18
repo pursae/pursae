@@ -389,9 +389,14 @@ func (s *Server) maintAdminPost(c *gin.Context) {
 			}
 		}
 		if c.PostForm("action") == "notify" {
-			n, err := s.maintNotifySubscribers(c, c.PostForm("notify_subject"), c.PostForm("notify_body"))
-			if err != nil || strings.TrimSpace(c.PostForm("notify_subject")) == "" || strings.TrimSpace(c.PostForm("notify_body")) == "" {
+			// Checked before anything is queued: an empty announcement must not go out and mark everyone told.
+			if strings.TrimSpace(c.PostForm("notify_subject")) == "" || strings.TrimSpace(c.PostForm("notify_body")) == "" {
 				c.Redirect(http.StatusFound, back+"&mtnc-error="+url.QueryEscape("Enter a subject and a message to notify the subscribers."))
+				return
+			}
+			n, err := s.maintNotifySubscribers(c, c.PostForm("notify_subject"), c.PostForm("notify_body"))
+			if err != nil {
+				c.Redirect(http.StatusFound, back+"&mtnc-error="+url.QueryEscape("The subscribers could not be notified."))
 				return
 			}
 			c.Redirect(http.StatusFound, back+"&mtnc-msg=notified&mtnc-count="+strconv.Itoa(n))
@@ -408,7 +413,7 @@ func (s *Server) maintAdminPost(c *gin.Context) {
 		c.Redirect(http.StatusFound, "/wp-admin/admin?page=maintenance")
 		return
 	}
-	if err := s.maintSave(c, st); err != nil {
+	if err := s.maintSaveNotify(c, st); err != nil {
 		c.String(http.StatusInternalServerError, internalError(c, err))
 		return
 	}

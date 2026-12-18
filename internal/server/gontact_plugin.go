@@ -232,6 +232,17 @@ const gfDefaultFormTemplate = `<label> Your name
 
 [submit "Submit"]`
 
+// gontactDefaultTemplate is gfDefaultFormTemplate with its labels in the site language (CF7 builds
+// the default form with __()); the field names stay, so mail tags keep working.
+func gontactDefaultTemplate(t func(string) string) string {
+	q := strings.NewReplacer(`"`, "", "[", "(", "]", ")") // a label must not open a tag or end the submit value
+	return "<label> " + t("Your name") + "\n    [text* your-name autocomplete:name] </label>\n\n" +
+		"<label> " + t("Your email") + "\n    [email* your-email autocomplete:email] </label>\n\n" +
+		"<label> " + t("Subject") + "\n    [text* your-subject] </label>\n\n" +
+		"<label> " + t("Your message (optional)") + "\n    [textarea your-message] </label>\n\n" +
+		`[submit "` + q.Replace(t("Submit")) + `"]`
+}
+
 // gontactFromEmail is WPCF7_ContactFormTemplate::from_email().
 func (s *Server) gontactFromEmail() string {
 	admin := s.settings.String("admin_email")
@@ -246,24 +257,36 @@ func (s *Server) gontactFromEmail() string {
 	return "wordpress@" + host
 }
 
-// gontactDefaultForm is a new form filled with CF7's default templates.
+// gontactDefaultForm is a new form filled with CF7's default templates, in the site language
+// (form labels, messages and both e-mails; CF7 translates them with __() and stores the locale).
 func (s *Server) gontactDefaultForm() *gfForm {
+	loc := s.siteLocale()
+	t := func(v string) string { return v }
+	if s.lang != nil && loc != "" && loc != "en_US" {
+		if cat := s.lang.Catalog(loc); !cat.Empty() {
+			t = cat.T
+		}
+	}
+	if loc == "" {
+		loc = "en_US"
+	}
 	from := "[_site_title] <" + s.gontactFromEmail() + ">"
-	f := &gfForm{Locale: "en_US", Form: gfDefaultFormTemplate, Messages: map[string]string{}}
+	f := &gfForm{Locale: loc, Form: gontactDefaultTemplate(t), Messages: map[string]string{}}
+	site := "[_site_title] [_site_url]"
 	f.Mail = gfMail{
 		Subject: `[_site_title] "[your-subject]"`, Sender: from, Recipient: "[_site_admin_email]",
-		Body: "From: [your-name] [your-email]\nSubject: [your-subject]\n\nMessage Body:\n[your-message]\n\n-- \n" +
-			"This is a notification that a contact form was submitted on your website ([_site_title] [_site_url]).",
+		Body: t("From:") + " [your-name] [your-email]\n" + t("Subject:") + " [your-subject]\n\n" + t("Message Body:") + "\n[your-message]\n\n-- \n" +
+			fmt.Sprintf(t("This is a notification that a contact form was submitted on your website (%s)."), site),
 		AdditionalHeaders: "Reply-To: [your-email]",
 	}
 	f.Mail2 = gfMail{
 		Subject: `[_site_title] "[your-subject]"`, Sender: from, Recipient: "[your-email]",
-		Body: "Message Body:\n[your-message]\n\n-- \n" +
-			"This email is a receipt for your contact form submission on our website ([_site_title] [_site_url]) in which your email address was used. If that was not you, please ignore this message.",
+		Body: t("Message Body:") + "\n[your-message]\n\n-- \n" +
+			fmt.Sprintf(t("This email is a receipt for your contact form submission on our website (%s) in which your email address was used. If that was not you, please ignore this message."), site),
 		AdditionalHeaders: "Reply-To: [_site_admin_email]",
 	}
 	for _, m := range gfMessageDefs {
-		f.Messages[m.Key] = m.Default
+		f.Messages[m.Key] = t(m.Default)
 	}
 	return f
 }

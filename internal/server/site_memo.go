@@ -533,7 +533,7 @@ func contentListsOthers(content string) bool {
 // built without a memo (or with Pursae Multi Language, whose switchers list translations) keeps "widgets".
 func (s *Server) pageCacheDeps(ctx context.Context) (widgets bool, deps []string) {
 	m := viewMemoFrom(ctx)
-	if m == nil || s.golylangOn() {
+	if m == nil {
 		return true, nil
 	}
 	m.mu.Lock()
@@ -542,7 +542,9 @@ func (s *Server) pageCacheDeps(ctx context.Context) (widgets bool, deps []string
 		deps = append(deps, t)
 	}
 	sort.Strings(deps)
-	return m.widgets, deps
+	// The language switcher lists translations: "widgets" is forced, but the page keeps its other
+	// tags (media:<id>), so changing or deleting an image it shows still drops it.
+	return m.widgets || s.golylangOn(), deps
 }
 
 // attachmentsByIDs loads attachments with their sizes in one query (through the request memo when

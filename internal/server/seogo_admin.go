@@ -927,7 +927,7 @@ func (s *Server) seogoRedirectionsPost(c *gin.Context) (string, error) {
 		default:
 			_, err = s.store.Pool.Exec(ctx, `UPDATE redirects SET status = 'inactive' WHERE id = ANY($1)`, nums)
 		}
-		s.seogoRedirectsChanged()
+		s.seogoRedirectsChanged(ctx)
 		return fmt.Sprintf("%d redirection(s) updated.", len(nums)), err
 	case "import":
 		f, _, err := c.Request.FormFile("file")
@@ -958,6 +958,14 @@ func (s *Server) seogoImportRedirects(ctx context.Context, data []byte) (int, er
 		return 0, fmt.Errorf("the CSV could not be read: %v", err)
 	}
 	n := 0
+	s.seogoRedirectBatch(ctx, func(ctx context.Context) {
+		n = s.seogoImportRedirectRows(ctx, recs)
+	})
+	return n, nil
+}
+
+func (s *Server) seogoImportRedirectRows(ctx context.Context, recs [][]string) int {
+	n := 0
 	for i, rec := range recs {
 		if len(rec) < 2 || (i == 0 && strings.EqualFold(strings.TrimSpace(rec[0]), "source")) {
 			continue
@@ -978,7 +986,7 @@ func (s *Server) seogoImportRedirects(ctx context.Context, data []byte) (int, er
 			n++
 		}
 	}
-	return n, nil
+	return n
 }
 
 func (s *Server) seogoExportRedirects(c *gin.Context) {

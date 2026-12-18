@@ -303,3 +303,191 @@ func TestMaintenanceWebBuilderPage(t *testing.T) {
 		t.Error("an unpublished template must fall back to the built-in page")
 	}
 }
+
+// Payment providers' notifications and the return from the bank pass the gate in both modes: an
+// answer with the maintenance page would lose the notification (Coming Soon even answers 200).
+func TestMaintenancePaymentCallbacksPass(t *testing.T) {
+	ts, _, srv := maintenanceSite(t)
+	base := ts.URL
+	if err := srv.settings.Set(context.Background(), map[string]any{gooSetting: true}); err != nil {
+		t.Fatal(err)
+	}
+	for _, mode := range []string{"maintenance", "coming_soon"} {
+		maintEdit(t, srv, func(st *maintSettings) { st.Enabled, st.Mode = true, mode })
+		for _, u := range []string{"/wc-api/goo_nosuch/", "/?wc-api=goo_nosuch", "/wc-api/goo_nosuch/?pay=notify"} {
+			resp, err := http.Post(base+u, "application/json", strings.NewReader("{}"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			b := bodyOf(resp)
+			resp.Body.Close()
+			if resp.StatusCode != http.StatusBadRequest || strings.Contains(b, "mtnc-main") || strings.TrimSpace(b) != "-1" {
+				t.Errorf("%s %s: %d %.80q, want the store's 400 -1", mode, u, resp.StatusCode, b)
+			}
+		}
+		// Other pages stay closed, a wc-api parameter on a page path included.
+		if r := anonGet(t, base+"/sample-page/?wc-api=x"); !strings.Contains(bodyOf(r), "mtnc-main") {
+			t.Errorf("%s: a page with ?wc-api= passed the gate (%d)", mode, r.StatusCode)
+		}
+	}
+	// Without Pursae Commerce the path is just a page and stays closed.
+	_ = srv.settings.Set(context.Background(), map[string]any{gooSetting: false})
+	if r := anonGet(t, base+"/wc-api/goo_nosuch/"); !strings.Contains(bodyOf(r), "mtnc-main") {
+		t.Errorf("commerce off: /wc-api/ passed the gate (%d)", r.StatusCode)
+	}
+}
+
+// A visitor let through a closed site (secret link, site password, IP list) gets the real page
+// without it entering the page cache or a proxy / Cloudflare in front; the scheduled start purges.
+func TestMaintenanceBypassIsPrivate(t *testing.T) {
+	ts, _, srv := maintenanceSite(t)
+	base := ts.URL
+	ctx := context.Background()
+	if err := srv.settings.Set(ctx, map[string]any{"wpgo_cache_enabled": true, "wpgo_cf_mode": cfModeManual}); err != nil {
+		t.Fatal(err)
+	}
+	srv.configureCache()
+	maintEdit(t, srv, func(st *maintSettings) { st.Enabled, st.Mode, st.SecretKey = true, "coming_soon", "k" })
+	var ck *http.Cookie
+	for _, x := range anonGet(t, base+"/?k").Cookies() {
+		if x.Name == maintAccessCookie {
+			ck = x
+		}
+	}
+	if ck == nil {
+		t.Fatal("no access cookie")
+	}
+	for i := 0; i < 2; i++ {
+		r := anonGet(t, base+"/", ck)
+		if strings.Contains(bodyOf(r), "mtnc-main") || r.StatusCode != http.StatusOK {
+			t.Fatalf("request %d: the access cookie did not open the site (%d)", i, r.StatusCode)
+		}
+		if cc := r.Header.Get("Cache-Control"); !strings.Contains(cc, "private") || !strings.Contains(cc, "no-store") {
+			t.Errorf("request %d: Cache-Control %q, want private, no-store", i, cc)
+		}
+		if v := r.Header.Get("Cloudflare-CDN-Cache-Control"); v != "no-store" {
+			t.Errorf("request %d: Cloudflare-CDN-Cache-Control %q", i, v)
+		}
+		if v := r.Header.Get("X-WPGo-Cache"); v == "hit" {
+			t.Errorf("request %d: served from the page cache", i)
+		}
+	}
+	// Visitors without access still get the maintenance page, never the page the cookie holder saw.
+	if r := anonGet(t, base+"/"); !strings.Contains(bodyOf(r), "mtnc-main") {
+		t.Fatal("the real page leaked to a visitor without access")
+	}
+
+	// Scheduled start: a page cached while the site was open is purged when the start arrives.
+	maintEdit(t, srv, func(st *maintSettings) { st.Enabled, st.StartDate = false, "" })
+	anonGet(t, base+"/")
+	if r := anonGet(t, base+"/"); r.Header.Get("X-WPGo-Cache") != "hit" {
+		t.Fatalf("the open site's front page is not cached: %q", r.Header.Get("X-WPGo-Cache"))
+	}
+	start := time.Now().In(srv.loc()).Add(-time.Minute).Format("2006-01-02T15:04")
+	// Written without maintSave (which purges itself), as if the setting had been saved long ago.
+	st := srv.maintLoad()
+	st.Enabled, st.StartDate = true, start
+	if err := srv.settings.Set(ctx, map[string]any{maintOptions: st}); err != nil {
+		t.Fatal(err)
+	}
+	purged := 0
+	srv.onPurgeAll = func(context.Context) { purged++ }
+	srv.maintTick(ctx)
+	if purged != 1 {
+		t.Errorf("maintTick at the scheduled start purged the cache %d times, want 1", purged)
+	}
+	if r := anonGet(t, base+"/"); !strings.Contains(bodyOf(r), "mtnc-main") {
+		t.Error("the open site's cached page is served after the scheduled start")
+	}
+	srv.maintTick(ctx)
+	if purged != 1 {
+		t.Error("the scheduled start purged the cache more than once")
+	}
+}
+
+// Ending maintenance from the settings screen tells the subscribers; requests that end the countdown
+// at the same moment mail each subscriber once; an empty announcement is refused before anything is
+// queued; an address told before is told again after subscribing again.
+func TestMaintenanceSubscriberNotifyPaths(t *testing.T) {
+	ts, c, srv := maintenanceSite(t)
+	base := ts.URL
+	ctx := context.Background()
+	maintSaveTab(t, c, base, "modules", url.Values{"subscribe": {"1"}, "notify_on_open": {"1"},
+		"notify_subject": {"Open"}, "notify_body": {"We are open"}})
+	if err := maintEnsureTable(ctx, srv.store); err != nil {
+		t.Fatal(err)
+	}
+	add := func(emails ...string) {
+		for _, e := range emails {
+			if _, err := srv.store.Pool.Exec(ctx, `INSERT INTO maintenance_subscribers (email, consent, pending) VALUES ($1, true, false)`, e); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	add("a@example.test", "b@example.test", "c@example.test")
+	openMails := func() int {
+		n := 0
+		for _, j := range mailJobs(t, srv) {
+			if j["Subject"] == "Open" {
+				n++
+			}
+		}
+		return n
+	}
+	maintEdit(t, srv, func(st *maintSettings) { st.Enabled = true })
+	// The General tab's checkbox switched off: all three are told.
+	maintSaveTab(t, c, base, "general", url.Values{"mode": {"maintenance"}})
+	if srv.maintLoad().Enabled {
+		t.Fatal("the form did not switch maintenance off")
+	}
+	if n := openMails(); n != 3 {
+		t.Fatalf("mails after switching off on the settings screen: %d, want 3", n)
+	}
+
+	// Countdown end reached by many requests at once: one mail per subscriber.
+	_, _ = srv.store.Pool.Exec(ctx, `UPDATE maintenance_subscribers SET notified_at = NULL`)
+	before := openMails()
+	fmtT := time.Now().In(srv.loc()).Add(-time.Minute).Format("2006-01-02T15:04")
+	maintEdit(t, srv, func(st *maintSettings) {
+		st.Enabled, st.Countdown, st.AutoDisable, st.CountdownEnd = true, true, true, fmtT
+	})
+	done := make(chan struct{})
+	for i := 0; i < 20; i++ {
+		go func() { srv.maintClosed(ctx); done <- struct{}{} }()
+	}
+	for i := 0; i < 20; i++ {
+		<-done
+	}
+	if n := openMails() - before; n != 3 {
+		t.Fatalf("mails when the countdown ended under 20 requests: %d, want 3", n)
+	}
+
+	// An empty announcement is refused and nobody is marked as told.
+	_, _ = srv.store.Pool.Exec(ctx, `UPDATE maintenance_subscribers SET notified_at = NULL`)
+	_, body, _ := get(t, c, base+"/wp-admin/admin?page=maintenance&tab=subscribers")
+	_, _, loc := post(t, c, base+"/wp-admin/admin?page=maintenance", url.Values{"_wpnonce": {formNonce(t, body)}, "tab": {"subscribers"},
+		"action": {"notify"}, "notify_subject": {""}, "notify_body": {"x"}})
+	if !strings.Contains(loc, "mtnc-error") {
+		t.Errorf("empty subject accepted: %s", loc)
+	}
+	var told int
+	_ = srv.store.Pool.QueryRow(ctx, `SELECT count(*) FROM maintenance_subscribers WHERE notified_at IS NOT NULL`).Scan(&told)
+	if told != 0 {
+		t.Errorf("%d subscribers marked told by a refused announcement", told)
+	}
+
+	// Subscribing again after being told: told again at the next opening.
+	_, _ = srv.store.Pool.Exec(ctx, `UPDATE maintenance_subscribers SET notified_at = now()`)
+	maintEdit(t, srv, func(st *maintSettings) { st.Enabled, st.Countdown, st.AutoDisable = true, false, false })
+	b := bodyOf(anonGet(t, base+"/"))
+	nonce := regexp.MustCompile(`name="_wpnonce" value="([^"]+)"`).FindStringSubmatch(b)[1]
+	anon := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	resp, err := anon.PostForm(base+"/wp-admin/admin-post?action=mtnc_subscribe", url.Values{"_wpnonce": {nonce}, "email": {"a@example.test"}, "_wp_http_referer": {"/"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	if n, _ := srv.maintNotifySubscribers(ctx, "Again", "x"); n != 1 {
+		t.Errorf("re-subscribed address told %d times, want 1", n)
+	}
+}

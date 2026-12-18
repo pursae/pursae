@@ -470,7 +470,7 @@ func gooWLRoute(s *Server, c *gin.Context, path string) bool {
 		c.Redirect(http.StatusSeeOther, gooXCSafeReferer(c, s.gooWLPageURL(ctx)))
 		return true
 	}
-	if !s.checkNonce(c, gooWLNonce) {
+	if !s.guestCachedFormOK(c, gooWLNonce, c.PostForm("_wpnonce"), c.Query("_wpnonce")) {
 		return fail(http.StatusForbidden, "Your session has expired. Please reload the page and try again.", nil)
 	}
 	if s.gooExtBool(gooWLKey, "require_login") && currentUser(c) == nil {

@@ -759,7 +759,7 @@ func (s *Server) gooRetention(ctx context.Context) {
 	}
 	if months := s.gooOptInt("anonymize_completed_orders"); months > 0 {
 		_, _ = s.store.Pool.Exec(ctx, `UPDATE goo_orders SET billing = '{}', shipping = '{}', billing_email = '', customer_ip = '', user_agent = '',
-			meta = meta || '{"_anonymized":true}' WHERE type = 'shop_order' AND status = 'completed' AND NOT (meta ? '_anonymized')
+			meta = (meta `+gooOrderPersonalMetaDrop+`) || '{"_anonymized":true}' WHERE type = 'shop_order' AND status = 'completed' AND NOT (meta ? '_anonymized')
 			AND date_completed < now() - make_interval(months => $1)`, months)
 	}
 }

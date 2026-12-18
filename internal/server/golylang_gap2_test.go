@@ -342,3 +342,75 @@ func TestXLIFFFileShapeLimits(t *testing.T) {
 		t.Errorf("empty groups past the limit: %s", why)
 	}
 }
+
+// An XLIFF file that covers an existing translation only in part keeps the translation's own text:
+// a file with just the title used to turn a hand-translated German body back into the English
+// source. The previous text is kept as a revision.
+func TestPllXLIFFPartialKeepsExistingTranslation(t *testing.T) {
+	ts, c, srv := testServerBuilderOff(t)
+	base := ts.URL
+	installAndLogin(t, ts, c)
+	golylangToggle(t, c, base, "activate")
+	pllAddLanguage(t, c, base, "English", "en_US", "en", "us")
+	pllAddLanguage(t, c, base, "Deutsch", "de_DE", "de", "de")
+	ctx := context.Background()
+	id, _ := pllCreatePost(t, c, base, "?lang=en", "Garden tips")
+	src, _ := srv.store.GetPost(ctx, id)
+	admin, err := srv.store.UserByID(ctx, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	exportFor := func() string {
+		_, body, _ := get(t, c, base+"/wp-admin/edit")
+		nonce := regexp.MustCompile(`name="_wpnonce" value="([^"]+)"`).FindStringSubmatch(body)[1]
+		q := url.Values{"post_type": {"post"}, "action": {pllBulkXLIFF}, "pll_to": {"de"}, "bulk_action": {"Apply"}, "_wpnonce": {nonce}, "post[]": {itoa64(id)}}
+		resp, err := c.Get(base + "/wp-admin/edit?" + q.Encode())
+		if err != nil {
+			t.Fatal(err)
+		}
+		raw, _ := io.ReadAll(resp.Body)
+		resp.Body.Close()
+		return string(raw)
+	}
+	apply := func(x string) {
+		doc, err := parseXLIFF(strings.NewReader(x))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if done, skipped := srv.pllXLIFFApply(ctx, doc, admin, nil); done != 1 {
+			t.Fatalf("apply: %d %v", done, skipped)
+		}
+	}
+	raw := exportFor()
+	// A complete file creates the translation.
+	apply(regexp.MustCompile(`(?s)<source>(.*?)</source><target state="needs-translation"></target>`).ReplaceAllString(raw, `<source>$1</source><target state="translated">DE:$1</target>`))
+	de := srv.pllTranslations(ctx, pllPost, id)["de"]
+	if de == 0 {
+		t.Fatal("no German translation")
+	}
+	hand := "<!-- wp:paragraph -->\n<p>Von Hand übersetzter Text</p>\n<!-- /wp:paragraph -->"
+	if _, err := srv.store.Pool.Exec(ctx, `UPDATE posts SET content = $2, status = 'publish' WHERE id = $1`, de, hand); err != nil {
+		t.Fatal(err)
+	}
+	var revs int
+	_ = srv.store.Pool.QueryRow(ctx, `SELECT count(*) FROM post_revisions WHERE post_id = $1`, de).Scan(&revs)
+	// A file with the title only.
+	titleOnly := strings.Replace(raw, `<source>`+src.Title+`</source><target state="needs-translation"></target>`,
+		`<source>`+src.Title+`</source><target state="translated">Gartentipps (neu)</target>`, 1)
+	if titleOnly == raw {
+		t.Fatalf("no title unit in the export:\n%s", raw)
+	}
+	apply(titleOnly)
+	p, _ := srv.store.GetPost(ctx, de)
+	if p.Title != "Gartentipps (neu)" {
+		t.Errorf("title %q, want the file's", p.Title)
+	}
+	if !strings.Contains(p.Content, "Von Hand übersetzter Text") {
+		t.Errorf("the hand-made translation was replaced: %q", p.Content)
+	}
+	var after int
+	_ = srv.store.Pool.QueryRow(ctx, `SELECT count(*) FROM post_revisions WHERE post_id = $1`, de).Scan(&after)
+	if after != revs+1 {
+		t.Errorf("revisions %d -> %d, want the previous text kept", revs, after)
+	}
+}

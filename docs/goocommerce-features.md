@@ -43,7 +43,8 @@ into the cart, without the sign-up fee or a new free trial). Store managers add 
 prices / quantities, add or remove line items (one line always stays), change the customer, and use "Process renewal" on the Edit Subscription screen.
 
 **Product Add-Ons details.** File uploads (`/?goo-ajax=addon_upload`) need the nonce printed on the product page
-(`goo-addon-upload`), are limited to 20 stored files per client address per 10 minutes, and the daily job deletes
+(`goo-addon-upload`; a guest's same-site upload is accepted without a valid one, because a page from the page
+cache keeps its nonce after it expired, and the wishlist button works the same way), are limited to 20 stored files per client address per 10 minutes, and the daily job deletes
 uploads older than 24 hours that no cart session or order item references. A field can be shown conditionally
 (`condition_field` / `condition_value`: another field's title and the option label or text that reveals it; hidden
 fields are neither required nor stored). Date pickers take `date_min_days` (earliest = today + N days) and

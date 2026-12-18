@@ -134,7 +134,7 @@ func (s *Server) sitemapPages(ctx context.Context, provider, subtype string) int
 		}
 		return pagesOf(n)
 	case "taxonomies":
-		_, n, err := s.store.QueryTerms(ctx, store.TermQuery{Taxonomy: subtype, HideEmpty: true, PerPage: 1, Page: 1})
+		_, n, err := s.store.QueryTerms(ctx, store.TermQuery{Taxonomy: subtype, HideEmpty: true, Hierarchical: true, PerPage: 1, Page: 1})
 		if err != nil {
 			return 0
 		}
@@ -208,7 +208,7 @@ func (s *Server) sitemapURLs(ctx context.Context, provider, subtype string, page
 			out = append(out, sitemapEntry{Loc: loc, Mod: p.ModifiedAt})
 		}
 	case "taxonomies":
-		terms, _, _ := s.store.QueryTerms(ctx, store.TermQuery{Taxonomy: subtype, HideEmpty: true, OrderBy: "id", PerPage: sitemapMaxURLs, Page: page})
+		terms, _, _ := s.store.QueryTerms(ctx, store.TermQuery{Taxonomy: subtype, HideEmpty: true, Hierarchical: true, OrderBy: "id", PerPage: sitemapMaxURLs, Page: page})
 		for _, t := range terms {
 			if s.sitemapGooTaxonomy(subtype) {
 				out = append(out, sitemapEntry{Loc: s.gooTermLink(ctx, t)})

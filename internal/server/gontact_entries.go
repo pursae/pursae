@@ -175,6 +175,24 @@ type gontactMailJob struct {
 	Entry int64 `json:"gontact_entry,omitempty"`
 }
 
+// gontactJobFinished records the outcome of a wp_mail job on its contact form entry: a mail queued
+// again by the rate limit leaves the entry queued (the new job carries the entry), one that was
+// deliberately not sent marks it skipped, anything else is gontactJobDelivered.
+func (s *Server) gontactJobFinished(ctx context.Context, p map[string]any, run *mailJobRun, err error) {
+	if err == nil && run != nil {
+		if run.requeued {
+			return
+		}
+		if run.notSent {
+			if id, _ := p["gontact_entry"].(float64); id > 0 {
+				s.gontactEntryMailStatus(ctx, int64(id), "skipped")
+			}
+			return
+		}
+	}
+	s.gontactJobDelivered(ctx, p, err)
+}
+
 // gontactJobDelivered is called by the wp_mail handler with the job's result.
 func (s *Server) gontactJobDelivered(ctx context.Context, p map[string]any, err error) {
 	id, _ := p["gontact_entry"].(float64)
@@ -199,14 +217,22 @@ func (s *Server) gontactEntriesCleanup(ctx context.Context) error {
 	if days <= 0 {
 		return nil
 	}
+	// The entries' retention also covers the copies in mails that could not be delivered.
+	if _, err := s.store.Pool.Exec(ctx, `DELETE FROM jobs WHERE name = 'wp_mail' AND status = 'failed' AND payload ? 'gontact_entry'
+		AND updated_at < now() - make_interval(days => $1)`, days); err != nil {
+		return err
+	}
 	_, err := s.store.Pool.Exec(ctx, `DELETE FROM gontact_entries WHERE created_at < now() - make_interval(days => $1)`, days)
 	return err
 }
 
-// gontactFailedMails counts entries whose mail failed in the last 7 days.
+// gontactMailCapped is the mail status of an entry whose mail the flood limit (notifyMailAllowed) held back.
+const gontactMailCapped = "capped"
+
+// gontactFailedMails counts entries whose mail failed, or was held back by the flood limit, in the last 7 days.
 func (s *Server) gontactFailedMails(ctx context.Context) int {
 	var n int
-	_ = s.store.Pool.QueryRow(ctx, `SELECT count(*) FROM gontact_entries WHERE mail_status = 'failed' AND created_at > now() - interval '7 days'`).Scan(&n)
+	_ = s.store.Pool.QueryRow(ctx, `SELECT count(*) FROM gontact_entries WHERE mail_status IN ('failed', 'capped') AND created_at > now() - interval '7 days'`).Scan(&n)
 	return n
 }
 
@@ -332,7 +358,7 @@ func gontactEntryWhere(formID int64, mailStatus, search string) (string, []any) 
 		args = append(args, formID)
 		conds = append(conds, "form_id = $"+strconv.Itoa(len(args)))
 	}
-	if mailStatus == "queued" || mailStatus == "sent" || mailStatus == "failed" || mailStatus == "skipped" {
+	if mailStatus == "queued" || mailStatus == "sent" || mailStatus == "failed" || mailStatus == "skipped" || mailStatus == gontactMailCapped {
 		args = append(args, mailStatus)
 		conds = append(conds, "mail_status = $"+strconv.Itoa(len(args)))
 	}
