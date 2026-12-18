@@ -28,6 +28,12 @@ Users can be limited to **all users**, **chosen roles** or **picked users**; the
 `users` (2FA devices, memberships …) follow the same filter. Posts written by users left out go to the
 administrator who restores.
 
+Restoring the Users & roles part of such an archive **merges** it: the archive's accounts (and the rows that hang
+on them) are added or replaced by id, and every other account of the site stays, with its roles and content. The
+site's roles stay as they are; a role of the archive the site lacks is added, and role links follow the role's
+slug. An archive account whose login, e-mail or author slug belongs to another account of the site stops the
+restore before anything changes.
+
 `sessions`, `transients`, `jobs` and `schema_migrations` are never exported.
 
 Selecting a part also pulls in every table that depends on it through `ON DELETE CASCADE` (restoring
@@ -61,7 +67,7 @@ form (`https:\/\/…`), is rewritten to this site's address in all restored rows
 An archive from a newer schema than the site's is refused. Columns missing from the archive take their
 defaults; columns the site no longer has are ignored.
 
-Restoring users replaces the sessions: everyone, including the administrator running it, logs in again with the
+Restoring all users replaces the sessions: everyone, including the administrator running it, logs in again with the
 backup's accounts. Restoring plugins needs a restart of Pursae to load the packages. Restored packages are
 checked like an install (signed by a key this site trusts, compatible, the plugin their row names); one that
 fails is deactivated with the reason on the Plugins screen. `content:html` and `admin:scripts` stay granted
@@ -88,7 +94,7 @@ The **Schedule** tab turns on automatic local backups:
   deletes the oldest scheduled archives beyond *Keep*. Manual backups, uploads and safety snapshots are never
   pruned. If another backup or restore is running, the run fails and the error is shown under *Last scheduled
   backup* (`backup_manager_schedule_last`).
-* A restore keeps this site's schedule options.
+* A restore keeps this site's schedule options (frequency, hour, retention, parts, e-mail choice and last run).
 
 ## Remote storage
 
@@ -158,6 +164,9 @@ the option and is shown read-only.
   the job log warns about it and the manifest records `remote_only`.
 * A restore unpacks files into a staging folder next to their target first; the database is replaced only
   after that succeeds, and only renames follow.
+* A restore stopped with the process (a crash or restart) cannot clean up after itself. Staging folders
+  (`.wpgo-restore-<part>-*`) older than 12 hours are deleted when the Backup Manager lists its archives; folders of
+  previous files (`.wpgo-restore-old-*`) are kept and named in a warning on the Backup Manager screen.
 * Scheduled backups: hourly, daily or weekly, with a time of day (site time zone) and an e-mail to the
   admin address on failure (or after every run).
 * One backup or restore runs at a time; progress is polled from `action=status`.
