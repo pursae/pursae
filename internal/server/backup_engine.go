@@ -501,6 +501,9 @@ func (s *Server) bmgrRunBackup(ctx context.Context, j *bmgrJob, sel bmgrSelectio
 	if err := f.Close(); err != nil {
 		return "", err
 	}
+	if _, err := bmgrReadManifest(tmp); err != nil { // what a restore, the list and the pruning will read
+		return "", fmt.Errorf("the new archive cannot be read back: %w", err)
+	}
 	if err := os.Rename(tmp, filepath.Join(dir, name)); err != nil {
 		return "", err
 	}
@@ -559,6 +562,18 @@ func bmgrReadManifest(file string) (*bmgrManifest, error) {
 	return bmgrManifestOf(&zr.Reader)
 }
 
+// bmgrManifestLimit is the most of manifest.json that is read. The manifest lists a checksum for every
+// entry of the archive, so it grows with them: a fixed bound refused the archives of sites with a few
+// hundred thousand files. The bound follows the entries the archive really has (each name could be
+// JSON-escaped to six times its length), so a crafted manifest still cannot claim more.
+func bmgrManifestLimit(zr *zip.Reader) int64 {
+	n := int64(32 << 20)
+	for _, f := range zr.File {
+		n += int64(6*len(f.Name)) + 256
+	}
+	return n
+}
+
 func bmgrManifestOf(zr *zip.Reader) (*bmgrManifest, error) {
 	for _, f := range zr.File {
 		if f.Name != "manifest.json" {
@@ -570,7 +585,7 @@ func bmgrManifestOf(zr *zip.Reader) (*bmgrManifest, error) {
 		}
 		defer rc.Close()
 		var m bmgrManifest
-		if err := json.NewDecoder(io.LimitReader(rc, 32<<20)).Decode(&m); err != nil {
+		if err := json.NewDecoder(io.LimitReader(rc, bmgrManifestLimit(zr))).Decode(&m); err != nil {
 			return nil, errors.New("the manifest is damaged")
 		}
 		if m.Format < 1 || m.Format > bmgrFormat {
