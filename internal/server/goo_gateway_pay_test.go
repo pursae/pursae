@@ -20,15 +20,16 @@ import (
 // gooFakePay is a provider for the bridge's tests. A callback is "signed" when it carries sig=ok; its
 // status, amount and currency come from the callback itself (status, amount, cur).
 type gooFakePay struct {
-	mu        sync.Mutex
-	mode      string // Start: redirect, form, embed, badhost
-	lastStart pay.StartRequest
-	query     *pay.Result
-	queryErr  error
-	refundErr error
-	refunds   []pay.RefundRequest
-	inflight  atomic.Int32
-	maxIn     atomic.Int32
+	mu           sync.Mutex
+	mode         string // Start: redirect, form, embed, badhost
+	lastStart    pay.StartRequest
+	query        *pay.Result
+	queryErr     error
+	refundErr    error
+	refundStatus pay.Status // what Refund answers; "" is success
+	refunds      []pay.RefundRequest
+	inflight     atomic.Int32
+	maxIn        atomic.Int32
 }
 
 func (f *gooFakePay) Start(ctx context.Context, r pay.StartRequest) (*pay.StartResult, error) {
@@ -106,7 +107,11 @@ func (f *gooFakePay) Refund(ctx context.Context, r pay.RefundRequest) (*pay.Resu
 	if f.refundErr != nil {
 		return nil, f.refundErr
 	}
-	return &pay.Result{Status: pay.StatusSuccess, TxnID: "rf_" + r.RefundRef, PaidAmount: r.Amount}, nil
+	st := pay.StatusSuccess
+	if f.refundStatus != "" {
+		st = f.refundStatus
+	}
+	return &pay.Result{Status: st, TxnID: "rf_" + r.RefundRef, PaidAmount: r.Amount}, nil
 }
 
 func gooFakePaySpec(f *gooFakePay) pay.Spec {

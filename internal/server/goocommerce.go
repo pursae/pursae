@@ -661,9 +661,48 @@ func (s *Server) gooHourly(ctx context.Context) error {
 			}
 		}
 	}
+	s.gooReleaseUnpaidCoupons(ctx)
 	s.gooCleanupReservedStock(ctx)
 	s.gooFire(ctx, "hourly", nil)
 	return nil
+}
+
+// gooReleaseUnpaidCoupons gives back the coupon uses an unpaid checkout order claimed when it was placed
+// (gooProcessCheckout) once it has waited longer than the hold time (hold_stock_minutes, else 60
+// minutes, as WooCommerce's coupon hold), whatever the stock settings: an abandoned payment must not
+// spend a single-use coupon. The order stays pending; paying it later counts the uses again, and puts
+// the order on hold when a coupon has none left.
+func (s *Server) gooReleaseUnpaidCoupons(ctx context.Context) {
+	mins := s.gooOptInt("hold_stock_minutes")
+	if mins <= 0 {
+		mins = 60
+	}
+	rows, err := s.store.Pool.Query(ctx, `SELECT id FROM goo_orders o WHERE type = 'shop_order' AND status = 'pending' AND created_via = 'checkout'
+		AND coalesce((meta->>'_recorded_coupon_usage_counts')::boolean, false) AND date_modified < now() - make_interval(mins => $1)
+		AND NOT EXISTS (SELECT 1 FROM goo_payment_attempts a WHERE a.order_id = o.id AND a.status = 'paid')`, mins)
+	if err != nil {
+		return
+	}
+	var ids []int64
+	for rows.Next() {
+		var id int64
+		if rows.Scan(&id) == nil {
+			ids = append(ids, id)
+		}
+	}
+	rows.Close()
+	for _, id := range ids {
+		o, err := s.gooGetOrder(ctx, id)
+		if err != nil {
+			continue
+		}
+		_ = gooWithOrderLock(ctx, id, func(ctx context.Context) error {
+			if err := s.gooRefreshOrderState(ctx, o); err != nil || o.Status != "pending" {
+				return err // paid or cancelled meanwhile
+			}
+			return s.gooRecordCouponUsage(ctx, o, false, false)
+		})
+	}
 }
 
 // gooScheduledSales refreshes the stored active price of products whose sale started or ended

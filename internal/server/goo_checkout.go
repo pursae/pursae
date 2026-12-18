@@ -163,6 +163,12 @@ func gooPostedCheckout(form map[string][]string) *gooCheckoutData {
 func (s *Server) gooUpdateCustomerFromCheckout(c *gin.Context, d *gooCheckoutData) {
 	sess := s.gooSessionFor(c)
 	cu := &sess.Data.Customer
+	// A separate shipping address is taken only when the order is shipped to it (WC_Checkout's
+	// maybe_skip_fieldset): not for a cart that needs no shipping, nor when the store ships to the
+	// billing address only.
+	if d.ShipToDifferent && (s.gooOptString("ship_to_destination") == "billing_only" || !s.gooCartFor(c).NeedsShipping()) {
+		d.ShipToDifferent = false
+	}
 	for _, k := range gooAddressKeys {
 		if v, ok := d.Fields["billing_"+k]; ok {
 			cu.Billing[k] = v

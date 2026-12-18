@@ -152,7 +152,9 @@ func TestGooAnalyticsRESTAndWeeklySummary(t *testing.T) {
 		t.Errorf("orders/stats aov: %s", r.Raw)
 	}
 	r = get("/reports/products?after=" + day + "&before=" + day)
-	if rows, _ := r.Body.([]any); len(rows) != 1 || gooJ(rows[0], "extended_info", "name") != "Stat Hat" || gooJ(rows[0], "items_sold") != float64(3) {
+	// 3 sold, 1 refunded the same day: products are net of refunds, like the overview.
+	if rows, _ := r.Body.([]any); len(rows) != 1 || gooJ(rows[0], "extended_info", "name") != "Stat Hat" || gooJ(rows[0], "items_sold") != float64(2) ||
+		gooJ(rows[0], "net_revenue") != float64(50) || gooJ(rows[0], "orders_count") != float64(2) {
 		t.Errorf("products: %s", r.Raw)
 	}
 	if r = get("/reports/revenue/stats?interval=fortnight"); r.Code != http.StatusBadRequest {

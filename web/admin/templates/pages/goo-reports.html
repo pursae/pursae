@@ -19,7 +19,8 @@
 {{if .Legend}}<div class="chart-sidebar"><ul class="chart-legend">{{range .Legend}}<li style="border-color:{{.Color}}"><strong>{{.Value}}</strong> {{.Label}}</li>{{end}}</ul>
 {{if eq .Report "sales_by_product"}}<ul class="chart-widgets"><li class="chart-widget"><h4>Product search</h4><div class="section"><form method="get" action="/wp-admin/goocommerce">
 <input type="hidden" name="page" value="reports"><input type="hidden" name="tab" value="orders"><input type="hidden" name="report" value="sales_by_product"><input type="hidden" name="range" value="{{.Range.Key}}">
-<select name="product_ids" class="wc-product-search"><option value="">All products</option>{{template "goo-store-options" (dict "Opts" .Products "Sel" .ProductID)}}</select> <button type="submit" class="submit button">Show</button></form></div></li></ul>{{end}}
+<input type="search" class="goo-select-filter" data-target="goo-report-product" data-search="/wp-admin/goocommerce?page=orders&amp;action=search_products" placeholder="Search for a product…" aria-label="Search for a product">
+<select name="product_ids" id="goo-report-product" class="wc-product-search"><option value="">All products</option>{{template "goo-store-options" (dict "Opts" .Products "Sel" .ProductID)}}</select> <button type="submit" class="submit button">Show</button></form></div></li></ul>{{end}}
 </div>{{end}}
 <div class="main">
 {{if .HasChart}}<div class="chart-container">{{.Chart.SVG}}</div>{{end}}

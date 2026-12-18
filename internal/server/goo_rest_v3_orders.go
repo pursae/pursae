@@ -277,15 +277,20 @@ func (s *Server) gooOrderTaxesKeepTotals(ctx context.Context, o *gooOrder) {
 			if it.VariationID != 0 {
 				pid = it.VariationID
 			}
-			p, err := s.gooGetProduct(ctx, pid)
-			if err != nil || p.TaxStatus != "taxable" {
-				continue
+			// A line whose product was deleted keeps its tax: it is taxed in the class it was sold in,
+			// as WooCommerce and the admin's Recalculate (gooOrderCalcTaxes) do.
+			class := it.TaxClass
+			if p, err := s.gooGetProduct(ctx, pid); err == nil {
+				if p.TaxStatus != "taxable" {
+					continue
+				}
+				class = s.gooTaxClassOf(ctx, p)
 			}
-			rates := s.gooFindRates(ctx, s.gooTaxClassOf(ctx, p), loc, false)
+			rates := s.gooFindRates(ctx, class, loc, false)
 			if len(rates) == 0 {
 				continue
 			}
-			it.TaxClass = s.gooTaxClassOf(ctx, p)
+			it.TaxClass = class
 			tt := gooRoundTaxes(gooCalcTax(it.Total, rates, false), dp)
 			st := gooRoundTaxes(gooCalcTax(it.Subtotal, rates, false), dp)
 			it.Taxes = gooItemTaxes{Total: gooTaxKeys(tt), Subtotal: gooTaxKeys(st)}
@@ -673,12 +678,14 @@ func (s *Server) gooV3OrderUpdate(c *gin.Context, id int64, b map[string]any) (m
 	if aerr != nil {
 		return nil, aerr
 	}
+	before := gooSnapOrderEdit(o)
 	if aerr := s.gooV3ApplyOrder(ctx, o, b); aerr != nil {
 		return nil, aerr
 	}
 	if err := s.gooSaveOrder(ctx, o, true); err != nil {
 		return nil, gooErr(500, "woocommerce_rest_cannot_edit", err.Error())
 	}
+	s.gooOrderEdited(ctx, o, before)
 	statusChange := false
 	if v, ok := b["status"]; ok && strings.TrimPrefix(gooStr(v), "wc-") != o.Status {
 		statusChange = true

@@ -191,6 +191,27 @@
 		row.classList.toggle('woocommerce-validated', ok);
 	}
 
+	// The Pay for order form (form-pay.php) posts the page normally: a second click while the first post
+	// is on its way is dropped, as WooCommerce blocks #order_review, so a saved card is not charged twice.
+	// Coming back to the page (the back button restores it from the cache) unlocks it again.
+	document.addEventListener('submit', function (e) {
+		var f = e.target;
+		if (!f || f.tagName !== 'FORM' || f.id !== 'order_review') {
+			return;
+		}
+		if (f.classList.contains('processing')) {
+			e.preventDefault();
+			return;
+		}
+		f.classList.add('processing');
+	});
+	window.addEventListener('pageshow', function () {
+		var f = document.querySelector('form#order_review.processing');
+		if (f) {
+			f.classList.remove('processing');
+		}
+	});
+
 	ready(function () {
 		var f = form();
 		if (!f) {
