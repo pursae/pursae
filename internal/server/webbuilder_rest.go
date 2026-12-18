@@ -239,6 +239,32 @@ func wbUnfiltered(c *gin.Context, u *store.User) bool {
 // (html and code sections, content.html, style.css) are those of the stored docs, by section id
 // (webbuilder.DocOptions.Stored; see wbStoredDocs), and dropped where nothing is stored. It answers
 // 413 / 422 itself.
+// wbDraftOnlyKeys are root keys of an editor draft that a published doc never holds: the
+// unpublished global class edits (wbClasses) and the classes they were based on (wbClassesBase).
+// The editor drops them on publish; a draft published as it is (MCP web_builder_publish) must too,
+// or the editor would open the page as if it had unpublished class edits.
+var wbDraftOnlyKeys = []string{"wbClasses", "wbClassesBase"}
+
+// wbDropDraftKeys returns raw without wbDraftOnlyKeys (raw itself when it has none).
+func wbDropDraftKeys(raw json.RawMessage) json.RawMessage {
+	var m map[string]json.RawMessage
+	if json.Unmarshal(raw, &m) != nil {
+		return raw
+	}
+	n := len(m)
+	for _, k := range wbDraftOnlyKeys {
+		delete(m, k)
+	}
+	if len(m) == n {
+		return raw
+	}
+	out, err := json.Marshal(m)
+	if err != nil {
+		return raw
+	}
+	return out
+}
+
 func wbParseDoc(c *gin.Context, raw json.RawMessage, u *store.User, stored ...json.RawMessage) (*webbuilder.DocResult, bool) {
 	if len(raw) == 0 || string(raw) == "null" {
 		wbInvalid1(c, "/doc", webbuilder.VErrRequired, "The doc is required.")
@@ -712,7 +738,7 @@ func (s *Server) wbRESTPublish(c *gin.Context, r *restRequest) {
 		return
 	}
 	unfiltered := wbUnfiltered(c, u)
-	res, ok := wbParseDoc(c, body.Doc, u, s.wbStoredDocs(c, p.ID, u, row)...)
+	res, ok := wbParseDoc(c, wbDropDraftKeys(body.Doc), u, s.wbStoredDocs(c, p.ID, u, row)...)
 	if !ok {
 		return
 	}

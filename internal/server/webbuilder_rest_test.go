@@ -1024,3 +1024,27 @@ func TestWebBuilderRESTRegenerateKeepsDraft(t *testing.T) {
 		t.Errorf("a publish of new content kept the draft: %v", wbrObj(v)["draft"])
 	}
 }
+
+// A draft published as it is (MCP web_builder_publish) does not carry the editor's unpublished
+// global class edits into the published doc.
+func TestWebBuilderRESTPublishDropsDraftClassKeys(t *testing.T) {
+	srv, _, admin := wbrStart(t)
+	page := wbrPost(t, srv, "page", "Class Draft", "draft", 1)
+	doc, render := wbrFixture(t, "initial")
+	withDraft := map[string]any{}
+	for k, v := range doc {
+		withDraft[k] = v
+	}
+	withDraft["wbClasses"] = []any{map[string]any{"id": "c_abcd12", "name": "Big"}}
+	withDraft["wbClassesBase"] = []any{}
+	if code, v, _ := admin.do(http.MethodPost, wbrDocPath(page.ID, "/publish"), wbrPublishBody(withDraft, render, 0, "publish", nil), nil); code != http.StatusOK {
+		t.Fatalf("publish: %d %v", code, v)
+	}
+	row, err := srv.store.WebBuilder().Doc(context.Background(), page.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(row.Doc), "wbClasses") {
+		t.Errorf("published doc keeps the draft's class keys: %.200s", row.Doc)
+	}
+}
