@@ -50,7 +50,10 @@
     "0048-site-layout.patch": "8d0863c6ae4db42ca0838ff79ccb2b6e9a7743402999e196ef1b46edd9eead75",
     "0049-global-classes.patch": "06318f979f256ce4cb8f460ee19e45ba9703c348f2eab49ab48e965bc1c4ae50",
     "0050-theme-quality.patch": "8e8f874e5351ab80cbbe0bebc784798069dc8f2689c5ab65aeb5c2d14235311e",
-    "0051-canvas-zoom-multiselect.patch": "a022fa5b1c1e7e15047cd56a436464c65e468abb790ca4e6033e4a7224072153"
+    "0051-canvas-zoom-multiselect.patch": "a022fa5b1c1e7e15047cd56a436464c65e468abb790ca4e6033e4a7224072153",
+    "0052-publish-pending.patch": "2392c8be19b7b31590022c7f156efa43a0df924ceab3cc2aa34a09760d204591",
+    "0053-links-and-ids.patch": "f15ed86a7e8ab5e3b108b41713a84170254a5c26d571f6c000796e58275c6561",
+    "0054-layout-cells.patch": "1c631b5fb2434f4bc0d1e8698bd34b282f922189150632e0d6774cd103fff404"
   },
   "apiVersion": 2,
   "rendererVersion": 1
