@@ -124,3 +124,39 @@ func TestWebBuilderRESTPopupSettings(t *testing.T) {
 		t.Errorf("subscriber: %d", code)
 	}
 }
+
+// Duplicating a popup keeps how it opens (trigger, delay, frequency, position, width): the copy
+// opened on page load with the default settings.
+func TestWBPopupDuplicateKeepsSettings(t *testing.T) {
+	srv, _, _ := wbtfStart(t)
+	ctx := t.Context()
+	pop := wbtfTemplate(t, srv, webbuilder.TemplatePopup, "Exit offer", []string{"include/general"}, `<p>OFFER</p>`, "", "", nil)
+	set := `{"trigger":"exit","delay":0,"scroll":50,"selector":"","frequency":"days","days":7,"version":2,"position":"bottom","width":420,"overlay":true,"afterConsent":false}`
+	if err := srv.store.WebBuilder().SetTemplatePopup(ctx, pop.ID, set); err != nil {
+		t.Fatal(err)
+	}
+	src, err := srv.store.WebBuilder().Template(ctx, pop.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cp, err := srv.wbDuplicateTemplate(ctx, src, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := srv.store.WebBuilder().TemplatePopup(ctx, cp.ID); got != set {
+		t.Errorf("copy popup settings = %q, want %q", got, set)
+	}
+}
+
+// Closing a popup stops what plays in it: videos and audio pause, embeds load again.
+func TestWBPopupCloseStopsMedia(t *testing.T) {
+	for _, want := range []string{"querySelectorAll('video,audio')", "m.pause()", "querySelectorAll('iframe')", "f.setAttribute('src',s)"} {
+		if !strings.Contains(wbPopupJSCode, want) {
+			t.Errorf("popup script lacks %s", want)
+		}
+	}
+	i, j := strings.Index(wbPopupJSCode, "function close("), strings.Index(wbPopupJSCode, "m.pause()")
+	if i < 0 || j < i || j > strings.Index(wbPopupJSCode, "function consent(") {
+		t.Error("media is not stopped inside close()")
+	}
+}

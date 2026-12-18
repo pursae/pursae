@@ -1009,6 +1009,14 @@ func (s *Server) wbDuplicateTemplate(ctx context.Context, src *store.WBTemplate,
 		return nil, err
 	}
 	s.pllCopyLang(ctx, pllPost, src.ID, cp.ID)
+	if src.Type == webbuilder.TemplatePopup {
+		// The copy opens like the original: trigger, delay, frequency, position, width.
+		if raw, err := wb.TemplatePopup(ctx, src.ID); err == nil && raw != "" {
+			if err := wb.SetTemplatePopup(ctx, cp.ID, raw); err != nil {
+				return cp, err
+			}
+		}
+	}
 	from, err := wb.Doc(ctx, src.ID)
 	if errors.Is(err, store.ErrNotFound) {
 		return cp, nil // nothing designed yet
