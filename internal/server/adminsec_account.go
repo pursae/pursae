@@ -217,6 +217,9 @@ func okNotice(msg string) []notice {
 // asAccountAction handles the Security screen's forms.
 func (s *Server) asAccountAction(c *gin.Context, u *store.User, d *asAccountData) ([]notice, string) {
 	f := d.F
+	if f.Err != nil && c.PostForm("adminsec_do") != "" { // nothing is changed on top of factors that were not read
+		return errNotice(errAsFactorsUnread.Error()), ""
+	}
 	back := "/wp-admin/admin?page=" + asSlug + "-account"
 	needPassword := func() bool {
 		return s.checkUserPassword(c.Request.Context(), u, c.PostForm("adminsec_password"))
