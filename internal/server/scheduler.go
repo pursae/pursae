@@ -216,6 +216,9 @@ func (s *Server) mailer() *mail.Mailer {
 	return m
 }
 
+// failedJobKeepDays is how long a one-off job that failed for good is kept (runDueJobs).
+const failedJobKeepDays = 30
+
 // mailJobRun is what a wp_mail job learns from the delivery about a message that did not go out
 // although Send reported no error: Pursae SMTP's rate limit queued it again (with the job's own
 // payload, so what the job carries beyond the message, such as the contact form entry, stays), or
@@ -386,8 +389,11 @@ func (s *Server) runDueJobs(ctx context.Context, worker string, handlers map[str
 		runErr := s.runJobBounded(ctx, handlers, j)
 		s.finishJob(wctx, ctx, worker, j, runErr)
 	}
-	// Keep the table small: finished one-off jobs are kept for a week for Site Health.
+	// Keep the table small: finished one-off jobs are kept for a week for Site Health. One-off jobs
+	// that failed for good stay a month, for Tools › Scheduled Actions to show and retry; a failed
+	// e-mail carries its recipients, text and attachments, which must not be kept for ever.
 	_, _ = s.store.Pool.Exec(wctx, `DELETE FROM jobs WHERE status = 'done' AND recurrence = '' AND updated_at < now() - interval '7 days'`)
+	_, _ = s.store.Pool.Exec(wctx, `DELETE FROM jobs WHERE status = 'failed' AND recurrence = '' AND updated_at < now() - make_interval(days => $1)`, failedJobKeepDays)
 }
 
 // startLongJob runs a long job in its own goroutine. The job row stays claimed ("running", locked by

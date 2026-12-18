@@ -356,3 +356,50 @@ func TestGontactRESTUpdatePurgesCache(t *testing.T) {
 		t.Error("after the REST delete the page still comes from the cache")
 	}
 }
+
+// Mails that failed for good are not kept for ever: one-off failed jobs go after a month (time to
+// retry them under Scheduled Actions), and the contact form retention also removes the failed mails
+// of its entries.
+func TestFailedMailJobsExpire(t *testing.T) {
+	_, _, srv := gontactSetup(t, true)
+	ctx := context.Background()
+	add := func(payload string, age int) int64 {
+		var id int64
+		if err := srv.store.Pool.QueryRow(ctx, `INSERT INTO jobs (name, payload, status, run_at, updated_at) VALUES ('wp_mail', $1, 'failed', now(), now() - make_interval(days => $2)) RETURNING id`,
+			payload, age).Scan(&id); err != nil {
+			t.Fatal(err)
+		}
+		return id
+	}
+	exists := func(id int64) bool {
+		var n int
+		_ = srv.store.Pool.QueryRow(ctx, `SELECT count(*) FROM jobs WHERE id = $1`, id).Scan(&n)
+		return n == 1
+	}
+	old := add(`{"To":["a@example.test"],"Subject":"old"}`, failedJobKeepDays+1)
+	recent := add(`{"To":["a@example.test"],"Subject":"recent"}`, 2)
+	entryMail := add(`{"To":["a@example.test"],"Subject":"form","gontact_entry":7}`, 5)
+	// The sweep runs after a tick that had something to do.
+	if err := srv.queueJob(ctx, "gontact_captcha_cleanup", nil, time.Time{}); err != nil {
+		t.Fatal(err)
+	}
+	srv.runDueJobs(ctx, "test", srv.jobHandlers())
+	if exists(old) {
+		t.Error("a failed mail older than a month is still kept")
+	}
+	if !exists(recent) || !exists(entryMail) {
+		t.Fatal("recent failed mails were removed")
+	}
+	if err := srv.settings.Set(ctx, map[string]any{gontactRetentionOption: 3}); err != nil {
+		t.Fatal(err)
+	}
+	if err := srv.gontactEntriesCleanup(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if exists(entryMail) {
+		t.Error("the entries' retention left the failed mail of an entry")
+	}
+	if !exists(recent) {
+		t.Error("the retention removed a failed mail that is no contact form's")
+	}
+}

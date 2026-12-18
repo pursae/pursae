@@ -217,6 +217,11 @@ func (s *Server) gontactEntriesCleanup(ctx context.Context) error {
 	if days <= 0 {
 		return nil
 	}
+	// The entries' retention also covers the copies in mails that could not be delivered.
+	if _, err := s.store.Pool.Exec(ctx, `DELETE FROM jobs WHERE name = 'wp_mail' AND status = 'failed' AND payload ? 'gontact_entry'
+		AND updated_at < now() - make_interval(days => $1)`, days); err != nil {
+		return err
+	}
 	_, err := s.store.Pool.Exec(ctx, `DELETE FROM gontact_entries WHERE created_at < now() - make_interval(days => $1)`, days)
 	return err
 }
