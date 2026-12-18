@@ -13,7 +13,7 @@ Legend: ✅ implemented · ◐ implemented differently / partly · ✗ left out 
 |---|---|
 | Custom post type `wpcf7_contact_form` | ✅ same post type (non-public `content_types` row created on activation) |
 | Post meta `_form`, `_mail`, `_mail_2`, `_messages`, `_additional_settings`, `_locale`, `_hash` | ✅ same keys in the post's `meta` jsonb; `post_content` keeps the form template too |
-| Default form, Mail, Mail (2), messages templates (`WPCF7_ContactFormTemplate`) | ✅ identical defaults |
+| Default form, Mail, Mail (2), messages templates (`WPCF7_ContactFormTemplate`) | ✅ identical defaults, in the site language (labels, messages and e-mail texts translated, `_locale` = site locale; Turkish bundled) |
 | "Contact form 1" created on first activation | ✅ |
 | Flamingo storage of submissions | ✅ built in: table `gontact_entries` (accepted submissions only, stored before the mail is queued); Contact › Entries lists, filters, searches, shows, deletes and exports them as CSV (formula-safe); retention in days (hourly event); `do_not_store: true` turns it off per form; Tools › Export / Erase Personal Data export and delete the entries with the person's address in an e-mail field (email tags and the fields the mails take their sender, Reply-To or Mail (2) recipient from, recorded per entry) or sent by their account while signed in |
 | Capabilities `wpcf7_edit_contact_form(s)`, `wpcf7_read_contact_forms`, `wpcf7_delete_contact_form`, `wpcf7_manage_integration`, `wpcf7_submit` | ◐ mapped like CF7's `map_meta_cap` defaults: edit/delete → `publish_pages`, read → `edit_posts`, integration → `manage_options`, submit → `read` |
