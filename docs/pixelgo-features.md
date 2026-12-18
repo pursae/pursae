@@ -71,7 +71,11 @@ With Pursae Cookie active and **Require consent** on (the default), every tag is
 when the visitor accepts. `pixelgo.js` queues events until their platform is loaded and consent is given,
 and a platform that was refused never receives one. A visitor who accepts later still gets the events of the
 page they are on. The server-side route reads the consent cookie again. A completed payment is sent
-server-side only when the checkout request recorded consent for that platform (stored with the order). ✓
+server-side only when the checkout request recorded consent for that platform (stored with the order).
+Under CCPA (opt-out) and, with geo targeting, where no consent law applies, the browser runs the tags
+without a consent cookie until the visitor opts out; the server treats such a visitor the same way
+(all categories, marketing excluded under CCPA when the browser sends Global Privacy Control or, when
+respected, Do Not Track). Erasing an order's personal data removes the checkout snapshot. ✓
 
 With "Require consent" on and Pursae Cookie inactive no tag is printed at all (safe default); the Dashboard
 says so, with an **Activate Pursae Cookie** button (one click, nonce-checked, for users who can activate
@@ -88,7 +92,8 @@ are counted even when the customer never returns. A webhook retry sends nothing 
 Delivery is retried: a platform that answers 429, 5xx or not at all gets the event again after 2 s, 15 s and
 90 s (the log row of a failure says "After N attempts"). A Purchase is recorded on the order per platform
 (`_pixelgo_sent`: platform → time) only after that platform answered 2xx, so a failed one is not lost: the
-hourly sweep sends again the Purchases of the last 24 hours that a platform has not accepted (also after a
+hourly sweep sends again the Purchases of the last 24 hours that a platform has not accepted (read in pages
+of 200 orders, so a busy store's later orders are reached too; also after a
 restart in the middle of a delivery), and the Delivery Log has a **Retry** button on failed Purchase rows.
 
 GA4's Measurement Protocol cannot deduplicate by event id, so it only gets Purchase (deduplicated by

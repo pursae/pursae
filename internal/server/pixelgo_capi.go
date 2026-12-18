@@ -186,7 +186,10 @@ func (s *Server) pixelAllowed(c *gin.Context, st *pixelSettings, want []*pixelPl
 	var cats []string
 	gate := s.pixelConsentOn(st)
 	if gate {
-		cats, _ = s.pixelConsentCategories(c)
+		var decided bool
+		if cats, decided = s.pixelConsentCategories(c); !decided {
+			cats = s.gooikeImpliedCategories(c) // CCPA or no consent law: tags run until the visitor opts out
+		}
 	}
 	g := s.gooikeLoad()
 	var out []string
@@ -907,27 +910,40 @@ func (s *Server) pixelRetryPurchases(ctx context.Context) int {
 	if len(st.serverReady()) == 0 || !st.Woo["purchase"] {
 		return 0
 	}
-	rows, err := s.store.Pool.Query(ctx, `SELECT id FROM goo_orders WHERE type = 'shop_order' AND meta->'`+pixelOrderMeta+`' IS NOT NULL
-		AND COALESCE(date_paid, date_created) BETWEEN now() - interval '24 hours' AND now() - interval '5 minutes' ORDER BY id LIMIT 200`)
-	if err != nil {
-		return 0
-	}
-	var ids []int64
-	for rows.Next() {
-		var id int64
-		if rows.Scan(&id) == nil {
-			ids = append(ids, id)
-		}
-	}
-	rows.Close()
+	// The window is read in pages after the last id seen: orders whose Purchase went out long ago
+	// come first by id, and a single page would never reach the later ones on a busy store.
 	n := 0
-	for _, id := range ids {
-		if o, err := s.gooGetOrder(ctx, id); err == nil && s.pixelRetryOrder(ctx, o) {
-			n++
+	var after int64
+	for page := 0; page < pixelRetryPages; page++ {
+		rows, err := s.store.Pool.Query(ctx, `SELECT id FROM goo_orders WHERE type = 'shop_order' AND meta->'`+pixelOrderMeta+`' IS NOT NULL
+			AND COALESCE(date_paid, date_created) BETWEEN now() - interval '24 hours' AND now() - interval '5 minutes' AND id > $1
+			ORDER BY id LIMIT $2`, after, pixelRetryPage)
+		if err != nil {
+			return n
+		}
+		var ids []int64
+		for rows.Next() {
+			var id int64
+			if rows.Scan(&id) == nil {
+				ids = append(ids, id)
+			}
+		}
+		rows.Close()
+		for _, id := range ids {
+			after = id
+			if o, err := s.gooGetOrder(ctx, id); err == nil && s.pixelRetryOrder(ctx, o) {
+				n++
+			}
+		}
+		if len(ids) < pixelRetryPage || ctx.Err() != nil {
+			break
 		}
 	}
 	return n
 }
+
+// pixelRetryPage and pixelRetryPages bound one retry run: up to 50 pages of 200 orders of the last day.
+var pixelRetryPage, pixelRetryPages = 200, 50
 
 // pixelRetryOrder sends the Purchase of one order again to the platforms that have not accepted it;
 // false when nothing is pending.
