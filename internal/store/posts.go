@@ -269,6 +269,7 @@ type PostQuery struct {
 	StickyFirst              bool
 	Loc                      *time.Location // site time zone for year/month/day filters
 	Format                   string         // post format slug (edit.php?post_format=aside)
+	Formats                  []string       // any of these post formats ("standard" included), the Query Loop's format filter
 	Sticky                   *bool          // only sticky (true) or only non-sticky (false) posts (edit.php?show_sticky=1)
 	// ReadableBy limits the result to what that user may read without a capability of their own: published
 	// posts (and private ones when ReadablePrivate) of anybody, and their own posts of any status. This is
@@ -415,6 +416,9 @@ func (q *PostQuery) where(args *[]any) string {
 	}
 	if q.Format != "" {
 		conds = append(conds, "format = "+add(q.Format))
+	}
+	if len(q.Formats) > 0 {
+		conds = append(conds, "coalesce(nullif(format, ''), 'standard') = ANY("+add(q.Formats)+")")
 	}
 	if q.Sticky != nil {
 		conds = append(conds, "sticky = "+add(*q.Sticky))
