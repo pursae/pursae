@@ -391,3 +391,45 @@ func TestCheckCodeBindsMessagesAreStable(t *testing.T) {
 		}
 	}
 }
+
+// An imported form: checkboxes sharing a name and a select multiple send every ticked value (the
+// submission kept the first one), and an option without a value attribute sends its text (the
+// form refused "Diğer" as invalid).
+func TestCodeFormMultiValuesAndTextOptions(t *testing.T) {
+	src := `<form data-wbc="1"><input name="email" type="email">` +
+		`<input type="checkbox" name="hizmet[]" value="Web"><input type="checkbox" name="hizmet[]" value="SEO"><input type="checkbox" name="hizmet[]" value="Logo">` +
+		`<select name="ilce" multiple><optgroup label="Avrupa"><option>Beşiktaş</option></optgroup><option value="Kadıköy">Kadıköy</option></select>` +
+		`<select name="konu"><option value="">Seçiniz</option><option value="fiyat">Fiyat</option><option>  Diğer
+		 konu </option></select></form>`
+	list := codeFormSchemas("s", src, ParseCodeBinds(`{"1":{"kind":"form"}}`))
+	if len(list) != 1 {
+		t.Fatalf("schemas: %+v", list)
+	}
+	fs := list[0]
+	by := map[string]FormField{}
+	for _, f := range fs.Fields {
+		by[f.Input] = f
+	}
+	if f := by["konu"]; !reflect.DeepEqual(f.Options, []string{"fiyat", "Diğer konu"}) {
+		t.Errorf("select options: %+v", f.Options)
+	}
+	if f := by["ilce"]; !reflect.DeepEqual(f.Options, []string{"Beşiktaş", "Kadıköy"}) {
+		t.Errorf("optgroup options: %+v", f.Options)
+	}
+	clean, errs := fs.Validate(map[string]string{"email": "a@b.co", "hizmet[]": "Web" + FormValueSep + "SEO" + FormValueSep + "Logo",
+		"ilce": "Kadıköy" + FormValueSep + "Beşiktaş", "konu": "Diğer konu"})
+	if len(errs) != 0 {
+		t.Fatalf("errors: %v", errs)
+	}
+	if clean[by["hizmet[]"].Name] != "Web, SEO, Logo" || clean[by["ilce"].Name] != "Kadıköy, Beşiktaş" || clean[by["konu"].Name] != "Diğer konu" {
+		t.Errorf("clean: %v", clean)
+	}
+	// Every value is checked: one unknown value makes the field invalid.
+	if _, errs := fs.Validate(map[string]string{"email": "a@b.co", "hizmet[]": "Web" + FormValueSep + "Hack"}); errs[by["hizmet[]"].Name] != FormInvalid {
+		t.Errorf("unknown checkbox value accepted: %v", errs)
+	}
+	// A text field sent twice keeps its first value.
+	if clean, _ := fs.Validate(map[string]string{"email": "a@b.co" + FormValueSep + "c@d.co"}); clean["email"] != "a@b.co" {
+		t.Errorf("repeated email: %v", clean)
+	}
+}

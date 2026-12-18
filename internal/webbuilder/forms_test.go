@@ -83,3 +83,25 @@ func TestFormValidate(t *testing.T) {
 		t.Fatalf("errs=%v", errs)
 	}
 }
+
+// The sector designs read their phone and choice labels from their own keys (patch 0041): the
+// notification mail named the fields Phone and Guests/Topic whatever the owner wrote.
+func TestFormSchemaSectorLabels(t *testing.T) {
+	for _, c := range []struct{ variant, choiceKey string }{{"reservation", "guestsLabel"}, {"consultation", "topicLabel"}} {
+		s := &Section{ID: "f", Kind: KindForm, Content: map[string]string{"variant": c.variant, "nameLabel": "Adınız",
+			"phoneLabel": "Telefon numaranız", c.choiceKey: "Seçiminiz"}}
+		got := map[string]string{}
+		for _, f := range schemaOf(s).Fields {
+			got[f.Name] = f.Label
+		}
+		if got["phone"] != "Telefon numaranız" || got["choice"] != "Seçiminiz" || got["name"] != "Adınız" {
+			t.Errorf("%s labels: %v", c.variant, got)
+		}
+	}
+	s := &Section{ID: "f", Kind: KindForm, Content: map[string]string{"variant": "booking", "timeLabel": "Saat"}}
+	for _, f := range schemaOf(s).Fields {
+		if f.Name == "choice" && f.Label != "Saat" {
+			t.Errorf("booking keeps timeLabel: %q", f.Label)
+		}
+	}
+}
