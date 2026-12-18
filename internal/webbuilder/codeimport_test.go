@@ -140,3 +140,26 @@ func TestConvertCodeKeepsColorScheme(t *testing.T) {
 		t.Errorf("head: %s", out.Head)
 	}
 }
+
+// Kit files named the way people name them: a reference with percent-escapes or a decomposed
+// letter finds the stored (NFC) file and points at an escaped kit URL; a % that starts no escape
+// is written %25 (the editor decoded such names and stopped).
+func TestConvertCodeKitNamesAndStrayPercent(t *testing.T) {
+	files := map[string]bool{"img/ürün.jpg": true, "img/urun 1.jpg": true, "img/Ekran görüntüsü (2).png": true}
+	src := `<html><body><main><img src="img/%C3%BCr%C3%BCn.jpg"><img src="img/urun 1.jpg"><img src="img/Ekran görüntüsü (2).png">` +
+		`<img src="img/u` + "\u0308" + `r.jpg"><img src="https://eski.example/foto/indirim-100%.jpg"><img src="/a/%FCr%FCn.jpg"></main></body></html>`
+	res, err := ConvertCode(src, CodeImportOptions{KitURL: "/k/s/", KitFiles: files})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var all string
+	for _, p := range res.Sections {
+		all += p.HTML
+	}
+	for _, want := range []string{`src="/k/s/img/%C3%BCr%C3%BCn.jpg"`, `src="/k/s/img/urun%201.jpg"`, `src="/k/s/img/Ekran%20g%C3%B6r%C3%BCnt%C3%BCs%C3%BC%20%282%29.png"`,
+		`src="https://eski.example/foto/indirim-100%25.jpg"`, `src="/a/%FCr%FCn.jpg"`} {
+		if !strings.Contains(all, want) {
+			t.Errorf("missing %s in %s", want, all)
+		}
+	}
+}
