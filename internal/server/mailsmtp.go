@@ -492,10 +492,17 @@ func (s *Server) msDeliver(ctx context.Context, base *gomail.Mailer, msg gomail.
 	} else if msOwnFrom(base, msg, defaultFrom) != "" {
 		source = "Form"
 	}
+	run := mailJobRunFrom(ctx)
 	if ctrl != "" && o.Controls[ctrl] {
+		if run != nil {
+			run.notSent = true
+		}
 		return nil // switched off under Email Controls
 	}
 	if o.General.DoNotSend {
+		if run != nil {
+			run.notSent = true
+		}
 		s.msDebugEvent(ctx, o, "debug", fmt.Sprintf("Do Not Send is on: the e-mail %q to %s was not sent.", msg.Subject, strings.Join(msg.To, ", ")), source)
 		return nil
 	}
@@ -508,6 +515,10 @@ func (s *Server) msDeliver(ctx context.Context, base *gomail.Mailer, msg gomail.
 	slot, next, limited := s.msReserveRate(ctx, o)
 	if limited {
 		s.msDebugEvent(ctx, o, "debug", fmt.Sprintf("Rate limit reached: the e-mail %q was queued until %s.", msg.Subject, next.In(s.loc()).Format("Jan 2, 15:04")), source)
+		if run != nil && run.payload != nil { // the job's whole payload: a contact form entry keeps its link to this mail
+			run.requeued = true
+			return s.queueJob(ctx, "wp_mail", run.payload, next)
+		}
 		return s.queueJob(ctx, "wp_mail", msg, next)
 	}
 	var debug strings.Builder
@@ -639,6 +650,11 @@ func (s *Server) msSendVia(ctx context.Context, o *msOptions, conn *msConn, base
 	switch conn.Mailer {
 	case "", "mail":
 		res.Err = core.Send(ctx, msg)
+		if res.Err == nil && !core.Configured() {
+			if run := mailJobRunFrom(ctx); run != nil {
+				run.notSent = true // no SMTP: the message went to an .eml file only
+			}
+		}
 		return res
 	case "smtp":
 		raw, err := core.Build(msg)

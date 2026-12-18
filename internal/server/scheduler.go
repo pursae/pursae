@@ -154,8 +154,13 @@ func (s *Server) jobHandlers() map[string]jobHandler {
 			if err := json.Unmarshal(raw, &msg); err != nil {
 				return err
 			}
-			err := s.mailer().Send(ctx, msg)
-			s.gontactJobDelivered(context.WithoutCancel(ctx), p, err)
+			run := &mailJobRun{payload: p}
+			m := s.mailer()
+			err := m.Send(context.WithValue(ctx, mailJobRunKey{}, run), msg)
+			if err == nil && m.Transport == nil && !m.Configured() {
+				run.notSent = true // no SMTP: the message went to an .eml file only
+			}
+			s.gontactJobFinished(context.WithoutCancel(ctx), p, run, err)
 			return err
 		},
 		"wp_mail_smtp_daily": func(ctx context.Context, _ map[string]any) error { return s.mailSMTPDaily(ctx) },
@@ -209,6 +214,24 @@ func (s *Server) mailer() *mail.Mailer {
 	m := &mail.Mailer{Host: s.cfg.SMTPHost, Port: s.cfg.SMTPPort, User: s.cfg.SMTPUser, Pass: s.cfg.SMTPPass, From: from, Dir: dir}
 	s.mailSMTPAttach(m) // WPGO Mail SMTP takes over delivery while it is active
 	return m
+}
+
+// mailJobRun is what a wp_mail job learns from the delivery about a message that did not go out
+// although Send reported no error: Pursae SMTP's rate limit queued it again (with the job's own
+// payload, so what the job carries beyond the message, such as the contact form entry, stays), or
+// it was deliberately not sent (Do Not Send, Email Controls, no SMTP at all).
+type mailJobRun struct {
+	payload  map[string]any
+	requeued bool
+	notSent  bool
+}
+
+type mailJobRunKey struct{}
+
+// mailJobRunFrom is the wp_mail job a delivery runs in (nil for a mail sent outside the queue).
+func mailJobRunFrom(ctx context.Context) *mailJobRun {
+	r, _ := ctx.Value(mailJobRunKey{}).(*mailJobRun)
+	return r
 }
 
 // queueJob schedules a one-off job (runAt zero means now).

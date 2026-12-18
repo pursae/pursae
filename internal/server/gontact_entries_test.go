@@ -226,3 +226,100 @@ func scrapeExportNonce(t *testing.T, c *http.Client, base string) string {
 	}
 	return m[1]
 }
+
+// Past the mail flood cap a submission is never lost: with an entry (and no files) it is kept and
+// marked held back, which the "could not be delivered" warning counts; without an entry the visitor
+// is told the message could not be sent.
+func TestGontactFloodCapKeepsOrRefuses(t *testing.T) {
+	base, c, srv, f, _, post := gontactEntryEnv(t)
+	ctx := context.Background()
+	forumLimiterReset()
+	defer forumLimiterReset()
+	for i := 0; i < notifyMailPerSource+1; i++ {
+		srv.notifyMailAllowed("contact", "127.0.0.1") // use up the loopback source
+	}
+	if _, out, raw := post(); out["status"] != "mail_sent" {
+		t.Fatalf("capped submission with an entry: %s", raw)
+	}
+	if n := entryCount(t, srv, `WHERE mail_status = 'capped'`); n != 1 {
+		t.Fatalf("capped entries: %d", n)
+	}
+	if n := srv.gontactFailedMails(ctx); n != 1 {
+		t.Errorf("the warning counts %d entries, want the held-back one", n)
+	}
+	if _, body, _ := get(t, c, base+"/wp-admin/admin?page=wpcf7"); !strings.Contains(body, "could not be delivered") {
+		t.Error("no warning for a held-back mail on Contact Forms")
+	}
+	// The form keeps no entries: refusing is the only way not to lose the message.
+	f.Additional = "do_not_store: true"
+	if err := srv.gontactSave(ctx, f, 1); err != nil {
+		t.Fatal(err)
+	}
+	before := len(mailJobs(t, srv))
+	if _, out, raw := post(); out["status"] != "mail_failed" {
+		t.Fatalf("capped submission without an entry: %s", raw)
+	}
+	if n := len(mailJobs(t, srv)); n != before {
+		t.Errorf("mail queued past the cap: %d -> %d", before, n)
+	}
+}
+
+// The entry follows the mail: Do Not Send and a site without SMTP leave it "skipped", a mail that
+// Pursae SMTP's rate limit queues again stays "queued" and the new job still carries the entry.
+func TestGontactEntryStatusFollowsDelivery(t *testing.T) {
+	_, _, srv, _, _, post := gontactEntryEnv(t)
+	ctx := context.Background()
+	status := func() string {
+		var st string
+		_ = srv.store.Pool.QueryRow(ctx, `SELECT mail_status FROM gontact_entries ORDER BY id DESC LIMIT 1`).Scan(&st)
+		return st
+	}
+	if _, out, raw := post(); out["status"] != "mail_sent" {
+		t.Fatalf("submission: %s", raw)
+	}
+	srv.runDueJobs(ctx, "test", srv.jobHandlers())
+	if st := status(); st != "skipped" {
+		t.Errorf("no SMTP configured (.eml only): entry %q, want skipped", st)
+	}
+
+	if err := srv.settings.Set(ctx, map[string]any{msSetting: true}); err != nil {
+		t.Fatal(err)
+	}
+	raw := srv.msLoadRaw()
+	raw.General.DoNotSend = true
+	if err := srv.msSave(ctx, raw); err != nil {
+		t.Fatal(err)
+	}
+	forumLimiterReset()
+	if _, out, rawOut := post(); out["status"] != "mail_sent" {
+		t.Fatalf("submission: %s", rawOut)
+	}
+	srv.runDueJobs(ctx, "test", srv.jobHandlers())
+	if st := status(); st != "skipped" {
+		t.Errorf("Do Not Send: entry %q, want skipped", st)
+	}
+
+	raw = srv.msLoadRaw()
+	raw.General.DoNotSend = false
+	raw.RateLimit.Enabled, raw.RateLimit.Hour = true, 1
+	if err := srv.msSave(ctx, raw); err != nil {
+		t.Fatal(err)
+	}
+	_, _ = srv.store.Pool.Exec(ctx, `DELETE FROM wpmailsmtp_rate`)
+	_, _ = srv.store.Pool.Exec(ctx, `INSERT INTO wpmailsmtp_rate (sent_at) VALUES (now())`)
+	if _, out, rawOut := post(); out["status"] != "mail_sent" {
+		t.Fatalf("submission: %s", rawOut)
+	}
+	var id int64
+	_ = srv.store.Pool.QueryRow(ctx, `SELECT id FROM gontact_entries ORDER BY id DESC LIMIT 1`).Scan(&id)
+	srv.runDueJobs(ctx, "test", srv.jobHandlers())
+	if st := status(); st != "queued" {
+		t.Errorf("rate limited: entry %q, want queued", st)
+	}
+	var n int
+	_ = srv.store.Pool.QueryRow(ctx, `SELECT count(*) FROM jobs WHERE name = 'wp_mail' AND status = 'queued' AND run_at > now()
+		AND CAST(payload->>'gontact_entry' AS INTEGER) = $1`, id).Scan(&n)
+	if n != 1 {
+		t.Errorf("the deferred job does not carry the entry (%d jobs)", n)
+	}
+}
