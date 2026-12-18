@@ -118,9 +118,10 @@ func gooCount(n int) template.HTML { return gooH(formatNumber(n)) }
 
 // gooAnalyticsSubscriptions: active count, monthly recurring revenue, new and ended subscriptions, churn.
 func (s *Server) gooAnalyticsSubscriptions(ctx context.Context, d *gooAnalyticsData, tbl *gooTable, from, to time.Time) {
-	// A subscription's recurring total normalised to one month.
-	const mrr = `CASE billing_period WHEN 'day' THEN recurring_total * 30.4375 WHEN 'week' THEN recurring_total * 4.348214
-		WHEN 'year' THEN recurring_total / 12 ELSE recurring_total END / GREATEST(billing_interval, 1)`
+	// A subscription's recurring total normalised to one month. Floating-point division throughout:
+	// SQLite stores a whole-number amount as an integer and would divide 100 / 12 as integers.
+	const mrr = `CASE billing_period WHEN 'day' THEN recurring_total::float8 * 30.4375 WHEN 'week' THEN recurring_total::float8 * 4.348214
+		WHEN 'year' THEN recurring_total::float8 / 12.0 ELSE recurring_total::float8 END / GREATEST(billing_interval, 1)::float8`
 	var active, added, ended, atStart int
 	var activeMRR float64
 	_ = s.store.Pool.QueryRow(ctx, `SELECT count(*), coalesce(sum(`+mrr+`),0)::float8 FROM goo_subscriptions WHERE status IN ('active','pending-cancel')`).Scan(&active, &activeMRR)

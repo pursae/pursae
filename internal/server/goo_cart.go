@@ -46,6 +46,10 @@ type gooCartItem struct {
 	LineTaxes         map[int64]float64
 	TaxClass          string
 	Taxable           bool
+
+	// subRecurring is a subscription line's recurring unit price in entered terms (the price after the
+	// add-on and pricing hooks, before the first-payment share and sign-up fee); set by Subscriptions.
+	subRecurring *float64
 }
 
 // Product is the cart item's product (the variation for variable products).

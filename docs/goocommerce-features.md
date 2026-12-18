@@ -39,7 +39,7 @@ A module that is off changes nothing: every one of its hooks checks that the mod
 `subscription.created`, `subscription.updated` and `subscription.deleted`. Customers change their billing and shipping
 address and switch the payment method (a gateway that renews without a stored card, Stripe — the new card is entered on Stripe's page —,
 or any gateway when manual renewals are accepted) on the My Account subscription page, and resubscribe to a cancelled or expired one (its products go back
-into the cart). Store managers add a subscription by hand (Subscriptions › Add Subscription), edit addresses and line
+into the cart, without the sign-up fee or a new free trial). Store managers add a subscription by hand (Subscriptions › Add Subscription), edit addresses and line
 prices / quantities, add or remove line items (one line always stays), change the customer, and use "Process renewal" on the Edit Subscription screen.
 
 **Product Add-Ons details.** File uploads (`/?goo-ajax=addon_upload`) need the nonce printed on the product page
@@ -96,6 +96,15 @@ until the request carries the `wp-postpass` cookie of the right password. The sa
 
 A subscription put on hold by an unpaid renewal becomes active again only when that renewal is paid; cancelling
 the unpaid renewal does not reactivate it (0.6.3+).
+
+Renewal dates keep the day of month a subscription started on: bought on January 31, it renews on February 28,
+March 31 and April 30, and a fixed-length subscription is charged exactly its length. A next payment date in the
+past (a subscription created through the API with an old `start_date`, or a site or module that was off for a
+while) is charged once and moved to the next date ahead, not once per missed period. Renewals charge the product
+add-ons chosen at sign-up and the tax of the recurring amount, also after a free trial. Cancelling while a renewal
+is unpaid ends the subscription at once and cancels that order; reactivating a pending cancellation brings the next
+payment back. An automatic renewal whose charge did not finish (the hourly job was cut off) is charged again on a
+later run.
 
 Guest checkout places at most 10 orders per 10 minutes from one address, and wrong gift card codes
 (balance check or applying one) are limited to 10 per 10 minutes per address (0.6.3+). A billing or
