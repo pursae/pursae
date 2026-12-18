@@ -107,12 +107,71 @@
 				};
 				sync();
 				wp.data.subscribe( sync );
+				bindBlockEditorValidation( $meta );
 				wp.data.dispatch( 'core/edit-post' ).setAvailableMetaBoxesPerLocation( locations );
 				$meta.find( '.acf-postbox' ).each( function () {
 					init( this );
 				} );
 			} );
 		} );
+	}
+
+	// Pursae Editor: a save validates the field boxes first (acfgo/validate_save_post), as the classic
+	// form's submit does. Invalid input keeps the post unsaved and shows an editor notice with the
+	// field messages in the boxes; a failed meta box save (the server refused the fields) shows a
+	// notice too instead of the editor's silent "saved".
+	function bindBlockEditorValidation( $meta ) {
+		var editor = wp.data.dispatch( 'core/editor' ), notices = wp.data.dispatch( 'core/notices' );
+		var savePost = editor.savePost;
+		if ( ! savePost || savePost.acfgoWrapped ) {
+			return;
+		}
+		var forms = function () {
+			return $meta.find( 'form' ).has( '.acf-field' );
+		};
+		var wrapped = function ( options ) {
+			var self = this, args = arguments;
+			options = options || {};
+			forms().each( function () {
+				syncOrders( this );
+			} );
+			var nonce = window.acfgoValidateNonce;
+			if ( options.isAutosave || options.isPreview || ! nonce || ! forms().length ) {
+				return savePost.apply( self, args );
+			}
+			return new Promise( function ( resolve, reject ) {
+				var go = function () {
+					Promise.resolve( savePost.apply( self, args ) ).then( resolve, reject );
+				};
+				var data = forms().find( '[name^="acf["]' ).not( ':disabled' ).serializeArray();
+				data.push( { name: 'action', value: 'acfgo/validate_save_post' }, { name: '_acfnonce', value: nonce } );
+				$.post( ajaxurl, $.param( data ), function ( r ) {
+					if ( r && r.data && r.data.valid === false ) {
+						forms().each( function () {
+							showErrors( this, r.data.errors );
+						} );
+						notices.createErrorNotice( __( 'Validation failed. {n} field(s) require attention.', { n: r.data.errors.length } ), { id: 'acfgo-validation' } );
+						resolve();
+						return;
+					}
+					notices.removeNotice( 'acfgo-validation' );
+					go();
+				}, 'json' ).fail( go );
+			} );
+		};
+		wrapped.acfgoWrapped = true;
+		editor.savePost = wrapped;
+		if ( wp.apiFetch && wp.apiFetch.use ) {
+			wp.apiFetch.use( function ( options, next ) {
+				var p = next( options );
+				if ( options && options.url && String( options.url ).indexOf( 'acfgo/meta_box_save' ) !== -1 ) {
+					p.then( null, function () {
+						notices.createErrorNotice( __( 'The custom fields were not saved. Check the fields and update the post again.' ), { id: 'acfgo-save-failed' } );
+					} );
+				}
+				return p;
+			} );
+		}
 	}
 
 	/* Field values --------------------------------------------------------------------------- */

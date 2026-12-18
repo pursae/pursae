@@ -177,6 +177,46 @@ func (s *Server) msHealthTest(ctx context.Context) (healthTest, bool) {
 	return t, true
 }
 
+// msAlertEmail sends the e-mail alert past the connection that just failed: with WordPress Go's own
+// SMTP (PURSAE_SMTP_*) when it is set, otherwise through another of the plugin's connections (the
+// backup first). Without either the core mailer would only write an .eml file and the alert would
+// look sent, so that is logged instead.
+func (s *Server) msAlertEmail(ctx context.Context, o *msOptions, res msResult, alert gomail.Message) {
+	m := s.mailer()
+	m.Transport = nil
+	if m.Configured() {
+		if err := m.Send(ctx, alert); err != nil {
+			slog.Warn("wp-mail-smtp: email alert", "err", err)
+		}
+		return
+	}
+	failed := ""
+	if res.Conn != nil {
+		failed = res.Conn.ID
+	}
+	var cands []*msConn
+	if b := o.conn(o.Backup); o.Backup != "" && b != nil {
+		cands = append(cands, b)
+	}
+	cands = append(cands, o.primary())
+	for i := range o.Connections {
+		cands = append(cands, &o.Connections[i])
+	}
+	seen := map[string]bool{failed: true}
+	for _, c := range cands {
+		if seen[c.ID] || c.Mailer == "" || c.Mailer == "mail" { // "mail" is the core mailer: an .eml file here
+			continue
+		}
+		seen[c.ID] = true
+		r := s.msSendVia(ctx, o, c, m, alert, m.From, nil)
+		if r.Err == nil {
+			return
+		}
+		slog.Warn("wp-mail-smtp: email alert", "connection", c.Name, "err", r.Err)
+	}
+	slog.Warn("wp-mail-smtp: the email alert could not be sent: no other connection works and WordPress Go's own SMTP (PURSAE_SMTP_HOST) is not set", "to", strings.Join(alert.To, ", "))
+}
+
 func (s *Server) msAlert(ctx context.Context, o *msOptions, msg gomail.Message, res msResult) {
 	a := &o.Alerts
 	if !a.Email.Enabled && !a.Slack.Enabled && !a.Discord.Enabled && !a.Teams.Enabled && !a.Webhook.Enabled && !a.Twilio.Enabled {
@@ -218,11 +258,7 @@ func (s *Server) msAlert(ctx context.Context, o *msOptions, msg gomail.Message, 
 	}
 	j := func(v any) []byte { b, _ := json.Marshal(v); return b }
 	if a.Email.Enabled && len(a.Email.URLs) > 0 {
-		m := s.mailer()
-		m.Transport = nil // the plugin's mailer just failed: alerts go out with WordPress Go's own transport
-		if err := m.Send(ctx, gomail.Message{To: a.Email.URLs, Subject: "[" + site + "] Pursae SMTP Alert: An email failed to send", Body: text}); err != nil {
-			slog.Warn("wp-mail-smtp: email alert", "err", err)
-		}
+		s.msAlertEmail(ctx, o, res, gomail.Message{To: a.Email.URLs, Subject: "[" + site + "] Pursae SMTP Alert: An email failed to send", Body: text})
 	}
 	if a.Slack.Enabled {
 		for _, u := range a.Slack.URLs {

@@ -507,3 +507,111 @@ func TestPixelGTMSharedWithCookie(t *testing.T) {
 		t.Errorf("shared container printed twice or data layer missing: %s", head)
 	}
 }
+
+// Under CCPA (opt-out) and where no consent law applies, gooike.js runs the tags without writing a
+// consent cookie; the server-side copies follow that implied consent instead of finding no consent
+// at all. Global Privacy Control stops marketing under CCPA; GDPR still needs a decision.
+func TestPixelImpliedConsentServerSide(t *testing.T) {
+	_, _, srv := gooSite(t)
+	ctx := context.Background()
+	if err := srv.settings.Set(ctx, map[string]any{gooikeSetting: true}); err != nil {
+		t.Fatal(err)
+	}
+	st := srv.pixelLoad()
+	st.RequireConsent = true
+	var meta *pixelPlatformDef
+	for _, d := range pixelPlatforms {
+		if d.Key == "meta" {
+			meta = d
+		}
+	}
+	if meta == nil {
+		t.Fatal("no meta platform")
+	}
+	allowed := func(reg string, hdr map[string]string) []string {
+		g := srv.gooikeLoad()
+		g.Regulation, g.Geo = reg, false
+		if err := srv.gooikeSave(ctx, g); err != nil {
+			t.Fatal(err)
+		}
+		c, _ := gin.CreateTestContext(httptest.NewRecorder())
+		c.Request = httptest.NewRequest(http.MethodPost, "/", nil)
+		for k, v := range hdr {
+			c.Request.Header.Set(k, v)
+		}
+		return srv.pixelAllowed(c, &st, []*pixelPlatformDef{meta})
+	}
+	if got := allowed("ccpa", nil); len(got) != 1 {
+		t.Errorf("CCPA visitor without a choice: %v, want meta", got)
+	}
+	if got := allowed("ccpa", map[string]string{"Sec-GPC": "1"}); len(got) != 0 {
+		t.Errorf("CCPA visitor sending GPC: %v, want nothing (marketing)", got)
+	}
+	if got := allowed("gdpr", nil); len(got) != 0 {
+		t.Errorf("GDPR visitor without a choice: %v, want nothing", got)
+	}
+	g := srv.gooikeLoad()
+	g.Regulation, g.Geo, g.GeoOther = "gdpr", true, "none"
+	if err := srv.gooikeSave(ctx, g); err != nil {
+		t.Fatal(err)
+	}
+	c, _ := gin.CreateTestContext(httptest.NewRecorder())
+	c.Request = httptest.NewRequest(http.MethodPost, "/", nil)
+	c.Request.Header.Set("CF-IPCountry", "BR")
+	if srv.gooikeCountry(c) == "BR" {
+		if got := srv.pixelAllowed(c, &st, []*pixelPlatformDef{meta}); len(got) != 1 {
+			t.Errorf("visitor from a region without a consent law: %v, want meta", got)
+		}
+	}
+}
+
+// The hourly retry reads the last day's orders page by page: on a store with more orders than one
+// page, a pending Purchase after the first page is retried too (it used to wait until it left the window).
+func TestPixelRetryReachesLaterOrders(t *testing.T) {
+	_, _, srv := gooSite(t)
+	ctx := context.Background()
+	var calls atomic.Int32
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = io.Copy(io.Discard, r.Body)
+		calls.Add(1)
+		_, _ = w.Write([]byte(`{"events_received":1}`))
+	}))
+	defer ts.Close()
+	oldM, oldP := pixelMetaAPI, pixelRetryPage
+	pixelMetaAPI, pixelRetryPage = ts.URL+"/meta/", 1
+	defer func() { pixelMetaAPI, pixelRetryPage = oldM, oldP }()
+	if err := srv.pixelActivate(ctx); err != nil {
+		t.Fatal(err)
+	}
+	st := srv.pixelLoad()
+	st.Platforms["meta"] = pixelPlatformCfg{Enabled: true, IDs: []string{"123456789012345"}, Token: "META_TOKEN", ServerSide: true}
+	st.RequireConsent = false
+	if err := srv.pixelSave(ctx, st); err != nil {
+		t.Fatal(err)
+	}
+	p := gooMakeSimple(t, srv, "Teapot", 10, nil)
+	var last *gooOrder
+	for i := 0; i < 3; i++ {
+		o := gooTestOrder(t, srv, p, 1)
+		o.Status = "processing"
+		o.Meta[pixelOrderMeta] = map[string]any{"ip": "203.0.113.9", "ua": "UA", "cookies": map[string]any{}, "platforms": []any{"meta"}}
+		if i < 2 {
+			o.Meta[pixelSentMeta] = map[string]any{"meta": "2026-12-18T00:00:00Z"}
+		}
+		if err := srv.gooSaveOrder(ctx, o, false); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := srv.store.Pool.Exec(ctx, `UPDATE goo_orders SET date_paid = now() - interval '1 hour', date_created = now() - interval '1 hour' WHERE id = $1`, o.ID); err != nil {
+			t.Fatal(err)
+		}
+		last = o
+	}
+	if n := srv.pixelRetryPurchases(ctx); n != 1 {
+		t.Fatalf("retried %d orders, want the pending third one", n)
+	}
+	pixelWaitFor(t, "the third order's Purchase to be marked", func() bool {
+		fresh, _ := srv.gooGetOrder(ctx, last.ID)
+		_, sent := pixelSentSet(fresh)
+		return sent["meta"]
+	})
+}

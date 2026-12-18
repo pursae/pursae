@@ -65,7 +65,8 @@ func TestT2OrdersLatePayPoints(t *testing.T) {
 		t.Fatal(err)
 	}
 	got, _ = srv.gooGetOrder(ctx, o.ID)
-	if got.Status != "processing" || bal() != 10 {
+	// 10 left after the debit, plus the points the order earned, which come back with it.
+	if got.Status != "processing" || bal() != 10+gxaInt(got.Meta, "_wc_points_earned") {
 		t.Fatalf("admin reactivation: status %s, balance %d", got.Status, bal())
 	}
 }

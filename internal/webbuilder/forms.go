@@ -66,6 +66,11 @@ func FormAddresses(list string) []string {
 	return out
 }
 
+// FormValueSep joins the values a submission sends under one input name (checkboxes sharing a
+// name, a select multiple) in the map FormSchema.Validate reads. Validate checks each value and
+// stores them joined by ", "; other fields keep the first.
+const FormValueSep = "\x1e"
+
 // Field reasons in FormSchema.Validate (data.fields of wb_form_invalid).
 const (
 	FormRequired = "required"
@@ -107,7 +112,10 @@ var fieldDefaults = map[string]FormField{
 var choiceLabels = map[string]string{"contact-list": "Topic", "steps": "Sites", "booking": "Time", "reservation": "Guests", "consultation": "Topic"}
 
 // labelKeys: the content key holding a field's visible label.
-var labelKeys = map[string]string{"name": "nameLabel", "email": "emailLabel", "message": "messageLabel", "date": "dateLabel", "choice": "timeLabel"}
+var labelKeys = map[string]string{"name": "nameLabel", "email": "emailLabel", "phone": "phoneLabel", "message": "messageLabel", "date": "dateLabel", "choice": "timeLabel"}
+
+// choiceLabelKeys: the designs whose "choice" select reads its label from another key (patch 0041).
+var choiceLabelKeys = map[string]string{"reservation": "guestsLabel", "consultation": "topicLabel"}
 
 // FormSchemas returns the schema of every visible form section, nested ones included, in
 // document order.
@@ -167,7 +175,11 @@ func schemaOf(s *Section) FormSchema {
 		if n == "choice" && choiceLabels[variant] != "" {
 			f.Label = choiceLabels[variant]
 		}
-		if k := labelKeys[n]; k != "" {
+		k := labelKeys[n]
+		if n == "choice" && choiceLabelKeys[variant] != "" {
+			k = choiceLabelKeys[variant]
+		}
+		if k != "" {
 			if l := strings.TrimSpace(ToPlain(s.Content[k])); l != "" {
 				f.Label = l
 			}
@@ -191,8 +203,30 @@ func (fs FormSchema) Validate(values map[string]string) (clean map[string]string
 		if f.Input != "" {
 			in = f.Input
 		}
-		v := strings.TrimSpace(strings.ToValidUTF8(values[in], ""))
-		v = stripControl(v, f.Type == "textarea")
+		raw := values[in]
+		choice := f.Type == "select" || f.Type == "radio" || f.Type == "checkbox"
+		var parts []string
+		if strings.Contains(raw, FormValueSep) {
+			parts = strings.Split(raw, FormValueSep)
+			if f.Type != "checkbox" && f.Type != "select" {
+				parts = parts[:1] // one value per field; a repeated input keeps its first
+			}
+		} else {
+			parts = []string{raw}
+		}
+		var kept []string
+		bad := false
+		for _, p := range parts {
+			p = strings.TrimSpace(stripControl(strings.TrimSpace(strings.ToValidUTF8(p, "")), f.Type == "textarea"))
+			if p == "" || slices.Contains(kept, p) {
+				continue
+			}
+			if choice && len(f.Options) > 0 && fs.Variant == "code" && !slices.Contains(f.Options, p) {
+				bad = true
+			}
+			kept = append(kept, p)
+		}
+		v := strings.Join(kept, ", ")
 		switch {
 		case v == "":
 			if f.Required {
@@ -203,7 +237,7 @@ func (fs FormSchema) Validate(values map[string]string) (clean map[string]string
 			errs[f.Name] = FormTooLong
 			continue
 		}
-		if (f.Type == "select" || f.Type == "radio" || f.Type == "checkbox") && len(f.Options) > 0 && fs.Variant == "code" && !slices.Contains(f.Options, v) {
+		if bad {
 			errs[f.Name] = FormInvalid
 			continue
 		}

@@ -22,6 +22,7 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
+	"golang.org/x/text/unicode/norm"
 
 	"wpgo/internal/store"
 	"wpgo/internal/webbuilder"
@@ -51,7 +52,10 @@ const (
 
 var (
 	wbKitSlugRE = regexp.MustCompile(`^[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?$`)
-	wbKitSegRE  = regexp.MustCompile(`^[A-Za-z0-9_][A-Za-z0-9._@+-]{0,127}$`)
+	// A file or folder name: letters of any script (with their combining marks), digits, spaces and
+	// the punctuation people put in file names ("Ekran görüntüsü (2).png", "a@2x.png"); no
+	// leading dot, no %, quotes or separators. Saved names are NFC (wbZipExtract), as pages write them.
+	wbKitSegRE = regexp.MustCompile(`^[\p{L}\p{N}_(][\p{L}\p{M}\p{N}._@+ (),'&~-]{0,127}$`)
 	// What a kit may hold: web assets only (no HTML documents, no server-side code).
 	wbKitExts = map[string]bool{
 		".css": true, ".js": true, ".mjs": true, ".map": true, ".json": true, ".txt": true,
@@ -120,7 +124,7 @@ func (s *Server) wbKitRoot() string {
 // wbKitRel checks a file path inside a kit: relative, slash-separated, plain segments, a web asset
 // extension. It returns the cleaned path.
 func wbKitRel(p string) (string, bool) {
-	p = strings.TrimPrefix(strings.TrimSpace(strings.ReplaceAll(p, "\\", "/")), "./")
+	p = norm.NFC.String(strings.TrimPrefix(strings.TrimSpace(strings.ReplaceAll(p, "\\", "/")), "./"))
 	if p == "" || strings.HasPrefix(p, "/") || len(p) > 512 {
 		return "", false
 	}
@@ -129,7 +133,7 @@ func wbKitRel(p string) (string, bool) {
 		return "", false
 	}
 	for _, seg := range segs {
-		if !wbKitSegRE.MatchString(seg) || seg == wbKitStageDir {
+		if !wbKitSegRE.MatchString(seg) || seg == wbKitStageDir || strings.HasSuffix(seg, " ") || strings.Contains(seg, "  ") {
 			return "", false
 		}
 	}

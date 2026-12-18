@@ -288,4 +288,15 @@ func TestWBStartBlank(t *testing.T) {
 	if got.Status != "draft" || got.Title != "Home page" {
 		t.Errorf("blank template %+v", got)
 	}
+
+	// Starting again opens the same untouched draft; once it has work in it, a new one is made.
+	if _, _, again := get(t, admin.c, base+blank); again != loc || count() != before+1 {
+		t.Errorf("second blank start: %q, want %q; templates %d", again, loc, count())
+	}
+	if err := srv.store.WebBuilder().SaveDraft(ctx, &store.WebBuilderDraft{PostID: got.ID, UserID: got.AuthorID, Doc: []byte(`{"sections":[]}`), Page: []byte(`{}`)}); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, next := get(t, admin.c, base+blank); next == loc || count() != before+2 {
+		t.Errorf("blank start over a draft with work: %q; templates %d", next, count())
+	}
 }

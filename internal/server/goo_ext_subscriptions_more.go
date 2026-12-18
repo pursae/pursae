@@ -132,6 +132,12 @@ func init() {
 			if q.Next != nil {
 				m["_subscription_switch_next_payment"] = float64(q.Next.Unix())
 			}
+			// The subscription's own next payment at checkout: a renewal that runs before a delayed
+			// switch payment (cheque, bank transfer) arrives has moved it on, and that date is kept.
+			m["_subscription_switch_from_next_payment"] = 0.0
+			if sub.NextPayment != nil {
+				m["_subscription_switch_from_next_payment"] = float64(sub.NextPayment.Unix())
+			}
 			m["_subscription_switch_end"] = 0.0
 			if q.End != nil {
 				m["_subscription_switch_end"] = float64(q.End.Unix())
@@ -802,9 +808,16 @@ func (s *Server) gooSubsApplySwitch(ctx context.Context, o *gooOrder) {
 		}
 		sub.Interval = max(gxaInt(line.Meta, "_subscription_interval"), 1)
 		sub.SyncDay = gxaInt(line.Meta, "_subscription_sync_day")
-		if np := gxaInt64(line.Meta, "_subscription_switch_next_payment"); np > 0 {
+		cur := int64(0)
+		if sub.NextPayment != nil {
+			cur = sub.NextPayment.Unix()
+		}
+		_, recorded := line.Meta["_subscription_switch_from_next_payment"]
+		unchanged := !recorded || gxaInt64(line.Meta, "_subscription_switch_from_next_payment") == cur
+		if np := gxaInt64(line.Meta, "_subscription_switch_next_payment"); np > 0 && unchanged {
 			t := time.Unix(np, 0)
 			sub.NextPayment = &t
+			delete(sub.Meta, "_renewal_day")
 		}
 		sub.End = nil
 		if e := gxaInt64(line.Meta, "_subscription_switch_end"); e > 0 {

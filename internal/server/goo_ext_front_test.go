@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"io"
+	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -387,5 +388,67 @@ func TestGooStorePostBodyBoundedBeforeParse(t *testing.T) {
 	gooCmpRoute(srv, c, "/shop/")
 	if c.Request.PostForm != nil || c.Request.MultipartForm != nil {
 		t.Error("the Compare route parsed a POST that is not its own")
+	}
+}
+
+// A guest's product page can come from the page cache with a nonce that stopped being valid: adding to
+// the wishlist and uploading an add-on file still work when the browser says the post is from this
+// site. A cross-site post, a post without those headers and a signed-in user's post keep needing it.
+func TestGooExtCachedGuestFormsWithStaleNonce(t *testing.T) {
+	_, _, srv := gooSite(t)
+	p := gooMakeSimple(t, srv, "Silk Scarf", 50, nil)
+	gooExtSwitch(t, srv, gooWLKey, true)
+	gooExtSwitch(t, srv, paoKey, true)
+	stale := "0123456789" // what a page cached days ago carries
+	wl := func(hdr map[string]string, u *store.User) bool {
+		c, rec := gooXCRequest("POST", "/?goo-ajax=wishlist_toggle", url.Values{"product_id": {itoa64(p.ID)}, "_wpnonce": {stale}}, nil, u)
+		for k, v := range hdr {
+			c.Request.Header.Set(k, v)
+		}
+		if !gooXCRoute(srv, c) {
+			t.Fatal("wishlist route did not answer")
+		}
+		return gooXCDecode(t, rec)["success"] == true
+	}
+	if !wl(map[string]string{"Origin": "http://example.com", "Sec-Fetch-Site": "same-origin"}, nil) {
+		t.Error("a guest's same-site add with a stale nonce was refused")
+	}
+	if wl(map[string]string{"Origin": "https://evil.example", "Sec-Fetch-Site": "cross-site"}, nil) {
+		t.Error("a cross-site add was accepted")
+	}
+	if wl(nil, nil) {
+		t.Error("an add without a nonce or origin headers was accepted")
+	}
+	if wl(map[string]string{"Sec-Fetch-Site": "same-origin"}, &store.User{ID: 1, Login: "admin"}) {
+		t.Error("a signed-in user's add with a stale nonce was accepted")
+	}
+
+	upload := func(origin string) int {
+		var body strings.Builder
+		mw := multipart.NewWriter(&body)
+		_ = mw.WriteField("_wpnonce", stale)
+		fw, _ := mw.CreateFormFile("file", "logo.png")
+		_, _ = fw.Write([]byte("\x89PNG\r\n\x1a\nfake"))
+		_ = mw.Close()
+		w := httptest.NewRecorder()
+		uc, _ := gin.CreateTestContext(w)
+		uc.Request = httptest.NewRequest(http.MethodPost, "/?goo-ajax=addon_upload", strings.NewReader(body.String()))
+		uc.Request.Header.Set("Content-Type", mw.FormDataContentType())
+		if origin != "" {
+			uc.Request.Header.Set("Origin", origin)
+		}
+		if !paoFrontRoute(srv, uc, "") {
+			t.Fatal("upload route not served")
+		}
+		return w.Code
+	}
+	if code := upload("http://example.com"); code != http.StatusOK {
+		t.Errorf("a guest's same-site upload with a stale nonce: %d, want 200", code)
+	}
+	if code := upload("https://evil.example"); code != http.StatusForbidden {
+		t.Errorf("a cross-site upload: %d, want 403", code)
+	}
+	if code := upload(""); code != http.StatusForbidden {
+		t.Errorf("an upload without a nonce or origin: %d, want 403", code)
 	}
 }

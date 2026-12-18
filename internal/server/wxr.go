@@ -14,6 +14,8 @@ import (
 	"net/url"
 	"os"
 	"path"
+	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -104,7 +106,6 @@ func (s *Server) exportScreen(c *gin.Context) {
 		d := exportData{PostMonths: s.exportMonths(ctx, "post"), PageMonths: s.exportMonths(ctx, "page"), AttMonths: s.exportMonths(ctx, "attachment"),
 			Nonce: s.nonce(c, "export")}
 		d.Categories, _ = s.store.HierarchicalTerms(ctx, "category", false)
-		users, _, _ := s.store.QueryUsers(ctx, store.UserQuery{PerPage: 10000})
 		var authorIDs []int64
 		rows, err := s.store.Pool.Query(ctx, `SELECT DISTINCT author_id FROM posts WHERE author_id IS NOT NULL AND type IN ('post','page') AND status <> 'auto-draft'`)
 		if err == nil {
@@ -116,12 +117,8 @@ func (s *Server) exportScreen(c *gin.Context) {
 			}
 			rows.Close()
 		}
-		for _, x := range users {
-			for _, id := range authorIDs {
-				if x.ID == id {
-					d.Authors = append(d.Authors, x)
-				}
-			}
+		if len(authorIDs) > 0 {
+			d.Authors, _, _ = s.store.QueryUsers(ctx, store.UserQuery{IDs: authorIDs, PerPage: len(authorIDs)})
 		}
 		for _, st := range [][2]string{{"publish", "Published"}, {"future", "Scheduled"}, {"draft", "Draft"}, {"pending", "Pending"}, {"private", "Private"}, {"trash", "Trash"}} {
 			d.Statuses = append(d.Statuses, choice{Value: st[0], Label: st[1]})
@@ -207,18 +204,25 @@ func (s *Server) exportScreen(c *gin.Context) {
 
 	// wxr_authors_list(): only the users who wrote something in the file. The list is written here
 	// once the items are known (authorsAt), so subscribers and customers never end up in an export.
-	users, _, err := s.store.QueryUsers(ctx, store.UserQuery{PerPage: 10000})
-	check(err)
-	logins := map[int64]string{}
-	for _, x := range users {
-		logins[x.ID] = x.Login
-	}
-	exported := map[int64]bool{}
+	// The writers are loaded as they are met (a store's thousands of customer accounts are never read).
+	users := map[int64]*store.User{}
+	var exported []int64
 	creator := func(id int64) string {
-		if _, ok := logins[id]; ok {
-			exported[id] = true
+		if id <= 0 {
+			return ""
 		}
-		return logins[id]
+		x, seen := users[id]
+		if !seen {
+			x, _ = s.store.UserByID(ctx, id)
+			users[id] = x
+			if x != nil {
+				exported = append(exported, id)
+			}
+		}
+		if x == nil {
+			return ""
+		}
+		return x.Login
 	}
 	authorsAt := b.Len()
 	termSlugs := map[int64]string{}
@@ -229,6 +233,9 @@ func (s *Server) exportScreen(c *gin.Context) {
 			check(err)
 			for _, t := range terms {
 				termSlugs[t.ID] = t.Slug
+			}
+			if tax == "category" {
+				terms = wxrTermsParentsFirst(terms) // the importer resolves a parent by slug
 			}
 			for _, t := range terms {
 				if tax == "category" {
@@ -399,6 +406,12 @@ func (s *Server) exportScreen(c *gin.Context) {
 			}
 			sort.Strings(keys)
 			for _, k := range keys {
+				if k == store.OldSlugMeta { // one _wp_old_slug row per old slug, as WordPress stores them
+					for _, old := range p.OldSlugs() {
+						b.WriteString(postmeta(k, wxrSlug(old)))
+					}
+					continue
+				}
 				if v, ok := scalarMeta(p.Meta[k]); ok {
 					b.WriteString(postmeta(k, v))
 				}
@@ -463,8 +476,9 @@ func (s *Server) exportScreen(c *gin.Context) {
 		return
 	}
 	var authors strings.Builder
-	for _, x := range users {
-		if exported[x.ID] {
+	slices.Sort(exported)
+	for _, id := range exported {
+		if x := users[id]; x != nil {
 			fmt.Fprintf(&authors, "\t<wp:author><wp:author_id>%d</wp:author_id><wp:author_login>%s</wp:author_login><wp:author_email>%s</wp:author_email><wp:author_display_name>%s</wp:author_display_name><wp:author_first_name>%s</wp:author_first_name><wp:author_last_name>%s</wp:author_last_name></wp:author>\n",
 				x.ID, cdata(x.Login), cdata(x.Email), cdata(x.DisplayName), cdata(x.Profile["first_name"]), cdata(x.Profile["last_name"]))
 		}
@@ -666,6 +680,7 @@ type wxrTag struct {
 	TermID int64  `xml:"term_id"`
 	Slug   string `xml:"tag_slug"`
 	Name   string `xml:"tag_name"`
+	Desc   string `xml:"tag_description"`
 }
 
 type wxrTerm struct {
@@ -674,6 +689,7 @@ type wxrTerm struct {
 	Slug     string `xml:"term_slug"`
 	Parent   string `xml:"term_parent"`
 	Name     string `xml:"term_name"`
+	Desc     string `xml:"term_description"`
 }
 
 // wxrHeader is what a WXR file says about its site outside the items: the authors and the terms.
@@ -880,6 +896,7 @@ type wxrItem struct {
 	Excerpt       string `xml:"http://wordpress.org/export/1.2/excerpt/ encoded"`
 	PostID        int64  `xml:"post_id"`
 	PostDate      string `xml:"post_date"`
+	PostDateGMT   string `xml:"post_date_gmt"`
 	CommentStatus string `xml:"comment_status"`
 	PingStatus    string `xml:"ping_status"`
 	Name          string `xml:"post_name"`
@@ -1046,12 +1063,20 @@ func (s *Server) importWXRStream(ctx context.Context, u *store.User, open func()
 	}
 	termID := map[string]int64{}
 	oldTerms := map[int64]int64{} // processed_terms: term ids in the file -> ours
+	// heads are the terms the file's header describes (name, description, parent slug), keyed by
+	// taxonomy:slug. A term is created from its header entry, after its parent, wherever it is first
+	// needed, so a child listed before its parent (or an item naming only the slug) gets the real
+	// name, description and place in the tree.
+	type wxrHeadTerm struct{ slug, name, desc, parent string }
+	heads := map[string]*wxrHeadTerm{}
+	resolving := map[string]bool{}
+	var ensureTermDesc func(tax, slug, name, desc string, parent int64) int64
+	var headTerm func(tax, slug string) int64
 	ensureTerm := func(tax, slug, name string, parent int64) int64 {
-		if strings.Contains(slug, "%") {
-			// WXR writes non-ASCII slugs as %xx octets (WordPress' stored form); Pursae keeps
-			// the decoded UTF-8, so look up and create by the decoded slug.
-			slug = wp.SanitizeTitle(slug)
-		}
+		return ensureTermDesc(tax, slug, name, "", parent)
+	}
+	ensureTermDesc = func(tax, slug, name, desc string, parent int64) int64 {
+		slug = wxrTermSlug(slug)
 		key := tax + ":" + slug
 		if id, ok := termID[key]; ok {
 			return id
@@ -1060,7 +1085,10 @@ func (s *Server) importWXRStream(ctx context.Context, u *store.User, open func()
 			termID[key] = t.ID
 			return t.ID
 		}
-		t := &store.Term{Taxonomy: tax, Slug: slug, Name: defaultStr(name, slug), ParentID: parent}
+		if h := heads[key]; h != nil && !resolving[key] {
+			return headTerm(tax, slug)
+		}
+		t := &store.Term{Taxonomy: tax, Slug: slug, Name: defaultStr(name, slug), Description: desc, ParentID: parent}
 		if err := s.store.InsertTerm(ctx, t); err != nil {
 			return 0
 		}
@@ -1068,17 +1096,48 @@ func (s *Server) importWXRStream(ctx context.Context, u *store.User, open func()
 		termID[key] = t.ID
 		return t.ID
 	}
-	for _, cat := range hdr.Categories {
-		var parent int64
-		if cat.Parent != "" {
-			parent = ensureTerm("category", cat.Parent, cat.Parent, 0)
+	// headTerm creates (or finds) a header term, its parent first; a parent the file does not
+	// describe and this site does not have leaves the term at the top level, as process_categories().
+	headTerm = func(tax, slug string) int64 {
+		slug = wxrTermSlug(slug)
+		key := tax + ":" + slug
+		h := heads[key]
+		if h == nil || resolving[key] {
+			return 0
 		}
-		if id := ensureTerm("category", cat.Slug, cat.Name, parent); cat.TermID != 0 {
+		resolving[key] = true
+		defer delete(resolving, key)
+		var parent int64
+		if h.parent != "" {
+			pkey := tax + ":" + wxrTermSlug(h.parent)
+			if id, ok := termID[pkey]; ok {
+				parent = id
+			} else if heads[pkey] != nil {
+				parent = headTerm(tax, h.parent)
+			} else if t, err := s.store.TermBySlug(ctx, tax, wxrTermSlug(h.parent)); err == nil {
+				parent = t.ID
+			}
+		}
+		return ensureTermDesc(tax, slug, h.name, h.desc, parent)
+	}
+	addHead := func(tax, slug, name, desc, parent string) {
+		if slug = wxrTermSlug(slug); slug != "" {
+			heads[tax+":"+slug] = &wxrHeadTerm{slug: slug, name: name, desc: desc, parent: parent}
+		}
+	}
+	for _, cat := range hdr.Categories {
+		addHead("category", cat.Slug, cat.Name, cat.Desc, cat.Parent)
+	}
+	for _, t := range hdr.Tags {
+		addHead("post_tag", t.Slug, t.Name, t.Desc, "")
+	}
+	for _, cat := range hdr.Categories {
+		if id := headTerm("category", cat.Slug); cat.TermID != 0 {
 			oldTerms[cat.TermID] = id
 		}
 	}
 	for _, t := range hdr.Tags {
-		if id := ensureTerm("post_tag", t.Slug, t.Name, 0); t.TermID != 0 {
+		if id := headTerm("post_tag", t.Slug); t.TermID != 0 {
 			oldTerms[t.TermID] = id
 		}
 	}
@@ -1104,6 +1163,11 @@ func (s *Server) importWXRStream(ctx context.Context, u *store.User, open func()
 		menuBySlug[slug] = id
 		return id
 	}
+	type customHead struct {
+		tax string
+		t   wxrTerm
+	}
+	var customHeads []customHead
 	for _, t := range hdr.Terms {
 		if t.Taxonomy == "nav_menu" && t.Slug != "" {
 			ensureMenu(t.Slug, t.Name)
@@ -1122,13 +1186,13 @@ func (s *Server) importWXRStream(ctx context.Context, u *store.User, open func()
 		// Terms of taxonomies registered here (Pursae Custom Fields, the store's product taxonomies);
 		// others are skipped like posts of unknown types.
 		if t.Slug != "" && (wxrIsCustomTaxonomy(tax) || wxrIsProductTaxonomy(tax)) {
-			var parent int64
-			if t.Parent != "" {
-				parent = ensureTerm(tax, t.Parent, t.Parent, 0)
-			}
-			if id := ensureTerm(tax, t.Slug, t.Name, parent); t.TermID != 0 {
-				oldTerms[t.TermID] = id
-			}
+			addHead(tax, t.Slug, t.Name, t.Desc, t.Parent)
+			customHeads = append(customHeads, customHead{tax, t})
+		}
+	}
+	for _, h := range customHeads {
+		if id := headTerm(h.tax, h.t.Slug); h.t.TermID != 0 {
+			oldTerms[h.t.TermID] = id
 		}
 	}
 	if opts.OnMap != nil {
@@ -1160,12 +1224,14 @@ func (s *Server) importWXRStream(ctx context.Context, u *store.User, open func()
 	knownFeatured := map[int64]int64{} // Known posts: our id -> _thumbnail_id in the file
 	knownParents := map[int64]int64{}  // Known posts: our id -> parent id in the file
 	loc := s.loc()
-	urlMap := map[string]string{}    // attachment URLs in the file -> ours (backfill_attachment_urls)
-	featured := map[int64]int64{}    // our post id -> _thumbnail_id in the file
-	postParents := map[int64]int64{} // our post id -> parent id in the file (backfill_parents)
-	attParents := map[int64]int64{}  // our attachment id -> parent post id in the file
-	var imported []int64             // our post ids, for the URL backfill
-	type menuItemRef struct {        // menu items are processed after posts and terms (process_menu_item)
+	urlMap := map[string]string{}       // attachment URLs in the file -> ours (backfill_attachment_urls)
+	attSizes := map[string][]wxrSized{} // our attachment URLs -> their generated sizes
+	featured := map[int64]int64{}       // our post id -> _thumbnail_id in the file
+	postParents := map[int64]int64{}    // our post id -> parent id in the file (backfill_parents)
+	attParents := map[int64]int64{}     // our attachment id -> parent post id in the file
+	var imported []int64                // our post ids, for the URL backfill
+	var existing []int64                // posts of the file that were already here: URL backfill too
+	type menuItemRef struct {           // menu items are processed after posts and terms (process_menu_item)
 		item *wxrItem
 		menu int64
 	}
@@ -1185,6 +1251,7 @@ func (s *Server) importWXRStream(ctx context.Context, u *store.User, open func()
 		if id := opts.Known[it.PostID]; id != 0 && it.PostID != 0 && kind != "nav_menu_item" && s.wxrStillThere(ctx, it.Type, id, it, urlMap) {
 			remember(it.PostID, id)
 			if it.Type != "attachment" {
+				existing = append(existing, id) // its URLs and builder doc, if the earlier run stopped before them
 				if thumb, _ := strconv.ParseInt(it.meta("_thumbnail_id"), 10, 64); thumb != 0 {
 					knownFeatured[id] = thumb
 				}
@@ -1247,6 +1314,7 @@ func (s *Server) importWXRStream(ctx context.Context, u *store.User, open func()
 					remember(it.PostID, exID)
 					if it.AttachmentURL != "" {
 						urlMap[it.AttachmentURL] = s.uploadURL(ctx, exPath)
+						s.wxrNoteSizes(ctx, exID, urlMap[it.AttachmentURL], attSizes)
 					}
 					rep.Skipped++
 					continue
@@ -1282,6 +1350,7 @@ func (s *Server) importWXRStream(ctx context.Context, u *store.User, open func()
 			}
 			remember(it.PostID, a.ID)
 			urlMap[it.AttachmentURL] = s.uploadURL(ctx, a.FilePath)
+			s.wxrNoteSizes(ctx, a.ID, urlMap[it.AttachmentURL], attSizes)
 			if it.Parent != 0 {
 				attParents[a.ID] = it.Parent
 			}
@@ -1316,9 +1385,16 @@ func (s *Server) importWXRStream(ctx context.Context, u *store.User, open func()
 			rep.Skipped++
 			continue
 		}
-		if ex, err := s.store.PostBySlug(ctx, it.Type, it.Name); err == nil && it.Name != "" && ex.Title == it.Title {
+		undated := wxrUndated(it)
+		if exID := s.wxrExistingPost(ctx, it, loc, undated); exID != 0 {
 			rep.Log = append(rep.Log, fmt.Sprintf("%s “%s” already exists.", wxrTypeLabel(it.Type), it.Title))
-			remember(it.PostID, ex.ID)
+			remember(it.PostID, exID)
+			// A run that fetches the files this time (or resumes an interrupted one) still points
+			// the post at them and gives it its featured image when it has none.
+			existing = append(existing, exID)
+			if thumb, _ := strconv.ParseInt(it.meta("_thumbnail_id"), 10, 64); thumb != 0 {
+				knownFeatured[exID] = thumb
+			}
 			rep.Skipped++
 			continue
 		}
@@ -1345,7 +1421,9 @@ func (s *Server) importWXRStream(ctx context.Context, u *store.User, open func()
 		if !u.Can("unfiltered_html", nil) { // wp_insert_post's content_save_pre, as every other save path
 			p.Content, p.Excerpt = wp.KsesPost(p.Content), wp.KsesPost(p.Excerpt)
 		}
-		if t, err := time.ParseInLocation("2006-01-02 15:04:05", it.PostDate, loc); err == nil {
+		// A draft whose date was never fixed (post_date_gmt 0000-00-00) gets its date when published,
+		// as in WordPress, instead of the day it was first written.
+		if t, err := time.ParseInLocation("2006-01-02 15:04:05", it.PostDate, loc); err == nil && !undated {
 			p.PublishedAt = &t
 		}
 		if parent, ok := idMap[it.Parent]; ok {
@@ -1375,8 +1453,13 @@ func (s *Server) importWXRStream(ctx context.Context, u *store.User, open func()
 		}
 		// Post meta: everything but the editor locks; _thumbnail_id is remapped once the media is in.
 		var thumb int64
+		var oldSlugs []any
 		for _, m := range it.Meta {
 			switch m.Key {
+			case store.OldSlugMeta: // one row per old slug in the file; Pursae keeps them as a list
+				if v := wxrTermSlug(m.Value); v != "" && !slices.Contains(oldSlugs, any(v)) {
+					oldSlugs = append(oldSlugs, v)
+				}
 			case "_edit_lock", "_edit_last":
 			case demoMetaKey, demoMetaRef: // another site's demo marks: Remove Demo Content here must not delete the import
 			case "_thumbnail_id":
@@ -1384,6 +1467,9 @@ func (s *Server) importWXRStream(ctx context.Context, u *store.User, open func()
 			default:
 				p.Meta[m.Key] = m.Value
 			}
+		}
+		if len(oldSlugs) > 0 {
+			p.Meta[store.OldSlugMeta] = oldSlugs
 		}
 		seogoImportMeta(p.Meta) // Yoast SEO / Rank Math meta into Pursae SEO's keys (seogo_meta.go)
 		if err := s.store.InsertPost(ctx, p); err != nil {
@@ -1429,9 +1515,9 @@ func (s *Server) importWXRStream(ctx context.Context, u *store.User, open func()
 		return nil, scanErr
 	}
 	// WooCommerce products and variations, with their images (attachments are mapped by now).
-	var urlRep *strings.Replacer
+	var urlRep *wxrURLRewriter
 	if len(urlMap) > 0 {
-		urlRep = wxrURLReplacer(urlMap)
+		urlRep = wxrURLRewriterSized(urlMap, attSizes)
 	}
 	imported = append(imported, s.wxrImportProducts(ctx, u, products, &wxrProductEnv{ensureTerm: ensureTerm, idMap: idMap, remember: remember,
 		authors: authors, loc: loc, urls: urlRep, attrs: prodAttrs}, rep)...)
@@ -1445,7 +1531,7 @@ func (s *Server) importWXRStream(ctx context.Context, u *store.User, open func()
 	// backfill_parents(): parents that were imported after their children.
 	for id, oldParent := range postParents {
 		if parent, ok := idMap[oldParent]; ok {
-			_, _ = s.store.Pool.Exec(ctx, `UPDATE posts SET parent_id = $2 WHERE id = $1`, id, parent)
+			_ = s.store.SetPostParent(ctx, id, parent, false) // a file whose parents loop is kept loop-free
 		}
 	}
 	for id, oldParent := range attParents {
@@ -1467,13 +1553,31 @@ func (s *Server) importWXRStream(ctx context.Context, u *store.User, open func()
 	}
 	for id, oldParent := range knownParents {
 		if parent, ok := idMap[oldParent]; ok && parent != id {
-			_, _ = s.store.Pool.Exec(ctx, `UPDATE posts SET parent_id = $2 WHERE id = $1 AND parent_id IS NULL`, id, parent)
+			_ = s.store.SetPostParent(ctx, id, parent, true)
 		}
 	}
 	// backfill_attachment_urls(): links to the old site's uploads point at the imported files, longest URLs first.
+	// Posts that were already here (an earlier run without the files, an interrupted run) are
+	// rewritten too, as WordPress rewrites every post.
+	var builderExisting []int64
+	seenExisting := map[int64]bool{}
+	for _, id := range imported {
+		seenExisting[id] = true
+	}
+	backfill := slices.Clone(imported)
+	for _, id := range existing {
+		if seenExisting[id] {
+			continue
+		}
+		seenExisting[id] = true
+		backfill = append(backfill, id)
+		if s.wxrBuilderPending(ctx, id) {
+			builderExisting = append(builderExisting, id)
+		}
+	}
 	if len(urlMap) > 0 {
-		rep := wxrURLReplacer(urlMap)
-		for _, id := range imported {
+		rep := wxrURLRewriterSized(urlMap, attSizes)
+		for _, id := range backfill {
 			p, err := s.store.GetPost(ctx, id)
 			if err != nil {
 				continue
@@ -1492,7 +1596,8 @@ func (s *Server) importWXRStream(ctx context.Context, u *store.User, open func()
 			oldUsers[a.ID] = authors[a.Login]
 		}
 	}
-	rep.Log = append(rep.Log, s.wbImportDocs(ctx, u, imported, urlMap, wbImportIDs{Posts: idMap, Terms: oldTerms, Users: oldUsers})...) // Pursae Web Builder docs (webbuilder_hooks.go)
+	// Builder docs of new posts, and of posts an interrupted run created but did not finish.
+	rep.Log = append(rep.Log, s.wbImportDocs(ctx, u, append(slices.Clone(imported), builderExisting...), urlMap, wbImportIDs{Posts: idMap, Terms: oldTerms, Users: oldUsers, Sizes: attSizes})...) // Pursae Web Builder docs (webbuilder_hooks.go)
 	// process_menu_item(): items whose object was not imported are skipped (custom links always import).
 	menuItemIDs := map[int64]int64{}
 	menuOrphans := map[int64]int64{}
@@ -1588,6 +1693,82 @@ func (s *Server) importWXRStream(ctx context.Context, u *store.User, open func()
 	return rep, nil
 }
 
+// wxrUndated reports whether a draft or pending item has no fixed date (post_date_gmt 0000-00-00,
+// WordPress' "publish immediately"): it gets its date when it is published.
+func wxrUndated(it *wxrItem) bool {
+	switch it.Status {
+	case "draft", "pending", "auto-draft", "":
+	default:
+		return false
+	}
+	g := strings.TrimSpace(it.PostDateGMT)
+	return g == "" || strings.HasPrefix(g, "0000-00-00")
+}
+
+// wxrExistingPost is the importer's post_exists(): the post of the file that is already here, 0 when
+// none. The slug is compared decoded (a non-Latin slug is %xx in the file), with the title; without
+// a match by slug, the same type, title and date (or, for an undated draft, the same content) count
+// as the same post, so importing a file again does not duplicate drafts and non-Latin posts.
+func (s *Server) wxrExistingPost(ctx context.Context, it *wxrItem, loc *time.Location, undated bool) int64 {
+	if it.Name != "" {
+		if ex, err := s.store.PostBySlug(ctx, it.Type, wxrTermSlug(it.Name)); err == nil && ex.Title == it.Title {
+			return ex.ID
+		}
+	}
+	if it.Title == "" || it.Type == "wb_template" {
+		return 0
+	}
+	var id int64
+	if undated {
+		if s.store.Pool.QueryRow(ctx, `SELECT id FROM posts WHERE type = $1 AND title = $2 AND content = $3 AND published_at IS NULL
+			AND status NOT IN ('trash', 'auto-draft') ORDER BY id LIMIT 1`, it.Type, it.Title, it.Content).Scan(&id) == nil {
+			return id
+		}
+		return 0
+	}
+	t, err := time.ParseInLocation("2006-01-02 15:04:05", it.PostDate, loc)
+	if err != nil {
+		return 0
+	}
+	if s.store.Pool.QueryRow(ctx, `SELECT id FROM posts WHERE type = $1 AND title = $2 AND date_trunc('second', published_at) = $3
+		AND status NOT IN ('trash', 'auto-draft') ORDER BY id LIMIT 1`, it.Type, it.Title, t).Scan(&id) == nil {
+		return id
+	}
+	return 0
+}
+
+// wxrNoteSizes records the generated sizes of an imported attachment under its URL here.
+func (s *Server) wxrNoteSizes(ctx context.Context, id int64, fileURL string, sizes map[string][]wxrSized) {
+	a, err := s.store.GetAttachment(ctx, id)
+	if err != nil {
+		return
+	}
+	list := []wxrSized{}
+	ext := strings.ToLower(path.Ext(a.FilePath))
+	for _, v := range a.Variants {
+		if v.Width <= 0 || v.FilePath == "" || strings.ToLower(path.Ext(v.FilePath)) != ext {
+			continue // another format (a WebP copy) is not a size of this file
+		}
+		list = append(list, wxrSized{W: v.Width, H: v.Height, URL: s.uploadURL(ctx, v.FilePath)})
+	}
+	sizes[fileURL] = list
+}
+
+// wxrBuilderPending reports whether a post still carries the Web Builder transport meta of an
+// import (a run that stopped before turning it into a doc).
+func (s *Server) wxrBuilderPending(ctx context.Context, id int64) bool {
+	p, err := s.store.GetPostNoContent(ctx, id)
+	if err != nil {
+		return false
+	}
+	for _, k := range []string{wbWXRDocMeta, wbWXRPageMeta, wbWXRDetachedMeta} {
+		if _, ok := p.Meta[k]; ok {
+			return true
+		}
+	}
+	return false
+}
+
 // wxrImportComments imports an item's comments (with their comment meta, such as a review's
 // rating) under our post, keeping the thread; it returns how many were imported.
 // The author URL and content pass the same filters as a comment saved in the admin (commentAuthorURL,
@@ -1605,11 +1786,14 @@ func (s *Server) wxrImportComments(ctx context.Context, u *store.User, it *wxrIt
 		if cm.Parent != 0 { // a comment without comment_id must not become every top-level comment's parent
 			nc.ParentID = commentIDs[cm.Parent]
 		}
-		if cm.Approved != "1" {
-			nc.Status = "pending"
-		}
-		if cm.Approved == "spam" {
+		switch cm.Approved {
+		case "1":
+		case "spam":
 			nc.Status = "spam"
+		case "trash", "post-trashed": // trashed comments stay in the trash, out of the moderation queue
+			nc.Status = "trash"
+		default:
+			nc.Status = "pending"
 		}
 		if len(cm.Meta) > 0 {
 			nc.Meta = map[string]any{}
@@ -1817,11 +2001,38 @@ func (s *Server) wxrSameMenuItem(ctx context.Context, mi *store.EditItem) int64 
 	return 0
 }
 
-// wxrURLReplacer is backfill_attachment_urls()'s replacer: every old attachment URL becomes the
-// imported one, and its extension-less stem follows too so image sizes (photo-300x200.jpg after
-// photo.jpg) are remapped. Longest URLs first; the order is deterministic. The content backfill and
-// the Pursae Web Builder doc import share it.
-func wxrURLReplacer(urlMap map[string]string) *strings.Replacer {
+// wxrSized is one generated size of an imported image: its dimensions and URL here.
+type wxrSized struct {
+	W, H int
+	URL  string
+}
+
+// wxrURLRewriter is backfill_attachment_urls(): links to the old site's uploads point at the
+// imported files. A URL of the map is replaced as a whole; an image size of an imported file
+// (photo-300x200.jpg next to photo.jpg, or next to photo-scaled.jpg, the big-image copy WordPress
+// 5.3+ attaches while its sizes keep the original name) points at the imported file's size of the
+// same dimensions, else the next larger one, else the file itself. A URL that only starts like an
+// imported one (photography.jpg next to photo.jpg) is left alone.
+type wxrURLRewriter struct {
+	exact map[string]string     // old URL -> ours
+	stems map[string]string     // old URL without extension (and without -scaled / -rotated) -> our file's URL
+	sizes map[string][]wxrSized // our file's URL -> its sizes; nil: sizes named after the file
+}
+
+var (
+	wxrURLToken = regexp.MustCompile(`https?://[^\s"'<>()\\,]+`)
+	wxrSizedURL = regexp.MustCompile(`^(.+)-(\d{1,5})x(\d{1,5})(\.[A-Za-z0-9]{1,5})$`)
+)
+
+// wxrURLReplacer is the rewriter of urlMap with sizes named after the imported file
+// (photo-300x200.jpg becomes <ours>-300x200.jpg).
+func wxrURLReplacer(urlMap map[string]string) *wxrURLRewriter {
+	return wxrURLRewriterSized(urlMap, nil)
+}
+
+// wxrURLRewriterSized is the rewriter of urlMap; sizes lists the generated sizes of our files.
+func wxrURLRewriterSized(urlMap map[string]string, sizes map[string][]wxrSized) *wxrURLRewriter {
+	r := &wxrURLRewriter{exact: map[string]string{}, stems: map[string]string{}, sizes: sizes}
 	keys := make([]string, 0, len(urlMap))
 	for k := range urlMap {
 		if k != "" {
@@ -1829,35 +2040,97 @@ func wxrURLReplacer(urlMap map[string]string) *strings.Replacer {
 		}
 	}
 	sort.Strings(keys)
-	m := make(map[string]string, 2*len(keys))
 	for _, k := range keys {
-		m[k] = urlMap[k]
+		r.exact[k] = urlMap[k]
 	}
 	for _, k := range keys {
 		to := urlMap[k]
-		if ext := path.Ext(k); ext != "" && path.Ext(to) != "" {
-			if stem := strings.TrimSuffix(k, ext); stem != "" {
-				if _, ok := m[stem]; !ok {
-					m[stem] = strings.TrimSuffix(to, path.Ext(to))
-				}
+		ext := path.Ext(k)
+		if ext == "" || path.Ext(to) == "" || strings.ContainsAny(k, "?#") {
+			continue
+		}
+		stem := strings.TrimSuffix(k, ext)
+		for _, st := range []string{stem, strings.TrimSuffix(stem, "-scaled"), strings.TrimSuffix(stem, "-rotated")} {
+			if _, ok := r.stems[st]; !ok && st != "" {
+				r.stems[st] = to
 			}
 		}
 	}
-	from := make([]string, 0, len(m))
-	for k := range m {
-		from = append(from, k)
+	return r
+}
+
+// Replace rewrites every old upload URL in s.
+func (r *wxrURLRewriter) Replace(s string) string {
+	if r == nil || len(r.exact) == 0 || !strings.Contains(s, "://") {
+		return s
 	}
-	sort.Slice(from, func(i, j int) bool {
-		if len(from[i]) != len(from[j]) {
-			return len(from[i]) > len(from[j])
+	return wxrURLToken.ReplaceAllStringFunc(s, func(tok string) string {
+		// Sentence punctuation after a URL is not part of it.
+		trail := ""
+		for len(tok) > 0 && strings.ContainsRune(".;:!", rune(tok[len(tok)-1])) {
+			trail = tok[len(tok)-1:] + trail
+			tok = tok[:len(tok)-1]
 		}
-		return from[i] < from[j]
+		if v, ok := r.rewrite(tok); ok {
+			return v + trail
+		}
+		return tok + trail
 	})
-	pairs := make([]string, 0, 2*len(from))
-	for _, k := range from {
-		pairs = append(pairs, k, m[k])
+}
+
+func (r *wxrURLRewriter) rewrite(tok string) (string, bool) {
+	if v, ok := r.exact[tok]; ok {
+		return v, true
 	}
-	return strings.NewReplacer(pairs...)
+	base, rest := tok, ""
+	if i := strings.IndexAny(tok, "?#"); i >= 0 {
+		base, rest = tok[:i], tok[i:]
+	}
+	if v, ok := r.exact[base]; ok {
+		return v + rest, true
+	}
+	m := wxrSizedURL.FindStringSubmatch(base)
+	if m == nil {
+		return "", false
+	}
+	to, ok := r.stems[m[1]]
+	if !ok {
+		return "", false
+	}
+	w, _ := strconv.Atoi(m[2])
+	h, _ := strconv.Atoi(m[3])
+	return r.sizeURL(to, w, h, m[4]) + rest, true
+}
+
+// sizeURL is our URL for the w×h size of file to.
+func (r *wxrURLRewriter) sizeURL(to string, w, h int, ext string) string {
+	list, known := r.sizes[to]
+	if r.sizes == nil || !known {
+		return strings.TrimSuffix(to, path.Ext(to)) + fmt.Sprintf("-%dx%d", w, h) + ext
+	}
+	var best *wxrSized
+	for i := range list {
+		sz := &list[i]
+		if sz.W == w && sz.H == h {
+			return sz.URL
+		}
+		if sz.W >= w && (best == nil || sz.W < best.W) {
+			best = sz
+		}
+	}
+	if best != nil {
+		return best.URL
+	}
+	return to
+}
+
+// wxrTermSlug is a slug of the file as Pursae stores it: WXR writes non-ASCII slugs as %xx octets
+// (WordPress' stored form), Pursae keeps the decoded UTF-8.
+func wxrTermSlug(slug string) string {
+	if strings.Contains(slug, "%") {
+		return wp.SanitizeTitle(slug)
+	}
+	return slug
 }
 
 // wxrSlug writes a slug the way WordPress stores post_name and term slugs: non-ASCII letters as

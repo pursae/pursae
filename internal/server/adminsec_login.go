@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"html/template"
+	"log/slog"
 	"net/http"
 	"strconv"
 	"strings"
@@ -53,10 +54,13 @@ type asFactors struct {
 	Backup          []asBackup
 	BackupAt        *time.Time
 	Passkeys        int // usable passkeys, counted only while passkeys are switched on
+	// Err is set when the factors could not be read (not "the user has none"). Logins refuse it, it is
+	// never saved back, and any() reports it as factors, so a gate that asks fails closed.
+	Err error
 }
 
 func (f *asFactors) any() bool {
-	return f != nil && (f.EmailEnabled || f.TOTPEnabled || f.Passkeys > 0)
+	return f != nil && (f.Err != nil || f.EmailEnabled || f.TOTPEnabled || f.Passkeys > 0)
 }
 
 func (f *asFactors) backupLeft() int {
@@ -75,16 +79,33 @@ func (s *Server) asFactors(ctx context.Context, userID int64) *asFactors {
 	err := s.store.Pool.QueryRow(ctx, `SELECT email_enabled, email_address, email_verified_at, totp_enabled, totp_secret, totp_pending, totp_last_step,
 		totp_enabled_at, backup_codes, backup_generated_at FROM adminsec_factors WHERE user_id = $1`, userID).
 		Scan(&f.EmailEnabled, &f.Email, &f.EmailVerifiedAt, &f.TOTPEnabled, &f.TOTPSecret, &f.TOTPPending, &f.TOTPLastStep, &f.TOTPEnabledAt, &raw, &f.BackupAt)
-	if err == nil {
+	switch {
+	case err == nil:
 		_ = json.Unmarshal(raw, &f.Backup)
+	case !errors.Is(err, pgx.ErrNoRows):
+		f.Err = err
 	}
 	if s.asPasskeysOn() {
-		f.Passkeys = s.asPasskeyCount(ctx, userID)
+		if f.Passkeys, err = s.asPasskeyCount(ctx, userID); err != nil && f.Err == nil {
+			f.Err = err
+		}
+	}
+	if f.Err != nil {
+		slog.Warn("adminsec: reading the second factors failed", "user", userID, "err", f.Err)
 	}
 	return f
 }
 
+// errAsFactorsUnread refuses to save factors that were not read: the empty record would erase them.
+var errAsFactorsUnread = errors.New("the account's login methods could not be read; try again")
+
+// asFactorsUnavailable is the login error while a user's second factors cannot be read.
+const asFactorsUnavailable = "<strong>Error:</strong> Login is not available right now. Please try again in a moment."
+
 func (s *Server) asSaveFactors(ctx context.Context, f *asFactors) error {
+	if f.Err != nil {
+		return errAsFactorsUnread
+	}
 	raw, _ := json.Marshal(f.Backup)
 	if f.Backup == nil {
 		raw = []byte("[]")
@@ -810,6 +831,11 @@ type asLoginView struct {
 func (s *Server) adminsecPasswordOK(c *gin.Context, v loginView, u *store.User, pass string) {
 	st := s.asLoad()
 	f := s.asFactors(c, u.ID)
+	if f.Err != nil { // fail closed: a factor that cannot be read is not a missing one
+		v.Error = asFactorsUnavailable
+		s.renderAdminTemplate(c, http.StatusServiceUnavailable, "admin/login", v)
+		return
+	}
 	if st.PwCheckLogin && !f.any() && !s.asForcePassword(c, u) {
 		if msg := s.adminsecUserPasswordProblem(u, pass); msg != "" {
 			_ = s.setUserMeta(c, u, "adminsec_force_password", true)
@@ -925,6 +951,11 @@ func (s *Server) adminsecChallengePost(c *gin.Context, v loginView) {
 		return
 	}
 	f := s.asFactors(c, u.ID)
+	if f.Err != nil { // the challenge stays: the same step can be sent again
+		v.Error = asFactorsUnavailable
+		s.renderAdminTemplate(c, http.StatusServiceUnavailable, "admin/login", v)
+		return
+	}
 	first := map[bool]string{true: "passkey", false: "password"}[ch.Purpose == "login_pk"]
 	if !f.any() || (ch.Purpose == "login_pk" && !f.EmailEnabled && !f.TOTPEnabled) { // factors were reset meanwhile
 		s.asDropChallenge(c, ch)

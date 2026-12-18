@@ -501,9 +501,22 @@ func (g gooStripeGateway) ProcessPayment(s *Server, c *gin.Context, o *gooOrder)
 			form.Set("setup_future_usage", "off_session")
 		}
 		gooStripeOrderMeta(form, "metadata", s, ctx, o)
-		pi, err := s.gooStripeCall(ctx, http.MethodPost, "/v1/payment_intents", form, "")
+		// The charge is idempotent per order, attempt, card and amount: a second submit of the same
+		// payment (another instance of the app, a retried request) gets the first PaymentIntent back
+		// instead of charging the card again. A finished attempt that did not pay counts up, so the
+		// customer's next try is a new charge.
+		attempt := int(gxaFloat(o.Meta, "_stripe_pay_attempts"))
+		idem := fmt.Sprintf("goo-pay-%d-%d-%d-%s", o.ID, attempt, t.ID, amount)
+		nextAttempt := func() {
+			o.Meta["_stripe_pay_attempts"] = float64(attempt + 1)
+			_ = s.gooSaveOrder(ctx, o, false)
+		}
+		pi, err := s.gooStripeCall(ctx, http.MethodPost, "/v1/payment_intents", form, idem)
 		if err != nil {
 			var se *gooStripeError
+			if errors.As(err, &se) && se.Status >= 400 && se.Status < 500 && se.Status != http.StatusConflict && se.Status != http.StatusTooManyRequests {
+				nextAttempt() // Stripe refused it for good; without an answer the same key is asked again
+			}
 			if errors.As(err, &se) && se.Type == "card_error" {
 				_ = s.gooSetStatusFrom(ctx, o, []string{"pending"}, "failed", "Stripe: "+gooEsc(se.Message), "")
 			}
@@ -512,15 +525,17 @@ func (g gooStripeGateway) ProcessPayment(s *Server, c *gin.Context, o *gooOrder)
 		if gxaStr(pi, "status") == "requires_action" {
 			if next := gxaStr(gooJSONMap(gooJSONMap(pi["next_action"])["redirect_to_url"]), "url"); next != "" {
 				o.Meta["_stripe_intent_id"] = gxaStr(pi, "id")
-				_ = s.gooSaveOrder(ctx, o, false)
+				nextAttempt()
 				return gooPaymentResult{Result: "success", Redirect: next}, nil
 			}
+			nextAttempt()
 			return fail(errors.New("the saved card needs an authentication step that could not be started"))
 		}
 		if err := s.gooStripeApplyIntent(ctx, o, pi); err != nil {
 			return fail(err)
 		}
 		if !o.IsPaid() && o.Status != "on-hold" {
+			nextAttempt()
 			return fail(errors.New("the saved card was not charged: " + gxaStr(pi, "status")))
 		}
 		s.gooCartFor(c).Empty()
@@ -572,13 +587,30 @@ func (g gooStripeGateway) ProcessPayment(s *Server, c *gin.Context, o *gooOrder)
 // gooStripeApplyIntent brings an order in line with its PaymentIntent. It is called from the return
 // URL, from the webhook and after an immediate charge, in any order and any number of times: a paid
 // order is left alone, and the status changes go through the order's lock.
+//
+// The order is read again under its lock first: of two PaymentIntents that both succeeded (a double
+// submit, two open Stripe pages) the second one then sees the first one's payment and is noted.
 func (s *Server) gooStripeApplyIntent(ctx context.Context, o *gooOrder, pi map[string]any) error {
+	if o.ID == 0 {
+		return s.gooStripeApplyIntentLocked(ctx, o, pi)
+	}
+	return gooWithOrderLock(ctx, o.ID, func(ctx context.Context) error {
+		fresh, err := s.gooGetOrder(ctx, o.ID)
+		if err != nil {
+			return err
+		}
+		*o = *fresh
+		return s.gooStripeApplyIntentLocked(ctx, o, pi)
+	})
+}
+
+func (s *Server) gooStripeApplyIntentLocked(ctx context.Context, o *gooOrder, pi map[string]any) error {
 	id := gxaStr(pi, "id")
 	if o.PaymentMethod != gooStripeID {
 		return fmt.Errorf("order %d was not paid with Stripe", o.ID)
 	}
 	if o.IsPaid() || o.Status == "refunded" {
-		return nil
+		return s.gooStripeNoteSecondPayment(ctx, o, pi)
 	}
 	switch gxaStr(pi, "status") {
 	case "succeeded":
@@ -624,6 +656,41 @@ func (s *Server) gooStripeApplyIntent(ctx context.Context, o *gooOrder, pi map[s
 		}
 	}
 	return nil
+}
+
+// gooStripeNoteSecondPayment tells the shop, once per PaymentIntent, about a Stripe payment that
+// succeeded for an order another payment had already paid (two Stripe pages of one order both paid,
+// a double-submitted saved-card charge): the money is kept by Stripe and must be refunded there.
+func (s *Server) gooStripeNoteSecondPayment(ctx context.Context, o *gooOrder, pi map[string]any) error {
+	id := gxaStr(pi, "id")
+	if gxaStr(pi, "status") != "succeeded" || id == "" || id == o.TransactionID || id == gxaStr(o.Meta, "_stripe_intent_id") {
+		return nil
+	}
+	var seen []string
+	switch v := o.Meta["_stripe_extra_intents"].(type) {
+	case []any:
+		for _, x := range v {
+			if s, ok := x.(string); ok {
+				seen = append(seen, s)
+			}
+		}
+	case []string:
+		seen = v
+	}
+	if containsStr(seen, id) {
+		return nil
+	}
+	o.Meta["_stripe_extra_intents"] = append(seen, id)
+	if err := s.gooSaveOrder(ctx, o, false); err != nil {
+		return err
+	}
+	got := gxaFloat(pi, "amount_received")
+	if got == 0 {
+		got = gxaFloat(pi, "amount")
+	}
+	note := fmt.Sprintf("A second Stripe payment (PaymentIntent %s, %s %s) arrived although the order was already paid. Refund it in the Stripe Dashboard.",
+		gooEsc(id), strconv.FormatFloat(gooStripeFromAmount(got, gxaStr(pi, "currency")), 'f', -1, 64), gooEsc(strings.ToUpper(gxaStr(pi, "currency"))))
+	return s.gooAddOrderNote(ctx, o, note, false, "")
 }
 
 // gooStripeKeepCard writes the payment method of a PaymentIntent that was set up for later use onto
@@ -692,7 +759,9 @@ func (g gooStripeGateway) HandleAPI(s *Server, c *gin.Context) {
 // gooStripeReturn completes the order when the customer comes back from Stripe. The session or
 // PaymentIntent named in the URL is read from Stripe with the secret key and must belong to the order.
 func (s *Server) gooStripeReturn(c *gin.Context) {
-	ctx := c.Request.Context()
+	// The return is a GET: its request context ends when the customer closes the tab, and a payment
+	// Stripe took must still reach the order (as gooPayLocked does for the hosted payments).
+	ctx := context.WithoutCancel(c.Request.Context())
 	q := c.Request.URL.Query()
 	o, err := s.gooGetOrder(ctx, gooAtoi64(q.Get("order_id")))
 	if err != nil || o.Type != "shop_order" || o.OrderKey == "" || subtle.ConstantTimeCompare([]byte(q.Get("key")), []byte(o.OrderKey)) != 1 ||
@@ -1144,7 +1213,7 @@ func (s *Server) gooStripeApplySetup(ctx context.Context, sess map[string]any, a
 
 // gooStripeSetupReturn is the customer's return from a setup session.
 func (s *Server) gooStripeSetupReturn(c *gin.Context) {
-	ctx := c.Request.Context()
+	ctx := context.WithoutCancel(c.Request.Context()) // a GET, as gooStripeReturn
 	back := s.gooAccountURL(ctx, "payment-methods")
 	u := currentUser(c)
 	sid := c.Query("session_id")

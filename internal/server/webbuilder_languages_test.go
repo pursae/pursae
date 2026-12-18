@@ -2,9 +2,11 @@ package server
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"strings"
 	"testing"
+	"time"
 
 	"wpgo/internal/webbuilder"
 )
@@ -394,5 +396,45 @@ func TestWebBuilderLanguagesCreateCap(t *testing.T) {
 	}
 	if got := count(); got != before {
 		t.Fatalf("a refused request created %d page(s)", got-before)
+	}
+}
+
+// "Translate" from the editor with unpublished changes: the copy opens with what was on screen
+// (the translator's draft of the source), not the older published page.
+func TestWebBuilderLanguagesCopyKeepsDraft(t *testing.T) {
+	srv, base, w := wbrStart(t)
+	pg := wbrPost(t, srv, "page", "Services", "publish", 1)
+	golylangToggle(t, w.c, base, "activate")
+	pllAddLanguage(t, w.c, base, "English", "en_US", "en", "us")
+	pllAddLanguage(t, w.c, base, "Türkçe", "tr_TR", "tr", "tr")
+	doc, render := wbrFixture(t, "initial")
+	if code, v, _ := w.do(http.MethodPost, wbrDocPath(pg.ID, "/publish"), wbrPublishBody(doc, render, 0, "publish", map[string]any{"title": "Services", "slug": "services", "indexable": true}), nil); code != http.StatusOK {
+		t.Fatalf("publish: %d %v", code, v)
+	}
+	_, v, _ := w.do(http.MethodGet, wbrDocPath(pg.ID, ""), nil, nil)
+	stored := wbrObj(v)["doc"]
+	b, _ := json.Marshal(stored)
+	newer := strings.Replace(string(b), `"sections":[`, `"sections":[{"id":"s_unpub01","kind":"text","name":"Unpublished","hidden":false,"content":{"title":"UNPUBLISHED-MARK"},"items":[]},`, 1)
+	var draftDoc any
+	_ = json.Unmarshal([]byte(newer), &draftDoc)
+	time.Sleep(1100 * time.Millisecond) // the draft is newer than the published doc
+	if code, v, _ := w.do(http.MethodPut, wbrDocPath(pg.ID, "/autosave"), map[string]any{"doc": draftDoc, "page": wbrObj(v)["page"], "baseRev": 1}, nil); code != http.StatusOK {
+		t.Fatalf("autosave: %d %v", code, v)
+	}
+	code, v, _ := w.do(http.MethodPost, wbrDocPath(pg.ID, "/translations"), map[string]any{"lang": "tr"}, nil)
+	id, _ := wbrObj(v)["postId"].(float64)
+	if code != http.StatusCreated || id <= 0 {
+		t.Fatalf("translate: %d %v", code, v)
+	}
+	_, v, _ = w.do(http.MethodGet, wbrDocPath(int64(id), ""), nil, nil)
+	d := wbrObj(wbrObj(v)["draft"])
+	if d == nil {
+		t.Fatalf("the copy opens without the unpublished changes: %v", v)
+	}
+	if b, _ := json.Marshal(d["doc"]); !strings.Contains(string(b), "UNPUBLISHED-MARK") {
+		t.Errorf("copy draft lacks the unpublished section: %s", b)
+	}
+	if cp, _ := srv.store.GetPost(t.Context(), int64(id)); cp == nil || wbrObj(d["page"])["slug"] != cp.Slug {
+		t.Errorf("the draft's page settings are not the copy's: %v", d["page"])
 	}
 }

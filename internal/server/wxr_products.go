@@ -52,7 +52,7 @@ type wxrProductEnv struct {
 	remember   func(old, id int64)
 	authors    map[string]int64
 	loc        *time.Location
-	urls       *strings.Replacer // old upload URLs -> ours, nil when none
+	urls       *wxrURLRewriter // old upload URLs -> ours, nil when none
 	attrs      map[string]*gooAttribute
 }
 
@@ -514,7 +514,7 @@ func (s *Server) wxrProductData(ctx context.Context, u *store.User, p *gooProduc
 
 // wxrDownloads reads _downloadable_files: {key: {id, name, file, enabled}}. File URLs on the old
 // site's uploads that were imported point at the imported files; others keep their URL.
-func wxrDownloads(v string, urls *strings.Replacer) []gooDownload {
+func wxrDownloads(v string, urls *wxrURLRewriter) []gooDownload {
 	parsed, err := phpUnserialize(v)
 	if err != nil {
 		return nil

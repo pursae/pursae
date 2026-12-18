@@ -76,17 +76,41 @@
 		col.classList.add('editing');
 	});
 
-	// Select filters (customer / product / region pickers).
+	// Select filters (customer / product / region pickers). A filter with data-search also asks the
+	// server, which searches every product: the page lists only the first 500.
+	var searchTimer = null;
+	function filterOptions(sel, q) {
+		$$('option', sel).forEach(function (o) {
+			if (!o.value) { return; }
+			o.hidden = q !== '' && o.textContent.toLowerCase().indexOf(q) === -1 && !o.selected;
+		});
+	}
 	document.addEventListener('input', function (e) {
 		var f = e.target;
 		if (!f.classList || !f.classList.contains('goo-select-filter')) { return; }
 		var sel = document.getElementById(f.getAttribute('data-target'));
 		if (!sel) { return; }
 		var q = f.value.toLowerCase();
-		$$('option', sel).forEach(function (o) {
-			if (!o.value) { return; }
-			o.hidden = q !== '' && o.textContent.toLowerCase().indexOf(q) === -1 && !o.selected;
-		});
+		filterOptions(sel, q);
+		var url = f.getAttribute('data-search');
+		var term = f.value.trim();
+		clearTimeout(searchTimer);
+		if (!url || term.length < 2) { return; }
+		searchTimer = setTimeout(function () {
+			fetch(url + '&term=' + encodeURIComponent(term), { credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (data) {
+				Object.keys(data || {}).forEach(function (id) {
+					var known = false;
+					$$('option', sel).forEach(function (o) { if (o.value === id) { known = true; } });
+					if (!known) {
+						var o = document.createElement('option');
+						o.value = id;
+						o.textContent = data[id];
+						sel.appendChild(o);
+					}
+				});
+				filterOptions(sel, f.value.toLowerCase());
+			}).catch(function () {});
+		}, 250);
 	});
 
 	// Order editor: item rows.

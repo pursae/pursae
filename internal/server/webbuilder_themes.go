@@ -10,7 +10,9 @@ import (
 	"net/http"
 	"net/url"
 	"path"
+	"reflect"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/gin-gonic/gin"
@@ -45,7 +47,10 @@ import (
 const (
 	wbThemeMetaSlug = "_wb_theme"     // the library theme a template, page or image came from
 	wbThemeMetaKey  = "_wb_theme_key" // the part inside the theme
-	wbThemeFormat   = "web-builder-theme"
+	// wbThemeMetaRev: the builder rev a theme page had when its import finished; a later rev means
+	// the owner published their own changes, which a new import of the theme keeps.
+	wbThemeMetaRev = "_wb_theme_rev"
+	wbThemeFormat  = "web-builder-theme"
 
 	wbThemeModeReplace = "replace" // the theme's templates go live, the ones they replace are disabled
 	wbThemeModeKeep    = "keep"    // the theme's templates are saved as drafts, nothing changes on the site
@@ -306,6 +311,61 @@ func (s *Server) wbThemeOwned(ctx context.Context, slug string) (int, error) {
 	return n, err
 }
 
+// wbThemePageEdited reports whether the theme page id (of an earlier import) was changed by its
+// owner: a builder rev after the one its import finished with or, for a page imported before that
+// rev was recorded, a document that is no longer the theme's (section and item ids and the site look
+// aside). A page that cannot be read counts as edited: the import never risks overwriting work.
+func (s *Server) wbThemePageEdited(ctx context.Context, id int64, themeDoc json.RawMessage, urls map[string]string) bool {
+	var status, recorded string
+	if err := s.store.Pool.QueryRow(ctx, `SELECT status, coalesce(meta->>$2, '') FROM posts WHERE id = $1`, id, wbThemeMetaRev).Scan(&status, &recorded); err != nil {
+		return true
+	}
+	row, err := s.store.WebBuilder().Doc(ctx, id)
+	if errors.Is(err, store.ErrNotFound) {
+		return false // no design yet
+	}
+	if err != nil {
+		return true
+	}
+	if recorded != "" {
+		return strconv.Itoa(row.Rev) != recorded
+	}
+	if status != webbuilder.StatusPublish {
+		return false // an import that never finished: still the demo
+	}
+	strip := func(raw json.RawMessage) any {
+		var v any
+		if json.Unmarshal(raw, &v) != nil {
+			return nil
+		}
+		var walk func(x any) any
+		walk = func(x any) any {
+			switch t := x.(type) {
+			case map[string]any:
+				delete(t, "id")
+				for k, v := range t {
+					t[k] = walk(v)
+				}
+			case []any:
+				for i := range t {
+					t[i] = walk(t[i])
+				}
+			}
+			return x
+		}
+		if m, ok := v.(map[string]any); ok {
+			delete(m, "site")
+		}
+		return walk(v)
+	}
+	res, err := webbuilder.ParseDoc(wbThemeTokens(themeDoc, urls), webbuilder.DocOptions{UnfilteredHTML: true})
+	if err != nil {
+		return true
+	}
+	theme := strip(res.JSON)
+	return theme == nil || !reflect.DeepEqual(strip(row.Doc), theme)
+}
+
 // wbThemeOwnedPost finds the non-trashed post of a type the theme's import made for a part.
 func (s *Server) wbThemeOwnedPost(ctx context.Context, typ, slug, key string, draftOnly bool) int64 {
 	q := `SELECT id FROM posts WHERE type = $1 AND meta->>$2 = $3 AND meta->>$4 = $5 AND status NOT IN ('trash','auto-draft')`
@@ -334,7 +394,10 @@ type wbThemeImportResponse struct {
 	Mode      string            `json:"mode"`
 	Templates []wbThemeImported `json:"templates"`
 	Pages     []wbThemeImported `json:"pages"`
-	Media     int               `json:"media"`
+	// Kept: the theme's pages of an earlier import that their owner has changed since; the import
+	// leaves them as they are.
+	Kept  []wbThemeImported `json:"kept"`
+	Media int               `json:"media"`
 }
 
 var errWBThemeNoPack = errors.New("this theme has no Pursae Web Builder parts")
@@ -506,7 +569,7 @@ func (s *Server) wbRESTThemeImport(c *gin.Context, r *restRequest) {
 		return err
 	}
 
-	resp := wbThemeImportResponse{Mode: body.Mode, Templates: []wbThemeImported{}, Pages: []wbThemeImported{}, Media: nMedia}
+	resp := wbThemeImportResponse{Mode: body.Mode, Templates: []wbThemeImported{}, Pages: []wbThemeImported{}, Kept: []wbThemeImported{}, Media: nMedia}
 	for _, t := range pack.Templates {
 		norm, _ := webbuilder.ValidateConditionsRequest(webbuilder.TemplateConditionsRequest{Conditions: t.Conditions, Priority: t.Priority})
 		title := wbClip(lt.Manifest.Name+" · "+t.Title, wbTitleMax)
@@ -543,6 +606,13 @@ func (s *Server) wbRESTThemeImport(c *gin.Context, r *restRequest) {
 	if withPages {
 		for _, pg := range pack.Pages {
 			id := s.wbThemeOwnedPost(c, "page", slug, pg.Key, false)
+			if id > 0 && s.wbThemePageEdited(c, id, pg.Doc, urls) {
+				// The owner's own page now: neither mode writes the demo over it.
+				var title string
+				_ = s.store.Pool.QueryRow(c, `SELECT title FROM posts WHERE id = $1`, id).Scan(&title)
+				resp.Kept = append(resp.Kept, wbThemeImported{ID: id, Key: pg.Key, Title: title})
+				continue
+			}
 			if id == 0 {
 				p := &store.Post{Type: "page", Title: pg.Title, Slug: pg.Slug, Status: "draft", AuthorID: u.ID, Meta: map[string]any{}}
 				if err := s.store.InsertPost(c, p); err != nil {
@@ -620,6 +690,24 @@ func (s *Server) wbRESTThemeFinish(c *gin.Context, r *restRequest) {
 	}
 	tpls := own(body.Templates, webbuilder.TemplatePostType)
 	pages := own(body.Pages, "page")
+	// What a later import compares with (wbThemePageEdited): the rev each page was published with.
+	for _, id := range pages {
+		if rev, err := s.store.WebBuilder().DocRev(c, id); err == nil && rev > 0 {
+			_, _ = s.store.Pool.Exec(c, `UPDATE posts SET meta = meta || jsonb_build_object($2::text, $3::text) WHERE id = $1`, id, wbThemeMetaRev, strconv.Itoa(rev))
+		}
+	}
+	// The theme's pages the import kept (the owner changed them) still belong in its menus.
+	if rows, err := s.store.Pool.Query(c, `SELECT id, coalesce(meta->>$2, '') FROM posts WHERE type = 'page' AND status = 'publish' AND meta->>$3 = $4`,
+		wbThemeMetaKey, wbThemeMetaSlug, slug); err == nil {
+		for rows.Next() {
+			var id int64
+			var key string
+			if rows.Scan(&id, &key) == nil && key != "" && pages[key] == 0 {
+				pages[key] = id
+			}
+		}
+		rows.Close()
+	}
 
 	if body.Mode == wbThemeModeReplace && len(tpls) > 0 {
 		types := map[string]bool{}

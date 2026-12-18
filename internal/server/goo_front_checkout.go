@@ -769,10 +769,41 @@ func (s *Server) gooPayPost(c *gin.Context) {
 		s.gooRedirect(c, back)
 		return
 	}
+	// The payment starts under the order's lock, from the order as stored now: a double-clicked Pay
+	// button (or two tabs) sends two requests, and the second must find the order paid instead of
+	// charging the customer's saved card a second time (WC_Form_Handler::pay_action() checks
+	// needs_payment() the same way). The request's context carries the lock, so the gateway's own
+	// status changes take it again without waiting on themselves.
+	var to string
+	_ = gooWithOrderLock(ctx, o.ID, func(lctx context.Context) error {
+		req := c.Request
+		c.Request = req.WithContext(lctx)
+		defer func() { c.Request = req }()
+		to = s.gooPayPostLocked(c, o.ID, back)
+		return nil
+	})
+	s.gooRedirect(c, to)
+}
+
+// gooPayPostLocked starts the payment of the Pay for order form; the caller holds the order's lock.
+// It returns where the customer goes next.
+func (s *Server) gooPayPostLocked(c *gin.Context, orderID int64, back string) string {
+	ctx := c.Request.Context()
+	o, err := s.gooGetOrder(ctx, orderID)
+	if err != nil {
+		s.gooAddNotice(c, "error", "Sorry, this order is invalid and cannot be paid for.")
+		return back
+	}
+	if !containsStr(gooNeedsPaymentStatuses, o.Status) {
+		if o.IsPaid() || o.Status == "on-hold" {
+			return s.gooOrderReceivedURL(ctx, o) // paid by the first of two submits
+		}
+		s.gooAddNotice(c, "error", "This order&rsquo;s status is &ldquo;"+gooStatusLabel(o.Status)+"&rdquo;&mdash;it cannot be paid for. Please contact us if you need assistance.")
+		return back
+	}
 	if o.Total <= 0 {
 		_ = s.gooPaymentComplete(ctx, o, "")
-		s.gooRedirect(c, s.gooOrderReceivedURL(ctx, o))
-		return
+		return s.gooOrderReceivedURL(ctx, o)
 	}
 	id := c.PostForm("payment_method")
 	var gw *gooGatewayHandle
@@ -783,26 +814,22 @@ func (s *Server) gooPayPost(c *gin.Context) {
 	}
 	if gw == nil {
 		s.gooAddNotice(c, "error", "Invalid payment method.")
-		s.gooRedirect(c, back)
-		return
+		return back
 	}
 	if err := gw.Validate(s, c); err != nil {
 		s.gooAddNotice(c, "error", err.Error())
-		s.gooRedirect(c, back)
-		return
+		return back
 	}
 	// The installment surcharge of the chosen count (or none) is set on the order before it is paid.
 	if err := s.gooPayOrderInstallmentApply(c, o, gw.ID()); err != nil {
 		s.gooAddNotice(c, "error", err.Error())
-		s.gooRedirect(c, back)
-		return
+		return back
 	}
 	// The order's stock is held (again) while it is paid: a failed or expired hold must not let the
 	// payment take units another checkout holds (WC_Form_Handler::pay_action()).
 	if err := s.gooReserveStock(ctx, o); err != nil {
 		s.gooAddNotice(c, "error", err.Error())
-		s.gooRedirect(c, back)
-		return
+		return back
 	}
 	o.PaymentMethod, o.PaymentMethodTitle = gw.ID(), gw.Title()
 	_ = s.gooSaveOrder(ctx, o, false)
@@ -815,10 +842,9 @@ func (s *Server) gooPayPost(c *gin.Context) {
 			m = res.Message
 		}
 		s.gooAddNotice(c, "error", m)
-		s.gooRedirect(c, back)
-		return
+		return back
 	}
-	s.gooRedirect(c, res.Redirect)
+	return res.Redirect
 }
 
 var _ = time.Now

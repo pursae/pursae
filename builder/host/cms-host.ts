@@ -25,7 +25,7 @@ import type { LocalStyles as BuilderHostClasses } from '@/builder/localStyles'
 import { publishKitOverrides, withoutKits } from './elements/kitstyle'
 import { ClassesController, withoutClasses } from './classes'
 import { ScheduleController } from './tools'
-import { createRest, isRestError, uploadMedia, type FetchLike, type RestClient } from './rest'
+import { createRest, isRestError, uploadMedia, type FetchLike, type RestClient, type RestError } from './rest'
 import { DynStore } from './dynamic'
 import { tn } from './notices-tr'
 import { TemplateController, readTemplate, templateLive } from './template'
@@ -277,9 +277,18 @@ export interface AutosaverDeps {
 export const isPermanentSaveError = (status: number) => status >= 400 && status < 500 && ![401, 403, 408, 409, 429].includes(status)
 
 /** The persistent notice of a permanent autosave failure: what happened and what to do. */
-export function permanentSaveMessage(status: number): string {
+export function permanentSaveMessage(status: number, err?: RestError, doc?: DocState): string {
   if (status === 413) return tn('This page is too large to save. Remove large images or some sections and try again.')
   if (status === 404) return tn('This page no longer exists, so your changes cannot be saved. Copy anything you need, then reload.')
+  // A rejected value (422 wb_invalid_doc): name the section it is in, so the user knows where to look.
+  const first = err?.data?.errors?.[0]
+  const m = first ? /^\/doc\/sections\/(\d+)(?:\/|$)/.exec(first.path) : null
+  const name = m && doc ? doc.sections[Number(m[1])]?.name : ''
+  if (name) {
+    if (first?.code === 'bad_id') return tn('The CSS ID in “{name}” cannot be saved: use letters, digits, - and _, starting with a letter. Fix it or undo your last change.', { name })
+    if (first?.code === 'bad_url') return tn('A link or image address in “{name}” cannot be saved. Fix it or undo your last change.', { name })
+    return tn('Something in “{name}” cannot be saved. Fix it or undo your last change.', { name })
+  }
   return tn('Part of this page cannot be saved. Undo your last change and try again.')
 }
 
@@ -435,7 +444,7 @@ export class Autosaver {
           console.error(`[web-builder] autosave rejected (HTTP ${e.status})`, e.code, e.message)
           if (this.reported !== e.status) {
             this.reported = e.status
-            this.noticeId = ui.notify({ key: 'autosave', tone: 'error', title: tn('Changes could not be saved'), message: permanentSaveMessage(e.status) })
+            this.noticeId = ui.notify({ key: 'autosave', tone: 'error', title: tn('Changes could not be saved'), message: permanentSaveMessage(e.status, e, item.doc) })
           }
           // Rejected, so the editor shows "not saved" (never "saved"), but quiet: the lasting
           // notice above already says what happened, the editor adds no toast of its own.
@@ -749,6 +758,13 @@ export function createCmsHost(boot: Boot, deps: CmsHostDeps = {}): CmsHost {
   const template = readTemplate(boot)
   const templates = template ? new TemplateController(rest, dyn, boot, template) : null
   const schedule = new ScheduleController(boot)
+  // The status the server has now (updated by each publish): a page awaiting review can be
+  // published as is by a user allowed to publish (BuilderHost.publishPending).
+  let status = boot.document.status
+  const publishPending = {
+    get: () => schedule.changed() || (status === 'pending' && !!boot.caps.publish && !template),
+    subscribe: schedule.subscribe,
+  }
   const classes = new ClassesController({ rest, notify: (n) => void ui.notify(n), editable: !!boot.site?.classesEditable, initial: boot.site?.classes as BuilderHostClasses | undefined })
   // What the editor sees of the template: live tells it whether Publish is needed although a
   // stored doc or a restored draft is loaded (a duplicate, a disabled or never published template).
@@ -823,15 +839,17 @@ export function createCmsHost(boot: Boot, deps: CmsHostDeps = {}): CmsHost {
     dyn,
     templates,
     schedule,
-    loadDoc: () => (initial.doc ? withoutClasses(withoutKits(initial.doc)) : initial.doc),
+    loadDoc: () => (initial.doc ? classes.restore(withoutKits(initial.doc)) : initial.doc),
     loadPage: () => initial.page,
     // A page written in the WordPress editor starts from its own content (patch 0026), not empty.
     startContent: () => (initial.doc ? null : boot.document.startContent || null),
     pageStatus: boot.document.status,
+    publishPending,
     restoredDraft: !!initial.draft,
     // The element editor's class and variable edits (doc.wbKits) are kit drafts, not page content.
-    // The global classes (doc.wbClasses) are the site's, saved on publish (publishClasses).
-    saveDraft: (doc, page) => autosaver.save(withoutClasses(withoutKits(doc)), page),
+    // The global classes (doc.wbClasses) are the site's, saved on publish (publishClasses); the
+    // draft keeps this editor's unpublished class edits (ClassesController.forDraft).
+    saveDraft: (doc, page) => autosaver.save(classes.forDraft(withoutKits(doc)), page),
     // The builder hands every change over at once; the Autosaver debounces (AUTOSAVE_MIN_MS), so an
     // edit counts as pending (unload warning, flush) from the moment it is made.
     autosaveDelay: 0,
@@ -845,6 +863,7 @@ export function createCmsHost(boot: Boot, deps: CmsHostDeps = {}): CmsHost {
         await publishKitOverrides()
         // The site's global classes, when this editor changed them (patch 0049).
         await classes.publish(input.doc)
+        if (out.status) status = out.status
         return { message: out.message, permalink: out.permalink, status: out.status }
       } finally {
         // Edits made while publishing were held back; one that differs from the published input

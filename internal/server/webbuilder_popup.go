@@ -139,7 +139,8 @@ func wbPopupJS() string {
 	return `<script` + cspNonceAttr() + ` id="wb-popup-js">` + wbPopupJSCode + "</script>\n"
 }
 
-// wbPopupJSCode is the body of wbPopupJS's script.
+// wbPopupJSCode is the body of wbPopupJS's script. Closing a popup stops what plays in it: its
+// videos and audio pause, its embeds (YouTube, Vimeo) load again (a hidden player keeps playing).
 const wbPopupJSCode = `(function(){
 var D=document,H=D.documentElement,K='wb-popup:',list=D.querySelectorAll('[data-wb-popup]');
 function st(s){try{return window[s]}catch(e){return null}}
@@ -151,7 +152,10 @@ function mark(el){var f=el.getAttribute('data-frequency'),k=K+el.getAttribute('d
 try{if(f==='session'){var a=st('sessionStorage');if(a)a.setItem(k,v)}else if(f!=='always'){var l=st('localStorage');if(l)l.setItem(k,JSON.stringify({v:v,t:Date.now()}))}}catch(e){}}
 function open(el){if(!el.hidden)return;el.hidden=false;el._wbPrev=D.activeElement;H.classList.add('wb-popup-open');
 var box=el.querySelector('.wb-popup-box');if(box)box.focus();mark(el)}
-function close(el){if(el.hidden)return;el.hidden=true;if(!D.querySelector('[data-wb-popup]:not([hidden])'))H.classList.remove('wb-popup-open');
+function close(el){if(el.hidden)return;el.hidden=true;
+Array.prototype.forEach.call(el.querySelectorAll('video,audio'),function(m){try{m.pause()}catch(e){}});
+Array.prototype.forEach.call(el.querySelectorAll('iframe'),function(f){var s=f.getAttribute('src');if(s)f.setAttribute('src',s)});
+if(!D.querySelector('[data-wb-popup]:not([hidden])'))H.classList.remove('wb-popup-open');
 if(el._wbPrev&&el._wbPrev.focus)try{el._wbPrev.focus()}catch(e){}}
 function consent(el,cb){var re=/(^|; )gooike_consent=/;if(!el.getAttribute('data-consent')||re.test(D.cookie))return cb();
 var t=setInterval(function(){if(re.test(D.cookie)){clearInterval(t);cb()}},500)}

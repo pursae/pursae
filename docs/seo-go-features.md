@@ -106,7 +106,7 @@ gets comes from `GET web-builder/v2/documents/{id}/plugins` (docs/developer/web-
 | Feature | Yoast | Rank Math | Pursae SEO |
 |---|---|---|---|
 | XML sitemap index and per-type sitemaps | ✓ | ✓ | ✓ One sitemap per public post type (posts, pages, Pursae Commerce products, public Pursae Custom Fields types) and public taxonomy (categories, tags, product categories/tags/attributes, custom taxonomies), the same sources as core's `wp-sitemap.xml`, plus authors (left out while user enumeration is blocked, the core default). Paged at the configured size with one LIMIT/OFFSET query per page (the index only counts); lastmod; image entries (featured image and content images). Cart, Checkout and My account are never listed. With Pursae Multi Language in directory or query mode every language's content is listed with its own URL and `xhtml:link` hreflang alternates, each language's home leads the page sitemap, and `/{lang}/sitemap_index.xml` serves the same index; with a subdomain or a domain per language each host's sitemaps list only that host's language (a sitemap may not list another host's URLs). While the News or Video sitemap module is on, a public custom post type or taxonomy named `news` or `video` gets no per-type sitemap (`/news-sitemap.xml` and `/video-sitemap.xml` belong to those modules). The XSL stylesheet shows them in a browser. |
-| Exclusions | noindex, per type | Per post/term IDs, per type | ✓ Noindexed, password-protected and canonicalized-elsewhere content, excluded post and term IDs, types switched off in Search Appearance, empty terms. |
+| Exclusions | noindex, per type | Per post/term IDs, per type | ✓ Noindexed, password-protected and canonicalized-elsewhere content, excluded post and term IDs, types switched off in Search Appearance, empty terms (a parent term whose posts sit in its subterms is not empty, as with WordPress's hierarchical `hide_empty`). |
 | Replace core sitemaps | Disables `wp-sitemap.xml` and redirects | — | ✓ 301 from `/wp-sitemap*.xml` and `/sitemap.xml` to `/sitemap_index.xml`. |
 | News sitemap | News SEO add-on | Pro | ✓ `news-sitemap.xml`: posts of the last 48 hours, publication name and language. |
 | Video sitemap | Video SEO add-on | Pro | ◐ `video-sitemap.xml` for YouTube/Vimeo embeds, with title, description, thumbnail and player URL. Entries are de-duplicated per post, self-hosted `<video>`/core/video files are listed with `content_loc`, and an entry without a thumbnail (Vimeo or file with no featured image) is skipped because `thumbnail_loc` is required. No duration or video metadata lookup. |
@@ -121,9 +121,10 @@ gets comes from `GET web-builder/v2/documents/{id}/plugins` (docs/developer/web-
 | Matching | Plain, regex | Exact, contains, starts with, ends with, regex | ✓ All five; regex targets may use `$1`, `$2`… |
 | Manager | List, add, edit, delete, filter | Same, plus categories, active/inactive, hit counter | ✓ Status filter, bulk activate/deactivate/delete, category, hits, last accessed, origin (manual, auto, import). |
 | Import/export | CSV | CSV / Redirection plugin | ✓ CSV import (file or pasted) and CSV export. |
-| Automatic redirect on slug change | Premium | Auto post redirect | ✓ For published posts and pages. A redirect away from the post's current address is removed. |
+| Automatic redirect on slug change | Premium | Auto post redirect | ✓ For published posts and pages. A redirect away from the post's current address is removed, and none is written for an old address that another published post has taken since. |
 | 404 monitor | — | Simple and advanced mode | ✓ URI, hits, last referer and user agent, last seen. Search, delete, clear, "Redirect" button that prefills the form, size limit, ignore list. |
-| Fallback for 404s | — | Redirect all 404s | ✓ An optional URL that every 404 is sent to. |
+| Fallback for 404s | — | Redirect all 404s | ✓ An optional URL that every 404 is sent to. When that page is not found itself, it answers a plain 404 (no redirect loop). |
+| Loops and the page cache | — | — | ✓ A redirect whose destination is the requested URL itself (same path up to slashes, same query) is skipped. Adding, changing, importing or removing redirects purges the page cache, so a cached page at a source does not hide a new redirect. |
 
 ### Links and bulk editing
 

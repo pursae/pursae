@@ -137,6 +137,13 @@ func TestCoreAutoUpdateSkippedWhenBackupFails(t *testing.T) {
 	if last := srv.coreAutoLast(); last == nil || last.Status != "skipped" || !strings.Contains(last.Error, "still running") {
 		t.Fatalf("not recorded as skipped: %+v", last)
 	}
+	// It is tried again soon, once: tomorrow's check would meet tomorrow's backup.
+	srv.retryHubCheckLater(ctx)
+	var n int
+	if err := srv.store.Pool.QueryRow(ctx, `SELECT count(*) FROM jobs WHERE name = 'wpgo_hub_check' AND recurrence = '' AND status = 'queued'
+		AND run_at BETWEEN now() + interval '20 minutes' AND now() + interval '40 minutes'`).Scan(&n); err != nil || n != 1 {
+		t.Errorf("%d extra checks queued (%v), want 1", n, err)
+	}
 }
 
 // Only the newest preUpdateBackupKeep pre-update backups stay; other archives are not touched.

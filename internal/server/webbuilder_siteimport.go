@@ -131,6 +131,14 @@ func mcpWBImportSite(s *Server, c *gin.Context, args map[string]any) (any, error
 	if err != nil {
 		return nil, err
 	}
+	if status == "" {
+		status = "publish" // the import's own pages
+	}
+	// live: the import may change what visitors see beyond its pages (templates, the primary menu,
+	// templates of an earlier import it no longer needs). A draft import saves its templates as
+	// drafts (or, for a template that is live, as the editor draft) and leaves the menu location as
+	// it is: publishing the pages afterwards (web_builder_publish, the wizard's Publish step) does it.
+	live := status == "publish"
 	kit := argStr(args, "kit")
 	k := s.wbKitList()[kit]
 	if k == nil {
@@ -376,14 +384,19 @@ func mcpWBImportSite(s *Server, c *gin.Context, args map[string]any) (any, error
 		for p, u := range opts.URLs {
 			pageByURL[webbuilder.ActivePath(u)] = ids[p]
 		}
-		menuID, itemIDs, err := s.wbSiteMenu(c, kit, m, pageByURL)
+		menuID, itemIDs, err := s.wbSiteMenu(c, kit, m, pageByURL, live)
 		if err != nil {
 			warnings = append(warnings, "the navigation menu was not made: "+err.Error())
 		} else {
 			sec := &res.Headers[0].Sections[m.Section]
 			sec.Binds = m.Binds(sec.Binds, webbuilder.MenuLocationPrimary, itemIDs)
-			bindReport["menu"] = map[string]any{"id": menuID, "name": wbSiteMenuName(kit), "location": webbuilder.MenuLocationPrimary, "items": m.Items,
+			mr := map[string]any{"id": menuID, "name": wbSiteMenuName(kit), "location": webbuilder.MenuLocationPrimary, "items": m.Items,
 				"edit_url": s.mcpAdminURL(c, "/wp-admin/nav-menus?menu="+itoa64(menuID))}
+			if !live {
+				mr["assigned"] = false
+				warnings = append(warnings, "the menu was not assigned to the primary location yet (the live site keeps its menu): assign it when the pages are published")
+			}
+			bindReport["menu"] = mr
 		}
 	}
 	section := func(p webbuilder.CodePart, head, lang string, attrs [2]string, active *webbuilder.ActiveRule) map[string]any {
@@ -512,7 +525,7 @@ func mcpWBImportSite(s *Server, c *gin.Context, args map[string]any) (any, error
 			if ti > 0 {
 				title += " " + itoa(ti+1)
 			}
-			id, err := s.wbSiteTemplate(c, r, kit, key, kind.typ, title, conds, secs)
+			id, err := s.wbSiteTemplate(c, r, kit, key, kind.typ, title, conds, secs, live)
 			if err != nil {
 				warnings = append(warnings, fmt.Sprintf("the %s template %d was not saved: %v", kind.typ, ti+1, err))
 				continue
@@ -536,7 +549,7 @@ func mcpWBImportSite(s *Server, c *gin.Context, args map[string]any) (any, error
 				secs = append(secs, section(p, cr.Head, cr.Lang, [2]string{cr.HTMLAttrs, cr.BodyAttrs}, nil))
 			}
 			keep["404"] = true
-			id, err := s.wbSiteTemplate(c, r, kit, "404", string(webbuilder.Template404), strings.TrimSpace(argStr(args, "site_name")+" 404"), []string{"include/404"}, secs)
+			id, err := s.wbSiteTemplate(c, r, kit, "404", string(webbuilder.Template404), strings.TrimSpace(argStr(args, "site_name")+" 404"), []string{"include/404"}, secs, live)
 			if err != nil {
 				warnings = append(warnings, "the 404 template was not saved: "+err.Error())
 			} else {
@@ -575,8 +588,11 @@ func mcpWBImportSite(s *Server, c *gin.Context, args map[string]any) (any, error
 		out["bindings"] = bindReport
 	}
 	out["templates"] = tplReport
+	if !live && len(tplReport) > 0 {
+		warnings = append(warnings, "the templates were saved as drafts, the live site does not show them yet: publish each with web_builder_publish when the pages are published")
+	}
 	// Templates of an earlier import of this kit that this one no longer needs.
-	if status != "draft-autosave" {
+	if live {
 		disabled, warn := s.wbSiteDisableStale(c, kit, keep)
 		warnings = append(warnings, warn...)
 		if len(disabled) > 0 {
@@ -637,15 +653,17 @@ func wbCodeSectionAttrs(sec map[string]any, htmlAttrs, bodyAttrs string, active 
 }
 
 // wbSiteTemplate saves a template of the import: found by its key (or created and marked), its
-// display conditions set, its sections published.
-func (s *Server) wbSiteTemplate(c *gin.Context, r *webbuilder.ServerRenderer, kit, key, typ, title string, conds []string, secs []map[string]any) (int64, error) {
+// display conditions set, its sections published. Not live (a draft import), a new or disabled
+// template is saved disabled (draft) and a live one keeps what visitors see: its sections go to
+// the editor draft and its conditions stay until it is published.
+func (s *Server) wbSiteTemplate(c *gin.Context, r *webbuilder.ServerRenderer, kit, key, typ, title string, conds []string, secs []map[string]any, live bool) (int64, error) {
 	id := s.wbSiteOwned(c, webbuilder.TemplatePostType, kit, key)
 	if id == 0 {
 		if title == "" {
 			title = typ
 		}
 		var created webbuilder.TemplateCreateResponse
-		if err := s.mcpREST(c, http.MethodPost, "/web-builder/v2/templates", map[string]any{"type": typ, "title": strings.ToUpper(title[:1]) + title[1:]}, &created); err != nil {
+		if err := s.mcpREST(c, http.MethodPost, "/web-builder/v2/templates", map[string]any{"type": typ, "title": wbUpperFirst(title)}, &created); err != nil {
 			return 0, err
 		}
 		id = created.ID
@@ -653,18 +671,27 @@ func (s *Server) wbSiteTemplate(c *gin.Context, r *webbuilder.ServerRenderer, ki
 			return 0, err
 		}
 	}
-	if err := s.mcpREST(c, http.MethodPut, "/web-builder/v2/templates/"+itoa64(id)+"/conditions", map[string]any{"conditions": conds, "priority": wbSiteTemplatePriority}, nil); err != nil {
-		return id, err
-	}
 	d, doc, page, err := s.mcpLoadDoc(c, id, false)
 	if err != nil {
 		return id, err
+	}
+	status := "publish"
+	if !live {
+		status = "draft"
+		if d.Status == "publish" {
+			status = "draft-autosave"
+		}
+	}
+	if status != "draft-autosave" {
+		if err := s.mcpREST(c, http.MethodPut, "/web-builder/v2/templates/"+itoa64(id)+"/conditions", map[string]any{"conditions": conds, "priority": wbSiteTemplatePriority}, nil); err != nil {
+			return id, err
+		}
 	}
 	doc.Sections = secs
 	if doc.Site, err = mcpSite(context.WithoutCancel(c.Request.Context()), r, doc.Site, nil); err != nil {
 		return id, err
 	}
-	_, err = s.mcpSaveDoc(c, id, d, doc, page, nil, "publish", nil)
+	_, err = s.mcpSaveDoc(c, id, d, doc, page, nil, status, nil)
 	return id, err
 }
 

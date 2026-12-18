@@ -113,10 +113,10 @@ func (s *Server) asPasskeys(ctx context.Context, userID int64) []asPasskey {
 }
 
 // asPasskeyCount counts the user's usable passkeys (flagged clones excluded).
-func (s *Server) asPasskeyCount(ctx context.Context, userID int64) int {
+func (s *Server) asPasskeyCount(ctx context.Context, userID int64) (int, error) {
 	var n int
-	_ = s.store.Pool.QueryRow(ctx, `SELECT count(*) FROM adminsec_passkeys WHERE user_id = $1 AND NOT clone_warning`, userID).Scan(&n)
-	return n
+	err := s.store.Pool.QueryRow(ctx, `SELECT count(*) FROM adminsec_passkeys WHERE user_id = $1 AND NOT clone_warning`, userID).Scan(&n)
+	return n, err
 }
 
 // --- relying party -------------------------------------------------------------------------
@@ -443,7 +443,7 @@ func (s *Server) asPasskeyFinish(c *gin.Context, u *store.User, d *asAccountData
 	}
 	s.asAudit(c, asEvent{Event: "passkey_added", Severity: "notice", Object: u.Login, Message: "Passkey “" + name + "” added."})
 	f := s.asFactors(c, u.ID)
-	if len(f.Backup) == 0 || f.backupLeft() == 0 { // a lost passkey must not lock the account
+	if f.Err == nil && (len(f.Backup) == 0 || f.backupLeft() == 0) { // a lost passkey must not lock the account
 		codes, _ := s.asNewBackupCodes(c, f)
 		d.Step, d.NewCodes = "codes", codes
 		s.asAudit(c, asEvent{Event: "backup_codes_generated", Object: u.Login})
@@ -500,6 +500,9 @@ func (s *Server) asPasskeyDelete(c *gin.Context, u *store.User, required string)
 	}
 	if required != "" && !flagged {
 		f := s.asFactors(c, u.ID)
+		if f.Err != nil {
+			return errNotice(errAsFactorsUnread.Error())
+		}
 		_ = tx.QueryRow(c, `SELECT count(*) FROM adminsec_passkeys WHERE user_id = $1 AND NOT clone_warning`, u.ID).Scan(&f.Passkeys)
 		if !st.Passkeys {
 			f.Passkeys = 0
@@ -515,7 +518,10 @@ func (s *Server) asPasskeyDelete(c *gin.Context, u *store.User, required string)
 		return errNotice("The passkey was not found.")
 	}
 	s.asAudit(c, asEvent{Event: "passkey_removed", Severity: "warning", Object: u.Login, Message: "Passkey “" + name + "” removed."})
-	if f := s.asFactors(c, u.ID); !f.any() && !f.EmailEnabled && !f.TOTPEnabled && s.asPasskeyCount(c, u.ID) == 0 {
+	if f := s.asFactors(c, u.ID); !f.any() && !f.EmailEnabled && !f.TOTPEnabled {
+		if n, err := s.asPasskeyCount(c, u.ID); err != nil || n > 0 {
+			return okNotice("Passkey “" + name + "” removed.")
+		}
 		// The last method is gone: backup codes and remembered devices go with it, as when e-mailed codes are turned off.
 		f.Backup, f.BackupAt = nil, nil
 		_ = s.asSaveFactors(c, f)
@@ -641,6 +647,10 @@ func (s *Server) adminsecPasskeyLogin(c *gin.Context, v loginView) {
 	v.Login = u.Login
 	st := s.asLoad()
 	f := s.asFactors(c, u.ID)
+	if f.Err != nil { // unknown factors: neither end the login nor guess the second step
+		fail(asFactorsUnavailable)
+		return
+	}
 	if st.PasskeyTwoStep || !(f.EmailEnabled || f.TOTPEnabled) || s.asRememberedDevice(c, u) {
 		s.asFinishLogin(c, u, v.Remember, v.RedirectTo, "passkey")
 		return

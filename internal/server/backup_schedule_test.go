@@ -98,6 +98,7 @@ func TestBmgrScheduledBackups(t *testing.T) {
 			t.Fatal(err)
 		}
 		srv.runDueJobs(ctx, "test", srv.jobHandlers())
+		srv.longJobs.Wait()
 		last, _ := srv.settings.Get(bmgrOptLast).(map[string]any)
 		if e := strAny(last["error"]); e != "" {
 			t.Fatalf("scheduled run %d: %s", i, e)
@@ -236,6 +237,7 @@ func TestBmgrHourlyScheduleRunsEveryHour(t *testing.T) {
 		t.Fatal(err)
 	}
 	srv.runDueJobs(ctx, "test", srv.jobHandlers())
+	srv.longJobs.Wait()
 	last, _ := srv.settings.Get(bmgrOptLast).(map[string]any)
 	if e := strAny(last["error"]); e != "" || strAny(last["file"]) == "" {
 		t.Fatalf("first run: %v", last)
@@ -273,4 +275,119 @@ func TestBmgrHourlyScheduleRunsEveryHour(t *testing.T) {
 		t.Fatalf("a repeat call a minute after a run made a backup: %d archives, want %d", again, got)
 	}
 	t.Log("PROBLEM NOT REPRODUCED")
+}
+
+// TestBmgrScheduledRunOutlivesJobTimeout: a backup that takes longer than the limit of ordinary jobs
+// (a large media library, a slow upload) still finishes, and one its own limit stops is recorded.
+func TestBmgrScheduledRunOutlivesJobTimeout(t *testing.T) {
+	ts, c, srv := testServerBuilderOff(t)
+	installAndLogin(t, ts, c)
+	ctx := context.Background()
+	t.Setenv("PURSAE_BACKUPS_DIR", t.TempDir())
+	if err := srv.bmgrPluginAction(ctx, "activate"); err != nil {
+		t.Fatal(err)
+	}
+	if err := srv.settings.Set(ctx, map[string]any{bmgrOptSchedule: "daily", bmgrOptCats: []any{"settings"}}); err != nil {
+		t.Fatal(err)
+	}
+	if o := srv.bmgrSchedule(); o.Freq != "daily" {
+		t.Fatalf("schedule: %+v", o)
+	}
+	run := func() map[string]any {
+		t.Helper()
+		_ = srv.settings.Set(ctx, map[string]any{bmgrOptLast: map[string]any{"time": time.Now().Add(-48 * time.Hour).UTC().Format(time.RFC3339), "file": "old"}})
+		if _, err := srv.store.Pool.Exec(ctx, `DELETE FROM jobs WHERE name = $1`, bmgrScheduleJob); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := srv.store.Pool.Exec(ctx, `INSERT INTO jobs(name, recurrence, run_at) VALUES ($1, 'daily', now() - interval '1 second')`, bmgrScheduleJob); err != nil {
+			t.Fatal(err)
+		}
+		srv.runDueJobs(ctx, "test", srv.jobHandlers())
+		srv.longJobs.Wait()
+		last, _ := srv.settings.Get(bmgrOptLast).(map[string]any)
+		return last
+	}
+	oldTimeout, oldLimit := jobTimeout, jobTimeouts[bmgrScheduleJob]
+	t.Cleanup(func() { jobTimeout, jobTimeouts[bmgrScheduleJob] = oldTimeout, oldLimit })
+
+	jobTimeout = time.Nanosecond
+	if last := run(); strAny(last["error"]) != "" || !strings.HasPrefix(strAny(last["file"]), "scheduled-") {
+		t.Fatalf("the ordinary job limit stopped the backup: %+v", last)
+	}
+
+	jobTimeouts[bmgrScheduleJob] = time.Nanosecond
+	_ = run()
+	deadline := time.Now().Add(10 * time.Second) // a timed-out handler may still be ending
+	for {
+		last, _ := srv.settings.Get(bmgrOptLast).(map[string]any)
+		if strAny(last["error"]) != "" {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("a backup stopped by its limit was not recorded: %+v", last)
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	var attempts int
+	_ = srv.store.Pool.QueryRow(ctx, `SELECT attempts FROM jobs WHERE name = $1`, bmgrScheduleJob).Scan(&attempts)
+	if attempts != 1 {
+		t.Errorf("the stopped run was not counted as failed: attempts %d", attempts)
+	}
+
+	// Interrupted by a shutdown: not an outcome, the next start runs it again.
+	_ = srv.settings.Set(ctx, map[string]any{bmgrOptLast: map[string]any{"time": "2026-01-01T00:00:00Z", "file": "old"}})
+	cctx, cancel := context.WithCancel(ctx)
+	cancel()
+	if err := srv.bmgrRecordRun(cctx, "", context.Canceled); err == nil {
+		t.Error("an interrupted run reported success")
+	}
+	if last, _ := srv.settings.Get(bmgrOptLast).(map[string]any); strAny(last["file"]) != "old" {
+		t.Errorf("an interrupted run was recorded: %+v", last)
+	}
+}
+
+// A backup that waits for another long job, or ran late, keeps its hour on the following days.
+func TestBmgrKeepsHour(t *testing.T) {
+	ist, err := time.LoadLocation("Europe/Istanbul")
+	if err != nil {
+		t.Skip(err)
+	}
+	ber, _ := time.LoadLocation("Europe/Berlin")
+	at := func(loc *time.Location, s string) time.Time {
+		v, err := time.ParseInLocation("2006-01-02 15:04", s, loc)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return v
+	}
+	for name, c := range map[string]struct {
+		loc             *time.Location
+		next, now, want string
+	}{
+		"on time":          {ist, "2026-12-18 03:00", "2026-12-17 03:20", "2026-12-18 03:00"},
+		"six hours late":   {ist, "2026-12-18 09:00", "2026-12-17 09:40", "2026-12-18 03:00"},
+		"late in the day":  {ist, "2026-12-18 20:00", "2026-12-17 20:40", "2026-12-19 03:00"},
+		"already too near": {ist, "2026-12-18 09:00", "2026-12-18 02:30", "2026-12-19 03:00"},
+		"weekly":           {ist, "2026-12-24 05:00", "2026-12-17 05:40", "2026-12-24 03:00"},
+		"clock forward":    {ber, "2026-03-29 04:00", "2026-03-28 03:20", "2026-03-29 03:00"},
+		"clock back":       {ber, "2026-10-25 02:00", "2026-10-24 03:20", "2026-10-25 03:00"},
+	} {
+		if got := bmgrNearestHour(at(c.loc, c.next), at(c.loc, c.now), 3, c.loc); !got.Equal(at(c.loc, c.want)) {
+			t.Errorf("%s: %s, want %s", name, got, c.want)
+		}
+	}
+
+	_, _, srv := testServerBuilderOff(t)
+	ctx := context.Background()
+	var id int64
+	if err := srv.store.Pool.QueryRow(ctx, `INSERT INTO jobs(name, recurrence, run_at) VALUES ($1, 'daily', now() - interval '3 hours') RETURNING id`, bmgrScheduleJob).Scan(&id); err != nil {
+		t.Fatal(err)
+	}
+	srv.longBusy.Store(true)
+	srv.runDueJobs(ctx, "test", srv.jobHandlers())
+	srv.longBusy.Store(false)
+	var kept bool
+	if err := srv.store.Pool.QueryRow(ctx, `SELECT status = 'queued' AND run_at < now() - interval '2 hours' FROM jobs WHERE id = $1`, id).Scan(&kept); err != nil || !kept {
+		t.Errorf("a waiting backup lost its slot: %v", err)
+	}
 }

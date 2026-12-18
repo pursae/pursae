@@ -1055,13 +1055,17 @@ func (s *Server) saveAutosave(c *gin.Context, p *store.Post, u *store.User, titl
 		content = wp.KsesPost(content)
 		excerpt = wp.KsesPost(excerpt)
 	}
-	draftLike := p.Status == "draft" || p.Status == "auto-draft" || p.Status == "pending"
-	if draftLike && p.AuthorID == u.ID {
+	// WP_REST_Autosaves_Controller::create_item(): only the author's own draft, while no one else
+	// holds the edit lock, is written in place (and without a revision, DOING_AUTOSAVE). A pending
+	// post, or a draft another user has taken over, gets an autosave revision instead, so a stale
+	// tab cannot overwrite the other editor's text.
+	draftLike := p.Status == "draft" || p.Status == "auto-draft"
+	if draftLike && p.AuthorID == u.ID && !wbLockedByOther(p, u.ID) {
 		p.Title, p.Content, p.Excerpt = title, content, excerpt
 		if p.Status == "auto-draft" {
 			p.Status = "draft"
 		}
-		if err := s.store.UpdatePost(c, p, u.ID); err != nil {
+		if err := s.store.UpdatePost(store.AsAutosave(c), p, u.ID); err != nil {
 			return rv, true, err
 		}
 		// Pursae Web Builder drift: this autosave writes posts.content. Only the drift check: the

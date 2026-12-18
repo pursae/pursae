@@ -259,7 +259,7 @@ func gooPersonalDataEraser(ctx context.Context, s *Server, email string) eraseRe
 			res.Messages = append(res.Messages, "Personal data within orders that are still pending, processing or on hold has been retained.")
 		}
 		tag, err := s.store.Pool.Exec(ctx, `UPDATE goo_orders SET billing = '{}', shipping = '{}', billing_email = 'deleted@site.invalid', customer_ip = '',
-			user_agent = '', customer_note = '', customer_id = 0, date_modified = now()
+			user_agent = '', customer_note = '', customer_id = 0, date_modified = now(), meta = meta `+gooOrderPersonalMetaDrop+`
 			WHERE type = 'shop_order' AND `+orderMatch+` AND status NOT IN `+gooOpenOrderStatuses, args...)
 		if err != nil {
 			res.Err = err

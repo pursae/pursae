@@ -140,6 +140,23 @@ func (s *Store) TermsBySlugs(ctx context.Context, taxonomy string, slugs []strin
 	return out, rows.Err()
 }
 
+// NonEmptyTermsSQL selects the ids of the terms of taxonomy $1 that have posts or a descendant that has
+// (the non-empty terms and all their ancestors).
+const NonEmptyTermsSQL = `WITH RECURSIVE ne(id, parent_id) AS (
+		SELECT id, parent_id FROM terms WHERE taxonomy = $1 AND post_count > 0
+		UNION SELECT t.id, t.parent_id FROM terms t JOIN ne ON t.id = ne.parent_id)
+	SELECT id FROM ne`
+
+// TermHasPostsBelow reports whether a descendant of the term has posts.
+func (s *Store) TermHasPostsBelow(ctx context.Context, id int64) (bool, error) {
+	var ok bool
+	err := s.Pool.QueryRow(ctx, `WITH RECURSIVE d(id) AS (
+			SELECT id FROM terms WHERE parent_id = $1
+			UNION SELECT t.id FROM terms t JOIN d ON t.parent_id = d.id)
+		SELECT EXISTS(SELECT 1 FROM terms x JOIN d ON x.id = d.id WHERE x.post_count > 0)`, id).Scan(&ok)
+	return ok, err
+}
+
 func (s *Store) TermByName(ctx context.Context, taxonomy, name string) (*Term, error) {
 	return scanTerm(s.Pool.QueryRow(ctx, `SELECT `+termCols+` FROM terms WHERE taxonomy = $1 AND lower(name) = lower($2) ORDER BY id LIMIT 1`, taxonomy, name))
 }
@@ -148,11 +165,14 @@ type TermQuery struct {
 	Taxonomy  string
 	Search    string
 	HideEmpty bool
-	OrderBy   string // "" (the manual order, then name), name, count, slug, id, description, term_order
-	Order     string
-	Page      int
-	PerPage   int
-	IDs       []int64
+	// Hierarchical, with HideEmpty, keeps an empty term that has a non-empty descendant (a parent
+	// category whose posts all sit in its subcategories), as WP_Term_Query's hierarchical does.
+	Hierarchical bool
+	OrderBy      string // "" (the manual order, then name), name, count, slug, id, description, term_order
+	Order        string
+	Page         int
+	PerPage      int
+	IDs          []int64
 }
 
 func (s *Store) QueryTerms(ctx context.Context, q TermQuery) ([]*Term, int, error) {
@@ -162,7 +182,9 @@ func (s *Store) QueryTerms(ctx context.Context, q TermQuery) ([]*Term, int, erro
 		args = append(args, likeContains(ValidText(q.Search)))
 		conds = append(conds, "(name ILIKE $"+strconv.Itoa(len(args))+" OR slug ILIKE $"+strconv.Itoa(len(args))+")")
 	}
-	if q.HideEmpty {
+	if q.HideEmpty && q.Hierarchical {
+		conds = append(conds, "id IN ("+NonEmptyTermsSQL+")")
+	} else if q.HideEmpty {
 		conds = append(conds, "post_count > 0")
 	}
 	if len(q.IDs) > 0 {

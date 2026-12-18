@@ -45,15 +45,36 @@ type gooPayAttempt struct {
 	Code        string
 	Start       []byte
 	Created     time.Time
+	Updated     time.Time
 }
 
 const gooPayAttemptCols = `id, order_id, gateway, ref, provider_ref, amount_minor, currency, installment, test, status, txn_id,
-	paid_minor, refunded_minor, code, start, created_at`
+	paid_minor, refunded_minor, code, start, created_at, updated_at`
+
+// gooPayApplying starts the code of a paid attempt whose order has not been brought in line yet:
+// "applying:<currency paid in>:<claim>". The code is cleared once the order is done. One left behind
+// (the process ended between the two) is finished by the resolver or the next confirmation.
+const gooPayApplying = "applying:"
+
+// gooPayApplyStale is how old an "applying" attempt must be before it counts as left behind: younger,
+// another process is still working on it.
+const gooPayApplyStale = 5 * time.Minute
+
+// applying reports whether the attempt was paid but its order was not brought in line with it.
+func (a *gooPayAttempt) applying() bool {
+	return a.Status == "paid" && strings.HasPrefix(a.Code, gooPayApplying)
+}
+
+// claimed is the confirmation an applying attempt recorded, to apply it again.
+func (a *gooPayAttempt) claimed() *pay.Result {
+	cur, _, _ := strings.Cut(strings.TrimPrefix(a.Code, gooPayApplying), ":")
+	return &pay.Result{Status: pay.StatusSuccess, TxnID: a.TxnID, PaidAmount: a.Paid, Currency: cur, Installment: a.Installment}
+}
 
 func gooScanPayAttempt(row pgx.Row) (*gooPayAttempt, error) {
 	a := &gooPayAttempt{}
 	err := row.Scan(&a.ID, &a.OrderID, &a.Gateway, &a.Ref, &a.ProviderRef, &a.Amount, &a.Currency, &a.Installment, &a.Test, &a.Status,
-		&a.TxnID, &a.Paid, &a.Refunded, &a.Code, &a.Start, &a.Created)
+		&a.TxnID, &a.Paid, &a.Refunded, &a.Code, &a.Start, &a.Created, &a.Updated)
 	return a, err
 }
 
@@ -100,7 +121,11 @@ type gooPayDB interface {
 // of one order never run a provider call or apply at the same time in this process; the second one
 // sees what the first stored. Across processes the steps are safe to repeat: the provider calls by
 // contract, the order changes through the status machine and the "_goo_pay_ref" marker.
+//
+// fn runs to its end even when the customer's browser goes away: a provider's return is a GET, whose
+// request context ends with the connection, and money that was captured must reach the order.
 func (s *Server) gooPayLocked(ctx context.Context, a *gooPayAttempt, fn func(ctx context.Context, db gooPayDB, a *gooPayAttempt) error) error {
+	ctx = context.WithoutCancel(ctx)
 	return gooWithOrderLock(ctx, a.OrderID, func(ctx context.Context) error {
 		fresh, err := gooScanPayAttempt(s.store.Pool.QueryRow(ctx, `SELECT `+gooPayAttemptCols+` FROM goo_payment_attempts WHERE id = $1`, a.ID))
 		if err != nil {
@@ -346,7 +371,10 @@ func (s *Server) gooPayApply(ctx context.Context, db gooPayDB, g *gooPayGateway,
 
 func (s *Server) gooPayApplySuccess(ctx context.Context, db gooPayDB, g *gooPayGateway, a *gooPayAttempt, res *pay.Result) (err error) {
 	if a.Status == "paid" {
-		return nil // a repeated confirmation: the order was already marked
+		if !a.applying() || time.Since(a.Updated) < gooPayApplyStale {
+			return nil // a repeated confirmation: the order was already marked, or is being marked now
+		}
+		res = a.claimed() // left behind half-way: what was confirmed then is finished now
 	}
 	if a.Code == "amount_mismatch" {
 		cur := res.Currency
@@ -368,10 +396,12 @@ func (s *Server) gooPayApplySuccess(ctx context.Context, db gooPayDB, g *gooPayG
 	// Claim the attempt before touching the order: gooPayLocked only serializes this process, so a
 	// second instance handling the same confirmation (the customer's return and the provider's
 	// notification) must find the row changed and stop here instead of applying it twice. On an
-	// error below the claim is given back, so the provider's retry does the whole step again.
+	// error below the claim is given back, so the provider's retry does the whole step again; when the
+	// process ends before that, the claim's code tells the resolver that the order is still to do.
 	prevStatus, prevCode := a.Status, a.Code
-	tag, err := db.Exec(ctx, `UPDATE goo_payment_attempts SET status = 'paid', txn_id = $4, paid_minor = $5, installment = $6, updated_at = now()
-		WHERE id = $1 AND status = $2 AND code = $3`, a.ID, prevStatus, prevCode, pay.Trunc(res.TxnID, 255), res.PaidAmount, inst)
+	claim := gooPayApplying + pay.Trunc(strings.ReplaceAll(res.Currency, ":", ""), 8) + ":" + gooPayRef()
+	tag, err := db.Exec(ctx, `UPDATE goo_payment_attempts SET status = 'paid', txn_id = $4, paid_minor = $5, installment = $6, code = $7, updated_at = now()
+		WHERE id = $1 AND status = $2 AND code = $3`, a.ID, prevStatus, prevCode, pay.Trunc(res.TxnID, 255), res.PaidAmount, inst, claim)
 	if err != nil {
 		return err
 	}
@@ -380,8 +410,8 @@ func (s *Server) gooPayApplySuccess(ctx context.Context, db gooPayDB, g *gooPayG
 	}
 	defer func() {
 		if err != nil {
-			if _, rerr := db.Exec(ctx, `UPDATE goo_payment_attempts SET status = $2, code = $3, updated_at = now() WHERE id = $1 AND status = 'paid'`,
-				a.ID, prevStatus, prevCode); rerr != nil {
+			if _, rerr := db.Exec(ctx, `UPDATE goo_payment_attempts SET status = $2, code = $3, updated_at = now() WHERE id = $1 AND status = 'paid' AND code = $4`,
+				a.ID, prevStatus, prevCode, claim); rerr != nil {
 				log.Printf("goocommerce: %s: attempt %s: giving back the claim after %v: %q", g.ID(), a.Ref, err, rerr.Error()) //nolint:gosec // G706: gateway id, a validated attempt reference and quoted error texts
 			}
 		}
@@ -405,8 +435,9 @@ func (s *Server) gooPayApplySuccess(ctx context.Context, db gooPayDB, g *gooPayG
 	title, txn, ref := gooEsc(g.spec.Title), gooEsc(res.TxnID), gooEsc(a.Ref)
 	paidBy := gxaStr(o.Meta, "_goo_pay_ref")
 	if paidBy == a.Ref {
-		// This attempt already moved the order; only its own row was not stored.
-		if containsStr(gooNeedsPaymentStatuses, o.Status) {
+		// This attempt was already written to the order; without a payment date the order was not completed
+		// with it, whatever became of the order since (the hourly job cancels unpaid ones).
+		if o.DatePaid == nil && !o.IsPaid() && o.Status != "refunded" {
 			if err := s.gooPaymentComplete(ctx, o, res.TxnID); err != nil && !errors.Is(err, errGooStatusChanged) {
 				return err
 			}
@@ -599,15 +630,22 @@ func (g *gooPayGateway) refundLocked(s *Server, ctx context.Context, o *gooOrder
 			log.Printf("goocommerce: %s: refund of attempt %s: %q", g.ID(), a.Ref, err.Error()) //nolint:gosec // G706: gateway and order ids, a validated attempt reference and a quoted error text
 			return fmt.Errorf("%s refund failed.", g.spec.Title)
 		}
-		if res == nil || res.Status != pay.StatusSuccess {
+		// A pending refund (PayPal's PENDING: the money is on its way, funded from the merchant's bank) was
+		// accepted by the provider: it is recorded like a completed one, so it is neither lost nor sent twice.
+		if res == nil || (res.Status != pay.StatusSuccess && res.Status != pay.StatusPending) {
 			detail := ""
 			if res != nil {
 				detail = strings.TrimSpace(res.ProviderCode + " " + pay.Trunc(res.ProviderMessage, 200))
 			}
 			return fmt.Errorf("%s refund failed. %s", g.spec.Title, detail)
 		}
-		_ = s.gooAddOrderNote(ctx, o, fmt.Sprintf("Refunded %s %s through %s (attempt %s, transaction %s).", gooEsc(pay.FormatMinor(minor, a.Currency)),
-			gooEsc(a.Currency), gooEsc(g.spec.Title), gooEsc(a.Ref), gooEsc(res.TxnID)), false, "")
+		if res.Status == pay.StatusPending {
+			_ = s.gooAddOrderNote(ctx, o, fmt.Sprintf("%s accepted the refund of %s %s and is processing it (attempt %s, refund %s). Do not refund it again.",
+				gooEsc(g.spec.Title), gooEsc(pay.FormatMinor(minor, a.Currency)), gooEsc(a.Currency), gooEsc(a.Ref), gooEsc(res.TxnID)), false, "")
+		} else {
+			_ = s.gooAddOrderNote(ctx, o, fmt.Sprintf("Refunded %s %s through %s (attempt %s, transaction %s).", gooEsc(pay.FormatMinor(minor, a.Currency)),
+				gooEsc(a.Currency), gooEsc(g.spec.Title), gooEsc(a.Ref), gooEsc(res.TxnID)), false, "")
+		}
 		if _, err := s.store.Pool.Exec(ctx, `UPDATE goo_payment_attempts SET refunded_minor = refunded_minor + $2, updated_at = now() WHERE id = $1`, a.ID, minor); err != nil {
 			// The money went back: the caller must keep its refund record (gooCreateRefund deletes it
 			// on an error, so this is errGooRefundUnrecorded, which it keeps), and the admin must not
@@ -627,8 +665,10 @@ func (g *gooPayGateway) refundLocked(s *Server, ctx context.Context, o *gooOrder
 const gooPayResolveBatch = 50
 
 // gooPayResolve asks providers with a status API about attempts left open (the customer closed the
-// page, a notification was lost) and expires attempts nobody finished within two days.
+// page, a notification was lost), finishes payments whose order was never updated (gooPayFinishApplying)
+// and expires attempts nobody finished within two days.
 func (s *Server) gooPayResolve(ctx context.Context) {
+	s.gooPayFinishApplying(ctx)
 	var ids []string
 	for id, gw := range gooGatewayRegistry {
 		if g, ok := gw.(*gooPayGateway); ok && g.has(pay.FeatureQuery) {
@@ -637,7 +677,7 @@ func (s *Server) gooPayResolve(ctx context.Context) {
 	}
 	if len(ids) > 0 {
 		rows, err := s.store.Pool.Query(ctx, `SELECT `+gooPayAttemptCols+` FROM goo_payment_attempts WHERE status = 'started' AND gateway = ANY($1)
-			AND created_at < now() - interval '15 minutes' AND created_at > now() - interval '48 hours' ORDER BY created_at LIMIT $2`, ids, gooPayResolveBatch)
+			AND created_at < now() - interval '15 minutes' AND created_at > now() - interval '48 hours' ORDER BY updated_at, id LIMIT $2`, ids, gooPayResolveBatch)
 		var open []*gooPayAttempt
 		if err == nil {
 			for rows.Next() {
@@ -654,11 +694,20 @@ func (s *Server) gooPayResolve(ctx context.Context) {
 			}
 			p, err := g.provider(s, a.Test)
 			if err != nil {
+				// The method's keys were removed (or its live/test mode has none): the attempt cannot be
+				// asked now. It still goes to the end of the line, so 50 such attempts do not keep the
+				// other methods' attempts from being asked until they expire.
+				_, _ = s.store.Pool.Exec(ctx, `UPDATE goo_payment_attempts SET updated_at = now() WHERE id = $1 AND status = 'started'`, a.ID)
 				continue
 			}
 			err = s.gooPayLocked(ctx, a, func(ctx context.Context, db gooPayDB, a *gooPayAttempt) error {
 				if a.Status != "started" {
 					return nil
+				}
+				// Asked now: an attempt still open goes to the end of the line, so a batch of abandoned
+				// ones does not keep the rest from being asked.
+				if _, err := db.Exec(ctx, `UPDATE goo_payment_attempts SET updated_at = now() WHERE id = $1 AND status = 'started'`, a.ID); err != nil {
+					return err
 				}
 				res, err := p.Query(ctx, a.toPay())
 				if err != nil || res == nil {
@@ -673,4 +722,36 @@ func (s *Server) gooPayResolve(ctx context.Context) {
 	}
 	_, _ = s.store.Pool.Exec(ctx, `UPDATE goo_payment_attempts SET status = 'expired', start = NULL, updated_at = now()
 		WHERE status = 'started' AND created_at < now() - interval '48 hours'`)
+}
+
+// gooPayFinishApplying brings the orders of payments in line that were recorded but not applied: the
+// process ended, or the database failed, between marking the attempt paid and updating its order.
+func (s *Server) gooPayFinishApplying(ctx context.Context) {
+	rows, err := s.store.Pool.Query(ctx, `SELECT `+gooPayAttemptCols+` FROM goo_payment_attempts
+		WHERE status = 'paid' AND code LIKE $1 ORDER BY updated_at, id LIMIT $2`, gooPayApplying+"%", gooPayResolveBatch)
+	if err != nil {
+		return
+	}
+	var left []*gooPayAttempt
+	for rows.Next() {
+		if a, err := gooScanPayAttempt(rows); err == nil && time.Since(a.Updated) >= gooPayApplyStale {
+			left = append(left, a)
+		}
+	}
+	rows.Close()
+	for _, a := range left {
+		g, _ := gooGatewayRegistry[a.Gateway].(*gooPayGateway)
+		if g == nil {
+			continue
+		}
+		err := s.gooPayLocked(ctx, a, func(ctx context.Context, db gooPayDB, a *gooPayAttempt) error {
+			if !a.applying() {
+				return nil
+			}
+			return s.gooPayApplySuccess(ctx, db, g, a, a.claimed())
+		})
+		if err != nil {
+			log.Printf("goocommerce: %s: finishing paid attempt %s: %q", a.Gateway, a.Ref, err.Error()) //nolint:gosec // G706: gateway id, a validated attempt reference and a quoted error text
+		}
+	}
 }

@@ -247,7 +247,7 @@ var optionGroups = map[string]optionGroup{
 			if err := maintHashNewPassword(s.maintLoad().SitePassword, &v); err != nil {
 				return err
 			}
-			return s.maintSave(ctx, v)
+			return s.maintSaveNotify(ctx, v)
 		}, (*Server).maintCheckRaw, (*Server).maintCheckAPIPassword),
 	"headless": fullAccessOnly(groupOf(hgSlug, "Pursae Headless", (*Server).hgLoad,
 		func(s *Server, ctx context.Context, v hgSettings) error { return s.hgSaveSettings(ctx, v) })),
@@ -464,7 +464,7 @@ func (s *Server) pursaeRedirectDelete(c *gin.Context, r *restRequest) {
 		restErr(c, http.StatusNotFound, "rest_redirect_not_found", "Redirect not found.")
 		return
 	}
-	s.seogoRedirectsChanged()
+	s.seogoRedirectsChanged(c.Request.Context())
 	restJSON(c, http.StatusOK, map[string]any{"deleted": true, "id": id})
 }
 

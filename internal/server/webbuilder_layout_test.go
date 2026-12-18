@@ -191,3 +191,61 @@ func TestWBThemeFrontLayoutRegions(t *testing.T) {
 		t.Error("wb-foot-bottom is not a body class")
 	}
 }
+
+// A footer made as a copy of the header shares its section ids: the joined doc still has unique ids.
+func TestWBLayoutDocUniqueIDs(t *testing.T) {
+	part := `{"site":{},"sections":[{"id":"s_same01","kind":"layout","content":{},"items":[{"id":"n_a","sub":{"id":"s_same02","kind":"text","content":{}}}]},{"id":"%s","kind":"text","content":{}}]}`
+	out, err := wbLayoutDoc([]byte(strings.Replace(part, "%s", "s_head01", 1)), []byte(strings.Replace(part, "%s", "s_foot01", 1)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	seen := map[string]int{}
+	for _, m := range regexp.MustCompile(`"(s_[a-z0-9]+)"`).FindAllStringSubmatch(string(out), -1) {
+		seen[m[1]]++
+	}
+	for id, n := range seen {
+		if n != 1 {
+			t.Errorf("%s used %d times", id, n)
+		}
+	}
+	if len(seen) != 7 || seen["s_foot01"] != 1 { // 3 + slot + 3
+		t.Errorf("ids: %v", seen)
+	}
+}
+
+// A footer hidden on some views the header shows on (or drawn with its own site look) cannot become
+// part of one site layout without changing the site: Make a site layout refuses and says why.
+func TestWBMakeLayoutRefusesMismatch(t *testing.T) {
+	ts, c, srv := testServerBuilderOff(t)
+	base := ts.URL
+	installAndLogin(t, ts, c)
+	ctx := context.Background()
+	togglePlugin(t, c, base, "activate")
+	if err := srv.settings.Set(ctx, map[string]any{wbStartOption: "done"}); err != nil {
+		t.Fatal(err)
+	}
+	wb := srv.store.WebBuilder()
+	ftr, _ := wb.Templates(ctx, store.WBTemplateFilter{Type: webbuilder.TemplateFooter, Statuses: []string{"publish"}})
+	if len(ftr) != 1 {
+		t.Fatalf("footers: %d", len(ftr))
+	}
+	if err := wb.SetTemplateConditions(ctx, ftr[0].ID, []string{"include/general", "exclude/singular/page"}, ftr[0].Priority); err != nil {
+		t.Fatal(err)
+	}
+	srv.wbTemplatesChanged(ctx)
+	_, body, _ := get(t, c, base+wbThemeBuilderURL())
+	m := regexp.MustCompile(`<a href="([^"]+)" class="button" id="web-builder-make-layout">`).FindStringSubmatch(body)
+	if m == nil {
+		t.Fatal("no Make a site layout offer")
+	}
+	r, _, loc := get(t, c, base+html.UnescapeString(m[1]))
+	if r != http.StatusFound || !strings.Contains(loc, "layout-mismatch") {
+		t.Fatalf("make layout with a mismatched footer: %d %s", r, loc)
+	}
+	if ls, _ := wb.Templates(ctx, store.WBTemplateFilter{Type: webbuilder.TemplateLayout, Statuses: []string{"publish"}}); len(ls) != 0 {
+		t.Error("a layout was made")
+	}
+	if f, _ := wb.Templates(ctx, store.WBTemplateFilter{Type: webbuilder.TemplateFooter, Statuses: []string{"publish"}}); len(f) != 1 {
+		t.Error("the footer was turned off")
+	}
+}

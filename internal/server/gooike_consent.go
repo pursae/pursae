@@ -208,20 +208,46 @@ func (s *Server) gooikeGeoREST(c *gin.Context, _ *restRequest) {
 	c.Header("Cache-Control", "no-store, private")
 	st := s.gooikeLoad()
 	country := s.gooikeCountry(c)
-	reg := st.Regulation
-	if st.Geo && country != "" {
-		switch {
-		case gooikeEEA[country]:
-			reg = "gdpr"
-		case country == "TR":
-			reg = "kvkk"
-		case country == "US":
-			reg = "ccpa"
-		default:
-			reg = st.GeoOther
-		}
+	c.JSON(http.StatusOK, gin.H{"country": country, "regulation": st.regulationFor(country)})
+}
+
+// regulationFor is the regulation for a visitor from country ("" when unknown): with geo targeting
+// the country's, otherwise (or for an unknown country) the main one. "none" means no consent law.
+func (st *gooikeSettings) regulationFor(country string) string {
+	if !st.Geo || country == "" {
+		return st.Regulation
 	}
-	c.JSON(http.StatusOK, gin.H{"country": country, "regulation": reg})
+	switch {
+	case gooikeEEA[country]:
+		return "gdpr"
+	case country == "TR":
+		return "kvkk"
+	case country == "US":
+		return "ccpa"
+	}
+	return st.GeoOther
+}
+
+// gooikeImpliedCategories is what gooike.js grants a visitor who has not decided yet: nothing under
+// an opt-in law (GDPR, KVKK); every category under CCPA (opt-out) and where no consent law applies,
+// except marketing (sale / sharing) for a browser sending Global Privacy Control (or Do Not Track,
+// when the site respects it) under CCPA. The script writes no cookie for this implied consent, so
+// server-side copies of its events (Pursae Pixel) read it here.
+func (s *Server) gooikeImpliedCategories(c *gin.Context) []string {
+	st := s.gooikeLoad()
+	reg := st.regulationFor(s.gooikeCountry(c))
+	if reg != "ccpa" && reg != "none" {
+		return nil
+	}
+	signal := (st.RespectGPC && c.GetHeader("Sec-GPC") == "1") || (st.RespectDNT && c.GetHeader("DNT") == "1")
+	var out []string
+	for _, cat := range st.visibleCategories() {
+		if reg == "ccpa" && signal && cat.Key == "marketing" {
+			continue
+		}
+		out = append(out, cat.Key)
+	}
+	return out
 }
 
 // gooikePurge deletes log entries older than the retention period (the daily cron event).

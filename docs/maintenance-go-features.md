@@ -146,9 +146,18 @@ Legend: **✓** implemented · **≈** implemented differently (reason given) ·
 - **Where the gate runs.** `Server.Handler` calls `maintenanceServe` **before the page cache**. So:
   - a closed site never serves a cached page to a visitor;
   - the maintenance page is written by the gate with no-store headers and never enters the cache;
-  - bypassing users go on to the normal cache and app as usual.
+  - while the site is closed, visitors let through (secret link, site password, IP list, search engines,
+    roles) get the real page straight from the app, marked `Cache-Control: private, no-store` and
+    `Cloudflare-CDN-Cache-Control: no-store`, so neither the page cache nor a proxy or Cloudflare in front
+    keeps a copy that others would then see;
+  - payment provider callbacks (`/wc-api/<gateway>/`, `/?wc-api=<gateway>`) pass the gate while Pursae
+    Commerce is on, so notifications and the return from the bank are not answered with the maintenance page.
 - **Cache purges.** These all call `purgeAll`: saving any tab, the toolbar toggle, activating or
-  deactivating the plugin, import, reset, and the countdown's auto-disable.
+  deactivating the plugin, import, reset, the countdown's auto-disable and the arrival of a scheduled start.
+- **Subscriber mails.** Each address is claimed (`notified_at` set) before its mail is queued, so requests
+  that end the countdown at the same moment mail it once. Switching the mode off from the settings screen or
+  the REST / MCP option group notifies like the toolbar does. An address that subscribes again after being
+  told is told at the next opening; a pending one gets its confirmation link again.
 - **The gate runs before the router**, so it resolves the login cookie itself (`maintUser`). Its
   security headers are the front end's, with Google Analytics added only while an ID is set. When Pursae Cookie is active the tag is held back in its statistics category, with Consent Mode defaults and the banner on the page.
 - **Hooks into shared files**, one or two lines each:

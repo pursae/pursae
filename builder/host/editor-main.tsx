@@ -25,6 +25,7 @@ import { PageToolsDialog, PageToolsMenuRow } from './PageToolsDialog'
 import { PopupController, RevisionsController } from './tools'
 import { PopupDialog, PopupMenuRow, RevisionsDialog, RevisionsMenuRow, ScheduleDialog, ScheduleMenuRow } from './HostToolsDialogs'
 import { installElements } from './elements'
+import { flushKits, kitsPending } from './elements/kitstyle'
 import { SiteParts } from './SiteParts'
 
 function mountPoint(): HTMLElement {
@@ -105,6 +106,11 @@ async function boot() {
     rest: host.rest,
     postId: host.boot.document.postId,
     baseRev: () => host.session.baseRev,
+    pause: async () => {
+      if (!host.session.stopped) await host.autosaver.flush().catch(() => undefined)
+      host.autosaver.hold(true)
+    },
+    resume: () => host.autosaver.hold(false),
     stop: () => host.session.stop('reload'),
     reload: () => location.reload(),
     ask: async (message) => (await host.ui.ask({ tone: 'warning', title: t('Restore this revision?'), message, actions: [{ id: 'restore', label: t('Restore'), primary: true }, { id: 'cancel', label: t('Cancel') }] })) === 'restore',
@@ -130,14 +136,19 @@ async function boot() {
   await Promise.race([host.start().catch(() => undefined), new Promise((r) => setTimeout(r, 4000))])
 
   window.addEventListener('beforeunload', (e) => {
-    if (!host.autosaver.pending || host.session.stopped) return
-    void host.autosaver.flush()
+    const page = host.autosaver.pending && !host.session.stopped
+    // The design's class and variable edits are kit drafts, saved apart from the page's draft.
+    const kits = !host.session.stopped && kitsPending()
+    if (!page && !kits) return
+    if (page) void host.autosaver.flush()
+    if (kits) void flushKits()
     e.preventDefault()
     e.returnValue = ''
   })
   window.addEventListener('pagehide', () => {
     // keepalive requests survive the unload (a plain fetch is cancelled with the page).
     if (host.autosaver.pending && !host.session.stopped) void host.autosaver.flush({ keepalive: true })
+    if (!host.session.stopped && kitsPending()) void flushKits({ keepalive: true })
     void host.storage.flushPrefs({ keepalive: true })
     host.dispose()
   })

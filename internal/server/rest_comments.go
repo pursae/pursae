@@ -1,6 +1,7 @@
 package server
 
 import (
+	"context"
 	"net/http"
 	"strconv"
 	"strings"
@@ -444,6 +445,12 @@ func (api *restAPI) applyCommentFields(c *gin.Context, r *restRequest, cm *store
 				restErr(c, http.StatusBadRequest, "rest_comment_invalid_parent", "Invalid comment parent ID.")
 				return false
 			}
+			// An existing comment cannot become its own ancestor: walk the new parent's chain and
+			// refuse when it reaches this comment (or loops on old bad data).
+			if cm.ID != 0 && s.commentParentLoops(c, cm.ID, parent) {
+				restErr(c, http.StatusBadRequest, "rest_comment_invalid_parent", "Invalid comment parent ID.")
+				return false
+			}
 		}
 		cm.ParentID = v
 	}
@@ -604,4 +611,25 @@ func (api *restAPI) deleteComment(c *gin.Context, r *restRequest) {
 	cm, _ = s.store.GetComment(c, cm.ID)
 	s.afterPostSave(c, p)
 	restJSON(c, http.StatusOK, s.restComment(c, cm, "edit"))
+}
+
+// commentParentLoops reports whether making parent the parent of comment id would close a loop:
+// id is parent itself or one of its ancestors. A chain that already loops counts as a loop.
+func (s *Server) commentParentLoops(ctx context.Context, id int64, parent *store.Comment) bool {
+	seen := map[int64]bool{}
+	for cur := parent; cur != nil; {
+		if cur.ID == id || seen[cur.ID] {
+			return true
+		}
+		seen[cur.ID] = true
+		if cur.ParentID == 0 {
+			return false
+		}
+		next, err := s.store.GetComment(ctx, cur.ParentID)
+		if err != nil {
+			return false
+		}
+		cur = next
+	}
+	return false
 }

@@ -2,6 +2,7 @@ package webbuilder
 
 import (
 	"fmt"
+	"net/url"
 	"path"
 	"regexp"
 	"sort"
@@ -10,6 +11,7 @@ import (
 
 	"golang.org/x/net/html"
 	"golang.org/x/net/html/atom"
+	"golang.org/x/text/unicode/norm"
 )
 
 // ConvertCode turns an HTML document into code sections (KindCode) without a browser: the design's
@@ -1057,9 +1059,9 @@ func (cv *codeConv) rewrite(n *html.Node) {
 			n.Attr[i].Val = cv.urlWith(val, true, false)
 		case codeURLAttrs[key]:
 			page := (n.DataAtom == atom.A || n.DataAtom == atom.Area || n.DataAtom == atom.Form) && key != "src"
-			n.Attr[i].Val = cv.url(a.Val, page)
+			n.Attr[i].Val = strayPercent(cv.url(a.Val, page))
 		case codeSrcsetAttrs[key]:
-			n.Attr[i].Val = cv.srcset(a.Val)
+			n.Attr[i].Val = strayPercent(cv.srcset(a.Val))
 		case key == "style" && strings.Contains(a.Val, "url("):
 			n.Attr[i].Val = cv.css(a.Val)
 		case strings.HasPrefix(key, "data-"):
@@ -1245,10 +1247,57 @@ func (cv *codeConv) kitFile(raw string) string {
 	if v, ok := cv.o.Remap[rel]; ok {
 		return v + rest
 	}
-	if !cv.o.KitFiles[rel] {
-		return raw
+	if f, ok := cv.kitRel(rel); ok {
+		return cv.o.KitURL + kitURLPath(f) + rest
 	}
-	return cv.o.KitURL + rel + rest
+	return raw
+}
+
+// kitRel finds the kit file a resolved reference names: as written, or with its percent-escapes
+// decoded and in NFC ("img/%C3%BCr%C3%BCn.jpg", a decomposed "ü"), the form kit files are stored in.
+func (cv *codeConv) kitRel(rel string) (string, bool) {
+	if cv.o.KitFiles[rel] {
+		return rel, true
+	}
+	d := rel
+	if strings.Contains(d, "%") {
+		u, err := url.PathUnescape(d)
+		if err != nil {
+			return "", false
+		}
+		d = u
+	}
+	d = norm.NFC.String(d)
+	return d, d != rel && cv.o.KitFiles[d]
+}
+
+// kitURLPath escapes a kit file's path for a URL (spaces and letters outside ASCII), segment by
+// segment; plain names come back as they are.
+func kitURLPath(rel string) string {
+	segs := strings.Split(rel, "/")
+	for i, s := range segs {
+		segs[i] = url.PathEscape(s)
+	}
+	return strings.Join(segs, "/")
+}
+
+// strayPercent writes a % that starts no escape as %25 ("indirim-100%.jpg", "%5-indirim.jpg"):
+// what the browser asks for is then the file's name, and the URL decodes (the editor shows file
+// names decoded). Valid escapes stay as they are.
+func strayPercent(u string) string {
+	if !strings.Contains(u, "%") {
+		return u
+	}
+	hex := func(c byte) bool { return c >= '0' && c <= '9' || c >= 'a' && c <= 'f' || c >= 'A' && c <= 'F' }
+	var b strings.Builder
+	for i := 0; i < len(u); i++ {
+		if u[i] == '%' && !(i+2 < len(u) && hex(u[i+1]) && hex(u[i+2])) {
+			b.WriteString("%25")
+			continue
+		}
+		b.WriteByte(u[i])
+	}
+	return b.String()
 }
 
 // isEventHandler reports whether an attribute is an inline event handler (onclick, onload, …).
@@ -1379,8 +1428,8 @@ func (cv *codeConv) urlWith(raw string, page, keepOld bool) string {
 	if v, ok := cv.o.Remap[rel]; ok {
 		return withQuery(v)
 	}
-	if cv.o.KitURL != "" && cv.o.KitFiles[rel] {
-		return withQuery(cv.o.KitURL + rel)
+	if f, ok := cv.kitRel(rel); cv.o.KitURL != "" && ok {
+		return withQuery(cv.o.KitURL + kitURLPath(f))
 	}
 	ext := strings.ToLower(path.Ext(rel))
 	switch {

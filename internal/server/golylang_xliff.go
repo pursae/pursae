@@ -236,6 +236,16 @@ func (s *Server) pllXLIFFLang(ctx context.Context, code string) *pllLanguage {
 
 // pllXLIFFTr is the pllTr of one <file>: a source text becomes its <target>, anything else stays.
 func pllXLIFFTr(units []xliffUnit) (pllTr, int) {
+	tr, n, _ := pllXLIFFTrCount(units)
+	return tr, n
+}
+
+// pllXLIFFCoverage counts the non-empty texts a pllXLIFFTr was asked for and how many of them
+// the file translated.
+type pllXLIFFCoverage struct{ Texts, Hits int }
+
+// pllXLIFFTrCount is pllXLIFFTr that also counts its coverage.
+func pllXLIFFTrCount(units []xliffUnit) (pllTr, int, *pllXLIFFCoverage) {
 	dict := map[string]string{}
 	for _, u := range units {
 		src, tgt := strings.TrimSpace(string(u.Source)), strings.TrimSpace(string(u.Target))
@@ -243,18 +253,55 @@ func pllXLIFFTr(units []xliffUnit) (pllTr, int) {
 			dict[src] = tgt
 		}
 	}
+	cov := &pllXLIFFCoverage{}
 	return func(texts []string, _ bool) ([]string, error) {
 		out := make([]string, len(texts))
 		for i, t := range texts {
 			out[i] = t
 			trim := strings.TrimSpace(t)
-			if tr, ok := dict[trim]; ok && trim != "" {
+			if trim == "" {
+				continue
+			}
+			cov.Texts++
+			if tr, ok := dict[trim]; ok {
+				cov.Hits++
 				lead := t[:strings.Index(t, trim)]
 				out[i] = lead + tr + t[len(lead)+len(trim):]
 			}
 		}
 		return out, nil
-	}, len(dict)
+	}, len(dict), cov
+}
+
+// pllXLIFFPlan is what an XLIFF file makes of the translation dst of src. A new translation, or an
+// existing one the file translates completely, is rebuilt from the source. An existing translation
+// the file covers only in part keeps its own text: the file's pairs are applied to it (a text there
+// still in the source language is translated), and only a title or excerpt the file translates
+// replaces the translation's own. Otherwise every source text missing from the file would
+// overwrite the translation's text with the source language's.
+func (s *Server) pllXLIFFPlan(ctx context.Context, units []xliffUnit, src, dst *store.Post, exists bool) (*pllTranslated, error) {
+	tr, _, cov := pllXLIFFTrCount(units)
+	full, err := s.pllTranslatePlan(ctx, src, dst.ID, tr)
+	if err != nil || !exists || cov.Hits == cov.Texts {
+		return full, err
+	}
+	own, _, _ := pllXLIFFTrCount(units)
+	t, err := s.pllTranslatePlan(ctx, dst, dst.ID, own)
+	if err != nil {
+		return nil, err
+	}
+	fields, _, fcov := pllXLIFFTrCount(units)
+	for _, f := range []struct {
+		src  string
+		into *string
+		plan string
+	}{{src.Title, &t.Title, full.Title}, {src.Excerpt, &t.Excerpt, full.Excerpt}} {
+		before := fcov.Hits
+		if _, err := fields([]string{f.src}, false); err == nil && fcov.Hits > before {
+			*f.into = f.plan
+		}
+	}
+	return t, nil
 }
 
 // pllXLIFFApply applies a parsed XLIFF document as user u. fallback is the target language of
@@ -290,12 +337,12 @@ func (s *Server) pllXLIFFApply(ctx context.Context, doc *xliffDoc, u *store.User
 			skip(f, why)
 			continue
 		}
-		tr, n := pllXLIFFTr(f.Body.all())
-		if n == 0 {
+		units := f.Body.all()
+		if _, n := pllXLIFFTr(units); n == 0 {
 			skip(f, "the file holds no translation")
 			continue
 		}
-		dst, _, err := s.pllNewTranslation(ctx, src, l, u.ID)
+		dst, exists, err := s.pllNewTranslation(ctx, src, l, u.ID)
 		if err != nil || dst == nil {
 			skip(f, "the translation could not be created")
 			continue
@@ -308,7 +355,16 @@ func (s *Server) pllXLIFFApply(ctx context.Context, doc *xliffDoc, u *store.User
 			skip(f, "you are not allowed to edit the existing translation")
 			continue
 		}
-		if err := s.pllTranslateFrom(ctx, src, dst, tr); err != nil {
+		t, err := s.pllXLIFFPlan(ctx, units, src, dst, exists)
+		if err != nil {
+			skip(f, err.Error())
+			continue
+		}
+		if exists { // the text it had stays available as a revision, as with "Machine translate again"
+			_, _ = s.store.Pool.Exec(ctx, `INSERT INTO post_revisions(post_id, author_id, title, excerpt, content) VALUES ($1, $2, $3, $4, $5)`,
+				dst.ID, u.ID, dst.Title, dst.Excerpt, dst.Content)
+		}
+		if err := s.pllTranslateWrite(ctx, dst, t); err != nil {
 			skip(f, err.Error())
 			continue
 		}

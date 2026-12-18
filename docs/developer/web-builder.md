@@ -208,7 +208,7 @@ posts and a site with Pursae Custom Fields off print nothing.
 
 Settings › Web Builder › Regenerate pages lists how many pages were published by an older renderer (or
 imported from a WordPress export without markup) and publishes them all again with one button: the
-editor's renderer runs in a frame of that screen, page after page, keeping each page's status, with a
+editor's renderer runs in a frame of that screen, page after page, keeping each page's status (and the editors' unpublished drafts of it), with a
 progress bar and the pages that failed. The work list is `GET web-builder/v2/outdated?after=<id>&limit=<n>`
 (no cap). Only the browser can draw a snapshot, so the tab has to stay open until it is done.
 

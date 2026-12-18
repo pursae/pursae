@@ -11,7 +11,9 @@
 import { DurableObject } from "cloudflare:workers";
 
 const PORT = 8080;
-const STOP_GRACE_MS = 30_000; // SIGTERM → exit (Pursae drains requests, Litestream syncs)
+// SIGTERM → exit. Pursae's own shutdown can take 35 s at worst (10 s of requests, 10 s of jobs, then the
+// background writers and the database), and Litestream sends the last writes to R2 only after that.
+const STOP_GRACE_MS = 75_000;
 const READY_TIMEOUT_MS = 90_000; // database restore + migrations on a cold start
 const MAX_INACTIVITY_MS = 6 * 60 * 60 * 1000;
 const INSTANCE_TYPES = ["lite", "basic", "standard-1", "standard-2", "standard-3", "standard-4"] as const;
@@ -47,6 +49,9 @@ interface Env extends Settings {
 
 export class Pursae extends DurableObject<Env> {
   private starting: Promise<void> | undefined;
+  // stopping is the graceful stop in progress: a request that comes meanwhile waits for it and then
+  // starts a new container, instead of being sent to the one that is shutting down.
+  private stopping: Promise<void> | undefined;
   // imageChecked: this instance of the Durable Object has compared the running container's image with
   // the deployed one (a deploy restarts the Durable Object, not the container).
   private imageChecked = false;
@@ -107,6 +112,7 @@ export class Pursae extends DurableObject<Env> {
 
   private async start(): Promise<void> {
     const c = this.container();
+    if (this.stopping) await this.stopping;
     if (c.running && !this.imageChecked) {
       // A deploy leaves the running container on the old image: restart it on the new one.
       const info = await c.inspect();
@@ -116,23 +122,18 @@ export class Pursae extends DurableObject<Env> {
       }
     }
     this.imageChecked = true;
-    if (!c.running) {
-      const env: Record<string, string> = {};
-      for (const k of CONTAINER_ENV) {
-        const v = this.env[k];
-        if (typeof v === "string" && v !== "") env[k] = v;
-      }
-      c.start({
-        image: c.images.pursae,
-        instance: this.instanceType(),
-        enableInternet: true, // the marketplace, mail, payment providers, R2
-        env,
-      });
-    }
+    if (!c.running) this.launch(c);
     await c.setInactivityTimeout(Math.min(this.sleepAfterMs() + 10 * 60_000, MAX_INACTIVITY_MS));
     const port = c.getTcpPort(PORT);
     const deadline = Date.now() + READY_TIMEOUT_MS;
+    let relaunched = false;
     while (Date.now() < deadline) {
+      if (!c.running) {
+        // It exited before answering (a stop that was ending, a crash on start): start it once more.
+        if (relaunched) throw new Error("the container exited before Pursae answered");
+        relaunched = true;
+        this.launch(c);
+      }
       try {
         const r = await port.fetch("http://container/healthz", { signal: AbortSignal.timeout(2000) });
         await r.body?.cancel();
@@ -145,7 +146,28 @@ export class Pursae extends DurableObject<Env> {
     throw new Error(`Pursae did not answer on port ${PORT} within ${READY_TIMEOUT_MS / 1000}s`);
   }
 
-  private async stop(): Promise<void> {
+  private launch(c: Container): void {
+    const env: Record<string, string> = {};
+    for (const k of CONTAINER_ENV) {
+      const v = this.env[k];
+      if (typeof v === "string" && v !== "") env[k] = v;
+    }
+    c.start({
+      image: c.images.pursae,
+      instance: this.instanceType(),
+      enableInternet: true, // the marketplace, mail, payment providers, R2
+      env,
+    });
+  }
+
+  private stop(): Promise<void> {
+    this.stopping ??= this.stopNow().finally(() => {
+      this.stopping = undefined;
+    });
+    return this.stopping;
+  }
+
+  private async stopNow(): Promise<void> {
     const c = this.container();
     if (!c.running) return;
     console.log("pursae: stopping the container (SIGTERM)");
