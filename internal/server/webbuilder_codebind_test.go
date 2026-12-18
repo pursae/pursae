@@ -281,7 +281,7 @@ func TestWBImportMenuKeepsActiveItemsAfterReplacementFailure(t *testing.T) {
 			{Label: "Existing child", URL: "/existing/child/"},
 		}},
 	}}
-	_, ids, err := srv.wbSiteMenu(wbsGin(), "menu-rollback", menu, nil)
+	_, ids, err := srv.wbSiteMenu(wbsGin(), "menu-rollback", menu, nil, true)
 	if err != nil || len(ids) != 2 {
 		t.Fatalf("save existing menu: %v, %v", ids, err)
 	}
@@ -291,7 +291,7 @@ func TestWBImportMenuKeepsActiveItemsAfterReplacementFailure(t *testing.T) {
 	}
 	menu.Items[0].Label = "New parent"
 	menu.Items[0].Children[0].Label = "Blocked replacement"
-	if _, _, err := srv.wbSiteMenu(wbsGin(), "menu-rollback", menu, nil); err == nil {
+	if _, _, err := srv.wbSiteMenu(wbsGin(), "menu-rollback", menu, nil, true); err == nil {
 		t.Fatal("replacement should fail")
 	}
 	active, err := srv.store.MenuAt(t.Context(), webbuilder.MenuLocationPrimary)

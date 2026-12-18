@@ -1691,5 +1691,7 @@ footer region, and the page goes in between.
   a published header and footer with `include/general` exist and no site layout is published.
   It joins the header's and the footer's sections around a new slot (the header's site settings,
   conditions and priority), publishes it with the server renderer, then disables (drafts) the
-  header and footer; nothing is deleted. It refuses a header or footer with translations, and keeps
-  everything as it was when the publish would strip a privileged (code or html) section.
+  header and footer; nothing is deleted. It refuses a header or footer with translations, a pair
+  whose display conditions, priority or site settings differ (`layout-mismatch`: one layout has one
+  of each, so the footer would show elsewhere or change its look), and keeps everything as it was
+  when the publish would strip a privileged (code or html) section.

@@ -193,3 +193,35 @@ func TestWBMainMenu(t *testing.T) {
 		}
 	}
 }
+
+// A header and footer the owner disabled (to show the theme's own) stay disabled when the builder
+// is turned off and on again: no new published pair appears.
+func TestWBReadyPartsKeepDisabled(t *testing.T) {
+	ts, c, srv := testServerBuilderOff(t)
+	base := ts.URL
+	installAndLogin(t, ts, c)
+	ctx := context.Background()
+	togglePlugin(t, c, base, "activate")
+	count := func(typ webbuilder.TemplateType, status string) int {
+		list, _ := srv.store.WebBuilder().Templates(ctx, store.WBTemplateFilter{Type: typ, Statuses: []string{status}})
+		return len(list)
+	}
+	for _, typ := range []webbuilder.TemplateType{webbuilder.TemplateHeader, webbuilder.TemplateFooter} {
+		list, _ := srv.store.WebBuilder().Templates(ctx, store.WBTemplateFilter{Type: typ, Statuses: []string{"publish"}})
+		for _, tpl := range list {
+			if err := srv.wbSetTemplateStatus(ctx, tpl.ID, "draft"); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	togglePlugin(t, c, base, "deactivate")
+	togglePlugin(t, c, base, "activate")
+	for _, typ := range []webbuilder.TemplateType{webbuilder.TemplateHeader, webbuilder.TemplateFooter} {
+		if n := count(typ, "publish"); n != 0 {
+			t.Errorf("%s: %d published after re-activation, want 0 (the owner disabled it)", typ, n)
+		}
+		if n := count(typ, "draft"); n != 1 {
+			t.Errorf("%s: %d disabled templates, want 1", typ, n)
+		}
+	}
+}

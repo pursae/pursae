@@ -329,3 +329,45 @@ func TestParseDocErrorsAreInAStableOrder(t *testing.T) {
 		}
 	}
 }
+
+// A section CSS id written the way people write anchors ("#iletisim", "bize ulaşın", "1-bolum",
+// Turkish letters) is tidied or accepted: one such field made every save and publish fail.
+func TestParseDocSectionCSSIDs(t *testing.T) {
+	doc := func(id string) string {
+		return `{"sections":[{"id":"a","kind":"text","name":"n","hidden":false,"content":{},"items":[],"style":{"palette":"light","align":"left","padding":0,"titleSize":1,"hideOn":[],"cssId":` +
+			strconv.Quote(id) + `}}],"site":{"brand":"#000","fontPair":"plain","corners":"soft"}}`
+	}
+	for in, want := range map[string]string{"#iletisim": "iletisim", "bize ulaşın": "bize-ulaşın", "1-bolum": "1-bolum", "hakkımızda": "hakkımızda", " bölüm ": "bölüm"} {
+		r := mustParse(t, doc(in), DocOptions{})
+		if !r.Valid() || r.Doc.Sections[0].Style.CSSID != want {
+			t.Errorf("cssId %q: %v %q", in, r.Errors, r.Doc.Sections[0].Style.CSSID)
+		}
+	}
+	if r := mustParse(t, doc(`x" onclick="y`), DocOptions{}); r.Valid() {
+		t.Error("quotes in a CSS id must stay invalid")
+	}
+}
+
+// An author's save of a page with an administrator's code section: the editor gets the section's
+// markup with data-wbc ids (TagCodeDoc), the stored one has none. The section is kept either way;
+// "html-sections stripped" was reported although nothing was edited.
+func TestKeepStoredCodeIDsNotAnEdit(t *testing.T) {
+	stored := `{"site":{"brand":"#0a7","fontPair":"modern","corners":"soft"},"sections":[{"id":"ca","kind":"code","name":"ca","hidden":false,` +
+		`"content":{"html":"<section><h1>A</h1><p>B</p></section>"},"items":[],"style":{"palette":"light","align":"left","padding":0,"titleSize":1,"hideOn":[]}}]}`
+	priv := mustParse(t, stored, DocOptions{UnfilteredHTML: true})
+	tagged := TagCodeDoc(priv.JSON)
+	if !strings.Contains(string(tagged), "data-wbc") {
+		t.Fatalf("not tagged: %s", tagged)
+	}
+	r := mustParse(t, string(tagged), DocOptions{Stored: []json.RawMessage{priv.JSON}})
+	if !r.Kept || len(r.Stripped) != 0 {
+		t.Errorf("unchanged code section reported: kept=%v stripped=%v", r.Kept, r.Stripped)
+	}
+	edited := strings.Replace(string(tagged), `B\u003c/p`, `C\u003c/p`, 1)
+	if edited == string(tagged) {
+		t.Fatalf("no edit made: %s", tagged)
+	}
+	if r := mustParse(t, edited, DocOptions{Stored: []json.RawMessage{priv.JSON}}); len(r.Stripped) == 0 || strings.Contains(string(r.JSON), `C\u003c/p`) {
+		t.Errorf("an edit must still be reported and dropped: %v %s", r.Stripped, r.JSON)
+	}
+}

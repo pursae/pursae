@@ -239,6 +239,32 @@ func wbUnfiltered(c *gin.Context, u *store.User) bool {
 // (html and code sections, content.html, style.css) are those of the stored docs, by section id
 // (webbuilder.DocOptions.Stored; see wbStoredDocs), and dropped where nothing is stored. It answers
 // 413 / 422 itself.
+// wbDraftOnlyKeys are root keys of an editor draft that a published doc never holds: the
+// unpublished global class edits (wbClasses) and the classes they were based on (wbClassesBase).
+// The editor drops them on publish; a draft published as it is (MCP web_builder_publish) must too,
+// or the editor would open the page as if it had unpublished class edits.
+var wbDraftOnlyKeys = []string{"wbClasses", "wbClassesBase"}
+
+// wbDropDraftKeys returns raw without wbDraftOnlyKeys (raw itself when it has none).
+func wbDropDraftKeys(raw json.RawMessage) json.RawMessage {
+	var m map[string]json.RawMessage
+	if json.Unmarshal(raw, &m) != nil {
+		return raw
+	}
+	n := len(m)
+	for _, k := range wbDraftOnlyKeys {
+		delete(m, k)
+	}
+	if len(m) == n {
+		return raw
+	}
+	out, err := json.Marshal(m)
+	if err != nil {
+		return raw
+	}
+	return out
+}
+
 func wbParseDoc(c *gin.Context, raw json.RawMessage, u *store.User, stored ...json.RawMessage) (*webbuilder.DocResult, bool) {
 	if len(raw) == 0 || string(raw) == "null" {
 		wbInvalid1(c, "/doc", webbuilder.VErrRequired, "The doc is required.")
@@ -712,7 +738,7 @@ func (s *Server) wbRESTPublish(c *gin.Context, r *restRequest) {
 		return
 	}
 	unfiltered := wbUnfiltered(c, u)
-	res, ok := wbParseDoc(c, body.Doc, u, s.wbStoredDocs(c, p.ID, u, row)...)
+	res, ok := wbParseDoc(c, wbDropDraftKeys(body.Doc), u, s.wbStoredDocs(c, p.ID, u, row)...)
 	if !ok {
 		return
 	}
@@ -855,6 +881,7 @@ func (s *Server) wbRESTPublish(c *gin.Context, r *restRequest) {
 	case status == webbuilder.StatusPublish && fresh.Status == webbuilder.StatusFuture:
 		fresh.PublishedAt = nil // "publish now" of a scheduled page: the store dates it now
 	}
+	prevStatus := fresh.Status
 	fresh.Status = status
 	if fresh.Meta == nil {
 		fresh.Meta = map[string]any{}
@@ -920,7 +947,15 @@ func (s *Server) wbRESTPublish(c *gin.Context, r *restRequest) {
 		restErr(c, http.StatusInternalServerError, "db_error", "Could not prune the old revisions.")
 		return
 	}
-	if err := wbtx.DeleteDraft(c, p.ID, u.ID); err != nil {
+	// The same document and page settings published again with the same status (Settings › Web
+	// Builder › Regenerate pages draws every page anew): nothing the drafts are based on changed, so
+	// they stay (the publisher's too) and keep counting as newer than the page.
+	if row != nil && when == nil && prevStatus == status && wbJSONSame(row.Doc, res.JSON) && wbPageSame(row.Page, pageJSON) {
+		if err := wbtx.RepublishedSame(c, p.ID, row.Rev, d.Rev, row.UpdatedAt); err != nil {
+			restErr(c, http.StatusInternalServerError, "db_error", "Could not publish the page.")
+			return
+		}
+	} else if err := wbtx.DeleteDraft(c, p.ID, u.ID); err != nil {
 		restErr(c, http.StatusInternalServerError, "db_error", "Could not publish the page.")
 		return
 	}

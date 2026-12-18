@@ -9,6 +9,7 @@ import (
 
 	"golang.org/x/net/html"
 	"golang.org/x/net/html/atom"
+	"golang.org/x/text/unicode/norm"
 )
 
 // SiteReferences finds the files of a static site that its pages use (docs/developer/
@@ -114,6 +115,7 @@ func (r *siteRefWalker) resolve(ref, dir string) string {
 	if u, err := url.PathUnescape(ref); err == nil {
 		ref = u
 	}
+	ref = norm.NFC.String(ref) // the zip's names are NFC (wbZipExtract)
 	if ref == "" {
 		return ""
 	}

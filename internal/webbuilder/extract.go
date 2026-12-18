@@ -292,7 +292,7 @@ func (c *extractConv) node(n *ExtractNode, parent, parentDir string, items *[]ma
 	case "button", "input":
 		t := collapseSpace(n.T)
 		if len(t) > 500 {
-			t = t[:500]
+			t = strings.ToValidUTF8(t[:500], "") // a cut through a letter would leave U+FFFD
 		}
 		if t == "" && n.N == "button" {
 			return ""
@@ -320,7 +320,7 @@ func (c *extractConv) node(n *ExtractNode, parent, parentDir string, items *[]ma
 		if n.N == "image" {
 			alt := collapseSpace(n.X)
 			if len(alt) > 300 {
-				alt = alt[:300]
+				alt = strings.ToValidUTF8(alt[:300], "")
 			}
 			it["text"] = alt
 		}

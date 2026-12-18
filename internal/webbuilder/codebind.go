@@ -1073,13 +1073,29 @@ func CodeFormSchema(form *html.Node, key string, b *CodeBind, byID map[string]*h
 			f.Type, f.Max = "textarea", FormMessageMax
 		case in.Data == "select":
 			f.Type, f.Max = "select", FormOtherMax
-			for o := in.FirstChild; o != nil; o = o.NextSibling {
-				if o.Type == html.ElementNode && o.Data == "option" {
-					if v, ok := getAttr(o, "value"); ok && v != "" {
-						f.Options = append(f.Options, v)
+			// An option's value is its value attribute or, without one, its text with the spaces
+			// collapsed (what the browser sends); options inside an optgroup count too.
+			var opts func(p *html.Node)
+			opts = func(p *html.Node) {
+				for o := p.FirstChild; o != nil; o = o.NextSibling {
+					if o.Type != html.ElementNode {
+						continue
+					}
+					switch o.Data {
+					case "optgroup":
+						opts(o)
+					case "option":
+						v, ok := getAttr(o, "value")
+						if !ok {
+							v = strings.Join(strings.Fields(textOf(o)), " ")
+						}
+						if v = strings.TrimSpace(v); v != "" && !slices.Contains(f.Options, v) {
+							f.Options = append(f.Options, v)
+						}
 					}
 				}
 			}
+			opts(in)
 		case typ == "email" || target == "email":
 			f.Type, f.Max = "email", FormEmailMax
 		case typ == "tel" || target == "phone":

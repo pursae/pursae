@@ -156,8 +156,9 @@ func stripURLControl(s string) string {
 	}, s)
 }
 
-// SafeHref mirrors upstream rich.ts safeHref: http(s), mailto, tel, "#anchor" or a relative path.
-// It returns the trimmed value and false for anything else (javascript:, data:, //host, \host).
+// SafeHref mirrors upstream rich.ts safeHref: http(s), mailto, tel, sms, whatsapp, "#anchor" or a
+// relative path. It returns the trimmed value, with spaces made URL-safe (urlSpaces), and false for
+// anything else (javascript:, data:, //host, \host).
 func SafeHref(raw string) (string, bool) {
 	v := strings.TrimSpace(raw)
 	if v == "" {
@@ -166,8 +167,8 @@ func SafeHref(raw string) (string, bool) {
 	probe := stripURLControl(v)
 	if m := schemeRE.FindStringSubmatch(probe); m != nil {
 		switch strings.ToLower(m[1]) {
-		case "http", "https", "mailto", "tel":
-			return v, true
+		case "http", "https", "mailto", "tel", "sms", "whatsapp":
+			return urlSpaces(v), true
 		}
 		return "", false
 	}
@@ -177,7 +178,25 @@ func SafeHref(raw string) (string, bool) {
 	if strings.ContainsAny(probe, `\`) && strings.HasPrefix(probe, "/") {
 		return "", false
 	}
-	return v, true
+	return urlSpaces(v), true
+}
+
+// urlSpaces makes a hand-typed URL with spaces parseable: a phone number ("tel:0532 123 45 67",
+// "sms:+90 532 …") loses its spaces, any other URL ("…/fiyat listesi.pdf", "mailto:…?subject=Merhaba
+// dünya") gets them as %20. Browsers do the same when they follow such a link; the snapshot
+// sanitizer's second pass drops a URL that does not parse, which removed these links.
+func urlSpaces(v string) string {
+	if !strings.ContainsAny(v, " \t\n\r\f") {
+		return v
+	}
+	low := strings.ToLower(v)
+	if strings.HasPrefix(low, "data:") {
+		return v
+	}
+	if strings.HasPrefix(low, "tel:") || strings.HasPrefix(low, "sms:") {
+		return strings.Join(strings.Fields(v), "")
+	}
+	return strings.Join(strings.Fields(v), "%20")
 }
 
 // ImageURLOK reports whether raw is a usable image (or video) source: http, https, a relative
@@ -548,11 +567,11 @@ func (s *treeSanitizer) attr(el string, isSVG bool, a html.Attribute) (string, b
 		case "iframe":
 			return strings.TrimSpace(val), videoEmbedOK(val)
 		case "video":
-			return strings.TrimSpace(val), ImageURLOK(val, false)
+			return urlSpaces(strings.TrimSpace(val)), ImageURLOK(val, false)
 		}
-		return strings.TrimSpace(val), ImageURLOK(val, true)
+		return urlSpaces(strings.TrimSpace(val)), ImageURLOK(val, true)
 	case "poster":
-		return strings.TrimSpace(val), ImageURLOK(val, true)
+		return urlSpaces(strings.TrimSpace(val)), ImageURLOK(val, true)
 	case "srcset":
 		return srcsetOK(val)
 	case "sizes", "media":
@@ -856,7 +875,7 @@ func snapshotPolicy() *bluemonday.Policy {
 		p.AllowAttrs("xlink:href").Matching(sameDocRefRE).OnElements(svgEls...)
 		p.RequireParseableURLs(true)
 		p.AllowRelativeURLs(true)
-		p.AllowURLSchemes("http", "https", "mailto", "tel")
+		p.AllowURLSchemes("http", "https", "mailto", "tel", "sms", "whatsapp")
 		p.AllowURLSchemeWithCustomPolicy("data", func(u *url.URL) bool {
 			return ImageURLOK(u.String(), true)
 		})

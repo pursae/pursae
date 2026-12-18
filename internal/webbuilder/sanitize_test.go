@@ -517,3 +517,35 @@ func TestRenderFixtures(t *testing.T) {
 		}
 	}
 }
+
+// A hand-typed phone link with spaces ("tel:0532 123 45 67"), a mailto subject with spaces and a
+// file name with spaces pass the doc validator, so the published page must keep them: the second
+// pass dropped every URL that did not parse, leaving a dead "Call" button and a missing image.
+// whatsapp: and sms: links are buttons people put on a page too.
+func TestSnapshotKeepsTypedLinks(t *testing.T) {
+	for in, want := range map[string]string{
+		"tel:0532 123 45 67":                      "tel:05321234567",
+		"tel:+90 (532) 123-45-67":                 "tel:+90(532)123-45-67",
+		"mailto:a@b.co?subject=Merhaba dünya":     "mailto:a@b.co?subject=Merhaba%20dünya",
+		"https://x.test/fiyat listesi.pdf":        "https://x.test/fiyat%20listesi.pdf",
+		"whatsapp://send?phone=905321234567":      "whatsapp://send?phone=905321234567",
+		"sms:+90 532 123 45 67":                   "sms:+905321234567",
+		"https://wa.me/905321234567?text=Merhaba": "https://wa.me/905321234567?text=Merhaba",
+	} {
+		got, ok := SafeHref(in)
+		if !ok || got != want {
+			t.Errorf("SafeHref(%q) = %q, %v; want %q", in, got, ok, want)
+		}
+		out, _ := sanitizeOK(t, `<a href="`+in+`">Ara</a>`, SnapshotOptions{})
+		if !strings.Contains(out, `href="`+want+`"`) && !strings.Contains(out, `href="`+strings.ReplaceAll(want, "&", "&amp;")+`"`) {
+			t.Errorf("snapshot lost %q: %s", in, out)
+		}
+	}
+	out, _ := sanitizeOK(t, `<img src="/wp-content/uploads/ürün foto.jpg" alt="x">`, SnapshotOptions{})
+	if !strings.Contains(out, `%20foto.jpg"`) {
+		t.Errorf("image with a space in its name: %s", out)
+	}
+	if _, ok := SafeHref("//evil.example/"); ok {
+		t.Error("a protocol-relative link stays refused")
+	}
+}

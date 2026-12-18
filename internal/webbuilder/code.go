@@ -366,6 +366,20 @@ func StripCodeIDs(src string) string {
 	return codeIDAttrRE.ReplaceAllString(src, "")
 }
 
+// codeMarkupCanon is src parsed and rendered as TagCodeDoc renders it, without the data-wbc ids.
+func codeMarkupCanon(src string) string {
+	ctx := &html.Node{Type: html.ElementNode, Data: "body", DataAtom: atom.Body}
+	nodes, err := html.ParseFragment(strings.NewReader(src), ctx)
+	if err != nil {
+		return src
+	}
+	var b strings.Builder
+	for _, n := range nodes {
+		_ = html.Render(&b, n)
+	}
+	return StripCodeIDs(b.String())
+}
+
 // CodeFallback is a code section's markup for posts.content (feeds, search, excerpts): the markup
 // without scripts, styles, templates and the editor ids.
 func CodeFallback(src string) string {

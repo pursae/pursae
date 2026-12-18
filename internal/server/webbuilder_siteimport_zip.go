@@ -11,6 +11,8 @@ import (
 	"sort"
 	"strings"
 
+	"golang.org/x/text/unicode/norm"
+
 	"wpgo/internal/media"
 	"wpgo/internal/webbuilder"
 )
@@ -141,7 +143,8 @@ func wbZipExtract(zipPath, dst string, lim wbZipLimits) (*wbExtracted, error) {
 				return nil, zipErrf("The zip holds a path that leaves its folder (%s).", truncRunes(strings.ToValidUTF8(name, "?"), 80))
 			}
 			if s != "" && s != "." {
-				segs = append(segs, s)
+				// NFC: a zip made on macOS stores "ü" decomposed; the pages name it composed.
+				segs = append(segs, norm.NFC.String(s))
 			}
 		}
 		mode := f.Mode()
