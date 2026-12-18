@@ -774,3 +774,49 @@ func TestGooStoreItemRegularPriceTaxBasis(t *testing.T) {
 		t.Fatalf("regular %v, price %v (want 10000 and 8333: both without tax)", prices["regular_price"], prices["price"])
 	}
 }
+
+// Retain inactive accounts keeps customers who signed in, were active or have a running subscription
+// within the period, and deletes only the ones with no activity at all.
+func TestGooInactiveAccountsKeepActive(t *testing.T) {
+	_, _, srv := gooSite(t)
+	ctx := context.Background()
+	if err := srv.gooSetOpts(ctx, map[string]any{"delete_inactive_accounts": 6}); err != nil {
+		t.Fatal(err)
+	}
+	old := time.Now().AddDate(-2, 0, 0)
+	mk := func(email string) int64 {
+		t.Helper()
+		u := gxaCustomer(t, srv, email)
+		if _, err := srv.store.Pool.Exec(ctx, `UPDATE users SET registered_at = $2 WHERE id = $1`, u.ID, old); err != nil {
+			t.Fatal(err)
+		}
+		return u.ID
+	}
+	idle := mk("idle@example.test")
+	login := mk("login@example.test")
+	active := mk("active@example.test")
+	sub := mk("subscriber@example.test")
+	if _, err := srv.store.Pool.Exec(ctx, `UPDATE users SET last_login_at = $2 WHERE id = $1`, login, time.Now().AddDate(0, -1, 0)); err != nil {
+		t.Fatal(err)
+	}
+	if err := srv.gooSetUserMeta(ctx, active, map[string]any{"_goo_last_active": float64(time.Now().AddDate(0, -2, 0).Unix())}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := srv.store.Pool.Exec(ctx, `INSERT INTO goo_subscriptions (customer_id, status, billing_period, billing_interval, recurring_total) VALUES ($1, 'active', 'year', 1, 120)`, sub); err != nil {
+		t.Fatal(err)
+	}
+	srv.gooDeleteInactiveCustomers(ctx)
+	exists := func(id int64) bool {
+		var n int
+		_ = srv.store.Pool.QueryRow(ctx, `SELECT count(*) FROM users WHERE id = $1`, id).Scan(&n)
+		return n == 1
+	}
+	if exists(idle) {
+		t.Error("the inactive customer was kept")
+	}
+	for name, id := range map[string]int64{"signed in": login, "active at checkout": active, "subscriber": sub} {
+		if !exists(id) {
+			t.Errorf("customer who %s was deleted", name)
+		}
+	}
+}
