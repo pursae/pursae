@@ -14,6 +14,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -223,6 +224,62 @@ func TestVercelOIDCForeignProjectWithoutEnv(t *testing.T) {
 	}
 	if tok, _ := v.Token(); tok != later {
 		t.Fatal("a longer-lived token for the same project was not kept")
+	}
+	// Once the pinned token has expired, the next one that verifies pins the project again: a stranger's
+	// token sent first stops the uploads for its lifetime at most, not until a restart.
+	now = now.Add(2 * time.Hour)
+	next := is.sign(t, is.key, "RS256", claims("prj_3", now.Add(time.Hour)))
+	if err := v.Accept(ctx, next); err != nil {
+		t.Fatalf("after the pinned token expired: %v", err)
+	}
+	if tok, err := v.Token(); err != nil || tok != next {
+		t.Fatalf("Token = %q, %v", tok, err)
+	}
+}
+
+type oidcRoundTrip func(*http.Request) (*http.Response, error)
+
+func (f oidcRoundTrip) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+
+// A check that cannot reach the issuer does not reject the token: once the network is back, the same
+// token is checked again and kept.
+func TestVercelOIDCTransientFailure(t *testing.T) {
+	is := newOIDCIssuer(t)
+	now := time.Now()
+	var down atomic.Bool
+	down.Store(true)
+	base := is.Client().Transport
+	v := &VercelOIDC{
+		Getenv: func(string) string { return "" },
+		HTTP: &http.Client{Transport: oidcRoundTrip(func(r *http.Request) (*http.Response, error) {
+			if down.Load() {
+				return nil, errors.New("dial tcp: i/o timeout")
+			}
+			return base.RoundTrip(r)
+		})},
+		Now:      func() time.Time { return now },
+		IssuerOK: func(u *url.URL) bool { return u.Scheme+"://"+u.Host == is.URL },
+	}
+	tok := is.sign(t, is.key, "RS256", map[string]any{"iss": is.URL + "/team", "exp": now.Add(time.Hour).Unix(), "project_id": "prj_1"})
+	if !v.Wants(tok) {
+		t.Fatal("a new token is not wanted")
+	}
+	if err := v.Accept(context.Background(), tok); err == nil {
+		t.Fatal("accepted without the issuer's keys")
+	}
+	if v.Wants(tok) {
+		t.Error("checked again at once: the issuer is not given a pause")
+	}
+	down.Store(false)
+	now = now.Add(oidcRetryAfter + time.Second)
+	if !v.Wants(tok) {
+		t.Fatal("the token is rejected for good after a network error")
+	}
+	if err := v.Accept(context.Background(), tok); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := v.Token(); err != nil || got != tok {
+		t.Fatalf("Token = %q, %v", got, err)
 	}
 }
 
