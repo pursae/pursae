@@ -477,13 +477,14 @@ func (g *guardWriter) Unwrap() http.ResponseWriter { return g.ResponseWriter }
 // previewToken; privacy requests use confirm_key; the admin e-mail change uses adminhash; the Web
 // Builder live frame uses wb-live-frame; WordPress nonces ride as _wpnonce, _ajax_nonce,
 // _wcsnonce, nonce and preview_nonce; the hosted-payment bridge and the forum's confirmation link
-// carry the order or confirmation key as k. The access log must not keep them.
+// carry the order or confirmation key as k; the cart's gift card "Remove" link carries the card's code
+// (its balance) as giftcard. The access log must not keep them.
 func sensitiveQuery(k string) bool {
 	switch strings.ToLower(k) {
 	case "consumer_secret", "password", "passwd", "pass", "secret", "token",
 		"access_token", "refresh_token", "key", "k",
 		"code", "state", "previewtoken", "preview_token", "confirm_key", "adminhash",
-		"wb-live-frame", "_wpnonce", "_ajax_nonce", "_wcsnonce", "nonce", "preview_nonce":
+		"wb-live-frame", "_wpnonce", "_ajax_nonce", "_wcsnonce", "nonce", "preview_nonce", "giftcard":
 		return true
 	}
 	return false
