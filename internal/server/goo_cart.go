@@ -679,10 +679,15 @@ func (cart *gooCart) taxLocation() gooLocation {
 	case "billing":
 		addr = cu.Billing
 	default:
+		// The shipping address counts only where the order is shipped to it: a cart that needs no
+		// shipping, or a store that ships to the billing address only, is taxed at the billing address
+		// (WC_Checkout copies the billing address over the skipped shipping fieldset). Otherwise a
+		// customer could post any country as a "shipping" address and choose the tax.
 		addr = cu.Billing
-		if cu.ShipToDifferent && cu.Shipping["country"] != "" {
+		ships := s.gooOptString("ship_to_destination") != "billing_only" && cart.NeedsShipping()
+		if ships && cu.ShipToDifferent && cu.Shipping["country"] != "" {
 			addr = cu.Shipping
-		} else if addr["country"] == "" && cu.Shipping["country"] != "" {
+		} else if ships && addr["country"] == "" && cu.Shipping["country"] != "" {
 			addr = cu.Shipping
 		}
 	}

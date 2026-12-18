@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"fmt"
+	"html"
 	"html/template"
 	"net/http"
 	"sort"
@@ -1214,6 +1215,7 @@ func (s *Server) gooOrderEditPost(c *gin.Context, o *gooOrder) (string, string) 
 	}
 
 	// Everything else saves the posted details and items first.
+	before := gooSnapOrderEdit(o)
 	s.gooApplyOrderForm(c, o)
 	s.gooApplyItemEdits(c, o)
 	msg, errMsg := "", ""
@@ -1323,10 +1325,7 @@ func (s *Server) gooOrderEditPost(c *gin.Context, o *gooOrder) (string, string) 
 		var keep []*gooOrderItem
 		for _, it := range o.Items {
 			if it.ID == id {
-				if it.Type == "line_item" {
-					s.gooRestoreItemStock(ctx, o, it)
-				}
-				continue
+				continue // a line's stock goes back in gooOrderEdited
 			}
 			keep = append(keep, it)
 		}
@@ -1338,6 +1337,7 @@ func (s *Server) gooOrderEditPost(c *gin.Context, o *gooOrder) (string, string) 
 	if err := s.gooSaveOrder(ctx, o, true); err != nil {
 		return "", err.Error()
 	}
+	s.gooOrderEdited(ctx, o, before)
 	if do != "save" && do != "" {
 		return msg, errMsg
 	}
@@ -1527,18 +1527,131 @@ func (s *Server) gooOrderAddProduct(ctx context.Context, o *gooOrder, pid int64,
 	return nil
 }
 
-// gooRestoreItemStock puts back the stock a deleted line had reduced.
-func (s *Server) gooRestoreItemStock(ctx context.Context, o *gooOrder, it *gooOrderItem) {
-	red, _ := it.Meta["_reduced_stock"].(float64)
-	if red <= 0 {
+// gooOrderEditSnap is an order's line items and coupon codes as they were before an edit (the admin's
+// order screen, a wc/v3 update), for the stock and coupon bookkeeping of what the edit changed.
+type gooOrderEditSnap struct {
+	lines   map[int64]*gooOrderItem // id → a copy of the line as loaded
+	coupons []string                // lower-case codes
+}
+
+// gooSnapOrderEdit records the order's lines and coupons before an edit.
+func gooSnapOrderEdit(o *gooOrder) *gooOrderEditSnap {
+	sn := &gooOrderEditSnap{lines: map[int64]*gooOrderItem{}}
+	for _, it := range o.ItemsOf("line_item") {
+		if it.ID == 0 {
+			continue
+		}
+		cp := *it
+		cp.Meta = map[string]any{}
+		if red, ok := it.Meta["_reduced_stock"]; ok {
+			cp.Meta["_reduced_stock"] = red
+		}
+		sn.lines[it.ID] = &cp
+	}
+	for _, c := range o.ItemsOf("coupon") {
+		sn.coupons = append(sn.coupons, strings.ToLower(c.Name))
+	}
+	return sn
+}
+
+// gooOrderEdited does the bookkeeping of an edit after the order was saved, as WooCommerce does when
+// order items are saved or deleted:
+//   - stock (wc_maybe_adjust_line_item_product_stock, wc_delete_order_item): on an order whose stock
+//     was reduced, a changed quantity takes or puts back the difference, a new line is reduced, a
+//     removed line puts back what it had reduced; each line's _reduced_stock follows.
+//   - coupons: on an order whose coupon uses are counted, a coupon the edit added counts a use and a
+//     removed one gives its use back, so cancelling the order later releases exactly what it holds.
+func (s *Server) gooOrderEdited(ctx context.Context, o *gooOrder, before *gooOrderEditSnap) {
+	if before == nil || o.ID == 0 {
 		return
 	}
-	pid := it.ProductID
-	if it.VariationID != 0 {
-		pid = it.VariationID
+	var stockReduced, couponsCounted bool
+	if err := s.store.Pool.QueryRow(ctx, `SELECT stock_reduced, coalesce((meta->>'_recorded_coupon_usage_counts')::boolean, false) FROM goo_orders WHERE id = $1`,
+		o.ID).Scan(&stockReduced, &couponsCounted); err != nil {
+		return
 	}
-	if p, err := s.gooGetProduct(ctx, pid); err == nil {
-		_, _ = s.gooUpdateStock(ctx, p, int(red), false)
+	var changes []string
+	stockOf := func(it *gooOrderItem) *gooProduct {
+		pid := it.ProductID
+		if it.VariationID != 0 {
+			pid = it.VariationID
+		}
+		p, err := s.gooGetProduct(ctx, pid)
+		if err != nil || !s.gooManagingStock(ctx, p) {
+			return nil
+		}
+		return p
+	}
+	adjust := func(it *gooOrderItem, p *gooProduct, delta int) bool { // delta > 0 takes units from stock
+		n, err := s.gooUpdateStock(ctx, p, -delta, false)
+		if err != nil {
+			return false
+		}
+		changes = append(changes, fmt.Sprintf("%s (%d&rarr;%d)", html.EscapeString(s.gooProductTitle(ctx, p)), n+delta, n))
+		return true
+	}
+	kept := map[int64]bool{}
+	for _, it := range o.ItemsOf("line_item") {
+		kept[it.ID] = true
+		red, _ := it.Meta["_reduced_stock"].(float64)
+		prev, existed := before.lines[it.ID]
+		var delta int
+		switch {
+		case existed:
+			delta = it.Qty() - prev.Qty()
+		case red > 0:
+			continue // reduced when it was added (the admin's Add item)
+		default:
+			delta = it.Qty()
+		}
+		if delta == 0 || !stockReduced {
+			continue
+		}
+		if existed && delta < 0 && red <= 0 {
+			continue // nothing of this line was taken from stock
+		}
+		p := stockOf(it)
+		if p == nil {
+			continue
+		}
+		if delta < 0 {
+			delta = max(delta, -int(red)) // never put back more than the line took
+		}
+		if adjust(it, p, delta) {
+			_ = s.gooSetItemReduced(ctx, it, red+float64(delta))
+		}
+	}
+	for id, it := range before.lines {
+		if kept[id] {
+			continue
+		}
+		red, _ := it.Meta["_reduced_stock"].(float64)
+		if red <= 0 {
+			continue
+		}
+		if p := stockOf(it); p != nil {
+			adjust(it, p, -int(red))
+		}
+	}
+	if len(changes) > 0 {
+		_ = s.gooAddOrderNote(ctx, o, "Adjusted stock: "+strings.Join(changes, ", "), false, "")
+	}
+	if !couponsCounted {
+		return
+	}
+	who, keys := gooCouponUsageWho(o)
+	after := map[string]bool{}
+	for _, c := range o.ItemsOf("coupon") {
+		code := strings.ToLower(c.Name)
+		after[code] = true
+		if !containsStr(before.coupons, code) {
+			_, _ = s.gooTryIncreaseCouponUsage(ctx, c.Name, who, keys, false)
+		}
+	}
+	for _, code := range before.coupons {
+		if !after[code] {
+			_ = s.gooDecreaseCouponUsage(ctx, code, who)
+		}
 	}
 }
 

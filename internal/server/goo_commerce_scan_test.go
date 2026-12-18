@@ -184,3 +184,332 @@ func TestGooPayResolveSkipsUnconfigured(t *testing.T) {
 		t.Fatal("an attempt that could not be asked stays at the head of the resolver's line")
 	}
 }
+
+// gooScanStock is a product's stock quantity.
+func gooScanStock(t *testing.T, srv *Server, id int64) int {
+	t.Helper()
+	p, err := srv.gooGetProduct(context.Background(), id)
+	if err != nil || p.StockQuantity == nil {
+		t.Fatalf("stock of %d: %v", id, err)
+	}
+	return *p.StockQuantity
+}
+
+// gooScanUsage is a coupon's usage count.
+func gooScanUsage(t *testing.T, srv *Server, code string) int {
+	t.Helper()
+	cp, err := srv.gooCouponByCode(context.Background(), code)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return cp.UsageCount
+}
+
+// Quantity changes, new lines and removed lines of an order whose stock was reduced move the stock,
+// on the admin's order screen and through wc/v3 (wc_maybe_adjust_line_item_product_stock).
+func TestGooOrderEditAdjustsStock(t *testing.T) {
+	base, c, srv := gooSite(t)
+	ctx := context.Background()
+	p := gooMakeSimple(t, srv, "Edited Lamp", 10, func(p *gooProduct) { p.ManageStock, p.StockQuantity = true, gooIntPtr(100) })
+	o := gooTestOrder(t, srv, p, 1)
+	if err := srv.gooSetStatus(ctx, o, "on-hold", "", ""); err != nil {
+		t.Fatal(err)
+	}
+	if n := gooScanStock(t, srv, p.ID); n != 99 {
+		t.Fatalf("stock after on-hold: %d", n)
+	}
+	line := o.ItemsOf("line_item")[0]
+	page := base + "/wp-admin/goocommerce?page=orders&action=edit&id=" + itoa64(o.ID)
+	f := gooOrderForm(t, gooStoreGet(t, c, page))
+	f.Set("order_item_qty["+itoa64(line.ID)+"]", "5")
+	f.Set("goo_do", "save")
+	if _, _, loc := post(t, c, page, f); strings.Contains(loc, "goo-error") {
+		t.Fatal(loc)
+	}
+	if n := gooScanStock(t, srv, p.ID); n != 95 {
+		t.Fatalf("stock after the admin set the quantity to 5: %d", n)
+	}
+	v3 := gooAdminAPI(t, base, c)
+	put := func(body map[string]any) {
+		t.Helper()
+		if r := v3("PUT", "/orders/"+itoa64(o.ID), body); r.Code != 200 {
+			t.Fatalf("PUT: %d %s", r.Code, r.Raw)
+		}
+	}
+	put(map[string]any{"line_items": []any{map[string]any{"id": line.ID, "quantity": 2}}})
+	if n := gooScanStock(t, srv, p.ID); n != 98 {
+		t.Fatalf("stock after wc/v3 set the quantity to 2: %d", n)
+	}
+	put(map[string]any{"line_items": []any{map[string]any{"product_id": p.ID, "quantity": 3}}})
+	if n := gooScanStock(t, srv, p.ID); n != 95 {
+		t.Fatalf("stock after wc/v3 added a line of 3: %d", n)
+	}
+	put(map[string]any{"line_items": []any{map[string]any{"id": line.ID, "quantity": 0}}})
+	if n := gooScanStock(t, srv, p.ID); n != 97 {
+		t.Fatalf("stock after wc/v3 removed the line of 2: %d", n)
+	}
+	o, _ = srv.gooGetOrder(ctx, o.ID)
+	if err := srv.gooSetStatus(ctx, o, "cancelled", "", ""); err != nil {
+		t.Fatal(err)
+	}
+	if n := gooScanStock(t, srv, p.ID); n != 100 {
+		t.Fatalf("stock after the order was cancelled: %d", n)
+	}
+}
+
+// A failed payment and an abandoned unpaid order give their coupon uses back; paying later counts again.
+func TestGooCouponUsageReleasedUnpaid(t *testing.T) {
+	_, _, srv := gooSite(t)
+	ctx := context.Background()
+	if err := srv.gooSetOpts(ctx, map[string]any{"hold_stock_minutes": 0}); err != nil {
+		t.Fatal(err)
+	}
+	for _, code := range []string{"failonce", "leftonce"} {
+		if err := srv.gooSaveCoupon(ctx, &gooCoupon{Code: code, DiscountType: "fixed_cart", Amount: 1, UsageLimit: gooIntPtr(1)}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	p := gooMakeSimple(t, srv, "Coupon Lamp", 10, nil)
+	withCoupon := func(code string) *gooOrder {
+		o := gooTestOrder(t, srv, p, 1)
+		o.Items = append(o.Items, &gooOrderItem{Type: "coupon", Name: code, Quantity: 1, Meta: map[string]any{}})
+		o.CreatedVia = "checkout"
+		if err := srv.gooSaveOrder(ctx, o, true); err != nil {
+			t.Fatal(err)
+		}
+		if err := srv.gooRecordCouponUsage(ctx, o, true, true); err != nil {
+			t.Fatal(err)
+		}
+		return o
+	}
+	o := withCoupon("failonce")
+	if err := srv.gooSetStatus(ctx, o, "failed", "Card declined.", ""); err != nil {
+		t.Fatal(err)
+	}
+	if n := gooScanUsage(t, srv, "failonce"); n != 0 {
+		t.Fatalf("usage after a failed payment: %d", n)
+	}
+	if err := srv.gooPaymentComplete(ctx, o, "txn"); err != nil {
+		t.Fatal(err)
+	}
+	if n := gooScanUsage(t, srv, "failonce"); n != 1 {
+		t.Fatalf("usage after the failed order was paid: %d", n)
+	}
+	left := withCoupon("leftonce")
+	if _, err := srv.store.Pool.Exec(ctx, `UPDATE goo_orders SET date_modified = now() - interval '2 hours' WHERE id = $1`, left.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := srv.gooHourly(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if n := gooScanUsage(t, srv, "leftonce"); n != 0 {
+		t.Fatalf("usage of an abandoned unpaid order: %d", n)
+	}
+	if left, _ = srv.gooGetOrder(ctx, left.ID); left.Status != "pending" {
+		t.Errorf("the abandoned order became %s", left.Status)
+	}
+}
+
+// A coupon the admin adds to or removes from an order whose uses are counted moves its usage count,
+// so a later cancellation gives back only what the order holds.
+func TestGooAdminCouponEditUsage(t *testing.T) {
+	base, c, srv := gooSite(t)
+	ctx := context.Background()
+	for _, code := range []string{"adminx", "adminy"} {
+		if err := srv.gooSaveCoupon(ctx, &gooCoupon{Code: code, DiscountType: "fixed_cart", Amount: 1, UsageLimit: gooIntPtr(5)}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	p := gooMakeSimple(t, srv, "Admin Coupon Lamp", 10, nil)
+	paid := func(codes ...string) *gooOrder {
+		o := gooTestOrder(t, srv, p, 1)
+		for _, code := range codes {
+			o.Items = append(o.Items, &gooOrderItem{Type: "coupon", Name: code, Quantity: 1, Meta: map[string]any{}})
+		}
+		if err := srv.gooSaveOrder(ctx, o, true); err != nil {
+			t.Fatal(err)
+		}
+		if err := srv.gooSetStatus(ctx, o, "processing", "", ""); err != nil {
+			t.Fatal(err)
+		}
+		return o
+	}
+	edit := func(o *gooOrder, set func(f url.Values)) {
+		t.Helper()
+		page := base + "/wp-admin/goocommerce?page=orders&action=edit&id=" + itoa64(o.ID)
+		f := gooOrderForm(t, gooStoreGet(t, c, page))
+		set(f)
+		if _, _, loc := post(t, c, page, f); strings.Contains(loc, "goo-error") {
+			t.Fatal(loc)
+		}
+	}
+	a := paid("adminx")
+	b := paid()
+	edit(b, func(f url.Values) { f.Set("goo_do", "apply_coupon"); f.Set("coupon_code", "adminx") })
+	if n := gooScanUsage(t, srv, "adminx"); n != 2 {
+		t.Fatalf("usage after the admin added the coupon to a paid order: %d", n)
+	}
+	b, _ = srv.gooGetOrder(ctx, b.ID)
+	if err := srv.gooSetStatus(ctx, b, "cancelled", "", ""); err != nil {
+		t.Fatal(err)
+	}
+	if n := gooScanUsage(t, srv, "adminx"); n != 1 {
+		t.Fatalf("usage after that order was cancelled (order %d still uses it): %d", a.ID, n)
+	}
+	y := paid("adminy")
+	edit(y, func(f url.Values) { f.Set("goo_do", "remove_coupon:adminy") })
+	if n := gooScanUsage(t, srv, "adminy"); n != 0 {
+		t.Fatalf("usage after the admin removed the coupon: %d", n)
+	}
+	y, _ = srv.gooGetOrder(ctx, y.ID)
+	if err := srv.gooSetStatus(ctx, y, "cancelled", "", ""); err != nil {
+		t.Fatal(err)
+	}
+	if n := gooScanUsage(t, srv, "adminy"); n != 0 {
+		t.Fatalf("usage after the order without the coupon was cancelled: %d", n)
+	}
+}
+
+// Two partial refunds from copies of the order loaded before either ran restock the line once each;
+// cancelling the order afterwards puts back only what is still reduced.
+func TestGooRefundsFromStaleCopies(t *testing.T) {
+	_, _, srv := gooSite(t)
+	ctx := context.Background()
+	p := gooMakeSimple(t, srv, "Refund Lamp", 10, func(p *gooProduct) { p.ManageStock, p.StockQuantity = true, gooIntPtr(100) })
+	o := gooTestOrder(t, srv, p, 2)
+	if err := srv.gooSetStatus(ctx, o, "processing", "", ""); err != nil {
+		t.Fatal(err)
+	}
+	a, _ := srv.gooGetOrder(ctx, o.ID)
+	b, _ := srv.gooGetOrder(ctx, o.ID)
+	line := a.ItemsOf("line_item")[0]
+	for _, cp := range []*gooOrder{a, b} {
+		if _, err := srv.gooCreateRefund(ctx, cp, 10, "", []gooRefundLine{{ItemID: line.ID, Qty: 1, Total: 10}}, true, false, 1); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if n := gooScanStock(t, srv, p.ID); n != 100 {
+		t.Fatalf("stock after two restocked refunds: %d", n)
+	}
+	o, _ = srv.gooGetOrder(ctx, o.ID)
+	if err := srv.gooSetStatus(ctx, o, "cancelled", "", ""); err != nil {
+		t.Fatal(err)
+	}
+	if n := gooScanStock(t, srv, p.ID); n != 100 {
+		t.Fatalf("stock after the refunded order was cancelled: %d", n)
+	}
+}
+
+// An order set to Refunded by hand gets a refund record for what is left (wc_order_fully_refunded).
+func TestGooManualRefundedStatusRecordsRefund(t *testing.T) {
+	_, _, srv := gooSite(t)
+	ctx := context.Background()
+	p := gooMakeSimple(t, srv, "Manual Refund Lamp", 10, nil)
+	o := gooTestOrder(t, srv, p, 3)
+	if err := srv.gooSetStatus(ctx, o, "processing", "", ""); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := srv.gooCreateRefund(ctx, o, 5, "", nil, false, false, 1); err != nil {
+		t.Fatal(err)
+	}
+	o, _ = srv.gooGetOrder(ctx, o.ID)
+	if err := srv.gooSetStatus(ctx, o, "refunded", "", "admin"); err != nil {
+		t.Fatal(err)
+	}
+	if got := srv.gooTotalRefunded(ctx, o.ID); got != o.Total {
+		t.Fatalf("refunded total after the status was set by hand: %v of %v", got, o.Total)
+	}
+	if o, _ = srv.gooGetOrder(ctx, o.ID); o.Status != "refunded" {
+		t.Fatalf("status: %s", o.Status)
+	}
+}
+
+// A posted "shipping" country does not change the tax of a cart that ships nowhere, nor of a store that
+// ships to the billing address only.
+func TestGooTaxIgnoresUnusedShippingAddress(t *testing.T) {
+	_, _, srv := gooSite(t)
+	ctx := context.Background()
+	gooShopSetup(t, srv)
+	if err := srv.gooSetOpts(ctx, map[string]any{"calc_taxes": true, "tax_based_on": "shipping"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := srv.gooSaveTaxRate(ctx, &gooTaxRate{Country: "US", Rate: 10, Name: "Tax", Priority: 1, Shipping: true}); err != nil {
+		t.Fatal(err)
+	}
+	virtual := gooMakeSimple(t, srv, "Ebook", 100, func(p *gooProduct) { p.Virtual = true })
+	box := gooMakeSimple(t, srv, "Box", 100, nil)
+	buy := func(p *gooProduct) *gooOrder {
+		t.Helper()
+		c := gooTestCtx()
+		if _, err := srv.gooCartFor(c).Add(ctx, p.ID, 1, 0, nil, nil, nil); err != nil {
+			t.Fatal(err)
+		}
+		form := map[string][]string{}
+		for k, v := range gxCheckoutForm {
+			form[k] = v
+		}
+		form["ship_to_different_address"] = []string{"1"}
+		form["shipping_first_name"], form["shipping_last_name"] = []string{"A"}, []string{"B"}
+		form["shipping_country"], form["shipping_address_1"], form["shipping_city"], form["shipping_postcode"] = []string{"JP"}, []string{"1-1"}, []string{"Tokyo"}, []string{"100-0001"}
+		_, o, errs := srv.gooProcessCheckout(c, form)
+		if o == nil {
+			t.Fatalf("checkout: %v", errs)
+		}
+		o, _ = srv.gooGetOrder(ctx, o.ID)
+		return o
+	}
+	if o := buy(virtual); o.TotalTax != 10 {
+		t.Fatalf("virtual cart with a posted Japanese shipping address: tax %v, total %v", o.TotalTax, o.Total)
+	}
+	if err := srv.gooSetOpts(ctx, map[string]any{"ship_to_destination": "billing_only"}); err != nil {
+		t.Fatal(err)
+	}
+	if o := buy(box); o.TotalTax < 10 || o.Shipping["country"] == "JP" {
+		t.Fatalf("billing-only store with a posted Japanese shipping address: tax %v, shipping to %q", o.TotalTax, o.Shipping["country"])
+	}
+}
+
+// A wc/v3 update that recalculates taxes keeps the tax of a line whose product was deleted.
+func TestGooV3DeletedProductKeepsTax(t *testing.T) {
+	base, c, srv := gooSite(t)
+	ctx := context.Background()
+	gooShopSetup(t, srv)
+	if err := srv.gooSetOpts(ctx, map[string]any{"calc_taxes": true, "tax_based_on": "billing"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := srv.gooSaveTaxRate(ctx, &gooTaxRate{Country: "US", Rate: 10, Name: "Tax", Priority: 1, Shipping: true}); err != nil {
+		t.Fatal(err)
+	}
+	p := gooMakeSimple(t, srv, "Gone Lamp", 100, nil)
+	v3 := gooAdminAPI(t, base, c)
+	r := v3("POST", "/orders", map[string]any{"billing": gooTestAddress, "line_items": []any{map[string]any{"product_id": p.ID, "quantity": 1}}})
+	if r.Code != 201 || gooJS(r.Body, "total") != "110.00" {
+		t.Fatalf("create: %d %s", r.Code, r.Raw)
+	}
+	oid := gooInt(gooJ(r.Body, "id"))
+	if _, err := srv.store.Pool.Exec(ctx, `DELETE FROM goo_products WHERE post_id = $1`, p.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := srv.store.Pool.Exec(ctx, `DELETE FROM posts WHERE id = $1`, p.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := srv.gooGetProduct(ctx, p.ID); err == nil {
+		t.Fatal("the product is still there")
+	}
+	r = v3("PUT", "/orders/"+itoa64(oid), map[string]any{"fee_lines": []any{map[string]any{"name": "Wrap", "total": "1.00", "tax_status": "none"}}})
+	if r.Code != 200 || gooJS(r.Body, "total") != "111.00" || gooJS(r.Body, "total_tax") != "10.00" {
+		t.Fatalf("after a fee on an order whose product was deleted: %d %s", r.Code, r.Raw)
+	}
+}
+
+// The discount tax of a recalculated order is the items' tax difference; a taxed fee does not hide it.
+func TestGooRecalculateDiscountTaxWithFee(t *testing.T) {
+	_, _, srv := gooSite(t)
+	o := &gooOrder{Items: []*gooOrderItem{
+		{Type: "line_item", Quantity: 1, Subtotal: 100, Total: 90, SubtotalTax: 20, TotalTax: 18},
+		{Type: "fee", Quantity: 1, Total: 10, TotalTax: 2},
+	}}
+	srv.gooRecalculate(o)
+	gooAlmost(t, "discount tax", o.DiscountTax, 2)
+	gooAlmost(t, "total tax", o.TotalTax, 20)
+}
