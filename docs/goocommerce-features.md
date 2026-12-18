@@ -277,6 +277,7 @@ Bookings REST (`wc-bookings/v1`): `GET /products/slots?product_id=&date=` (publi
 
 ## Memberships: lifecycle, e-mails and drip
 
+- A membership bought more than once (a "specific length" plan extended by a second order) loses only what the cancelled or refunded order added; buying the plan again while its subscription is pending cancellation makes it active again with its own end date.
 - A cancelled or refunded order cancels the memberships it granted; a subscription status change pauses, resumes, cancels or expires the memberships its orders granted. A partial refund cancels a membership only when the line of the product that granted it is refunded in full.
 - E-mails (Goocommerce > Settings > Emails): Membership welcome, Membership ending soon (days before the end set by Memberships > Ending soon reminder, 0 = off) and Membership ended. Each is sent once per membership and end date.
 - Plan > Restrict Content > Drip schedule (`post ID:days, tTERMID:days`) opens restricted content N days after the membership start; members see "available on <date>" until then.
