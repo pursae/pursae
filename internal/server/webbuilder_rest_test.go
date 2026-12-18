@@ -982,3 +982,45 @@ func TestWebBuilderRESTDraftEqualToStoredIsNotUnpublished(t *testing.T) {
 		t.Fatalf("a changed draft was dropped: %v", v)
 	}
 }
+
+// Regenerating a page (publishing the stored doc and page again, as "Regenerate pages" after a
+// renderer update does) keeps the publisher's unpublished editor draft: only a real publish of
+// new content replaces it. The draft follows the new revision.
+func TestWebBuilderRESTRegenerateKeepsDraft(t *testing.T) {
+	srv, _, admin := wbrStart(t)
+	page := wbrPost(t, srv, "page", "Keep Draft", "draft", 1)
+	doc, render := wbrFixture(t, "initial")
+	if code, v, _ := admin.do(http.MethodPost, wbrDocPath(page.ID, "/publish"), wbrPublishBody(doc, render, 0, "publish", nil), nil); code != http.StatusOK {
+		t.Fatalf("publish: %d %v", code, v)
+	}
+	_, v, _ := admin.do(http.MethodGet, wbrDocPath(page.ID, ""), nil, nil)
+	boot := wbrObj(v)
+	changed := map[string]any{}
+	for k, x := range wbrObj(boot["page"]) {
+		changed[k] = x
+	}
+	changed["title"] = "Work in progress"
+	if code, v, _ := admin.do(http.MethodPut, wbrDocPath(page.ID, "/autosave"), map[string]any{"doc": boot["doc"], "page": changed, "baseRev": 1}, nil); code != http.StatusOK {
+		t.Fatalf("autosave: %d %v", code, v)
+	}
+	body := map[string]any{"baseRev": 1, "status": "publish", "doc": boot["doc"], "page": boot["page"], "render": render, "utilityCss": ".p-4{padding:1rem}"}
+	if code, v, _ := admin.do(http.MethodPost, wbrDocPath(page.ID, "/publish"), body, nil); code != http.StatusOK {
+		t.Fatalf("regenerate: %d %v", code, v)
+	}
+	_, v, _ = admin.do(http.MethodGet, wbrDocPath(page.ID, ""), nil, nil)
+	d := wbrObj(wbrObj(v)["draft"])
+	if d == nil || wbrObj(d["page"])["title"] != "Work in progress" {
+		t.Fatalf("the draft was lost by a regenerate: %v", wbrObj(v)["draft"])
+	}
+	if d["baseRev"] != wbrObj(v)["rev"] {
+		t.Errorf("draft baseRev %v, rev %v", d["baseRev"], wbrObj(v)["rev"])
+	}
+	// A publish with new content still replaces the draft.
+	changedBody := map[string]any{"baseRev": wbrObj(v)["rev"], "status": "publish", "doc": boot["doc"], "page": changed, "render": render, "utilityCss": ".p-4{padding:1rem}"}
+	if code, v, _ := admin.do(http.MethodPost, wbrDocPath(page.ID, "/publish"), changedBody, nil); code != http.StatusOK {
+		t.Fatalf("publish: %d %v", code, v)
+	}
+	if _, v, _ = admin.do(http.MethodGet, wbrDocPath(page.ID, ""), nil, nil); wbrObj(v)["draft"] != nil {
+		t.Errorf("a publish of new content kept the draft: %v", wbrObj(v)["draft"])
+	}
+}

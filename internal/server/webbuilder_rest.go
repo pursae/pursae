@@ -855,6 +855,7 @@ func (s *Server) wbRESTPublish(c *gin.Context, r *restRequest) {
 	case status == webbuilder.StatusPublish && fresh.Status == webbuilder.StatusFuture:
 		fresh.PublishedAt = nil // "publish now" of a scheduled page: the store dates it now
 	}
+	prevStatus := fresh.Status
 	fresh.Status = status
 	if fresh.Meta == nil {
 		fresh.Meta = map[string]any{}
@@ -920,7 +921,15 @@ func (s *Server) wbRESTPublish(c *gin.Context, r *restRequest) {
 		restErr(c, http.StatusInternalServerError, "db_error", "Could not prune the old revisions.")
 		return
 	}
-	if err := wbtx.DeleteDraft(c, p.ID, u.ID); err != nil {
+	// The same document and page settings published again with the same status (Settings › Web
+	// Builder › Regenerate pages draws every page anew): nothing the drafts are based on changed, so
+	// they stay (the publisher's too) and keep counting as newer than the page.
+	if row != nil && when == nil && prevStatus == status && wbJSONSame(row.Doc, res.JSON) && wbPageSame(row.Page, pageJSON) {
+		if err := wbtx.RepublishedSame(c, p.ID, row.Rev, d.Rev, row.UpdatedAt); err != nil {
+			restErr(c, http.StatusInternalServerError, "db_error", "Could not publish the page.")
+			return
+		}
+	} else if err := wbtx.DeleteDraft(c, p.ID, u.ID); err != nil {
 		restErr(c, http.StatusInternalServerError, "db_error", "Could not publish the page.")
 		return
 	}

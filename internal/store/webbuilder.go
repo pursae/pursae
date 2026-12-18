@@ -277,6 +277,19 @@ func (w WebBuilderDB) SaveDraft(ctx context.Context, d *WebBuilderDraft) error {
 		d.PostID, d.UserID, []byte(d.Doc), rawOr(d.Page, "{}"), d.BaseRev).Scan(&d.UpdatedAt)
 }
 
+// RepublishedSame records that a publish stored the same doc again (the bulk regenerate draws every
+// page anew with a newer renderer): the doc keeps its former updated_at and the drafts based on the
+// rev before it move to the new rev and count as saved now (the publish touched the post's
+// modified time too), so nobody's unpublished draft looks older than the page or based on a
+// version someone else published.
+func (w WebBuilderDB) RepublishedSame(ctx context.Context, postID int64, prevRev, rev int, prevUpdated time.Time) error {
+	if _, err := w.q.Exec(ctx, `UPDATE web_builder_docs SET updated_at = $2 WHERE post_id = $1 AND rev = $3`, postID, prevUpdated, rev); err != nil {
+		return err
+	}
+	_, err := w.q.Exec(ctx, `UPDATE web_builder_drafts SET base_rev = $3, updated_at = now() WHERE post_id = $1 AND base_rev = $2`, postID, prevRev, rev)
+	return err
+}
+
 // DeleteDraft removes the user's draft of the post, if any.
 func (w WebBuilderDB) DeleteDraft(ctx context.Context, postID, userID int64) error {
 	_, err := w.q.Exec(ctx, `DELETE FROM web_builder_drafts WHERE post_id = $1 AND user_id = $2`, postID, userID)
