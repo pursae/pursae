@@ -232,9 +232,14 @@ snapshot inside the server. The result is an ordinary builder page: it opens in 
 - **`web_builder_build_page`** `{title | post_id, sections: [{kind, design, content, items, style}], site,
   layout, status, front_page}` creates (or rebuilds) a page. Every section starts from the editor's own
   defaults for its kind and design; the answer lists fields still holding sample text (`warnings`).
-  `status: "draft"` writes your editor draft only.
+  `status: "draft"` writes your editor draft only. Without `status` a page keeps its status: a
+  private, pending or scheduled page stays so (a draft page is published, as before).
 - **`web_builder_edit_page`** applies `add` / `update` (content, items, item_updates, style, design) /
-  `remove` / `move` / `duplicate` to the sections and publishes again.
+  `remove` / `move` / `duplicate` to the sections and publishes again. When you have an unpublished
+  editor draft of the page, `edit_page`, `build_page` (`append` / `prepend`) and `import_html` refuse
+  until you say where to start: `from_draft: true` (the draft) or `false` (the published page). A
+  page written in another editor is not appended to or edited (that would drop its content), and a
+  page is never published without sections.
 - **`web_builder_import_html`** turns an HTML design into an editable page. **`method: "code"`** (the
   default for users with `unfiltered_html`) keeps the design's own markup, CSS and JavaScript, so the page
   is the design **1:1** including animations and scripts: upload the design's folder first with
@@ -246,6 +251,10 @@ snapshot inside the server. The result is an ordinary builder page: it opens in 
   html}]}`** imports a whole folder of pages at once: front page, parent pages for folders, links
   between the pages, as few header and footer templates as reproduce the pages (the header marks the
   current page's menu link as the design does), the 404 template; a second run updates the same posts.
+  With `status: "draft"` (code or site import) the live site is left alone: the header, footer and
+  404 templates are saved disabled (a live template gets the new design as its editor draft), the
+  menu is not put in the primary location; publish them with `web_builder_publish` when the pages go
+  live (the admin import wizard's "Publish the pages" does both).
   No browser is needed. Details:
   [Code sections and design kits](../web-builder-code-sections.md). **`method: "exact"`** rebuilds the
   design as builder sections the owner can restyle: it answers an

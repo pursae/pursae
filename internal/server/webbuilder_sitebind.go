@@ -49,9 +49,10 @@ func wbSiteBindOptions(args map[string]any) (menus bool, groups map[string]bool)
 func wbSiteMenuName(kit string) string { return "Design navigation (" + kit + ")" }
 
 // wbSiteMenu creates (or refills) the import's menu from the plan, assigns it to the primary
-// location and returns the items' ids in depth-first order and the menu id. pageByURL maps the
-// imported pages' site paths to their ids (those items link the page, so they follow its URL).
-func (s *Server) wbSiteMenu(c *gin.Context, kit string, m *webbuilder.SiteMenu, pageByURL map[string]int64) (int64, []int64, error) {
+// location when assign is set (a draft import leaves the live site's menu alone) and returns the
+// items' ids in depth-first order and the menu id. pageByURL maps the imported pages' site paths to
+// their ids (those items link the page, so they follow its URL).
+func (s *Server) wbSiteMenu(c *gin.Context, kit string, m *webbuilder.SiteMenu, pageByURL map[string]int64, assign bool) (int64, []int64, error) {
 	var plan func([]webbuilder.SiteMenuItem) []store.MenuTreeItem
 	plan = func(items []webbuilder.SiteMenuItem) []store.MenuTreeItem {
 		out := make([]store.MenuTreeItem, 0, len(items))
@@ -65,7 +66,11 @@ func (s *Server) wbSiteMenu(c *gin.Context, kit string, m *webbuilder.SiteMenu, 
 		}
 		return out
 	}
-	return s.store.ReplaceNamedMenu(c, wbSiteMenuName(kit), webbuilder.MenuLocationPrimary, plan(m.Items))
+	loc := ""
+	if assign {
+		loc = webbuilder.MenuLocationPrimary
+	}
+	return s.store.ReplaceNamedMenu(c, wbSiteMenuName(kit), loc, plan(m.Items))
 }
 
 var wbSiteFieldKeyRE = regexp.MustCompile(`^(_wb_html_)?(design|list\d+)_`)
@@ -305,7 +310,7 @@ func (s *Server) wbSiteGroups(c *gin.Context, r *webbuilder.ServerRenderer, kit,
 			wbCodeSectionAttrs(sec, g.Attrs[0], g.Attrs[1], rule)
 			secs = append(secs, sec)
 		}
-		title := strings.ToUpper(g.Folder[:1]) + g.Folder[1:] + " page"
+		title := wbUpperFirst(g.Folder) + " page"
 		if g.AsPosts {
 			title = "Post"
 		}
@@ -322,7 +327,7 @@ func (s *Server) wbSiteGroups(c *gin.Context, r *webbuilder.ServerRenderer, kit,
 				}
 			}
 		}
-		id, err := s.wbSiteTemplate(c, r, kit, key, string(tplType), title, conds, secs)
+		id, err := s.wbSiteTemplate(c, r, kit, key, string(tplType), title, conds, secs, status == "publish")
 		if err != nil {
 			warnings = append(warnings, fmt.Sprintf("the %s/ template was not saved: %v", g.Folder, err))
 			continue
