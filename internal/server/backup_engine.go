@@ -605,6 +605,7 @@ func bmgrManifestOf(zr *zip.Reader) (*bmgrManifest, error) {
 // bmgrList is every archive in the backups directory, newest first.
 func (s *Server) bmgrList() []bmgrEntry {
 	s.bmgrSweepParts()
+	s.bmgrRestoreLeftovers()
 	ents, _ := os.ReadDir(s.bmgrDir())
 	var out []bmgrEntry
 	for _, e := range ents {

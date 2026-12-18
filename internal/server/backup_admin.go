@@ -330,6 +330,10 @@ func (s *Server) bmgrScreen(c *gin.Context) {
 	if e := c.Query("bmgr-error"); e != "" {
 		notices = append(notices, notice{Type: "error", Message: template.HTML(template.HTMLEscapeString(e))})
 	}
+	if old := s.bmgrRestoreLeftovers(); len(old) > 0 {
+		notices = append(notices, notice{Type: "warning", Message: template.HTML("<strong>A restore was interrupted.</strong> The files it had moved aside are still in " +
+			template.HTMLEscapeString(strings.Join(old, ", ")) + ". If the site's plugins, themes or media look wrong, copy what you need back from there (or restore the safety snapshot), then delete the folder.")})
+	}
 
 	ctx := c.Request.Context()
 	switch tab {

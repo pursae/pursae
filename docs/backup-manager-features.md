@@ -164,6 +164,9 @@ the option and is shown read-only.
   the job log warns about it and the manifest records `remote_only`.
 * A restore unpacks files into a staging folder next to their target first; the database is replaced only
   after that succeeds, and only renames follow.
+* A restore stopped with the process (a crash or restart) cannot clean up after itself. Staging folders
+  (`.wpgo-restore-<part>-*`) older than 12 hours are deleted when the Backup Manager lists its archives; folders of
+  previous files (`.wpgo-restore-old-*`) are kept and named in a warning on the Backup Manager screen.
 * Scheduled backups: hourly, daily or weekly, with a time of day (site time zone) and an e-mail to the
   admin address on failure (or after every run).
 * One backup or restore runs at a time; progress is polled from `action=status`.
