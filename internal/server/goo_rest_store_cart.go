@@ -200,7 +200,15 @@ func (s *Server) gooStoreItemJSON(ctx context.Context, cart *gooCart, it *gooCar
 	}
 	regular := unit
 	if p.RegularPrice != nil && p.IsOnSale() {
-		regular = *p.RegularPrice
+		// The regular price as entered is on the store's price basis (tax included or not): it is shown
+		// on the cart's basis like the price beside it (CartItemSchema: wc_get_price_including_tax /
+		// excluding_tax under tax_display_cart), so the struck-through price and the discount are true.
+		loc := cart.taxLocation()
+		if s.gooOptString("tax_display_cart") == "incl" {
+			regular = s.gooPriceIncludingTax(ctx, p, *p.RegularPrice, 1, loc)
+		} else {
+			regular = s.gooPriceExcludingTax(ctx, p, *p.RegularPrice, 1, loc)
+		}
 	}
 	prices := s.gooWithCurrency(map[string]any{"price": s.gooMinor(unit), "regular_price": s.gooMinor(regular), "sale_price": s.gooMinor(unit), "price_range": nil,
 		"raw_prices": map[string]any{"precision": 6, "price": strconv.FormatInt(int64(unit*1e6+0.5), 10), "regular_price": strconv.FormatInt(int64(regular*1e6+0.5), 10),

@@ -1,7 +1,9 @@
 package server
 
 import (
+	"bytes"
 	"encoding/csv"
+	"fmt"
 	"io"
 	"sort"
 	"strconv"
@@ -168,18 +170,30 @@ func (s *Server) gooTaxImport(c *gin.Context, class string) (int, error) {
 		return 0, err
 	}
 	defer f.Close()
-	r := csv.NewReader(f)
+	raw, err := io.ReadAll(io.LimitReader(f, 16<<20))
+	if err != nil {
+		return 0, err
+	}
+	r := csv.NewReader(bytes.NewReader(raw))
 	r.FieldsPerRecord = -1
+	// A spreadsheet saved in a locale with a decimal comma (Turkish, German Excel) separates the
+	// columns with semicolons: the first line tells which.
+	first, _, _ := bytes.Cut(raw, []byte("\n"))
+	if bytes.Count(first, []byte(";")) > bytes.Count(first, []byte(",")) {
+		r.Comma = ';'
+	}
 	var maxPos int
 	_ = s.store.Pool.QueryRow(c, `SELECT coalesce(max(position),0) FROM goo_tax_rates WHERE class = $1`, class).Scan(&maxPos)
-	n := 0
+	// Every line is read before any is saved: a rate that cannot be read stops the import with its line
+	// number instead of importing it as 0% (a store selling without tax) or importing half the file.
+	var rates []*gooTaxRate
 	for line := 0; ; line++ {
 		rec, err := r.Read()
 		if err == io.EOF {
 			break
 		}
 		if err != nil {
-			return n, err
+			return 0, err
 		}
 		if line == 0 && len(rec) > 0 && strings.EqualFold(strings.TrimSpace(rec[0]), "Country code") {
 			continue
@@ -195,13 +209,23 @@ func (s *Server) gooTaxImport(c *gin.Context, class string) (int, error) {
 		}
 		rate := &gooTaxRate{Country: star(rec[0]), State: star(rec[1]), Postcodes: gooSplitList(star(rec[2])), Cities: gooSplitList(star(rec[3])),
 			Name: gooCSVUnescape(strings.TrimSpace(rec[5])), Compound: rec[7] == "1", Shipping: rec[8] != "0", Class: class}
-		rate.Rate, _ = strconv.ParseFloat(strings.TrimSpace(rec[4]), 64)
+		if v := strings.ReplaceAll(strings.TrimSpace(rec[4]), ",", "."); v != "" { // the grid accepts a decimal comma too
+			f, err := strconv.ParseFloat(v, 64)
+			if err != nil || f < 0 {
+				return 0, fmt.Errorf("Line %d: the rate %q is not a number. No tax rates were imported.", line+1, rec[4])
+			}
+			rate.Rate = f
+		}
 		rate.Priority, _ = strconv.Atoi(strings.TrimSpace(rec[6]))
 		if cl := strings.TrimSpace(rec[9]); cl != "" && cl != class {
 			if _, _, ok := s.gooTaxClassBySection(gooTaxSection(cl)); ok {
 				rate.Class = cl
 			}
 		}
+		rates = append(rates, rate)
+	}
+	n := 0
+	for _, rate := range rates {
 		maxPos++
 		rate.Position = maxPos
 		if err := s.gooSaveTaxRate(c, rate); err != nil {

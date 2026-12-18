@@ -1,7 +1,10 @@
 package server
 
 import (
+	"bytes"
 	"context"
+	"fmt"
+	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -566,4 +569,208 @@ func TestGooReportTotalsRefundedAndShippingTax(t *testing.T) {
 	byIv := srv.gooTotalsByInterval(ctx, []gooInterval{{Start: from, End: to}})
 	gooAlmost(t, "interval net", byIv[0].Net, tot.Net)
 	gooAlmost(t, "interval total sales", byIv[0].Gross-byIv[0].Refunds, 0)
+}
+
+// The order screen's product search finds a product past the first 500 by name.
+func TestGooAdminProductSearchPast500(t *testing.T) {
+	base, c, srv := gooSite(t)
+	for i := range 501 {
+		gooMakeSimple(t, srv, fmt.Sprintf("Aaa %04d", i), 1, nil)
+	}
+	z := gooMakeSimple(t, srv, "Zeytin Yağı", 5, func(p *gooProduct) { p.SKU = "ZY-1" })
+	for _, term := range []string{"zeytin", "ZEYTİN", "zy-1"} {
+		_, body, _ := get(t, c, base+"/wp-admin/goocommerce?page=orders&action=search_products&term="+url.QueryEscape(term))
+		if !strings.Contains(body, `"`+itoa64(z.ID)+`"`) {
+			t.Errorf("search %q does not find the product: %s", term, body[:min(len(body), 200)])
+		}
+	}
+}
+
+// Moving an order to another customer moves its download permissions; an edit that keeps the status
+// delivers order.updated.
+func TestGooAdminOrderEditPermissionsAndWebhook(t *testing.T) {
+	gooWebhookAllowPrivate.Store(true)
+	defer gooWebhookAllowPrivate.Store(false)
+	base, c, srv := gooSite(t)
+	ctx := context.Background()
+	var mu sync.Mutex
+	var topics []string
+	hook := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		topics = append(topics, r.Header.Get("X-WC-Webhook-Topic"))
+		mu.Unlock()
+		w.WriteHeader(200)
+	}))
+	defer hook.Close()
+	p := gooMakeSimple(t, srv, "Ebook", 5, func(p *gooProduct) { p.Virtual, p.Downloadable = true, true })
+	o := gooTestOrder(t, srv, p, 1)
+	if err := srv.gooSetStatus(ctx, o, "processing", "", ""); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := srv.store.Pool.Exec(ctx, `INSERT INTO goo_download_permissions (download_id, product_id, order_id, order_key, user_email, user_id)
+		VALUES ('f1', $1, $2, $3, $4, 0)`, p.ID, o.ID, o.OrderKey, o.Billing["email"]); err != nil {
+		t.Fatal(err)
+	}
+	gooWebhookWG.Wait()
+	if r := gooAdminAPI(t, base, c)("POST", "/webhooks", map[string]any{"topic": "order.updated", "delivery_url": hook.URL, "secret": "s"}); r.Code != 201 {
+		t.Fatalf("webhook: %d %s", r.Code, r.Raw)
+	}
+	u := gxaCustomer(t, srv, "right-customer@example.test")
+	page := base + "/wp-admin/goocommerce?page=orders&action=edit&id=" + itoa64(o.ID)
+	f := gooOrderForm(t, gooStoreGet(t, c, page))
+	f.Set("customer_user", itoa64(u.ID))
+	f.Set("_billing_email", u.Email)
+	f.Set("goo_do", "save")
+	if _, _, loc := post(t, c, page, f); strings.Contains(loc, "goo-error") {
+		t.Fatal(loc)
+	}
+	var uid int64
+	var email string
+	if err := srv.store.Pool.QueryRow(ctx, `SELECT user_id, user_email FROM goo_download_permissions WHERE order_id = $1`, o.ID).Scan(&uid, &email); err != nil {
+		t.Fatal(err)
+	}
+	if uid != u.ID || email != u.Email {
+		t.Errorf("download permission after the order moved: user %d %q", uid, email)
+	}
+	gooWebhookWG.Wait()
+	mu.Lock()
+	defer mu.Unlock()
+	if !containsStr(topics, "order.updated") {
+		t.Errorf("no order.updated delivery after an admin edit: %v", topics)
+	}
+}
+
+// The parts of one download (Range requests past the first byte) count once; with two permissions for
+// the same file, the one with downloads left is used.
+func TestGooDownloadRangesAndSecondPermission(t *testing.T) {
+	base, _, srv := gooSite(t)
+	ctx := context.Background()
+	p := gooMakeSimple(t, srv, "Parts", 5, func(p *gooProduct) {
+		p.Downloadable, p.Virtual, p.DownloadLimit = true, true, 2
+		p.Downloads = []gooDownload{{ID: "part1", Name: "file.zip", File: "https://files.example.test/file.zip"}}
+	})
+	line := func() *gooOrderItem {
+		return &gooOrderItem{Type: "line_item", Name: "Parts", ProductID: p.ID, Quantity: 1, Subtotal: 5, Total: 5, Meta: map[string]any{}}
+	}
+	o := &gooOrder{Status: "completed", Currency: "USD", Total: 10, Billing: map[string]string{"email": "parts@example.test"}, Shipping: map[string]string{}, Meta: map[string]any{},
+		Items: []*gooOrderItem{line(), line()}}
+	if err := srv.gooSaveOrder(ctx, o, true); err != nil {
+		t.Fatal(err)
+	}
+	srv.gooGrantDownloads(ctx, o)
+	u := fmt.Sprintf("%s/?download_file=%d&order=%s&email=%s&key=part1", base, p.ID, o.OrderKey, "parts@example.test")
+	fetch := func(rng string) int {
+		t.Helper()
+		req, _ := http.NewRequest(http.MethodGet, u, nil)
+		if rng != "" {
+			req.Header.Set("Range", rng)
+		}
+		resp, err := gooGuest().Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+		return resp.StatusCode
+	}
+	remaining := func() []int {
+		t.Helper()
+		rows, err := srv.store.Pool.Query(ctx, `SELECT downloads_remaining FROM goo_download_permissions WHERE order_id = $1 ORDER BY id`, o.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer rows.Close()
+		var out []int
+		for rows.Next() {
+			var n int
+			_ = rows.Scan(&n)
+			out = append(out, n)
+		}
+		return out
+	}
+	for _, rng := range []string{"bytes=0-249", "bytes=250-499", "bytes=500-749", "bytes=750-999"} {
+		if code := fetch(rng); code != http.StatusFound {
+			t.Fatalf("part %s: %d", rng, code)
+		}
+	}
+	if r := remaining(); len(r) != 2 || r[0] != 1 || r[1] != 2 {
+		t.Fatalf("remaining after one download in four parts: %v", r)
+	}
+	for i := range 3 {
+		if code := fetch(""); code != http.StatusFound {
+			t.Fatalf("download %d with the second line's permission left: %d", i+2, code)
+		}
+	}
+	if r := remaining(); r[0] != 0 || r[1] != 0 {
+		t.Fatalf("remaining after both permissions were used: %v", r)
+	}
+	if code := fetch(""); code != http.StatusForbidden {
+		t.Errorf("download past both limits: %d", code)
+	}
+}
+
+// The tax rates CSV import reads a decimal comma and a semicolon-separated file, and refuses a rate it
+// cannot read (with its line) instead of importing it as 0%.
+func TestGooTaxImportDecimalComma(t *testing.T) {
+	_, _, srv := gooSite(t)
+	ctx := context.Background()
+	imp := func(csv string) (int, error) {
+		var buf bytes.Buffer
+		w := multipart.NewWriter(&buf)
+		fw, _ := w.CreateFormFile("import_file", "rates.csv")
+		_, _ = fw.Write([]byte(csv))
+		_ = w.Close()
+		c, _ := gin.CreateTestContext(httptest.NewRecorder())
+		c.Request = httptest.NewRequest(http.MethodPost, "/", &buf)
+		c.Request.Header.Set("Content-Type", w.FormDataContentType())
+		return srv.gooTaxImport(c, "")
+	}
+	rateOf := func(country string) float64 {
+		t.Helper()
+		var r float64
+		if err := srv.store.Pool.QueryRow(ctx, `SELECT rate::float8 FROM goo_tax_rates WHERE country = $1`, country).Scan(&r); err != nil {
+			t.Fatalf("rate of %s: %v", country, err)
+		}
+		return r
+	}
+	if n, err := imp("Country code,State code,Postcode / ZIP,City,Rate %,Tax name,Priority,Compound,Shipping,Tax class\nDE,*,*,*,\"19,0000\",MwSt,1,0,1,\n"); err != nil || n != 1 {
+		t.Fatalf("comma file: %d %v", n, err)
+	}
+	gooAlmost(t, "DE rate", rateOf("DE"), 19)
+	if n, err := imp("Country code;State code;Postcode / ZIP;City;Rate %;Tax name;Priority;Compound;Shipping;Tax class\nTR;*;*;*;20,0000;KDV;1;0;1;\n"); err != nil || n != 1 {
+		t.Fatalf("semicolon file: %d %v", n, err)
+	}
+	gooAlmost(t, "TR rate", rateOf("TR"), 20)
+	if n, err := imp("FR,*,*,*,5.5,TVA,1,0,1,\nIT,*,*,*,ventidue,IVA,1,0,1,\n"); err == nil || !strings.Contains(err.Error(), "Line 2") || n != 0 {
+		t.Fatalf("unreadable rate: %d %v", n, err)
+	}
+	var fr int
+	_ = srv.store.Pool.QueryRow(ctx, `SELECT count(*) FROM goo_tax_rates WHERE country IN ('FR', 'IT')`).Scan(&fr)
+	if fr != 0 {
+		t.Error("a file with an unreadable rate was partly imported")
+	}
+}
+
+// Store API cart items give the regular price on the same tax basis as the price.
+func TestGooStoreItemRegularPriceTaxBasis(t *testing.T) {
+	_, _, srv := gooSite(t)
+	ctx := context.Background()
+	if err := srv.gooSetOpts(ctx, map[string]any{"calc_taxes": true, "prices_include_tax": true, "tax_display_cart": "excl", "tax_based_on": "base", "default_country": "US:CA"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := srv.gooSaveTaxRate(ctx, &gooTaxRate{Country: "US", Rate: 20, Name: "Tax", Priority: 1, Shipping: true}); err != nil {
+		t.Fatal(err)
+	}
+	p := gooMakeSimple(t, srv, "Sale Lamp", 120, func(p *gooProduct) { p.SalePrice = gooFloatPtr(100) })
+	c := gooTestCtx()
+	cart := srv.gooCartFor(c)
+	key, err := cart.Add(ctx, p.ID, 1, 0, nil, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cart.Calculate()
+	j := srv.gooStoreItemJSON(ctx, cart, cart.Item(key))
+	prices, _ := j["prices"].(map[string]any)
+	if prices["regular_price"] != "10000" || prices["price"] != "8333" {
+		t.Fatalf("regular %v, price %v (want 10000 and 8333: both without tax)", prices["regular_price"], prices["price"])
+	}
 }
