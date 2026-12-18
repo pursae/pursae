@@ -54,7 +54,7 @@ type gfSubmission struct {
 	consent     map[string]string
 	spamLog     []map[string]string
 	skipMail    bool
-	mailCapped  bool // the mail flood limit held the message back (gontactMailCapped)
+	mailCapped  bool            // the mail flood limit held the message back (gontactMailCapped)
 	hidden      map[string]bool // fields inside conditional groups that are hidden
 	entryID     int64           // the stored gontact_entries row (0: not stored)
 	limited     bool            // refused by the per-address rate limit
