@@ -323,3 +323,36 @@ func TestGontactEntryStatusFollowsDelivery(t *testing.T) {
 		t.Errorf("the deferred job does not carry the entry (%d jobs)", n)
 	}
 }
+
+// A form changed or deleted through the REST API (and so the MCP tools) drops the cached pages
+// that embed it, as the edit screen does: a stale copy would refuse every submission.
+func TestGontactRESTUpdatePurgesCache(t *testing.T) {
+	base, c, srv := gontactSetup(t, true)
+	ctx := context.Background()
+	if err := srv.settings.Set(ctx, map[string]any{"wpgo_cache_enabled": true}); err != nil {
+		t.Fatal(err)
+	}
+	srv.configureCache()
+	forms, _, _ := srv.gontactForms(ctx, "", "", "", 1, -1)
+	f := forms[0]
+	_, link := gontactPage(t, srv, `[contact-form-7 id="`+itoa64(f.ID)+`" title="x"]`)
+	anonGet(t, link)
+	if r := anonGet(t, link); r.Header.Get("X-WPGo-Cache") != "hit" {
+		t.Fatalf("page not cached: %q", r.Header.Get("X-WPGo-Cache"))
+	}
+	body := `{"form":"<label>New [text* new-field]</label> [submit \"Send\"]"}`
+	if code, out := restSend(t, c, base, http.MethodPost, "/wp-json/contact-form-7/v1/contact-forms/"+itoa64(f.ID), body); code != http.StatusOK {
+		t.Fatalf("REST update: %d %s", code, out)
+	}
+	r := anonGet(t, link)
+	if r.Header.Get("X-WPGo-Cache") == "hit" || !strings.Contains(bodyOf(r), "new-field") {
+		t.Fatalf("after the REST update the page is %q and lacks the new field", r.Header.Get("X-WPGo-Cache"))
+	}
+	anonGet(t, link)
+	if code, out := restSend(t, c, base, http.MethodDelete, "/wp-json/contact-form-7/v1/contact-forms/"+itoa64(f.ID), ""); code != http.StatusOK {
+		t.Fatalf("REST delete: %d %s", code, out)
+	}
+	if r := anonGet(t, link); r.Header.Get("X-WPGo-Cache") == "hit" {
+		t.Error("after the REST delete the page still comes from the cache")
+	}
+}

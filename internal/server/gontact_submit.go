@@ -985,6 +985,7 @@ func (s *Server) gontactUpdateREST(c *gin.Context, r *restRequest) {
 		restErr(c, http.StatusInternalServerError, "wpcf7_cannot_save", "There was an error saving the contact form.")
 		return
 	}
+	s.purgeAll(c) // cached pages embed the form: a stale copy would refuse every submission (as the edit screen does)
 	restJSON(c, http.StatusOK, s.gontactRESTProps(f))
 }
 
@@ -1001,6 +1002,7 @@ func (s *Server) gontactDeleteREST(c *gin.Context, r *restRequest) {
 		restErr(c, http.StatusInternalServerError, "wpcf7_cannot_delete", "There was an error deleting the contact form.")
 		return
 	}
+	s.purgeAll(c)
 	restJSON(c, http.StatusOK, map[string]any{"deleted": true})
 }
 
