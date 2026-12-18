@@ -479,7 +479,7 @@ func (s *Server) bmgrRestoreView(file string, m *bmgrManifest) *bmgrRestoreView 
 		OldURL: strings.TrimRight(m.SiteURL, "/"), NewURL: strings.TrimRight(bmgrSiteURL(s), "/")}
 	v.SameURL = v.OldURL == v.NewURL || v.OldURL == ""
 	if m.UserMode == "roles" || m.UserMode == "ids" {
-		v.UserNote = strconv.Itoa(m.Users) + " selected users are in this backup."
+		v.UserNote = strconv.Itoa(m.Users) + " selected users are in this backup: restoring Users & roles adds or replaces these accounts, and this site's other accounts and roles stay."
 	}
 	labels := map[string]string{}
 	for _, c := range bmgrCategories {

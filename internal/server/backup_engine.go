@@ -860,6 +860,7 @@ func (s *Server) bmgrRunRestore(ctx context.Context, j *bmgrJob, req bmgrRestore
 		var open []io.Closer
 		err = bmgrRestoreDB(ctx, tx, sc, bmgrRestoreOpts{
 			Tables: plan.Tables, Columns: cols, OldURL: oldURL, NewURL: newURL, Me: req.Me,
+			UsersOnly: m.UserMode == "roles" || m.UserMode == "ids",
 			Open: func(t string) (io.Reader, error) {
 				f := byName["database/"+t+".jsonl"]
 				if f == nil {

@@ -190,6 +190,143 @@ type bmgrRestoreOpts struct {
 	// AllSettings replaces every option, this site's own (bmgrKeepSettings) included: a conversion
 	// moves the same site to another database (db_convert.go).
 	AllSettings bool
+	// UsersOnly marks an archive of chosen users (by role or by account): its users are merged into
+	// this site's instead of replacing them (bmgrUserMerge).
+	UsersOnly bool
+}
+
+// bmgrUserMerge is the restore of an archive that holds chosen users only. Replacing the users table
+// with it would delete every other account (the administrator running the restore too) and orphan
+// their content, so only the archive's accounts are replaced: their rows, and the rows that hang on
+// them, are deleted by user id and written again; the other accounts stay. This site's roles stay as
+// they are: a role of the archive that this site lacks is added, and role links follow the slug.
+type bmgrUserMerge struct {
+	ids     []int64
+	filters map[string]string // table -> WHERE on $1 (the archive's user ids)
+	roleMap map[int64]int64   // archive role id -> this site's role id
+	addRole map[int64]bool    // archive roles added to this site
+}
+
+// bmgrPrepareUserMerge reads the archive's accounts and roles and refuses an account whose login,
+// e-mail or author slug belongs to another account of this site.
+func bmgrPrepareUserMerge(ctx context.Context, tx pgx.Tx, sc *bmgrSchema, o bmgrRestoreOpts) (*bmgrUserMerge, error) {
+	mg := &bmgrUserMerge{ids: []int64{}, filters: sc.userFilters(o.Tables), roleMap: map[int64]int64{}, addRole: map[int64]bool{}}
+	type row struct {
+		ID       int64  `json:"id"`
+		Login    string `json:"login"`
+		Email    string `json:"email"`
+		Nicename string `json:"nicename"`
+		Slug     string `json:"slug"`
+	}
+	each := func(t string, f func(row)) error {
+		r, err := o.Open(t)
+		if err != nil || r == nil {
+			return err
+		}
+		br := bufio.NewReaderSize(r, 1<<20)
+		for {
+			line, err := bmgrReadLine(br, bmgrMaxJSONLine)
+			if line = strings.TrimSpace(line); line != "" {
+				var x row
+				if jerr := json.Unmarshal([]byte(line), &x); jerr != nil {
+					return fmt.Errorf("reading %s: %w", t, jerr)
+				}
+				f(x)
+			}
+			if err == io.EOF {
+				return nil
+			}
+			if err != nil {
+				return fmt.Errorf("reading %s: %w", t, err)
+			}
+		}
+	}
+	var logins, emails, nicenames []string
+	if err := each("users", func(x row) {
+		mg.ids = append(mg.ids, x.ID)
+		logins, emails, nicenames = append(logins, strings.ToLower(x.Login)), append(emails, strings.ToLower(x.Email)), append(nicenames, x.Nicename)
+	}); err != nil {
+		return nil, err
+	}
+	var taken string
+	err := tx.QueryRow(ctx, `SELECT login FROM users WHERE id <> ALL($1) AND (lower(login) = ANY($2) OR lower(email) = ANY($3) OR nicename = ANY($4)) ORDER BY id LIMIT 1`,
+		mg.ids, logins, emails, nicenames).Scan(&taken)
+	switch {
+	case err == nil:
+		return nil, fmt.Errorf("an account of the backup has the login, e-mail or author slug of this site's account %q: rename or remove one of them first", taken)
+	case !errors.Is(err, pgx.ErrNoRows):
+		return nil, err
+	}
+	if !o.Tables["roles"] || !sc.has("roles") {
+		return mg, nil
+	}
+	site := map[string]int64{}
+	used := map[int64]bool{}
+	rows, err := tx.Query(ctx, `SELECT id, slug FROM roles`)
+	if err != nil {
+		return nil, err
+	}
+	for rows.Next() {
+		var id int64
+		var slug string
+		if err := rows.Scan(&id, &slug); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		site[slug], used[id] = id, true
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	if err := each("roles", func(x row) {
+		switch id, ok := site[x.Slug]; {
+		case ok:
+			mg.roleMap[x.ID] = id
+		case !used[x.ID]:
+			mg.roleMap[x.ID], mg.addRole[x.ID] = x.ID, true
+		default:
+			if o.LogWriter != nil {
+				o.LogWriter("note: the role " + x.Slug + " of the backup is not added: its id is taken on this site, its users are restored without it")
+			}
+		}
+	}); err != nil {
+		return nil, err
+	}
+	return mg, nil
+}
+
+// line adapts one archive row of t to the merge; "" drops it.
+func (mg *bmgrUserMerge) line(t, line string) string {
+	switch t {
+	case "roles":
+		var x struct {
+			ID int64 `json:"id"`
+		}
+		if json.Unmarshal([]byte(line), &x) != nil || !mg.addRole[x.ID] {
+			return ""
+		}
+	case "user_roles":
+		var x map[string]json.RawMessage
+		if json.Unmarshal([]byte(line), &x) != nil {
+			return ""
+		}
+		var rid int64
+		if json.Unmarshal(x["role_id"], &rid) != nil {
+			return ""
+		}
+		to, ok := mg.roleMap[rid]
+		if !ok {
+			return ""
+		}
+		x["role_id"] = json.RawMessage(fmt.Sprint(to))
+		b, err := json.Marshal(x)
+		if err != nil {
+			return ""
+		}
+		return string(b)
+	}
+	return line
 }
 
 // bmgrMaxJSONLine is the largest database row a restore will buffer. The reader stops at this
@@ -294,8 +431,28 @@ func bmgrRestoreDB(ctx context.Context, tx pgx.Tx, sc *bmgrSchema, o bmgrRestore
 		}
 	}
 
-	// Empty the tables, keeping this site's own options.
+	var merge *bmgrUserMerge
+	if o.UsersOnly && o.Tables["users"] && sc.has("users") && o.Open != nil {
+		var err error
+		if merge, err = bmgrPrepareUserMerge(ctx, tx, sc, o); err != nil {
+			return err
+		}
+		if o.LogWriter != nil {
+			o.LogWriter(fmt.Sprintf("the backup holds %d chosen users: they are added or replaced, the site's other accounts stay", len(merge.ids)))
+		}
+	}
+
+	// Empty the tables, keeping this site's own options (and, merging chosen users, the other accounts).
 	for _, t := range tables {
+		if merge != nil && t == "roles" {
+			continue
+		}
+		if merge != nil && merge.filters[t] != "" {
+			if _, err := tx.Exec(ctx, `DELETE FROM `+tref(t)+` WHERE `+merge.filters[t], merge.ids); err != nil {
+				return fmt.Errorf("clearing %s: %w", t, err)
+			}
+			continue
+		}
 		if t == "settings" && !o.AllSettings {
 			if _, err := tx.Exec(ctx, `DELETE FROM `+tref(t)+` WHERE key <> ALL($1)`, bmgrKeepSettings); err != nil {
 				return fmt.Errorf("clearing settings: %w", err)
@@ -394,6 +551,9 @@ func bmgrRestoreDB(ctx context.Context, tx pgx.Tx, sc *bmgrSchema, o bmgrRestore
 					if json.Unmarshal([]byte(line), &m) == nil && strings.TrimSpace(m.Location) != "" {
 						menuLocs = append(menuLocs, m)
 					}
+				}
+				if line != "" && merge != nil {
+					line = merge.line(t, line)
 				}
 				if line != "" {
 					batch = append(batch, rewrite(o.Reseal.line(line)))

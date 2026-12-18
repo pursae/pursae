@@ -164,6 +164,86 @@ func TestBmgrRestoreCaseDuplicateUsers(t *testing.T) {
 	}
 }
 
+// An archive of chosen users is merged on restore: its accounts are put back, every other account (the
+// administrator running the restore too), their roles and their content stay.
+func TestBmgrRestoreChosenUsersMerges(t *testing.T) {
+	ts, c, srv := testServerBuilderOff(t)
+	installAndLogin(t, ts, c)
+	ctx := context.Background()
+	if err := srv.bmgrPluginAction(ctx, "activate"); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PURSAE_BACKUPS_DIR", t.TempDir())
+	pool := srv.store.Pool
+	editor := asCreateUser(t, srv, "eddie", "editor", asStrongPass)
+	other := asCreateUser(t, srv, "sam", "subscriber", asStrongPass)
+	if _, err := pool.Exec(ctx, `INSERT INTO roles (slug, name, capabilities) VALUES ('curator', 'Curator', '{"read": true}')`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(ctx, `INSERT INTO user_roles (user_id, role_id) SELECT $1, id FROM roles WHERE slug = 'curator'`, editor); err != nil {
+		t.Fatal(err)
+	}
+	var posts int
+	_ = pool.QueryRow(ctx, `SELECT count(*) FROM posts WHERE author_id = 1`).Scan(&posts)
+
+	var archive string
+	bmgrRun(t, srv, "backup", func(j *bmgrJob) (err error) {
+		archive, err = srv.bmgrRunBackup(ctx, j, bmgrSelection{Categories: []string{"users"}, UserMode: "ids", UserIDs: []int64{editor}})
+		return err
+	})
+	// Afterwards: the editor is changed, the custom role is gone (and with it the editor's link), a new account comes.
+	if _, err := pool.Exec(ctx, `UPDATE users SET display_name = 'Changed' WHERE id = $1`, editor); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(ctx, `DELETE FROM roles WHERE slug = 'curator'`); err != nil {
+		t.Fatal(err)
+	}
+	later := asCreateUser(t, srv, "lena", "author", asStrongPass)
+
+	bmgrRun(t, srv, "restore", func(j *bmgrJob) error {
+		return srv.bmgrRunRestore(ctx, j, bmgrRestoreReq{File: archive, Categories: []string{"users"}, Me: 1})
+	})
+	roles := func(id int64) string {
+		var r string
+		_ = pool.QueryRow(ctx, `SELECT COALESCE(string_agg(r.slug, ',' ORDER BY r.slug), '') FROM user_roles ur JOIN roles r ON r.id = ur.role_id WHERE ur.user_id = $1`, id).Scan(&r)
+		return r
+	}
+	var name string
+	_ = pool.QueryRow(ctx, `SELECT display_name FROM users WHERE id = $1`, editor).Scan(&name)
+	if name == "Changed" || roles(editor) != "curator,editor" {
+		t.Errorf("chosen user not restored: %q, roles %q", name, roles(editor))
+	}
+	for id, want := range map[int64]string{1: "administrator", other: "subscriber", later: "author"} {
+		if got := roles(id); got != want {
+			t.Errorf("account %d after the restore: roles %q, want %q", id, got, want)
+		}
+	}
+	var n int
+	_ = pool.QueryRow(ctx, `SELECT count(*) FROM posts WHERE author_id = 1`).Scan(&n)
+	if n != posts || posts == 0 {
+		t.Errorf("the administrator's posts: %d, before %d", n, posts)
+	}
+
+	// An account of the backup whose login now belongs to another account is refused, nothing changes.
+	if _, err := pool.Exec(ctx, `DELETE FROM users WHERE id = $1`, editor); err != nil {
+		t.Fatal(err)
+	}
+	asCreateUser(t, srv, "Eddie", "subscriber", asStrongPass)
+	j, err := srv.bmgrStart("restore")
+	if err != nil {
+		t.Fatal(err)
+	}
+	err = srv.bmgrRunRestore(ctx, j, bmgrRestoreReq{File: archive, Categories: []string{"users"}, Me: 1})
+	srv.bmgrFinish(j, err)
+	if err == nil || !strings.Contains(err.Error(), "Eddie") {
+		t.Errorf("a clashing account was not refused: %v", err)
+	}
+	_ = pool.QueryRow(ctx, `SELECT count(*) FROM users`).Scan(&n)
+	if n != 4 {
+		t.Errorf("%d accounts after the refused restore, want 4", n)
+	}
+}
+
 // Secrets sealed on the archive's site open on this one after a restore: a site restored elsewhere keeps
 // its mail password and its users' authenticator apps.
 func TestBmgrRestoreResealsSecrets(t *testing.T) {
