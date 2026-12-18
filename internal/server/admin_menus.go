@@ -59,25 +59,28 @@ type checklistItem struct {
 }
 
 type navMenusData struct {
-	Menus        []*store.Menu
-	Selected     *store.Menu
-	IsNew        bool
-	Rows         []menuEditRow
-	Locations    []locationRow
-	Tab          string
-	ColumnNonce  string
-	UpdateNonce  string
-	DeleteURL    string
-	RecentPages  []checklistItem
-	AllPages     []checklistItem
-	RecentPosts  []checklistItem
-	Categories   []checklistItem
-	Tags         []checklistItem
-	NoLocations  bool
-	LocationsNon string
-	MenuCount    int  // number of menus (manage-menus message variant)
-	AddNew       bool // ?menu=0: the "create a new menu" screen
-	Disabled     bool // no menu selected: wp_nav_menu_disabled_check() disables the left column
+	Menus       []*store.Menu
+	Selected    *store.Menu
+	IsNew       bool
+	Rows        []menuEditRow
+	Locations   []locationRow
+	Tab         string
+	ColumnNonce string
+	UpdateNonce string
+	DeleteURL   string
+	RecentPages []checklistItem
+	AllPages    []checklistItem
+	RecentPosts []checklistItem
+	Categories  []checklistItem // Most Used
+	Tags        []checklistItem
+	// AllCategories and AllTags are the View All lists (by name, up to menuTermsAll).
+	AllCategories []checklistItem
+	AllTags       []checklistItem
+	NoLocations   bool
+	LocationsNon  string
+	MenuCount     int  // number of menus (manage-menus message variant)
+	AddNew        bool // ?menu=0: the "create a new menu" screen
+	Disabled      bool // no menu selected: wp_nav_menu_disabled_check() disables the left column
 
 	// ACFMenu are the menu's own Pursae Custom Fields fields, under Menu Settings (acfgo_menus.go).
 	ACFMenu template.HTML
@@ -184,14 +187,26 @@ func (s *Server) navMenus(c *gin.Context) {
 	for _, p := range posts {
 		d.RecentPosts = append(d.RecentPosts, checklistItem{ObjectID: p.ID, Object: "post", Type: "post_type", Title: defaultStr(p.Title, "(no title)"), URL: lb.Permalink(p)})
 	}
+	// Most Used is the 15 most used terms; View All lists every term by name (up to
+	// menuTermsAll; past that the Search tab finds the rest).
 	for _, tax := range []string{"category", "post_tag"} {
-		terms, _, _ := s.store.QueryTerms(ctx, store.TermQuery{Taxonomy: tax, PerPage: 50, OrderBy: "count", Order: "DESC"})
-		for _, t := range terms {
-			it := checklistItem{ObjectID: t.ID, Object: tax, Type: "taxonomy", Title: t.Name, URL: lb.TermLink(t)}
+		pop, _, _ := s.store.QueryTerms(ctx, store.TermQuery{Taxonomy: tax, PerPage: 15, OrderBy: "count", Order: "DESC"})
+		all, _, _ := s.store.QueryTerms(ctx, store.TermQuery{Taxonomy: tax, PerPage: menuTermsAll, OrderBy: "name", Order: "ASC"})
+		item := func(t *store.Term) checklistItem {
+			return checklistItem{ObjectID: t.ID, Object: tax, Type: "taxonomy", Title: t.Name, URL: lb.TermLink(t)}
+		}
+		for _, t := range pop {
 			if tax == "category" {
-				d.Categories = append(d.Categories, it)
+				d.Categories = append(d.Categories, item(t))
 			} else {
-				d.Tags = append(d.Tags, it)
+				d.Tags = append(d.Tags, item(t))
+			}
+		}
+		for _, t := range all {
+			if tax == "category" {
+				d.AllCategories = append(d.AllCategories, item(t))
+			} else {
+				d.AllTags = append(d.AllTags, item(t))
 			}
 		}
 	}
@@ -291,7 +306,11 @@ var menuAddRe = regexp.MustCompile(`^menu-item\[(-?\d+)\]\[([a-z-]+)\]$`)
 // and action=locations (Manage Locations tab).
 func (s *Server) navMenusSave(c *gin.Context) {
 	ctx := c.Request.Context()
-	_ = c.Request.ParseMultipartForm(32 << 20)
+	// A menu of many items sends more fields than ParseMultipartForm accepts.
+	if err := parseManyFieldsForm(c.Request); err != nil {
+		c.String(http.StatusRequestEntityTooLarge, "The menu could not be saved: the form is too large to read.")
+		return
+	}
 	if c.PostForm("action") == "locations" {
 		if !s.checkNonce(c, "save-menu-locations") {
 			s.denyNonce(c)
@@ -464,8 +483,22 @@ func (s *Server) menuAjax(c *gin.Context, action string) bool {
 		s.adminHTML(c, http.StatusOK, sb.String())
 	case "menu-quick-search":
 		q := strings.TrimSpace(c.Query("q"))
-		typ := c.Query("type") // quick-search-posttype-page etc.
+		typ := c.Query("type") // quick-search-posttype-page, quick-search-taxonomy-category, …
 		var sb strings.Builder
+		if tax, ok := strings.CutPrefix(typ, "quick-search-taxonomy-"); ok && (tax == "category" || tax == "post_tag") {
+			if q != "" {
+				lb := s.links(c)
+				terms, _, _ := s.store.QueryTerms(ctx, store.TermQuery{Taxonomy: tax, Search: q, PerPage: 10, OrderBy: "name", Order: "ASC"})
+				for i, t := range terms {
+					sb.WriteString(string(checklistHTML(checklistItem{ObjectID: t.ID, Object: tax, Type: "taxonomy", Title: t.Name, URL: lb.TermLink(t)}, -1000-i)))
+				}
+				if len(terms) == 0 {
+					sb.WriteString(`<li><p>No results found.</p></li>`)
+				}
+			}
+			s.adminHTML(c, http.StatusOK, sb.String())
+			return true
+		}
 		if q != "" {
 			lb := s.links(c)
 			t := "page"
@@ -500,6 +533,9 @@ func (s *Server) menuAjax(c *gin.Context, action string) bool {
 	}
 	return true
 }
+
+// menuTermsAll caps the View All list of a taxonomy box; the Search tab reaches every term.
+const menuTermsAll = 1000
 
 // checklistHTML is Walker_Nav_Menu_Checklist::start_el().
 func checklistHTML(it checklistItem, idx int, disabled ...bool) template.HTML {
@@ -572,6 +608,12 @@ func (s *Server) resolveMenu(ctx context.Context, items []*store.MenuItem, lb *l
 					continue
 				}
 			}
+			if it.Kind == "taxonomy" {
+				cacheDep(ctx, "term:"+itoa64(it.TargetID))
+				if terms[it.TargetID] == nil { // a deleted term: _is_valid_nav_menu_item() is false
+					continue
+				}
+			}
 			it.Children = prune(it.Children)
 			out = append(out, it)
 		}
@@ -627,8 +669,11 @@ func (s *Server) resolveMenu(ctx context.Context, items []*store.MenuItem, lb *l
 }
 
 // autoAddPage is _wp_auto_add_pages_to_menu(): a newly published top-level page joins menus with "auto add".
+// It runs on the transition into publish only (WordPress hooks it to transition_post_status): editing
+// a page that was already published, or a save path that did not change the status (PrevStatus
+// unknown), leaves a page the user took out of the menu out of it.
 func (s *Server) autoAddPage(ctx context.Context, p *store.Post) {
-	if p.Type != "page" || p.ParentID != 0 || p.Status != "publish" {
+	if p.Type != "page" || p.ParentID != 0 || p.Status != "publish" || p.PrevStatus == "" || p.PrevStatus == "publish" {
 		return
 	}
 	_, _ = s.store.Pool.Exec(ctx, `INSERT INTO menu_items(menu_id, sort_order, kind, object, target_id)

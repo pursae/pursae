@@ -189,7 +189,7 @@ func registerMoreQueryBlocks(s *Server) {
 			level = 2
 		}
 		showCount, showTitle := attrBool(b, "showCommentsCount", true), attrBool(b, "showPostTitle", true)
-		title := `&#8220;` + wp.Texturize(wp.EscText(theTitle(cs.post))) + `&#8221;`
+		title := `&#8220;` + theTitle(cs.post) + `&#8221;` // theTitle is already escaped and texturized
 		var text string
 		switch {
 		case showCount && showTitle && cs.count == 1:

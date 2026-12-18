@@ -1,6 +1,7 @@
 package server
 
 import (
+	"encoding/json"
 	"fmt"
 	"html"
 	"html/template"
@@ -120,10 +121,15 @@ func (s *Server) mediaLibrary(c *gin.Context) {
 		s.enqueueMedia(c, 0)
 		a := s.pageAssets(c)
 		a.Script("media-grid", "media")
-		queryVars := "{}"
+		qv := map[string]string{}
 		if item := c.Query("item"); item != "" {
-			queryVars = `{"item":"` + template.JSEscapeString(item) + `"}`
+			qv["item"] = item
 		}
+		if a, _ := strconv.ParseInt(c.Query("author"), 10, 64); a > 0 { // the author link of a media row
+			qv["author"] = strconv.FormatInt(a, 10)
+		}
+		qvJSON, _ := json.Marshal(qv)
+		queryVars := string(qvJSON)
 		a.AddBefore("media-grid", `var _wpMediaGridSettings = {"adminUrl":"\/wp-admin\/","queryVars":`+queryVars+`};`)
 		s.adminPage(c, "upload", "Media Library", "upload-php", "admin/media-grid", mediaListData{Search: c.Query("s"), Grid: true}, notices...)
 		return
@@ -145,6 +151,10 @@ func (s *Server) mediaLibrary(c *gin.Context) {
 		q.PostID = &zero
 	case filter == "mine":
 		q.AuthorID = u.ID
+	}
+	// upload.php?author=ID: the author link of a row lists that user's uploads.
+	if a, _ := strconv.ParseInt(c.Query("author"), 10, 64); a > 0 && q.AuthorID == 0 {
+		q.AuthorID = a
 	}
 	if m := c.Query("m"); len(m) == 6 {
 		q.Year, _ = strconv.Atoi(m[:4])

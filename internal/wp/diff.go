@@ -104,24 +104,59 @@ type diffOp struct {
 	text string
 }
 
+// diffMaxCells bounds the LCS table of diffLines (rows × columns after the common prefix and suffix
+// are trimmed). Past it the differing middle prints as deleted then added, so a large one-line
+// post (a table block, imported page-builder markup) cannot make the revisions screen allocate
+// memory in the square of its size.
+const diffMaxCells = 4_000_000
+
 // diffLines is a longest-common-subsequence diff of two string slices.
 func diffLines(a, b []string) []diffOp {
-	n, m := len(a), len(b)
-	// lcs[i][j] = length of the LCS of a[i:] and b[j:].
-	lcs := make([][]int, n+1)
-	for i := range lcs {
-		lcs[i] = make([]int, m+1)
+	var ops []diffOp
+	// The common prefix and suffix are equal runs: only the middle needs the table.
+	pre := 0
+	for pre < len(a) && pre < len(b) && a[pre] == b[pre] {
+		pre++
 	}
+	suf := 0
+	for suf < len(a)-pre && suf < len(b)-pre && a[len(a)-1-suf] == b[len(b)-1-suf] {
+		suf++
+	}
+	for _, t := range a[:pre] {
+		ops = append(ops, diffOp{diffEqual, t})
+	}
+	ops = append(ops, diffMiddle(a[pre:len(a)-suf], b[pre:len(b)-suf])...)
+	for _, t := range a[len(a)-suf:] {
+		ops = append(ops, diffOp{diffEqual, t})
+	}
+	return ops
+}
+
+// diffMiddle is the LCS diff of what is left once the common ends are trimmed.
+func diffMiddle(a, b []string) []diffOp {
+	n, m := len(a), len(b)
+	var ops []diffOp
+	if n == 0 || m == 0 || (n+1)*(m+1) > diffMaxCells {
+		for _, t := range a {
+			ops = append(ops, diffOp{diffDelete, t})
+		}
+		for _, t := range b {
+			ops = append(ops, diffOp{diffInsert, t})
+		}
+		return ops
+	}
+	// lcs[i*(m+1)+j] = length of the LCS of a[i:] and b[j:].
+	w := m + 1
+	lcs := make([]int32, (n+1)*w)
 	for i := n - 1; i >= 0; i-- {
 		for j := m - 1; j >= 0; j-- {
 			if a[i] == b[j] {
-				lcs[i][j] = lcs[i+1][j+1] + 1
+				lcs[i*w+j] = lcs[(i+1)*w+j+1] + 1
 			} else {
-				lcs[i][j] = max(lcs[i+1][j], lcs[i][j+1])
+				lcs[i*w+j] = max(lcs[(i+1)*w+j], lcs[i*w+j+1])
 			}
 		}
 	}
-	var ops []diffOp
 	i, j := 0, 0
 	for i < n && j < m {
 		switch {
@@ -129,7 +164,7 @@ func diffLines(a, b []string) []diffOp {
 			ops = append(ops, diffOp{diffEqual, a[i]})
 			i++
 			j++
-		case lcs[i+1][j] >= lcs[i][j+1]:
+		case lcs[(i+1)*w+j] >= lcs[i*w+j+1]:
 			ops = append(ops, diffOp{diffDelete, a[i]})
 			i++
 		default:

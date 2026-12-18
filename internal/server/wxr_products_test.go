@@ -59,7 +59,7 @@ func TestPHPUnserialize(t *testing.T) {
 		t.Errorf("sale date: %v", d)
 	}
 	dl := wxrDownloads(`a:2:{s:1:"a";a:3:{s:4:"name";s:1:"A";s:4:"file";s:22:"https://x.test/old.zip";s:7:"enabled";b:1;}s:1:"b";a:3:{s:4:"name";s:1:"B";s:4:"file";s:5:"b.zip";s:7:"enabled";b:0;}}`,
-		strings.NewReplacer("https://x.test/old.zip", "https://new.test/new.zip"))
+		wxrURLReplacer(map[string]string{"https://x.test/old.zip": "https://new.test/new.zip"}))
 	if len(dl) != 1 || dl[0].ID != "a" || dl[0].Name != "A" || dl[0].File != "https://new.test/new.zip" {
 		t.Errorf("downloads: %+v", dl)
 	}
