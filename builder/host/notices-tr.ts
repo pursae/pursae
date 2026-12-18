@@ -51,6 +51,9 @@ export const NOTICES_TR: Readonly<Record<string, string>> = {
   "Submitted for review": "İncelemeye gönderildi", // i18n-ignore
   "View page": "Sayfayı görüntüle", // i18n-ignore
   "Part of this page cannot be published. Undo your last changes and try again.": "Sayfanın bir kısmı yayınlanamıyor. Son değişikliklerinizi geri alıp tekrar deneyin.", // i18n-ignore
+  "The CSS ID in “{name}” cannot be saved: use letters, digits, - and _, starting with a letter. Fix it or undo your last change.": "“{name}” içindeki CSS kimliği kaydedilemiyor: harf, rakam, - ve _ kullanın, bir harfle başlayın. Düzeltin ya da son değişikliğinizi geri alın.", // i18n-ignore
+  "A link or image address in “{name}” cannot be saved. Fix it or undo your last change.": "“{name}” içindeki bir bağlantı ya da görsel adresi kaydedilemiyor. Düzeltin ya da son değişikliğinizi geri alın.", // i18n-ignore
+  "Something in “{name}” cannot be saved. Fix it or undo your last change.": "“{name}” içindeki bir değer kaydedilemiyor. Düzeltin ya da son değişikliğinizi geri alın.", // i18n-ignore
   "Part of this page cannot be saved. Undo your last change and try again.": "Sayfanın bir kısmı kaydedilemiyor. Son değişikliğinizi geri alıp tekrar deneyin.", // i18n-ignore
   "Publish and replace": "Yayınla ve değiştir", // i18n-ignore
   "Publish mine anyway": "Yine de benimkini yayınla", // i18n-ignore
