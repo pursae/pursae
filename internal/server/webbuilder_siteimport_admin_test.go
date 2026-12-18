@@ -197,8 +197,8 @@ func TestWBImportZipValidation(t *testing.T) {
 		})
 	}
 	// Only what the pages use is unpacked: a CSS file's font and image, a script's string literal,
-	// a srcset candidate; unused files, files a kit cannot hold (shell.php, "my pic.png") are left
-	// out and listed; a used file too large for a kit but not for the Media Library is unpacked for
+	// a srcset candidate, a file named with a space ("my pic.png"); unused files and files a kit
+	// cannot hold (shell.php) are left out and listed; a used file too large for a kit but not for the Media Library is unpacked for
 	// it, one larger than that is left out.
 	t.Run("referenced files only", func(t *testing.T) {
 		dir := t.TempDir()
@@ -220,13 +220,13 @@ func TestWBImportZipValidation(t *testing.T) {
 			kit = append(kit, p)
 		}
 		sort.Strings(kit)
-		if strings.Join(kit, " ") != "css/site.css data/menu.json fonts/x.woff2 img/a-2x.png img/a.png img/bg.webp img/icon.svg js/app.js" {
+		if strings.Join(kit, " ") != "css/site.css data/menu.json fonts/x.woff2 img/a-2x.png img/a.png img/bg.webp img/icon.svg js/app.js my pic.png" {
 			t.Errorf("kit: %v", kit)
 		}
 		if len(ex.Media) != 1 || ex.Media["media/film.mp4"] != 120 {
 			t.Errorf("media: %v", ex.Media)
 		}
-		if strings.Join(ex.TooLarge, ",") != "media/huge.mp4 (160 B)" || strings.Join(ex.Unkeepable, ",") != "my pic.png,shell.php" {
+		if strings.Join(ex.TooLarge, ",") != "media/huge.mp4 (160 B)" || strings.Join(ex.Unkeepable, ",") != "shell.php" {
 			t.Errorf("too large %v, unkeepable %v", ex.TooLarge, ex.Unkeepable)
 		}
 		if len(ex.Skipped) != 2 || !strings.HasPrefix(ex.Skipped[0], "img/unused-1536x864.png") || ex.SkippedBytes != 51 {
