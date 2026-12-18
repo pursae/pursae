@@ -2,12 +2,11 @@
  * Pursae Web Builder — editor build (our own config; the upstream vite.config.ts, its Figma
  * plugins, .figma/make/site.json and the ai-images / clone-site dev middlewares are never loaded).
  *
- * Sources: builder/.work/upstream (a scratch clone of the upstream submodule at the pinned SHA
- * with builder/patches/*.patch applied, prepared by scripts/build.mjs) and builder/host.
+ * Sources: builder/editor/src (the editor, vendored from pursae/Builder) and builder/host.
  * Output: ../web/web-builder/editor/ (assets + .vite/manifest.json, folded into
  * web/web-builder/manifest.json by scripts/build.mjs).
  *
- * Run it through scripts/build.mjs (`make builder`), which prepares the sources first.
+ * Run it through scripts/build.mjs (`make builder`).
  */
 import fs from 'node:fs'
 import path from 'node:path'
@@ -18,7 +17,7 @@ import { defineConfig, type Plugin } from 'vite'
 import { noAi } from './vite/noai.ts'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
-export const WORK = path.join(here, '.work', 'upstream')
+export const WORK = path.join(here, 'editor')
 export const UPSTREAM_SRC = path.join(WORK, 'src')
 export const HOST = path.join(here, 'host')
 export const OUT = path.resolve(here, '..', 'web', 'web-builder')
@@ -34,8 +33,7 @@ function editorEntry(): string {
  * JetBrains Mono, Space Grotesk). Swap it for the @font-face rules of local @fontsource files
  * (woff2 only; every supported browser has it) so the editor never calls Google; fail the build
  * when the import moved, so a font change upstream is noticed.
- * Also register the upstream and host sources explicitly for Tailwind's class scan (the scratch
- * clone lives in a git-ignored directory).
+ * Also register the editor and host sources explicitly for Tailwind's class scan.
  */
 function localFonts(): Plugin {
   const indexCss = path.join(UPSTREAM_SRC, 'index.css').split(path.sep).join('/')

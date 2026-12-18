@@ -29,8 +29,7 @@ import { chromium } from 'playwright'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 const builder = path.resolve(here, '../..')
-const work = path.join(builder, '.work', 'upstream', 'src')
-const upstream = fs.existsSync(work) ? work : path.join(builder, 'upstream', 'src')
+const upstream = path.join(builder, 'editor', 'src')
 
 const bundle = await rolldown({ input: path.join(here, 'harness.ts'), resolve: { alias: { '@': upstream } }, logLevel: 'silent' })
 const { output } = await bundle.generate({ format: 'esm' })

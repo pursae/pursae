@@ -968,10 +968,10 @@ type SiteManifest struct {
 
 // BuildInfo is web/web-builder/BUILD.json.
 type BuildInfo struct {
-	UpstreamSHA     string            `json:"upstreamSha"`
-	Patches         map[string]string `json:"patches"` // file name → sha256 hex
-	APIVersion      int               `json:"apiVersion"`
-	RendererVersion int               `json:"rendererVersion"`
+	UpstreamSHA     string `json:"upstreamSha"`  // pursae/Builder commit builder/editor/src was vendored from
+	SourceSHA256    string `json:"sourceSha256"` // builder/editor/src + builder/host (builder/scripts/build.mjs sourceHash)
+	APIVersion      int    `json:"apiVersion"`
+	RendererVersion int    `json:"rendererVersion"`
 }
 
 // ---------------------------------------------------------------------------------------------

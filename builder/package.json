@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.0.0",
   "type": "module",
-  "description": "Build workspace for the Pursae Web Builder editor and site runtime (sources: upstream/ submodule + patches/ + host/). Output: ../web/web-builder/.",
+  "description": "Build workspace for the Pursae Web Builder editor and site runtime (sources: editor/src + host/). Output: ../web/web-builder/.",
   "engines": {
     "node": ">=22"
   },

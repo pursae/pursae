@@ -108,8 +108,8 @@ ever part of it.**
 
 ### 2.1 Editor UI language
 
-The editor UI is English; translations are catalogs in the patched upstream sources
-(`builder/patches/0004-i18n.patch`):
+The editor UI is English; translations are catalogs in the editor sources
+(`builder/editor/src`):
 
 - `src/builder/i18n.ts`: `t('English source', { name: value })` returns the string in the current
   language (`{name}` placeholders), falling back to the English source. `setLocale(locale)` picks the
@@ -761,9 +761,10 @@ names. The `editor-noai` prefix stays reserved for the AI split.
 ```
 
 `web/web-builder/BUILD.json` (BuildInfo):
-`{"upstreamSha": "<40 hex>", "patches": {"0001-host-seam.patch": "<sha256>", …}, "apiVersion": 2, "rendererVersion": 1}`.
-A Go test compares it with `builder/UPSTREAM_SHA`, the patch files and the constants in
-`contract.go`.
+`{"upstreamSha": "<40 hex>", "sourceSha256": "<sha256>", "apiVersion": 2, "rendererVersion": 1}`.
+`upstreamSha` is the pursae/Builder commit the editor sources were vendored from; `sourceSha256`
+hashes `builder/editor/src` and `builder/host`. A Go test compares them with `builder/UPSTREAM_SHA`,
+the sources and the constants in `contract.go`.
 
 ## 8. Trust: validation and sanitizer allowlist
 

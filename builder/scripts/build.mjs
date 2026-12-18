@@ -3,22 +3,23 @@
  * Builds the Pursae Web Builder into ../web/web-builder/ (committed dist, so `go build` and the
  * Docker image need no Node):
  *
- *   editor/            the editor (React), every upstream src/builder/ai/** module stubbed out
- *   site/runtime.*.js  the public runtime (IIFE, no dependencies; upstream src/builder/live/runtime.ts)
+ *   editor/            the editor (React), every src/builder/ai/** module stubbed out
+ *   site/runtime.*.js  the public runtime (IIFE, no dependencies; editor/src/builder/live/runtime.ts)
  *   site/wb.*.css      the published-page stylesheet (scripts/live.mjs)
  *   manifest.json      entry files per bundle (contract: Manifest)
- *   BUILD.json         upstream SHA, patch hashes, API and renderer versions (contract: BuildInfo)
+ *   BUILD.json         pursae/Builder commit the sources came from, source hash, API and renderer versions (contract: BuildInfo)
  *   THIRD_PARTY_LICENSES.txt  license notices of the bundled npm packages (scripts/licenses.mjs)
  *
- * Steps: check the submodule is at UPSTREAM_SHA → clone it into .work/upstream → apply
- * patches/*.patch in name order with `git apply --3way` (zero patches is fine) → clean the output
- * → vite build (editor, runtime), site css → manifest + BUILD.json + THIRD_PARTY_LICENSES.txt → renderStatic fixtures
+ * Steps: check the sources in editor/ → clean the output → vite build (editor, runtime), site css →
+ * manifest + BUILD.json + THIRD_PARTY_LICENSES.txt → renderStatic fixtures
  * (internal/webbuilder/testdata/render, scripts/live.mjs) → test/audit.mjs.
  *
+ * The editor sources live in builder/editor/src (vendored from https://github.com/pursae/Builder at
+ * the commit in UPSTREAM_SHA, with every former builder/patches/*.patch already applied) and
+ * builder/host; edit them in place.
+ *
  * Usage: node scripts/build.mjs [--watch | --prepare]   (--watch rebuilds the editor on source
- * changes; edits to upstream/ or patches/ need a restart because the sources are a patched copy.
- * --prepare stops after the patched copy in .work/upstream, which the host unit tests import, and
- * leaves the dist alone: `make builder-test` runs it.)
+ * changes. --prepare only checks the sources and leaves the dist alone: `make builder-test` runs it.)
  */
 import { spawnSync } from 'node:child_process'
 import crypto from 'node:crypto'
@@ -30,8 +31,7 @@ import { buildServerRender, buildSiteCss, exportFixtures } from './live.mjs'
 
 const BUILDER = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const REPO = path.resolve(BUILDER, '..')
-const SUBMODULE = path.join(BUILDER, 'upstream')
-const WORK = path.join(BUILDER, '.work', 'upstream')
+const WORK = path.join(BUILDER, 'editor')
 const PATCHES = path.join(BUILDER, 'patches')
 const OUT = path.join(REPO, 'web', 'web-builder')
 const CONTRACT = path.join(BUILDER, 'host', 'contract.ts')
@@ -53,41 +53,43 @@ function git(args, opts = {}) {
 
 const log = (msg) => console.log(`[web-builder] ${msg}`)
 
-/* ---------- 1. Upstream at the pinned SHA ---------- */
+/* ---------- 1. Sources ---------- */
+
+/**
+ * sha256 over the editor sources (editor/src) and the CMS host (host): for every file, sorted by
+ * its path relative to builder/, "<path>\n<sha256 of the content, CRLF read as LF>\n". The Go test
+ * TestWebBuilderDistIsCurrent computes the same value, so a source edit without `make builder` fails it.
+ */
+function sourceHash() {
+  const files = []
+  const walk = (dir) => {
+    for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+      const p = path.join(dir, e.name)
+      if (e.isDirectory()) walk(p)
+      else if (e.isFile()) files.push(path.relative(BUILDER, p).split(path.sep).join('/'))
+    }
+  }
+  walk(path.join(WORK, 'src'))
+  walk(path.join(BUILDER, 'host'))
+  files.sort()
+  const h = crypto.createHash('sha256')
+  for (const f of files) {
+    const body = fs.readFileSync(path.join(BUILDER, f)).toString('latin1').replace(/\r\n/g, '\n')
+    h.update(`${f}\n${crypto.createHash('sha256').update(Buffer.from(body, 'latin1')).digest('hex')}\n`)
+  }
+  return h.digest('hex')
+}
 
 const nodeMajor = Number(process.versions.node.split('.')[0])
 if (nodeMajor < 22) die(`Node ${process.versions.node} is too old; use Node 22 or newer (builder/.nvmrc).`)
 
 const sha = fs.readFileSync(path.join(BUILDER, 'UPSTREAM_SHA'), 'utf8').trim()
 if (!/^[0-9a-f]{40}$/.test(sha)) die(`builder/UPSTREAM_SHA must hold one 40-character commit SHA, got "${sha}".`)
-
-if (!fs.existsSync(path.join(SUBMODULE, '.git'))) die('builder/upstream is not checked out. Run: git submodule update --init builder/upstream')
-const head = git(['-C', SUBMODULE, 'rev-parse', 'HEAD']).stdout.trim()
-if (head !== sha) die(`builder/upstream is at ${head}, builder/UPSTREAM_SHA says ${sha}. Run \`git submodule update builder/upstream\`, or \`make builder-bump SHA=…\` to move the pin.`)
-// The gitlink the parent repo records (index) must match too, so a commit ships what it builds.
-const gitlink = git(['-C', REPO, 'ls-files', '-s', '--', 'builder/upstream'], { allowFail: true }).stdout.trim().split(/\s+/)[1]
-if (gitlink && gitlink !== sha) die(`the builder/upstream gitlink is ${gitlink}, builder/UPSTREAM_SHA says ${sha}; stage both together (make builder-bump).`)
-
-/* ---------- 2. Patched scratch copy ---------- */
-
-fs.rmSync(path.join(BUILDER, '.work'), { recursive: true, force: true })
-fs.mkdirSync(path.dirname(WORK), { recursive: true })
-git(['clone', '--quiet', '--shared', '--no-checkout', SUBMODULE, WORK])
-git(['-C', WORK, '-c', 'advice.detachedHead=false', 'checkout', '--quiet', '--detach', sha])
-
-const patchFiles = fs.existsSync(PATCHES)
-  ? fs.readdirSync(PATCHES).filter((f) => f.endsWith('.patch')).sort()
-  : []
-const patches = {}
-for (const f of patchFiles) {
-  const file = path.join(PATCHES, f)
-  const r = git(['-C', WORK, 'apply', '--3way', '--whitespace=nowarn', file], { allowFail: true })
-  if (r.status !== 0) die(`patch ${f} does not apply to upstream ${sha.slice(0, 7)}:\n${r.stderr || r.stdout}`)
-  const conflicts = git(['-C', WORK, 'diff', '--name-only', '--diff-filter=U']).stdout.trim()
-  if (conflicts) die(`patch ${f} left conflicts in: ${conflicts.split('\n').join(', ')}`)
-  patches[f] = crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex')
-}
-log(`upstream ${sha.slice(0, 7)}, ${patchFiles.length} patch(es) applied${patchFiles.length ? ': ' + patchFiles.join(', ') : ''}`)
+if (!fs.existsSync(path.join(WORK, 'src', 'builder', 'Builder.tsx'))) die('builder/editor/src/builder/Builder.tsx is missing.')
+// The patch layer is gone: the sources are edited in place. A stray patch file would be silently ignored.
+if (fs.existsSync(PATCHES) && fs.readdirSync(PATCHES).some((f) => f.endsWith('.patch'))) die('builder/patches/*.patch is no longer applied; edit builder/editor/src directly.')
+const sourceSha256 = sourceHash()
+log(`sources: builder/editor (from pursae/Builder ${sha.slice(0, 7)})`)
 if (prepareOnly) process.exit(0)
 
 /* ---------- 3. Versions from the contract ---------- */
@@ -178,7 +180,7 @@ async function buildRuntime() {
 }
 
 function writeBuildInfo() {
-  const info = { upstreamSha: sha, patches, apiVersion, rendererVersion }
+  const info = { upstreamSha: sha, sourceSha256, apiVersion, rendererVersion }
   fs.writeFileSync(path.join(OUT, 'BUILD.json'), JSON.stringify(info, null, 2) + '\n')
 }
 
@@ -212,5 +214,5 @@ if (!watch) {
     }
     if (e.result?.close) e.result.close()
   })
-  log('watching builder/host and the patched upstream copy (restart after changing upstream/ or patches/)')
+  log('watching builder/host and builder/editor')
 }

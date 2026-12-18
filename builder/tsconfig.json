@@ -1,5 +1,5 @@
 {
-  "//": "Type check of the CMS host (host/) and its tests against the patched upstream copy in .work/upstream (prepared by `make builder`). Run: npm run typecheck",
+  "//": "Type check of the CMS host (host/) and its tests against the editor sources in editor/src. Run: npm run typecheck",
   "compilerOptions": {
     "target": "ES2022",
     "useDefineForClassFields": true,
@@ -7,7 +7,7 @@
     "module": "ESNext",
     "moduleResolution": "bundler",
     "skipLibCheck": true,
-    "paths": { "@/*": ["./.work/upstream/src/*"] },
+    "paths": { "@/*": ["./editor/src/*"] },
     "allowImportingTsExtensions": true,
     "resolveJsonModule": true,
     "isolatedModules": true,
@@ -17,5 +17,5 @@
     "strict": true,
     "noFallthroughCasesInSwitch": true
   },
-  "include": ["host", "test/host", "test/security", ".work/upstream/src/vite-env.d.ts"]
+  "include": ["host", "test/host", "test/security", "editor/src/vite-env.d.ts"]
 }

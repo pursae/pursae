@@ -12,6 +12,9 @@ under a new `## [x.y.z] - YYYY-MM-DD` heading, which `tools/release.sh` publishe
 
 ### Changed
 
+- **Pursae Web Builder: the editor sources are in the repository.** They live in `builder/editor/src` and are
+  edited in place; the `pursae/Builder` submodule and the 54 patches applied on every build are gone. The built
+  editor is unchanged. `BUILD.json` records a hash of the sources instead of the patch hashes.
 - **Headless REST API: a bad `page` is an error.** `GET /pursae/v1/headless/entries/{uid}` answers 400
   `rest_invalid_param` for a `page` that is empty, not a number or outside 1 to 1,000,000,000, as the delivery API
   does. It used to answer with page 1, so a client could read the first page again and again.
