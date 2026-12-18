@@ -231,6 +231,28 @@ func (s *Server) cfConnect(ctx context.Context, token string) (cfState, error) {
 	return st, nil
 }
 
+// cfLeave takes Pursae's rule and pages out of Cloudflare before the cache is switched off (automatic
+// mode): afterwards nothing purges the zone, and its copies would be shown for up to a week. The zone is
+// remembered without the rule, so switching the cache on again creates it anew (cfSyncRule).
+func (s *Server) cfLeave(ctx context.Context) error {
+	st := s.cfLoadState()
+	if s.cfMode() != cfModeAPI || st.Zone == "" {
+		return nil
+	}
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), time.Minute)
+	defer cancel()
+	token := s.revealSecret(s.settings.String("wpgo_cf_token"))
+	ruleErr := cfRemoveRule(ctx, token, st)
+	if ruleErr == nil {
+		st.Ruleset, st.Rule = "", ""
+	}
+	// The expression is forgotten either way: turning the cache on again writes the rule anew (cfSyncRule),
+	// also when its removal failed and the user then deleted it by hand.
+	st.Expr = ""
+	ruleErr = errors.Join(ruleErr, s.cfSaveState(ctx, st))
+	return errors.Join(ruleErr, cfPurgeTags(ctx, token, st.Zone, []string{cache.EdgeAllTag(cfTagPrefix(st.Host))}))
+}
+
 // cfSyncRule updates the rule in the background when the cache's exclusions changed.
 func (s *Server) cfSyncRule() {
 	s.cfRefreshRanges()

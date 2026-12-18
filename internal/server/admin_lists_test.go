@@ -335,7 +335,7 @@ func TestRevisionsAndEditorMetaboxes(t *testing.T) {
 
 	// The editor: Revisions box and publish-box row, hidden metaboxes, Custom Fields, nonces.
 	_, body, _ := get(t, c, base+"/wp-admin/post?post="+id+"&action=edit")
-	for _, want := range []string{`id="revisionsdiv" class="postbox hide-if-js"`, `<ul class="post-revisions hide-if-no-js">`, `Revisions: <b>2</b>`,
+	for _, want := range []string{`id="revisionsdiv" class="postbox hide-if-js"`, `<ul class="post-revisions hide-if-no-js">`, `Revisions: <b>3</b>`,
 		`<span aria-hidden="true">Browse</span>`, `id="postcustom" class="postbox hide-if-js"`, `id="metakeyinput" name="metakeyinput"`, `data-wp-lists="add:the-list:newmeta"`,
 		`id="trackbacksdiv" class="postbox hide-if-js"`, `name="trackback_url" id="trackback_url"`, `id="commentstatusdiv" class="postbox hide-if-js"`,
 		`id="slugdiv" class="postbox hide-if-js"`, `id="closedpostboxesnonce"`, `class="hide-postbox-tog" name="slugdiv-hide"`, `id="categorydiv" class="postbox">`} {
@@ -346,8 +346,8 @@ func TestRevisionsAndEditorMetaboxes(t *testing.T) {
 	latest := attr(t, body, `href="/wp-admin/revision\?revision=(\d+)"><span aria-hidden="true">Browse</span>`)
 	var count int
 	_ = pool.QueryRow(ctx, `SELECT count(*) FROM post_revisions WHERE post_id = $1 AND NOT is_autosave`, id).Scan(&count)
-	if count != 2 { // the first save of an auto-draft records no revision
-		t.Fatalf("revisions = %d, want 2", count)
+	if count != 3 { // the first save of an auto-draft records none; the first update keeps that original too
+		t.Fatalf("revisions = %d, want 3", count)
 	}
 
 	// revision.php: the diff of the latest revision against the one before it.
@@ -378,10 +378,10 @@ func TestRevisionsAndEditorMetaboxes(t *testing.T) {
 	}
 	var title, content string
 	_ = pool.QueryRow(ctx, `SELECT title, content FROM posts WHERE id = $1`, id).Scan(&title, &content)
-	if title != "Draft two" || content != "First line.\n\nSecond line changed." {
+	if title != "Draft one" || content != "First line.\n\nSecond line." {
 		t.Errorf("after restore: %q %q", title, content)
 	}
-	if _, body, _ := get(t, c, base+loc); !strings.Contains(body, "Post restored to revision from") || !strings.Contains(body, "Revisions: <b>3</b>") {
+	if _, body, _ := get(t, c, base+loc); !strings.Contains(body, "Post restored to revision from") || !strings.Contains(body, "Revisions: <b>4</b>") {
 		t.Errorf("restore notice or new revision missing")
 	}
 	if code, _, _ := get(t, c, base+"/wp-admin/revision?revision=999999"); code != http.StatusNotFound {

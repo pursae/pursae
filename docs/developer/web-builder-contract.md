@@ -897,7 +897,9 @@ elements by id; a class edit shows on every page at once, without publishing the
   `[data-wb-cls~="<id>"]:not(#_):not(#_)[:state]{…}`, every declaration `!important`, devices
   `@container` 1023 / 639. An element's own local styles have the same specificity and come later, so
   they win over its classes; between classes the later id wins.
-- REST `GET web-builder/v2/classes` (`edit_posts`) → `{classes}`; `PUT` `{classes}` replaces them all
+- REST `GET web-builder/v2/classes` (`edit_posts`) → `{classes}`; `PUT` `{classes, base?}` applies the
+  changes from `base` (the classes the client started from) to the stored ones and answers the result, so two
+  open editors keep each other's classes; without `base` it replaces them all
   (`edit_theme_options`; 422 `wb_bad_classes` with `problems`, or when the sanitizer would change the
   stylesheet), purges the page cache.
 - Boot: `site.classes` for every editor user, `site.classesEditable` with `edit_theme_options`.
@@ -906,7 +908,7 @@ elements by id; a class edit shows on every page at once, without publishing the
   *Class from these styles* (moves the element's own local styles into the new class). While a class
   is edited the rows write the class; its name and *Delete* are above them. The editor keeps its edits
   in `doc.wbClasses`, a working copy the host never saves with the page; publishing the page sends it
-  with `PUT classes` when it differs from the stored classes. Without `edit_theme_options` classes can
+  with `PUT classes` when it differs from what this editor loaded or last saved. Without `edit_theme_options` classes can
   only be applied and removed.
 - MCP: `web_builder_catalog` lists the classes (`classes: [{id, name}]`); build specs and the
   `update` op take `cls` (merged per key, `null` removes one); `duplicate` renames item keys;

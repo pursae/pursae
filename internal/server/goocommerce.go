@@ -640,8 +640,10 @@ func (s *Server) gooHourly(ctx context.Context) error {
 		return nil
 	}
 	if mins := s.gooOptInt("hold_stock_minutes"); mins > 0 && s.gooManageStock() {
-		rows, err := s.store.Pool.Query(ctx, `SELECT id FROM goo_orders WHERE type = 'shop_order' AND status = 'pending' AND created_via = 'checkout'
-			AND date_modified < now() - make_interval(mins => $1)`, mins)
+		// An order whose payment was confirmed but not finished (gooPayFinishApplying does that) is not unpaid.
+		rows, err := s.store.Pool.Query(ctx, `SELECT id FROM goo_orders o WHERE type = 'shop_order' AND status = 'pending' AND created_via = 'checkout'
+			AND date_modified < now() - make_interval(mins => $1)
+			AND NOT EXISTS (SELECT 1 FROM goo_payment_attempts a WHERE a.order_id = o.id AND a.status = 'paid' AND a.code LIKE $2)`, mins, gooPayApplying+"%")
 		if err == nil {
 			var ids []int64
 			for rows.Next() {

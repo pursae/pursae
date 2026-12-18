@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"log"
 	"net/http"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -17,7 +18,8 @@ import (
 // Ready parts: a site that turns Pursae Web Builder on (or imports a theme that lacks one) gets a live
 // header and footer straight away, so a beginner never starts from a site without navigation.
 //
-//   - The "Main menu" is created when the primary location holds no menu: "auto add" on (every new
+//   - When the primary location holds no menu it gets the one the site already shows as its main menu in
+//     another location (wbMainMenu), else a new "Main menu": "auto add" on (every new
 //     top-level page joins it) and the published top-level pages already there, a few of them.
 //   - Unless a site-wide site layout is live (it draws both regions), a header and a footer
 //     template are created from the editor's own starters (bundle __wbStarter,
@@ -133,6 +135,41 @@ func (s *Server) wbInternalREST(c *gin.Context, method, route string, body, out 
 	return s.mcpREST(c, method, route, body, out)
 }
 
+// wbMainLocationRE and wbOtherLocationRE tell a theme's main menu location ("menu-1", "header-menu",
+// "main") from its others ("footer", "social", "top-bar").
+var (
+	wbMainLocationRE  = regexp.MustCompile(`(?i)primary|main|header|menu-1$|nav`)
+	wbOtherLocationRE = regexp.MustCompile(`(?i)foot|social|secondary|legal|bottom|mobile|top-?bar|account|utility|expanded`)
+)
+
+// wbMainMenu is the menu a site on another theme shows as its main one: the menu with items in a main
+// location, else the only one assigned outside the footer, social links and the like; nil for none.
+func wbMainMenu(menus []*store.Menu) *store.Menu {
+	var rest []*store.Menu
+	for _, m := range menus {
+		if m.Count == 0 {
+			continue
+		}
+		other := false
+		for _, l := range m.Locations {
+			if wbOtherLocationRE.MatchString(l) {
+				continue
+			}
+			if wbMainLocationRE.MatchString(l) {
+				return m
+			}
+			other = true
+		}
+		if other {
+			rest = append(rest, m)
+		}
+	}
+	if len(rest) == 1 {
+		return rest[0]
+	}
+	return nil
+}
+
 // wbReadyMenu gives the primary location a "Main menu" when it has none.
 func (s *Server) wbReadyMenu(c *gin.Context) {
 	menus, err := s.store.Menus(c)
@@ -145,6 +182,12 @@ func (s *Server) wbReadyMenu(c *gin.Context) {
 				return
 			}
 		}
+	}
+	if m := wbMainMenu(menus); m != nil {
+		if err := s.store.SetMenuLocations(c, map[string]int64{"primary": m.ID}); err != nil {
+			log.Printf("web builder: ready menu location: %v", err)
+		}
+		return
 	}
 	name := s.__(c, "Main menu")
 	var id int64

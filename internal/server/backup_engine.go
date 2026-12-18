@@ -109,11 +109,13 @@ func bmgrToken() string {
 
 // ---------------------------------------------------------------- job bookkeeping
 
+var errBmgrBusy = errors.New("another backup or restore is still running")
+
 func (s *Server) bmgrStart(kind string) (*bmgrJob, error) {
 	s.bmgr.mu.Lock()
 	defer s.bmgr.mu.Unlock()
 	if s.bmgr.busy {
-		return nil, errors.New("another backup or restore is still running")
+		return nil, errBmgrBusy
 	}
 	if s.bmgr.jobs == nil {
 		s.bmgr.jobs = map[string]*bmgrJob{}

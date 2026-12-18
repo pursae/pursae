@@ -130,12 +130,16 @@ describe('global classes: host', () => {
     expect(request).not.toHaveBeenCalled()
     const next = { ...classes, c_new001: { label: 'New', v: [] } }
     await c.publish({ ...doc, wbClasses: next })
-    expect(request).toHaveBeenCalledWith('PUT', 'web-builder/v2/classes', { json: { classes: next } })
+    expect(request).toHaveBeenCalledWith('PUT', 'web-builder/v2/classes', { json: { classes: next, base: classes } })
     await c.publish({ ...doc, wbClasses: next })
     expect(request).toHaveBeenCalledTimes(1)
+    // The next save starts from what was sent, not from an answer holding another editor's classes.
+    await c.publish({ ...doc, wbClasses: {} })
+    expect(request).toHaveBeenLastCalledWith('PUT', 'web-builder/v2/classes', { json: { classes: {}, base: next } })
+    request.mockClear()
     const ro = new ClassesController({ rest: { request } as never, notify, editable: false, initial: classes })
     await ro.publish({ ...doc, wbClasses: next })
-    expect(request).toHaveBeenCalledTimes(1)
+    expect(request).not.toHaveBeenCalled()
     expect(stableJson({ b: 1, a: [2, { d: 1, c: 2 }] })).toBe('{"a":[2,{"c":2,"d":1}],"b":1}')
   })
 })

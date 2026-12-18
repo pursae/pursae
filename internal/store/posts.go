@@ -842,7 +842,8 @@ func insertPostTx(ctx context.Context, tx pgx.Tx, p *Post) error {
 	return nil
 }
 
-// UpdatePost writes every editable field and stores a revision of the previous content when it changed.
+// UpdatePost writes every editable field and stores a revision when the title, content or excerpt changed
+// (and, before the first one, a revision of what the post held until then).
 func (s *Store) UpdatePost(ctx context.Context, p *Post, editorID int64) error {
 	return pgx.BeginFunc(ctx, s.Pool, func(tx pgx.Tx) error { return UpdatePostTx(ctx, tx, p, editorID) })
 }
@@ -891,6 +892,15 @@ func UpdatePostTx(ctx context.Context, tx pgx.Tx, p *Post, editorID int64) error
 	}
 	changed := old.Title != p.Title || old.Content != p.Content || old.Excerpt != p.Excerpt
 	if changed && old.Status != "auto-draft" {
+		// A post without revisions (imported, written by the API, saved once): its original is kept first,
+		// as revisions hold what a save wrote and nothing else would remember the text this one replaces.
+		if old.Title != "" || old.Content != "" || old.Excerpt != "" {
+			if _, err = tx.Exec(ctx, `INSERT INTO post_revisions(post_id, author_id, title, excerpt, content, created_at)
+				SELECT $1, $2, $3, $4, $5, $6 WHERE NOT EXISTS (SELECT 1 FROM post_revisions WHERE post_id = $1 AND NOT is_autosave)`,
+				p.ID, nullable(old.AuthorID), old.Title, old.Excerpt, old.Content, old.ModifiedAt); err != nil {
+				return err
+			}
+		}
 		_, err = tx.Exec(ctx, `INSERT INTO post_revisions(post_id, author_id, title, excerpt, content)
 			VALUES ($1,$2,$3,$4,$5)`, p.ID, nullable(editorID), p.Title, p.Excerpt, p.Content)
 		if err == nil {

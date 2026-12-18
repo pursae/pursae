@@ -134,3 +134,62 @@ func TestWBMenuOrder(t *testing.T) {
 		t.Errorf("menu %q, want %q", strings.Join(got, "|"), want)
 	}
 }
+
+// A site whose theme already shows a menu in its own main location keeps that menu in the ready header.
+func TestWBReadyMenuKeepsSiteMenu(t *testing.T) {
+	ts, c, srv := testServerBuilderOff(t)
+	installAndLogin(t, ts, c)
+	ctx := context.Background()
+	add := func(name, loc string) int64 {
+		id, err := srv.store.CreateMenu(ctx, name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := srv.store.AddMenuItem(ctx, &store.EditItem{MenuID: id, Kind: "custom", Object: "custom", Status: "publish", URL: "/x", Label: name}); err != nil {
+			t.Fatal(err)
+		}
+		if err := srv.store.SetMenuLocations(ctx, map[string]int64{loc: id}); err != nil {
+			t.Fatal(err)
+		}
+		return id
+	}
+	add("Legal", "footer-menu")
+	site := add("Site", "menu-1")
+	togglePlugin(t, c, ts.URL, "activate")
+	menus, _ := srv.store.Menus(ctx)
+	if len(menus) != 2 {
+		t.Errorf("%d menus, want the site's two", len(menus))
+	}
+	for _, m := range menus {
+		if m.HasLocation("primary") != (m.ID == site) || (m.ID == site && !m.HasLocation("menu-1")) {
+			t.Errorf("menu %s: %v", m.Name, m.Locations)
+		}
+	}
+}
+
+func TestWBMainMenu(t *testing.T) {
+	menu := func(name string, count int, locs ...string) *store.Menu {
+		return &store.Menu{Name: name, Count: count, Locations: locs}
+	}
+	for name, tc := range map[string]struct {
+		menus []*store.Menu
+		want  string
+	}{
+		"none":              {nil, ""},
+		"footer and social": {[]*store.Menu{menu("F", 2, "footer"), menu("S", 2, "social")}, ""},
+		"footer navigation": {[]*store.Menu{menu("F", 2, "footer-nav")}, ""},
+		"empty main":        {[]*store.Menu{menu("M", 0, "main")}, ""},
+		"main":              {[]*store.Menu{menu("F", 2, "footer"), menu("M", 2, "main-menu")}, "M"},
+		"only other":        {[]*store.Menu{menu("X", 2, "left")}, "X"},
+		"two others":        {[]*store.Menu{menu("X", 2, "left"), menu("Y", 2, "right")}, ""},
+		"unassigned":        {[]*store.Menu{menu("X", 2)}, ""},
+	} {
+		got := ""
+		if m := wbMainMenu(tc.menus); m != nil {
+			got = m.Name
+		}
+		if got != tc.want {
+			t.Errorf("%s: %q, want %q", name, got, tc.want)
+		}
+	}
+}

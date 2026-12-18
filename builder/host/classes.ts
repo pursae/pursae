@@ -3,7 +3,9 @@
  *
  * The editor keeps its edits in doc.wbClasses, a working copy that never reaches the page's doc
  * (withoutClasses); publishing the page saves it with PUT web-builder/v2/classes when it differs
- * from what the server last answered, so a class edit goes live with the page it was made on.
+ * from what this editor last saved, so a class edit goes live with the page it was made on. The
+ * copy it started from goes along (base): the server applies only this editor's changes, so a class
+ * another open editor added in the meantime stays.
  */
 import type { DocState } from '@/builder/types'
 import type { LocalStyles } from '@/builder/localStyles'
@@ -35,19 +37,21 @@ export interface ClassesDeps {
 }
 
 export class ClassesController {
-  private saved: string
+  private base: LocalStyles
   constructor(private deps: ClassesDeps) {
-    this.saved = stableJson(deps.initial ?? {})
+    this.base = deps.initial ?? {}
   }
 
   /** Saves the doc's working copy when it changed; the page is published either way. */
   async publish(doc: DocState): Promise<void> {
     if (!this.deps.editable || !doc.wbClasses) return
-    const json = stableJson(doc.wbClasses)
-    if (json === this.saved) return
+    const next = doc.wbClasses
+    if (stableJson(next) === stableJson(this.base)) return
     try {
-      const r = await this.deps.rest.request<{ classes: LocalStyles }>('PUT', routes.classes(), { json: { classes: doc.wbClasses } })
-      this.saved = stableJson(r.data.classes ?? {})
+      await this.deps.rest.request<{ classes: LocalStyles }>('PUT', routes.classes(), { json: { classes: next, base: this.base } })
+      // Not the answer: it may hold another editor's classes, which the working copy lacks and the
+      // next save would then delete.
+      this.base = next
     } catch (err) {
       this.deps.notify({ tone: 'warning', message: tn('The classes could not be saved: {m}', { m: isRestError(err) ? err.message : String(err) }) })
     }

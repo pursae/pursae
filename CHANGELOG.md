@@ -18,6 +18,26 @@ under a new `## [x.y.z] - YYYY-MM-DD` heading, which `tools/release.sh` publishe
 
 ### Fixed
 
+- **Web Builder: opening an existing post no longer loses its text.** The first publish keeps the post's original in
+  its revisions (so does the first update of any imported post), blocks the server draws (latest posts, …) start as
+  the HTML they show, and a user who may not store the page's pictures or tables is told so instead of publishing an
+  empty page.
+- **Web Builder: turning it on keeps a blog's home page.** A home page that lists published posts is no longer
+  replaced by the "getting ready" page; the installer's sample post does not count.
+- **Web Builder: an author's element styles are published.** Colours and sizes set on single elements were dropped
+  when the publisher had no `unfiltered_html`; the page is now drawn on the server from the checked document.
+- **Web Builder: two open editors no longer delete each other's global classes.** `PUT web-builder/v2/classes` takes
+  `base` and applies only that editor's changes.
+- **Web Builder: "Make a site layout"** works with a header that ends in a script, style or comment, and with a footer
+  made as a copy of the header.
+- **Web Builder: activation uses the site's own main menu** instead of adding a new one, and "Start from a blank
+  design" opens your untouched blank draft again.
+- **Payments: a paid order can no longer stay "pending"** when the connection drops while the payment is applied; the
+  hourly check finishes it and asks about every open payment in turn.
+- **Backups: a scheduled backup may take up to 12 hours** (it was stopped after 10 minutes) and its result is always
+  recorded and mailed.
+- **Pursae Cache: turning the plugin off removes its Cloudflare rule and purges the zone.**
+
 - **iyzico: a refund with an unreadable answer is no longer reported as failed.** iyzico may have processed it,
   so the order screen now says the outcome is unknown and asks to check the iyzico panel before trying again.
   A same-day cancel with such an answer is not followed by a refund.

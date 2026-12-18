@@ -1122,8 +1122,20 @@ func (s *Server) pluginAction(c *gin.Context, action, slug string) {
 		c.Redirect(http.StatusFound, "/wp-admin/plugins?"+action+"=true")
 		return
 	case "wpgo-cache":
-		_ = s.settings.Set(c, map[string]any{"wpgo_cache_enabled": action == "activate"})
+		var left error
+		if action == "deactivate" {
+			left = s.cfLeave(c.Request.Context())
+		}
+		if err := s.settings.Set(c, map[string]any{"wpgo_cache_enabled": action == "activate"}); err != nil {
+			fail(err)
+			return
+		}
 		s.configureCache()
+		if left != nil {
+			slog.Warn("cloudflare: deactivating Pursae Cache", "err", left)
+			fail(fmt.Errorf("Pursae Cache was deactivated, but Cloudflare could not be cleaned up and may keep showing old pages: remove the rule that starts with “Pursae:” and purge the cache in Cloudflare's dashboard. %w", left))
+			return
+		}
 		c.Redirect(http.StatusFound, "/wp-admin/plugins?"+action+"=true")
 		return
 	case bmgrSlug: // Backup Manager

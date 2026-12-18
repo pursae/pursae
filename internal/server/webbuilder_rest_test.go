@@ -477,7 +477,7 @@ func TestWebBuilderRESTContributorForged(t *testing.T) {
 	h := render["html"].(string)
 	i := strings.LastIndex(h, "</div>")
 	render["html"] = h[:i] + `<script>alert(1)</script><img src="x.png" onerror="alert(2)"><a href="javascript:alert(3)">x</a><iframe data-wb-embed="e1" sandbox="allow-scripts" srcdoc="&lt;script&gt;parent.alert(4)&lt;/script&gt;"></iframe>` + h[i:]
-	render["css"] = "#x{color:red}"
+	render["css"] = ""
 	body := wbrPublishBody(doc, render, 0, "publish", nil)
 	body["utilityCss"] = "@import url(https://evil.test/x.css);.p-4{padding:1rem}"
 
@@ -521,6 +521,57 @@ func TestWebBuilderRESTContributorForged(t *testing.T) {
 	adminPage := wbrPost(t, srv, "page", "Admin Page", "draft", 1)
 	if code, _, _ := contrib.do(http.MethodGet, wbrDocPath(adminPage.ID, ""), nil, nil); code != http.StatusForbidden {
 		t.Errorf("contributor on admin page: %d", code)
+	}
+
+	// With section CSS the page is drawn on the server from the parsed doc: nothing of the forged
+	// render is stored.
+	render["css"] = "#x{color:red}"
+	body = wbrPublishBody(doc, render, 1, "publish", nil)
+	if code, v, _ = contrib.do(http.MethodPost, wbrDocPath(post.ID, "/publish"), body, nil); code != http.StatusOK {
+		t.Fatalf("contributor publish with css: %d %v", code, v)
+	}
+	if row, err = srv.store.WebBuilder().Doc(ctx, post.ID); err != nil {
+		t.Fatal(err)
+	}
+	for _, bad := range []string{"<script", "onerror", "javascript:", "srcdoc", "alert(", "x.png", "#x{", "p-4{"} {
+		if strings.Contains(row.HTML+row.CSS, bad) {
+			t.Errorf("server-drawn snapshot contains %q", bad)
+		}
+	}
+	if row.SnapshotUnfiltered {
+		t.Error("a contributor's server-drawn snapshot counts as unfiltered")
+	}
+}
+
+// The colours and sizes an author gives single elements (local styles) are on the published page.
+func TestWBAuthorLocalStyles(t *testing.T) {
+	srv, base, _ := wbrStart(t)
+	ctx := context.Background()
+	author := wbrUser(t, srv, base, "localau", "author")
+	u, _ := srv.store.UserByLoginOrEmail(ctx, "localau")
+	post := wbrPost(t, srv, "post", "Local Styles", "draft", u.ID)
+	doc, render := wbrFixture(t, "local")
+	if css, _ := render["css"].(string); !strings.Contains(css, "letter-spacing:-0.02em") {
+		t.Fatalf("fixture css: %q", css)
+	}
+	body := wbrPublishBody(doc, render, 0, "publish", nil)
+	body["utilityCss"] = ""
+	code, v, _ := author.do(http.MethodPost, wbrDocPath(post.ID, "/publish"), body, nil)
+	if code != http.StatusOK || strings.Contains(mustJSON(wbrObj(v)["stripped"]), webbuilder.StrippedCustomCSS) {
+		t.Fatalf("author publish: %d %v", code, v)
+	}
+	row, err := srv.store.WebBuilder().Doc(ctx, post.ID)
+	if err != nil || !strings.Contains(row.CSS, "letter-spacing:-0.02em") {
+		t.Fatalf("local styles lost: %v %q", err, row.CSS)
+	}
+	// The same over MCP and REST, where the server always draws the page.
+	body = wbrPublishBody(doc, map[string]any{}, 1, "publish", nil)
+	body["utilityCss"], body["serverRender"] = "", true
+	if code, v, _ := author.do(http.MethodPost, wbrDocPath(post.ID, "/publish"), body, nil); code != http.StatusOK {
+		t.Fatalf("server-rendered publish: %d %v", code, v)
+	}
+	if row, err := srv.store.WebBuilder().Doc(ctx, post.ID); err != nil || row.Rev != 2 || !strings.Contains(row.CSS, "letter-spacing:-0.02em") || row.SnapshotUnfiltered {
+		t.Fatalf("server-rendered local styles: %v rev %d unfiltered %v %q", err, row.Rev, row.SnapshotUnfiltered, row.CSS)
 	}
 }
 

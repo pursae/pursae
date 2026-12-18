@@ -443,6 +443,9 @@ func (s *Server) wbRESTAutosave(c *gin.Context, r *restRequest) {
 	if !ok {
 		return
 	}
+	if row, err := s.store.WebBuilder().Doc(c, p.ID); errors.Is(err, store.ErrNotFound) && s.wbStartStripped(c, p, row, res) {
+		return
+	}
 	_, pageJSON := wbPage(body.Page)
 	if l, ok := wbPageLoadedOf(body.Page); ok {
 		// The draft keeps what its session loaded, so a restored draft is compared with that on
@@ -713,6 +716,9 @@ func (s *Server) wbRESTPublish(c *gin.Context, r *restRequest) {
 	if !ok {
 		return
 	}
+	if s.wbStartStripped(c, p, row, res) {
+		return
+	}
 	// trusted: the snapshot is sanitized as an unfiltered_html author's. Without unfiltered_html a
 	// doc that kept stored privileged parts (res.Kept: an administrator's html or code sections or
 	// custom CSS) is drawn on the server from the parsed doc, never from the request's render: its
@@ -721,14 +727,17 @@ func (s *Server) wbRESTPublish(c *gin.Context, r *restRequest) {
 	// stops; any other render error is logged and the request's render is sanitized as usual (the html
 	// sections' frames and the custom CSS are then missing until an unfiltered_html user publishes; code
 	// sections are filled below either way).
+	// The same goes for a request with section CSS (the local styles of builder sections and the
+	// renderer's own rules): it cannot be told apart from custom CSS, so instead of dropping it the page
+	// is drawn from the parsed doc, whose only CSS is what the validator accepted.
 	trusted := unfiltered
 	switch {
 	case body.ServerRender:
 		if !s.wbServerRenderInto(c, p, res, &body) {
 			return
 		}
-		trusted = unfiltered || res.Kept
-	case !unfiltered && res.Kept:
+		trusted = true // drawn from the parsed doc
+	case !unfiltered && (res.Kept || strings.TrimSpace(body.Render.CSS) != ""):
 		if rr, err := s.wbServerRender(c, p, res); err == nil {
 			body.Render, body.UtilityCSS, trusted = *rr, "", true
 		} else if clientContext(c).Err() != nil {
