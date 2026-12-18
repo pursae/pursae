@@ -244,6 +244,54 @@ func TestBmgrRestoreChosenUsersMerges(t *testing.T) {
 	}
 }
 
+// The maintenance subscribers live in a table the plugin makes for itself: a restore on a site that never
+// made it creates it and brings the addresses, and a chosen table this site cannot hold is a warning.
+func TestBmgrRestoreRuntimeTables(t *testing.T) {
+	ts, c, srv := testServerBuilderOff(t)
+	installAndLogin(t, ts, c)
+	ctx := context.Background()
+	if err := srv.bmgrPluginAction(ctx, "activate"); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PURSAE_BACKUPS_DIR", t.TempDir())
+	pool := srv.store.Pool
+	if err := maintEnsureTable(ctx, srv.store); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(ctx, `INSERT INTO maintenance_subscribers (email, consent) VALUES ('ada@example.test', true)`); err != nil {
+		t.Fatal(err)
+	}
+	var archive string
+	bmgrRun(t, srv, "backup", func(j *bmgrJob) (err error) {
+		archive, err = srv.bmgrRunBackup(ctx, j, bmgrSelection{Categories: []string{"other"}, UserMode: "all"})
+		return err
+	})
+	if _, err := pool.Exec(ctx, `DROP TABLE maintenance_subscribers`); err != nil { // a new site: the plugin never ran
+		t.Fatal(err)
+	}
+	var job *bmgrJob
+	bmgrRun(t, srv, "restore", func(j *bmgrJob) error {
+		job = j
+		return srv.bmgrRunRestore(ctx, j, bmgrRestoreReq{File: archive, Categories: []string{"other"}, Me: 1})
+	})
+	var n int
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM maintenance_subscribers WHERE email = 'ada@example.test'`).Scan(&n); err != nil || n != 1 {
+		t.Fatalf("subscribers after the restore: %d %v", n, err)
+	}
+	if w := srv.bmgrJobByID(job.ID).Warnings; w != 0 {
+		t.Errorf("%d warnings", w)
+	}
+
+	m := &bmgrManifest{Format: 1, Tables: []bmgrTableInfo{{Name: "no_such_plugin_table", Category: "other", Rows: 3}, {Name: "empty_plugin_table", Category: "other"}}}
+	plan, _, err := srv.bmgrMakePlan(ctx, m, []string{"other"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(plan.Lost) != 1 || !strings.Contains(plan.Lost[0], "no_such_plugin_table (3 rows)") || len(plan.Notes) != 1 {
+		t.Errorf("lost %q, notes %q", plan.Lost, plan.Notes)
+	}
+}
+
 // Secrets sealed on the archive's site open on this one after a restore: a site restored elsewhere keeps
 // its mail password and its users' authenticator apps.
 func TestBmgrRestoreResealsSecrets(t *testing.T) {

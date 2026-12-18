@@ -640,6 +640,23 @@ type bmgrPlan struct {
 	Tables map[string]bool
 	Groups []string
 	Notes  []string
+	// Lost are the chosen tables with rows that this site has no table for: their rows are not
+	// restored, and the job ends with a warning instead of a plain note.
+	Lost []string
+}
+
+// bmgrEnsureRuntimeTables creates the tables a feature makes for itself (convertRuntimeTables: the
+// maintenance subscribers) that the archive holds in a chosen part and this site has not made yet, so
+// a restore on a new site brings their rows instead of skipping the table.
+func (s *Server) bmgrEnsureRuntimeTables(ctx context.Context, m *bmgrManifest, cats []string) error {
+	for _, t := range m.Tables {
+		if mk := convertRuntimeTables[t.Name]; mk != nil && contains(cats, t.Category) {
+			if err := mk(ctx, s.store.Pool); err != nil {
+				return fmt.Errorf("creating the table %s: %w", t.Name, err)
+			}
+		}
+	}
+	return nil
 }
 
 // bmgrMakePlan checks the archive against the live schema and works out what a restore replaces.
@@ -667,6 +684,8 @@ func (s *Server) bmgrMakePlan(ctx context.Context, m *bmgrManifest, cats []strin
 	for _, t := range m.Tables {
 		if chosen[t.Category] && sc.has(t.Name) {
 			plan.Tables[t.Name] = true
+		} else if chosen[t.Category] && t.Rows > 0 {
+			plan.Lost = append(plan.Lost, fmt.Sprintf("table %s (%d rows) does not exist on this site and is skipped: activate the plugin that makes it, then restore again", t.Name, t.Rows))
 		} else if chosen[t.Category] {
 			plan.Notes = append(plan.Notes, "table "+t.Name+" does not exist on this site and is skipped")
 		}
@@ -729,6 +748,9 @@ func (s *Server) bmgrRunRestore(ctx context.Context, j *bmgrJob, req bmgrRestore
 	if err != nil {
 		return err
 	}
+	if err := s.bmgrEnsureRuntimeTables(ctx, m, req.Categories); err != nil {
+		return err
+	}
 	plan, sc, err := s.bmgrMakePlan(ctx, m, req.Categories)
 	if err != nil {
 		return err
@@ -738,6 +760,10 @@ func (s *Server) bmgrRunRestore(ctx context.Context, j *bmgrJob, req bmgrRestore
 	}
 	for _, n := range plan.Notes {
 		s.bmgrLog(j, "note: %s", n)
+	}
+	for _, n := range plan.Lost {
+		s.bmgrUpdate(j, func(j *bmgrJob) { j.Warnings++ })
+		s.bmgrLog(j, "WARNING: %s", n)
 	}
 
 	s.bmgrProgress(j, "Verifying the archive", 1)
