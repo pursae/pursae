@@ -314,7 +314,7 @@ func (s *Server) renderBlockEditor(c *gin.Context, p *store.Post, isNew bool) {
 		"bodyPlaceholder":                                s.__(c, "Type / to choose a block"),
 		"autosaveInterval":                               60,
 		"richEditingEnabled":                             true,
-		"postLock":                                       map[string]any{"isLocked": false, "activePostLock": ""},
+		"postLock":                                       s.blockEditorPostLock(c, p, u),
 		"postLockUtils":                                  map[string]string{"nonce": s.nonce(c, "lock-post_"+itoa64(p.ID)), "unlockNonce": s.nonce(c, "update-post_"+itoa64(p.ID)), "ajaxUrl": "/wp-admin/admin-ajax"},
 		"supportsLayout":                                 theme.Settings != nil,
 		"supportsTemplateMode":                           false,
@@ -395,4 +395,30 @@ func (s *Server) editorPageTemplates(c *gin.Context, p *store.Post) map[string]s
 		out[o.Value] = o.Label
 	}
 	return out
+}
+
+// blockEditorPostLock is the postLock setting of edit-form-blocks.php: when the post is free (or the
+// editor followed the dialog's "Take over" link, get-post-lock with a lock-post nonce, as post.php
+// handles it) the lock is taken and its value given as activePostLock; when another user holds a
+// live lock the editor opens with the "currently editing" dialog naming that user.
+func (s *Server) blockEditorPostLock(c *gin.Context, p *store.Post, u *store.User) map[string]any {
+	_, takeover := c.GetQuery("get-post-lock")
+	if takeover && !s.checkNonceValue(c, c.Query("_wpnonce"), "lock-post_"+itoa64(p.ID)) {
+		takeover = false
+	}
+	if ok, err := s.wbTakeLock(c, p.ID, u.ID, takeover); err != nil || ok {
+		return map[string]any{"isLocked": false, "activePostLock": s.currentLockValue(c, p.ID)}
+	}
+	var lockUID int64
+	if v := s.currentLockValue(c, p.ID); v != "" {
+		lockUID, _, _ = wbParseLock(v)
+	}
+	details := map[string]any{"name": "Someone"}
+	if lu, err := s.store.UserByID(c, lockUID); err == nil {
+		details["name"] = wbUserName(lu)
+		if s.settings.Bool("show_avatars") {
+			details["avatar"] = s.avatarURL(c, lu.Email, 128)
+		}
+	}
+	return map[string]any{"isLocked": true, "user": details}
 }

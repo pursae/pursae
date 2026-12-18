@@ -892,6 +892,7 @@ func UpdatePostTx(ctx context.Context, tx pgx.Tx, p *Post, editorID int64) error
 	}
 	changed := old.Title != p.Title || old.Content != p.Content || old.Excerpt != p.Excerpt
 	if changed && old.Status != "auto-draft" {
+		autosave := ctx.Value(autosaveKey{}) != nil
 		// A post without revisions (imported, written by the API, saved once): its original is kept first,
 		// as revisions hold what a save wrote and nothing else would remember the text this one replaces.
 		if old.Title != "" || old.Content != "" || old.Excerpt != "" {
@@ -901,6 +902,9 @@ func UpdatePostTx(ctx context.Context, tx pgx.Tx, p *Post, editorID int64) error
 				return err
 			}
 		}
+		if autosave { // DOING_AUTOSAVE: wp_save_post_revision() stores nothing
+			return nil
+		}
 		_, err = tx.Exec(ctx, `INSERT INTO post_revisions(post_id, author_id, title, excerpt, content)
 			VALUES ($1,$2,$3,$4,$5)`, p.ID, nullable(editorID), p.Title, p.Excerpt, p.Content)
 		if err == nil {
@@ -908,6 +912,15 @@ func UpdatePostTx(ctx context.Context, tx pgx.Tx, p *Post, editorID int64) error
 		}
 	}
 	return err
+}
+
+type autosaveKey struct{}
+
+// AsAutosave marks ctx as an autosave (DOING_AUTOSAVE): UpdatePost then writes the post without a
+// new revision, so a draft autosaved once a minute does not push the saved versions out of the
+// history. The original text of a post that has no revision yet is still kept.
+func AsAutosave(ctx context.Context) context.Context {
+	return context.WithValue(ctx, autosaveKey{}, true)
 }
 
 // RevisionsLimit is how many revisions a post keeps (WP_POST_REVISIONS): PURSAE_POST_REVISIONS, default 25;
