@@ -1048,21 +1048,24 @@ func (s *Store) PostByOldSlug(ctx context.Context, slug string, year, month, day
 	// A containment test the posts_meta GIN index serves: every 404 runs this lookup, so it must not
 	// scan the table. recordOldSlug always writes an array, and {"k":["x"]} only matches an array holding "x".
 	probe, _ := json.Marshal(map[string]any{OldSlugMeta: []string{slug}})
-	args := []any{string(probe)}
+	// A single old slug stored as a plain string (an import from before the WXR importer kept them
+	// as a list) matches too.
+	plain, _ := json.Marshal(map[string]any{OldSlugMeta: slug})
+	args := []any{string(probe), string(plain)}
 	// meta ? '_wp_old_slug' adds nothing on PostgreSQL; on SQLite it is the term of the partial index
 	// posts_old_slug (migrations_sqlite/0120), which has no containment index.
 	sql := `SELECT ` + postCols + ` FROM posts WHERE type IN ('post','page') AND status = 'publish'
-		AND meta ? '_wp_old_slug' AND meta @> $1::jsonb`
+		AND meta ? '_wp_old_slug' AND (meta @> $1::jsonb OR meta @> $2::jsonb)`
 	if year != 0 {
 		args = append(args, PGZone(loc), year)
-		local := "(published_at AT TIME ZONE $2)"
-		sql += " AND extract(year FROM " + local + ") = $3"
+		local := "(published_at AT TIME ZONE $3)"
+		sql += " AND extract(year FROM " + local + ") = $4"
 		if month != 0 {
 			args = append(args, month)
-			sql += " AND extract(month FROM " + local + ") = $4"
+			sql += " AND extract(month FROM " + local + ") = $5"
 			if day != 0 {
 				args = append(args, day)
-				sql += " AND extract(day FROM " + local + ") = $5"
+				sql += " AND extract(day FROM " + local + ") = $6"
 			}
 		}
 	}

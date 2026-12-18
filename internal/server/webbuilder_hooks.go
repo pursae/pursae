@@ -116,7 +116,7 @@ func (s *Server) wbExportMeta(ctx context.Context, postID int64, postmeta func(k
 func (s *Server) wbImportDocs(ctx context.Context, u *store.User, postIDs []int64, urlMap map[string]string, ids wbImportIDs) []string {
 	var log []string
 	unfiltered := u != nil && u.Can("unfiltered_html", nil)
-	rep := wbURLReplacer(urlMap)
+	rep := wxrURLRewriterSized(urlMap, ids.Sizes)
 	wb := s.store.WebBuilder()
 	kept, templates := 0, 0
 	for _, id := range postIDs {
@@ -188,6 +188,8 @@ func (s *Server) wbImportDocs(ctx context.Context, u *store.User, postIDs []int6
 // display conditions and preview objects.
 type wbImportIDs struct {
 	Posts, Terms, Users map[int64]int64
+	// Sizes are the generated sizes of the imported files (old image-size URLs follow them).
+	Sizes map[string][]wxrSized
 }
 
 // wbImportTemplateMeta remaps the ids in an imported template's display conditions and preview
@@ -287,7 +289,7 @@ func wbImportPage(raw string) json.RawMessage {
 
 // wbURLReplacer replaces old URLs with new ones, longest first (so photo.jpg is not replaced
 // inside photo-300x200.jpg's own mapping).
-func wbURLReplacer(urlMap map[string]string) *strings.Replacer {
+func wbURLReplacer(urlMap map[string]string) *wxrURLRewriter {
 	return wxrURLReplacer(urlMap) // the same pairs as the content backfill, image-size stems included
 }
 
