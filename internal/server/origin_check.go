@@ -38,3 +38,25 @@ func (s *Server) siteHostIs(c *gin.Context, raw string) bool {
 	}
 	return false
 }
+
+// guestCachedFormOK accepts the post of a form a guest may have got from the page cache: a valid
+// nonce, or, for a guest, a request the browser marks as coming from this site (Sec-Fetch-Site
+// same-origin, or an Origin on this site). A cached page keeps its guest nonce for days after it
+// stopped being valid (and reloading serves the same copy); a guest has no identity a forged post
+// could act in. A request without those headers (a script posting blindly) still needs the nonce,
+// and so does a signed-in user (never served from the cache).
+func (s *Server) guestCachedFormOK(c *gin.Context, action string, nonces ...string) bool {
+	for _, n := range nonces {
+		if n != "" && s.checkNonceValue(c, n, action) {
+			return true
+		}
+	}
+	if currentUser(c) != nil || s.crossSitePost(c) {
+		return false
+	}
+	if strings.EqualFold(c.GetHeader("Sec-Fetch-Site"), "same-origin") {
+		return true
+	}
+	o := strings.TrimSpace(c.GetHeader("Origin"))
+	return o != "" && s.siteHostIs(c, o)
+}
