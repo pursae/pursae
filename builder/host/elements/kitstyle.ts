@@ -29,6 +29,8 @@ interface KitEntry {
   /** A save is in flight / failed. */
   saving: boolean
   error: string
+  /** The error is final (a conflict, no permission): the save is not retried until a reload. */
+  refused?: boolean
   /** The draft differs from the live override (publish makes it live). */
   pending: boolean
 }
@@ -137,53 +139,102 @@ export function setOverride(b: Pick<BuilderApi, 'doc' | 'dispatch'>, doc: DocSta
 
 const timers: Record<string, ReturnType<typeof setTimeout>> = {}
 const inflight: Record<string, Promise<void> | undefined> = {}
+/** Failed saves in a row per kit (the retry backoff). */
+const failures: Record<string, number> = {}
 let lastDoc: DocState | null = null
+let lastNotify: ((m: string) => void) | undefined
+/** The lasting notice of a save that is being retried (HostUi). */
+let retryNotice = 0
+
+/** Retry delays after a failed save that may pass (network, 5xx, 429); the last one repeats. */
+export const KIT_RETRY_MS = [5_000, 15_000, 30_000, 60_000]
+
+/** A refusal that sending the same draft again cannot fix: a conflict, no permission, a rejected body. */
+const isFinal = (err: unknown) => isRestError(err) && err.status >= 400 && err.status < 500 && ![408, 429].includes(err.status)
 
 function patchKit(slug: string, p: Partial<KitEntry>) {
   const cur = store.kits[slug]
   if (cur) emit({ kits: { ...store.kits, [slug]: { ...cur, ...p } } })
 }
 
-async function save(slug: string, notify?: (m: string) => void): Promise<void> {
+function schedule(slug: string, delay: number) {
+  clearTimeout(timers[slug])
+  timers[slug] = setTimeout(() => {
+    delete timers[slug]
+    inflight[slug] = save(slug, lastNotify).finally(() => (inflight[slug] = undefined))
+  }, delay)
+}
+
+async function save(slug: string, notify?: (m: string) => void, opts: { keepalive?: boolean } = {}): Promise<void> {
   const h = host()
   const e = store.kits[slug]
-  if (!h || !e || !lastDoc) return
+  if (!h || !e || !lastDoc || e.refused) return
   const want = overrideOf(lastDoc, slug)
   if (sameOverride(want, e.saved)) return
   patchKit(slug, { saving: true, error: '' })
   try {
-    const r = await h.rest.request<OverrideView>('PUT', kitRoute(slug, '/override'), { json: { draft: want, base: e.version } })
+    const r = await h.rest.request<OverrideView>('PUT', kitRoute(slug, '/override'), { json: { draft: want, base: e.version }, keepalive: opts.keepalive })
+    failures[slug] = 0
     patchKit(slug, { saved: want, version: r.data.draftVersion, live: asOverride(r.data.live), pending: !!r.data.pending, saving: false })
+    if (retryNotice && !Object.values(store.kits).some((k) => k.error)) {
+      h.ui.dismiss(retryNotice)
+      retryNotice = 0
+    }
+    // An edit made while this save was in flight is sent next.
+    if (lastDoc && !sameOverride(overrideOf(lastDoc, slug), want)) schedule(slug, 600)
   } catch (err) {
-    const msg = isRestError(err, 'wb_kit_override_conflict')
-      ? t('The design’s classes or variables were changed in another editor. Reload to see their changes.')
-      : isRestError(err)
-        ? err.message
-        : t('The design’s classes and variables could not be saved.')
+    if (isFinal(err)) {
+      const msg = isRestError(err, 'wb_kit_override_conflict')
+        ? t('The design’s classes or variables were changed in another editor. Reload to see their changes.')
+        : isRestError(err)
+          ? err.message
+          : t('The design’s classes and variables could not be saved.')
+      patchKit(slug, { saving: false, error: msg, refused: true })
+      notify?.(msg)
+      return
+    }
+    // The connection or the server failed: the edit stays pending and is sent again (backoff); a
+    // lasting notice says so (the page itself may show "saved": its draft does not hold these edits).
+    const n = failures[slug] ?? 0
+    failures[slug] = n + 1
+    const msg = t('The design’s classes and variables could not be saved. Check your connection; saving is retried.')
     patchKit(slug, { saving: false, error: msg })
-    notify?.(msg)
+    if (!retryNotice) retryNotice = h.ui.notify({ key: 'kits', tone: 'error', message: msg })
+    if (!opts.keepalive) schedule(slug, KIT_RETRY_MS[Math.min(n, KIT_RETRY_MS.length - 1)])
   }
 }
 
 /** Sends the working copies that differ from the server's drafts (debounced). */
 export function syncKits(doc: DocState, notify?: (m: string) => void) {
   lastDoc = doc
+  lastNotify = notify
   for (const slug of Object.keys(store.kits)) {
     // A refused save (a conflict, no permission) is not retried: the message asked for a reload.
-    if (store.kits[slug].error || sameOverride(overrideOf(doc, slug), store.kits[slug].saved)) continue
-    clearTimeout(timers[slug])
-    timers[slug] = setTimeout(() => {
-      inflight[slug] = save(slug, notify).finally(() => (inflight[slug] = undefined))
-    }, 600)
+    // One that failed on the way (network, server) is retried by its own timer; a new edit sends it sooner.
+    if (store.kits[slug].refused || sameOverride(overrideOf(doc, slug), store.kits[slug].saved)) continue
+    if (inflight[slug]) continue // save() sends the newer copy when it is done
+    schedule(slug, 600)
   }
 }
 
-/** Saves now what is pending. */
-export async function flushKits() {
-  for (const slug of Object.keys(timers)) {
+/**
+ * Whether a class or variable edit has not reached the server: waiting to be sent, on its way, or
+ * failed (the editor warns before the tab closes).
+ */
+export function kitsPending(): boolean {
+  if (Object.keys(timers).length || Object.values(inflight).some(Boolean)) return true
+  if (!lastDoc) return false
+  return Object.entries(store.kits).some(([slug, e]) => !sameOverride(overrideOf(lastDoc!, slug), e.saved))
+}
+
+/** Saves now what is pending; keepalive: the requests outlive the page (pagehide). */
+export async function flushKits(opts: { keepalive?: boolean } = {}) {
+  const slugs = new Set([...Object.keys(timers), ...(lastDoc ? Object.keys(store.kits).filter((k) => !sameOverride(overrideOf(lastDoc!, k), store.kits[k].saved)) : [])])
+  for (const slug of slugs) {
     clearTimeout(timers[slug])
     delete timers[slug]
-    await save(slug)
+    if (inflight[slug] && !opts.keepalive) await inflight[slug]
+    await save(slug, undefined, opts)
   }
   await Promise.all(Object.values(inflight))
 }

@@ -907,8 +907,10 @@ elements by id; a class edit shows on every page at once, without publishing the
   classes (click edits the class, × removes it), a picker of the site's other classes, *New class* /
   *Class from these styles* (moves the element's own local styles into the new class). While a class
   is edited the rows write the class; its name and *Delete* are above them. The editor keeps its edits
-  in `doc.wbClasses`, a working copy the host never saves with the page; publishing the page sends it
-  with `PUT classes` when it differs from what this editor loaded or last saved. Without `edit_theme_options` classes can
+  in `doc.wbClasses`, a working copy the host never publishes with the page; publishing the page sends it
+  with `PUT classes` when it differs from what this editor loaded or last saved. While it differs, the
+  autosaved draft carries it with the classes it started from (`wbClassesBase`), so unpublished class
+  edits survive a reload; a restored draft's edits are applied over the classes stored now. Without `edit_theme_options` classes can
   only be applied and removed.
 - MCP: `web_builder_catalog` lists the classes (`classes: [{id, name}]`); build specs and the
   `update` op take `cls` (merged per key, `null` removes one); `duplicate` renames item keys;

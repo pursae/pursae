@@ -61,7 +61,7 @@ describe('RevisionsController', () => {
     })
     const stop = vi.fn()
     const reload = vi.fn()
-    const c = new RevisionsController({ rest: r, postId: 42, baseRev: () => 3, stop, reload, ask: async () => true })
+    const c = new RevisionsController({ rest: r, postId: 42, baseRev: () => 3, pause: async () => undefined, resume: vi.fn(), stop, reload, ask: async () => true })
     c.open()
     await c.load()
     expect(c.getState().items).toHaveLength(1)
@@ -73,9 +73,91 @@ describe('RevisionsController', () => {
 
   it('does nothing when the user cancels', async () => {
     const { m, rest: r } = rest({})
-    const c = new RevisionsController({ rest: r, postId: 42, baseRev: () => 3, stop: vi.fn(), reload: vi.fn(), ask: async () => false })
+    const c = new RevisionsController({ rest: r, postId: 42, baseRev: () => 3, pause: async () => undefined, resume: vi.fn(), stop: vi.fn(), reload: vi.fn(), ask: async () => false })
     await c.restore({ id: 7, rev: 2, author: { id: 1, name: 'A' }, date: '', title: '', renderer: 1 })
     expect(m.calls).toHaveLength(0)
+  })
+})
+
+describe('RevisionsController: a failed restore (scan 2026-12-17)', () => {
+  it('keeps the editor saving: autosaves resume, nothing is stopped', async () => {
+    const PUT = 'web-builder/v2/documents/42/autosave'
+    const m = mockFetch({
+      'POST web-builder/v2/documents/42/revisions/7/restore': { status: 500, json: { code: 'boom', message: 'Server error', data: { status: 500 } } },
+      [`PUT ${PUT}`]: { json: { savedAt: 'x', rev: 1 } },
+    })
+    const host = createCmsHost(makeBoot({ rev: 1 }), { fetch: m.fetch, local: null })
+    const reload = vi.fn()
+    const c = new RevisionsController({
+      rest: host.rest,
+      postId: 42,
+      baseRev: () => host.session.baseRev,
+      pause: async () => {
+        await host.autosaver.flush()
+        host.autosaver.hold(true)
+      },
+      resume: () => host.autosaver.hold(false),
+      stop: () => host.session.stop('reload'),
+      reload,
+      ask: async () => true,
+    })
+    await c.restore({ id: 7, rev: 1, author: { id: 1, name: 'A' }, date: '', title: '', renderer: 1 })
+    expect(c.getState().error).not.toBe('')
+    expect(c.getState().restoring).toBe(0)
+    expect(reload).not.toHaveBeenCalled()
+    expect(host.session.stopped).toBeNull()
+    // The next edit reaches the server (before the fix it "saved" without a request).
+    await host.autosaver.save(makeDoc('after'), PAGE)
+    await host.autosaver.flush()
+    expect(m.find('PUT', PUT)).toHaveLength(1)
+  })
+
+  it('holds autosaves during the restore and stops them once it succeeded', async () => {
+    const order: string[] = []
+    const { rest: r } = rest({ 'POST web-builder/v2/documents/42/revisions/7/restore': () => (order.push('restore'), { json: {} }) })
+    const c = new RevisionsController({
+      rest: r,
+      postId: 42,
+      baseRev: () => 3,
+      pause: async () => void order.push('pause'),
+      resume: () => order.push('resume'),
+      stop: () => order.push('stop'),
+      reload: () => order.push('reload'),
+      ask: async () => true,
+    })
+    await c.restore({ id: 7, rev: 2, author: { id: 1, name: 'A' }, date: '', title: '', renderer: 1 })
+    expect(order).toEqual(['pause', 'restore', 'stop', 'reload'])
+  })
+})
+
+describe('Publish stays enabled for host-side changes (scan 2026-12-17)', () => {
+  it('a new or cleared schedule date is a change to publish', () => {
+    const s = new ScheduleController(makeBoot({ status: 'future', date: LATER }), () => NOW)
+    expect(s.changed()).toBe(false)
+    s.clear() // "publish now"
+    expect(s.changed()).toBe(true)
+    s.schedule(LATER)
+    expect(s.changed()).toBe(false)
+    s.schedule('2026-12-24T09:00:00Z')
+    expect(s.changed()).toBe(true)
+    s.published('future', '2026-12-24T09:00:00Z')
+    expect(s.changed()).toBe(false)
+    const live = new ScheduleController(makeBoot({ status: 'publish' }), () => NOW)
+    expect(live.changed()).toBe(false)
+    live.schedule(LATER)
+    expect(live.changed()).toBe(true)
+  })
+
+  it('a page awaiting review can be published as is by a user allowed to publish', async () => {
+    const m = mockFetch({ [`POST ${PUBLISH}`]: { json: { rev: 2, status: 'publish', permalink: 'https://example.test/home/', revisionId: 9, modified: 'x', stripped: [] } } })
+    const host = createCmsHost(makeBoot({ status: 'pending' }), { fetch: m.fetch, local: null, loadRenderer: async () => ({ renderStaticAsync: vi.fn(async () => RENDER) }) })
+    expect(host.publishPending?.get()).toBe(true)
+    await host.publish({ doc: makeDoc(), page: PAGE })
+    expect(host.publishPending?.get()).toBe(false)
+    const b = makeBoot({ status: 'pending' })
+    const author = createCmsHost({ ...b, caps: { ...b.caps, publish: false } }, { local: null })
+    expect(author.publishPending?.get()).toBe(false)
+    expect(createCmsHost(makeBoot({ status: 'publish' }), { local: null }).publishPending?.get()).toBe(false)
   })
 })
 

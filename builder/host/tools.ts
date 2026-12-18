@@ -62,12 +62,23 @@ export interface ScheduleState {
 export class ScheduleController extends Store<ScheduleState> {
   /** Pages and posts only: a template is live or disabled, a private page stays private. */
   readonly available: boolean
+  /** The date the server has (as opened, or as last published); "" = none. */
+  private baseline: string
 
   constructor(boot: Pick<Boot, 'document' | 'template' | 'caps'>, private now: () => number = Date.now) {
     const d = boot.document
     const at = d.status === 'future' && d.date ? d.date : ''
     super({ open: false, at })
+    this.baseline = this.pending()
     this.available = !boot.template && d.status !== 'private' && !!boot.caps.publish
+  }
+
+  /**
+   * The schedule differs from what the server has: a new date, or "publish now" on a scheduled
+   * page. The next publish sends it, so Publish is enabled even without an edit.
+   */
+  changed(): boolean {
+    return this.available && this.pending() !== this.baseline
   }
 
   open = () => this.set({ open: true })
@@ -89,7 +100,9 @@ export class ScheduleController extends Store<ScheduleState> {
 
   /** After a publish: a scheduled page keeps its date, anything else drops it. */
   published(status: string, date?: string) {
-    this.set({ at: status === 'future' && date ? date : '' })
+    const at = status === 'future' && date ? date : ''
+    this.baseline = at && Date.parse(at) > this.now() ? at : ''
+    this.set({ at })
   }
 }
 
@@ -109,7 +122,14 @@ export interface RevisionsDeps {
   postId: number
   /** The rev the editor's work is based on (RestoreRequest.baseRev). */
   baseRev: () => number
-  /** Stops autosaves before the restore (the restored draft must not be overwritten). */
+  /**
+   * Holds autosaves while the restore is in flight (the restored draft must not be overwritten);
+   * waits for a save already under way.
+   */
+  pause: () => Promise<void>
+  /** The restore failed: autosaves go on (a change held back meanwhile is saved now). */
+  resume: () => void
+  /** The restore succeeded: no autosave may follow before the reload. */
   stop: () => void
   reload: () => void
   ask: (message: string) => Promise<boolean>
@@ -148,13 +168,17 @@ export class RevisionsController extends Store<RevisionsState> {
     if (this.state.restoring) return
     if (!(await this.d.ask(t('Load revision {rev} into the editor? Your unpublished changes are replaced; the page stays as it is until you publish.', { rev: rev.rev })))) return
     this.set({ restoring: rev.id, error: '' })
-    this.d.stop()
+    await this.d.pause()
     try {
       await this.d.rest.request('POST', routes.revisionRestore(this.d.postId, rev.id), { json: { baseRev: this.d.baseRev() } })
-      this.d.reload()
     } catch (e) {
+      // Nothing was restored: the editor keeps saving the work on screen (never a silent stop).
+      this.d.resume()
       this.set({ restoring: 0, error: errorText(e, t('The revision could not be restored.')) })
+      return
     }
+    this.d.stop()
+    this.d.reload()
   }
 }
 

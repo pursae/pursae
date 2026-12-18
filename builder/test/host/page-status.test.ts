@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { doneLabel, isUnpublished, statusLabel } from '@/builder/pageStatus'
+import { doneLabel, isUnpublished, publishDirty, statusLabel } from '@/builder/pageStatus'
 import { setLocale } from '@/builder/i18n'
 
 afterEach(() => setLocale('en'))
@@ -28,6 +28,16 @@ describe('top bar page status (patch 0025)', () => {
   it('keeps the old dirty-only labels without a host status', () => {
     expect(statusLabel(undefined, true).text).toBe('Draft')
     expect(statusLabel(undefined, false).text).toBe('Published')
+  })
+
+  it('counts a page settings change and a host-side change as unpublished (scan 2026-12-17)', () => {
+    const base = { rev: 3, publishedRev: 3, pageJson: '{"title":"A"}', publishedPageJson: '{"title":"A"}' }
+    expect(publishDirty(base)).toBe(false)
+    expect(publishDirty({ ...base, rev: 4 })).toBe(true)
+    // Only the title (or address, description, layout…) changed: Publish must be enabled.
+    expect(publishDirty({ ...base, pageJson: '{"title":"B"}' })).toBe(true)
+    // A schedule date or a page awaiting review (BuilderHost.publishPending).
+    expect(publishDirty({ ...base, hostPending: true })).toBe(true)
   })
 
   it('is translated', () => {
