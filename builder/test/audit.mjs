@@ -95,8 +95,8 @@ if (manifest) {
 }
 if (buildInfo) {
   if (!/^[0-9a-f]{40}$/.test(buildInfo.upstreamSha ?? '')) fail('BUILD.json upstreamSha is not a commit SHA')
-  if (!buildInfo.patches || typeof buildInfo.patches !== 'object' || Array.isArray(buildInfo.patches)) fail('BUILD.json patches must be an object')
-  else for (const [k, v] of Object.entries(buildInfo.patches)) if (!/^[0-9a-f]{64}$/.test(v)) fail(`BUILD.json patch ${k} has no sha256`)
+  if (!/^[0-9a-f]{64}$/.test(buildInfo.sourceSha256 ?? '')) fail('BUILD.json sourceSha256 is not a sha256')
+  if ('patches' in buildInfo) fail('BUILD.json still lists patches; rebuild (make builder)')
   for (const k of ['apiVersion', 'rendererVersion']) if (!Number.isInteger(buildInfo[k]) || buildInfo[k] < 1) fail(`BUILD.json ${k} must be a positive integer`)
 }
 

@@ -1,0 +1,416 @@
+/*
+ * Styles shared by the editor canvas and the published page (theme tokens, rich text, badges), plus the
+ * published page's own rules (.wb-page root, data-wb-* behaviours, CSS stand-ins for editor animations).
+ * Imported by src/index.css (editor) and by live/site.css (the page stylesheet built per release).
+ * Content stays readable without JavaScript: every rule that hides content is scoped to .wb-js.
+ */
+@theme {
+  --font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+  --font-serif: 'Instrument Serif', Georgia, serif;
+  --color-ink-950: #0c0d0f;
+  --color-ink-900: #131417;
+  --color-ink-850: #17181c;
+  --color-ink-800: #1c1d22;
+  --color-ink-750: #22242a;
+  --color-ink-700: #2a2c33;
+  --color-ink-600: #393c45;
+  --color-ink-500: #5b5f6a;
+  --color-ink-400: #8a8f9a;
+  --color-ink-300: #b1b5be;
+  --color-ink-200: #d7d9de;
+  --color-ink-100: #eef0f3;
+  --color-accent: #5b7cfa;
+  --color-accent-soft: #93abff;
+  --ease-soft: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Rich text (b, i, u, s, code, a, ul/ol) in canvas elements and inspector fields */
+.rt a {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-thickness: from-font;
+  text-underline-offset: 0.18em;
+}
+.rt code {
+  padding: 0.08em 0.32em;
+  border-radius: 4px;
+  background: color-mix(in srgb, currentColor 11%, transparent);
+  font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+  font-size: 0.88em;
+}
+.rt ul,
+.rt ol {
+  margin: 0.35em 0;
+  padding-left: 1.35em;
+}
+.rt ul {
+  list-style: disc;
+}
+.rt ol {
+  list-style: decimal;
+}
+.dot-badge::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 99px;
+  background: #4ade80;
+  box-shadow: 0 0 0 3px rgb(74 222 128 / 0.25);
+}
+
+/* ---------- Published page ---------- */
+.wb-page {
+  container-type: inline-size;
+  container-name: canvas;
+  /* Same text rendering as the editor canvas (index.css sets it on the editor's body). */
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+.wb-page button {
+  cursor: pointer;
+}
+/* Same look as the editor's preview (basic mode): editable elements are plain boxes. */
+.wb-page .sf,
+.wb-page .ed {
+  position: relative;
+}
+.wb-page .ed {
+  border-radius: 6px;
+  box-shadow: none !important;
+}
+/* An open menu panel overlays the sections below: lift its section (sections stack by order and z-index). */
+.wb-page .sf:has(details[data-wb-menu][open]) {
+  z-index: 60 !important;
+}
+.wb-page summary {
+  list-style: none;
+}
+.wb-page summary::-webkit-details-marker {
+  display: none;
+}
+/* Tabs: without JavaScript every panel shows, stacked. */
+.wb-js .wb-page [data-wb-inactive] {
+  display: none;
+}
+
+/* Motion (data-wb-*): sticky and hover are CSS only; entrances need the runtime. */
+.wb-page [data-wb-sticky] {
+  position: sticky;
+  top: 0;
+  z-index: 6;
+}
+@media (prefers-reduced-motion: no-preference) {
+  /* Entrance targets wait hidden for the runtime; a failsafe shows them if it never runs. */
+  .wb-js [data-wb-motion]:not(.wb-in) {
+    opacity: 0;
+    animation: wb-reveal 0s 3s forwards;
+  }
+  .wb-page [data-wb-hover-on='self'],
+  .wb-page [data-wb-hover-on='items'] :is([data-wb-grid] > *, .cell) {
+    transition:
+      translate 0.4s cubic-bezier(0.22, 1, 0.36, 1),
+      scale 0.4s cubic-bezier(0.22, 1, 0.36, 1),
+      box-shadow 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .wb-page [data-wb-hover-on='self']:hover {
+    z-index: 3;
+  }
+  .wb-page [data-wb-hover='lift'][data-wb-hover-on='self']:hover,
+  .wb-page [data-wb-hover='lift'][data-wb-hover-on='items'] :is([data-wb-grid] > *, .cell):hover {
+    translate: 0 -6px;
+    box-shadow: 0 24px 48px -24px rgb(0 0 0 / 0.35) !important;
+  }
+  .wb-page [data-wb-hover='scale'][data-wb-hover-on='self']:hover {
+    scale: 1.015;
+  }
+  .wb-page [data-wb-hover='scale'][data-wb-hover-on='items'] :is([data-wb-grid] > *, .cell):hover {
+    scale: 1.04;
+  }
+  .wb-page [data-wb-hover='glow'][data-wb-hover-on='self']:hover {
+    box-shadow:
+      inset 0 0 0 1px color-mix(in srgb, var(--brand) 40%, transparent),
+      inset 0 0 140px -40px color-mix(in srgb, var(--brand) 55%, transparent);
+  }
+  .wb-page [data-wb-hover='glow'][data-wb-hover-on='items'] :is([data-wb-grid] > *, .cell):hover {
+    box-shadow:
+      0 0 0 1px color-mix(in srgb, var(--brand) 45%, transparent),
+      0 18px 50px -18px color-mix(in srgb, var(--brand) 65%, transparent) !important;
+  }
+
+  /* Endless decorative loops (the editor runs them with motion/react). */
+  .wb-spin {
+    animation: wb-spin 90s linear infinite;
+  }
+  .wb-float {
+    animation: wb-float 7s ease-in-out infinite;
+  }
+  .wb-pulse {
+    animation: wb-pulse 6s ease-in-out infinite;
+  }
+  .wb-bob {
+    animation: wb-bob 5s ease-in-out infinite;
+  }
+  .wb-ping {
+    animation: wb-ping 2.4s ease-out infinite;
+  }
+}
+@keyframes wb-reveal {
+  to {
+    opacity: 1;
+  }
+}
+@keyframes wb-spin {
+  to {
+    rotate: 360deg;
+  }
+}
+@keyframes wb-float {
+  50% {
+    translate: 0 -18px;
+  }
+}
+@keyframes wb-pulse {
+  50% {
+    scale: 1.06;
+  }
+}
+@keyframes wb-bob {
+  50% {
+    translate: 0 -6px;
+  }
+}
+@keyframes wb-ping {
+  from {
+    scale: 1;
+    opacity: 0.6;
+  }
+  to {
+    scale: 1.45;
+    opacity: 0;
+  }
+}
+/* Fields the server rejected (form runtime: aria-invalid + data-wb-invalid). */
+.wb-page [data-wb-invalid] {
+  outline: 2px solid #d63638;
+  outline-offset: 2px;
+}
+
+/* ---------- Dynamic widgets (patch 0008) ---------- */
+/* A widget that resolved to nothing (no featured image, no post navigation, comments closed and
+   none left) takes no row of a one-column section stack, so it adds no second row gap. Only the
+   section's own grid: loop cards keep their rows aligned. */
+.wb-page .sf > .relative > div > .grid[style*='grid-template-columns:repeat(1,'] > .cell:has(> div > .wb-dyn:empty),
+.wb-page .sf > .relative > div > .grid[style*='grid-template-columns:repeat(1,'] > .cell:has(> div > .wb-dyn > [data-wb-slot]:not(img):empty:only-child) {
+  display: none;
+}
+
+/* Comments widget: the theme's comments template (WordPress comment list and comment_form() markup). */
+.wb-page .wb-comments {
+  font-size: 16px;
+  line-height: 1.6;
+}
+.wb-page .wb-comments :is(.comments-title, .comment-reply-title) {
+  margin: 0 0 20px;
+  font-family: var(--f-head);
+  font-size: 1.6em;
+  font-weight: 500;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+}
+.wb-page .wb-comments .comment-reply-title small {
+  margin-inline-start: 10px;
+  font-family: var(--f-body);
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+.wb-page .wb-comments a {
+  color: inherit;
+  text-underline-offset: 2px;
+}
+.wb-page .wb-comments a:hover {
+  text-decoration: underline;
+}
+.wb-page .wb-comments :is(.comment-list, .children) {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.wb-page .wb-comments .comment-list {
+  margin-bottom: 40px;
+}
+.wb-page .wb-comments .comment-list > li + li {
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+.wb-page .wb-comments .children {
+  margin-top: 16px;
+  padding-inline-start: 20px;
+  border-inline-start: 2px solid var(--line);
+}
+.wb-page .wb-comments .children > li + li {
+  margin-top: 16px;
+}
+.wb-page .wb-comments .comment-body {
+  position: relative;
+  min-height: 42px;
+  padding-inline-start: 56px;
+}
+.wb-page .wb-comments .comment-author {
+  line-height: 1.4;
+}
+.wb-page .wb-comments .comment-author .avatar {
+  position: absolute;
+  top: 0;
+  inset-inline-start: 0;
+  width: 42px;
+  height: 42px;
+  border-radius: 999px;
+  object-fit: cover;
+  background: var(--card);
+}
+.wb-page .wb-comments .comment-author .fn {
+  font-weight: 600;
+}
+.wb-page .wb-comments .says {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+.wb-page .wb-comments .comment-metadata {
+  margin-top: 2px;
+  font-size: 13.5px;
+  color: var(--muted);
+}
+.wb-page .wb-comments .comment-metadata .edit-link::before {
+  content: '·';
+  margin-inline-end: 6px;
+}
+.wb-page .wb-comments .comment-awaiting-moderation {
+  display: block;
+  margin-top: 6px;
+  font-size: 14px;
+  color: var(--muted);
+}
+.wb-page .wb-comments .comment-content {
+  margin-top: 8px;
+  overflow-wrap: anywhere;
+}
+.wb-page .wb-comments .comment-content :is(p, ul, ol, blockquote) {
+  margin: 0 0 0.75em;
+}
+.wb-page .wb-comments .comment-content > :last-child {
+  margin-bottom: 0;
+}
+.wb-page .wb-comments .comment-content a {
+  text-decoration: underline;
+}
+.wb-page .wb-comments .reply {
+  margin-top: 8px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.wb-page .wb-comments .comment-reply-link {
+  color: var(--accent, var(--brand));
+}
+.wb-page .wb-comments .comments-navigation .nav-links {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  margin: 0 0 20px;
+  font-size: 14px;
+}
+.wb-page .wb-comments .no-comments {
+  margin: 0 0 24px;
+  color: var(--muted);
+}
+.wb-page .wb-comments .comment-respond {
+  padding: clamp(20px, 4cqi, 32px);
+  border-radius: var(--r-card);
+  background: var(--card);
+}
+.wb-page .wb-comments .comment-list .comment-respond {
+  margin-top: 16px;
+}
+.wb-page .wb-comments .comment-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+@container canvas (min-width: 640px) {
+  .wb-page .wb-comments .comment-form {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .wb-page .wb-comments .comment-form > :not(.comment-form-author, .comment-form-email, .comment-form-url) {
+    grid-column: 1 / -1;
+  }
+}
+.wb-page .wb-comments .comment-form p {
+  margin: 0;
+}
+.wb-page .wb-comments :is(.comment-notes, .logged-in-as, .must-log-in) {
+  margin: 0;
+  font-size: 14px;
+  color: var(--muted);
+}
+.wb-page .wb-comments .comment-form label {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.wb-page .wb-comments .required {
+  color: #d63638;
+}
+.wb-page .wb-comments .comment-form :is(input[type='text'], input[type='email'], input[type='url'], textarea) {
+  display: block;
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--fg) 18%, transparent);
+  border-radius: min(var(--r-btn), 10px);
+  background: var(--bg);
+  color: var(--fg);
+  font: inherit;
+  line-height: 1.5;
+}
+.wb-page .wb-comments .comment-form textarea {
+  min-height: 140px;
+  resize: vertical;
+}
+.wb-page .wb-comments .comment-form :is(input, textarea):focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 1px;
+}
+.wb-page .wb-comments .comment-form-cookies-consent {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+.wb-page .wb-comments .comment-form-cookies-consent input {
+  margin-top: 4px;
+  accent-color: var(--brand);
+}
+.wb-page .wb-comments .comment-form-cookies-consent label {
+  margin: 0;
+  font-weight: 400;
+  color: var(--muted);
+}
+.wb-page .wb-comments .form-submit .submit {
+  padding: 11px 22px;
+  border: 0;
+  border-radius: var(--r-btn);
+  background: var(--btn-bg);
+  color: var(--btn-fg);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  transition: filter 0.15s;
+}
+.wb-page .wb-comments .form-submit .submit:hover {
+  filter: brightness(1.08);
+}

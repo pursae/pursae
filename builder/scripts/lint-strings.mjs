@@ -3,9 +3,9 @@
  * UI string lint for the Pursae Web Builder (run by `make builder-test`).
  *
  * The editor UI is English with t('English source') (upstream src/builder/i18n.ts, added by
- * patches/0004-i18n.patch); Turkish lives only in the catalog src/builder/i18n/tr.ts. This lint
- * scans the string literals, template texts and JSX texts of the patched upstream sources (the
- * same tree `make builder` builds) and of builder/host, and fails when:
+ * the former patch 0004-i18n); Turkish lives only in the catalog src/builder/i18n/tr.ts. This lint
+ * scans the string literals, template texts and JSX texts of the editor sources in builder/editor (the
+ * tree `make builder` builds) and of builder/host, and fails when:
  *
  *  - a string still holds Turkish: a Turkish letter (ç ğ ı ö ş ü İ …), or a word that only
  *    occurs in the Turkish side of the catalog (e.g. "panelinde", "silindi");
@@ -16,13 +16,9 @@
  * comments. A line can opt out with an `i18n-ignore` comment on it or on the line above (for data
  * that is not UI text, e.g. a glyph subset).
  *
- * Usage: node scripts/lint-strings.mjs [--src <patched upstream dir>]
- *   Without --src a scratch copy of builder/upstream at UPSTREAM_SHA with patches/*.patch applied
- *   is made in a temporary directory (the submodule must be checked out).
+ * Usage: node scripts/lint-strings.mjs [--src <editor dir>]   (default builder/editor)
  */
-import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
-import os from 'node:os'
 import path from 'node:path'
 import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
@@ -44,27 +40,6 @@ function die(msg) {
 }
 
 /* ---------- Sources ---------- */
-
-function git(args, opts = {}) {
-  const r = spawnSync('git', args, { encoding: 'utf8', ...opts })
-  if (r.status !== 0) die(`git ${args.join(' ')} failed:\n${r.stderr || r.stdout}`)
-  return r.stdout
-}
-
-function patchedCopy() {
-  const submodule = path.join(BUILDER, 'upstream')
-  if (!fs.existsSync(path.join(submodule, '.git'))) die('builder/upstream is not checked out. Run: git submodule update --init builder/upstream')
-  const sha = fs.readFileSync(path.join(BUILDER, 'UPSTREAM_SHA'), 'utf8').trim()
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wb-lint-'))
-  const work = path.join(dir, 'upstream')
-  git(['clone', '--quiet', '--shared', '--no-checkout', submodule, work])
-  git(['-C', work, '-c', 'advice.detachedHead=false', 'checkout', '--quiet', '--detach', sha])
-  const patches = path.join(BUILDER, 'patches')
-  for (const f of fs.readdirSync(patches).filter((x) => x.endsWith('.patch')).sort()) {
-    git(['-C', work, 'apply', '--3way', '--whitespace=nowarn', path.join(patches, f)])
-  }
-  return { root: work, cleanup: () => fs.rmSync(dir, { recursive: true, force: true }) }
-}
 
 function listFiles(dir, skip) {
   const out = []
@@ -139,7 +114,7 @@ function scan(file, display, turkishWords, catalog, problems, used) {
 
 const argv = process.argv.slice(2)
 const srcArg = argv.indexOf('--src') >= 0 ? argv[argv.indexOf('--src') + 1] : null
-const tree = srcArg ? { root: path.resolve(srcArg), cleanup: () => {} } : patchedCopy()
+const tree = { root: srcArg ? path.resolve(srcArg) : path.join(BUILDER, 'editor'), cleanup: () => {} }
 
 try {
   const src = path.join(tree.root, 'src')
@@ -161,7 +136,7 @@ try {
     return r === 'builder/ai' || r === 'builder/i18n' || r === 'builder/i18n.ts'
   }
   const upstreamFiles = listFiles(src, skipUpstream)
-  for (const f of upstreamFiles) scan(f, 'upstream/src/' + path.relative(src, f).split(path.sep).join('/'), turkishWords, catalog, problems, used)
+  for (const f of upstreamFiles) scan(f, 'editor/src/' + path.relative(src, f).split(path.sep).join('/'), turkishWords, catalog, problems, used)
   const hostFiles = listFiles(HOST, () => false)
   for (const f of hostFiles) scan(f, 'builder/host/' + path.relative(HOST, f).split(path.sep).join('/'), turkishWords, null, problems, used)
 

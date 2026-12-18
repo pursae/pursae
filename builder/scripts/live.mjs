@@ -1,5 +1,5 @@
 /**
- * Published-page outputs of the Pursae Web Builder build (patch 0002, upstream src/builder/live/):
+ * Published-page outputs of the Pursae Web Builder build (builder/editor/src/builder/live/):
  *
  *   buildSiteCss()    web/web-builder/site/wb.<hash>.css — the stylesheet of every builder page, built once per
  *                     release by scanning only the files that draw sections (live/site.css), plus the
@@ -8,7 +8,7 @@
  *                     internal/webbuilder/testdata/render (<name>.doc.json + <name>.render.json), which the Go
  *                     sanitizer tests use; fails on any render exception or contract violation.
  *
- * Called by scripts/build.mjs after the runtime build; needs the patched scratch copy in .work/upstream.
+ * Called by scripts/build.mjs after the runtime build; reads the editor sources in builder/editor.
  */
 import crypto from 'node:crypto'
 import fs from 'node:fs'

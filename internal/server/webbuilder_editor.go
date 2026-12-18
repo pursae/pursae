@@ -348,7 +348,7 @@ func (s *Server) wbStartContent(ctx context.Context, p *store.Post) string {
 	return strings.TrimSpace(wbBlockComment.ReplaceAllString(src, ""))
 }
 
-// wbStartRichRE is the editor's RICH_ONLY_RE (builder/patches/0026): content with one of these elements
+// wbStartRichRE is the editor's RICH_ONLY_RE (builder/editor/src, former patch 0026): content with one of these elements
 // opens as one code section, which only users with unfiltered_html may publish.
 var wbStartRichRE = regexp.MustCompile(`(?i)<(img|picture|video|audio|iframe|svg|canvas|form|input|object|embed|table|figure|script|style|button|select|textarea)\b`)
 
