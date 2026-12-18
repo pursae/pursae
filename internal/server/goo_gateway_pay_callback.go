@@ -630,15 +630,22 @@ func (g *gooPayGateway) refundLocked(s *Server, ctx context.Context, o *gooOrder
 			log.Printf("goocommerce: %s: refund of attempt %s: %q", g.ID(), a.Ref, err.Error()) //nolint:gosec // G706: gateway and order ids, a validated attempt reference and a quoted error text
 			return fmt.Errorf("%s refund failed.", g.spec.Title)
 		}
-		if res == nil || res.Status != pay.StatusSuccess {
+		// A pending refund (PayPal's PENDING: the money is on its way, funded from the merchant's bank) was
+		// accepted by the provider: it is recorded like a completed one, so it is neither lost nor sent twice.
+		if res == nil || (res.Status != pay.StatusSuccess && res.Status != pay.StatusPending) {
 			detail := ""
 			if res != nil {
 				detail = strings.TrimSpace(res.ProviderCode + " " + pay.Trunc(res.ProviderMessage, 200))
 			}
 			return fmt.Errorf("%s refund failed. %s", g.spec.Title, detail)
 		}
-		_ = s.gooAddOrderNote(ctx, o, fmt.Sprintf("Refunded %s %s through %s (attempt %s, transaction %s).", gooEsc(pay.FormatMinor(minor, a.Currency)),
-			gooEsc(a.Currency), gooEsc(g.spec.Title), gooEsc(a.Ref), gooEsc(res.TxnID)), false, "")
+		if res.Status == pay.StatusPending {
+			_ = s.gooAddOrderNote(ctx, o, fmt.Sprintf("%s accepted the refund of %s %s and is processing it (attempt %s, refund %s). Do not refund it again.",
+				gooEsc(g.spec.Title), gooEsc(pay.FormatMinor(minor, a.Currency)), gooEsc(a.Currency), gooEsc(a.Ref), gooEsc(res.TxnID)), false, "")
+		} else {
+			_ = s.gooAddOrderNote(ctx, o, fmt.Sprintf("Refunded %s %s through %s (attempt %s, transaction %s).", gooEsc(pay.FormatMinor(minor, a.Currency)),
+				gooEsc(a.Currency), gooEsc(g.spec.Title), gooEsc(a.Ref), gooEsc(res.TxnID)), false, "")
+		}
 		if _, err := s.store.Pool.Exec(ctx, `UPDATE goo_payment_attempts SET refunded_minor = refunded_minor + $2, updated_at = now() WHERE id = $1`, a.ID, minor); err != nil {
 			// The money went back: the caller must keep its refund record (gooCreateRefund deletes it
 			// on an error, so this is errGooRefundUnrecorded, which it keeps), and the admin must not
@@ -687,6 +694,10 @@ func (s *Server) gooPayResolve(ctx context.Context) {
 			}
 			p, err := g.provider(s, a.Test)
 			if err != nil {
+				// The method's keys were removed (or its live/test mode has none): the attempt cannot be
+				// asked now. It still goes to the end of the line, so 50 such attempts do not keep the
+				// other methods' attempts from being asked until they expire.
+				_, _ = s.store.Pool.Exec(ctx, `UPDATE goo_payment_attempts SET updated_at = now() WHERE id = $1 AND status = 'started'`, a.ID)
 				continue
 			}
 			err = s.gooPayLocked(ctx, a, func(ctx context.Context, db gooPayDB, a *gooPayAttempt) error {

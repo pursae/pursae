@@ -527,6 +527,10 @@ func (s *Server) gooSetStatus(ctx context.Context, o *gooOrder, to, note string,
 // when it no longer is (a payment arrived, the order was cancelled meanwhile) nothing changes and
 // errGooStatusChanged is returned.
 func (s *Server) gooSetStatusFrom(ctx context.Context, o *gooOrder, from []string, to, note string, by string) error {
+	// A status change runs to its end even when the request that started it goes away (a GET return
+	// from a payment page whose browser tab was closed): stopping half-way would leave the stock
+	// flag claimed and the status unchanged.
+	ctx = context.WithoutCancel(ctx)
 	to = strings.TrimPrefix(to, "wc-")
 	valid := false
 	for _, st := range gooOrderStatuses {
@@ -885,6 +889,7 @@ var gooNeedsPaymentStatuses = []string{"pending", "failed"}
 // completed when nothing needs processing: only virtual downloadable items). The status is checked
 // under the order's lock, so a payment and the unpaid-order job cannot both win.
 func (s *Server) gooPaymentComplete(ctx context.Context, o *gooOrder, transactionID string) error {
+	ctx = context.WithoutCancel(ctx) // as gooSetStatusFrom: a payment that was taken reaches the order
 	if o.ID == 0 {
 		if err := s.gooSaveOrder(ctx, o, true); err != nil {
 			return err
