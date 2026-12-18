@@ -556,6 +556,7 @@ const tr: Record<string, string> = {
   "Value": "Değer", // i18n-ignore
   "Required": "Zorunlu", // i18n-ignore
   "Options (value|label, one per line)": "Seçenekler (değer|etiket, her satırda bir tane)", // i18n-ignore
+  "This list groups its options; edit them in the code.": "Bu liste seçeneklerini gruplara ayırıyor; onları kodda düzenleyin.", // i18n-ignore
   "For (field id)": "İlgili alan (alan kimliği)", // i18n-ignore
   "The form keeps the design’s own handling (its action and method in the attributes below).": "Form tasarımın kendi işleyişini korur (action ve method aşağıdaki özniteliklerde).", // i18n-ignore
   "HTML inside": "İçerideki HTML", // i18n-ignore
