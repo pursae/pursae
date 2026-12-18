@@ -296,7 +296,8 @@ func registerUserCoreCLI(r *cli.Registry, e *cliEnv) {
 		Short: "Print a one-time sign-in link for a user.",
 		Long: "Prints an address that signs the user in without the password, once, within 2 minutes (for a\n" +
 			"hosting panel's one-click admin sign-in). Only the token's hash is stored; the first visit uses it up.\n" +
-			"With Pursae Security on, the sign-in is audited and its gates apply; no second factor is asked.",
+			"With Pursae Security on, the sign-in is audited and its gates apply: a user with a second factor is\n" +
+			"asked for it (a remembered device can stand in, never for a passkey the role requires).",
 		Args: []cli.Arg{{Name: "user", Usage: "User ID, e-mail or login."}},
 		Flags: []cli.Flag{
 			{Name: "redirect", Usage: "Local path to open after signing in (default /wp-admin/)."},
