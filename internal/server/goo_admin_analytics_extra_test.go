@@ -236,3 +236,22 @@ func TestGooAnalyticsOccupancyAndRenewals(t *testing.T) {
 		t.Errorf("subscription cards: %v", got)
 	}
 }
+
+// Monthly recurring revenue divides as decimals on both databases: a yearly 100 and a two-monthly 25
+// are 8.33 + 12.50, not 8 + 12 (SQLite stores whole amounts as integers).
+func TestGooAnalyticsSubscriptionsMRRDecimal(t *testing.T) {
+	_, _, srv := gooSite(t)
+	ctx := context.Background()
+	if _, err := srv.store.Pool.Exec(ctx, `INSERT INTO goo_subscriptions (status, billing_period, billing_interval, recurring_total, start_date) VALUES
+		('active','year',1,100, now()), ('active','month',2,25, now())`); err != nil {
+		t.Fatal(err)
+	}
+	d := &gooAnalyticsData{}
+	now := time.Now()
+	srv.gooAnalyticsSubscriptions(ctx, d, &gooTable{}, now.AddDate(0, 0, -30), now.Add(time.Hour))
+	for _, c := range d.Cards {
+		if c.Label == "Monthly recurring revenue" && !strings.Contains(string(c.Value), "20.83") {
+			t.Errorf("MRR %s, want 20.83", c.Value)
+		}
+	}
+}

@@ -32,14 +32,14 @@ Fourteen modules sit on **Pursae Commerce › Extensions**, all off by default a
 
 A module that is off changes nothing: every one of its hooks checks that the module is on.
 
-**Gift Cards** disable the cards an order sold when it is cancelled or refunded (or when a refund returns the gift card line; reactivating the order enables them again), remind recipients a week before a card with a balance expires, and expose the Store API (`extensions.gift_cards` fields on `cart/add-item`: `amount`, `custom_amount`, `to`, `to_name`, `from`, `message`, `delivery`; `cart/apply-gift-card`, `cart/remove-gift-card`; applied codes in `extensions.gift_cards`) and `wc/v3/gift-cards` (list, read, `PUT` status / `date_expires`, `POST .../adjust`). Designs: five colour themes, each optionally with a Media Library image (Gift Cards settings › Designs); the buyer picks one the product enables. The delivery e-mail shows the design, attaches the card as a PDF and links a signed print-at-home page with a PDF download.
+**Gift Cards** pay what is left after the cart's discounts (pricing rules, then points), so a card applied together with them keeps the rest of its balance. Points discounts and fixed cart-rule amounts are taken off the price as the cart shows it (with tax when prices include tax). **Points and Rewards** earn on what was paid: with "Earn points on discounted price" the part paid with points or a cart rule earns nothing, a partial refund takes back its share of the earned points, and a cancelled order paid again gets its points back. **Gift Cards** disable the cards an order sold when it is cancelled or refunded (or when a refund returns the gift card line; reactivating the order enables them again), remind recipients a week before a card with a balance expires, and expose the Store API (`extensions.gift_cards` fields on `cart/add-item`: `amount`, `custom_amount`, `to`, `to_name`, `from`, `message`, `delivery`; `cart/apply-gift-card`, `cart/remove-gift-card`; applied codes in `extensions.gift_cards`) and `wc/v3/gift-cards` (list, read, `PUT` status / `date_expires`, `POST .../adjust`). Designs: five colour themes, each optionally with a Media Library image (Gift Cards settings › Designs); the buyer picks one the product enables. The delivery e-mail shows the design, attaches the card as a PDF and links a signed print-at-home page with a PDF download.
 
 **Subscriptions** also expose `wc/v3/subscriptions` (list, create, read, update, delete with `force=true`, batch,
 `/{id}/notes`, `/{id}/orders`; `manage_woocommerce`, 404 while the module is off) and the webhook topics
 `subscription.created`, `subscription.updated` and `subscription.deleted`. Customers change their billing and shipping
 address and switch the payment method (a gateway that renews without a stored card, Stripe — the new card is entered on Stripe's page —,
 or any gateway when manual renewals are accepted) on the My Account subscription page, and resubscribe to a cancelled or expired one (its products go back
-into the cart). Store managers add a subscription by hand (Subscriptions › Add Subscription), edit addresses and line
+into the cart, without the sign-up fee or a new free trial). Store managers add a subscription by hand (Subscriptions › Add Subscription), edit addresses and line
 prices / quantities, add or remove line items (one line always stays), change the customer, and use "Process renewal" on the Edit Subscription screen.
 
 **Product Add-Ons details.** File uploads (`/?goo-ajax=addon_upload`) need the nonce printed on the product page
@@ -96,6 +96,15 @@ until the request carries the `wp-postpass` cookie of the right password. The sa
 
 A subscription put on hold by an unpaid renewal becomes active again only when that renewal is paid; cancelling
 the unpaid renewal does not reactivate it (0.6.3+).
+
+Renewal dates keep the day of month a subscription started on: bought on January 31, it renews on February 28,
+March 31 and April 30, and a fixed-length subscription is charged exactly its length. A next payment date in the
+past (a subscription created through the API with an old `start_date`, or a site or module that was off for a
+while) is charged once and moved to the next date ahead, not once per missed period. Renewals charge the product
+add-ons chosen at sign-up and the tax of the recurring amount, also after a free trial. Cancelling while a renewal
+is unpaid ends the subscription at once and cancels that order; reactivating a pending cancellation brings the next
+payment back. An automatic renewal whose charge did not finish (the hourly job was cut off) is charged again on a
+later run.
 
 Guest checkout places at most 10 orders per 10 minutes from one address, and wrong gift card codes
 (balance check or applying one) are limited to 10 per 10 minutes per address (0.6.3+). A billing or
@@ -268,6 +277,7 @@ Bookings REST (`wc-bookings/v1`): `GET /products/slots?product_id=&date=` (publi
 
 ## Memberships: lifecycle, e-mails and drip
 
+- A membership bought more than once (a "specific length" plan extended by a second order) loses only what the cancelled or refunded order added; buying the plan again while its subscription is pending cancellation makes it active again with its own end date.
 - A cancelled or refunded order cancels the memberships it granted; a subscription status change pauses, resumes, cancels or expires the memberships its orders granted. A partial refund cancels a membership only when the line of the product that granted it is refunded in full.
 - E-mails (Goocommerce > Settings > Emails): Membership welcome, Membership ending soon (days before the end set by Memberships > Ending soon reminder, 0 = off) and Membership ended. Each is sent once per membership and end date.
 - Plan > Restrict Content > Drip schedule (`post ID:days, tTERMID:days`) opens restricted content N days after the membership start; members see "available on <date>" until then.

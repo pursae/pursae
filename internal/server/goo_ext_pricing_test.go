@@ -8,6 +8,7 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+	"time"
 
 	"wpgo/internal/store"
 )
@@ -200,4 +201,23 @@ func TestGooExtCAdminScreens(t *testing.T) {
 	}
 	gooAdminPageOK(t, client, base+"/wp-admin/goocommerce?page=pdf-documents", "No orders found.")
 	gooAdminPageOK(t, client, base+"/wp-admin/goocommerce?page=pricing-rules", "No pricing rules yet")
+}
+
+// Rule dates are the site's days, not the server's: "from January 1" starts at midnight in the store.
+func TestGooDPRuleDatesSiteZone(t *testing.T) {
+	ist, _ := time.LoadLocation("Europe/Istanbul")
+	c := gxaCtx(nil, http.MethodPost, "/", url.Values{"name": {"New year"}, "type": {gooDPCartTotal}, "date_from": {"2027-01-01"}, "date_to": {"2027-01-31"}})
+	r := &gooDPRule{}
+	gooDPReadForm(c, r, ist)
+	if r.DateFrom == nil || !r.DateFrom.Equal(time.Date(2026, 12, 31, 21, 0, 0, 0, time.UTC)) {
+		t.Errorf("start %v, want midnight in Istanbul", r.DateFrom)
+	}
+	if r.DateTo == nil || !r.DateTo.Equal(time.Date(2027, 1, 31, 20, 59, 59, 0, time.UTC)) {
+		t.Errorf("end %v, want the end of January 31 in Istanbul", r.DateTo)
+	}
+	utcFrom, utcTo := r.DateFrom.UTC(), r.DateTo.UTC()
+	r.DateFrom, r.DateTo = &utcFrom, &utcTo // as read back from the database
+	if got := gooDPDates(r, ist); got != "2027-01-01 – 2027-01-31" {
+		t.Errorf("listed dates %q", got)
+	}
 }

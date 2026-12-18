@@ -5,6 +5,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 )
 
 // gxGapProduct is a saved bookable product: 1-hour blocks, one place per block, always available.
@@ -219,5 +220,21 @@ func TestBookingsCancelRefund(t *testing.T) {
 	_ = srv.bkSetStatus(ctx, b, "cancelled")
 	if refunds, _ = srv.gooRefunds(ctx, o.ID); len(refunds) != 0 || gxOrderNoteCount(srv, o.ID, "automatic refunds are turned off") != 1 {
 		t.Errorf("setting off: %d refunds", len(refunds))
+	}
+}
+
+// An all-day booking's .ics date is the site's day, whatever the server's zone.
+func TestBookingsICSAllDaySiteZone(t *testing.T) {
+	_, _, srv := gooSite(t)
+	ctx := context.Background()
+	if err := srv.settings.Set(ctx, map[string]any{"timezone_string": "Asia/Tokyo"}); err != nil {
+		t.Fatal(err)
+	}
+	loc := srv.gxLoc()
+	start := time.Date(2027, 3, 10, 0, 0, 0, 0, loc).In(time.UTC) // read back as the server's zone
+	b := &bkBooking{ID: 1, Status: "paid", AllDay: true, Start: start, End: start.AddDate(0, 0, 1)}
+	out := srv.bkICS(ctx, []*bkBooking{b})
+	if !strings.Contains(out, "DTSTART;VALUE=DATE:20270310") || !strings.Contains(out, "DTEND;VALUE=DATE:20270311") {
+		t.Errorf("all-day booking on March 10 in Tokyo: %q", out)
 	}
 }

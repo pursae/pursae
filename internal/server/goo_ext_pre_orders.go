@@ -181,23 +181,42 @@ func init() {
 		if !s.gooExtOn(gpreKey) {
 			return nil
 		}
+		// A mixed cart (allowed in the settings) is one pre-order released with its last product: the
+		// latest release date (no date = completed by hand), and paid now unless every line is a
+		// "charge upon release" pre-order (products available today are not left unpaid until then).
+		var chosen *gooCartItem
+		var cpo gpreProduct
+		upfront := false
 		for _, it := range cart.Items {
 			po, ok := s.gpreActive(ctx, it.Product())
 			if !ok {
+				upfront = true
 				continue
 			}
-			o.Meta["_wc_pre_orders_is_pre_order"] = true
-			o.Meta["_wc_pre_orders_product_id"] = float64(it.ProductID)
-			o.Meta["_wc_pre_orders_when_charged"] = po.WhenToCharge
-			o.Meta["_wc_pre_orders_status"] = "active"
-			if po.Availability != nil {
-				o.Meta["_wc_pre_orders_availability"] = float64(po.Availability.Unix())
+			if po.WhenToCharge != "upon_release" {
+				upfront = true
 			}
-			if po.WhenToCharge == "upon_release" {
-				// No payment now: the gateway finds an order that is not awaiting payment.
-				o.Status = "pre-ordered"
+			if chosen == nil || (cpo.Availability != nil && (po.Availability == nil || po.Availability.After(*cpo.Availability))) {
+				chosen, cpo = it, po
 			}
-			break
+		}
+		if chosen == nil {
+			return nil
+		}
+		when := cpo.WhenToCharge
+		if upfront {
+			when = "upfront"
+		}
+		o.Meta["_wc_pre_orders_is_pre_order"] = true
+		o.Meta["_wc_pre_orders_product_id"] = float64(chosen.ProductID)
+		o.Meta["_wc_pre_orders_when_charged"] = when
+		o.Meta["_wc_pre_orders_status"] = "active"
+		if cpo.Availability != nil {
+			o.Meta["_wc_pre_orders_availability"] = float64(cpo.Availability.Unix())
+		}
+		if when == "upon_release" {
+			// No payment now: the gateway finds an order that is not awaiting payment.
+			o.Status = "pre-ordered"
 		}
 		return nil
 	})

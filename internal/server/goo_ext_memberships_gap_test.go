@@ -242,3 +242,69 @@ func TestGooExtMembershipPartialRefund(t *testing.T) {
 		t.Errorf("membership after its line was refunded in full: %s", m.Status)
 	}
 }
+
+// Buying the plan again after cancelling the subscription that gave access keeps the membership active
+// with its own end date, instead of losing access when the cancelled period ends.
+func TestGmemRepurchaseAfterPendingCancel(t *testing.T) {
+	_, _, srv := gooSite(t)
+	ctx := context.Background()
+	gxaRecordMails(t)
+	gxaOn(t, srv, gmemKey, true)
+	plan := &gooMembershipPlan{Name: "Sub members", AccessMethod: "purchase", AccessLength: "unlimited"}
+	if err := srv.gmemSavePlan(ctx, plan); err != nil {
+		t.Fatal(err)
+	}
+	u := gxaCustomer(t, srv, "rebuy@example.test")
+	m := &gooUserMembership{UserID: u.ID, PlanID: plan.ID, Status: "active", Start: time.Now().Add(-time.Hour), OrderID: 4242}
+	if err := srv.gmemSaveUM(ctx, m); err != nil {
+		t.Fatal(err)
+	}
+	end := time.Now().AddDate(0, 0, 20)
+	srv.gooFire(ctx, "subscription_status_changed", &gsubStatusChange{Sub: &gooSubscription{ID: 1, CustomerID: u.ID, ParentOrderID: 4242, End: &end}, To: "pending-cancel"})
+	if got, _ := srv.gmemUM(ctx, m.ID); got.Status != "pending-cancel" || got.End == nil {
+		t.Fatalf("after cancelling: %s %v", got.Status, got.End)
+	}
+	if _, err := srv.gmemGrant(ctx, u.ID, plan, 4343, 0, "Bought again"); err != nil {
+		t.Fatal(err)
+	}
+	got, _ := srv.gmemUM(ctx, m.ID)
+	if got.Status != "active" || got.End != nil || got.OrderID != 4343 {
+		t.Errorf("bought again: %s end %v order %d", got.Status, got.End, got.OrderID)
+	}
+}
+
+// A one-year membership bought twice: refunding either order takes back one year, not both.
+func TestGmemRefundOneOfTwoPurchases(t *testing.T) {
+	_, _, srv := gooSite(t)
+	ctx := context.Background()
+	gxaRecordMails(t)
+	gxaOn(t, srv, gmemKey, true)
+	plan := &gooMembershipPlan{Name: "Yearly", AccessMethod: "purchase", AccessLength: "specific", AccessAmount: 1, AccessPeriod: "years"}
+	if err := srv.gmemSavePlan(ctx, plan); err != nil {
+		t.Fatal(err)
+	}
+	for _, second := range []bool{true, false} {
+		u := gxaCustomer(t, srv, "twice"+map[bool]string{true: "a", false: "b"}[second]+"@example.test")
+		m, _ := srv.gmemGrant(ctx, u.ID, plan, 100, 0, "First year")
+		oneYear := *m.End
+		m, _ = srv.gmemGrant(ctx, u.ID, plan, 200, 0, "Second year")
+		if !m.End.After(oneYear.AddDate(0, 11, 0)) {
+			t.Fatalf("two years: end %v", m.End)
+		}
+		refunded := int64(200)
+		if !second {
+			refunded = 100
+		}
+		srv.gmemRevokeFromOrder(ctx, &gooOrder{ID: refunded, CustomerID: u.ID, Meta: map[string]any{}}, "refunded")
+		got, _ := srv.gmemUM(ctx, m.ID)
+		if got.Status != "active" || got.End == nil || got.End.Sub(oneYear).Abs() > 48*time.Hour {
+			t.Errorf("order %d refunded: %s end %v, want about %v", refunded, got.Status, got.End, oneYear)
+		}
+		// The other order refunded as well: nothing is left.
+		other := map[int64]int64{200: 100, 100: 200}[refunded]
+		srv.gmemRevokeFromOrder(ctx, &gooOrder{ID: other, CustomerID: u.ID, Meta: map[string]any{}}, "refunded")
+		if got, _ = srv.gmemUM(ctx, m.ID); got.Status != "cancelled" {
+			t.Errorf("both orders refunded: %s", got.Status)
+		}
+	}
+}

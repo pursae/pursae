@@ -496,3 +496,31 @@ func TestGooExtBundlesQuantityOverflow(t *testing.T) {
 		}
 	}
 }
+
+// A pricing rule on a product included in a bundle's price does not make the customer pay for it again.
+func TestGooBundleItemsSkipPricingRules(t *testing.T) {
+	_, _, srv := gooSite(t)
+	ctx := context.Background()
+	virt := func(p *gooProduct) { p.Virtual = true }
+	shirt := gooMakeSimple(t, srv, "Team shirt", 20, virt)
+	b := gooNewProduct(bnType)
+	b.Name, b.RegularPrice, b.Virtual = "Team pack", gooFloatPtr(30), true
+	b = gxSavePanels(t, srv, b, bnKey, url.Values{
+		"bundle_item_id[]": {""}, "bundle_product_id[]": {itoa64(shirt.ID)}, "bundle_quantity_default[]": {"2"},
+		"bundle_quantity_min[]": {"2"}, "bundle_quantity_max[]": {"2"}, "bundle_optional[]": {"no"}, "bundle_priced_individually[]": {"no"},
+		"bundle_single_product_visibility[]": {"visible"}, "bundle_cart_visibility[]": {"visible"}, "bundle_order_visibility[]": {"visible"}, "bundle_hide_thumbnail[]": {"no"},
+	})
+	gxaOn(t, srv, bnKey, true)
+	gxaOn(t, srv, gooDPKey, true)
+	if err := srv.gooDPSaveRule(ctx, &gooDPRule{Name: "Two shirts", Type: gooDPProductBulk, Active: true, Priority: 1,
+		Conditions: gooDPConditions{Who: "everyone", AppliesTo: "products", Products: []int64{shirt.ID}, Collector: "product"},
+		Rules:      gooDPRules{Tiers: []gooDPTier{{Min: 2, Type: "fixed_price", Amount: 15}}}}); err != nil {
+		t.Fatal(err)
+	}
+	cart := srv.gooCartFor(gooTestCtx())
+	if _, err := cart.Add(ctx, b.ID, 1, 0, nil, map[string][]string{}, nil); err != nil {
+		t.Fatal(err)
+	}
+	cart.Calculate()
+	gooAlmost(t, "bundle with a fixed bulk price on its shirt", cart.Subtotal, 30)
+}

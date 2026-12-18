@@ -150,3 +150,84 @@ func TestGooExtPreOrders(t *testing.T) {
 	}
 	gxaAdminOK(t, cl, base+"/wp-admin/goocommerce?page=ext&ext=pre_orders", "Pre-order now")
 }
+
+// A released "charge upon release" pre-order waits for the customer's payment: the hourly cleanup of
+// unpaid orders whose held stock expired leaves it alone.
+func TestGpreReleasedOrderNotCancelledAsUnpaid(t *testing.T) {
+	_, _, srv := gooSite(t)
+	ctx := context.Background()
+	gxaRecordMails(t)
+	gxaEnableGateways(t, srv)
+	gxaOn(t, srv, gpreKey, true)
+	if err := srv.gooSetOpts(ctx, map[string]any{"manage_stock": "yes", "hold_stock_minutes": 60}); err != nil {
+		t.Fatal(err)
+	}
+	game := gooMakeSimple(t, srv, "Stocked Game", 40, func(p *gooProduct) {
+		p.Virtual, p.ManageStock = true, true
+		n := 5
+		p.StockQuantity = &n
+	})
+	release := time.Now().Add(48 * time.Hour).In(srv.loc()).Format("2006-01-02T15:04")
+	game = gxaSavePanel(t, srv, "wc_pre_orders_data", game, url.Values{"_wc_pre_orders_enabled": {"yes"},
+		"_wc_pre_orders_availability_datetime": {release}, "_wc_pre_orders_when_to_charge": {"upon_release"}})
+	u := gxaCustomer(t, srv, "release@example.test")
+	c := gxaCtx(u, http.MethodGet, "/", nil)
+	if _, err := srv.gooCartFor(c).Add(c, game.ID, 1, 0, nil, nil, nil); err != nil {
+		t.Fatal(err)
+	}
+	_, o, errs := srv.gooProcessCheckout(c, gxaCheckoutForm(u.Email, "goo_test"))
+	if len(errs) > 0 {
+		t.Fatalf("checkout: %v", errs)
+	}
+	o, _ = srv.gooGetOrder(ctx, o.ID)
+	if err := srv.gpreComplete(ctx, o); err != nil {
+		t.Fatal(err)
+	}
+	_, _ = srv.store.Pool.Exec(ctx, `UPDATE goo_orders SET date_modified = now() - interval '61 minutes' WHERE id = $1`, o.ID)
+	_ = srv.gooHourly(ctx)
+	if o, _ = srv.gooGetOrder(ctx, o.ID); o.Status != "pending" {
+		t.Errorf("released pre-order an hour later: %s", o.Status)
+	}
+}
+
+// A mixed cart is released with its last product and paid now unless every line is charged upon release.
+func TestGpreMixedCart(t *testing.T) {
+	_, _, srv := gooSite(t)
+	ctx := context.Background()
+	gxaRecordMails(t)
+	gxaEnableGateways(t, srv)
+	gxaOn(t, srv, gpreKey, true)
+	gxaSetExt(t, srv, gpreKey, map[string]any{"allow_mixed_cart": true})
+	soon, later := time.Now().Add(24*time.Hour), time.Now().Add(72*time.Hour)
+	mk := func(name string, at time.Time) *gooProduct {
+		p := gooMakeSimple(t, srv, name, 10, func(p *gooProduct) { p.Virtual = true })
+		return gxaSavePanel(t, srv, "wc_pre_orders_data", p, url.Values{"_wc_pre_orders_enabled": {"yes"},
+			"_wc_pre_orders_availability_datetime": {at.In(srv.loc()).Format("2006-01-02T15:04")}, "_wc_pre_orders_when_to_charge": {"upon_release"}})
+	}
+	a, b := mk("Early title", soon), mk("Late title", later)
+	plain := gooMakeSimple(t, srv, "Controller", 10, func(p *gooProduct) { p.Virtual = true })
+	buy := func(email string, ids ...int64) *gooOrder {
+		t.Helper()
+		u := gxaCustomer(t, srv, email)
+		c := gxaCtx(u, http.MethodGet, "/", nil)
+		for _, id := range ids {
+			if _, err := srv.gooCartFor(c).Add(c, id, 1, 0, nil, nil, nil); err != nil {
+				t.Fatal(err)
+			}
+		}
+		_, o, errs := srv.gooProcessCheckout(c, gxaCheckoutForm(email, "goo_test"))
+		if len(errs) > 0 {
+			t.Fatalf("checkout: %v", errs)
+		}
+		o, _ = srv.gooGetOrder(ctx, o.ID)
+		return o
+	}
+	o := buy("mixed1@example.test", a.ID, b.ID)
+	if gxaInt64(o.Meta, "_wc_pre_orders_product_id") != b.ID || o.Status != "pre-ordered" || o.DatePaid != nil {
+		t.Errorf("two pre-orders: product %v status %s paid %v", o.Meta["_wc_pre_orders_product_id"], o.Status, o.DatePaid)
+	}
+	o = buy("mixed2@example.test", a.ID, plain.ID)
+	if o.Meta["_wc_pre_orders_when_charged"] != "upfront" || o.DatePaid == nil {
+		t.Errorf("pre-order with a product in stock: charged %v paid %v", o.Meta["_wc_pre_orders_when_charged"], o.DatePaid)
+	}
+}

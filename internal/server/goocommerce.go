@@ -641,8 +641,11 @@ func (s *Server) gooHourly(ctx context.Context) error {
 	}
 	if mins := s.gooOptInt("hold_stock_minutes"); mins > 0 && s.gooManageStock() {
 		// An order whose payment was confirmed but not finished (gooPayFinishApplying does that) is not unpaid.
+		// A released "charge upon release" pre-order waits for the customer's payment after the release
+		// e-mail, not for the hold-stock minutes (WooCommerce Pre-Orders keeps it out of the unpaid
+		// order cleanup); its stock was taken when it was placed.
 		rows, err := s.store.Pool.Query(ctx, `SELECT id FROM goo_orders o WHERE type = 'shop_order' AND status = 'pending' AND created_via = 'checkout'
-			AND date_modified < now() - make_interval(mins => $1)
+			AND date_modified < now() - make_interval(mins => $1) AND NOT (o.meta ? '_wc_pre_orders_is_pre_order')
 			AND NOT EXISTS (SELECT 1 FROM goo_payment_attempts a WHERE a.order_id = o.id AND a.status = 'paid' AND a.code LIKE $2)`, mins, gooPayApplying+"%")
 		if err == nil {
 			var ids []int64

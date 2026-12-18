@@ -345,12 +345,27 @@ func (s *Server) gmemGrant(ctx context.Context, userID int64, plan *gooMembershi
 			return m, nil // already granted by this order (a cancelled grant is reactivated below)
 		}
 		if orderID != 0 {
-			// A repeat purchase extends a relative access length from the current end date.
+			if m.Status == "pending-cancel" {
+				// Bought again after cancelling the subscription that gave access: the membership is
+				// active again with the end date it had before the cancellation (none for an unlimited
+				// plan), not lost when the cancelled period ends.
+				m.Status = "active"
+				m.End = gmemPrevEnd(m)
+			}
+			// A repeat purchase extends a relative access length from the current end date. What the
+			// order added is recorded, so refunding it takes back only that (gmemTakeBack).
+			prevEnd, prevOrder := m.End, m.OrderID
 			if m.End != nil && plan.AccessLength == "specific" {
 				m.End = plan.endFor(*m.End)
 			}
 			m.OrderID, m.ProductID = orderID, productID
 			m.addNote(note)
+			if prevOrder != 0 && prevOrder != orderID {
+				m.Notes[0]["ext_order"], m.Notes[0]["ext_prev_order"] = float64(orderID), float64(prevOrder)
+				if prevEnd != nil {
+					m.Notes[0]["ext_prev_end"] = prevEnd.UTC().Format(time.RFC3339)
+				}
+			}
 			return m, s.gmemSaveUM(ctx, m)
 		}
 		return m, nil
@@ -1286,7 +1301,10 @@ func (s *Server) gmemRevokeFromOrder(ctx context.Context, o *gooOrder, to string
 		return
 	}
 	for _, m := range s.gmemUMList(ctx, o.CustomerID, 0, "") {
-		if m.OrderID != o.ID || m.Status == "cancelled" || m.Status == "expired" {
+		if m.Status == "cancelled" || m.Status == "expired" {
+			continue
+		}
+		if s.gmemTakeBack(ctx, m, o.ID, strings.ToLower(gooStatusLabel(to))) || m.OrderID != o.ID {
 			continue
 		}
 		m.addNote(fmt.Sprintf("Membership cancelled because Order #%d was %s.", o.ID, strings.ToLower(gooStatusLabel(to))))
@@ -1302,6 +1320,44 @@ func (s *Server) gmemRevokeFromOrder(ctx context.Context, o *gooOrder, to string
 			_, _ = s.gooClaimOrderFlag(ctx, o, k, false)
 		}
 	}
+}
+
+// gmemTakeBack removes only what one order of a membership bought more than once added, when that order
+// is cancelled or refunded: the latest order rolls the end date and order back to the purchase before
+// it; an earlier order shortens the end date by one access length. It reports whether it did so (false:
+// the order is the membership's only purchase, and the caller cancels it).
+func (s *Server) gmemTakeBack(ctx context.Context, m *gooUserMembership, orderID int64, why string) bool {
+	for _, n := range m.Notes {
+		if n["ext_taken_back"] == true || n["ext_order"] == nil {
+			continue
+		}
+		latest := int64(gxaFloat(n, "ext_order")) == orderID && m.OrderID == orderID
+		earlier := int64(gxaFloat(n, "ext_prev_order")) == orderID && n["ext_prev_taken_back"] == nil
+		switch {
+		case latest && n["ext_prev_taken_back"] == nil:
+			m.OrderID = int64(gxaFloat(n, "ext_prev_order"))
+			m.End = nil
+			if t, err := time.Parse(time.RFC3339, gxaStr(n, "ext_prev_end")); err == nil {
+				m.End = &t
+			}
+			n["ext_taken_back"] = true
+			m.addNote(fmt.Sprintf("Access added by Order #%d removed because the order was %s.", orderID, why))
+			_ = s.gmemSaveUM(ctx, m)
+			return true
+		case earlier:
+			p, err := s.gmemPlan(ctx, m.PlanID)
+			if err != nil || p.AccessLength != "specific" || m.End == nil {
+				return false
+			}
+			end := gxaAddPeriod(*m.End, p.AccessPeriod, -p.AccessAmount)
+			m.End = &end
+			n["ext_prev_taken_back"] = true
+			m.addNote(fmt.Sprintf("Access bought with Order #%d removed because the order was %s.", orderID, why))
+			_ = s.gmemSaveUM(ctx, m)
+			return true
+		}
+	}
+	return false
 }
 
 // gmemRevokeFromPartialRefund handles a partial refund: a membership the order granted is cancelled

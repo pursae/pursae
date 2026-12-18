@@ -1235,10 +1235,17 @@ var errGooRefundUnrecorded = errors.New("The refund went through at the payment 
 
 // gooDeleteRefund removes a refund (the admin's "Delete refund").
 func (s *Server) gooDeleteRefund(ctx context.Context, refundID int64) error {
+	r, _ := s.gooGetOrder(ctx, refundID)
 	// A refund the payment provider already paid back stays: without its record the order would look
 	// refundable again and a second refund through the provider would pay the customer twice.
 	tag, err := s.store.Pool.Exec(ctx, `DELETE FROM goo_orders WHERE id = $1 AND type = 'shop_order_refund'
 		AND NOT (meta @> '{"_refunded_payment": true}'::jsonb)`, refundID)
+	if err == nil && tag.RowsAffected() > 0 && r != nil {
+		// Modules undo what the refund gave back (gift card credit): order_refund_deleted.
+		if o, oerr := s.gooGetOrder(ctx, r.ParentID); oerr == nil {
+			s.gooFire(ctx, "order_refund_deleted", &gooRefundEvent{Order: o, Refund: r})
+		}
+	}
 	if err == nil && tag.RowsAffected() == 0 {
 		var paid bool
 		if s.store.Pool.QueryRow(ctx, `SELECT meta @> '{"_refunded_payment": true}'::jsonb FROM goo_orders
