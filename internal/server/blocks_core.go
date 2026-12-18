@@ -635,7 +635,12 @@ func renderSyncedPattern(ctx context.Context, b *blocks.Block, _ string) string 
 		rc.depth--
 		delete(rc.seenRefs, ref)
 	}()
-	return blocks.Render(ctx, rc.s.gmemNestedShortcodes(ctx, rc.user, rc.s.cspTrustContent(ctx, p.Content))) // the stored scripts of an unfiltered_html author
+	content := p.Content
+	// The instance's pattern overrides (its "content" attribute) go into the bound blocks.
+	if ov, ok := b.Attrs["content"].(map[string]any); ok {
+		content = applyPatternOverrides(content, ov)
+	}
+	return blocks.Render(ctx, rc.s.gmemNestedShortcodes(ctx, rc.user, rc.s.cspTrustContent(ctx, content))) // the stored scripts of an unfiltered_html author
 }
 
 func boolInt(b bool) int {
