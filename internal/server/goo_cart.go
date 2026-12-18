@@ -608,6 +608,38 @@ func (cart *gooCart) billingEmail() string {
 	return strings.TrimSpace(cart.sess.Data.Customer.Billing["email"])
 }
 
+// discountRoom is the cart contents excluding tax that the negative fees added so far (other than the
+// ones whose id starts with a skipped prefix: the caller's own, gift card payments) leave to discount.
+func (cart *gooCart) discountRoom(skip ...string) float64 {
+	room := cart.CartContentsTotal
+	for _, f := range cart.Fees {
+		if f.Amount >= 0 {
+			continue
+		}
+		own := false
+		for _, p := range skip {
+			own = own || strings.HasPrefix(f.ID, p)
+		}
+		if !own {
+			room += f.Amount
+		}
+	}
+	return max(room, 0)
+}
+
+// discountGross is the factor from an amount excluding tax to one including it for fixed discounts
+// added as negative fees: 1 unless prices are entered or shown with tax, then (contents + tax) /
+// contents. A negative fee is stored excluding tax and reduces the taxes in proportion, so a "60 off"
+// shown with tax is a fee of 60 / factor (WooCommerce takes a fixed cart discount off the price the
+// customer sees).
+func (cart *gooCart) discountGross() float64 {
+	s := cart.s
+	if cart.CartContentsTotal <= 0 || !s.gooTaxEnabled() || (!s.gooPricesIncludeTax() && s.gooOptString("tax_display_cart") != "incl") {
+		return 1
+	}
+	return (cart.CartContentsTotal + cart.CartContentsTax) / cart.CartContentsTotal
+}
+
 // displayedSubtotal is get_displayed_subtotal(): the subtotal including tax when the cart shows prices so.
 func (cart *gooCart) displayedSubtotal() float64 {
 	if cart.s.gooOptString("tax_display_cart") == "incl" {
@@ -841,6 +873,9 @@ func (cart *gooCart) Calculate() {
 	// 4. Fees.
 	cart.Fees = nil
 	for _, h := range gooCartFeesHooks {
+		h(s, ctx, cart)
+	}
+	for _, h := range gooCartPaymentFeesHooks {
 		h(s, ctx, cart)
 	}
 	cart.FeeTotal, cart.FeeTax = 0, 0

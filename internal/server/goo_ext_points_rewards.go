@@ -370,10 +370,9 @@ func (s *Server) gptsRedeemable(ctx context.Context, cart *gooCart, userID int64
 		pts = want
 	}
 	discount := s.gptsPointsValue(pts)
-	base := cart.CartContentsTotal
-	if s.gooOptString("tax_display_cart") == "incl" {
-		base += cart.CartContentsTax
-	}
+	// What is left after the other discounts (cart rules), in the terms the cart shows: the discount
+	// never takes the order below zero, and a gift card pays only what remains.
+	base := cart.discountRoom("wc_points_redemption", gcFeePref) * cart.discountGross()
 	discount = min(discount, base)
 	// Per-product / per-category maximums: each line contributes at most its own maximum.
 	if itemsCap, limited := s.gptsItemsCapMaxd(ctx, cart); limited {
@@ -460,7 +459,9 @@ func init() {
 		if discount <= 0 {
 			return
 		}
-		f := cart.AddFee("wc_points_redemption", "Points redemption", -discount, false, "")
+		// The discount is in the terms the cart shows (with tax when prices include it); the fee is
+		// stored excluding tax and takes the tax share off itself.
+		f := cart.AddFee("wc_points_redemption", "Points redemption", -gooRound(discount/cart.discountGross(), s.gooDecimals()), false, "")
 		f.Meta = map[string]any{"points": float64(pts)}
 	})
 

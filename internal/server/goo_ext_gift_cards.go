@@ -61,7 +61,7 @@ func init() {
 	gooAddToCartHooks = append(gooAddToCartHooks, gcAddToCart)
 	gooCartItemPriceHooks = append(gooCartItemPriceHooks, gcCartPrice)
 	gooCartItemDataHooks = append(gooCartItemDataHooks, gcItemData)
-	gooCartFeesHooks = append(gooCartFeesHooks, gcCartFees)
+	gooCartPaymentFeesHooks = append(gooCartPaymentFeesHooks, gcCartFees)
 	gooPriceHTMLHooks = append(gooPriceHTMLHooks, gcPriceHTML)
 	gooOn("order_created", 20, func(s *Server, ctx context.Context, arg any) { s.gcOrderCreated(ctx, arg.(*gooOrder)) })
 	gooCheckoutReserveHooks = append(gooCheckoutReserveHooks, gcReserve)
@@ -518,6 +518,9 @@ func gcCartFees(s *Server, ctx context.Context, cart *gooCart) {
 		if f.Taxable {
 			// approximate: the fee's taxes are added by Calculate after the hooks
 			remaining += gooSumTaxes(gooCalcTax(f.Amount, s.gooFindRates(ctx, f.TaxClass, cart.TaxLocation, false), false))
+		} else if f.Amount < 0 && s.gooTaxEnabled() && cart.CartContentsTotal > 0 {
+			// a discount fee (points, cart rule) also takes its share of the taxes off (Calculate)
+			remaining += f.Amount * gooSumTaxes(cart.Taxes) / cart.CartContentsTotal
 		}
 	}
 	remaining += s.gcShippingEstimate(ctx, cart)

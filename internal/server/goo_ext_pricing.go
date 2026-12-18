@@ -127,7 +127,9 @@ func init() {
 	})
 	gooExtAdminPages["pricing-rules"] = func(s *Server, c *gin.Context) { s.gooDPAdmin(c) }
 	gooCartItemPriceHooks = append(gooCartItemPriceHooks, gooDPCartItemPrice)
-	gooCartFeesHooks = append(gooCartFeesHooks, gooDPCartFees)
+	// The store's cart discounts come before the customer's points redemption (which is capped by what
+	// they leave), whatever the registration order of the modules.
+	gooCartFeesHooks = append([]gooCartFeesHook{gooDPCartFees}, gooCartFeesHooks...)
 	gooProductPriceHooks = append(gooProductPriceHooks, gooDPProductPrice)
 	gooPriceHTMLHooks = append(gooPriceHTMLHooks, gooDPPriceHTML)
 	gooOnHTML("single_summary_end", gooDPPricingTable)
@@ -450,8 +452,12 @@ func gooDPCartFees(s *Server, ctx context.Context, cart *gooCart) {
 		amt := best.Amount
 		if best.Type != "fixed" && best.Type != "price_discount" && best.Type != "fixed_price" {
 			amt = cart.CartContentsTotal * best.Amount / 100
+		} else {
+			// A fixed amount is in the terms the cart shows (the tiers compare the displayed subtotal):
+			// stored excluding tax, the fee takes its tax share off itself.
+			amt /= cart.discountGross()
 		}
-		amt = math.Min(amt, cart.CartContentsTotal)
+		amt = math.Min(amt, cart.discountRoom(gcFeePref, "wc_points_redemption"))
 		if amt <= 0 {
 			continue
 		}
