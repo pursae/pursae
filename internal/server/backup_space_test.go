@@ -45,6 +45,11 @@ func TestBmgrPruneSafetyKeepsNewest(t *testing.T) {
 			t.Errorf("%s was removed", keep)
 		}
 	}
+	// An older snapshot that is being restored stays.
+	bmgrFakeArchive(t, dir, "pre-restore-9.zip", "safety", now.Add(-99*time.Hour))
+	if removed := s.bmgrPruneKind("safety", "pre-restore-", bmgrSafetyKeep, "pre-restore-9.zip"); len(removed) != 0 {
+		t.Errorf("removed %v, want nothing", removed)
+	}
 	if s.bmgrUsage() <= 0 {
 		t.Error("usage should be positive")
 	}
