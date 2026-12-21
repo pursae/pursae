@@ -1,0 +1,469 @@
+diff --git a/src/builder/CardInspector.tsx b/src/builder/CardInspector.tsx
+index 678d72c570449a54514815900d6a12802aad0825..22e75a47f42a3f8ce5cc205420923aeebc94a3e5 100644
+--- a/src/builder/CardInspector.tsx
++++ b/src/builder/CardInspector.tsx
+@@ -4,6 +4,7 @@ import { Box4Control, Swatches, hex, useSwatches } from './ContainerInspector'
+ import { iconLook } from './icons'
+ import { toPlain } from './rich'
+ import { deleteSelection, duplicateSelection } from './selectionActions'
++import { colorRef } from './designTokens'
+ import { useB } from './store'
+ import { ColorInput, Ctl, Panel, Select, Slider } from './StudioPanel'
+ import type { Box4, ContainerBox, ElStyle, Section } from './types'
+@@ -82,7 +83,7 @@ export function CardStyleTab({ s, el }: { s: Section; el: string }) {
+           <Toggle label={t('Show card')} on={!es.hide} onChange={(v) => set({ hide: v ? undefined : true })} />
+         </Ctl>
+         <Ctl label={t('Background')}>
+-          <ColorInput value={hex(es.bg ?? cur.bg ?? g.bg, '#ffffff')} onChange={(v) => set({ bg: v }, 'cbg')} onReset={es.bg ? () => set({ bg: undefined }) : undefined} />
++          <ColorInput value={colorRef(es.bg) ?? hex(es.bg ?? cur.bg ?? g.bg, '#ffffff')} onChange={(v) => set({ bg: v }, 'cbg')} onReset={es.bg ? () => set({ bg: undefined }) : undefined} />
+         </Ctl>
+         <Swatches colors={swatches} value={es.bg} onPick={(c) => set({ bg: c })} />
+         <Ctl label={t('Corner radius')}>
+@@ -122,7 +123,7 @@ export function CardStyleTab({ s, el }: { s: Section; el: string }) {
+               <Slider value={border.w} min={1} max={12} onChange={(v) => setBorder({ w: v }, 'cbw')} />
+             </Ctl>
+             <Ctl label={t('Color')}>
+-              <ColorInput value={borderColor} onChange={(v) => setBorder({ color: v }, 'cbc')} />
++              <ColorInput fixed value={borderColor} onChange={(v) => setBorder({ color: v }, 'cbc')} />
+             </Ctl>
+           </>
+         )}
+diff --git a/src/builder/ContainerInspector.tsx b/src/builder/ContainerInspector.tsx
+index c25d0b39fd27cd028747961f1f9b10a5497c2cf2..e37a2ce574ce61085c5980d6eb47cd71935f315a 100644
+--- a/src/builder/ContainerInspector.tsx
++++ b/src/builder/ContainerInspector.tsx
+@@ -33,6 +33,7 @@ import { hasTint, isSvgSrc, normColor, svgPalette, useSvgMarkup } from './svgTin
+ import { StructureChooser } from './LayoutPicker'
+ import { RichField } from './RichText'
+ import { getHost } from './host'
++import { colorRef } from './designTokens'
+ import { useB } from './store'
+ import type { BgSettings, Box4, CellType, ContainerBox, DecorId, ElStyle, GridSettings, Section, ShapeId } from './types'
+ import { DecorShape } from './Decor'
+@@ -649,7 +650,7 @@ function GridIconColor({ s, value, onChange }: { s: Section; value?: string; onC
+   return (
+     <>
+       <Ctl label={t('Icon color')}>
+-        <ColorInput value={hex(value, hex(palette(s.style.palette, b.doc.site.brand).accent, '#4058e3'))} onChange={(v) => onChange(v, 'ic')} onReset={value ? () => onChange(undefined) : undefined} />
++        <ColorInput value={colorRef(value) ?? hex(value, hex(palette(s.style.palette, b.doc.site.brand).accent, '#4058e3'))} onChange={(v) => onChange(v, 'ic')} onReset={value ? () => onChange(undefined) : undefined} />
+       </Ctl>
+       <Swatches colors={swatches} value={value} onPick={(c) => onChange(c)} />
+     </>
+@@ -677,7 +678,7 @@ function IconColorPanel({ s, el }: { s: Section; el: string }) {
+       ) : (
+         <>
+           <Ctl label={t('Single color')}>
+-            <ColorInput value={hex(es.iconColor, colors[0] ?? '#000000')} onChange={(v) => set({ iconColor: v }, 'ic')} onReset={es.iconColor ? () => set({ iconColor: undefined }) : undefined} />
++            <ColorInput fixed value={hex(es.iconColor, colors[0] ?? '#000000')} onChange={(v) => set({ iconColor: v }, 'ic')} onReset={es.iconColor ? () => set({ iconColor: undefined }) : undefined} />
+           </Ctl>
+           <Swatches colors={swatches} value={es.iconColor} onPick={(c) => set({ iconColor: c })} />
+           {colors.length > 1 && (
+@@ -689,7 +690,7 @@ function IconColorPanel({ s, el }: { s: Section; el: string }) {
+                       <span className="size-3.5 rounded-full ring-1 ring-inset ring-white/20" style={{ background: c }} title={t('Original {c}', { c: c.toUpperCase() })} />
+                       {t('Color')} {i + 1}
+                     </span>
+-                    <ColorInput value={hex(map[c] ?? es.iconColor, c)} onChange={(v) => setOne(c, v)} onReset={map[c] ? () => setOne(c) : undefined} />
++                    <ColorInput fixed value={hex(map[c] ?? es.iconColor, c)} onChange={(v) => setOne(c, v)} onReset={map[c] ? () => setOne(c) : undefined} />
+                   </div>
+                 ))}
+               </div>
+diff --git a/src/builder/IconInspector.tsx b/src/builder/IconInspector.tsx
+index 8146b32a631aa274ab166fcdf3ed1eb9d532a95e..2c452a645b578139990bbb0df44a5827bee9602c 100644
+--- a/src/builder/IconInspector.tsx
++++ b/src/builder/IconInspector.tsx
+@@ -5,6 +5,7 @@ import { fieldLabel, getValue, palette } from './data'
+ import { hex, Swatches, useSwatches } from './ContainerInspector'
+ import { ICON_KEYS, ICON_SET, ICON_STYLE_KEYS, iconLook, isIconUrl } from './icons'
+ import { getHost } from './host'
++import { colorRef } from './designTokens'
+ import { useB } from './store'
+ import { ColorInput, Ctl, Panel, Slider, inputCls } from './StudioPanel'
+ import { cleanSvgCode, prettySvg, svgSrc, useSvgMarkup } from './svgTint'
+@@ -212,7 +213,7 @@ export function IconStyleTab({ s, el }: { s: Section; el: string }) {
+   const p = palette(s.style.palette, b.doc.site.brand)
+   const swatches = useSwatches(s)
+   const set = (patch: Partial<ElStyle>, key?: string) => b.dispatch({ type: 'elStyle', id: s.id, el, patch, key })
+-  const toHex = (c: string) => hex(c === 'var(--accent)' ? p.accent : c === 'currentColor' ? p.muted : c, hex(b.doc.site.brand, '#4058e3'))
++  const toHex = (c: string) => colorRef(c) ?? hex(c === 'var(--accent)' ? p.accent : c === 'currentColor' ? p.muted : c, hex(b.doc.site.brand, '#4058e3'))
+   const siblings = siblingsOf(s, el).filter((x) => x !== el)
+   const custom = Object.keys(es).length > 0
+ 
+diff --git a/src/builder/LocalStyle.tsx b/src/builder/LocalStyle.tsx
+index c7c1314f4d9e914f03c04a4e5f12b97e48fc6744..d077ea4e913d61aaa9434843559281434b1217f0 100644
+--- a/src/builder/LocalStyle.tsx
++++ b/src/builder/LocalStyle.tsx
+@@ -6,6 +6,7 @@ import { useSyncExternalStore } from 'react'
+ import { nativeLocalCSS, sectionClassCSS, type State } from './localStyles'
+ import { docClasses } from './host'
+ import { useB } from './store'
++import { useDesignTokens } from './designTokens'
+ import type { Section } from './types'
+ 
+ type Forced = { sectionId: string; el: string; st: State } | null
+@@ -32,13 +33,15 @@ function useForced(sectionId: string): { id: string; st: State } | null {
+ 
+ export function LocalStyle({ s }: { s: Section }) {
+   const force = useForced(s.id)
+-  return <style>{nativeLocalCSS(s, 'data-el', { force })}</style>
++  const bps = useDesignTokens().breakpoints
++  return <style>{nativeLocalCSS(s, 'data-el', { force, bps })}</style>
+ }
+ 
+ /** The section's global classes on the canvas (patch 0049), before its own local styles. */
+ export function ClassStyle({ s }: { s: Section }) {
+   const b = useB()
+   const force = useForced(s.id)
+-  const css = sectionClassCSS(s, docClasses(b.doc), 'data-el', { force })
++  const bps = useDesignTokens().breakpoints
++  const css = sectionClassCSS(s, docClasses(b.doc), 'data-el', { force, bps })
+   return css ? <style data-wb-classes="">{css}</style> : null
+ }
+diff --git a/src/builder/LocalStylesPanel.tsx b/src/builder/LocalStylesPanel.tsx
+index e42b262f6a420db0ab00a0b401236bbe451eaa10..97340d1b35ff2963bc38755d32143c2da1cc30a3 100644
+--- a/src/builder/LocalStylesPanel.tsx
++++ b/src/builder/LocalStylesPanel.tsx
+@@ -12,6 +12,7 @@ import { t } from './i18n'
+ import { MAX_CLASSES_PER_ELEMENT, declOK, localValue, newClassId, overrides, trimCss, variantOf, type Device as LDevice, type LocalStyles, type State as LState } from './localStyles'
+ import { docClasses, hostClassesEditable } from './host'
+ import { setForced } from './LocalStyle'
++import { tokenRef, tokensFor, useDesignTokens } from './designTokens'
+ import { useB } from './store'
+ import { Panel, inputCls } from './StudioPanel'
+ import type { Device, Section } from './types'
+@@ -34,6 +35,7 @@ const PROPS = [
+ export function LocalStylesPanel({ s, el }: { s: Section; el: string }) {
+   const b = useB()
+   const bp = toLocal(b.device)
++  const { breakpoints } = useDesignTokens()
+   const [st, setSt] = useState<LState>('')
+   // What the rows edit: the element's own styles, or one of the site's classes (patch 0049).
+   const [cid, setCid] = useState<string | null>(null)
+@@ -113,9 +115,11 @@ export function LocalStylesPanel({ s, el }: { s: Section; el: string }) {
+         <p className="text-[11px] leading-relaxed text-ink-500">
+           {editing
+             ? t('Raw CSS for this class on {device}, {state}. It changes every element that has the class, on every page, once this page is published.', { device: DEVICE_LABEL[bp](), state: STATE_LABEL[st]() })
+-            : t('Raw CSS for this element on {device}, {state}. Tablet applies at 1023 px and below, mobile at 639 px and below; what is not set comes from the wider device.', {
++            : t('Raw CSS for this element on {device}, {state}. Tablet applies at {tablet} px and below, mobile at {mobile} px and below; what is not set comes from the wider device.', {
+                 device: DEVICE_LABEL[bp](),
+                 state: STATE_LABEL[st](),
++                tablet: breakpoints.tablet,
++                mobile: breakpoints.mobile,
+               })}
+         </p>
+         {Object.keys(own).length > 0 && (
+@@ -289,8 +293,10 @@ function DeclRow({ prop, value, onChange, onRemove }: { prop: string; value: str
+       <span className="w-[104px] shrink-0 truncate font-mono text-[11.5px] text-ink-300" title={prop}>
+         {prop}
+       </span>
++      <TokenList id={`lsp-tok-${prop}`} prop={prop} />
+       <input
+         value={draft}
++        list={`lsp-tok-${prop}`}
+         onChange={(e) => setDraft(e.target.value)}
+         onBlur={commit}
+         onKeyDown={(e) => {
+@@ -307,6 +313,18 @@ function DeclRow({ prop, value, onChange, onRemove }: { prop: string; value: str
+   )
+ }
+ 
++/** The design tokens a property can read, offered while typing its value. */
++function TokenList({ id, prop }: { id: string; prop: string }) {
++  const { vars } = useDesignTokens()
++  return (
++    <datalist id={id}>
++      {tokensFor(prop, vars).map((v) => (
++        <option key={v.name} value={tokenRef(v)} label={`${v.name} · ${v.value}`} />
++      ))}
++    </datalist>
++  )
++}
++
+ function AddRow({ onAdd, taken }: { onAdd: (prop: string, value: string) => void; taken: Record<string, string> }) {
+   const [prop, setProp] = useState('')
+   const [value, setValue] = useState('')
+@@ -334,8 +352,10 @@ function AddRow({ onAdd, taken }: { onAdd: (prop: string, value: string) => void
+           <option key={x} value={x} />
+         ))}
+       </datalist>
++      <TokenList id="lsp-tok-new" prop={p} />
+       <input
+         value={value}
++        list="lsp-tok-new"
+         onChange={(e) => setValue(e.target.value)}
+         placeholder={t('value')}
+         className={cn(inputCls, 'min-w-0 flex-1 font-mono', value && !ok && p && 'border-red-400/70')}
+diff --git a/src/builder/StudioPanel.tsx b/src/builder/StudioPanel.tsx
+index 1d78fc6dc0ca14a131fb852a4b12a807c05d7f54..48b3e7eafd90274e64293ba428b6de5e614750a6 100644
+--- a/src/builder/StudioPanel.tsx
++++ b/src/builder/StudioPanel.tsx
+@@ -10,6 +10,7 @@ import {
+   Bookmark,
+   Info,
+   LayoutGrid,
++  Link2,
+   Monitor,
+   Paintbrush,
+   Pencil,
+@@ -47,6 +48,7 @@ import { intlLocale, t } from './i18n'
+ import { DynSectionPanel } from './dynamic/inspector'
+ import { cellTypeOptions, isDynWidget, pluginWidgetEntries, showsAnywhere } from './dynamic/model'
+ import { elementsSeam } from './elementsSeam'
++import { pickerHex, tokenRef, useDesignTokens } from './designTokens'
+ import { followStyle, sameStyle, styleOf, useSiteStyleSeam } from './siteStyleHost'
+ 
+ export function StudioPanel() {
+@@ -324,7 +326,10 @@ export function Select<T extends string | number>({ value, options, onChange, w
+   )
+ }
+ 
+-export function ColorInput({ value, onChange, onReset }: { value: string; onChange: (v: string) => void; onReset?: () => void }) {
++/** `fixed`: the value must be a plain colour (it is computed with), so no design token is offered. */
++export function ColorInput({ value, onChange, onReset, fixed }: { value: string; onChange: (v: string) => void; onReset?: () => void; fixed?: boolean }) {
++  const colors = useDesignTokens().vars.filter((v) => v.group === 'color')
++  const linked = colors.find((v) => tokenRef(v) === value)
+   return (
+     <div className="flex items-center gap-1.5">
+       {onReset && (
+@@ -333,9 +338,33 @@ export function ColorInput({ value, onChange, onReset }: { value: string; onChan
+         </button>
+       )}
+       <label className="relative size-7 cursor-pointer overflow-hidden rounded-[5px] ring-1 ring-inset ring-white/15" style={{ background: value }}>
+-        <input type="color" value={value} onChange={(e) => onChange(e.target.value)} className="absolute inset-0 cursor-pointer opacity-0" />
++        <input type="color" value={pickerHex(value, colors)} onChange={(e) => onChange(e.target.value)} className="absolute inset-0 cursor-pointer opacity-0" />
+       </label>
+-      <input value={value.toUpperCase()} onChange={(e) => /^#[0-9a-f]{6}$/i.test(e.target.value) && onChange(e.target.value)} className={cn(inputCls, 'w-[84px] font-mono text-[11px]')} />
++      <input
++        value={linked ? linked.name.replace('color-', '') : value.toUpperCase()}
++        readOnly={!!linked}
++        title={linked ? t('Linked to the site color {name}', { name: linked.name.replace('color-', '') }) : undefined}
++        onChange={(e) => /^#[0-9a-f]{6}$/i.test(e.target.value) && onChange(e.target.value)}
++        className={cn(inputCls, 'w-[84px] font-mono text-[11px]', linked && 'text-accent-soft')}
++      />
++      {!fixed && colors.length > 0 && (
++        <label className={cn('relative grid size-6 shrink-0 place-items-center rounded focus-within:ring-2 focus-within:ring-accent/60', linked ? 'text-accent-soft' : 'text-ink-500 hover:text-ink-200')} title={t('Site colors')}>
++          <Link2 size={12} />
++          <select
++            aria-label={t('Site colors')}
++            value={linked ? value : ''}
++            onChange={(e) => onChange(e.target.value || pickerHex(value, colors))}
++            className="absolute inset-0 cursor-pointer appearance-none opacity-0"
++          >
++            <option value="">{t('Own color')}</option>
++            {colors.map((v) => (
++              <option key={v.name} value={tokenRef(v)}>
++                {v.name.replace('color-', '')} · {v.value}
++              </option>
++            ))}
++          </select>
++        </label>
++      )}
+     </div>
+   )
+ }
+@@ -761,7 +790,7 @@ function Globals() {
+       <SiteStylePanel />
+       <Panel title={t('Colors')}>
+         <Ctl label={t('Brand')}>
+-          <ColorInput value={site.brand} onChange={(v) => set({ brand: v }, 'brand')} />
++          <ColorInput fixed value={site.brand} onChange={(v) => set({ brand: v }, 'brand')} />
+         </Ctl>
+         <div className="flex gap-1.5">
+           {BRANDS.map((c) => (
+diff --git a/src/builder/designTokens.ts b/src/builder/designTokens.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..3226af9ac003d8e5f46262765b740c49088d7adc
+--- /dev/null
++++ b/src/builder/designTokens.ts
+@@ -0,0 +1,79 @@
++import { useSyncExternalStore } from 'react'
++import { DEFAULT_BREAKPOINTS, type Breakpoints } from './localStyles'
++
++/**
++ * Host seam of the site's design tokens (Pursae Web Builder): CSS variables (--wb-<name>) that
++ * colour, length and shadow fields offer, the CSS that defines them on the canvas (the published
++ * page gets it from the server) and the site's breakpoints of device styles. Absent in the
++ * standalone builder: fields offer no variables and the breakpoints are the defaults.
++ */
++export interface TokenVar {
++  /** color, font, text, space, size, radius, shadow */
++  group: string
++  name: string
++  value: string
++}
++
++export interface DesignTokensView {
++  css: string
++  vars: TokenVar[]
++  breakpoints: Breakpoints
++}
++
++const NONE: DesignTokensView = { css: '', vars: [], breakpoints: DEFAULT_BREAKPOINTS }
++let view = NONE
++const subs = new Set<() => void>()
++
++export function setDesignTokens(next: DesignTokensView | null | undefined) {
++  view = next ?? NONE
++  if (typeof document !== 'undefined') {
++    let el = document.getElementById('wb-canvas-tokens')
++    if (!el && view.css) {
++      el = document.createElement('style')
++      el.id = 'wb-canvas-tokens'
++      document.head.appendChild(el)
++    }
++    if (el) el.textContent = view.css
++  }
++  subs.forEach((f) => f())
++}
++
++export const getDesignTokens = () => view
++
++const subscribe = (f: () => void) => {
++  subs.add(f)
++  return () => {
++    subs.delete(f)
++  }
++}
++export const useDesignTokens = () => useSyncExternalStore(subscribe, () => view, () => NONE)
++
++/** The CSS value of a variable. */
++export const tokenRef = (v: Pick<TokenVar, 'name'>) => `var(--wb-${v.name})`
++
++/** `c` when it reads a colour token, for fields that otherwise turn a colour into #rrggbb. */
++export const colorRef = (c: string | undefined): string | undefined => (c && /^var\(--wb-color-[a-z0-9-]+\)$/.test(c) ? c : undefined)
++
++/** The #rrggbb of a colour or of the token it reads, for the browser's colour picker. */
++export function pickerHex(value: string, vars: TokenVar[]): string {
++  const raw = vars.find((v) => tokenRef(v) === value)?.value ?? value
++  if (/^#[0-9a-f]{6}$/i.test(raw)) return raw
++  if (/^#[0-9a-f]{3}$/i.test(raw)) return '#' + raw.slice(1).replace(/./g, (x) => x + x)
++  return '#000000'
++}
++
++const GROUP_OF: [RegExp, string[]][] = [
++  [/radius/, ['radius']],
++  [/shadow/, ['shadow']],
++  [/^font-size$/, ['text']],
++  [/^font-family$/, ['font']],
++  [/(^|-)(width|height|flex-basis)$/, ['size', 'space']],
++  [/^(padding|margin|gap|row-gap|column-gap|top|right|bottom|left|inset)/, ['space']],
++  [/color|^background$|^fill$|^stroke$/, ['color']],
++]
++
++/** The variables that fit a CSS property. */
++export function tokensFor(prop: string, vars: TokenVar[]): TokenVar[] {
++  const groups = GROUP_OF.find(([re]) => re.test(prop))?.[1] ?? []
++  return vars.filter((v) => groups.includes(v.group))
++}
+diff --git a/src/builder/i18n/tr.ts b/src/builder/i18n/tr.ts
+index 6ee8b0de6b7dc54f7cb23412b1f59bde25026d12..ed51e8c2b7ad33fb783c5c99e3ae8311e4ae5e33 100644
+--- a/src/builder/i18n/tr.ts
++++ b/src/builder/i18n/tr.ts
+@@ -2273,7 +2273,7 @@ const tr: Record<string, string> = {
+   'Clear these values': 'Bu değerleri temizle',
+   'property': 'özellik',
+   'value': 'değer',
+-  'Raw CSS for this element on {device}, {state}. Tablet applies at 1023 px and below, mobile at 639 px and below; what is not set comes from the wider device.': 'Bu öğe için ham CSS ({device}, {state}). Tablet 1023 px ve altında, mobil 639 px ve altında geçerli; verilmeyen değer daha geniş cihazdan gelir.',
++  'Raw CSS for this element on {device}, {state}. Tablet applies at {tablet} px and below, mobile at {mobile} px and below; what is not set comes from the wider device.': 'Bu öğe için ham CSS ({device}, {state}). Tablet {tablet} px ve altında, mobil {mobile} px ve altında geçerli; verilmeyen değer daha geniş cihazdan gelir.',
+   // Ready-made sections in a container cell (patch 0045)
+   'Ready-made section in this cell: {v}': 'Bu hücreye hazır bölüm: {v}',
+   '{v} added to cell': '{v} hücreye eklendi',
+@@ -2425,6 +2425,9 @@ const tr: Record<string, string> = {
+   "Shows the account on the My account page only. Design the My account page around it.": "Hesabı yalnız Hesabım sayfasında gösterir. Hesabım sayfasını bunun etrafında tasarla.", // i18n-ignore
+   "Show the whole list": "Listenin tamamını göster", // i18n-ignore
+   "Needs the Wishlist extension of Pursae Commerce.": "Pursae Commerce'in Favoriler eklentisi gerekir.", // i18n-ignore
++  "Site colors": "Site renkleri", // i18n-ignore
++  "Own color": "Kendi rengi", // i18n-ignore
++  "Linked to the site color {name}": "{name} site rengine bağlı", // i18n-ignore
+ }
+ 
+ export default tr
+diff --git a/src/builder/localStyles.ts b/src/builder/localStyles.ts
+index 5ff76d6cef7db5af4ec8ad8ad73e1536e62ec530..f1465b604ef2f49121924f12fe3afc26c0305661 100644
+--- a/src/builder/localStyles.ts
++++ b/src/builder/localStyles.ts
+@@ -121,6 +121,11 @@ export interface CssOptions {
+    * otherwise. Among local rules the cascade is unchanged (all important: specificity, then order).
+    */
+   important?: boolean
++  /**
++   * Editor only: the site's breakpoints on the canvas. The snapshot always holds the default ones,
++   * which the server moves to the site's (webbuilder_tokens.go wbBreakpointCSS).
++   */
++  bps?: Breakpoints
+ }
+ 
+ const IMPORTANT_RE = /!\s*important$/i
+@@ -163,9 +168,9 @@ export const elSel = (sectionId: string, attr: 'data-el' | 'data-wb-el') => (key
+  * A builder section's local styles (Go: NativeLocalCSS): element keys, default breakpoints,
+  * @container queries. Code sections print nothing here (their host does).
+  */
+-export function nativeLocalCSS(s: Pick<Section, 'id' | 'kind' | 'local'>, attr: 'data-el' | 'data-wb-el', opts: Pick<CssOptions, 'force'> = {}): string {
++export function nativeLocalCSS(s: Pick<Section, 'id' | 'kind' | 'local'>, attr: 'data-el' | 'data-wb-el', opts: Pick<CssOptions, 'force' | 'bps'> = {}): string {
+   if (s.kind === 'code' || !s.local) return ''
+-  return localCSS(s.local, null, elSel(s.id, attr), { ...opts, ids: NATIVE_KEY_RE, at: 'container', important: true })
++  return localCSS(s.local, opts.bps, elSel(s.id, attr), { ...opts, ids: NATIVE_KEY_RE, at: 'container', important: true })
+ }
+ 
+ /** The element keys of a builder section that nativeLocalCSS prints a rule for. */
+@@ -280,7 +285,7 @@ export function clsIds(ids: string[] | undefined): string[] {
+  * its classes in id order (the order the server's stylesheet prints them, so the later id wins
+  * there too). Printed before the section's own local styles, which win over a class's value.
+  */
+-export function sectionClassCSS(s: Pick<Section, 'id' | 'kind' | 'cls'>, classes: LocalStyles | undefined, attr: 'data-el' | 'data-wb-el', opts: Pick<CssOptions, 'force'> = {}): string {
++export function sectionClassCSS(s: Pick<Section, 'id' | 'kind' | 'cls'>, classes: LocalStyles | undefined, attr: 'data-el' | 'data-wb-el', opts: Pick<CssOptions, 'force' | 'bps'> = {}): string {
+   if (s.kind === 'code' || !s.cls || !classes) return ''
+   const merged: LocalStyles = {}
+   for (const [k, ids] of Object.entries(s.cls)) {
+@@ -288,7 +293,7 @@ export function sectionClassCSS(s: Pick<Section, 'id' | 'kind' | 'cls'>, classes
+     const v = clsIds(ids).flatMap((id) => classes[id]?.v ?? [])
+     if (v.length) merged[k] = { v }
+   }
+-  return localCSS(merged, null, elSel(s.id, attr), { ...opts, ids: NATIVE_KEY_RE, at: 'container', important: true })
++  return localCSS(merged, opts.bps, elSel(s.id, attr), { ...opts, ids: NATIVE_KEY_RE, at: 'container', important: true })
+ }
+ 
+ /** A new class id not in `taken`. */
+diff --git a/src/builder/sections.tsx b/src/builder/sections.tsx
+index 5842f05bcee8db3304c62f4f528d7552302417c2..848f3827104972f5e9bf2a09914ebbcf766252d6 100644
+--- a/src/builder/sections.tsx
++++ b/src/builder/sections.tsx
+@@ -243,10 +243,11 @@ function useType(s: Section) {
+   const fp = { ...FONT_PAIRS[doc.site.fontPair], display: 'var(--f-head)', weight: sf.headingWeight, italicAccent: sf.italicAccent }
+   const title = (max = s.style.titleSize, min = 30): CSSProperties => ({
+     fontFamily: fp.display,
+-    fontWeight: s.style.titleWeight ?? fp.weight,
+-    letterSpacing: `${s.style.letterSpacing ?? fp.tracking}em`,
+-    lineHeight: fp.lh,
+-    fontSize: `clamp(${Math.min(min, max)}px, ${(max / 12).toFixed(2)}cqi, ${max}px)`,
++    // --wb-h-*: the site's global heading style (design tokens); the section's own choices win.
++    fontWeight: s.style.titleWeight ?? `var(--wb-h-weight, ${fp.weight})`,
++    letterSpacing: s.style.letterSpacing !== undefined ? `${s.style.letterSpacing}em` : `var(--wb-h-tracking, ${fp.tracking}em)`,
++    lineHeight: `var(--wb-h-leading, ${fp.lh})`,
++    fontSize: `calc(clamp(${Math.min(min, max)}px, ${(max / 12).toFixed(2)}cqi, ${max}px) * var(--wb-h-scale, 1))`,
+     color: s.style.titleColor || undefined,
+   })
+   const body: CSSProperties = { color: 'var(--muted)', fontSize: s.style.bodySize ? `${s.style.bodySize}px` : undefined }
+diff --git a/src/builder/variants/kit.tsx b/src/builder/variants/kit.tsx
+index 15cf68f6049df21cabb25be942492fc9198171e9..cc128af43b8ca3c96d9e7281318c081f0151e70e 100644
+--- a/src/builder/variants/kit.tsx
++++ b/src/builder/variants/kit.tsx
+@@ -40,14 +40,14 @@ export function useType(s: Section) {
+   /** Fluid heading style: `max` px on wide pages, never below `min`. */
+   const title = (max = s.style.titleSize, min = 30): CSSProperties => ({
+     fontFamily: fp.display,
+-    fontWeight: s.style.titleWeight ?? fp.weight,
+-    letterSpacing: `${s.style.letterSpacing ?? fp.tracking}em`,
+-    lineHeight: fp.lh,
+-    fontSize: `clamp(${Math.min(min, max)}px, ${(max / 12).toFixed(2)}cqi, ${max}px)`,
++    fontWeight: s.style.titleWeight ?? `var(--wb-h-weight, ${fp.weight})`,
++    letterSpacing: s.style.letterSpacing !== undefined ? `${s.style.letterSpacing}em` : `var(--wb-h-tracking, ${fp.tracking}em)`,
++    lineHeight: `var(--wb-h-leading, ${fp.lh})`,
++    fontSize: `calc(clamp(${Math.min(min, max)}px, ${(max / 12).toFixed(2)}cqi, ${max}px) * var(--wb-h-scale, 1))`,
+     color: s.style.titleColor || undefined,
+   })
+   /** Small heading (cards, columns) in the display font. */
+-  const head = (size: number): CSSProperties => ({ fontFamily: fp.display, fontWeight: s.style.titleWeight ?? fp.weight, letterSpacing: `${Math.min(0, s.style.letterSpacing ?? fp.tracking) / 2}em`, fontSize: size, lineHeight: 1.15 })
++  const head = (size: number): CSSProperties => ({ fontFamily: fp.display, fontWeight: s.style.titleWeight ?? `var(--wb-h-weight, ${fp.weight})`, letterSpacing: `${Math.min(0, s.style.letterSpacing ?? fp.tracking) / 2}em`, fontSize: `calc(${size}px * var(--wb-h-scale, 1))`, lineHeight: 1.15 })
+   const body: CSSProperties = { color: 'var(--muted)', fontSize: s.style.bodySize ? `${s.style.bodySize}px` : undefined }
+   return { fp, title, head, body }
+ }

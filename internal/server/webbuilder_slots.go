@@ -1246,6 +1246,12 @@ type wbFilled struct {
 // wp_filter_content_tags to it (images: dimensions, srcset, loading). own: d is the main post's
 // own builder doc.
 func (s *Server) wbFill(c *gin.Context, v *siteView, d *store.WebBuilderDoc, own bool) wbFilled {
+	f := s.wbFillDoc(c, v, d, own)
+	f.html = wbBreakpointHTML(f.html, s.wbSiteTokens().Breakpoints)
+	return f
+}
+
+func (s *Server) wbFillDoc(c *gin.Context, v *siteView, d *store.WebBuilderDoc, own bool) wbFilled {
 	ctx := v.ctx
 	if ctx == nil {
 		ctx = c.Request.Context()

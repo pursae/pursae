@@ -309,6 +309,9 @@ func (s *Server) wbCanvas(c *gin.Context, v *siteView, fp *wbFrontPage, body str
 		// Library fonts its local styles name (Style panel): only those.
 		sb.WriteString(s.wbFontLinks(c, wbLocalFontNeeds(d.Fonts, codeHead[i:])))
 	}
+	if len(fp.popups) == 0 { // wbPopupAssets prints them otherwise
+		sb.WriteString(wbTokenCSS(s.wbSiteTokens()))
+	}
 	sb.WriteString(s.wbClassesStyle(body)) // before the page's own CSS: an element's own styles win
 	sb.WriteString(s.wbPageCSS(c, v.Q.Post, d))
 	sb.WriteString(codeHead)
@@ -413,7 +416,7 @@ func (s *Server) wbPageCSS(c *gin.Context, p *store.Post, d *store.WebBuilderDoc
 // prints one per part, "wb-css-<postID>"). public is asked only for CSS above the inline limit:
 // a file is written only for a published post without a password.
 func (s *Server) wbPartCSS(c *gin.Context, d *store.WebBuilderDoc, elemID string, public func() bool) string {
-	css := strings.TrimSpace(d.CSS)
+	css := wbBreakpointCSS(strings.TrimSpace(d.CSS), s.wbSiteTokens().Breakpoints)
 	if css == "" || strings.Contains(strings.ToLower(css), "</style") { // the sanitizer refuses </style; never trust it blindly
 		return ""
 	}

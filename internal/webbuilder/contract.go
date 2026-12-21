@@ -2109,6 +2109,8 @@ type SiteBoot struct {
 	// user may change them (edit_theme_options, PUT web-builder/v2/classes).
 	Classes         LocalStyles `json:"classes,omitempty"`
 	ClassesEditable bool        `json:"classesEditable,omitempty"`
+	// Tokens: the design tokens for the canvas and the fields (server: wbTokensBoot).
+	Tokens any `json:"tokens,omitempty"`
 }
 
 // PartChoice is one published header or footer template in the page settings' picker.

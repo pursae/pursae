@@ -170,6 +170,21 @@ or a part's CSS that reads `var(--wb-color-primary)` follows a change at once, w
 pages again. Values are validated (hex, `rgb()/hsl()` functions, colour keywords; plain font-family
 lists); anything else is dropped.
 
+The editor's **Site settings** adds more groups to the same tokens (`palette`, `values`, `breakpoints`):
+
+| Group | Variables |
+|---|---|
+| Color palette (up to 24 own colours) | `--wb-color-<name>` |
+| Text sizes, spacing, widths | `--wb-text-sm…2xl`, `--wb-space-xs…xl`, `--wb-size-narrow / content / wide` |
+| Corner radius, shadows | `--wb-radius-sm / md / lg`, `--wb-shadow-sm / md / lg` |
+| All headings, paragraphs, links, buttons | `--wb-h-*`, `--wb-p-*`, `--wb-a-*`, `--wb-btn-*`: applied to every page |
+| Breakpoints | the widest tablet (768 to 1439) and mobile (390 to 767) |
+
+A colour field has a link button that follows a site colour instead of storing a copy; the value field of a style
+suggests the tokens that fit its property. An element's own style wins over a global one. The heading size factor,
+weight, line height and letter spacing are read by snapshots published from this version on (publish an older page
+again, or use Regenerate pages); every other group applies at once. Recolouring an uploaded SVG needs a fixed colour.
+
 ### Site style
 
 The Site Editor's global styles: one brand colour, font pair, heading and body fonts and corner style for
@@ -277,9 +292,8 @@ Not in the builder (yet):
 - Archives of Pursae Custom Fields taxonomies are not routed, so conditions on them match nothing.
 - **Forms**: only the Custom form design has a field editor; the others keep their designed fields. There are no
   auto-replies, and a payment goes through the store's checkout, not the form itself.
-- A colour picker in the editor that writes design tokens: the tokens themselves exist (below), but the
-  editor's own colour and font fields still write fixed values; use a global class or
-  `var(--wb-color-primary)` in custom CSS to follow one. Breakpoints are fixed.
+- The ready-made layouts change at their own fixed widths: custom breakpoints apply to device styles, classes and
+  device visibility.
 - A setup wizard and a template library beyond saved sections. (The builder menu has **Revisions** — restore loads a published version as your draft — **Schedule publish**, and in a popup template **Popup settings**; builder revisions are pruned to the newest 50 per page, Settings › Web Builder › Revisions to keep.)
 
 These come back as later features. The previous builder and its data were removed in the release

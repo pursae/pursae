@@ -3,8 +3,13 @@ package server
 import (
 	"context"
 	"encoding/json"
+	"maps"
 	"regexp"
+	"slices"
+	"strconv"
 	"strings"
+
+	"wpgo/internal/webbuilder"
 )
 
 // Design tokens of the Pursae Web Builder: site-wide colours and fonts kept as CSS custom
@@ -24,7 +29,70 @@ var (
 type wbTokens struct {
 	Colors map[string]string `json:"colors"`
 	Fonts  map[string]string `json:"fonts"`
+	// Palette: the site's own colours, --wb-color-<slug>.
+	Palette map[string]string `json:"palette"`
+	// Values: the scales and global text, link and button styles of wbTokenSpecs, --wb-<key>.
+	Values map[string]string `json:"values"`
+	// Breakpoints: the widest tablet and mobile (px) of device styles and device visibility.
+	Breakpoints webbuilder.Breakpoints `json:"breakpoints"`
 }
+
+// wbTokenSpecs are the names and kinds of wbTokens.Values, mirrored by builder/host/site-settings.ts
+// (TOKEN_VALUES; TestWBTokenSpecsMatchEditor).
+var wbTokenSpecs = []struct{ Key, Kind string }{
+	{"text-sm", "len"}, {"text-md", "len"}, {"text-lg", "len"}, {"text-xl", "len"}, {"text-2xl", "len"},
+	{"space-xs", "len"}, {"space-sm", "len"}, {"space-md", "len"}, {"space-lg", "len"}, {"space-xl", "len"},
+	{"size-narrow", "len"}, {"size-content", "len"}, {"size-wide", "len"},
+	{"radius-sm", "len"}, {"radius-md", "len"}, {"radius-lg", "len"},
+	{"shadow-sm", "shadow"}, {"shadow-md", "shadow"}, {"shadow-lg", "shadow"},
+	{"h-color", "color"}, {"h-scale", "num"}, {"h-weight", "weight"}, {"h-leading", "num"}, {"h-tracking", "len"}, {"h-transform", "transform"},
+	{"p-size", "len"}, {"p-leading", "num"},
+	{"a-color", "color"}, {"a-decoration", "decoration"},
+	{"btn-radius", "len"}, {"btn-weight", "weight"}, {"btn-size", "len"}, {"btn-transform", "transform"},
+}
+
+const wbTokenPaletteMax = 24
+
+var (
+	wbTokenSlugRE   = regexp.MustCompile(`^[a-z][a-z0-9-]{0,31}$`)
+	wbTokenLenRE    = regexp.MustCompile(`^(?:0|-?(?:[0-9]{1,5}(?:\.[0-9]{1,4})?|\.[0-9]{1,4})(?:px|rem|em|%|vw|vh|ch))$`)
+	wbTokenNumRE    = regexp.MustCompile(`^[0-9]{1,2}(?:\.[0-9]{1,3})?$`)
+	wbTokenWeightRE = regexp.MustCompile(`^[1-9]00$`)
+	wbTokenShadowRE = regexp.MustCompile(`^(?:none|[0-9a-zA-Z#(),.%/ -]{3,200})$`)
+	wbTokenClampRE  = regexp.MustCompile(`^(?:clamp|min|max|calc)\([0-9a-z.,%+*/() -]{3,100}\)$`)
+)
+
+// wbTokenValue returns v when it is a safe value of the kind. A colour, length or shadow may also
+// read another token.
+func wbTokenValue(kind, v string) (string, bool) {
+	v = strings.TrimSpace(v)
+	ok := false
+	switch kind {
+	case "len":
+		ok = wbTokenLenRE.MatchString(v) || wbTokenClampRE.MatchString(v) && strings.Count(v, "(") == strings.Count(v, ")")
+	case "num":
+		ok = wbTokenNumRE.MatchString(v)
+	case "weight":
+		ok = wbTokenWeightRE.MatchString(v)
+	case "shadow":
+		ok = wbTokenShadowRE.MatchString(v) && strings.Count(v, "(") == strings.Count(v, ")") && !strings.Contains(strings.ToLower(v), "url") && !strings.Contains(strings.ToLower(v), "expression")
+	case "transform":
+		ok = v == "none" || v == "uppercase" || v == "lowercase" || v == "capitalize"
+	case "decoration":
+		ok = v == "none" || v == "underline"
+	case "color":
+		if m := wbTokenVarRE.FindStringSubmatch(v); m != nil {
+			return v, true
+		}
+		return wbTokenColor(v)
+	}
+	if !ok {
+		return "", false
+	}
+	return v, true
+}
+
+var wbTokenVarRE = regexp.MustCompile(`^var\(--wb-color-[a-z][a-z0-9-]{0,31}\)$`)
 
 var (
 	wbTokenHexRE   = regexp.MustCompile(`^#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$`)
@@ -53,7 +121,7 @@ func wbTokenFont(v string) (string, bool) {
 
 // wbSanitizeTokens keeps only the known, valid tokens; invalid values are dropped.
 func wbSanitizeTokens(in wbTokens) wbTokens {
-	out := wbTokens{Colors: map[string]string{}, Fonts: map[string]string{}}
+	out := wbTokens{Colors: map[string]string{}, Fonts: map[string]string{}, Palette: map[string]string{}, Values: map[string]string{}, Breakpoints: in.Breakpoints.Normalize()}
 	for _, k := range wbTokenColors {
 		if v, ok := wbTokenColor(in.Colors[k]); ok {
 			out.Colors[k] = v
@@ -62,6 +130,16 @@ func wbSanitizeTokens(in wbTokens) wbTokens {
 	for _, k := range wbTokenFonts {
 		if v, ok := wbTokenFont(in.Fonts[k]); ok {
 			out.Fonts[k] = v
+		}
+	}
+	for _, k := range slices.Sorted(maps.Keys(in.Palette)) {
+		if v, ok := wbTokenColor(in.Palette[k]); ok && wbTokenSlugRE.MatchString(k) && !slices.Contains(wbTokenColors, k) && len(out.Palette) < wbTokenPaletteMax {
+			out.Palette[k] = v
+		}
+	}
+	for _, d := range wbTokenSpecs {
+		if v, ok := wbTokenValue(d.Kind, in.Values[d.Key]); ok {
+			out.Values[d.Key] = v
 		}
 	}
 	return out
@@ -76,26 +154,145 @@ func (s *Server) wbSiteTokens() wbTokens {
 	return wbSanitizeTokens(t)
 }
 
-// wbTokenCSS is the <style> element of the tokens, with the base rules of sub-menu levels (a
-// menu-bound list indents wb-menu-d<level> links). Always printed on a page with builder parts: the
-// menu rules are static, the :root block only appears once a token is set.
-func wbTokenCSS(t wbTokens) string {
-	var b strings.Builder
-	b.WriteString("<style id=\"wb-tokens\">\n")
+// wbTokenRules is the tokens' own CSS: the variables, the global text, link and button styles and the
+// device visibility at custom breakpoints. The editor puts the same rules on its canvas, so the
+// selectors go through .cv (the page root there and in a snapshot). "" while nothing is set.
+//
+// An element's own styles win over a global style: headings read the variables in their style
+// attribute (sections.tsx useType), the other rules lose to it.
+func wbTokenRules(t wbTokens) string {
 	var decl []string
 	for _, k := range wbTokenColors {
 		if v := t.Colors[k]; v != "" {
 			decl = append(decl, "--wb-color-"+k+":"+v)
 		}
 	}
+	for _, k := range slices.Sorted(maps.Keys(t.Palette)) {
+		decl = append(decl, "--wb-color-"+k+":"+t.Palette[k])
+	}
 	for _, k := range wbTokenFonts {
 		if v := t.Fonts[k]; v != "" {
 			decl = append(decl, "--wb-font-"+k+":"+v)
 		}
 	}
+	for _, d := range wbTokenSpecs {
+		if v := t.Values[d.Key]; v != "" {
+			decl = append(decl, "--wb-"+d.Key+":"+v)
+		}
+	}
+	var b strings.Builder
 	if len(decl) > 0 {
 		b.WriteString(":root{" + strings.Join(decl, ";") + "}\n")
 	}
+	for _, r := range []struct{ key, sel, prop string }{
+		{"h-color", wbTokenHead, "color"}, {"h-transform", wbTokenHead, "text-transform"},
+		{"p-size", wbTokenPara, "font-size"}, {"p-leading", wbTokenPara, "line-height"},
+		{"a-color", ".cv .rt a", "color"}, {"a-decoration", ".cv .rt a", "text-decoration-line"},
+		{"btn-weight", wbTokenBtn, "font-weight"}, {"btn-size", wbTokenBtn, "font-size"}, {"btn-transform", wbTokenBtn, "text-transform"},
+	} {
+		if t.Values[r.key] != "" {
+			b.WriteString(r.sel + "{" + r.prop + ":var(--wb-" + r.key + ")}\n")
+		}
+	}
+	if t.Values["btn-radius"] != "" { // the root's style attribute sets --r-btn from the design's corners
+		b.WriteString(".cv{--r-btn:var(--wb-btn-radius)!important}\n")
+	}
+	if bp := t.Breakpoints; wbCustomBreakpoints(bp) {
+		m, tb := strconv.Itoa(bp.Mobile), strconv.Itoa(bp.Tablet)
+		b.WriteString("@container (max-width:" + m + "px){.wb-hide-mobile{display:none!important}}\n" +
+			"@container (min-width:" + strconv.Itoa(bp.Mobile+1) + "px) and (max-width:" + tb + "px){.wb-hide-tablet{display:none!important}}\n" +
+			"@container (min-width:" + strconv.Itoa(bp.Tablet+1) + "px){.wb-hide-desktop{display:none!important}}\n")
+	}
+	return b.String()
+}
+
+// Small print (12-14 px) keeps its size.
+const (
+	wbTokenHead = `.cv [style*="--wb-h-scale"]`
+	wbTokenPara = `.cv p:not([class*="text-[12"],[class*="text-[13"],[class*="text-[14"])`
+	wbTokenBtn  = `.cv :is(a,button)[style*="--r-btn"]`
+)
+
+func wbCustomBreakpoints(b webbuilder.Breakpoints) bool {
+	return b != (webbuilder.Breakpoints{}) && b.Normalize() != webbuilder.DefaultBreakpoints
+}
+
+// wbBreakpointCSS moves a snapshot's device styles (webbuilder.NativeLocalCSS prints the default
+// widths) to the site's breakpoints, so a change applies without publishing the pages again.
+func wbBreakpointCSS(css string, b webbuilder.Breakpoints) string {
+	if !wbCustomBreakpoints(b) {
+		return css
+	}
+	return wbLocalQueryRE.ReplaceAllStringFunc(css, func(m string) string {
+		if strings.Contains(m, strconv.Itoa(webbuilder.DefaultBreakpoints.Tablet)) {
+			return "@container (max-width:" + strconv.Itoa(b.Tablet) + "px)"
+		}
+		return "@container (max-width:" + strconv.Itoa(b.Mobile) + "px)"
+	})
+}
+
+var wbLocalQueryRE = regexp.MustCompile(`@container \(max-width: ?(?:1023|639)px\)`)
+
+// wbBreakpointHTML gives the parts that are hidden on a device (sections.tsx hideOnClass) the
+// classes of wbTokenRules, at the site's breakpoints.
+func wbBreakpointHTML(h string, b webbuilder.Breakpoints) string {
+	if !wbCustomBreakpoints(b) {
+		return h
+	}
+	return wbHideClasses.Replace(h)
+}
+
+var wbHideClasses = strings.NewReplacer(
+	"@min-[640px]:@max-[1024px]:hidden!", "wb-hide-tablet",
+	"@max-[640px]:hidden!", "wb-hide-mobile",
+	"@min-[1024px]:hidden!", "wb-hide-desktop",
+)
+
+// wbTokensBoot is what the editor needs of the tokens (Boot.site.tokens, site-settings tokens_view):
+// the canvas's CSS, the variables its fields offer and the breakpoints.
+type wbTokensBoot struct {
+	CSS         string                 `json:"css"`
+	Vars        []wbTokenVar           `json:"vars"`
+	Breakpoints webbuilder.Breakpoints `json:"breakpoints"`
+}
+
+type wbTokenVar struct {
+	Group string `json:"group"`
+	Name  string `json:"name"`
+	Value string `json:"value"`
+}
+
+func wbTokensView(t wbTokens) wbTokensBoot {
+	out := wbTokensBoot{CSS: wbTokenRules(t), Vars: []wbTokenVar{}, Breakpoints: t.Breakpoints}
+	add := func(group, name, v string) {
+		if v != "" {
+			out.Vars = append(out.Vars, wbTokenVar{group, name, v})
+		}
+	}
+	for _, k := range wbTokenColors {
+		add("color", "color-"+k, t.Colors[k])
+	}
+	for _, k := range slices.Sorted(maps.Keys(t.Palette)) {
+		add("color", "color-"+k, t.Palette[k])
+	}
+	for _, k := range wbTokenFonts {
+		add("font", "font-"+k, t.Fonts[k])
+	}
+	for _, d := range wbTokenSpecs {
+		if group, _, _ := strings.Cut(d.Key, "-"); slices.Contains([]string{"text", "space", "size", "radius", "shadow"}, group) {
+			add(group, d.Key, t.Values[d.Key])
+		}
+	}
+	return out
+}
+
+// wbTokenCSS is the <style> element of the tokens, with the base rules of sub-menu levels (a
+// menu-bound list indents wb-menu-d<level> links). Always printed on a page with builder parts: the
+// menu rules are static, the :root block only appears once a token is set.
+func wbTokenCSS(t wbTokens) string {
+	var b strings.Builder
+	b.WriteString("<style id=\"wb-tokens\">\n")
+	b.WriteString(wbTokenRules(t))
 	b.WriteString(".wb-menu-d1{padding-inline-start:1em}.wb-menu-d2{padding-inline-start:2em}\n")
 	b.WriteString(wbDropdownCSS)
 	b.WriteString("</style>\n")

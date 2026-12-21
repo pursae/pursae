@@ -709,6 +709,30 @@ const tr: Record<string, string> = {
   "Hide the close button": "Kapatma düğmesini gizle", // i18n-ignore
   "Light mode": "Açık mod", // i18n-ignore
   "Dark mode": "Koyu mod", // i18n-ignore
+  "All headings": "Tüm başlıklar", // i18n-ignore
+  "All paragraphs": "Tüm paragraflar", // i18n-ignore
+  "Links in text": "Metin içi bağlantılar", // i18n-ignore
+  "All buttons": "Tüm düğmeler", // i18n-ignore
+  "Text sizes": "Metin boyutları", // i18n-ignore
+  "Spacing scale": "Boşluk ölçeği", // i18n-ignore
+  "Widths": "Genişlikler", // i18n-ignore
+  "Shadows": "Gölgeler", // i18n-ignore
+  "Size factor": "Boyut çarpanı", // i18n-ignore
+  "Letter case": "Harf biçimi", // i18n-ignore
+  "Underline": "Alt çizgi", // i18n-ignore
+  "Text size": "Metin boyutu", // i18n-ignore
+  "Narrow": "Dar", // i18n-ignore
+  "Wide": "Geniş", // i18n-ignore
+  "Not set": "Ayarlanmadı", // i18n-ignore
+  "Color palette": "Renk paleti", // i18n-ignore
+  "Value of {name}": "{name} değeri", // i18n-ignore
+  "Remove {name}": "{name} rengini kaldır", // i18n-ignore
+  "New color name": "Yeni renk adı", // i18n-ignore
+  "Breakpoints": "Kırılım noktaları", // i18n-ignore
+  "Tablet up to (px)": "Tablet üst sınırı (px)", // i18n-ignore
+  "Mobile up to (px)": "Mobil üst sınırı (px)", // i18n-ignore
+  "Tablet 768 to 1439, mobile 390 to 767. They apply to device styles and to parts hidden on a device; the ready-made layouts keep their own.": "Tablet 768-1439, mobil 390-767. Cihaza özel stillere ve cihazda gizlenen parçalara uygulanır; hazır yerleşimler kendi noktalarını korur.", // i18n-ignore
+  "Content": "İçerik", // i18n-ignore
 }
 
 export default tr

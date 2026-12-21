@@ -16,6 +16,7 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import { ClipboardPaste, Copy, Eraser, Monitor, Pencil, Plus, RotateCcw, Smartphone, Tablet, X } from 'lucide-react'
 import { Ctl, Panel, inputCls } from '@/builder/StudioPanel'
+import { tokenRef, tokensFor, useDesignTokens } from '@/builder/designTokens'
 import { useB } from '@/builder/store'
 import type { Section } from '@/builder/types'
 import { cn } from '@/builder/ui'
@@ -363,6 +364,18 @@ function TextIn({ value, placeholder, onCommit, w = 132, mono, list, name }: { v
   )
 }
 
+/** The design tokens a property can read, offered while typing. */
+function TokenList({ prop }: { prop: string }) {
+  const { vars } = useDesignTokens()
+  return (
+    <datalist id={`wb-tok-${prop}`}>
+      {tokensFor(prop, vars).map((v) => (
+        <option key={v.name} value={tokenRef(v)} label={`${v.name} · ${v.value}`} />
+      ))}
+    </datalist>
+  )
+}
+
 const LEN_RE = /^(-?(?:\d+\.?\d*|\.\d+))([a-z%]*)$/i
 
 function LenCtl({ c, prop, label, units }: { c: Ctx; prop: string; label: string; units: string[] }) {
@@ -375,10 +388,12 @@ function LenCtl({ c, prop, label, units }: { c: Ctx; prop: string; label: string
         const imp = !!v.src?.designImportant
         return (
           <>
+            <TokenList prop={prop} />
             <TextIn
               value={own}
               placeholder={v.shown}
               w={92}
+              list={`wb-tok-${prop}`}
               name={prop}
               onCommit={(x) => {
                 const n = x.trim()
@@ -460,7 +475,8 @@ function ColorCtl({ c, prop, label }: { c: Ctx; prop: string; label: string }) {
             <label className="relative size-7 shrink-0 cursor-pointer overflow-hidden rounded-[5px] ring-1 ring-inset ring-white/15" style={{ background: swatch || 'transparent' }} title={t('Pick a color')}>
               <input type="color" value={toHex(swatch) ?? '#000000'} onChange={(e) => write(c, prop, e.target.value, !!v.src?.designImportant)} className="absolute inset-0 cursor-pointer opacity-0" />
             </label>
-            <TextIn value={own} placeholder={v.shown} w={100} mono name={prop} onCommit={(x) => write(c, prop, x, !!v.src?.designImportant)} />
+            <TokenList prop={prop} />
+            <TextIn value={own} placeholder={v.shown} w={100} mono list={`wb-tok-${prop}`} name={prop} onCommit={(x) => write(c, prop, x, !!v.src?.designImportant)} />
           </>
         )
       }}

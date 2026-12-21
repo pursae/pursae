@@ -22,6 +22,13 @@ under a new `## [x.y.z] - YYYY-MM-DD` heading, which `tools/release.sh` publishe
   notification that leaves the page usable, with a fade, slide or zoom. Existing popups look as before.
 - **Web Builder: light mode.** The builder menu switches the editor's interface between dark and light. The page
   keeps its own colours, and the browser remembers the choice.
+- **Web Builder: more design tokens.** Site settings has your own color palette, scales for text sizes, spacing,
+  widths, corner radius and shadows, and global styles for headings, paragraphs, links and buttons. Color fields
+  link to a site color; style fields suggest the matching tokens; the editor's canvas shows them.
+- **Web Builder: site colors on blank-canvas pages.** A page without the theme's header and footer did not get the
+  design tokens; it does now.
+- **Web Builder: custom breakpoints.** Choose where tablet and mobile styles and device visibility begin. Published
+  pages follow without publishing again.
 - **Web Builder: product cards.** Product lists can choose the parts of their card and their order, and show as a
   grid, a list or a carousel.
 - **Web Builder: product filters, account and wishlist widgets.** The filters include availability, which also

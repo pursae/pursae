@@ -179,7 +179,7 @@ Request bodies of document routes are capped at **4 MiB** (`413 wb_too_large`, `
 | POST | `/themes/{slug}/import` | `edit_theme_options` (+ `edit_pages`, `publish_pages`) | `{mode, pages}` → drafts with docs `{templates, pages, media}` |
 | POST | `/themes/{slug}/finish` | `edit_theme_options` | `{mode, templates, pages}` → `{disabled, menus, pages}` |
 | GET | `/site-settings` | `edit_theme_options` | — → SiteSettings (§3.6) |
-| PUT | `/site-settings` | `edit_theme_options` | partial SiteSettingsRequest → SiteSettings; `tokens: {colors:{primary,secondary,accent,text,background}, fonts:{heading,body}}` sets the design tokens (CSS variables `--wb-color-*`, `--wb-font-*`) |
+| PUT | `/site-settings` | `edit_theme_options` | partial SiteSettingsRequest → SiteSettings; `tokens: {colors:{primary,secondary,accent,text,background}, fonts:{heading,body}, palette, values, breakpoints}` sets the design tokens (§11.17) |
 | GET | `/preview-context?object=` | `edit_posts` (+ `read_post` for `post:<id>`) | — → DynContext (§11.6) |
 | PUT | `/kits/{slug}/trust` | `unfiltered_html` (Application Password: `themes` scope) | `{trust: bool, code?: [sha256 hex] (≤ 512)}` → `{trust, scriptTrust, scriptCode}`: the calling user always runs, or is asked again about, a design kit's scripts in the editor (§3.x *Script trust*) |
 | POST | `/documents/{id}/live-frame` | `edit_post` + `unfiltered_html` | the editor's code sections and stylesheets (≤ 8 MiB) → `{url, path}`: the Live canvas frame, served at the page's path (from the post's permalink, never the request) with `?wb-live-frame=<token>` (§3.x *Live frame*) |
@@ -1696,6 +1696,17 @@ Patch `0055`; additive.
 - `shop-account` (`shop.account`): `dropdown`. A guest gets a link only, so the page stays cacheable.
 - `shop-account-page` (`shop.account-page`): rendered on the My account store view only.
 - `shop-wishlist` (`shop.wishlist`): `list`. Empty while the Wishlist extension is off.
+
+### 11.17 Design tokens in the editor
+
+Patch `0056`; additive.
+
+- `tokens` of `site-settings` takes `palette {slug: colour}`, `values {key: value}` (`wbTokenSpecs`, mirrored by
+  `TOKEN_VALUES`) and `breakpoints {tablet, mobile}`. A group that is sent replaces the stored one, a missing group stays.
+- `Boot.site.tokens` and `tokens_view` of `site-settings`: `{css, vars [{group, name, value}], breakpoints}`, what the
+  canvas and the fields use.
+- Snapshots keep the default breakpoints (`@container (max-width:1023px)`, `639px`) and the `hideOnClass` classes; the
+  server moves them to the site's breakpoints when it prints the page.
 
 ### 11.13 Site layout
 

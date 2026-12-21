@@ -10,6 +10,7 @@ import { createRoot } from 'react-dom/client'
 import App from '@/App'
 import { setHost } from '@/builder/host'
 import { setThemeLibrarySeam } from '@/builder/themeLibraryHost'
+import { setDesignTokens } from '@/builder/designTokens'
 import { setSiteStyleSeam } from '@/builder/siteStyleHost'
 import { createSiteStyleSeam } from './site-style'
 import { createCmsHost, fontsBase, readBoot, type CmsHost } from './cms-host'
@@ -89,7 +90,7 @@ async function boot() {
   installTemplateUi(host)
   // Site settings (patch 0014): a row in the builder menu opens a dialog with what the Customizer
   // manages while the builder is off (site identity, homepage, additional CSS).
-  const siteSettings = new SiteSettingsController({ rest: host.rest, pickImage: host.media.pick ? () => host.media.pick!('image') : undefined })
+  const siteSettings = new SiteSettingsController({ rest: host.rest, pickImage: host.media.pick ? () => host.media.pick!('image') : undefined, onTokens: setDesignTokens })
   // Page tools: Languages (Pursae Multi Language) and SEO (Pursae SEO) tabs, shown for what the page reports
   // (GET documents/{id}/plugins). Never in template mode; the row hides itself while there is no tab.
   const pageTools = host.templates
@@ -127,6 +128,7 @@ async function boot() {
   window.__WEB_BUILDER_HOST__ = host
   // Site style (patch 0022): the Globals panel follows / saves it; new designs start with it.
   setSiteStyleSeam(createSiteStyleSeam(host.rest, host.boot, (s) => setSiteStyleSeam({ ...s })))
+  setDesignTokens(host.boot.site?.tokens)
   // Pages of code sections: the element editor's canvas and navigator branch (patch 0020).
   installElements()
   installFontNonce(host)

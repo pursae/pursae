@@ -1,0 +1,106 @@
+package server
+
+import (
+	"encoding/json"
+	"net/http"
+	"os"
+	"regexp"
+	"slices"
+	"strings"
+	"testing"
+)
+
+// The editor's dialog and the server know the same tokens.
+func TestWBTokenSpecsMatchEditor(t *testing.T) {
+	raw, err := os.ReadFile("../../builder/host/site-settings.ts")
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := regexp.MustCompile(`(?s)TOKEN_VALUES = \{(.*?)\} as const`).FindSubmatch(raw)
+	if m == nil {
+		t.Fatal("no TOKEN_VALUES")
+	}
+	var ts, goKeys []string
+	for _, k := range regexp.MustCompile(`'([^']+)'`).FindAllSubmatch(m[1], -1) {
+		ts = append(ts, string(k[1]))
+	}
+	for _, d := range wbTokenSpecs {
+		goKeys = append(goKeys, d.Key)
+	}
+	slices.Sort(ts)
+	slices.Sort(goKeys)
+	if !slices.Equal(ts, goKeys) {
+		t.Errorf("editor %v\nserver %v", ts, goKeys)
+	}
+}
+
+func TestWBTokenValues(t *testing.T) {
+	for _, tc := range []struct {
+		kind, v string
+		ok      bool
+	}{
+		{"len", "16px", true}, {"len", "0", true}, {"len", "-0.02em", true}, {"len", ".5rem", true}, {"len", "clamp(1rem, 2vw + 4px, 3rem)", true},
+		{"len", "16", false}, {"len", "1px;color:red", false}, {"len", "calc(1px", false}, {"len", "url(x)", false},
+		{"num", "1.15", true}, {"num", "1;x", false}, {"weight", "700", true}, {"weight", "750", false},
+		{"shadow", "0 8px 24px rgba(0,0,0,.12)", true}, {"shadow", "none", true}, {"shadow", "0 0 url(//x)", false}, {"shadow", "0 0 0 red}body{", false}, {"shadow", "0 0 rgba(0", false},
+		{"color", "#fff", true}, {"color", "var(--wb-color-brand)", true}, {"color", "var(--x)", false}, {"color", "red;}", false},
+		{"transform", "uppercase", true}, {"transform", "full-width", false}, {"decoration", "underline", true}, {"decoration", "blink", false},
+	} {
+		if _, ok := wbTokenValue(tc.kind, tc.v); ok != tc.ok {
+			t.Errorf("%s %q: %v", tc.kind, tc.v, ok)
+		}
+	}
+	got := wbSanitizeTokens(wbTokens{Palette: map[string]string{"brand": "#123456", "Bad Name": "#111", "primary": "#222", "x": "red;}"}, Values: map[string]string{"space-md": "24px", "other": "1px"}})
+	if len(got.Palette) != 1 || len(got.Values) != 1 {
+		t.Errorf("kept %v %v", got.Palette, got.Values)
+	}
+	if css := wbTokenRules(wbSanitizeTokens(wbTokens{})); css != "" {
+		t.Errorf("rules without a token: %s", css)
+	}
+}
+
+// Every group is saved, reaches the page, and stays when a client sends only another one.
+func TestWBTokensOnThePage(t *testing.T) {
+	srv, base, admin := wbrStart(t)
+	doc := `{"site":{"brand":"#4058e3","fontPair":"modern","corners":"soft"},"sections":[{"id":"s1","kind":"text","name":"T","content":{"title":"Hello"},"items":[],"style":{"palette":"light","align":"left","padding":40,"titleSize":40,"hideOn":["mobile"]}}]}`
+	pg := wbtfPage(t, srv, "page", "Tokens", `<section class="@max-[640px]:hidden! @min-[640px]:@max-[1024px]:hidden!">x</section>`, doc, `{"layout":"site"}`)
+	if _, err := srv.store.Pool.Exec(t.Context(), `UPDATE web_builder_docs SET css = $1 WHERE post_id = $2`,
+		"@container (max-width:1023px){\n[data-wb-el=\"s1:title\"]{color:red}\n}\n@container (max-width:639px){\n[data-wb-el=\"s1:title\"]{color:blue}\n}", pg.ID); err != nil {
+		t.Fatal(err)
+	}
+	_, out, _ := get(t, gooFrontClient(), base+"/tokens/")
+	if !strings.Contains(out, "max-width:1023px") || !strings.Contains(out, "@max-[640px]:hidden!") {
+		t.Fatal("the default breakpoints changed")
+	}
+	const path = "/web-builder/v2/site-settings"
+	put := func(body string) map[string]any {
+		t.Helper()
+		var tok any
+		if err := json.Unmarshal([]byte(body), &tok); err != nil {
+			t.Fatal(err)
+		}
+		code, v, _ := admin.do(http.MethodPut, path, map[string]any{"tokens": tok}, nil)
+		if code != http.StatusOK {
+			t.Fatalf("put: %d %v", code, v)
+		}
+		return wbrObj(v)
+	}
+	put(`{"palette":{"brand-blue":"#123456","old":"#111111"},"values":{"space-md":"24px","a-color":"var(--wb-color-brand-blue)","btn-radius":"999px"},"breakpoints":{"tablet":900,"mobile":500}}`)
+	v := put(`{"colors":{"primary":"#abcdef"},"palette":{"brand-blue":"#123456"}}`) // one colour removed, the other groups stay
+	if view := wbrObj(v["tokens_view"]); view == nil || !strings.Contains(view["css"].(string), "--wb-space-md:24px") || strings.Contains(view["css"].(string), "--wb-color-old") {
+		t.Errorf("view: %v", view)
+	}
+	code, out, _ := get(t, gooFrontClient(), base+"/tokens/")
+	if code != http.StatusOK {
+		t.Fatal(code)
+	}
+	for _, want := range []string{"--wb-color-primary:#abcdef", "--wb-color-brand-blue:#123456", "--wb-space-md:24px", ".cv .rt a{color:var(--wb-a-color)}", "--r-btn:var(--wb-btn-radius)!important",
+		"@container (max-width:900px){\n[data-wb-el", "@container (max-width:500px){\n[data-wb-el", `class="wb-hide-mobile wb-hide-tablet"`, "(min-width:501px) and (max-width:900px){.wb-hide-tablet"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("missing %s", want)
+		}
+	}
+	if strings.Contains(out, "max-width:1023px") {
+		t.Error("a device style kept the default breakpoint")
+	}
+}

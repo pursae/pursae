@@ -1221,6 +1221,8 @@ export interface SiteBoot {
   classes?: Record<string, { label?: string; v: { bp: string; st: string; p: Record<string, string> }[] }>
   /** The user may change the global classes (edit_theme_options). */
   classesEditable?: boolean
+  /** The design tokens: the canvas's CSS, the variables fields offer, the breakpoints (also site-settings `tokens_view`). */
+  tokens?: { css: string; vars: { group: string; name: string; value: string }[]; breakpoints: { tablet: number; mobile: number } }
   postTypes: PostTypeInfo[]
   taxonomies: TaxonomyInfo[]
   /** The site's roles, for the audience rules (user/role/<slug>). */

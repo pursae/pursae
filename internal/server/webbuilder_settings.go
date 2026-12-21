@@ -517,7 +517,7 @@ func (s *Server) wbSettingsSave(c *gin.Context) {
 		c.String(http.StatusInternalServerError, internalError(c, err))
 		return
 	}
-	tok := wbTokens{Colors: map[string]string{}, Fonts: map[string]string{}}
+	tok := s.wbSiteTokens() // the screen has the base colours and fonts only; the editor's dialog has the rest
 	for _, k := range wbTokenColors {
 		tok.Colors[k] = c.PostForm("wb_token_color_" + k)
 	}
