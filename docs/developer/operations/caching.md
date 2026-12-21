@@ -29,7 +29,7 @@ with `X-WPGo-Cache-Control: no-cache` (forms with nonces) are never cached. Resp
 | `wpgo_cache_ttl_feed` | 7 days | TTL of feeds |
 | `wpgo_cache_ttl_404` | 1 hour | TTL of not-found pages |
 | `wpgo_cache_mobile` | off | separate cache entries for mobile user agents |
-| `wpgo_cache_logged_in` | off | cache for logged-in users too (per user) |
+| `wpgo_cache_logged_in` | off | cache for logged-in users too (a private copy per login session, kept at most 10 hours) |
 | `wpgo_cache_exclude_uri` | — | one path prefix per line that is never cached |
 | `wpgo_cache_drop_qs` | — | query parameters ignored for the cache key (tracking parameters) |
 | `wpgo_cache_disk` | off | persist entries to disk so they survive a restart |

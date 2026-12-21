@@ -97,7 +97,7 @@ type Config struct {
 
 	// CacheLoggedIn caches pages for logged-in users in a private, per-session bucket
 	// (keyed by a hash of the login cookie value; never shared and never handed to a
-	// front proxy). LiteSpeed: "Cache Logged-in Users". Default false: logged-in
+	// front proxy), for at most 10 hours. LiteSpeed: "Cache Logged-in Users". Default false: logged-in
 	// users bypass the cache.
 	CacheLoggedIn bool
 	// CacheMobileSeparately keeps separate mobile and desktop copies of each page,

@@ -101,9 +101,15 @@ func (s *Server) loginWithLink(c *gin.Context) bool {
 		return false
 	}
 	if s.adminsecOn() { // audit, new-IP alert, forced password change and enrolment gates
-		f := s.asFactors(c, u.ID)
-		if f.Err != nil { // fail closed; the link is spent, a new one can be asked for
-			return false
+		v := loginView{
+			Title: "Log In", Action: "login", SiteName: s.settings.String("blogname"),
+			HomeURL: s.links(c).HomeURL("/"), Login: u.Login, RedirectTo: g.RedirectTo,
+			CanRegister: s.settings.Bool("users_can_register"),
+		}
+		f, err := s.asFactors(c, u.ID)
+		if err != nil {
+			s.asFactorsFailed(c, v, u, err)
+			return true
 		}
 		// Same gate as a password login: an enabled second factor is asked, unless a remembered
 		// device may stand in for it. A passkey the role requires is never skipped that way.
@@ -111,11 +117,6 @@ func (s *Server) loginWithLink(c *gin.Context) bool {
 		if !f.any() || (!passkeyRequired && s.asRememberedDevice(c, u)) {
 			s.asFinishLogin(c, u, false, g.RedirectTo, "a one-time sign-in link")
 			return true
-		}
-		v := loginView{
-			Title: "Log In", Action: "login", SiteName: s.settings.String("blogname"),
-			HomeURL: s.links(c).HomeURL("/"), Login: u.Login, RedirectTo: g.RedirectTo,
-			CanRegister: s.settings.Bool("users_can_register"),
 		}
 		s.asStartChallenge(c, v, u, f, "login")
 		return true

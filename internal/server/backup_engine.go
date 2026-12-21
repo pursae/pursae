@@ -416,6 +416,9 @@ func (s *Server) bmgrRunBackup(ctx context.Context, j *bmgrJob, sel bmgrSelectio
 		info := bmgrFilesInfo{Group: g}
 		var total int64
 		_ = filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
+			if err == nil && bmgrIsStaging(d) {
+				return filepath.SkipDir
+			}
 			if err == nil && d.Type().IsRegular() {
 				if fi, e := d.Info(); e == nil {
 					total += fi.Size()
@@ -430,6 +433,9 @@ func (s *Server) bmgrRunBackup(ctx context.Context, j *bmgrJob, sel bmgrSelectio
 					return nil
 				}
 				return err
+			}
+			if bmgrIsStaging(d) {
+				return filepath.SkipDir // left by a restore that was cut off
 			}
 			if !d.Type().IsRegular() || strings.HasSuffix(p, ".part") {
 				return nil // directories, symlinks and half-written files are not backed up
@@ -806,7 +812,8 @@ func (s *Server) bmgrRunRestore(ctx context.Context, j *bmgrJob, req bmgrRestore
 			return fmt.Errorf("the safety snapshot failed, nothing was restored: %w", err)
 		}
 		s.bmgrLog(j, "safety snapshot saved as %s", name)
-		if removed := s.bmgrPruneKind("safety", "pre-restore-", bmgrSafetyKeep); len(removed) > 0 {
+		// The snapshot being restored stays, however old: it is still needed if this restore fails.
+		if removed := s.bmgrPruneKind("safety", "pre-restore-", bmgrSafetyKeep, filepath.Base(file)); len(removed) > 0 {
 			s.bmgrLog(j, "removed %d older safety snapshots (the newest %d are kept)", len(removed), bmgrSafetyKeep)
 		}
 	}

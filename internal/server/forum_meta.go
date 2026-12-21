@@ -529,8 +529,8 @@ var forumStopWords = map[string]bool{"the": true, "and": true, "for": true, "wit
 	"bir": true, "ile": true, "için": true, "neden": true, "nasıl": true, "ama": true, "gibi": true, "daha": true, "çok": true, "olan": true}
 
 // forumSimilarTopics are up to n published topics like the title and tags (words in common, then
-// shared tags), most relevant first; exclude is left out.
-func (s *Server) forumSimilarTopics(ctx context.Context, title string, tags []string, exclude int64, n int) ([]*forumTopic, error) {
+// shared tags), most relevant first; exclude and the topics Memberships keeps from viewer are left out.
+func (s *Server) forumSimilarTopics(ctx context.Context, viewer *store.User, title string, tags []string, exclude int64, n int) ([]*forumTopic, error) {
 	if n <= 0 || n > 20 {
 		n = 5
 	}
@@ -549,7 +549,7 @@ func (s *Server) forumSimilarTopics(ctx context.Context, title string, tags []st
 		AND `+forumNotSpam("p")+` AND `+forumPublishedForumsSQL("p")+` AND p.id <> $3 AND `+match+`
 		ORDER BY `+rank+` + 0.2 * (SELECT count(*) FROM jsonb_array_elements_text(CASE WHEN jsonb_typeof(p.meta->'`+forumMetaTags+`') = 'array'
 			THEN p.meta->'`+forumMetaTags+`' ELSE '[]'::jsonb END) x WHERE x = ANY($2::text[])) DESC,
-			p.meta->>'`+forumMetaLastActive+`' DESC, p.id DESC LIMIT $4`, query, tags, exclude, n)
+			p.meta->>'`+forumMetaLastActive+`' DESC, p.id DESC LIMIT $4`, query, tags, exclude, n*3) // room for hidden ones
 	if err != nil {
 		return nil, err
 	}
@@ -557,7 +557,13 @@ func (s *Server) forumSimilarTopics(ctx context.Context, title string, tags []st
 	if err != nil {
 		return nil, err
 	}
-	return s.forumTopicsFrom(ctx, posts, false)
+	shown := posts[:0]
+	for _, p := range posts {
+		if len(shown) < n && !s.forumHidesTopic(ctx, viewer, p.ID) {
+			shown = append(shown, p)
+		}
+	}
+	return s.forumTopicsFrom(ctx, shown, false)
 }
 
 // Forum picker ------------------------------------------------------------------------------------------

@@ -120,7 +120,11 @@ func (s *Server) adminsecAccount(c *gin.Context) {
 		return
 	}
 	u := currentUser(c)
-	d := s.asAccountView(c, u)
+	d, err := s.asAccountView(c, u)
+	if err != nil { // a form saved over unread factors would erase them
+		s.asAccountFailed(c, u, err)
+		return
+	}
 	var notices []notice
 	if c.Request.Method == http.MethodPost {
 		if !s.checkNonce(c, "adminsec-account") {
@@ -137,7 +141,11 @@ func (s *Server) adminsecAccount(c *gin.Context) {
 			return
 		}
 		notices = ns
-		f := s.asFactors(c, u.ID)
+		f, err := s.asFactors(c, u.ID)
+		if err != nil {
+			s.asAccountFailed(c, u, err)
+			return
+		}
 		d.F, d.BackupLeft, d.Enroll = f, f.backupLeft(), s.asEnrollState(c, u)
 		d.Devices = s.asDevices(c, u.ID)
 		d.Passkeys = s.asPasskeys(c, u.ID)
@@ -184,15 +192,24 @@ func (s *Server) adminsecAccount(c *gin.Context) {
 	s.adminPage(c, "admin?page="+asSlug+"-account", "Security", "users_page_adminsecgo-account adminsecgo-admin", "admin/adminsecgo", d, notices...)
 }
 
-func (s *Server) asAccountView(c *gin.Context, u *store.User) *asAccountData {
-	f := s.asFactors(c, u.ID)
+// asAccountFailed answers the Security screen when the user's login methods could not be read.
+func (s *Server) asAccountFailed(c *gin.Context, u *store.User, err error) {
+	slog.Error("adminsec: second factors could not be read", "user_id", u.ID, "err", err)
+	c.String(http.StatusServiceUnavailable, "Your login methods could not be read. Please try again in a moment.")
+}
+
+func (s *Server) asAccountView(c *gin.Context, u *store.User) (*asAccountData, error) {
+	f, err := s.asFactors(c, u.ID)
+	if err != nil {
+		return nil, err
+	}
 	ready, why := s.asMailReady()
 	st := s.asLoad()
 	return &asAccountData{Page: "account", Nonce: s.nonce(c, "adminsec-account"), User: u, F: f, MailReady: ready, MailWhy: why,
 		MailFixURL: s.asMailFixURL(), Enroll: s.asEnrollState(c, u), Devices: s.asDevices(c, u.ID),
 		RememberOn: st.RememberDays > 0, BackupLeft: f.backupLeft(), SetupEmail: u.Email,
 		PasskeysOn: st.Passkeys, PasskeysUsable: s.asPasskeysUsable(c), PasskeyTwoStep: st.Passkeys && st.PasskeyTwoStep,
-		Passkeys: s.asPasskeys(c, u.ID), MaxPasskeys: asMaxPasskeys}
+		Passkeys: s.asPasskeys(c, u.ID), MaxPasskeys: asMaxPasskeys}, nil
 }
 
 func (s *Server) asTOTPStep(c *gin.Context, u *store.User, d *asAccountData, secret string) {
@@ -217,9 +234,6 @@ func okNotice(msg string) []notice {
 // asAccountAction handles the Security screen's forms.
 func (s *Server) asAccountAction(c *gin.Context, u *store.User, d *asAccountData) ([]notice, string) {
 	f := d.F
-	if f.Err != nil && c.PostForm("adminsec_do") != "" { // nothing is changed on top of factors that were not read
-		return errNotice(errAsFactorsUnread.Error()), ""
-	}
 	back := "/wp-admin/admin?page=" + asSlug + "-account"
 	needPassword := func() bool {
 		return s.checkUserPassword(c.Request.Context(), u, c.PostForm("adminsec_password"))
@@ -481,7 +495,11 @@ func (s *Server) adminsecProfileHTML(c *gin.Context, target *store.User, self bo
 	if sess := currentSession(c); sess != nil && self {
 		cur = sess.ID
 	}
-	f := s.asFactors(c, target.ID)
+	f, err := s.asFactors(c, target.ID)
+	if err != nil {
+		slog.Error("adminsec: second factors could not be read", "user_id", target.ID, "err", err)
+		return `<div class="notice notice-error inline"><p>The login methods of this account could not be read. Reload the page to try again.</p></div>`
+	}
 	d := asProfileData{Self: self, CanManage: !self && u.Can("edit_users", nil) && s.actorMayManageUser(c, u, target), TargetID: target.ID, F: f, BackupLeft: f.backupLeft(),
 		Sessions: s.asSessions(c, target.ID, cur), Devices: len(s.asDevices(c, target.ID)), ForcePassword: s.asForcePassword(c, target),
 		AccountURL: "/wp-admin/admin?page=" + asSlug + "-account", IdleMinutes: s.asLoad().IdleMinutes}

@@ -54,13 +54,10 @@ type asFactors struct {
 	Backup          []asBackup
 	BackupAt        *time.Time
 	Passkeys        int // usable passkeys, counted only while passkeys are switched on
-	// Err is set when the factors could not be read (not "the user has none"). Logins refuse it, it is
-	// never saved back, and any() reports it as factors, so a gate that asks fails closed.
-	Err error
 }
 
 func (f *asFactors) any() bool {
-	return f != nil && (f.Err != nil || f.EmailEnabled || f.TOTPEnabled || f.Passkeys > 0)
+	return f != nil && (f.EmailEnabled || f.TOTPEnabled || f.Passkeys > 0)
 }
 
 func (f *asFactors) backupLeft() int {
@@ -73,7 +70,9 @@ func (f *asFactors) backupLeft() int {
 	return n
 }
 
-func (s *Server) asFactors(ctx context.Context, userID int64) *asFactors {
+// asFactors reads the user's second factors; a user without any gets an empty value. An error means they
+// are not known: a login must stop there, and nothing may be saved over them.
+func (s *Server) asFactors(ctx context.Context, userID int64) (*asFactors, error) {
 	f := &asFactors{UserID: userID}
 	var raw []byte
 	err := s.store.Pool.QueryRow(ctx, `SELECT email_enabled, email_address, email_verified_at, totp_enabled, totp_secret, totp_pending, totp_last_step,
@@ -83,29 +82,35 @@ func (s *Server) asFactors(ctx context.Context, userID int64) *asFactors {
 	case err == nil:
 		_ = json.Unmarshal(raw, &f.Backup)
 	case !errors.Is(err, pgx.ErrNoRows):
-		f.Err = err
+		return nil, fmt.Errorf("read login factors: %w", err)
 	}
 	if s.asPasskeysOn() {
-		if f.Passkeys, err = s.asPasskeyCount(ctx, userID); err != nil && f.Err == nil {
-			f.Err = err
+		if f.Passkeys, err = s.asPasskeyCount(ctx, userID); err != nil {
+			return nil, fmt.Errorf("count passkeys: %w", err)
 		}
 	}
-	if f.Err != nil {
-		slog.Warn("adminsec: reading the second factors failed", "user", userID, "err", f.Err)
-	}
-	return f
+	return f, nil
 }
 
-// errAsFactorsUnread refuses to save factors that were not read: the empty record would erase them.
-var errAsFactorsUnread = errors.New("the account's login methods could not be read; try again")
+// asNeedsSecondStep reports whether u must log in on the login page, which asks for the second factor:
+// the user has one, or it could not be read.
+func (s *Server) asNeedsSecondStep(ctx context.Context, u *store.User) bool {
+	if !s.adminsecOn() {
+		return false
+	}
+	f, err := s.asFactors(ctx, u.ID)
+	return err != nil || f.any()
+}
 
-// asFactorsUnavailable is the login error while a user's second factors cannot be read.
-const asFactorsUnavailable = "<strong>Error:</strong> Login is not available right now. Please try again in a moment."
+// asFactorsFailed ends a login whose second factors could not be read: no session is created.
+func (s *Server) asFactorsFailed(c *gin.Context, v loginView, u *store.User, err error) {
+	slog.Error("adminsec: login stopped, the second factors could not be read", "user_id", u.ID, "err", err)
+	v.Error = "<strong>Error:</strong> Your login could not be checked right now. Please try again in a moment."
+	c.Header("Cache-Control", "no-store")
+	s.renderAdminTemplate(c, http.StatusServiceUnavailable, "admin/login", v)
+}
 
 func (s *Server) asSaveFactors(ctx context.Context, f *asFactors) error {
-	if f.Err != nil {
-		return errAsFactorsUnread
-	}
 	raw, _ := json.Marshal(f.Backup)
 	if f.Backup == nil {
 		raw = []byte("[]")
@@ -237,7 +242,11 @@ func (s *Server) asEnrollState(c *gin.Context, u *store.User) asEnrollment {
 	if e.Required == "" {
 		return e
 	}
-	f := s.asFactors(c, u.ID)
+	f, err := s.asFactors(c, u.ID)
+	if err != nil { // not known: unmet, but a grace period that has not started does not start now
+		slog.Error("adminsec: second factors could not be read", "user_id", u.ID, "err", err)
+		f = &asFactors{UserID: u.ID}
+	}
 	if e.Satisfied = st.satisfies(e.Required, f); e.Satisfied {
 		return e
 	}
@@ -248,7 +257,9 @@ func (s *Server) asEnrollState(c *gin.Context, u *store.User) asEnrollment {
 	start, _ := u.Meta["adminsec_grace_start"].(float64)
 	if start == 0 {
 		start = float64(time.Now().Unix())
-		_ = s.setUserMeta(c, u, "adminsec_grace_start", start)
+		if err == nil {
+			_ = s.setUserMeta(c, u, "adminsec_grace_start", start)
+		}
 	}
 	e.Deadline = time.Unix(int64(start), 0).Add(time.Duration(st.GraceDays) * 24 * time.Hour)
 	e.Expired = time.Now().After(e.Deadline)
@@ -830,10 +841,9 @@ type asLoginView struct {
 // then either the second-factor challenge or the end of the login.
 func (s *Server) adminsecPasswordOK(c *gin.Context, v loginView, u *store.User, pass string) {
 	st := s.asLoad()
-	f := s.asFactors(c, u.ID)
-	if f.Err != nil { // fail closed: a factor that cannot be read is not a missing one
-		v.Error = asFactorsUnavailable
-		s.renderAdminTemplate(c, http.StatusServiceUnavailable, "admin/login", v)
+	f, err := s.asFactors(c, u.ID)
+	if err != nil {
+		s.asFactorsFailed(c, v, u, err)
 		return
 	}
 	if st.PwCheckLogin && !f.any() && !s.asForcePassword(c, u) {
@@ -950,10 +960,9 @@ func (s *Server) adminsecChallengePost(c *gin.Context, v loginView) {
 		s.renderAdminTemplate(c, http.StatusOK, "admin/login", v)
 		return
 	}
-	f := s.asFactors(c, u.ID)
-	if f.Err != nil { // the challenge stays: the same step can be sent again
-		v.Error = asFactorsUnavailable
-		s.renderAdminTemplate(c, http.StatusServiceUnavailable, "admin/login", v)
+	f, err := s.asFactors(c, u.ID)
+	if err != nil { // the challenge stays open: the same form can be sent again
+		s.asFactorsFailed(c, v, u, err)
 		return
 	}
 	first := map[bool]string{true: "passkey", false: "password"}[ch.Purpose == "login_pk"]

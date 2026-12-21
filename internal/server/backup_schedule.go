@@ -255,8 +255,8 @@ func (s *Server) bmgrPrune(keep int) []string {
 }
 
 // bmgrPruneKind deletes the oldest archives of one kind (manifest kind and file-name prefix) so that
-// keep of them remain.
-func (s *Server) bmgrPruneKind(kind, prefix string, keep int) []string {
+// keep of them remain. The archives named in protect are never deleted.
+func (s *Server) bmgrPruneKind(kind, prefix string, keep int, protect ...string) []string {
 	var sched []bmgrEntry
 	for _, e := range s.bmgrList() {
 		if e.M != nil && e.M.Kind == kind && strings.HasPrefix(e.Name, prefix) {
@@ -266,6 +266,9 @@ func (s *Server) bmgrPruneKind(kind, prefix string, keep int) []string {
 	sort.SliceStable(sched, func(i, j int) bool { return sched[i].M.Created.After(sched[j].M.Created) })
 	var removed []string
 	for i := keep; i < len(sched); i++ {
+		if contains(protect, sched[i].Name) {
+			continue
+		}
 		if err := os.Remove(filepath.Join(s.bmgrDir(), sched[i].Name)); err == nil {
 			removed = append(removed, sched[i].Name)
 		}

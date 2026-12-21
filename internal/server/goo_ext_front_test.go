@@ -261,11 +261,35 @@ func TestGooExtWishlist(t *testing.T) {
 	if !hasCookie {
 		t.Fatal("no wishlist key cookie")
 	}
-	// Bad nonce.
-	c, rec = gooXCRequest("POST", "/?goo-ajax=wishlist_toggle", url.Values{"product_id": {itoa64(q.ID)}, "_wpnonce": {"bad"}}, jar, nil)
-	gooXCRoute(srv, c)
-	if m := gooXCDecode(t, rec); m["success"] != false {
-		t.Errorf("bad nonce accepted: %v", m)
+	// An expired nonce is refused from another site, without an Origin and from a signed-in user; a guest's
+	// own page may be an old copy from the page cache, so there it is accepted.
+	stale := url.Values{"product_id": {itoa64(q.ID)}, "_wpnonce": {"bad"}}
+	for name, tc := range map[string]struct {
+		method, origin string
+		u              *store.User
+		ok             bool
+	}{
+		"other site": {"POST", "https://other.example", nil, false},
+		"signed in":  {"POST", "http://example.com", &store.User{ID: 1}, false},
+		"GET":        {"GET", "", nil, false},
+		"guest":      {"POST", "http://example.com", nil, true},
+		"no origin":  {"POST", "", nil, false},
+	} {
+		target, form := "/?goo-ajax=wishlist_toggle", stale
+		if tc.method == "GET" {
+			target, form = target+"&"+stale.Encode(), nil
+		}
+		c, rec = gooXCRequest(tc.method, target, form, nil, tc.u)
+		if tc.origin != "" {
+			c.Request.Header.Set("Origin", tc.origin)
+		}
+		gooXCRoute(srv, c)
+		if m := gooXCDecode(t, rec); m["success"] != tc.ok {
+			t.Errorf("expired nonce, %s: %v", name, m)
+		}
+	}
+	if _, err := srv.store.Pool.Exec(ctx, `DELETE FROM goo_wishlists WHERE id = (SELECT max(id) FROM goo_wishlists)`); err != nil { // that other guest's list
+		t.Fatal(err)
 	}
 	// No-JS add of the second product.
 	c, rec = gooXCRequest("POST", "/product/wool-hat/", url.Values{"goo_module": {"wishlist"}, "goo_wishlist_action": {"add"}, "product_id": {itoa64(q.ID)}, "_wpnonce": {guestNonce}}, jar, nil)

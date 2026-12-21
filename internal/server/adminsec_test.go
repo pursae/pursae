@@ -473,23 +473,20 @@ func TestAdminSecFactorsReadErrorFailsClosed(t *testing.T) {
 	restore := func() { _, _ = getPool(t).Exec(ctx, `ALTER TABLE adminsec_factors_away RENAME TO adminsec_factors`) }
 	t.Cleanup(restore)
 
-	if f := srv.asFactors(ctx, 1); f.Err == nil || !f.any() {
-		t.Fatalf("read error not reported: %+v", f)
-	}
-	if err := srv.asSaveFactors(ctx, srv.asFactors(ctx, 1)); err == nil {
-		t.Error("factors that were not read were saved")
+	if f, err := srv.asFactors(ctx, 1); err == nil || f != nil {
+		t.Fatalf("read error not reported: %+v %v", f, err)
 	}
 
 	anon := asNewClient()
 	code, body, loc := asLogin(t, anon, base, "/wp-login", "admin", "correct horse")
-	if code != http.StatusServiceUnavailable || !strings.Contains(body, "Login is not available right now") {
+	if code != http.StatusServiceUnavailable || !strings.Contains(body, "Your login could not be checked right now") {
 		t.Fatalf("password login with unreadable factors: %d %s %.300s", code, loc, body)
 	}
 	if code, _, _ := get(t, anon, base+"/wp-admin/"); code == http.StatusOK {
 		t.Fatal("logged in with the password alone")
 	}
 	code, body, loc = post(t, early, base+"/wp-login?action=adminsec_2fa", url.Values{"adminsec_token": {tok}, "provider": {"totp"}, "authcode": {"000000"}})
-	if code != http.StatusServiceUnavailable || !strings.Contains(body, "Login is not available right now") {
+	if code != http.StatusServiceUnavailable || !strings.Contains(body, "Your login could not be checked right now") {
 		t.Fatalf("challenge with unreadable factors: %d %s", code, loc)
 	}
 	if code, _, _ := get(t, early, base+"/wp-admin/"); code == http.StatusOK {

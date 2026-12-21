@@ -202,7 +202,10 @@ func (s *Server) asDashboard(c *gin.Context, d *asAdminData) {
 			OR ($1 AND EXISTS (SELECT 1 FROM adminsec_passkeys p WHERE p.user_id = u.id AND NOT p.clone_warning)))
 		FROM users u JOIN user_roles ur ON ur.user_id = u.id JOIN roles r ON r.id = ur.role_id
 		LEFT JOIN adminsec_factors f ON f.user_id = u.id WHERE r.slug = 'administrator'`, pkTwoStep).Scan(&admins, &adminsWith2FA)
-	me := s.asFactors(ctx, currentUser(c).ID)
+	me, err := s.asFactors(ctx, currentUser(c).ID)
+	if err != nil {
+		me = &asFactors{} // the check shows as not met
+	}
 	var adminLogin bool
 	_ = s.store.Pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM users WHERE lower(login) IN ('admin', 'administrator'))`).Scan(&adminLogin)
 	adminLen, adminStrength := st.policyFor([]string{"administrator"})

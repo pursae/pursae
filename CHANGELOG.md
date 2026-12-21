@@ -40,7 +40,19 @@ under a new `## [x.y.z] - YYYY-MM-DD` heading, which `tools/release.sh` publishe
 - **Backups: a scheduled backup may take up to 12 hours** (it was stopped after 10 minutes) and its result is always
   recorded and mailed.
 - **Pursae Cache: turning the plugin off removes its Cloudflare rule and purges the zone.**
-
+- **Settings API: Tag Manager and self-hosted Matomo need `unfiltered_html`.** Adding, changing or enabling one
+  through `/pursae/v1/options` (Cookie, Pixel) now asks for the same permission as custom script code.
+- **Forum: similar topics follow the topic's access rules,** as the other topic lists do.
+- **Stripe: a payment seen again no longer takes an order out of a dispute,** and the refund of a second payment is
+  noted on the order instead of refunding it.
+- **PostgreSQL: waiting for a lock no longer uses up the database connections.** Many requests for the same order
+  or topic could stop the whole site. A request now waits at most 30 seconds and then asks to try again.
+- **SQLite: a request cancelled while its transaction starts no longer leaves the database locked.**
+- **Backup Manager: restore works when the plugins, themes or uploads folder is a mount,** such as the volumes of
+  the Docker setup.
+- **Backup Manager: the safety snapshot being restored is not deleted** when old snapshots are cleaned up.
+- **Page cache: "Cache Logged-in Users" works again.** Nothing was stored for signed-in visitors. Their private
+  copies are kept for at most 10 hours.
 - **iyzico: a refund with an unreadable answer is no longer reported as failed.** iyzico may have processed it,
   so the order screen now says the outcome is unknown and asks to check the iyzico panel before trying again.
   A same-day cancel with such an answer is not followed by a refund.

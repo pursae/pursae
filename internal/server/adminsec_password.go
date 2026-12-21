@@ -225,7 +225,11 @@ func (s *Server) asForcePassword(ctx context.Context, u *store.User) bool {
 	switch v := u.Meta["adminsec_force_password"].(type) {
 	case bool:
 		// The policy's own request is skipped for users who sign in with a second factor.
-		return v && !s.asLoad().PwAllowWeak && !s.asFactors(ctx, u.ID).any()
+		if !v || s.asLoad().PwAllowWeak {
+			return false
+		}
+		f, err := s.asFactors(ctx, u.ID)
+		return err != nil || !f.any() // unknown factors do not lift the request
 	case string:
 		return v == "admin"
 	}
