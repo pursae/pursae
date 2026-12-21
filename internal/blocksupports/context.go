@@ -138,12 +138,14 @@ func skipSerialization(m *tj.BlockMeta, featureSet, feature string) bool {
 var (
 	titleUnsafe = regexp.MustCompile(`[^a-z0-9_\-]+`)
 	titleDashes = regexp.MustCompile(`-+`)
+
+	titleSeparators = strings.NewReplacer("/", "-", ".", "-", " ", "-")
 )
 
 // sanitizeTitle is sanitize_title (sanitize_title_with_dashes) for the ASCII values block supports use.
 func sanitizeTitle(s string) string {
 	s = strings.ToLower(strings.TrimSpace(s))
-	s = strings.NewReplacer("/", "-", ".", "-", " ", "-").Replace(s)
+	s = titleSeparators.Replace(s)
 	s = titleUnsafe.ReplaceAllString(s, "")
 	s = titleDashes.ReplaceAllString(s, "-")
 	return strings.Trim(s, "-")

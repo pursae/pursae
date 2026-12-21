@@ -223,21 +223,28 @@ func protectTagNewlines(text string) string {
 	return b.String()
 }
 
+var escTextReplacer = strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;")
+
 // EscText escapes <, > and & but leaves quotes alone so Texturize can still curl them.
 func EscText(s string) string {
-	return strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;").Replace(s)
+	return escTextReplacer.Replace(s)
 }
+
+var (
+	texturizeDashes     = strings.NewReplacer(" -- ", " &#8212; ", "---", "&#8212;", " - ", " &#8211; ", "--", "&#8211;", "...", "&#8230;")
+	texturizeOpenSingle = regexp.MustCompile(`(^|[\s(\[{])'`)
+	texturizeOpenDouble = regexp.MustCompile(`(^|[\s(\[{])"`)
+)
 
 // Texturize is a small subset of wptexturize(): curly quotes, dashes and ellipses in plain text.
 func Texturize(s string) string {
 	if strings.ContainsAny(s, "<>") {
 		return s
 	}
-	r := strings.NewReplacer(" -- ", " &#8212; ", "---", "&#8212;", " - ", " &#8211; ", "--", "&#8211;", "...", "&#8230;")
-	s = r.Replace(s)
-	s = regexp.MustCompile(`(^|[\s(\[{])'`).ReplaceAllString(s, "$1&#8216;")
-	s = regexp.MustCompile(`'`).ReplaceAllString(s, "&#8217;")
-	s = regexp.MustCompile(`(^|[\s(\[{])"`).ReplaceAllString(s, "$1&#8220;")
-	s = regexp.MustCompile(`"`).ReplaceAllString(s, "&#8221;")
+	s = texturizeDashes.Replace(s)
+	s = texturizeOpenSingle.ReplaceAllString(s, "$1&#8216;")
+	s = strings.ReplaceAll(s, "'", "&#8217;")
+	s = texturizeOpenDouble.ReplaceAllString(s, "$1&#8220;")
+	s = strings.ReplaceAll(s, `"`, "&#8221;")
 	return s
 }

@@ -5,9 +5,26 @@ import (
 	"strings"
 )
 
+// styleNodeCopy copies what featureDeclarationsForNode removes from a style node: its top level and the
+// objects of the features that have their own selectors. The rest is only read, so it stays shared with
+// the tree (a deep copy of the root node would copy the styles of every block).
+func styleNodeCopy(v any, selectors *Obj) *Obj {
+	src := asObj(v)
+	if src == nil {
+		return nil
+	}
+	c := shallowCopy(src)
+	for _, feature := range selectors.Keys() {
+		if fo, ok := c.Value(feature).(*Obj); ok && fo != nil {
+			c.Set(feature, shallowCopy(fo))
+		}
+	}
+	return c
+}
+
 // StylesForBlock is get_styles_for_block for one style node.
 func (t *Tree) StylesForBlock(meta node) string {
-	nodeV := asObj(cloneValue(GetPath(t.data, meta.path, NewObj())))
+	nodeV := styleNodeCopy(GetPath(t.data, meta.path, NewObj()), meta.selectors)
 	if nodeV == nil {
 		nodeV = NewObj()
 	}
@@ -35,7 +52,7 @@ func (t *Tree) StylesForBlock(meta node) string {
 
 	if mediaQuery == "" && len(meta.variations) > 0 {
 		for _, v := range meta.variations {
-			vnode := asObj(cloneValue(GetPath(t.data, v.path, NewObj())))
+			vnode := styleNodeCopy(GetPath(t.data, v.path, NewObj()), meta.selectors)
 			if vnode == nil {
 				vnode = NewObj()
 			}
