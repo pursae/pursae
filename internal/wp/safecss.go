@@ -62,11 +62,13 @@ var (
 	cssUnsafeRe    = regexp.MustCompile(`[\\(&=}]|/\*`)
 )
 
+var safecssControls = strings.NewReplacer("\x00", "", "\n", "", "\r", "", "\t", "")
+
 // SafeCSS is safecss_filter_attr(): it keeps the declarations of an inline style whose property is
 // in WordPress' safe_style_css list (or a custom property) and whose value holds no \ ( & } = or
 // comment outside url() with an allowed protocol, gradients and value functions such as var() and calc().
 func SafeCSS(css string) string {
-	css = strings.NewReplacer("\x00", "", "\n", "", "\r", "", "\t", "").Replace(css)
+	css = safecssControls.Replace(css)
 	var out []string
 	for _, item := range strings.Split(strings.TrimSpace(css), ";") {
 		item = strings.TrimSpace(item)

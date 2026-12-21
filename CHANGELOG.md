@@ -15,6 +15,16 @@ under a new `## [x.y.z] - YYYY-MM-DD` heading, which `tools/release.sh` publishe
 - **Pursae Web Builder: the editor sources are in the repository.** They live in `builder/editor/src` and are
   edited in place; the `pursae/Builder` submodule and the 54 patches applied on every build are gone. The built
   editor is unchanged. `BUILD.json` records a hash of the sources instead of the patch hashes.
+- **The server uses less memory:** in a 1,000-post benchmark on Linux, 22 to 34% less at peak and 30 to 38% less
+  when idle, with the same pages. Block style variations no longer build the schema of every block on each
+  request, the admin templates are parsed at the first admin or login request instead of at start, a SQLite
+  connection keeps a 1 MB page cache (was 2 MB) and closes after five idle minutes, and memory left from a burst
+  of traffic goes back to the system once the server is quiet.
+- **Wasm plugins use far less memory:** with the six example plugins on Linux, 112 MB instead of 330 MB. The
+  plugin SDK no longer links `net/http` and TLS into every plugin, a module's data segments are joined before it
+  is compiled, plugin memory lives outside the Go heap, and what the compiler leaves behind is returned to the
+  system after each load. On Linux the compiled code is paged from an unlinked file in the plugins directory, so
+  only the parts in use stay in memory. Rebuild a plugin with the new SDK to get the full effect.
 - **Headless REST API: a bad `page` is an error.** `GET /pursae/v1/headless/entries/{uid}` answers 400
   `rest_invalid_param` for a `page` that is empty, not a number or outside 1 to 1,000,000,000, as the delivery API
   does. It used to answer with page 1, so a client could read the first page again and again.

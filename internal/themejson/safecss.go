@@ -71,10 +71,12 @@ func isSafeCSSDeclaration(property, value string) bool {
 	return strings.TrimSpace(html.EscapeString(safecssFilterAttr(property+": "+value))) != ""
 }
 
+var stripNewlinesTabs = strings.NewReplacer("\n", "", "\r", "", "\t", "")
+
 // safecssFilterAttr is safecss_filter_attr.
 func safecssFilterAttr(css string) string {
 	css = strings.ReplaceAll(css, "\x00", "")
-	css = strings.NewReplacer("\n", "", "\r", "", "\t", "").Replace(css)
+	css = stripNewlinesTabs.Replace(css)
 	var out []string
 	for _, item := range strings.Split(strings.TrimSpace(css), ";") {
 		if item == "" {

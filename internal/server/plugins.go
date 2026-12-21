@@ -18,6 +18,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime/debug"
 	"sort"
 	"strconv"
 	"strings"
@@ -127,7 +128,7 @@ func (s *Server) startPlugins(ctx context.Context) {
 		}
 	}
 	s.applySiteKeys() // the environment's keys plus the Trusted Keys screen's
-	rt, err := plugins.NewRuntime(ctx, ps.hooks, plugins.Config{CoreVersion: Version, MaxHTTPBody: pluginHTTPMaxBody, Logger: slog.Default(),
+	rt, err := plugins.NewRuntime(ctx, ps.hooks, plugins.Config{CoreVersion: Version, MaxHTTPBody: pluginHTTPMaxBody, CodeDir: pkgDir, Logger: slog.Default(),
 		// Shorter than servePluginRest's 10s request deadline, so a handler that runs out its
 		// own budget is counted as a plugin failure instead of looking like a client cancel.
 		RestTimeout: pluginRestBudget,
@@ -327,6 +328,9 @@ func (s *Server) loadPlugin(ctx context.Context, slug string, rawPerms []byte) e
 	var granted []plugins.Permission
 	_ = json.Unmarshal(rawPerms, &granted)
 	_, err = ps.rt.Load(ctx, pkg, granted, &pluginHost{s: s})
+	// Compiling leaves tens of megabytes of garbage. Give it back now instead of letting the next
+	// plugin's compilation, or a quiet site, keep it resident.
+	debug.FreeOSMemory()
 	return err
 }
 

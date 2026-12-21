@@ -24,6 +24,7 @@ import (
 	"regexp"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -37,6 +38,9 @@ const BusyTimeoutMS = 5000
 
 // DefaultMaxConns is the pool size: enough readers for a busy small site; writers queue on the lock.
 const DefaultMaxConns = 8
+
+// maxConnIdle is how long an unused connection stays open.
+const maxConnIdle = 5 * time.Minute
 
 // DB is a Pursae database on a SQLite file. It implements db.DB.
 type DB struct {
@@ -60,7 +64,7 @@ func DSN(path string) string {
 		"synchronous(NORMAL)",
 		"foreign_keys(ON)",
 		"temp_store(MEMORY)",
-		"cache_size(-2000)",       // about 2 MB of page cache per connection
+		"cache_size(-1000)",       // about 1 MB of page cache per connection; the system's file cache is behind it
 		"case_sensitive_like(ON)", // LIKE is case sensitive in PostgreSQL; ILIKE folds both sides (Translate)
 	} {
 		q.Add("_pragma", p)
@@ -82,6 +86,7 @@ func Open(ctx context.Context, path string) (*DB, error) {
 	}
 	pool.SetMaxOpenConns(DefaultMaxConns)
 	pool.SetMaxIdleConns(DefaultMaxConns)
+	pool.SetConnMaxIdleTime(maxConnIdle) // a quiet site does not keep eight page caches and schemas
 	if err := pool.PingContext(ctx); err != nil {
 		pool.Close()
 		return nil, err
