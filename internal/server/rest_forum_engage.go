@@ -173,7 +173,7 @@ func (s *Server) forumRESTSimilar(c *gin.Context, _ *restRequest) {
 	}
 	q := forumTruncRunes(strings.TrimSpace(c.Query("q")), forumTitleMax)
 	_, slugs := forumParseTags(c.Query("tags"))
-	list, err := s.forumSimilarTopics(c, q, slugs, 0, 5)
+	list, err := s.forumSimilarTopics(c, restCurrent(c), q, slugs, 0, 5)
 	if err != nil {
 		restErr(c, http.StatusInternalServerError, "rest_forum_error", "The topics could not be read.")
 		return

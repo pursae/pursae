@@ -76,7 +76,7 @@ func (s *Server) forumTopicExtras(c *gin.Context, p *forumPage, t *forumTopic) {
 	for _, tg := range t.Tags {
 		slugs = append(slugs, tg.Slug)
 	}
-	if sim, err := s.forumSimilarTopics(ctx, t.Title, slugs, t.ID, 5); err == nil {
+	if sim, err := s.forumSimilarTopics(ctx, currentUser(c), t.Title, slugs, t.ID, 5); err == nil {
 		p.Similar = sim
 	}
 	if list, err := s.forumList(ctx); err == nil {
@@ -107,7 +107,7 @@ func (s *Server) forumNewTopicExtras(c *gin.Context, p *forumPage) {
 	}
 	if title := p.Form["title"]; title != "" {
 		_, slugs := forumParseTags(p.Form["tags"])
-		if sim, err := s.forumSimilarTopics(ctx, title, slugs, 0, 5); err == nil {
+		if sim, err := s.forumSimilarTopics(ctx, u, title, slugs, 0, 5); err == nil {
 			p.Similar = sim
 		}
 	}

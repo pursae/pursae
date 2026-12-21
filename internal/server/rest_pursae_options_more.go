@@ -47,7 +47,7 @@ func init() {
 			return s.pllSaveOpts(ctx, v)
 		}, pllCheckMTKeyTarget)
 	optionGroups["pixel"] = groupOf(pixelSlug, "Pursae Pixel", (*Server).pixelLoad,
-		func(s *Server, ctx context.Context, v pixelSettings) error { return s.pixelSave(ctx, v) })
+		func(s *Server, ctx context.Context, v pixelSettings) error { return s.pixelSave(ctx, v) }, (*Server).pixelCheckRaw)
 	optionGroups["analytics"] = groupOf(analyticsSlug, "Pursae Analytics", (*Server).analyticsLoad,
 		func(s *Server, ctx context.Context, v analyticsSettings) error { return s.analyticsSave(ctx, v) })
 	// The Google client secret is masked on output (maskSecrets) and sealed by forumSave; an empty one keeps the stored secret.

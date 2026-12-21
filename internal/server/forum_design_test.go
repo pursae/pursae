@@ -428,7 +428,7 @@ func TestForumDesignEngage(t *testing.T) {
 
 	// Similar topics; the topic view's sidebar data.
 	other, _ := srv.forumCreateTopic(ctx, forumNewTopic{ForumID: fx.forum.ID, AuthorID: 1, Title: "HTTPS behind nginx", Content: "<p>x</p>", Tags: "https"})
-	sim, err := srv.forumSimilarTopics(ctx, "Caddy and HTTPS setup", []string{"https"}, topic.ID, 5)
+	sim, err := srv.forumSimilarTopics(ctx, nil, "Caddy and HTTPS setup", []string{"https"}, topic.ID, 5)
 	if err != nil || len(sim) != 1 || sim[0].ID != other.ID {
 		t.Errorf("similar: %v %+v", err, sim)
 	}
