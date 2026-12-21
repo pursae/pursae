@@ -533,3 +533,24 @@ func TestOpenCreatesPrivateFile(t *testing.T) {
 		}
 	}
 }
+
+// A transaction whose context ends while it starts leaves no connection behind that holds the write lock.
+func TestCancelledBeginKeepsNoLock(t *testing.T) {
+	d := openTest(t)
+	for i := range 400 {
+		ctx, cancel := context.WithTimeout(context.Background(), time.Duration(i%80)*time.Microsecond)
+		if tx, err := d.Begin(ctx); err == nil {
+			_ = tx.Rollback(context.Background())
+		}
+		cancel()
+	}
+	for range 10 { // the pool's connections, not only the first
+		tx, err := d.Begin(context.Background())
+		if err != nil {
+			t.Fatalf("the database stays locked: %v", err)
+		}
+		if err := tx.Rollback(context.Background()); err != nil {
+			t.Fatal(err)
+		}
+	}
+}

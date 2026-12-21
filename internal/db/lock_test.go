@@ -2,10 +2,14 @@ package db
 
 import (
 	"context"
+	"errors"
+	"strconv"
+	"sync"
 	"testing"
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 // Each LockKey must take the very PostgreSQL lock the SQL it replaced took, so an old and a new
@@ -102,4 +106,75 @@ func TestLockKeysMatchTheOldSQL(t *testing.T) {
 			t.Errorf("%s: the transaction lock outlived its transaction", c.name)
 		}
 	}
+}
+
+// Requests for a held key wait without a slot, other keys go on, and a wait that ends leaves nothing.
+func TestLockGate(t *testing.T) {
+	g := newLockGate(4) // two slots
+	bg := context.Background()
+	leaveA, err := g.enter(bg, []LockKey{KeyText("a")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	short, cancel := context.WithTimeout(bg, 20*time.Millisecond)
+	defer cancel()
+	var wg sync.WaitGroup
+	for range 5 {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			if _, err := g.enter(short, []LockKey{KeyText("a")}); !errors.Is(err, context.DeadlineExceeded) {
+				t.Errorf("a held key: %v", err)
+			}
+		}()
+	}
+	leaveB, err := g.enter(bg, []LockKey{KeyText("b"), KeyText("b")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	wg.Wait()
+	full, cancel2 := context.WithTimeout(bg, 20*time.Millisecond)
+	defer cancel2()
+	if _, err := g.enter(full, []LockKey{KeyText("c")}); err == nil {
+		t.Error("a third holder with two slots")
+	}
+	leaveA()
+	leaveB()
+	if len(g.keys) != 0 || len(g.slots) != 0 {
+		t.Errorf("left behind: %d keys, %d slots", len(g.keys), len(g.slots))
+	}
+}
+
+// Many requests for few locks on a small pool all finish, although each holder needs a second connection.
+func TestLockLeavesConnectionsForTheHolder(t *testing.T) {
+	cfg, err := pgxpool.ParseConfig(tempDatabase(t, "wpgo_lockpool"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg.MaxConns = 4
+	ctx, cancel := context.WithTimeout(context.Background(), 25*time.Second)
+	defer cancel()
+	pool, err := pgxpool.NewWithConfig(ctx, cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(pool.Close)
+	d := NewPostgres(pool)
+	var wg sync.WaitGroup
+	for i := range 40 {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			h, err := Lock(ctx, d, KeyText("order:"+strconv.Itoa(i%3)))
+			if err != nil {
+				t.Errorf("lock: %v", err)
+				return
+			}
+			defer h.Unlock()
+			if _, err := pool.Exec(ctx, `SELECT pg_sleep(0.01)`); err != nil {
+				t.Errorf("the holder's query: %v", err)
+			}
+		}()
+	}
+	wg.Wait()
 }
