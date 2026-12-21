@@ -176,7 +176,8 @@ Request bodies of document routes are capped at **4 MiB** (`413 wb_too_large`, `
 | GET | `/outdated?after=&limit=` | `manage_options` | pages published by an older renderer → `{renderer, total, items[{id,title,type,status,renderer}]}` (id ascending, keyset) |
 | GET | `/navigator` | `edit_posts` or `edit_theme_options` | — → NavigatorResponse: templates (`edit_theme_options` only, ≤200) and per enabled post type the ≤100 newest-modified posts the user may edit; trash excluded. The editor's page switcher |
 | GET | `/themes` | `edit_theme_options` | — → `{themes, existing, source}` (theme library, [guide](web-builder-theme-library.md)) |
-| POST | `/themes/{slug}/import` | `edit_theme_options` (+ `edit_pages`, `publish_pages`) | `{mode, pages}` → drafts with docs `{templates, pages, media}` |
+| GET | `/themes/{slug}/preview` | `edit_theme_options` | — → `{parts: [{key, type, label, doc}]}`; nothing is written |
+| POST | `/themes/{slug}/import` | `edit_theme_options` (+ `edit_pages`, `publish_pages`) | `{mode, pages, parts?: {templates, pages}}` (keys; absent = everything) → drafts with docs `{templates, pages, media}` |
 | POST | `/themes/{slug}/finish` | `edit_theme_options` | `{mode, templates, pages}` → `{disabled, menus, pages}` |
 | GET | `/site-settings` | `edit_theme_options` | — → SiteSettings (§3.6) |
 | PUT | `/site-settings` | `edit_theme_options` | partial SiteSettingsRequest → SiteSettings; `tokens: {colors:{primary,secondary,accent,text,background}, fonts:{heading,body}, palette, values, breakpoints}` sets the design tokens (§11.17) |

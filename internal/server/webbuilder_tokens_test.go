@@ -94,7 +94,7 @@ func TestWBTokensOnThePage(t *testing.T) {
 	if code != http.StatusOK {
 		t.Fatal(code)
 	}
-	for _, want := range []string{"--wb-color-primary:#abcdef", "--wb-color-brand-blue:#123456", "--wb-space-md:24px", ".cv .rt a{color:var(--wb-a-color)}", "--r-btn:var(--wb-btn-radius)!important",
+	for _, want := range []string{"--wb-color-primary:#abcdef", "--wb-color-brand-blue:#123456", "--wb-space-md:24px", ".cv .rt a" + wbTokenOnLight + "{color:var(--wb-a-color)}", "--r-btn:var(--wb-btn-radius)!important",
 		"@container (max-width:900px){\n[data-wb-el", "@container (max-width:500px){\n[data-wb-el", `class="wb-hide-mobile wb-hide-tablet"`, "(min-width:501px) and (max-width:900px){.wb-hide-tablet"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("missing %s", want)
@@ -102,5 +102,25 @@ func TestWBTokensOnThePage(t *testing.T) {
 	}
 	if strings.Contains(out, "max-width:1023px") {
 		t.Error("a device style kept the default breakpoint")
+	}
+}
+
+// The global heading color stays off sections with light text, whose palette the selector names.
+func TestWBTokenHeadingColorOnDark(t *testing.T) {
+	css := wbTokenRules(wbTokens{Values: map[string]string{"h-color": "#123456"}})
+	src, err := os.ReadFile("../../builder/upstream/src/builder/data.ts")
+	if err != nil {
+		t.Skip("the builder submodule is not checked out")
+	}
+	for _, p := range []string{"brand", "dark"} {
+		m := regexp.MustCompile(`case '` + p + `':\s+return \{ bg: [^,]+, fg: '(#[0-9a-f]{6})'`).FindSubmatch(src)
+		if m == nil {
+			t.Fatalf("no %s palette in data.ts", p)
+		}
+		for _, sep := range []string{"", " "} {
+			if !strings.Contains(css, `[style*="--fg:`+sep+string(m[1])+`"]`) {
+				t.Errorf("%s palette (%s) is not left out: %s", p, m[1], css)
+			}
+		}
 	}
 }

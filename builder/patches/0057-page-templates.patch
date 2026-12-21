@@ -1,0 +1,1133 @@
+diff --git a/src/builder/Builder.tsx b/src/builder/Builder.tsx
+index 9a80c3733d4babce854021a3ccf85f8c3eb62661..a6e4cad2fdc00ccbcddd0c1bc80c307e58f39db8 100644
+--- a/src/builder/Builder.tsx
++++ b/src/builder/Builder.tsx
+@@ -1,3 +1,4 @@
++import { isSavedPage, packPage } from './variants/pages'
+ import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react'
+ import { AnimatePresence, MotionConfig, motion } from 'motion/react'
+ import { ChevronLeft, ChevronRight, X } from 'lucide-react'
+@@ -325,6 +326,18 @@ export default function Builder() {
+     },
+     [doc, notify],
+   )
++  const savePage = useCallback(
++    (name: string) => {
++      const section = packPage(doc, name)
++      if (!section) return false
++      setSaved((list) => [{ id: `${Date.now()}`, name, section }, ...list])
++      notify(t('Saved to your page templates as “{v}”', { v: name }))
++      return true
++    },
++    [doc, notify],
++  )
++  const savedSections = useMemo(() => saved.filter((c) => !isSavedPage(c)), [saved])
++  const savedPages = useMemo(() => saved.filter(isSavedPage), [saved])
+   const removeSaved = useCallback((id: string) => setSaved((l) => l.filter((x) => x.id !== id)), [])
+   const scrollTo = useCallback((id: string) => setScrollReq({ id, n: Date.now() }), [])
+   const resetPage = useCallback(() => {
+@@ -501,8 +514,10 @@ export default function Builder() {
+       styleClipboard,
+       copyStyle,
+       pasteStyle,
+-      saved,
++      saved: savedSections,
+       saveComponent,
++      savedPages,
++      savePage,
+       removeSaved,
+       menu,
+       setMenu,
+@@ -519,7 +534,7 @@ export default function Builder() {
+       setMilestone,
+       resetPage,
+     }),
+-    [doc, history, mode, setMode, device, preview, selection, select, picks, pick, pickAll, runOnPicks, view, setView, hoverSection, activeField, focusReq, scrollReq, basicView, studioTab, picker, boxHint, insertAt, dragging, drop, add, remove, notify, structureOpen, publishState, publishedRev, publish, clipboard, copySection, pasteSection, styleClipboard, copyStyle, pasteStyle, saved, saveComponent, removeSaved, menu, paletteOpen, dialog, page, saveState, pageStatus, scrollTo, milestones, setMilestone, resetPage],
++    [doc, history, mode, setMode, device, preview, selection, select, picks, pick, pickAll, runOnPicks, view, setView, hoverSection, activeField, focusReq, scrollReq, basicView, studioTab, picker, boxHint, insertAt, dragging, drop, add, remove, notify, structureOpen, publishState, publishedRev, publish, clipboard, copySection, pasteSection, styleClipboard, copyStyle, pasteStyle, savedSections, saveComponent, savedPages, savePage, removeSaved, menu, paletteOpen, dialog, page, saveState, pageStatus, scrollTo, milestones, setMilestone, resetPage],
+   )
+ 
+   const panelOpen = !preview && !collapsed
+diff --git a/src/builder/Canvas.tsx b/src/builder/Canvas.tsx
+index 1892a14c01870285cb3c99722d53609ee24d041d..33f855edf336335141909c15a42d070babc26646 100644
+--- a/src/builder/Canvas.tsx
++++ b/src/builder/Canvas.tsx
+@@ -1,6 +1,6 @@
+ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type DragEvent, type MouseEvent as ReactMouseEvent, type ReactNode, type PointerEvent as RPointerEvent } from 'react'
+ import { AnimatePresence, motion } from 'motion/react'
+-import { ArrowDown, ArrowUp, Copy, Eye, EyeOff, GripHorizontal, LayoutGrid, LayoutTemplate, Pencil, Plus, Trash2, X } from 'lucide-react'
++import { ArrowDown, ArrowUp, Copy, Eye, EyeOff, Files, GripHorizontal, LayoutGrid, LayoutTemplate, Pencil, Plus, Trash2, X } from 'lucide-react'
+ import { CORNERS, KINDS, isPinned, isSlot, createLayout, getBox, paletteVars } from './data'
+ import { LayoutPicker } from './LayoutPicker'
+ import { siteFontVars, useDocFonts } from './fonts'
+@@ -551,6 +551,7 @@ function EmptyPage({ index }: { index: number }) {
+   const choices = [
+     { key: 'ready', icon: LayoutTemplate, title: t('Add a ready-made section'), text: t('A heading with a picture, features, prices, contact… Pick one and change its words.'), run: readyMade, primary: true },
+     { key: 'design', icon: LayoutGrid, title: t('Choose a design'), text: t('Headers, heroes, footers and whole page parts with a preview.'), run: () => openLibrary({ mode: 'add', index }) },
++    ...(hostTemplate() ? [] : [{ key: 'page', icon: Files, title: t('Start from a ready-made page'), text: t('About, services, prices, contact, FAQ… A whole page to change to your own.'), run: () => openLibrary({ mode: 'add', index, view: 'pages' }) }]),
+     { key: 'empty', icon: Plus, title: t('Start with an empty box'), text: t('Build the section yourself: put headings, text, pictures and buttons in it.'), run: () => b.setPicker({ index, step: 'type' }) },
+   ]
+   return (
+@@ -574,7 +575,7 @@ function EmptyPage({ index }: { index: number }) {
+           <h2 className="text-[26px] font-semibold tracking-[-0.01em] text-[#16171a]">{active ? t('Drop here') : t('This page is empty')}</h2>
+           <p className="mx-auto mt-2 max-w-[520px] text-[15px] leading-relaxed text-[#50575e]">{t('Start with a ready-made section and change its words and pictures, or build your own.')}</p>
+         </div>
+-        <div className="grid w-full gap-3 @2xl:grid-cols-3">
++        <div className={cn('grid w-full gap-3', choices.length > 3 ? '@2xl:grid-cols-2 @5xl:grid-cols-4' : '@2xl:grid-cols-3')}>
+           {choices.map((c) => (
+             <button
+               key={c.key}
+diff --git a/src/builder/i18n/tr.ts b/src/builder/i18n/tr.ts
+index ed51e8c2b7ad33fb783c5c99e3ae8311e4ae5e33..7291403469f937d3ea21d9badf460408e54162c6 100644
+--- a/src/builder/i18n/tr.ts
++++ b/src/builder/i18n/tr.ts
+@@ -2428,6 +2428,125 @@ const tr: Record<string, string> = {
+   "Site colors": "Site renkleri", // i18n-ignore
+   "Own color": "Kendi rengi", // i18n-ignore
+   "Linked to the site color {name}": "{name} site rengine bağlı", // i18n-ignore
++  // Ready-made pages and the library's lists (patch 0057)
++  "The people": "İşin arkasındaki", // i18n-ignore
++  "behind the work.": "insanlar.", // i18n-ignore
++  "Who we are, how we started and what we care about.": "Kimiz, nasıl başladık ve neye önem veriyoruz.", // i18n-ignore
++  "Our values": "Değerlerimiz", // i18n-ignore
++  "What we stand for": "Neye inanıyoruz", // i18n-ignore
++  "How we got here": "Bugüne nasıl geldik", // i18n-ignore
++  "What we can": "Sizin için", // i18n-ignore
++  "do for you.": "neler yapabiliriz.", // i18n-ignore
++  "Our services": "Hizmetlerimiz", // i18n-ignore
++  "Meet the people": "Birlikte çalışacağınız", // i18n-ignore
++  "you will work with.": "insanlarla tanışın.", // i18n-ignore
++  "How we work": "Nasıl çalışıyoruz", // i18n-ignore
++  "Small team, close contact.": "Küçük ekip, yakın iletişim.", // i18n-ignore
++  "Want to join us?": "Bize katılmak ister misiniz?", // i18n-ignore
++  "See open positions": "Açık pozisyonları görün", // i18n-ignore
++  "Talk to us": "Bize ulaşın", // i18n-ignore
++  "Before you write": "Yazmadan önce", // i18n-ignore
++  "Careers": "Kariyer", // i18n-ignore
++  "Do the best work": "Mesleğinizin en iyi işini", // i18n-ignore
++  "of your career.": "burada yapın.", // i18n-ignore
++  "Benefits": "Yan haklar", // i18n-ignore
++  "Why people stay": "İnsanlar neden kalıyor", // i18n-ignore
++  "Open positions": "Açık pozisyonlar", // i18n-ignore
++  "Find your place": "Yerinizi bulun", // i18n-ignore
++  "Send your application": "Başvurunuzu gönderin", // i18n-ignore
++  "Pricing": "Fiyatlar", // i18n-ignore
++  "Simple prices,": "Basit fiyatlar,", // i18n-ignore
++  "no surprises.": "sürpriz yok.", // i18n-ignore
++  "Questions about prices": "Fiyatlarla ilgili sorular", // i18n-ignore
++  "Landing page": "Açılış sayfası", // i18n-ignore
++  "Product landing page": "Ürün tanıtım sayfası", // i18n-ignore
++  "The product": "İşinizi kolaylaştıran", // i18n-ignore
++  "that makes it easy.": "ürün.", // i18n-ignore
++  "See it in action": "Çalışırken görün", // i18n-ignore
++  "Two minutes tell more than two pages.": "İki dakika, iki sayfadan fazlasını anlatır.", // i18n-ignore
++  "Order yours today": "Bugün sipariş verin", // i18n-ignore
++  "Buy now": "Hemen al", // i18n-ignore
++  "App landing page": "Uygulama tanıtım sayfası", // i18n-ignore
++  "Get the app": "Uygulamayı indirin", // i18n-ignore
++  "Download": "İndir", // i18n-ignore
++  "One day,": "Bir gün,", // i18n-ignore
++  "many ideas.": "pek çok fikir.", // i18n-ignore
++  "Register": "Kayıt ol", // i18n-ignore
++  "Program": "Program", // i18n-ignore
++  "The day at a glance": "Günün akışı", // i18n-ignore
++  "Save your seat": "Yerinizi ayırtın", // i18n-ignore
++  "Newsletter sign-up": "Bülten kaydı", // i18n-ignore
++  "One good e-mail": "Haftada bir", // i18n-ignore
++  "a week.": "iyi e-posta.", // i18n-ignore
++  "Selected": "Seçilmiş", // i18n-ignore
++  "work.": "işler.", // i18n-ignore
++  "Recent projects": "Son projeler", // i18n-ignore
++  "Case study": "Vaka çalışması", // i18n-ignore
++  "How a small change": "Küçük bir değişiklik", // i18n-ignore
++  "made a big difference.": "nasıl büyük fark yarattı.", // i18n-ignore
++  "The challenge": "Sorun", // i18n-ignore
++  "What had to change": "Neyin değişmesi gerekiyordu", // i18n-ignore
++  "The solution": "Çözüm", // i18n-ignore
++  "What we did": "Ne yaptık", // i18n-ignore
++  "The result": "Sonuç", // i18n-ignore
++  "Numbers after six months": "Altı ay sonraki rakamlar", // i18n-ignore
++  "Testimonials": "Müşteri yorumları", // i18n-ignore
++  "What our customers": "Müşterilerimiz", // i18n-ignore
++  "say about us.": "ne diyor.", // i18n-ignore
++  "In numbers": "Rakamlarla", // i18n-ignore
++  "Help": "Yardım", // i18n-ignore
++  "How can we help?": "Nasıl yardımcı olabiliriz?", // i18n-ignore
++  "More answers": "Daha fazla yanıt", // i18n-ignore
++  "Didn’t find the answer?": "Yanıtı bulamadınız mı?", // i18n-ignore
++  "Support": "Destek", // i18n-ignore
++  "We are here": "Yardım için", // i18n-ignore
++  "to help.": "buradayız.", // i18n-ignore
++  "Choose a topic": "Bir konu seçin", // i18n-ignore
++  "Open a request": "Talep oluşturun", // i18n-ignore
++  "Choose a time that suits you": "Size uygun zamanı seçin", // i18n-ignore
++  "What happens next": "Sonra ne olur", // i18n-ignore
++  "Coming soon": "Çok yakında", // i18n-ignore
++  "Something new": "Yeni bir şey", // i18n-ignore
++  "is on its way.": "yolda.", // i18n-ignore
++  "We are putting on the finishing touches. Leave your e-mail and be the first to know.": "Son rötuşları yapıyoruz. E-postanızı bırakın, ilk siz öğrenin.", // i18n-ignore
++  "Tell me when it opens": "Açılınca haber verin", // i18n-ignore
++  "Maintenance": "Bakım", // i18n-ignore
++  "We will be": "Birazdan", // i18n-ignore
++  "right back.": "döneceğiz.", // i18n-ignore
++  "We are updating the site. Please come back in a little while.": "Siteyi güncelliyoruz. Lütfen kısa bir süre sonra tekrar gelin.", // i18n-ignore
++  "Login and registration": "Giriş ve kayıt", // i18n-ignore
++  "Welcome back": "Tekrar hoş geldiniz", // i18n-ignore
++  "Sign in to see your orders, bookings and saved items.": "Siparişlerinizi, randevularınızı ve kaydettiklerinizi görmek için giriş yapın.", // i18n-ignore
++  "Create an account": "Hesap oluştur", // i18n-ignore
++  "Why become a member?": "Neden üye olmalısınız?", // i18n-ignore
++  "Sales and marketing": "Satış ve pazarlama", // i18n-ignore
++  "Work and references": "İşler ve referanslar", // i18n-ignore
++  "Help and contact": "Yardım ve iletişim", // i18n-ignore
++  "Special pages": "Özel sayfalar", // i18n-ignore
++  "Saved to your page templates as “{v}”": "Sayfa şablonlarınıza “{v}” adıyla kaydedildi", // i18n-ignore
++  "Large preview": "Büyük önizleme", // i18n-ignore
++  "Large preview: {name}": "Büyük önizleme: {name}", // i18n-ignore
++  "Remove from favorites": "Favorilerden çıkar", // i18n-ignore
++  "Add to favorites": "Favorilere ekle", // i18n-ignore
++  "Favorite: {name}": "Favori: {name}", // i18n-ignore
++  "Your header and footer stay. You can undo this.": "Üst ve alt bilginiz kalır. Geri alabilirsiniz.", // i18n-ignore
++  "Use this page": "Bu sayfayı kullan", // i18n-ignore
++  "Replace the page content": "Sayfa içeriğini değiştir", // i18n-ignore
++  "Add below the content": "İçeriğin altına ekle", // i18n-ignore
++  "Preview the page: {name}": "Sayfayı önizle: {name}", // i18n-ignore
++  "Delete the page template: {name}": "Sayfa şablonunu sil: {name}", // i18n-ignore
++  "Your page templates": "Sayfa şablonlarınız", // i18n-ignore
++  "My page": "Sayfam", // i18n-ignore
++  "Save this page as a template": "Bu sayfayı şablon olarak kaydet", // i18n-ignore
++  "Page template: {name}": "Sayfa şablonu: {name}", // i18n-ignore
++  "Ready-made pages": "Hazır sayfalar", // i18n-ignore
++  "Favorites": "Favoriler", // i18n-ignore
++  "Page type": "Sayfa türü", // i18n-ignore
++  "Whole pages in your site’s colors and fonts. Click one to see it large, then add it.": "Sitenizin renkleri ve yazı tipleriyle bütün sayfalar. Büyük görmek için tıklayın, sonra ekleyin.", // i18n-ignore
++  "Click the star on a design to keep it here.": "Bir tasarımı burada tutmak için yıldızına tıklayın.", // i18n-ignore
++  "The designs you use appear here.": "Kullandığınız tasarımlar burada görünür.", // i18n-ignore
++  "Start from a ready-made page": "Hazır bir sayfayla başla", // i18n-ignore
++  "About, services, prices, contact, FAQ… A whole page to change to your own.": "Hakkımızda, hizmetler, fiyatlar, iletişim, SSS… Kendinize göre değiştireceğiniz bütün bir sayfa.", // i18n-ignore
+ }
+ 
+ export default tr
+diff --git a/src/builder/live/renderStatic.tsx b/src/builder/live/renderStatic.tsx
+index 82f9d912fc64eac9cb30fe1914524b409f595902..2ea3926cd606aaea8dbd86aca7ee958b92b032e1 100644
+--- a/src/builder/live/renderStatic.tsx
++++ b/src/builder/live/renderStatic.tsx
+@@ -125,6 +125,8 @@ function stubApi(doc: DocState): BuilderApi {
+     pasteStyle: noop,
+     saved: [],
+     saveComponent: noop,
++    savedPages: [],
++    savePage: () => false,
+     removeSaved: noop,
+     menu: null,
+     setMenu: noop,
+diff --git a/src/builder/store.ts b/src/builder/store.ts
+index 0e86881193a5b75fc1c6ce6bf28be0503967b8ca..68996a78acc3dbebba1868be82e488941effa2c0 100644
+--- a/src/builder/store.ts
++++ b/src/builder/store.ts
+@@ -521,6 +521,9 @@ export interface BuilderExtras {
+   pasteStyle: (id: string, el: string) => void
+   saved: SavedComponent[]
+   saveComponent: (id: string, name: string) => void
++  /** Pages saved as reusable templates, and saving the open one (patch 0057). */
++  savedPages: SavedComponent[]
++  savePage: (name: string) => boolean
+   removeSaved: (id: string) => void
+   menu: MenuState | null
+   setMenu: (m: MenuState | null) => void
+diff --git a/src/builder/variants/DesignLibrary.tsx b/src/builder/variants/DesignLibrary.tsx
+index 4c368b4498b81248803e9a26a77b601e79c91e7d..943a05e9b9a9df05252d7a9e9806be92e5a78a32 100644
+--- a/src/builder/variants/DesignLibrary.tsx
++++ b/src/builder/variants/DesignLibrary.tsx
+@@ -1,7 +1,7 @@
+-import { useEffect, useMemo, useRef, useState } from 'react'
++import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+ import { createPortal } from 'react-dom'
+ import { motion } from 'motion/react'
+-import { Check, LayoutTemplate, Monitor, Palette, Search, Smartphone, Store, SwatchBook, X } from 'lucide-react'
++import { Check, Files, History, LayoutTemplate, Palette, Search, Star, Store, SwatchBook, X, type LucideIcon } from 'lucide-react'
+ import { KINDS, isPinned, locate } from '../data'
+ import { useB } from '../store'
+ import type { Section, SectionKind } from '../types'
+@@ -10,26 +10,22 @@ import { LIBRARY, SECTORS, STYLE_TAGS, applyVariant, sectorLabel, tagLabel, tagL
+ import { closeLibrary, type LibraryState } from './libraryState'
+ import { PreviewCtx, Thumb } from './Preview'
+ import { frameOf, samplePage } from './samples'
++import { hostTemplate } from '../host'
++import { CardTools, DEVICE_WIDTH, DeviceSwitch, LargePreview, PageActions, PageGrid, SavedPages, pickOf, useWidth, type LibDevice, type PagePick } from './LibraryPages'
++import { designKey, markUsed, toggleFavorite, useLibraryLists } from './libraryLists'
++import { PAGE_CATS, PAGE_TEMPLATES, pageDoc, type PageCat } from './pages'
++import { cloneSection } from '../data'
+ import { starterName } from '../dynamic/starters'
+ import { intlLocale, t } from '../i18n'
+ 
+ const norm = (t: string) => t.toLocaleLowerCase(intlLocale()).normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+ 
+-type LibCat = SectionKind | 'themes'
++type LibCat = SectionKind | 'themes' | 'pages' | 'favorites' | 'recent'
++const ALL_CATS: LibCat[] = ['themes', 'pages', 'favorites', 'recent']
++/** Templates that hold one part of a page: whole pages do not fit in them. */
++const PART_TYPES = ['header', 'footer', 'popup', 'loop-item']
+ 
+-/** Width of an element, kept up to date. */
+-function useWidth<T extends HTMLElement>() {
+-  const ref = useRef<T>(null)
+-  const [w, setW] = useState(0)
+-  useEffect(() => {
+-    const node = ref.current
+-    if (!node) return
+-    const ro = new ResizeObserver(([e]) => setW(Math.floor(e.contentRect.width)))
+-    ro.observe(node)
+-    return () => ro.disconnect()
+-  }, [])
+-  return { ref, w }
+-}
++type Large = { page: PagePick } | { kind: SectionKind; v: Variant }
+ 
+ export default function DesignLibrary({ state }: { state: LibraryState }) {
+   const b = useB()
+@@ -37,11 +33,17 @@ export default function DesignLibrary({ state }: { state: LibraryState }) {
+   // The section being changed may sit in a container cell (patch 0046): new sections then go after its top-level section.
+   const changingLoc = state.mode === 'change' ? locate(sections, state.sectionId) : undefined
+   const changing = changingLoc?.s
+-  const [cat, setCat] = useState<LibCat>(state.kind ?? 'themes')
++  const [cat, setCat] = useState<LibCat>(state.kind ?? state.view ?? 'themes')
+   const [q, setQ] = useState('')
+   const [tag, setTag] = useState<StyleTag | null>(null)
+   const [sector, setSector] = useState<Sector | null>(null)
+-  const [mobile, setMobile] = useState(false)
++  const [device, setDevice] = useState<LibDevice>('desktop')
++  const [pageCat, setPageCat] = useState<PageCat | null>(null)
++  const [large, setLarge] = useState<Large | null>(null)
++  const backRef = useRef(false)
++  backRef.current = !!large
++  const { favorites, recent } = useLibraryLists()
++  const withPages = state.mode === 'add' && !PART_TYPES.includes(hostTemplate()?.type ?? '')
+   const search = useRef<HTMLInputElement>(null)
+ 
+   useEffect(() => {
+@@ -50,7 +52,8 @@ export default function DesignLibrary({ state }: { state: LibraryState }) {
+       if (e.key !== 'Escape') return
+       e.stopPropagation()
+       e.preventDefault()
+-      closeLibrary()
++      if (backRef.current) setLarge(null)
++      else closeLibrary()
+     }
+     window.addEventListener('keydown', key, true)
+     return () => window.removeEventListener('keydown', key, true)
+@@ -64,7 +67,16 @@ export default function DesignLibrary({ state }: { state: LibraryState }) {
+   }
+   const insertAt = state.mode === 'add' ? state.index : changingLoc ? sections.indexOf(changingLoc.root) + 1 : undefined
+ 
++  const usePage = (p: PagePick, mode: 'add' | 'replace') => {
++    b.dispatch({ type: 'replace', doc: pageDoc(b.doc, p.sections.map((s) => cloneSection(s)), mode), label: t('Page template: {name}', { name: p.name }) })
++    b.notify(t('Page template: {name}', { name: p.name }), { label: t('Undo'), run: () => b.dispatch({ type: 'undo' }) })
++    b.select(null)
++    if (p.key) markUsed(p.key)
++    closeLibrary()
++  }
++
+   const apply = (kind: SectionKind, v: Variant) => {
++    markUsed(designKey(kind, v.id))
+     const target = targetOf(kind)
+     if (target) {
+       const next = variantDoc(b.doc, target.id, v.id)
+@@ -82,23 +94,30 @@ export default function DesignLibrary({ state }: { state: LibraryState }) {
+   }
+ 
+   const nq = norm(q.trim())
+-  const themes = cat === 'themes'
++  const all = ALL_CATS.includes(cat)
++  const pagesView = !nq && cat === 'pages'
++  const list = cat === 'favorites' ? favorites : cat === 'recent' ? recent : null
++  const themes = cat === 'themes' || !!list
+   const inSector = (v: Variant) => !sector || !!v.sectors?.includes(sector)
+   const sectorText = (v: Variant) => (v.sectors ?? []).map((x) => `${x} ${sectorLabel(x)}`).join(' ')
+-  const match = (k: SectionKind, v: Variant) => (!tag || v.tags.includes(tag)) && inSector(v) && (!nq || norm(`${v.name} ${v.blurb} ${v.tags.join(' ')} ${tagList(v, ' ')} ${sectorText(v)} ${v.id} ${KINDS[k].name}`).includes(nq))
+-  const groups = (nq || themes ? LIBRARY : LIBRARY.filter((k) => k.kind === cat)).map((k) => ({ k, vs: k.variants.filter((v) => match(k.kind, v)) })).filter((g) => g.vs.length || (!nq && !themes))
+-  const pool = nq || themes ? LIBRARY.flatMap((k) => k.variants) : kindVariants(cat)?.variants ?? []
++  const match = (k: SectionKind, v: Variant) => (!tag || v.tags.includes(tag)) && inSector(v) && (nq || !list || list.includes(designKey(k, v.id))) && (!nq || norm(`${v.name} ${v.blurb} ${v.tags.join(' ')} ${tagList(v, ' ')} ${sectorText(v)} ${v.id} ${KINDS[k].name}`).includes(nq))
++  const groups = pagesView ? [] : (nq || themes ? LIBRARY : LIBRARY.filter((k) => k.kind === cat)).map((k) => ({ k, vs: k.variants.filter((v) => match(k.kind, v)) })).filter((g) => g.vs.length || (!nq && !themes))
++  const pool = nq || all ? LIBRARY.flatMap((k) => k.variants) : kindVariants(cat as SectionKind)?.variants ?? []
+   const counts = Object.fromEntries(STYLE_TAGS.map((t) => [t, pool.filter((v) => v.tags.includes(t) && inSector(v)).length]))
+   const sectorCounts = Object.fromEntries(SECTORS.map((x) => [x, pool.filter((v) => v.sectors?.includes(x) && (!tag || v.tags.includes(tag))).length]))
+ 
+-  const target = themes ? undefined : targetOf(cat)
+-  const context = themes ? null : changing && cat === changing.kind
++  const pages = !withPages || tag || sector ? [] : PAGE_TEMPLATES.filter((p) => (nq ? norm(`${p.name} ${p.id}`).includes(nq) : list ? list.includes(`page:${p.id}`) : pagesView && (!pageCat || p.cat === pageCat)))
++  const savedPages = withPages && pagesView && !pageCat ? b.savedPages : []
++
++  const kindCat = all ? undefined : (cat as SectionKind)
++  const target = kindCat && targetOf(kindCat)
++  const context = !kindCat ? null : changing && kindCat === changing.kind
+     ? t('You are changing the design of the “{name}” section · your texts and images are kept', { name: starterName(changing.name) })
+     : target
+-      ? t('Applies to the {name} section on the page · content is kept', { name: KINDS[cat].name })
++      ? t('Applies to the {name} section on the page · content is kept', { name: KINDS[kindCat].name })
+       : insertAt !== undefined && sections[insertAt - 1]
+-        ? t('The design you pick is added as a new {kind} section below “{after}”', { kind: KINDS[cat].name.toLocaleLowerCase(intlLocale()), after: sections[insertAt - 1].name })
+-        : t('The design you pick is added to the page as a new {kind} section', { kind: KINDS[cat].name.toLocaleLowerCase(intlLocale()) })
++        ? t('The design you pick is added as a new {kind} section below “{after}”', { kind: KINDS[kindCat].name.toLocaleLowerCase(intlLocale()), after: sections[insertAt - 1].name })
++        : t('The design you pick is added to the page as a new {kind} section', { kind: KINDS[kindCat].name.toLocaleLowerCase(intlLocale()) })
+ 
+   return createPortal(
+     <motion.div
+@@ -125,19 +144,37 @@ export default function DesignLibrary({ state }: { state: LibraryState }) {
+             <p className="mt-1 text-[12px] leading-snug text-ink-500">{variantCount()} {t('ready-made designs · they follow the site\'s color, font and corner settings')}</p>
+           </div>
+           <nav aria-label={t('Categories')} className="scroll-thin flex-1 space-y-px overflow-y-auto px-2 pb-3">
+-            <button
+-              type="button"
+-              aria-current={(!nq && themes) || undefined}
+-              onClick={() => {
+-                setCat('themes')
+-                setQ('')
+-              }}
+-              className={cn('flex h-9 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-[13px] outline-none transition-colors focus-visible:ring-2 focus-visible:ring-accent', !nq && themes ? 'bg-white/[0.08] font-medium text-white' : 'text-ink-300 hover:bg-white/[0.04] hover:text-ink-100')}
+-            >
+-              <SwatchBook size={15} strokeWidth={1.8} className={!nq && themes ? 'text-accent-soft' : 'text-ink-500'} />
+-              <span className="flex-1 truncate">{t('Themes')}</span>
+-              <span className="text-[11px] tabular-nums text-ink-500">{variantCount()}</span>
+-            </button>
++            {(
++              [
++                ['themes', SwatchBook, t('Themes'), variantCount()],
++                ...(withPages ? [['pages', Files, t('Ready-made pages'), PAGE_TEMPLATES.length + b.savedPages.length] as const] : []),
++                ['favorites', Star, t('Favorites'), favorites.length],
++                ['recent', History, t('Recently used'), recent.length],
++              ] as [LibCat, LucideIcon, string, number][]
++            ).map(([id, I, label, n]) => {
++              const on = !nq && cat === id
++              return (
++                <button
++                  key={id}
++                  type="button"
++                  aria-current={on || undefined}
++                  onClick={() => {
++                    setCat(id)
++                    setQ('')
++                    setLarge(null)
++                    if (id !== 'themes') {
++                      setTag(null)
++                      setSector(null)
++                    }
++                  }}
++                  className={cn('flex h-9 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-[13px] outline-none transition-colors focus-visible:ring-2 focus-visible:ring-accent', on ? 'bg-white/[0.08] font-medium text-white' : 'text-ink-300 hover:bg-white/[0.04] hover:text-ink-100')}
++                >
++                  <I size={15} strokeWidth={1.8} className={on ? 'text-accent-soft' : 'text-ink-500'} />
++                  <span className="flex-1 truncate">{label}</span>
++                  <span className="text-[11px] tabular-nums text-ink-500">{n}</span>
++                </button>
++              )
++            })}
+             <div className="mx-2.5 my-2 h-px bg-white/[0.07]" />
+             {LIBRARY.map((k) => {
+               const I = KINDS[k.kind].icon
+@@ -150,6 +187,7 @@ export default function DesignLibrary({ state }: { state: LibraryState }) {
+                   onClick={() => {
+                     setCat(k.kind)
+                     setQ('')
++                    setLarge(null)
+                   }}
+                   className={cn('flex h-9 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-[13px] outline-none transition-colors focus-visible:ring-2 focus-visible:ring-accent', on ? 'bg-white/[0.08] font-medium text-white' : 'text-ink-300 hover:bg-white/[0.04] hover:text-ink-100')}
+                 >
+@@ -165,6 +203,28 @@ export default function DesignLibrary({ state }: { state: LibraryState }) {
+         </aside>
+ 
+         <main className="flex min-w-0 flex-1 flex-col">
++          {large && (
++            <PreviewCtx>
++              {'page' in large ? (
++                <LargePreview title={large.page.name} note={large.page.note} sections={large.page.sections} device={device} onDevice={setDevice} onBack={() => setLarge(null)} actions={<PageActions onUse={(mode) => usePage(large.page, mode)} />} />
++              ) : (
++                <LargePreview
++                  title={`${KINDS[large.kind].name} · ${large.v.name}`}
++                  note={large.v.blurb}
++                  sections={samplePage(large.kind, large.v.id, b.doc)}
++                  device={device}
++                  onDevice={setDevice}
++                  onBack={() => setLarge(null)}
++                  actions={
++                    <button type="button" onClick={() => apply(large.kind, large.v)} className="h-9 rounded-lg bg-accent px-4 text-[13px] font-semibold text-white hover:brightness-110">
++                      {targetOf(large.kind) ? t('Apply') : t('Add')}
++                    </button>
++                  }
++                />
++              )}
++            </PreviewCtx>
++          )}
++          <div className={cn('flex min-h-0 flex-1 flex-col', large && 'hidden')}>
+           <header className="shrink-0 border-b border-white/[0.07] px-5 pb-3 pt-4">
+             <div className="flex items-center gap-3">
+               <label className="flex h-9 min-w-0 flex-1 items-center gap-2 rounded-lg bg-white/[0.05] px-3 ring-1 ring-white/[0.06] focus-within:ring-accent/70">
+@@ -183,20 +243,20 @@ export default function DesignLibrary({ state }: { state: LibraryState }) {
+                   </button>
+                 )}
+               </label>
+-              <div role="group" aria-label={t('Preview device')} className="flex h-9 shrink-0 items-center rounded-lg bg-white/[0.05] p-0.5 ring-1 ring-white/[0.06]">
+-                {[
+-                  { on: false, I: Monitor, l: t('Desktop') },
+-                  { on: true, I: Smartphone, l: t('Mobile') },
+-                ].map(({ on, I, l }) => (
+-                  <button key={l} type="button" aria-pressed={mobile === on} title={t('{l} preview', { l })} onClick={() => setMobile(on)} className={cn('flex h-8 items-center gap-1.5 rounded-md px-2.5 text-[12px] font-medium transition-colors', mobile === on ? 'bg-white/[0.1] text-white' : 'text-ink-400 hover:text-ink-100')}>
+-                    <I size={14} /> <span className="hidden lg:inline">{l}</span>
+-                  </button>
+-                ))}
+-              </div>
++              <DeviceSwitch value={device} onChange={setDevice} />
+               <button type="button" aria-label={t('Close')} title={t('Close · Esc')} onClick={closeLibrary} className="grid size-9 shrink-0 place-items-center rounded-lg text-ink-400 transition-colors hover:bg-white/[0.07] hover:text-white">
+                 <X size={17} />
+               </button>
+             </div>
++            {pagesView ? (
++              <div className="mt-3 flex flex-wrap items-center gap-1.5" role="group" aria-label={t('Page type')}>
++                <Chip on={!pageCat} onClick={() => setPageCat(null)} label={t('All')} n={PAGE_TEMPLATES.length} />
++                {PAGE_CATS.map((x) => (
++                  <Chip key={x.id} on={pageCat === x.id} onClick={() => setPageCat(pageCat === x.id ? null : x.id)} label={x.name} n={PAGE_TEMPLATES.filter((p) => p.cat === x.id).length} />
++                ))}
++              </div>
++            ) : (
++              <>
+             <div className="mt-3 flex flex-wrap items-center gap-1.5" role="group" aria-label={t('Sector filter')}>
+               <span className="mr-1 flex items-center gap-1.5 text-[11.5px] font-semibold uppercase tracking-[.08em] text-ink-500">
+                 <Store size={13} aria-hidden /> {t('Sector')}
+@@ -215,26 +275,34 @@ export default function DesignLibrary({ state }: { state: LibraryState }) {
+                 <Chip key={t} on={tag === t} disabled={!counts[t]} onClick={() => setTag(tag === t ? null : t)} label={tagLabel(t)} n={counts[t]} />
+               ))}
+             </div>
+-            {!nq && themes && <p className="mt-3 text-[12px] text-ink-400">{t('Ready-made themes, grouped by section. Click to add; in an existing section, texts, buttons and images are kept.')}</p>}
+-            {!nq && !themes && <p className="mt-3 text-[12px] text-ink-400">{context}</p>}
++              </>
++            )}
++            {pagesView && <p className="mt-3 text-[12px] text-ink-400">{t('Whole pages in your site’s colors and fonts. Click one to see it large, then add it.')}</p>}
++            {!nq && cat === 'themes' && <p className="mt-3 text-[12px] text-ink-400">{t('Ready-made themes, grouped by section. Click to add; in an existing section, texts, buttons and images are kept.')}</p>}
++            {!nq && context && <p className="mt-3 text-[12px] text-ink-400">{context}</p>}
+           </header>
+ 
+           <div className="scroll-thin min-h-0 flex-1 overflow-y-auto px-5 pb-8 pt-5">
+             <PreviewCtx>
++              {pagesView && withPages && !pageCat && <SavedPages saved={savedPages} device={device} onOpen={(page) => setLarge({ page })} />}
++              {pages.length > 0 && (
++                <section className="mb-8" aria-label={t('Ready-made pages')}>
++                  <GroupTitle n={pages.length}>{t('Ready-made pages')}</GroupTitle>
++                  <PageGrid picks={pages.map(pickOf)} device={device} favorites={favorites} onOpen={(page) => setLarge({ page })} />
++                </section>
++              )}
+               {groups.map(({ k, vs }) => (
+                 <section key={k.kind} className="mb-8 last:mb-0" aria-label={KINDS[k.kind].name}>
+                   {(nq || themes) && (
+-                    <h3 className="mb-3 flex items-center gap-2 text-[12px] font-semibold uppercase tracking-[.08em] text-ink-400">
+-                      {KINDS[k.kind].name} <span className="font-normal normal-case tracking-normal text-ink-500">· {vs.length}</span>
+-                    </h3>
++                    <GroupTitle n={vs.length}>{KINDS[k.kind].name}</GroupTitle>
+                   )}
+-                  <Grid kind={k.kind} variants={vs} mobile={mobile} target={targetOf(k.kind)} onPick={(v) => apply(k.kind, v)} />
++                  <Grid kind={k.kind} variants={vs} device={device} favorites={favorites} target={targetOf(k.kind)} onPick={(v) => apply(k.kind, v)} onPreview={(v) => setLarge({ kind: k.kind, v })} />
+                 </section>
+               ))}
+-              {!groups.some((g) => g.vs.length) && (
++              {!pagesView && !pages.length && !groups.some((g) => g.vs.length) && (
+                 <div className="grid place-items-center py-24 text-center text-[13px] text-ink-400">
+                   <Search size={22} className="mb-3 text-ink-600" />
+-                  {t('No design matches this filter.')}
++                  {!nq && cat === 'favorites' ? t('Click the star on a design to keep it here.') : !nq && cat === 'recent' ? t('The designs you use appear here.') : t('No design matches this filter.')}
+                   <button type="button" onClick={() => { setQ(''); setTag(null); setSector(null) }} className="mt-3 rounded-full bg-white/[0.07] px-3 py-1.5 text-[12px] font-medium text-ink-100 hover:bg-white/[0.12]">
+                     {t('Clear filters')}
+                   </button>
+@@ -242,6 +310,7 @@ export default function DesignLibrary({ state }: { state: LibraryState }) {
+               )}
+             </PreviewCtx>
+           </div>
++          </div>
+         </main>
+       </motion.div>
+     </motion.div>,
+@@ -249,6 +318,14 @@ export default function DesignLibrary({ state }: { state: LibraryState }) {
+   )
+ }
+ 
++function GroupTitle({ n, children }: { n: number; children: ReactNode }) {
++  return (
++    <h3 className="mb-3 flex items-center gap-2 text-[12px] font-semibold uppercase tracking-[.08em] text-ink-400">
++      {children} <span className="font-normal normal-case tracking-normal text-ink-500">· {n}</span>
++    </h3>
++  )
++}
++
+ function Chip({ on, label, n, disabled, onClick }: { on: boolean; label: string; n: number; disabled?: boolean; onClick: () => void }) {
+   return (
+     <button
+@@ -264,10 +341,11 @@ function Chip({ on, label, n, disabled, onClick }: { on: boolean; label: string;
+   )
+ }
+ 
+-function Grid({ kind, variants, mobile, target, onPick }: { kind: SectionKind; variants: Variant[]; mobile: boolean; target?: Section; onPick: (v: Variant) => void }) {
++function Grid({ kind, variants, device, favorites, target, onPick, onPreview }: { kind: SectionKind; variants: Variant[]; device: LibDevice; favorites: string[]; target?: Section; onPick: (v: Variant) => void; onPreview: (v: Variant) => void }) {
+   const b = useB()
+   const { ref, w } = useWidth<HTMLDivElement>()
+-  const f = frameOf(kind, mobile)
++  const mobile = device === 'mobile'
++  const f = { ...frameOf(kind, mobile), width: DEVICE_WIDTH[device] }
+   const min = mobile ? 176 : kind === 'nav' || kind === 'banner' ? 420 : 300
+   const gap = 20
+   const cols = Math.max(1, Math.floor((w + gap) / (min + gap)))
+@@ -281,7 +359,8 @@ function Grid({ kind, variants, mobile, target, onPick }: { kind: SectionKind; v
+         variants.map((v) => {
+           const on = v.id === current
+           return (
+-            <div key={v.id} className="min-w-0">
++            <div key={v.id} className="group/card relative min-w-0">
++              <CardTools name={v.name} favorite={favorites.includes(designKey(kind, v.id))} onFavorite={() => toggleFavorite(designKey(kind, v.id))} onPreview={() => onPreview(v)} />
+               <button
+                 type="button"
+                 onClick={() => onPick(v)}
+diff --git a/src/builder/variants/LibraryPages.tsx b/src/builder/variants/LibraryPages.tsx
+new file mode 100644
+index 0000000000000000000000000000000000000000..6a9a46a41d9ed574d6d00122b6b322a9139ac009
+--- /dev/null
++++ b/src/builder/variants/LibraryPages.tsx
+@@ -0,0 +1,183 @@
++import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
++import { ArrowLeft, Bookmark, BookmarkPlus, Eye, Monitor, Smartphone, Star, Tablet, Trash2 } from 'lucide-react'
++import { useB } from '../store'
++import type { SavedComponent, Section } from '../types'
++import { cn } from '../ui'
++import { t } from '../i18n'
++import { toggleFavorite } from './libraryLists'
++import { demoPage, hasOwnContent, pageOutline, savedPageSections, type PageTemplate } from './pages'
++import { PageView, Thumb } from './Preview'
++
++/** The page templates of the design library and the large preview (patch 0057). */
++
++export type LibDevice = 'desktop' | 'tablet' | 'mobile'
++export const DEVICE_WIDTH: Record<LibDevice, number> = { desktop: 1280, tablet: 820, mobile: 400 }
++
++/** Width of an element, kept up to date. */
++export function useWidth<T extends HTMLElement>() {
++  const ref = useRef<T>(null)
++  const [w, setW] = useState(0)
++  useEffect(() => {
++    const node = ref.current
++    if (!node) return
++    const ro = new ResizeObserver(([e]) => setW(Math.floor(e.contentRect.width)))
++    ro.observe(node)
++    return () => ro.disconnect()
++  }, [])
++  return { ref, w }
++}
++
++export function DeviceSwitch({ value, onChange }: { value: LibDevice; onChange: (d: LibDevice) => void }) {
++  return (
++    <div role="group" aria-label={t('Preview device')} className="flex h-9 shrink-0 items-center rounded-lg bg-white/[0.05] p-0.5 ring-1 ring-white/[0.06]">
++      {(
++        [
++          ['desktop', Monitor, t('Desktop')],
++          ['tablet', Tablet, t('Tablet')],
++          ['mobile', Smartphone, t('Mobile')],
++        ] as const
++      ).map(([d, I, l]) => (
++        <button key={d} type="button" aria-pressed={value === d} title={t('{l} preview', { l })} onClick={() => onChange(d)} className={cn('flex h-8 items-center gap-1.5 rounded-md px-2.5 text-[12px] font-medium transition-colors', value === d ? 'bg-white/[0.1] text-white' : 'text-ink-400 hover:text-ink-100')}>
++          <I size={14} /> <span className="hidden lg:inline">{l}</span>
++        </button>
++      ))}
++    </div>
++  )
++}
++
++/** Star and eye on a card; siblings of the card's own button. */
++export function CardTools({ name, favorite, onFavorite, onPreview }: { name: string; favorite?: boolean; onFavorite?: () => void; onPreview?: () => void }) {
++  const cls = 'grid size-7 place-items-center rounded-full bg-black/55 text-white shadow outline-none transition hover:bg-black/80 focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-accent'
++  return (
++    <div className="absolute right-2 top-2 z-[2] flex gap-1.5">
++      {onPreview && (
++        <button type="button" onClick={onPreview} title={t('Large preview')} aria-label={t('Large preview: {name}', { name })} className={cn(cls, 'opacity-0 group-hover/card:opacity-100')}>
++          <Eye size={14} />
++        </button>
++      )}
++      {onFavorite && (
++        <button type="button" onClick={onFavorite} aria-pressed={!!favorite} title={favorite ? t('Remove from favorites') : t('Add to favorites')} aria-label={t('Favorite: {name}', { name })} className={cn(cls, !favorite && 'opacity-0 group-hover/card:opacity-100')}>
++          <Star size={14} className={favorite ? 'fill-amber-300 text-amber-300' : undefined} />
++        </button>
++      )}
++    </div>
++  )
++}
++
++/** A whole page or one design, drawn at the chosen device's width; scrolls. */
++export function LargePreview({ title, note, sections, device, onDevice, onBack, actions }: { title: string; note?: string; sections: Section[]; device: LibDevice; onDevice: (d: LibDevice) => void; onBack: () => void; actions: ReactNode }) {
++  const b = useB()
++  const { ref, w } = useWidth<HTMLDivElement>()
++  const width = DEVICE_WIDTH[device]
++  const k = w ? Math.min(1, w / width) : 0
++  return (
++    <div className="flex min-h-0 flex-1 flex-col" data-library-preview="">
++      <header className="flex shrink-0 flex-wrap items-center gap-3 border-b border-white/[0.07] px-5 py-3">
++        <button type="button" onClick={onBack} className="flex h-9 items-center gap-1.5 rounded-lg px-2.5 text-[13px] font-medium text-ink-300 hover:bg-white/[0.06] hover:text-white">
++          <ArrowLeft size={15} /> {t('Back')}
++        </button>
++        <div className="min-w-0 flex-1">
++          <h3 className="truncate text-[14px] font-semibold text-ink-100">{title}</h3>
++          {note && <p className="truncate text-[11.5px] text-ink-500">{note}</p>}
++        </div>
++        <DeviceSwitch value={device} onChange={onDevice} />
++        {actions}
++      </header>
++      <div className="scroll-thin min-h-0 flex-1 overflow-y-auto bg-ink-950/60 p-5">
++        <div ref={ref}>
++          {k > 0 && (
++            <div className="mx-auto overflow-hidden rounded-lg bg-white shadow-2xl" style={{ width: Math.floor(width * k) }} aria-hidden inert>
++              <PageView sections={sections} width={width} site={b.doc.site} style={{ zoom: k }} />
++            </div>
++          )}
++        </div>
++      </div>
++    </div>
++  )
++}
++
++export function PageActions({ onUse }: { onUse: (mode: 'add' | 'replace') => void }) {
++  const b = useB()
++  const main = 'h-9 rounded-lg bg-accent px-4 text-[13px] font-semibold text-white hover:brightness-110'
++  if (!hasOwnContent(b.doc)) return <button type="button" onClick={() => onUse('replace')} className={main}>{t('Use this page')}</button>
++  return (
++    <>
++      <button type="button" onClick={() => onUse('replace')} title={t('Your header and footer stay. You can undo this.')} className="h-9 rounded-lg px-4 text-[13px] font-semibold text-ink-100 ring-1 ring-white/15 hover:bg-white/[0.06]">
++        {t('Replace the page content')}
++      </button>
++      <button type="button" onClick={() => onUse('add')} className={main}>{t('Add below the content')}</button>
++    </>
++  )
++}
++
++export type PagePick = { key?: string; name: string; note?: string; sections: Section[] }
++export const pickOf = (p: PageTemplate): PagePick => ({ key: `page:${p.id}`, name: p.name, note: pageOutline(p), sections: demoPage(p) })
++
++export function PageGrid({ picks, device, favorites, onOpen, onRemove }: { picks: PagePick[]; device: LibDevice; favorites: string[]; onOpen: (p: PagePick) => void; onRemove?: (i: number) => void }) {
++  const b = useB()
++  const { ref, w } = useWidth<HTMLDivElement>()
++  const gap = 20
++  const min = device === 'desktop' ? 260 : device === 'tablet' ? 220 : 176
++  const cols = Math.max(1, Math.floor((w + gap) / (min + gap)))
++  const cw = w ? Math.floor((w - gap * (cols - 1)) / cols) : 0
++  return (
++    <div ref={ref} className="grid" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, gap }}>
++      {cw > 0 &&
++        picks.map((p, i) => (
++          <div key={p.key ?? i} className="group/card relative min-w-0">
++            <button type="button" onClick={() => onOpen(p)} aria-label={t('Preview the page: {name}', { name: p.name })} className="block w-full overflow-hidden rounded-xl bg-white text-left outline-none ring-1 ring-white/10 transition hover:-translate-y-0.5 hover:ring-2 hover:ring-accent focus-visible:ring-2 focus-visible:ring-accent" style={{ height: Math.round(cw * 1.3) }}>
++              <Thumb sections={p.sections} width={DEVICE_WIDTH[device]} frameW={cw} frameH={Math.round(cw * 1.3)} site={b.doc.site} />
++            </button>
++            {p.key && <CardTools name={p.name} favorite={favorites.includes(p.key)} onFavorite={() => toggleFavorite(p.key!)} />}
++            {onRemove && (
++              <button type="button" onClick={() => onRemove(i)} aria-label={t('Delete the page template: {name}', { name: p.name })} title={t('Delete')} className="absolute right-2 top-2 z-[2] grid size-7 place-items-center rounded-full bg-black/55 text-white opacity-0 outline-none transition hover:bg-red-600 focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-accent group-hover/card:opacity-100">
++                <Trash2 size={13} />
++              </button>
++            )}
++            <p className="mt-2 truncate px-0.5 text-[13px] font-medium text-ink-100">{p.name}</p>
++            {p.note && <p className="truncate px-0.5 text-[11px] text-ink-500" title={p.note}>{p.note}</p>}
++          </div>
++        ))}
++    </div>
++  )
++}
++
++/** "Your page templates": the saved pages, and saving the open page as one. */
++export function SavedPages({ saved, device, onOpen }: { saved: SavedComponent[]; device: LibDevice; onOpen: (p: PagePick) => void }) {
++  const b = useB()
++  const [name, setName] = useState<string | null>(null)
++  const picks = useMemo(() => saved.map((c) => ({ name: c.name, sections: savedPageSections(c) })), [saved])
++  const can = hasOwnContent(b.doc)
++  const save = () => {
++    if (name?.trim() && b.savePage(name.trim())) setName(null)
++  }
++  if (!can && !picks.length) return null
++  return (
++    <section className="mb-8" aria-label={t('Your page templates')}>
++      <div className="mb-3 flex flex-wrap items-center gap-3">
++        <h3 className="flex items-center gap-2 text-[12px] font-semibold uppercase tracking-[.08em] text-ink-400">
++          <Bookmark size={13} /> {t('Your page templates')}
++        </h3>
++        {can && name === null && (
++          <button type="button" onClick={() => setName(b.page.title || t('My page'))} className="flex h-8 items-center gap-1.5 rounded-lg px-3 text-[12px] font-medium text-ink-200 ring-1 ring-white/15 hover:bg-white/[0.06]">
++            <BookmarkPlus size={14} /> {t('Save this page as a template')}
++          </button>
++        )}
++        {name !== null && (
++          <form
++            className="flex items-center gap-2"
++            onSubmit={(e) => {
++              e.preventDefault()
++              save()
++            }}
++          >
++            <input autoFocus maxLength={120} value={name} onChange={(e) => setName(e.target.value)} aria-label={t('Template name')} className="h-8 w-56 rounded-lg bg-white/[0.06] px-2.5 text-[12.5px] text-ink-100 outline-none ring-1 ring-white/10 focus:ring-accent" />
++            <button type="submit" disabled={!name.trim()} className="h-8 rounded-lg bg-accent px-3 text-[12px] font-semibold text-white disabled:opacity-40">{t('Save')}</button>
++            <button type="button" onClick={() => setName(null)} className="h-8 rounded-lg px-2 text-[12px] text-ink-400 hover:text-white">{t('Cancel')}</button>
++          </form>
++        )}
++      </div>
++      {picks.length > 0 && <PageGrid picks={picks} device={device} favorites={[]} onOpen={onOpen} onRemove={(i) => b.removeSaved(saved[i].id)} />}
++    </section>
++  )
++}
+diff --git a/src/builder/variants/libraryLists.ts b/src/builder/variants/libraryLists.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..a3d4a7503e88c623d0026f78cc713d513509b319
+--- /dev/null
++++ b/src/builder/variants/libraryLists.ts
+@@ -0,0 +1,42 @@
++import { useSyncExternalStore } from 'react'
++import { getHost } from '../host'
++
++/** Favourites and recently used designs of the design library (patch 0057), kept per user by the host. */
++const FAVORITES = 'library-favorites'
++const RECENT = 'library-recent'
++const MAX_FAVORITES = 60
++const MAX_RECENT = 12
++
++const read = (key: string): string[] => {
++  const v = getHost().storage.get<unknown>(key, [])
++  return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []
++}
++
++interface Lists {
++  favorites: string[]
++  recent: string[]
++}
++let lists: Lists | null = null
++const subs = new Set<() => void>()
++const current = () => (lists ??= { favorites: read(FAVORITES), recent: read(RECENT) })
++const put = (patch: Partial<Lists>) => {
++  lists = { ...current(), ...patch }
++  if (patch.favorites) getHost().storage.set(FAVORITES, patch.favorites)
++  if (patch.recent) getHost().storage.set(RECENT, patch.recent)
++  subs.forEach((f) => f())
++}
++
++export const designKey = (kind: string, id: string) => `${kind}:${id}`
++export const pageKey = (id: string) => `page:${id}`
++
++export function toggleFavorite(key: string) {
++  const { favorites } = current()
++  put({ favorites: favorites.includes(key) ? favorites.filter((x) => x !== key) : [key, ...favorites].slice(0, MAX_FAVORITES) })
++}
++export const markUsed = (key: string) => put({ recent: [key, ...current().recent.filter((x) => x !== key)].slice(0, MAX_RECENT) })
++
++const subscribe = (f: () => void) => {
++  subs.add(f)
++  return () => subs.delete(f)
++}
++export const useLibraryLists = () => useSyncExternalStore(subscribe, current)
+diff --git a/src/builder/variants/libraryState.ts b/src/builder/variants/libraryState.ts
+index ee19f66b0eb28dd79816c14b0ec656a0b98e18b3..436b0671fd16aa177c3fdcc8d58df8692f2d2d30 100644
+--- a/src/builder/variants/libraryState.ts
++++ b/src/builder/variants/libraryState.ts
+@@ -2,7 +2,7 @@ import { useSyncExternalStore } from 'react'
+ import type { SectionKind } from '../types'
+ 
+ /** Design library dialog: add a new section (optionally at `index`) or change the design of `sectionId`. */
+-export type LibraryState = { mode: 'add'; kind?: SectionKind; index?: number } | { mode: 'change'; sectionId: string; kind: SectionKind }
++export type LibraryState = { mode: 'add'; kind?: SectionKind; index?: number; view?: 'pages' } | { mode: 'change'; sectionId: string; kind: SectionKind }
+ 
+ let state: LibraryState | null = null
+ const subs = new Set<() => void>()
+diff --git a/src/builder/variants/pages.ts b/src/builder/variants/pages.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..10329abcba7b9b2f35c0d24d45acd858e98af119
+--- /dev/null
++++ b/src/builder/variants/pages.ts
+@@ -0,0 +1,295 @@
++import { KINDS, cloneSection, createLayout, createSection, uid } from '../data'
++import type { DocState, SavedComponent, Section, SectionKind } from '../types'
++import { t } from '../i18n'
++import { createVariantSection, findVariant } from './index'
++
++/**
++ * Ready-made pages of the design library (patch 0057): whole pages composed of the library's section
++ * designs, so they follow the site's colours, fonts and corners like any section.
++ */
++export type PageCat = 'company' | 'sales' | 'work' | 'help' | 'system'
++export const PAGE_CATS: { id: PageCat; name: string }[] = [
++  { id: 'company', name: t('Company') },
++  { id: 'sales', name: t('Sales and marketing') },
++  { id: 'work', name: t('Work and references') },
++  { id: 'help', name: t('Help and contact') },
++  { id: 'system', name: t('Special pages') },
++]
++
++export interface PageTemplate {
++  id: string
++  name: string
++  cat: PageCat
++  /** [kind, design, texts over the design's own sample copy] */
++  sections: [SectionKind, string, Record<string, string>?][]
++}
++
++export const PAGE_TEMPLATES: PageTemplate[] = [
++  {
++    id: 'about',
++    name: t("About us"),
++    cat: 'company',
++    sections: [
++      ['hero', 'split-left', { eyebrow: t("About us"), title: t("The people"), accent: t("behind the work."), body: t("Who we are, how we started and what we care about.") }],
++      ['media', 'overlap-card'],
++      ['features', 'minimal', { eyebrow: t("Our values"), title: t("What we stand for") }],
++      ['steps', 'timeline', { eyebrow: t("Our story"), title: t("How we got here") }],
++      ['cta', 'split'],
++    ],
++  },
++  {
++    id: 'services',
++    name: t("Services"),
++    cat: 'company',
++    sections: [
++      ['hero', 'minimal', { eyebrow: t("Services"), title: t("What we can"), accent: t("do for you.") }],
++      ['features', 'default', { title: t("Our services") }],
++      ['steps', 'split'],
++      ['quote', 'split-photo'],
++      ['cta', 'default'],
++    ],
++  },
++  {
++    id: 'team',
++    name: t("Team"),
++    cat: 'company',
++    sections: [
++      ['hero', 'minimal', { eyebrow: t("Team"), title: t("Meet the people"), accent: t("you will work with.") }],
++      ['features', 'team', { title: t("Our team") }],
++      ['media', 'collage', { eyebrow: t("How we work"), title: t("Small team, close contact.") }],
++      ['cta', 'card', { title: t("Want to join us?"), primary: t("See open positions") }],
++    ],
++  },
++  {
++    id: 'contact',
++    name: t("Contact"),
++    cat: 'company',
++    sections: [
++      ['form', 'contact-list', { eyebrow: t("Contact"), title: t("Talk to us") }],
++      ['faq', 'centered', { title: t("Before you write") }],
++    ],
++  },
++  {
++    id: 'careers',
++    name: t("Careers"),
++    cat: 'company',
++    sections: [
++      ['hero', 'bg-image', { eyebrow: t("Careers"), title: t("Do the best work"), accent: t("of your career."), primary: t("See open positions") }],
++      ['features', 'icon-list', { eyebrow: t("Benefits"), title: t("Why people stay") }],
++      ['faq', 'plus-cards', { eyebrow: t("Open positions"), title: t("Find your place") }],
++      ['form', 'custom', { eyebrow: t("Apply"), title: t("Send your application"), primary: t("Apply") }],
++    ],
++  },
++  {
++    id: 'pricing',
++    name: t("Pricing"),
++    cat: 'sales',
++    sections: [
++      ['hero', 'minimal', { eyebrow: t("Pricing"), title: t("Simple prices,"), accent: t("no surprises.") }],
++      ['features', 'pricing'],
++      ['faq', 'grid-open', { title: t("Questions about prices") }],
++      ['cta', 'strip'],
++    ],
++  },
++  {
++    id: 'landing',
++    name: t("Landing page"),
++    cat: 'sales',
++    sections: [
++      ['hero', 'logos'],
++      ['features', 'bento'],
++      ['media', 'checklist'],
++      ['quote', 'stars-card'],
++      ['features', 'pricing'],
++      ['faq', 'default'],
++      ['cta', 'dark'],
++    ],
++  },
++  {
++    id: 'product',
++    name: t("Product landing page"),
++    cat: 'sales',
++    sections: [
++      ['hero', 'product', { eyebrow: t("New"), title: t("The product"), accent: t("that makes it easy.") }],
++      ['features', 'sticky'],
++      ['media', 'video', { eyebrow: t("See it in action"), title: t("Two minutes tell more than two pages.") }],
++      ['quote', 'stats'],
++      ['cta', 'image', { title: t("Order yours today"), primary: t("Buy now") }],
++    ],
++  },
++  {
++    id: 'app',
++    name: t("App landing page"),
++    cat: 'sales',
++    sections: [
++      ['hero', 'app'],
++      ['features', 'tabs'],
++      ['steps', 'progress'],
++      ['quote', 'social-post'],
++      ['cta', 'default', { title: t("Get the app"), primary: t("Download") }],
++    ],
++  },
++  {
++    id: 'event',
++    name: t("Event"),
++    cat: 'sales',
++    sections: [
++      ['banner', 'countdown'],
++      ['hero', 'bg-image', { eyebrow: t("Event"), title: t("One day,"), accent: t("many ideas."), primary: t("Register") }],
++      ['steps', 'timeline-h', { eyebrow: t("Program"), title: t("The day at a glance") }],
++      ['form', 'booking', { title: t("Save your seat") }],
++    ],
++  },
++  {
++    id: 'newsletter',
++    name: t("Newsletter sign-up"),
++    cat: 'sales',
++    sections: [
++      ['hero', 'email', { title: t("One good e-mail"), accent: t("a week.") }],
++      ['quote', 'minimal-line'],
++      ['faq', 'minimal'],
++    ],
++  },
++  {
++    id: 'portfolio',
++    name: t("Portfolio"),
++    cat: 'work',
++    sections: [
++      ['hero', 'collage', { eyebrow: t("Portfolio"), title: t("Selected"), accent: t("work.") }],
++      ['features', 'gallery', { title: t("Recent projects") }],
++      ['quote', 'portrait'],
++      ['cta', 'image', { title: t("Have a project in mind?") }],
++    ],
++  },
++  {
++    id: 'case-study',
++    name: t("Case study"),
++    cat: 'work',
++    sections: [
++      ['hero', 'stats', { eyebrow: t("Case study"), title: t("How a small change"), accent: t("made a big difference.") }],
++      ['media', 'editorial', { eyebrow: t("The challenge"), title: t("What had to change") }],
++      ['steps', 'default', { eyebrow: t("The solution"), title: t("What we did") }],
++      ['features', 'metrics', { eyebrow: t("The result"), title: t("Numbers after six months") }],
++      ['quote', 'logo-quote'],
++      ['cta', 'split'],
++    ],
++  },
++  {
++    id: 'testimonials',
++    name: t("Testimonials"),
++    cat: 'work',
++    sections: [
++      ['hero', 'testimonial', { eyebrow: t("Reviews"), title: t("What our customers"), accent: t("say about us.") }],
++      ['quote', 'video'],
++      ['quote', 'gradient-card'],
++      ['features', 'metrics', { title: t("In numbers") }],
++      ['cta', 'default'],
++    ],
++  },
++  {
++    id: 'faq',
++    name: t("FAQ"),
++    cat: 'help',
++    sections: [
++      ['faq', 'search', { eyebrow: t("Help"), title: t("How can we help?") }],
++      ['faq', 'tabs', { title: t("More answers") }],
++      ['cta', 'card', { title: t("Didn’t find the answer?") }],
++    ],
++  },
++  {
++    id: 'support',
++    name: t("Support"),
++    cat: 'help',
++    sections: [
++      ['hero', 'minimal', { eyebrow: t("Support"), title: t("We are here"), accent: t("to help.") }],
++      ['features', 'divided', { title: t("Choose a topic") }],
++      ['faq', 'sidebar-cta'],
++      ['form', 'card-center', { title: t("Open a request") }],
++    ],
++  },
++  {
++    id: 'booking',
++    name: t("Appointment"),
++    cat: 'help',
++    sections: [
++      ['form', 'booking', { eyebrow: t("Appointment"), title: t("Choose a time that suits you") }],
++      ['steps', 'minimal-list', { title: t("What happens next") }],
++    ],
++  },
++  {
++    id: 'coming-soon',
++    name: t("Coming soon"),
++    cat: 'system',
++    sections: [
++      ['hero', 'neon', { eyebrow: t("Coming soon"), title: t("Something new"), accent: t("is on its way."), body: t("We are putting on the finishing touches. Leave your e-mail and be the first to know.") }],
++      ['form', 'newsletter', { title: t("Tell me when it opens") }],
++    ],
++  },
++  {
++    id: 'maintenance',
++    name: t("Maintenance"),
++    cat: 'system',
++    sections: [
++      ['hero', 'minimal', { eyebrow: t("Maintenance"), title: t("We will be"), accent: t("right back."), body: t("We are updating the site. Please come back in a little while.") }],
++    ],
++  },
++  {
++    id: 'members',
++    name: t("Login and registration"),
++    cat: 'system',
++    sections: [
++      ['cta', 'image', { primaryHref: '/wp-login', secondaryHref: '/wp-login?action=register', title: t("Welcome back"), body: t("Sign in to see your orders, bookings and saved items."), primary: t("Sign in"), secondary: t("Create an account") }],
++      ['features', 'minimal', { title: t("Why become a member?") }],
++      ['faq', 'minimal'],
++    ],
++  },
++]
++
++const FRAME = new Set<SectionKind>(['nav', 'footer', 'slot'])
++
++/* ---------- Pages saved by the user ---------- */
++// A saved page is one entry of the saved sections (same storage and checks): a container that carries
++// this mark and holds each section of the page in a cell. It is only ever unpacked, never placed.
++const PAGE_MARK = 'savedPage'
++export const isSavedPage = (c: SavedComponent) => c.section.kind === 'layout' && c.section.content[PAGE_MARK] === '1'
++
++/** The page's own sections as one saved entry; null when it has none. */
++export function packPage(doc: DocState, name: string): Section | null {
++  const own = doc.sections.filter((s) => !FRAME.has(s.kind))
++  if (!own.length) return null
++  const box = createLayout('flex', '50-50')
++  return { ...box, name, content: { ...box.content, [PAGE_MARK]: '1' }, items: own.map((s) => ({ id: uid('c'), title: 'layout', text: '', sub: cloneSection(s) })) }
++}
++export const savedPageSections = (c: SavedComponent): Section[] => c.section.items.flatMap((i) => (i.sub ? [i.sub] : []))
++
++/** New sections of a page template (fresh ids each time). A design that is gone falls back to the kind's first. */
++export function createPage(p: PageTemplate): Section[] {
++  return p.sections.map(([kind, design, texts]) => {
++    const s = findVariant(kind, design) ? createVariantSection(kind, design) : createSection(kind)
++    return { ...s, content: { ...s.content, ...texts } }
++  })
++}
++
++const cache = new Map<string, Section[]>()
++/** The template's sections for its preview. */
++export function demoPage(p: PageTemplate): Section[] {
++  if (!cache.has(p.id)) cache.set(p.id, createPage(p))
++  return cache.get(p.id)!
++}
++
++/**
++ * The document with the sections of a page template. 'replace' puts them in place of the page's content; the page's
++ * header, footer and (in a site layout) the page slot stay. 'add' puts it below the content.
++ */
++export function pageDoc(doc: DocState, fresh: Section[], mode: 'add' | 'replace'): DocState {
++  const kept = mode === 'add' ? doc.sections : doc.sections.filter((s) => FRAME.has(s.kind))
++  let at = kept.length
++  while (at > 0 && kept[at - 1].kind === 'footer') at--
++  return { ...doc, sections: [...kept.slice(0, at), ...fresh, ...kept.slice(at)] }
++}
++
++/** The page has content of its own that 'replace' would take away. */
++export const hasOwnContent = (doc: DocState) => doc.sections.some((s) => !FRAME.has(s.kind))
++
++/** "Hero · Features · FAQ": what a template brings. */
++export const pageOutline = (p: PageTemplate) => p.sections.map(([k]) => KINDS[k].name).join(' · ')

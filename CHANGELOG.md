@@ -39,6 +39,14 @@ under a new `## [x.y.z] - YYYY-MM-DD` heading, which `tools/release.sh` publishe
   HubSpot, and can continue to the checkout with a Pursae Commerce product.
 - **Web Builder forms: webhooks.** Settings › Web Builder sends each submitted form as JSON to up to 10
   addresses, optionally signed.
+- **Web Builder: ready-made pages.** The design library has twenty whole pages (About, Services, Pricing, Contact,
+  FAQ, Careers, Coming soon and more), favorites, recently used designs, a tablet preview and a large preview.
+- **Web Builder: save a page as a template.** Your own pages can be saved in the design library and used on any page.
+- **Theme library: search, previews and parts.** Search and filter themes, mark favorites, preview every template and
+  page on desktop, tablet and phone before importing, and choose which parts to import. A card says when a newer
+  version of an imported theme is available.
+- **Web Builder: optional setup steps.** Get Started can take you through the site's name, logo and style, a design,
+  and the parts that are still missing. Existing content is not changed.
 
 ### Changed
 

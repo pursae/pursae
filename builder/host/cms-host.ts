@@ -465,7 +465,7 @@ export class Autosaver {
  * ==================================================================================== */
 
 /** Upstream storage keys that are per user (prefs on the server); every other key is per post. */
-export const USER_KEYS = new Set(['recent-fonts', 'layout-width', 'canvas-view'])
+export const USER_KEYS = new Set(['recent-fonts', 'layout-width', 'canvas-view', 'library-favorites', 'library-recent'])
 /** Saved components live in the site library (web-builder/v2/library). */
 export const SAVED_KEY = 'saved'
 /** Upstream's localStorage prefix; prefs keys on the server keep it (contract §3.2). */

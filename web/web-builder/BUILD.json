@@ -55,7 +55,8 @@
     "0053-content-widgets.patch": "fad9e7195a5b19d81325d7f9d0663eff48beec456a26ec41b8018fcad1692f4a",
     "0054-form-fields.patch": "5400bdecc5ebb6f1367f536040b4c9bc3ee30bb68fac6d8c0244124726c8e816",
     "0055-shop-widgets.patch": "f5a629c9969c086c14441078a11abc19794ff9b7f40a9aa6af116bd00098141d",
-    "0056-design-tokens.patch": "11393b190818eadac65d5015bef3a96eaae749a4f85f16ceef5accca8389df98"
+    "0056-design-tokens.patch": "11393b190818eadac65d5015bef3a96eaae749a4f85f16ceef5accca8389df98",
+    "0057-page-templates.patch": "de225878c9f333073aa51a648da67d966c8fb08740bbfa83742e0f9e4332b0dc"
   },
   "apiVersion": 2,
   "rendererVersion": 1

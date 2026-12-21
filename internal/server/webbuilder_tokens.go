@@ -185,9 +185,9 @@ func wbTokenRules(t wbTokens) string {
 		b.WriteString(":root{" + strings.Join(decl, ";") + "}\n")
 	}
 	for _, r := range []struct{ key, sel, prop string }{
-		{"h-color", wbTokenHead, "color"}, {"h-transform", wbTokenHead, "text-transform"},
+		{"h-color", wbTokenHead + wbTokenOnLight, "color"}, {"h-transform", wbTokenHead, "text-transform"},
 		{"p-size", wbTokenPara, "font-size"}, {"p-leading", wbTokenPara, "line-height"},
-		{"a-color", ".cv .rt a", "color"}, {"a-decoration", ".cv .rt a", "text-decoration-line"},
+		{"a-color", ".cv .rt a" + wbTokenOnLight, "color"}, {"a-decoration", ".cv .rt a", "text-decoration-line"},
 		{"btn-weight", wbTokenBtn, "font-weight"}, {"btn-size", wbTokenBtn, "font-size"}, {"btn-transform", wbTokenBtn, "text-transform"},
 	} {
 		if t.Values[r.key] != "" {
@@ -209,8 +209,12 @@ func wbTokenRules(t wbTokens) string {
 // Small print (12-14 px) keeps its size.
 const (
 	wbTokenHead = `.cv [style*="--wb-h-scale"]`
-	wbTokenPara = `.cv p:not([class*="text-[12"],[class*="text-[13"],[class*="text-[14"])`
-	wbTokenBtn  = `.cv :is(a,button)[style*="--r-btn"]`
+	// The heading and link colors are chosen for light backgrounds: a section in the Brand or Dark
+	// palette (light text: data.ts palette()) keeps its own, or they could not be read. The style
+	// attribute is "--fg:#fff…" in published markup and "--fg: #fff…" on the editor's canvas.
+	wbTokenOnLight = `:not(:is([style*="--fg:#ffffff"],[style*="--fg: #ffffff"],[style*="--fg:#f2f3f5"],[style*="--fg: #f2f3f5"]) *)`
+	wbTokenPara    = `.cv p:not([class*="text-[12"],[class*="text-[13"],[class*="text-[14"])`
+	wbTokenBtn     = `.cv :is(a,button)[style*="--r-btn"]`
 )
 
 func wbCustomBreakpoints(b webbuilder.Breakpoints) bool {

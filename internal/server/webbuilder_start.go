@@ -15,12 +15,13 @@ import (
 )
 
 // Web Builder › Get Started (themes?page=web-builder-start): the first-run screen of Pursae Web
-// Builder for people who have never built a site. The mascot asks one question with two answers:
+// Builder for people who have never built a site. The mascot asks one question with these answers:
 //
 //   - "Build it with AI": an Application Password is created on the spot (the same one AI Access
 //     creates, aiConnectFor) and shown once inside a ready message to paste into the AI, with example
 //     requests. The screen then watches the site (?status=1) and, once the AI has built something,
 //     offers to open it in the editor.
+//   - "Set it up step by step" (webbuilder_setup.go): name, logo and style, a design, what is missing.
 //   - "I'll design it myself": the Theme Library gallery (the editor bundle in library mode, the same
 //     frame as Web Builder › Theme Library); after an import, "Open in the editor" (?open=editor)
 //     opens the new front page in the builder.
@@ -61,7 +62,11 @@ var wbStartPrompts = []string{
 }
 
 type wbStartData struct {
-	Step        string // "" (the question) | "ai" | "self"
+	Step        string       // "" (the question) | "ai" | "setup" | "self" | "finish"
+	Setup       *wbSetupData // steps "setup" and "finish"
+	InSetup     bool         // step "self" inside the setup: it has a next step
+	SetupURL    string
+	FinishURL   string
 	Nonce       string
 	CanAI       bool // may create an Application Password with full access (manage_options)
 	Connect     *aiConnect
@@ -114,6 +119,7 @@ func (s *Server) wbStartPage(c *gin.Context) bool {
 	d := wbStartData{
 		Step: c.Query("step"), Nonce: s.nonce(c, "web-builder-start"), CanAI: canAI, Prompts: wbStartPrompts,
 		FrameURL: wbLibraryURL() + "&frame=1", ChooseURL: wbStartURL(), AIURL: wbStartURL() + "&step=ai", SelfURL: wbStartURL() + "&step=self",
+		SetupURL: wbStartURL() + "&step=setup", FinishURL: wbStartURL() + "&step=finish", InSetup: c.Query("setup") == "1",
 		EditorURL: wbStartURL() + "&open=editor", StatusURL: wbStartURL() + "&status=1", SkipURL: wbStartURL(),
 		BuilderURL: wbThemeBuilderURL() + "&from=start", AIAccessURL: "/wp-admin/ai-access", SkillURL: "/wp-admin/ai-access?download=skill",
 	}
@@ -127,6 +133,10 @@ func (s *Server) wbStartPage(c *gin.Context) bool {
 			s.wbStartMarkDone(c)
 			c.Redirect(http.StatusSeeOther, wbThemeBuilderURL())
 			return true
+		case "setup":
+			if s.wbSetupPost(c, u, &d) {
+				return true
+			}
 		case "connect":
 			if !canAI {
 				s.wbTBDeny(c)
@@ -148,6 +158,13 @@ func (s *Server) wbStartPage(c *gin.Context) bool {
 	case "ai":
 		if !canAI {
 			d.Step = ""
+		}
+	case "setup", "finish":
+		if d.Setup == nil {
+			d.Setup = s.wbSetupData(c, u)
+		}
+		if d.Step == "finish" {
+			s.wbStartMarkDone(c)
 		}
 	case "self":
 		s.wbStartMarkDone(c)

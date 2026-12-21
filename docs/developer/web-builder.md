@@ -25,14 +25,42 @@ the blank theme the Theme Builder designs on; the theme it leaves is remembered
 the site is still on Hello Pursae; if you picked another theme in between, it stays (leaving Hello Pursae
 forgets the remembered theme, so choosing Hello Pursae again later is your own choice and stays too). Sites that had
 the plugin on before the Theme Builder existed are not switched: they get a one-time **Switch to
-Hello Pursae** notice instead ([upgrading](getting-started/upgrading.md#release-notes)). There is
-no setup wizard. While the plugin is off there are no menu entries, "Edit with" links, routes,
+Hello Pursae** notice instead ([upgrading](getting-started/upgrading.md#release-notes)). The first
+activation opens **Web Builder › Get Started**, where **Set it up step by step** is an optional setup (see
+[below](#setup-step-by-step)). While the plugin is off there are no menu entries, "Edit with" links, routes,
 assets or front-end output, and built pages show their readable fallback inside the theme.
 
 **Web Builder › Settings** (`manage_options`) picks the post types the builder edits — pages and
 posts by default; Theme Builder templates are always editable by users with `edit_theme_options` —
 and lists the pages whose published markup came from an older renderer
 ("Regenerate pages"; each one is refreshed by opening it in the builder and publishing again).
+
+### Setup step by step
+
+**Web Builder › Get Started › Set it up step by step** (`webbuilder_setup.go`) can be left at any step and opened again:
+
+1. **Name and style**: site name, tagline, logo, and, when ticked, the site style (main color, fonts, corners).
+2. **Design**: the [Theme Library](web-builder-theme-library.md), or a blank page.
+3. **Header, footer and pages**: which site parts are ready, a draft or missing, with a link to each, and short
+   explanations of the Theme Builder, dynamic content, ready-made pages and widgets.
+
+Only the fields you change are saved. Posts, pages, menus and templates stay as they are; importing a theme asks before
+it replaces a template.
+
+### Design library
+
+**Design library** in the editor has section designs and, under **Ready-made pages**, twenty whole pages (About,
+Services, Team, Contact, Careers, Pricing, landing pages, Event, Portfolio, Case study, FAQ, Support, Coming soon,
+Maintenance and more). A page is made of section designs, so it takes the site's colors and fonts. **Replace the page
+content** keeps the header and footer; **Add below the content** keeps everything. Both can be undone.
+
+- Desktop, tablet and phone previews, and a large preview of a design or a whole page.
+- **Favorites** and **Recently used**, kept per user.
+- **Save this page as a template** keeps the open page under **Your page templates**. It is stored with the saved
+  sections (`web-builder/v2/library`), as a container marked `savedPage` with one section per cell, and is available on
+  every page. Header and footer are not part of it.
+
+The Coming soon and Maintenance pages are designs only: they do not close the site to visitors.
 
 ### Editing flow
 
@@ -294,7 +322,8 @@ Not in the builder (yet):
   auto-replies, and a payment goes through the store's checkout, not the form itself.
 - The ready-made layouts change at their own fixed widths: custom breakpoints apply to device styles, classes and
   device visibility.
-- A setup wizard and a template library beyond saved sections. (The builder menu has **Revisions** — restore loads a published version as your draft — **Schedule publish**, and in a popup template **Popup settings**; builder revisions are pruned to the newest 50 per page, Settings › Web Builder › Revisions to keep.)
+
+The builder menu has **Revisions** — restore loads a published version as your draft — **Schedule publish**, and in a popup template **Popup settings**; builder revisions are pruned to the newest 50 per page, Settings › Web Builder › Revisions to keep.
 
 These come back as later features. The previous builder and its data were removed in the release
 that introduced this one ([upgrading](getting-started/upgrading.md)).
