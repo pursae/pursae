@@ -809,6 +809,18 @@ index 49386e1a95e0767156bd9aa5a189703b224cd26a..7d222163c6656f8b4cadb6229a0f31ea
        track.setAttribute('aria-live', timer ? 'off' : 'polite')
        pauseBtn.setAttribute('aria-label', stopped ? L.play : L.pause)
        pauseBtn.textContent = stopped ? '\u25B6' : '\u275A\u275A'
+diff --git a/src/builder/live/site.css b/src/builder/live/site.css
+index b3d6c6323ff7c8819ca3d80a79f9eb05e48bbf42..547d73625ada6aa01215627ebc513b174240d4bb 100644
+--- a/src/builder/live/site.css
++++ b/src/builder/live/site.css
+@@ -21,6 +21,7 @@
+ @source '../dynamic/shop.tsx';
+ @source '../dynamic/field.tsx';
+ @source '../dynamic/content.tsx';
++@source '../dynamic/strip.tsx';
+ 
+ /* Per-device hiding (hideOnClass in sections.tsx). */
+ @source inline('@max-[640px]:hidden! @min-[640px]:@max-[1024px]:hidden! @min-[1024px]:hidden!');
 diff --git a/src/builder/sections.tsx b/src/builder/sections.tsx
 index 848f3827104972f5e9bf2a09914ebbcf766252d6..90f0bad4d7a07902508a00e0210b8549270b4c68 100644
 --- a/src/builder/sections.tsx

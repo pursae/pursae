@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
 /** Patch 0058: containers as tabs, conditional sections, list layouts, carousels, breadcrumbs. */
+import fs from 'node:fs'
+import path from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createLayout, createSection, initialDoc } from '@/builder/data'
 import { showIfAttrs } from '@/builder/dynamic/showIf'
@@ -92,5 +94,15 @@ describe('carousel with several cards in view', () => {
     expect(next.disabled).toBe(true)
     at.mockRestore()
     wide.mockRestore()
+  })
+})
+
+describe('site stylesheet', () => {
+  it('scans every file that draws a dynamic widget', () => {
+    const dir = path.resolve(process.cwd(), '.work/upstream/src/builder')
+    const css = fs.readFileSync(path.join(dir, 'live/site.css'), 'utf8')
+    const drawn = fs.readdirSync(path.join(dir, 'dynamic')).filter((f) => f.endsWith('.tsx') && !f.includes('inspector') && f !== 'ctx.tsx')
+    expect(drawn).toContain('strip.tsx')
+    expect(drawn.filter((f) => !css.includes(`'../dynamic/${f}'`))).toEqual([])
   })
 })
