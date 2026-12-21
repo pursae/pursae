@@ -24,8 +24,8 @@ import (
 type templates struct {
 	s      *Server
 	mu     sync.Mutex
-	admin  *template.Template
-	themes map[string]*template.Template // by theme slug
+	admin  func() (*template.Template, error) // parsed on first use: most of the templates, and visitors never need them
+	themes map[string]*template.Template      // by theme slug
 }
 
 func newTemplates(s *Server) (*templates, error) {
@@ -37,9 +37,13 @@ func newTemplates(s *Server) (*templates, error) {
 }
 
 func (t *templates) load() error {
-	admin, err := parseTree(t.s.web, "admin/templates", t.adminFuncs())
-	if err != nil {
-		return fmt.Errorf("admin templates: %w", err)
+	admin := sync.OnceValues(func() (*template.Template, error) {
+		return parseTree(t.s.web, "admin/templates", t.adminFuncs())
+	})
+	if t.s.cfg.WebDir != "" { // templates being edited: report a broken one when it is loaded
+		if _, err := admin(); err != nil {
+			return fmt.Errorf("admin templates: %w", err)
+		}
 	}
 	sets := map[string]*template.Template{}
 	for _, th := range t.s.themeList() {
@@ -96,14 +100,20 @@ func (t *templates) getTheme(theme bool, slug string) *template.Template {
 		}
 	}
 	t.mu.Lock()
-	defer t.mu.Unlock()
-	if theme {
-		if set := t.themes[slug]; set != nil {
-			return set
-		}
-		return t.themes[defaultTheme]
+	admin, set := t.admin, t.themes[slug]
+	if set == nil {
+		set = t.themes[defaultTheme]
 	}
-	return t.admin
+	t.mu.Unlock()
+	if theme {
+		return set
+	}
+	adminSet, err := admin()
+	if err != nil { // the embedded templates are parsed by the tests (TestAdminTemplatesParse)
+		log.Printf("admin templates: %v", err)
+		return template.New("")
+	}
+	return adminSet
 }
 
 func (s *Server) renderAdminTemplate(c *gin.Context, status int, name string, data any) {
