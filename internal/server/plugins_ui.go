@@ -562,7 +562,13 @@ func (s *Server) pluginWidgetList() []webbuilder.PluginWidget {
 			if controls == nil {
 				controls = []plugins.SettingsField{}
 			}
-			out = append(out, webbuilder.PluginWidget{Type: w.Type(), Plugin: w.Plugin.Slug(), Title: w.Widget.Title,
+			var styles []string
+			if w.Plugin.HasPermission(plugins.PermAdminSettings) || w.Plugin.HasPermission(plugins.PermAdminScripts) {
+				for _, a := range rt.WidgetAssets(w.Type(), "style") {
+					styles = append(styles, pluginAssetURL(a.Plugin, a.Asset.Src, a.Version))
+				}
+			}
+			out = append(out, webbuilder.PluginWidget{Styles: styles, Type: w.Type(), Plugin: w.Plugin.Slug(), Title: w.Widget.Title,
 				Description: w.Widget.Description, Icon: w.Widget.Icon, Category: w.Widget.Category, Version: w.Widget.Version, Controls: controls})
 		}
 	}
@@ -588,6 +594,40 @@ func (s *Server) wbPluginWidgetRender(c *gin.Context, r *restRequest) {
 		return
 	}
 	restJSON(c, http.StatusOK, map[string]any{"rendered": out})
+}
+
+// ctxWidgetAssets is the gin context key of the plugin widget assets the response already has.
+const ctxWidgetAssets = "wpgo.widgetAssets"
+
+// pluginWidgetAssets is the <link> and <script> tags of a plugin widget's own assets, each once per
+// response: they go in front of the first widget that needs them, so no other page loads them.
+func (s *Server) pluginWidgetAssets(c *gin.Context, typ string) string {
+	rt := s.pluginRT()
+	if rt == nil || c == nil {
+		return ""
+	}
+	v, _ := c.Get(ctxWidgetAssets)
+	done, _ := v.(map[string]bool)
+	if done == nil {
+		done = map[string]bool{}
+		c.Set(ctxWidgetAssets, done)
+	}
+	var b strings.Builder
+	for _, kind := range []string{"style", "script"} {
+		for _, a := range rt.WidgetAssets(typ, kind) {
+			id := a.Plugin + "-" + a.Asset.Handle
+			if done[kind+id] {
+				continue
+			}
+			done[kind+id] = true
+			if kind == "script" {
+				b.WriteString(pluginScriptTag(a, id, "front", false))
+			} else {
+				b.WriteString(pluginStyleTag(a, id))
+			}
+		}
+	}
+	return b.String()
 }
 
 // renderPluginWidget renders a plugin Web Builder widget (type <plugin slug>/<id>).

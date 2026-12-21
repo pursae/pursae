@@ -27,7 +27,7 @@ afterEach(() => {
 
 describe('content widgets', () => {
   it('are listed on every page and draw something as added', () => {
-    expect(ids).toHaveLength(11)
+    expect(ids).toHaveLength(15)
     expect(['content', 'plugin', 'site'].every((g) => showsAnywhere(g as DynGroup))).toBe(true)
     expect(showsAnywhere('post')).toBe(false)
     expect(DYN_WIDGET_GROUPS.find((g) => g.dynamic === 'content')?.items.map((i) => i.payload.cell)).toEqual(ids)
@@ -35,7 +35,7 @@ describe('content widgets', () => {
   })
 
   it('ask for the runtime only when they need it', () => {
-    for (const w of ids) expect(render(w, dynDefaults(w)).features.includes('media'), w).toBe(['counter', 'before-after', 'toc', 'social-share'].includes(w))
+    for (const w of ids) expect(render(w, dynDefaults(w)).features.includes('media'), w).toBe(['counter', 'before-after', 'toc', 'social-share', 'logo-carousel', 'content-carousel'].includes(w))
   })
 
   it('escape texts and drop unsafe links', () => {

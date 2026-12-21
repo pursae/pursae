@@ -10,6 +10,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 )
 
 // Doc parsing, validation and normalization (contract §8.1).
@@ -620,6 +621,10 @@ var enums = map[string]map[string]bool{
 	"parallaxOn":  toSet([]string{"bg", "content"}),
 	"hoverOn":     toSet([]string{"self", "items"}),
 	"kind":        toSet(SectionKinds),
+	"showIfWhat":  toSet(ShowIfWhats),
+	"matchOp":     toSet(MatchOps),
+	"dynHover":    toSet(DynHovers),
+	"loopView":    toSet(LoopViews),
 	"dynTag":      toSet(DynTags),
 	"dynFieldAs":  toSet(DynFieldAs),
 	"dynNetwork":  toSet(ShareNetworks),
@@ -954,6 +959,9 @@ func (v *validator) item(s *Section, it *Item, path string, depth int, ids map[s
 		v.enum(ptr(lp, "justify"), "layJustify", l.Justify)
 		v.enum(ptr(lp, "self"), "seas", l.Self)
 	}
+	if utf8.RuneCountInString(it.Label) > MaxDynAffixRunes {
+		v.add(ptr(path, "label"), VErrTooLong, fmt.Sprintf("longer than %d characters", MaxDynAffixRunes))
+	}
 	if it.Dyn != nil {
 		v.dyn(it.Dyn, ptr(path, "dyn"))
 	}
@@ -968,6 +976,17 @@ func (v *validator) style(st *SectionStyle, path string) {
 	v.enum(ptr(path, "anim"), "anim", st.Anim)
 	for i, d := range st.HideOn {
 		v.enum(ptr(path, "hideOn", i), "device", d)
+	}
+	if c := st.ShowIf; c != nil {
+		cp := ptr(path, "showIf")
+		v.enum(ptr(cp, "what"), "showIfWhat", c.What)
+		v.enum(ptr(cp, "op"), "matchOp", c.Op)
+		if c.Field != "" && !fieldRE.MatchString(c.Field) {
+			v.add(ptr(cp, "field"), VErrEnum, "bad field name")
+		}
+		if utf8.RuneCountInString(c.Value) > MaxMatchRunes {
+			v.add(ptr(cp, "value"), VErrTooLong, fmt.Sprintf("longer than %d characters", MaxMatchRunes))
+		}
 	}
 	v.css(ptr(path, "titleColor"), st.TitleColor)
 	v.css(ptr(path, "bg"), st.Bg)

@@ -294,7 +294,10 @@ func (e *wbSlotEnv) shopHTML(slot webbuilder.SlotName, a webbuilder.SlotArgs) (s
 			return "", false
 		}
 		out, ok := s.renderPluginWidget(e.ctx, d.Plugin, d.Settings)
-		return out, ok && strings.TrimSpace(out) != ""
+		if !ok || strings.TrimSpace(out) == "" {
+			return "", false
+		}
+		return s.pluginWidgetAssets(c, d.Plugin) + out, true
 	}
 	if !s.gooOn() {
 		return "", false

@@ -411,6 +411,8 @@ type Item struct {
 	Sub    *Section    `json:"sub,omitempty"`
 	// Dyn holds the settings of a dynamic layout cell (Title is one of DynWidgets); §11.4.
 	Dyn *DynSettings `json:"dyn,omitempty"`
+	// Label is the tab name of a container cell whose parent shows its cells as tabs (≤ MaxDynAffixRunes).
+	Label string `json:"label,omitempty"`
 }
 
 type ContainerBox struct {
@@ -449,11 +451,30 @@ type SectionStyle struct {
 	BodySize      *float64        `json:"bodySize,omitempty"`
 	Bg            string          `json:"bg,omitempty"`
 	HideOn        []string        `json:"hideOn"` // Device: desktop | tablet | mobile
+	ShowIf        *ShowIf         `json:"showIf,omitempty"`
 	CSSID         string          `json:"cssId,omitempty"`
 	CSS           string          `json:"css,omitempty"`  // privileged (unfiltered_html)
 	Anim          string          `json:"anim,omitempty"` // legacy: none | fade | up | zoom | left
 	Motion        *MotionSettings `json:"motion,omitempty"`
 }
+
+// ShowIf shows a section or container only when the page's post (in a post list: the card's post)
+// passes a check. The snapshot carries it as data-wb-if (dynamic.go).
+type ShowIf struct {
+	What  string `json:"what"`            // ShowIfWhats
+	Field string `json:"field,omitempty"` // what "field": the custom field (FieldPattern)
+	Op    string `json:"op"`              // MatchOps; set and empty for every other what
+	Value string `json:"value,omitempty"` // ≤ MaxMatchRunes
+}
+
+var (
+	ShowIfWhats = []string{"field", "image", "terms", "archive"}
+	// MatchOps are the checks of data-wb-match ("<op>" or "<op>:<value>").
+	MatchOps = []string{"set", "empty", "is", "not", "has", "gt", "lt"}
+)
+
+// MaxMatchRunes caps the value of a check.
+const MaxMatchRunes = 200
 
 // GridSettings is upstream Partial<GridSettings>: every field optional.
 type GridSettings struct {
@@ -903,6 +924,9 @@ type PluginWidget struct {
 	Category    string `json:"category"` // panel heading, "" = the general plugin group
 	Version     string `json:"version"`
 	Controls    any    `json:"controls"` // the control schema (plugins.SettingsField list)
+	// Styles are the URLs of the widget's own stylesheets, for the canvas (only of plugins that may
+	// style the admin).
+	Styles []string `json:"styles,omitempty"`
 }
 
 // CodeParts are the header and footer templates around a page, as the editor draws them.
@@ -1443,6 +1467,13 @@ const (
 	DynTOC            DynWidget = "toc"
 	DynFlipBox        DynWidget = "flip-box"
 	DynDataTable      DynWidget = "data-table"
+	DynIconBox        DynWidget = "icon-box"
+	DynToggle         DynWidget = "toggle"
+	DynLogoCarousel   DynWidget = "logo-carousel"
+	DynCarousel       DynWidget = "content-carousel"
+
+	// DynBreadcrumbs is the trail to the page being viewed, built for every request.
+	DynBreadcrumbs DynWidget = "breadcrumbs"
 
 	// Pursae Commerce widgets (§11.12): empty while Pursae Commerce is off. Their settings come
 	// from the stored doc through data-wb-item, never from the snapshot.
@@ -1480,8 +1511,8 @@ const (
 )
 
 var DynWidgets = []DynWidget{DynSiteLogo, DynSiteTitle, DynSiteTagline, DynNavMenu, DynSearchForm, DynCopyright, DynPostTitle, DynPostContent, DynPostExcerpt, DynPostImage, DynPostMeta, DynPostTerms, DynPostDate, DynPostAuthor, DynAuthorBox, DynPostNav, DynPostComments, DynCustomField, DynArchiveTitle, DynArchiveDesc, DynSearchQuery, DynPagination,
-	DynLanguageSwitcher, DynPluginWidget,
-	DynDualHeading, DynDualButton, DynTeam, DynCounter, DynCircleProgress, DynStarRating, DynSocialShare, DynBeforeAfter, DynTOC, DynFlipBox, DynDataTable,
+	DynBreadcrumbs, DynLanguageSwitcher, DynPluginWidget,
+	DynDualHeading, DynDualButton, DynTeam, DynCounter, DynCircleProgress, DynStarRating, DynSocialShare, DynBeforeAfter, DynTOC, DynFlipBox, DynDataTable, DynIconBox, DynToggle, DynLogoCarousel, DynCarousel,
 	DynShopProducts, DynShopCategories, DynShopAddToCart, DynShopCart, DynShopMiniCart, DynShopNotices, DynShopCartPage, DynShopCheckoutPage, DynShopAccount, DynShopAccountPage, DynShopWishlist,
 	DynProductTitle, DynProductImages, DynProductPrice, DynProductAddToCart, DynProductRating, DynProductStock, DynProductMeta, DynProductShortDesc, DynProductContent, DynProductTabs, DynProductRelated, DynProductUpsells, DynProductSaleBadge,
 	DynShopArchiveProducts, DynShopArchiveTitle, DynShopArchiveDesc, DynShopBreadcrumb, DynShopFilters}
@@ -1532,6 +1563,9 @@ type DynSettings struct {
 	Value    *float64 `json:"value,omitempty"`    // counter, circle progress, star rating
 	Max      *float64 `json:"max,omitempty"`      // the full value; toc: the deepest heading level
 	Networks []string `json:"networks,omitempty"` // ShareNetworks
+	Icon     string   `json:"icon,omitempty"`     // icon-box: an icon name or image URL
+	Hover    string   `json:"hover,omitempty"`    // icon-box: DynHovers
+	Autoplay *float64 `json:"autoplay,omitempty"` // carousels: seconds per step, 0 = off, ≤ MaxDynAutoplay
 	Table    string   `json:"table,omitempty"`    // a line per row, cells separated by |; ≤ MaxDynTableRunes
 
 	// language-switcher
@@ -1562,6 +1596,9 @@ type DynSettings struct {
 	List      *bool    `json:"list,omitempty"`      // shop-wishlist: the list itself instead of a link
 }
 
+// MaxDynAutoplay is the slowest carousel step in seconds.
+const MaxDynAutoplay = 60
+
 // Pursae Commerce widget settings.
 var (
 	ShopSources  = []string{"recent", "featured", "sale", "best-selling", "top-rated", "ids"}
@@ -1580,6 +1617,7 @@ const (
 )
 
 var (
+	DynHovers      = []string{"none", "lift", "border", "fill"}
 	DynTags        = []string{"h1", "h2", "h3", "h4", "h5", "h6", "p", "div", "span"}
 	DynImageSizes  = []string{"thumbnail", "medium", "large", "full"}
 	DynMetaFields  = []string{"date", "modified", "author", "comments", "terms"}
@@ -1624,6 +1662,7 @@ const (
 	LoopAuthor     = "author"     // "<user id>" | ""
 	LoopExclude    = "exclude"    // "current" | "" (leave out the singular post being viewed)
 	LoopOffset     = "offset"     // "0"…"50"
+	LoopView       = "view"       // LoopViews, default grid; the design of the list, not part of the query
 	LoopPagination = "pagination" // LoopPaginations; only for source main
 	LoopEmpty      = "empty"      // text when the loop has no posts, ≤ MaxDynEmptyRunes
 	// LoopParent: query loops of code bindings only: the children of that entry ("<id>" | "").
@@ -1649,6 +1688,7 @@ var (
 	LoopSources     = []string{LoopSourceMain, LoopSourceQuery, LoopSourceRelated}
 	LoopOrderBys    = []string{"date", "modified", "title", "menu_order", "comment_count", "rand"}
 	LoopOrders      = []string{"desc", "asc"}
+	LoopViews       = []string{"grid", "list", "carousel", "timeline"}
 	LoopPaginations = []string{"numbers", "prev-next", "none"}
 )
 
@@ -1700,6 +1740,7 @@ const (
 	AttrSep    = "data-wb-sep"    // DynSettings.Sep
 	AttrWords  = "data-wb-words"  // DynSettings.Words
 	AttrField  = "data-wb-field"  // post.field / post.field-url: the Pursae Custom Fields field name (FieldPattern)
+	AttrMatch  = "data-wb-match"  // post.match: the check of the field, "<op>:<value>" (MatchOps)
 	AttrSearch = "data-wb-search" // on the search <form method="get" action="<home>/"> with <input type="search" name="s">
 	// AttrItem is the Item.id of the cell a slot element belongs to (IDPattern). Commerce and
 	// language-switcher slots read that cell's DynSettings from the STORED doc by this id; an id
@@ -1723,7 +1764,9 @@ const (
 
 	// SlotPostField prints a Pursae Custom Fields value of the post (data-wb-field = the field
 	// name) as escaped text; SlotPostFieldURL sets href/src from a link, URL or image field.
-	SlotPostField    SlotName = "post.field"
+	SlotPostField SlotName = "post.field"
+	// SlotPostMatch is "1" when the field of data-wb-field passes data-wb-match (conditional visibility).
+	SlotPostMatch    SlotName = "post.match"
 	SlotPostFieldURL SlotName = "post.field-url"
 
 	SlotMenuLabel SlotName = "menu.label"
@@ -1765,8 +1808,9 @@ const (
 	SlotSearchCount        SlotName = "search.count"
 	SlotLoopPagination     SlotName = "loop.pagination"
 
-	SlotSiteLanguages SlotName = "site.languages" // Pursae Multi Language switcher (html)
-	SlotPluginWidget  SlotName = "plugin.widget"  // a plugin's Web Builder widget (html)
+	SlotSiteBreadcrumbs SlotName = "site.breadcrumbs" // the trail to the page being viewed (html)
+	SlotSiteLanguages   SlotName = "site.languages"   // Pursae Multi Language switcher (html)
+	SlotPluginWidget    SlotName = "plugin.widget"    // a plugin's Web Builder widget (html)
 
 	// Pursae Commerce (§11.12).
 	SlotShopArchiveTitle SlotName = "shop.archive-title"
@@ -1825,6 +1869,7 @@ const (
 var Slots = map[SlotName]SlotMode{
 	SlotSiteTitle: SlotText, SlotSiteTagline: SlotText, SlotSiteURL: SlotAttr, SlotSiteLogo: SlotAttr, SlotSiteYear: SlotText,
 	SlotMenuLabel: SlotText, SlotMenuURL: SlotAttr, SlotMenuLink: SlotAttr,
+	SlotPostMatch: SlotText, SlotSiteBreadcrumbs: SlotHTML,
 	SlotPostField: SlotText, SlotPostFieldURL: SlotAttr, SlotPostFieldHTML: SlotHTML,
 	SlotPostTitleText: SlotText, SlotPostTermNames: SlotText, SlotPostFieldAttrs: SlotAttr,
 	SlotPostTitle: SlotHTML, SlotPostURL: SlotAttr, SlotPostContent: SlotHTML, SlotPostExcerpt: SlotHTML,

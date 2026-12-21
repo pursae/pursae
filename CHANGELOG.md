@@ -47,6 +47,15 @@ under a new `## [x.y.z] - YYYY-MM-DD` heading, which `tools/release.sh` publishe
   version of an imported theme is available.
 - **Web Builder: optional setup steps.** Get Started can take you through the site's name, logo and style, a design,
   and the parts that are still missing. Existing content is not changed.
+- **Web Builder: tabs with any content.** A container can show its cells as named tabs, and tabs can hold tabs.
+- **Web Builder: show only when.** A section or container can depend on a custom field, the featured image, the
+  categories or the archive description of the post being viewed.
+- **Web Builder: more widgets and post list layouts.** Icon box with hover effects, toggle, logo carousel, content
+  carousel and breadcrumbs; post lists as a list, carousel or timeline.
+- **Custom taxonomy archives.** Terms of public Pursae Custom Fields taxonomies have addresses such as `/genre/jazz/`
+  and use the Archive template. The old `?taxonomy=…&term=…` addresses keep working.
+- **Plugins: assets of a Web Builder widget.** With `wpgo.Widget` a stylesheet or script loads only on pages that show
+  the widget.
 
 ### Changed
 

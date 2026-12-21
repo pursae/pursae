@@ -12,7 +12,8 @@
     "admin:dashboard",
     "admin:metaboxes",
     "blocks:register",
-    "builder:widgets"
+    "builder:widgets",
+    "content:filter"
   ],
   "setup": [
     {

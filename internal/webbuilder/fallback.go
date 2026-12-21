@@ -417,7 +417,7 @@ func (f *fallback) contentWidget(w DynWidget, d *DynSettings) bool {
 	case DynDualHeading:
 		f.heading(2, strings.TrimSpace(d.Text+" "+d.Accent))
 		f.para(d.Sub)
-	case DynDualButton, DynTeam, DynFlipBox, DynBeforeAfter:
+	case DynDualButton, DynTeam, DynFlipBox, DynBeforeAfter, DynIconBox, DynToggle, DynLogoCarousel, DynCarousel:
 		for _, r := range d.Rows {
 			if w == DynDualButton {
 				if r.Title != "" {

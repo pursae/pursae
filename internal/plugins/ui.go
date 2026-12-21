@@ -129,7 +129,11 @@ type BuilderWidget struct {
 	Category    string          `json:"category,omitempty"` // panel heading; "" = "Plugins"
 	Version     string          `json:"version,omitempty"`  // shown in the widget's settings
 	Controls    []SettingsField `json:"controls,omitempty"`
-	Callback    string          `json:"callback"`
+	// Styles and Scripts are handles the plugin enqueues with where "widget": they load on the pages
+	// that show the widget.
+	Styles   []string `json:"styles,omitempty"`
+	Scripts  []string `json:"scripts,omitempty"`
+	Callback string   `json:"callback"`
 }
 
 // widgetVersionRe is the version of a Web Builder widget.
@@ -489,6 +493,16 @@ func hostRegisterBuilderWidget(_ context.Context, p *Plugin, req []byte) (any, e
 	}
 	if w.Version != "" && !widgetVersionRe.MatchString(w.Version) {
 		return nil, invalid("version must be 1-32 letters, digits, dots, + or -")
+	}
+	for _, list := range [][]string{w.Styles, w.Scripts} {
+		if len(list) > maxAssetDeps {
+			return nil, invalid("a widget may name at most %d styles and %d scripts", maxAssetDeps, maxAssetDeps)
+		}
+		for _, h := range list {
+			if !handleRe.MatchString(h) {
+				return nil, invalid("asset handle %q must be 1-64 lowercase letters, digits, _ or -", h)
+			}
+		}
 	}
 	if err := checkFields(w.Controls, 0, maxSettingsField, "a widget"); err != nil {
 		return nil, err

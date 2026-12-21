@@ -62,6 +62,23 @@ content** keeps the header and footer; **Add below the content** keeps everythin
 
 The Coming soon and Maintenance pages are designs only: they do not close the site to visitors.
 
+### Tabs, conditions and list layouts
+
+- **Tabs.** A Flexbox or Grid container has **Show the cells as tabs** (Layout tab). Each cell becomes a tab with its
+  own **Tab name**; put a container in a cell for more than one element, or for tabs inside a tab. Without JavaScript
+  every panel shows, one under the other.
+- **Show only when.** The Advanced tab of a section or container can show it only when a custom field has a value, is
+  empty, equals, contains, or is greater or less than a value, or when the post has a featured image or categories, or
+  the archive a description. The site checks it for the post being viewed; in a container of a post card, for each
+  post. The hidden part is not in the page's HTML at all. The editor always shows it.
+- **Post list layouts.** The post list section (loop) has **Grid**, **List**, **Carousel** and **Timeline**.
+- **Widgets**: icon box (with hover effects), toggle, logo carousel, content carousel and breadcrumbs. Breadcrumbs
+  follow Pursae SEO's names and primary category, and the store's own trail on store pages.
+- **Reuse.** A post list with its card can be saved to **Your sections** like any section, and used in every template.
+
+Archives of public Pursae Custom Fields taxonomies answer at `/<taxonomy slug>/<term>/` (with paging and feeds), use the
+Archive template, and match its display conditions. A published page at the same address keeps it.
+
 ### Editing flow
 
 1. Open a page with **Edit with Pursae Web Builder**: the button in the block editor's toolbar or
@@ -317,7 +334,6 @@ Not in the builder (yet):
 
 - **AI** — the upstream AI assistant, AI images and site cloning are stubbed out of the build; no
   AI request leaves the site. The design for a server-side proxy is in the contract (§9).
-- Archives of Pursae Custom Fields taxonomies are not routed, so conditions on them match nothing.
 - **Forms**: only the Custom form design has a field editor; the others keep their designed fields. There are no
   auto-replies, and a payment goes through the store's checkout, not the form itself.
 - The ready-made layouts change at their own fixed widths: custom breakpoints apply to device styles, classes and

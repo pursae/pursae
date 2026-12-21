@@ -122,8 +122,17 @@ its settings from `Controls`: text, textarea, number, checkbox, select, radio, e
 - `settings` holds the declared controls only, with defaults. Renaming a control's `ID` loses its stored value:
   keep the old one, or accept both. `Version` (1 to 32 letters, digits, `.`, `+` or `-`) is shown in the
   widget's settings; it does not migrate anything.
-- For styles and scripts, enqueue a package asset for the front end as any plugin does; that loads it on every
-  page, not only on pages with the widget.
+- **Styles and scripts**: enqueue a package asset with `Where: wpgo.Widget` and name its handle in the widget's `Styles`
+  or `Scripts`. It loads only on pages that show the widget, once, just before it:
+
+  ```go
+  wpgo.EnqueueStyle(wpgo.Style{Handle: "badge", Src: "badge.css", Where: wpgo.Widget})
+  // in the BuilderWidget: Styles: []string{"badge"}
+  ```
+
+  The permissions are those of a front-end asset (`content:filter`, plus `content:html` for a script). The editor's
+  canvas uses the stylesheet only when the plugin may style the admin (`admin:settings` or `admin:scripts`); scripts
+  never run in the editor.
 
 `GET /wp-json/web-builder/v2/plugin-widgets` lists the widgets and
 `POST /wp-json/web-builder/v2/plugin-widgets/render` renders one (`{"type", "settings"}` → `{"rendered"}`);

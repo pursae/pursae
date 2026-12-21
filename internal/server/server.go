@@ -856,6 +856,7 @@ func (s *Server) links(ctx context.Context) *links.Builder {
 		b.FrontPageID = int64(s.settings.Int("page_on_front"))
 	}
 	b.TypeBase = siteTypeBase                        // public Pursae Custom Fields post types (site.go)
+	b.TaxBase = siteTaxBase                          // public Pursae Custom Fields taxonomies
 	b.LinkFilter = s.golylangLinkFilter(ctx, b.Home) // Golylang: URLs carry their language
 	return b
 }

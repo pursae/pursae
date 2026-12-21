@@ -1,0 +1,991 @@
+diff --git a/src/builder/ContainerInspector.tsx b/src/builder/ContainerInspector.tsx
+index e37a2ce574ce61085c5980d6eb47cd71935f315a..1588b9c412995fdb35eba2c96c260cfdfa076b61 100644
+--- a/src/builder/ContainerInspector.tsx
++++ b/src/builder/ContainerInspector.tsx
+@@ -201,6 +201,10 @@ export function ContainerLayoutTab({ s }: { s: Section }) {
+             ]}
+           />
+         </Ctl>
++        <Ctl label={t('Show the cells as tabs')}>
++          <Toggle label={t('Show the cells as tabs')} on={s.content.view === 'tabs'} onChange={(on) => b.dispatch({ type: 'content', id: s.id, key: 'view', value: on ? 'tabs' : '', label: t('Layout type changed') })} />
++        </Ctl>
++        {s.content.view === 'tabs' && <p className="text-[11px] leading-relaxed text-ink-500">{t('Each cell is a tab: select the cell to name it, and put a container in it for more than one element.')}</p>}
+         <Ctl label={t('Content width')}>
+           <Select
+             value={bx.contentWidth}
+@@ -428,6 +432,11 @@ export function CellLayoutTab({ s, el }: { s: Section; el: string }) {
+   return (
+     <>
+       <Panel title={t('Cell {v}', { v: index + 1 })}>
++        {s.content.view === 'tabs' && (
++          <Ctl label={t('Tab name')}>
++            <input aria-label={t('Tab name')} value={item.label ?? ''} maxLength={60} placeholder={t('Tab {n}', { n: index + 1 })} onChange={(e) => b.dispatch({ type: 'itemPatch', id: s.id, itemId: item.id, patch: { label: e.target.value } })} className={cn(inputCls, 'w-[150px]')} />
++          </Ctl>
++        )}
+         <Ctl label={t('Content type')}>
+           <Select value={type} w={120} onChange={(v) => b.dispatch({ type: 'cell', id: s.id, itemId: item.id, cell: v })} options={cellTypeOptions(type, CELL_TYPES.filter((o) => o.value !== 'layout' || canNest || type === 'layout'))} />
+         </Ctl>
+diff --git a/src/builder/StudioPanel.tsx b/src/builder/StudioPanel.tsx
+index 48b3e7eafd90274e64293ba428b6de5e614750a6..009d725c19d9a7ae54033a6a15c625f6d8b996ae 100644
+--- a/src/builder/StudioPanel.tsx
++++ b/src/builder/StudioPanel.tsx
+@@ -45,7 +45,7 @@ import { SlotNote } from './BasicPanel'
+ import type { CellType, CornerId, Device, Payload, Section, Selection } from './types'
+ import { Toggle, cn, ease, spring } from './ui'
+ import { intlLocale, t } from './i18n'
+-import { DynSectionPanel } from './dynamic/inspector'
++import { DynSectionPanel, ShowIfPanel } from './dynamic/inspector'
+ import { cellTypeOptions, isDynWidget, pluginWidgetEntries, showsAnywhere } from './dynamic/model'
+ import { elementsSeam } from './elementsSeam'
+ import { pickerHex, tokenRef, useDesignTokens } from './designTokens'
+@@ -754,6 +754,7 @@ export function AdvancedTab({ s }: { s: Section }) {
+         ))}
+         <p className="text-[11px] leading-relaxed text-ink-500">{t('Use the device buttons at the top to preview.')}</p>
+       </Panel>
++      <ShowIfPanel s={s} />
+       <SectionMotionPanel s={s} />
+       <Panel title={t('Custom CSS')} open={!!s.style.css}>
+         <textarea
+diff --git a/src/builder/dynamic/content-inspector.tsx b/src/builder/dynamic/content-inspector.tsx
+index 219213f1cb450414111711388e4a4b875f82c7c5..77a6d6cb26d3077bbfa02eff498513adaa75ef3d 100644
+--- a/src/builder/dynamic/content-inspector.tsx
++++ b/src/builder/dynamic/content-inspector.tsx
+@@ -8,6 +8,7 @@ import type { DynRow, DynSettings, DynWidget } from '../types'
+ import { cn } from '../ui'
+ import { SHARE } from './content'
+ import { DYN_DEFS } from './model'
++import { ICON_KEYS } from '../icons'
+ 
+ /** Settings of the content widgets (patch 0053). */
+ 
+@@ -151,6 +152,30 @@ export function ContentPanel({ w, d, set }: { w: DynWidget; d: DynSettings; set:
+           {ratio}
+         </>
+       )}
++      {w === 'icon-box' && (
++        <>
++          <Ctl label={t('Icon')}>
++            <input aria-label={t('Icon')} list="wb-icon-names" value={d.icon ?? ''} maxLength={2000} placeholder={t('Name or image URL')} onChange={(e) => set({ icon: e.target.value.trim() }, 'icon')} className={cn(inputCls, 'w-[150px]')} />
++            <datalist id="wb-icon-names">
++              {ICON_KEYS.map((k) => (
++                <option key={k} value={k} />
++              ))}
++            </datalist>
++          </Ctl>
++          <Ctl label={t('On hover')}>
++            <Select value={d.hover ?? 'none'} w={120} onChange={(v) => set({ hover: v })} options={[{ value: 'none', label: t('None') }, { value: 'lift', label: t('Lift') }, { value: 'border', label: t('Border color') }, { value: 'fill', label: t('Fill with color') }]} />
++          </Ctl>
++          <Rows d={d} set={set} fixed={1} text link name={() => t('Text')} />
++        </>
++      )}
++      {w === 'toggle' && <Rows d={d} set={set} text name={(i) => t('Question {n}', { n: i + 1 })} />}
++      {(w === 'logo-carousel' || w === 'content-carousel') && (
++        <>
++          <Num label={t('Visible at once')} value={d.columns} min={1} max={6} step={1} onChange={(v) => v >= 1 && v <= 6 && set({ columns: Math.round(v) }, 'columns')} />
++          <Num label={t('Moves every (seconds)')} value={d.autoplay} min={0} max={60} step={1} onChange={(v) => v >= 0 && v <= 60 && set({ autoplay: Math.round(v) }, 'autoplay')} />
++          <Rows d={d} set={set} photo text={w === 'content-carousel'} link name={(i) => (w === 'logo-carousel' ? t('Logo {n}', { n: i + 1 }) : t('Slide {n}', { n: i + 1 }))} />
++        </>
++      )}
+       {w === 'toc' && (
+         <>
+           {text(t('Title'))}
+diff --git a/src/builder/dynamic/content.tsx b/src/builder/dynamic/content.tsx
+index a0f546d57527bc777a6dc978a7d7e915cd8de82c..fd7b1633fc564937a75fa23cb6aa83fcb3905541 100644
+--- a/src/builder/dynamic/content.tsx
++++ b/src/builder/dynamic/content.tsx
+@@ -1,10 +1,12 @@
+ import { createElement, useId, type CSSProperties, type ReactNode } from 'react'
+-import { Mail, MessageCircle, MoveHorizontal, Send, Star, User } from 'lucide-react'
++import { ChevronDown, Mail, MessageCircle, MoveHorizontal, Send, Star, User } from 'lucide-react'
+ import { liveHref } from '../live/ctx'
+ import { t } from '../i18n'
+ import type { DynRow, DynSettings, DynWidget } from '../types'
+ import { SocialIcon } from '../variants/social'
+ import type { DynMode } from './ctx'
++import { Strip, stripStyle } from './strip'
++import { ICON_SET, isIconUrl } from '../icons'
+ 
+ /*
+  * Content widgets (patch 0053): cells whose settings hold their own text and photos. They publish
+@@ -71,7 +73,26 @@ function Face({ row, back }: { row: DynRow | undefined; back?: boolean }) {
+   )
+ }
+ 
+-export function ContentWidget({ w, d, m }: { w: DynWidget; d: DynSettings; m: DynMode }) {
++const BOX_HOVER: Record<string, string> = {
++  lift: 'transition-[translate,box-shadow] duration-300 hover:-translate-y-1.5 hover:shadow-xl motion-reduce:transition-none',
++  border: 'transition-colors hover:border-(--brand)!',
++  fill: 'transition-colors hover:bg-(--btn-bg)! hover:text-(--btn-fg)! hover:[&_p]:text-(--btn-fg)! hover:[&_[data-wb-tile]]:bg-white/20! hover:[&_[data-wb-tile]]:text-(--btn-fg)!',
++}
++
++function BoxIcon({ icon }: { icon: string | undefined }) {
++  if (isIconUrl(icon)) return <img src={icon} alt="" loading="lazy" className="mb-4 size-14 object-contain" />
++  const I = ICON_SET[icon ?? '']?.I
++  return I ? (
++    <span data-wb-tile="" className="mb-4 grid size-14 place-items-center transition-colors" style={{ background: 'color-mix(in srgb, var(--brand) 12%, transparent)', color: 'var(--brand)', borderRadius: 'min(var(--r-card), 16px)' }}>
++      <I size={26} strokeWidth={1.7} aria-hidden />
++    </span>
++  ) : null
++}
++
++const perView = (v: number | undefined, d: number) => Math.min(6, Math.max(1, Math.round(num(v, d))))
++const seconds = (v: number | undefined) => Math.min(60, Math.max(0, Math.round(num(v))))
++
++export function ContentWidget({ w, d, m, id }: { w: DynWidget; d: DynSettings; m: DynMode; id: string }) {
+   const label = useId()
+   const rows = d.rows ?? []
+   switch (w) {
+@@ -222,6 +243,60 @@ export function ContentWidget({ w, d, m }: { w: DynWidget; d: DynSettings; m: Dy
+         </div>
+       )
+     }
++    case 'icon-box': {
++      const r = rows[0] ?? {}
++      const cls = `block h-full p-7 ${BOX_HOVER[d.hover ?? 'none'] ?? ''}`
++      const style: CSSProperties = { border: '1px solid var(--line)', borderRadius: 'var(--r-card)', background: 'var(--card)' }
++      const body = (
++        <>
++          <BoxIcon icon={d.icon} />
++          <p className="text-[20px] leading-tight" style={HEAD}>{r.title}</p>
++          {r.text && <p className="mt-2 text-[15.5px] leading-[1.6] text-(--muted)">{r.text}</p>}
++        </>
++      )
++      return r.href ? <a href={liveHref(r.href)} className={cls} style={style}>{body}</a> : <div className={cls} style={style}>{body}</div>
++    }
++    case 'toggle':
++      return (
++        <div className="space-y-3">
++          {rows.map((r, i) => (
++            <details key={i} className="group/tg px-5" style={{ border: '1px solid var(--line)', borderRadius: 'min(var(--r-card), 16px)' }}>
++              <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-4 py-3 text-[16.5px] [&::-webkit-details-marker]:hidden" style={HEAD}>
++                {r.title}
++                <ChevronDown size={18} aria-hidden className="shrink-0 transition-transform group-open/tg:rotate-180 motion-reduce:transition-none" />
++              </summary>
++              <p className="whitespace-pre-line pb-5 text-[15.5px] leading-[1.65]" style={MUTED}>{r.text}</p>
++            </details>
++          ))}
++        </div>
++      )
++    case 'logo-carousel': {
++      const n = perView(d.columns, 5)
++      return (
++        <Strip id={id} live={!!m.live} auto={seconds(d.autoplay)} track={{ style: stripStyle({ m: Math.min(2, n), t: Math.min(3, n), d: n }, 24), className: 'items-center' }}>
++          {rows.map((r, i) => {
++            const logo = r.image ? <img src={r.image} alt={r.title ?? ''} loading="lazy" className="mx-auto h-12 w-full object-contain" /> : <span className="grid h-12 place-items-center text-[18px]" style={{ ...HEAD, ...MUTED }}>{r.title}</span>
++            return <div key={i} className="px-2 py-1">{r.href ? <a href={liveHref(r.href)} className="block transition-opacity hover:opacity-70">{logo}</a> : logo}</div>
++          })}
++        </Strip>
++      )
++    }
++    case 'content-carousel': {
++      const n = perView(d.columns, 3)
++      return (
++        <Strip id={id} live={!!m.live} auto={seconds(d.autoplay)} track={{ style: stripStyle({ m: 1, t: Math.min(2, n), d: n }, 24) }}>
++          {rows.map((r, i) => (
++            <div key={i} className="min-w-0 overflow-hidden" style={{ border: '1px solid var(--line)', borderRadius: 'var(--r-card)', background: 'var(--card)' }}>
++              {r.image && <img src={r.image} alt="" loading="lazy" className="aspect-[3/2] w-full object-cover" />}
++              <div className="p-6">
++                <p className="text-[19px] leading-tight" style={HEAD}>{r.href ? <a href={liveHref(r.href)} className="hover:underline">{r.title}</a> : r.title}</p>
++                {r.text && <p className="mt-2 text-[15.5px] leading-[1.6]" style={MUTED}>{r.text}</p>}
++              </div>
++            </div>
++          ))}
++        </Strip>
++      )
++    }
+     default:
+       return null
+   }
+diff --git a/src/builder/dynamic/field.tsx b/src/builder/dynamic/field.tsx
+index ae5c7ccddd6721c585f71bcfb7312837e0e30aa7..d78d8fd98707eaa437470808f39bd4e90eb1386f 100644
+--- a/src/builder/dynamic/field.tsx
++++ b/src/builder/dynamic/field.tsx
+@@ -103,9 +103,16 @@ export function PluginWidget({ m, d, itemId, editing }: { m: DynMode; d: DynSett
+     }
+   }, [live, type, settings])
+   if (m.ph) return <div data-wb-slot="plugin.widget" data-wb-item={itemId} />
+-  if (state.html) return <div dangerouslySetInnerHTML={{ __html: state.html }} />
++  const info = getHost().pluginWidgets?.find((p) => p.type === type)
++  if (state.html)
++    return (
++      <>
++        {info?.styles?.map((href) => <link key={href} rel="stylesheet" href={href} precedence="default" />)}
++        <div dangerouslySetInnerHTML={{ __html: state.html }} />
++      </>
++    )
+   if (!editing) return null
+-  const title = getHost().pluginWidgets?.find((p) => p.type === type)?.title
++  const title = info?.title
+   return (
+     <Note icon={<Puzzle size={16} aria-hidden />}>
+       {!type ? t('Choose a plugin widget') : !title ? t('The plugin of this widget is not active: {type}', { type }) : state.failed ? t('{name} could not be drawn', { name: title }) : title}
+diff --git a/src/builder/dynamic/inspector.tsx b/src/builder/dynamic/inspector.tsx
+index d8d4bf6c0d94ebaadba6aafcabaf932b7c9701fd..ac799de70bcd310ffa691802911877bcab516c7f 100644
+--- a/src/builder/dynamic/inspector.tsx
++++ b/src/builder/dynamic/inspector.tsx
+@@ -1,6 +1,6 @@
+ import type { ReactNode } from 'react'
+ import { useB } from '../store'
+-import type { DynSettings, DynWidget, Item, Section } from '../types'
++import type { DynSettings, DynWidget, Item, Section, ShowIf } from '../types'
+ import { Toggle, cn } from '../ui'
+ import { ColorInput, Ctl, Panel, Select, Slider, inputCls } from '../StudioPanel'
+ import { t } from '../i18n'
+@@ -58,6 +58,14 @@ export function DynCellPanel({ s, item }: { s: Section; item: Item }) {
+           <Toggle on={!!d.link} onChange={(v) => set({ link: v })} />
+         </Ctl>
+       )}
++      {w === 'breadcrumbs' && (
++        <>
++          <Ctl label={t('Separator')}>
++            <Text value={d.sep ?? ''} max={8} placeholder="/" onChange={(v) => set({ sep: v }, 'sep')} />
++          </Ctl>
++          <Hint>{t('The way from the home page to the page being viewed. The home page itself shows none.')}</Hint>
++        </>
++      )}
+       {w === 'nav-menu' && (
+         <>
+           <Ctl label={t('Menu location')}>
+@@ -188,10 +196,16 @@ export function DynCellPanel({ s, item }: { s: Section; item: Item }) {
+ 
+ type SetDyn = (patch: Partial<DynSettings>, key?: string) => void
+ 
+-function FieldPanel({ d, set }: { d: DynSettings; set: SetDyn }) {
++/** Custom fields of the posts in the preview: [name, label]. */
++function useFieldNames(): [string, string][] {
+   const ctx = useDynamic()
+   const known = new Map<string, string>()
+   for (const p of [ctx.post, ...ctx.posts]) for (const f of p?.fields ?? []) if (!known.has(f.name)) known.set(f.name, f.label || f.name)
++  return [...known]
++}
++
++function FieldPanel({ d, set }: { d: DynSettings; set: SetDyn }) {
++  const known = new Map(useFieldNames())
+   const name = d.field ?? ''
+   const as = d.as ?? 'text'
+   const link = as === 'link' || as === 'button'
+@@ -331,6 +345,19 @@ export function DynSectionPanel({ s }: { s: Section }) {
+   const types = [...new Set(['post', 'page', q.postType])]
+   return (
+     <Panel title={t('Query')}>
++      <Ctl label={t('Layout')}>
++        <Select
++          value={q.view}
++          onChange={(v) => set('view', v, t('Layout'))}
++          options={[
++            { value: 'grid', label: t('Grid') },
++            { value: 'list', label: t('List') },
++            { value: 'carousel', label: t('Carousel') },
++            { value: 'timeline', label: t('Timeline') },
++          ]}
++        />
++      </Ctl>
++      {q.view === 'list' && <Hint>{t('The first widget of the card, usually the picture, stands left of the others.')}</Hint>}
+       <Ctl label={t('Source')}>
+         <Select
+           value={q.source}
+@@ -414,3 +441,68 @@ export function DynSectionPanel({ s }: { s: Section }) {
+     </Panel>
+   )
+ }
++
++/** Conditional visibility of a section or container (Advanced tab, patch 0058). */
++export function ShowIfPanel({ s }: { s: Section }) {
++  const b = useB()
++  const fields = useFieldNames()
++  const c = s.style.showIf
++  const set = (v: ShowIf | undefined, key?: string) => b.dispatch({ type: 'style', id: s.id, patch: { showIf: v }, key, label: t('Visibility changed') })
++  const plain = c && c.op !== 'set' && c.op !== 'empty'
++  return (
++    <Panel title={t('Show only when')} open={!!c}>
++      <Ctl label={t('Check')}>
++        <Select
++          value={c?.what ?? ''}
++          onChange={(v) => set(v ? { what: v as ShowIf['what'], op: 'set', ...(v === 'field' ? { field: c?.field ?? '' } : {}) } : undefined)}
++          options={[
++            { value: '', label: t('Always show') },
++            { value: 'field', label: t('Custom field') },
++            { value: 'image', label: t('Featured image') },
++            { value: 'terms', label: t('Categories') },
++            { value: 'archive', label: t('Archive description') },
++          ]}
++        />
++      </Ctl>
++      {c?.what === 'field' && (
++        <Ctl label={t('Field name')}>
++          <input aria-label={t('Field name')} list={`wb-fields-${s.id}`} value={c.field ?? ''} maxLength={64} onChange={(e) => set({ ...c, field: e.target.value.replace(/[^A-Za-z0-9_-]/g, '') }, 'showif-field')} className={cn(inputCls, 'w-[150px]')} />
++          <datalist id={`wb-fields-${s.id}`}>
++            {fields.map(([name, label]) => (
++              <option key={name} value={name}>
++                {label}
++              </option>
++            ))}
++          </datalist>
++        </Ctl>
++      )}
++      {c && (
++        <Ctl label={t('Condition')}>
++          <Select
++            value={c.op}
++            onChange={(v) => set({ ...c, op: v })}
++            options={[
++              { value: 'set', label: t('Has a value') },
++              { value: 'empty', label: t('Is empty') },
++              ...(c.what === 'field'
++                ? [
++                    { value: 'is' as const, label: t('Is equal to') },
++                    { value: 'not' as const, label: t('Is not equal to') },
++                    { value: 'has' as const, label: t('Contains') },
++                    { value: 'gt' as const, label: t('Is greater than') },
++                    { value: 'lt' as const, label: t('Is less than') },
++                  ]
++                : []),
++            ]}
++          />
++        </Ctl>
++      )}
++      {plain && (
++        <Ctl label={t('Value')}>
++          <Text value={c.value ?? ''} max={200} onChange={(v) => set({ ...c, value: v }, 'showif-value')} />
++        </Ctl>
++      )}
++      {c && <Hint>{t('Checked on the site for the post being viewed, or for each post of a list. The editor always shows it.')}</Hint>}
++    </Panel>
++  )
++}
+diff --git a/src/builder/dynamic/loop.tsx b/src/builder/dynamic/loop.tsx
+index dfd866b5396b20cab5911631daadd3fc3237f023..472ed196daad65c35b2b5169da946cc500e89090 100644
+--- a/src/builder/dynamic/loop.tsx
++++ b/src/builder/dynamic/loop.tsx
+@@ -1,4 +1,4 @@
+-import type { ReactNode } from 'react'
++import type { CSSProperties, ReactNode } from 'react'
+ import { Repeat } from 'lucide-react'
+ import { getGrid } from '../data'
+ import { NestedLayout, secPad } from '../sections'
+@@ -12,6 +12,7 @@ import { paginationHtml } from './format'
+ import { loopQuery } from './model'
+ import type { DynPost } from './types'
+ import { PAGINATION } from './widgets'
++import { Strip, stripStyle } from './strip'
+ 
+ /*
+  * The 'loop' section (contract §11.4): a grid of post cards. The card design is items[0].sub (a
+@@ -22,6 +23,11 @@ import { PAGINATION } from './widgets'
+ 
+ const MUTED = { color: 'var(--muted)' }
+ 
++const CARD = 'flex min-w-0 flex-col'
++/** List: from tablet width up, the first widget of a grid card (the picture) stands left of the others. */
++const LIST_ITEM = '@3xl:[&>.nf>div>div>.grid]:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]! @3xl:[&>.nf>div>div>.grid]:gap-x-8! @3xl:[&>.nf>div>div>.grid>.cell]:col-start-2 @3xl:[&>.nf>div>div>.grid>.cell:first-child]:col-start-1 @3xl:[&>.nf>div>div>.grid>.cell:first-child]:row-[1/span_var(--rows)]'
++const TIME_ITEM = "relative before:absolute before:-left-10 before:top-2 before:size-4 before:rounded-full before:border-4 before:border-(--bg) before:bg-(--brand) before:content-['']"
++
+ /** Sample posts of a loop: the view's posts, a custom query shaped like the real one. */
+ function samplePosts(m: DynMode, s: Section): DynPost[] {
+   const q = loopQuery(s.content)
+@@ -38,9 +44,19 @@ export function LoopSection({ s }: { s: Section }) {
+   const g = getGrid(s)
+   const card = s.items[0]?.sub
+   const pages = q.source === 'main' && q.pagination !== 'none'
++  const view = q.view
++  const itemCls = view === 'list' ? `${CARD} ${LIST_ITEM}` : view === 'timeline' ? `${CARD} ${TIME_ITEM}` : CARD
++  const itemStyle = view === 'list' ? ({ '--rows': String(Math.max(1, (card?.items.length ?? 2) - 1)) } as CSSProperties) : undefined
++  /** The list element around the cards, in the chosen layout. */
++  const wrap = (attrs: Record<string, unknown>, cards: ReactNode): ReactNode => {
++    if (view === 'carousel') return <Strip id={s.id} live={!!m.live} track={{ ...attrs, style: stripStyle({ m: g.colsM, t: g.colsT, d: g.cols }, g.gapX) }}>{cards}</Strip>
++    if (view === 'timeline') return <div {...attrs} className="ml-2 flex flex-col border-l-2 border-(--line) pl-8" style={{ rowGap: Math.max(24, g.gapY) }}>{cards}</div>
++    if (view === 'list') return <div {...attrs} className="grid grid-cols-1" style={{ rowGap: Math.max(24, g.gapY) }}>{cards}</div>
++    return <div {...attrs} className={GRID_CLS} style={gridStyle(g)}>{cards}</div>
++  }
+   const drawCard = (key: string | number, inert?: boolean): ReactNode =>
+     card ? (
+-      <div key={key} className={cn('flex min-w-0 flex-col', inert && 'pointer-events-none')} aria-hidden={inert || undefined}>
++      <div key={key} className={cn(itemCls, inert && 'pointer-events-none')} style={itemStyle} aria-hidden={inert || undefined}>
+         <NestedLayout parent={s} sub={card} fill={false} />
+       </div>
+     ) : null
+@@ -49,16 +65,19 @@ export function LoopSection({ s }: { s: Section }) {
+     return (
+       <div style={secPad(s)}>
+         <W>
+-          <div data-wb-loop={s.id} className={GRID_CLS} style={gridStyle(g)}>
+-            <div data-wb-loop-item="" className="flex min-w-0 flex-col">
+-              {card && <NestedLayout parent={s} sub={card} fill={false} />}
+-            </div>
+-            {q.empty && (
+-              <p data-wb-loop-empty="" className="col-span-full text-[16px]" style={MUTED}>
+-                {q.empty}
+-              </p>
+-            )}
+-          </div>
++          {wrap(
++            { 'data-wb-loop': s.id },
++            <>
++              <div data-wb-loop-item="" className={itemCls} style={itemStyle}>
++                {card && <NestedLayout parent={s} sub={card} fill={false} />}
++              </div>
++              {q.empty && (
++                <p data-wb-loop-empty="" className="col-span-full text-[16px]" style={MUTED}>
++                  {q.empty}
++                </p>
++              )}
++            </>,
++          )}
+           {pages && <nav aria-label="Pagination" data-wb-slot="loop.pagination" className={cn(PAGINATION, 'mt-12 justify-center')} />}
+         </W>
+       </div>
+@@ -70,13 +89,14 @@ export function LoopSection({ s }: { s: Section }) {
+     <div style={secPad(s)}>
+       <W>
+         {posts.length > 0 ? (
+-          <div className={GRID_CLS} style={gridStyle(g)}>
+-            {posts.map((p, i) => (
++          wrap(
++            {},
++            posts.map((p, i) => (
+               <LoopPostCtx.Provider key={p.id} value={p}>
+                 {drawCard(p.id, !m.live && i > 0)}
+               </LoopPostCtx.Provider>
+-            ))}
+-          </div>
++            )),
++          )
+         ) : q.empty ? (
+           <p className="text-[16px]" style={MUTED}>
+             {q.empty}
+diff --git a/src/builder/dynamic/model.ts b/src/builder/dynamic/model.ts
+index 64d45bbe518d4f2e35d2032d90be8ab251907f64..bb219667a4ba2b7f67ba40eacbe94f259e83d674 100644
+--- a/src/builder/dynamic/model.ts
++++ b/src/builder/dynamic/model.ts
+@@ -58,6 +58,7 @@ import {
+   Layers,
+   type LucideIcon,
+   CircleUserRound, Heart, SlidersHorizontal,
++  GalleryHorizontal, GalleryHorizontalEnd, ListCollapse, Shapes,
+ } from 'lucide-react'
+ import type { CellType, DynSettings, DynWidget, LoopContent, Payload } from '../types'
+ import type { PluginWidgetInfo } from './types'
+@@ -68,8 +69,8 @@ export const DYN_WIDGETS: readonly DynWidget[] = [
+   'site-logo', 'site-title', 'site-tagline', 'nav-menu', 'search-form', 'copyright',
+   'post-title', 'post-content', 'post-excerpt', 'post-image', 'post-meta', 'post-terms', 'post-date', 'post-author', 'author-box', 'post-nav', 'post-comments', 'custom-field',
+   'archive-title', 'archive-desc', 'search-query', 'pagination',
+-  'language-switcher', 'plugin-widget',
+-  'dual-heading', 'dual-button', 'team', 'counter', 'circle-progress', 'star-rating', 'social-share', 'before-after', 'toc', 'flip-box', 'data-table',
++  'breadcrumbs', 'language-switcher', 'plugin-widget',
++  'dual-heading', 'dual-button', 'team', 'counter', 'circle-progress', 'star-rating', 'social-share', 'before-after', 'toc', 'flip-box', 'data-table', 'icon-box', 'toggle', 'logo-carousel', 'content-carousel',
+   'shop-products', 'shop-categories', 'shop-add-to-cart', 'shop-cart', 'shop-mini-cart', 'shop-notices', 'shop-cart-page', 'shop-checkout-page', 'shop-account', 'shop-account-page', 'shop-wishlist',
+   'product-title', 'product-images', 'product-price', 'product-add-to-cart', 'product-rating', 'product-stock', 'product-meta', 'product-short-desc', 'product-content', 'product-tabs', 'product-related', 'product-upsells', 'product-sale-badge',
+   'shop-archive-products', 'shop-archive-title', 'shop-archive-desc', 'shop-breadcrumb', 'shop-filters',
+@@ -119,6 +120,7 @@ export const DYN_DEFS: Record<DynWidget, DynWidgetDef> = {
+   'archive-desc': { label: t('Archive description'), icon: AlignLeft, group: 'archive', defaults: {} },
+   'search-query': { label: t('Search query'), icon: SearchCheck, group: 'search', defaults: { tag: 'h1', prefix: 'Search results for:' } },
+   pagination: { label: t('Pagination'), icon: ListOrdered, group: 'archive', defaults: {} },
++  breadcrumbs: { label: t('Breadcrumbs'), icon: Waypoints, group: 'site', defaults: { sep: '/' } },
+   'language-switcher': { label: t('Language switcher'), icon: Languages, group: 'site', defaults: { names: true, flags: false, dropdown: false } },
+   'plugin-widget': { label: t('Plugin widget'), icon: Puzzle, group: 'plugin', defaults: {} },
+   // Content widgets (patch 0053). `defaults` hold no words: the published page must not depend on the editor language; new cells get the texts of contentSeed.
+@@ -133,6 +135,10 @@ export const DYN_DEFS: Record<DynWidget, DynWidgetDef> = {
+   toc: { label: t('Table of contents'), icon: TableOfContents, group: 'content', defaults: { max: 3 } },
+   'flip-box': { label: t('Flip box'), icon: FlipHorizontal, group: 'content', defaults: { ratio: 1.3 } },
+   'data-table': { label: t('Data table'), icon: Table2, group: 'content', defaults: {} },
++  'icon-box': { label: t('Icon box'), icon: Shapes, group: 'content', defaults: { icon: 'star', hover: 'lift' } },
++  toggle: { label: t('Toggle'), icon: ListCollapse, group: 'content', defaults: {} },
++  'logo-carousel': { label: t('Logo carousel'), icon: GalleryHorizontalEnd, group: 'content', defaults: { columns: 5, autoplay: 0 } },
++  'content-carousel': { label: t('Content carousel'), icon: GalleryHorizontal, group: 'content', defaults: { columns: 3, autoplay: 0 } },
+   'shop-products': { label: t('Products'), icon: LayoutGrid, group: 'shop', defaults: { source: 'recent', columns: 4, limit: 8, orderBy: 'date', order: 'desc' } },
+   'shop-categories': { label: t('Product categories'), icon: Boxes, group: 'shop', defaults: { columns: 4, hideEmpty: true, parent: '0' } },
+   'shop-add-to-cart': { label: t('Add to cart button'), icon: ShoppingBag, group: 'shop', defaults: { showPrice: false } },
+@@ -169,7 +175,7 @@ export const dynLabel = (w: DynWidget) => DYN_DEFS[w].label
+ /** Widgets that fill their grid cell like an empty or container cell (blocks, not text runs). */
+ const BLOCK_WIDGETS = new Set<string>([
+   'dual-heading', 'dual-button', 'team', 'counter', 'circle-progress', 'star-rating', 'social-share', 'before-after', 'toc', 'flip-box', 'data-table',
+-  'plugin-widget', 'post-content', 'post-image', 'author-box', 'post-nav', 'post-comments', 'search-form', 'pagination',
++  'icon-box', 'toggle', 'logo-carousel', 'content-carousel', 'plugin-widget', 'post-content', 'post-image', 'author-box', 'post-nav', 'post-comments', 'search-form', 'pagination',
+   'shop-products', 'shop-categories', 'shop-mini-cart', 'shop-notices', 'shop-cart-page', 'shop-checkout-page', 'shop-account', 'shop-account-page', 'shop-wishlist',
+   'product-images', 'product-add-to-cart', 'product-short-desc', 'product-content', 'product-tabs', 'product-related', 'product-upsells', 'product-meta',
+   'shop-archive-products', 'shop-archive-desc', 'shop-filters',
+@@ -199,6 +205,14 @@ function contentSeed(w: DynWidget): DynSettings {
+       return { rows: [{ title: t('Front side'), text: t('Hover or focus to turn the card.') }, { title: t('Back side'), text: t('More details go here.') }] }
+     case 'data-table':
+       return { table: [t('Plan | Users | Support'), t('Starter | 1 | Email'), t('Team | 10 | Priority')].join('\n') }
++    case 'icon-box':
++      return { rows: [{ title: t('Icon box'), text: t('Say in a sentence what this is about.') }] }
++    case 'toggle':
++      return { rows: [1, 2, 3].map((n) => ({ title: t('Question {n}', { n }), text: t('The answer opens and closes on its own.') })) }
++    case 'logo-carousel':
++      return { rows: [1, 2, 3, 4, 5, 6].map((n) => ({ title: t('Logo {n}', { n }) })) }
++    case 'content-carousel':
++      return { rows: [1, 2, 3, 4].map((n) => ({ title: t('Slide {n}', { n }), text: t('A short text about this slide.') })) }
+     default:
+       return {}
+   }
+@@ -294,6 +308,7 @@ export const LOOP_DEFAULTS: Required<LoopContent> = {
+   offset: '0',
+   pagination: 'numbers',
+   empty: '',
++  view: 'grid',
+ }
+ 
+ /** A loop section's query with defaults filled in and values clamped to the contract ranges. */
+@@ -316,6 +331,7 @@ export function loopQuery(content: Record<string, string>): Required<LoopContent
+     offset: int(c.offset, 0, 50, 0),
+     pagination: pick(c.pagination, ['numbers', 'prev-next', 'none'], 'numbers'),
+     empty: c.empty.slice(0, 200),
++    view: pick(c.view, ['grid', 'list', 'carousel', 'timeline'], 'grid'),
+   }
+ }
+ 
+diff --git a/src/builder/dynamic/showIf.ts b/src/builder/dynamic/showIf.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..1626d1d3fff806c97cb916220959d76f6033b9a3
+--- /dev/null
++++ b/src/builder/dynamic/showIf.ts
+@@ -0,0 +1,13 @@
++import type { ShowIf } from '../types'
++
++/** The placeholder attributes of a conditional section (patch 0058); {} when it is always shown. */
++export function showIfAttrs(c: ShowIf | undefined): Record<string, string> {
++  if (!c) return {}
++  if (c.what === 'field') {
++    if (!/^[A-Za-z0-9_-]{1,64}$/.test(c.field ?? '')) return {}
++    const value = (c.value ?? '').slice(0, 200)
++    return { 'data-wb-if': 'post.match', 'data-wb-field': c.field!, 'data-wb-match': c.op === 'set' || c.op === 'empty' ? c.op : `${c.op}:${value}` }
++  }
++  const slot = { image: 'post.image', terms: 'post.terms', archive: 'archive.description' }[c.what]
++  return slot ? { [c.op === 'empty' ? 'data-wb-if-not' : 'data-wb-if']: slot } : {}
++}
+diff --git a/src/builder/dynamic/strip.tsx b/src/builder/dynamic/strip.tsx
+new file mode 100644
+index 0000000000000000000000000000000000000000..7b861a685080cfa79046a9bbcc830b67763794d3
+--- /dev/null
++++ b/src/builder/dynamic/strip.tsx
+@@ -0,0 +1,36 @@
++import type { CSSProperties, ReactNode } from 'react'
++import { ChevronLeft, ChevronRight } from 'lucide-react'
++import { cn } from '../ui'
++
++/*
++ * A strip of cards that scrolls sideways (patch 0058): logo and content carousels, post carousels.
++ * It snaps and scrolls without scripts; the runtime (`carousel`) shows the arrows and plays it.
++ */
++
++const CTL = 'inline-flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-full border transition-opacity disabled:cursor-default disabled:opacity-40'
++const CTL_STYLE: CSSProperties = { borderColor: 'var(--line)', color: 'var(--fg)', background: 'var(--bg)' }
++
++export const STRIP_CLS = 'grid grid-flow-col auto-cols-(--cm) @3xl:auto-cols-(--ct) @5xl:auto-cols-(--cd) snap-x snap-mandatory overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [&>*]:snap-start'
++
++const col = (n: number, gap: number) => `calc((100% - ${(n - 1) * gap}px) / ${n})`
++export const stripStyle = (cols: { m: number; t: number; d: number }, gap: number) => ({ '--cm': col(cols.m, gap), '--ct': col(cols.t, gap), '--cd': col(cols.d, gap), columnGap: gap }) as CSSProperties
++
++export function Strip({ id, live, auto = 0, track, children }: { id: string; live: boolean; auto?: number; track: { style: CSSProperties; className?: string } & Record<string, unknown>; children: ReactNode }) {
++  const tab = live ? undefined : -1
++  return (
++    <div data-wb-carousel={live ? id : undefined} data-wb-autoplay={live && auto ? String(auto) : undefined}>
++      <div {...track} data-wb-carousel-track="" className={cn(STRIP_CLS, track.className)}>
++        {children}
++      </div>
++      <div data-wb-carousel-ui="" hidden={live} className="mt-6 flex items-center justify-center gap-3">
++        <button type="button" data-wb-carousel-prev="" className={CTL} style={CTL_STYLE} tabIndex={tab}>
++          <ChevronLeft aria-hidden="true" className="size-5" />
++        </button>
++        <button type="button" data-wb-carousel-next="" className={CTL} style={CTL_STYLE} tabIndex={tab}>
++          <ChevronRight aria-hidden="true" className="size-5" />
++        </button>
++        {auto > 0 && <button type="button" data-wb-carousel-pause="" className={cn(CTL, 'text-[13px]')} style={CTL_STYLE} tabIndex={tab} />}
++      </div>
++    </div>
++  )
++}
+diff --git a/src/builder/dynamic/types.ts b/src/builder/dynamic/types.ts
+index 815cc3aa5ef6753d82164bc7d723cb10fe429ed8..5f3c4656f49fcd5f079ab76648b5a2c7e9a0529d 100644
+--- a/src/builder/dynamic/types.ts
++++ b/src/builder/dynamic/types.ts
+@@ -192,4 +192,6 @@ export interface PluginWidgetInfo {
+   category?: string
+   version?: string
+   controls: PluginControl[]
++  /** the widget's own stylesheets, for the canvas */
++  styles?: string[]
+ }
+diff --git a/src/builder/dynamic/widgets.tsx b/src/builder/dynamic/widgets.tsx
+index feaebd05b436ed838ed0e7b54f123caedfc33ac4..1b200f4076c5531b76370a9f3aca2e45c3ca83de 100644
+--- a/src/builder/dynamic/widgets.tsx
++++ b/src/builder/dynamic/widgets.tsx
+@@ -244,12 +244,33 @@ function Widget({ w, d, m, editing, itemId }: { w: DynWidget; d: DynSettings; m:
+     case 'toc':
+     case 'flip-box':
+     case 'data-table':
+-      return <ContentWidget w={w} d={d} m={m} />
++    case 'icon-box':
++    case 'toggle':
++    case 'logo-carousel':
++    case 'content-carousel':
++      return <ContentWidget w={w} d={d} m={m} id={itemId} />
++    case 'breadcrumbs': {
++      const sep = sepOf(d, '/')
++      if (m.ph) return <nav aria-label="Breadcrumb" className={CRUMBS} data-wb-slot="site.breadcrumbs" data-wb-sep={sep} />
++      const here = post?.title || m.ctx.view.archiveTitle || m.ctx.site.title
++      return (
++        <nav aria-label="Breadcrumb" className={CRUMBS}>
++          <ol>
++            <li>
++              <a>{m.ctx.site.title}</a>
++              <span aria-hidden>{sep}</span>
++            </li>
++            <li>{here}</li>
++          </ol>
++        </nav>
++      )
++    }
+     case 'pagination':
+       return <nav aria-label="Pagination" className={PAGINATION} {...html(m, 'loop.pagination', paginationHtml(m.ctx.pagination))} />
+   }
+ }
+ 
++const CRUMBS = 'text-[14px] text-(--muted) [&_ol]:flex [&_ol]:flex-wrap [&_ol]:gap-x-2 [&_li]:flex [&_li]:gap-x-2 [&_a]:hover:underline [&_[aria-current]]:text-(--fg)'
+ const clampWords = (v: number | undefined) => Math.min(100, Math.max(5, Math.round(v ?? 30)))
+ const taxOf = (d: DynSettings) => (d.tax && /^[a-z0-9_-]{1,32}$/.test(d.tax) ? d.tax : 'category')
+ const sepOf = (d: DynSettings, fallback: string) => [...(d.sep ?? fallback)].slice(0, 8).join('')
+diff --git a/src/builder/i18n/tr.ts b/src/builder/i18n/tr.ts
+index 7291403469f937d3ea21d9badf460408e54162c6..e3db06b127dce3bb05c1a4565c5f49fdb78e25a8 100644
+--- a/src/builder/i18n/tr.ts
++++ b/src/builder/i18n/tr.ts
+@@ -2547,6 +2547,42 @@ const tr: Record<string, string> = {
+   "The designs you use appear here.": "Kullandığınız tasarımlar burada görünür.", // i18n-ignore
+   "Start from a ready-made page": "Hazır bir sayfayla başla", // i18n-ignore
+   "About, services, prices, contact, FAQ… A whole page to change to your own.": "Hakkımızda, hizmetler, fiyatlar, iletişim, SSS… Kendinize göre değiştireceğiniz bütün bir sayfa.", // i18n-ignore
++  "Breadcrumbs": "Sayfa yolu", // i18n-ignore
++  "Icon box": "İkon kutusu", // i18n-ignore
++  "Toggle": "Açılır kutular", // i18n-ignore
++  "Logo carousel": "Logo kaydırıcı", // i18n-ignore
++  "Content carousel": "İçerik kaydırıcı", // i18n-ignore
++  "Say in a sentence what this is about.": "Bunun ne olduğunu bir cümleyle anlatın.", // i18n-ignore
++  "Question {n}": "Soru {n}", // i18n-ignore
++  "The answer opens and closes on its own.": "Yanıt tek başına açılıp kapanır.", // i18n-ignore
++  "Logo {n}": "Logo {n}", // i18n-ignore
++  "Slide {n}": "Slayt {n}", // i18n-ignore
++  "A short text about this slide.": "Bu slayt hakkında kısa bir metin.", // i18n-ignore
++  "Tab {n}": "Sekme {n}", // i18n-ignore
++  "Tab name": "Sekme adı", // i18n-ignore
++  "Tab name changed": "Sekme adı değişti", // i18n-ignore
++  "Show the cells as tabs": "Hücreleri sekme olarak göster", // i18n-ignore
++  "Each cell is a tab: select the cell to name it, and put a container in it for more than one element.": "Her hücre bir sekmedir: adlandırmak için hücreyi seçin, birden çok öğe için içine kapsayıcı koyun.", // i18n-ignore
++  "The way from the home page to the page being viewed. The home page itself shows none.": "Ana sayfadan görüntülenen sayfaya giden yol. Ana sayfada görünmez.", // i18n-ignore
++  "The first widget of the card, usually the picture, stands left of the others.": "Kartın ilk öğesi (genellikle resim) diğerlerinin solunda durur.", // i18n-ignore
++  "Show only when": "Yalnızca şu durumda göster", // i18n-ignore
++  "Check": "Neye bakılsın", // i18n-ignore
++  "Always show": "Her zaman göster", // i18n-ignore
++  "Condition": "Koşul", // i18n-ignore
++  "Has a value": "Değeri var", // i18n-ignore
++  "Is empty": "Boş", // i18n-ignore
++  "Is equal to": "Eşittir", // i18n-ignore
++  "Is not equal to": "Eşit değildir", // i18n-ignore
++  "Contains": "İçerir", // i18n-ignore
++  "Is greater than": "Büyüktür", // i18n-ignore
++  "Is less than": "Küçüktür", // i18n-ignore
++  "Checked on the site for the post being viewed, or for each post of a list. The editor always shows it.": "Sitede, görüntülenen yazı veya listedeki her yazı için kontrol edilir. Editörde her zaman görünür.", // i18n-ignore
++  "Name or image URL": "İkon adı veya resim adresi", // i18n-ignore
++  "On hover": "Üzerine gelince", // i18n-ignore
++  "Lift": "Yükselt", // i18n-ignore
++  "Fill with color": "Renkle doldur", // i18n-ignore
++  "Visible at once": "Aynı anda görünen", // i18n-ignore
++  "Moves every (seconds)": "Geçiş süresi (saniye)", // i18n-ignore
+ }
+ 
+ export default tr
+diff --git a/src/builder/live/fixtures.tsx b/src/builder/live/fixtures.tsx
+index 61137c98cc2e4f59e92a636ae0964bfee71dea86..bf6cf2458bf6469f560fd3e791f1ed38cebb220b 100644
+--- a/src/builder/live/fixtures.tsx
++++ b/src/builder/live/fixtures.tsx
+@@ -121,6 +121,11 @@ function widgetsDoc(): DocState {
+     cell('toc', { text: 'On this page', max: 3 }),
+     cell('flip-box', { rows: [{ title: 'Front', text: 'Turn me' }, { title: 'Back', text: 'Details', href: '/more/' }] }),
+     cell('data-table', { text: 'Plans', table: 'Plan | Users\nStarter | 1\nTeam | 10' }),
++    cell('icon-box', { icon: 'star', hover: 'fill', rows: [{ title: 'Box', text: 'Text', href: '/box/' }] }),
++    cell('toggle', { rows: [{ title: 'Question', text: 'Answer' }] }),
++    cell('logo-carousel', { columns: 4, autoplay: 4, rows: [{ title: 'One' }, { title: 'Two', href: '/two/' }] }),
++    cell('content-carousel', { columns: 3, rows: [{ title: 'Slide', text: 'Text', href: '/s/' }] }),
++    cell('breadcrumbs', { sep: '›' }),
+     cell('plugin-widget', { plugin: 'ui-demo/badge', settings: { text: 'Hi', loud: true } }),
+     cell('nav-menu', { location: 'footer', menuLayout: 'column' }),
+     cell('nav-menu', { location: 'primary', menuLayout: 'burger' }),
+@@ -147,7 +152,7 @@ function loopsDoc(): DocState {
+   const loop = (content: Record<string, string>) => createSection('loop', content)
+   const custom = loop({ source: 'query', perPage: '4', orderBy: 'title', order: 'asc', terms: 'category:3', exclude: 'current', empty: 'Nothing here yet.' })
+   custom.grid = { cols: 4, colsT: 2, colsM: 1, gapX: 16, gapY: 24 }
+-  return { site, sections: [loop({ source: 'main', pagination: 'numbers', empty: 'No posts.' }), loop({ source: 'main', pagination: 'prev-next' }), custom, loop({ source: 'related', perPage: '3', pagination: 'none' })] }
++  return { site, sections: [loop({ source: 'main', pagination: 'numbers', empty: 'No posts.' }), loop({ source: 'main', pagination: 'prev-next', view: 'list' }), loop({ source: 'query', view: 'carousel' }), loop({ source: 'query', view: 'timeline' }), custom, loop({ source: 'related', perPage: '3', pagination: 'none' })] }
+ }
+ 
+ /** Local styles on builder sections (patch 0043): devices and states on a hero and a features section (a valid doc). */
+diff --git a/src/builder/live/renderStatic.tsx b/src/builder/live/renderStatic.tsx
+index 2ea3926cd606aaea8dbd86aca7ee958b92b032e1..0a6f8c05928cdeb906a221fedd03dcd1f8d4f8fd 100644
+--- a/src/builder/live/renderStatic.tsx
++++ b/src/builder/live/renderStatic.tsx
+@@ -3,6 +3,7 @@ import { paletteVars } from '../data'
+ import { SectionBackground } from '../Decor'
+ import { customFonts, docFontNeeds, getFont } from '../fonts'
+ import { getElMotion, getMotion, hasEntrance, motionData } from '../motion'
++import { showIfAttrs } from '../dynamic/showIf'
+ import { RENDERERS, containerFrameStyle, framePad, hideOnClass } from '../sections'
+ import { BuilderCtx, initHistory, type BuilderApi } from '../store'
+ import { hasTint, isSvgSrc, preloadSvgs } from '../svgTint'
+@@ -155,6 +156,7 @@ function LiveSection({ s, brand, id, className }: { s: Section; brand: string; i
+   const m = getMotion(s)
+   const fx: Attrs = {
+     ...(m.sticky ? { 'data-wb-sticky': '' } : {}),
++    ...showIfAttrs(s.style.showIf),
+     ...(m.hover !== 'none' ? { 'data-wb-hover': m.hover, 'data-wb-hover-on': m.hoverTarget } : {}),
+   }
+   return (
+diff --git a/src/builder/live/runtime.ts b/src/builder/live/runtime.ts
+index 49386e1a95e0767156bd9aa5a189703b224cd26a..7d222163c6656f8b4cadb6229a0f31ea89693c0a 100644
+--- a/src/builder/live/runtime.ts
++++ b/src/builder/live/runtime.ts
+@@ -46,9 +46,11 @@ function accordions() {
+ /* ---------- tabs ---------- */
+ function tabs() {
+   for (const box of $$('[data-wb-tabs]')) {
+-    const list = $$('[data-wb-tab]', box)
++    // Only its own tabs: a panel may hold another tab box (patch 0058).
++    const own = (e: HTMLElement) => e.closest('[data-wb-tabs]') === box
++    const list = $$('[data-wb-tab]', box).filter(own)
+     if (!list.length) continue
+-    const panels = $$('[data-wb-panel]', box)
++    const panels = $$('[data-wb-panel]', box).filter(own)
+     const pick = (t: HTMLElement, focus?: boolean) => {
+       for (const o of list) {
+         const on = o === t
+@@ -323,16 +325,19 @@ function carousel() {
+     dots.forEach((d, k) => d.setAttribute('aria-label', `${L.slide} ${k + 1} / ${n}`))
+     const rtl = getComputedStyle(track).direction === 'rtl' ? -1 : 1
+     let cur = 0
++    // Several cards may fit side by side (patch 0058): a step is one card, the last stop shows the last ones.
++    const step = () => (n > 1 && Math.abs(slides[1].offsetLeft - slides[0].offsetLeft)) || track.clientWidth
++    const last = () => Math.max(0, n - Math.max(1, Math.round(track.clientWidth / (step() || 1))))
+     const mark = (i: number) => {
+       cur = i
+       dots.forEach((d, k) => (k === i ? d.setAttribute('aria-current', 'true') : d.removeAttribute('aria-current')))
+       if (prev) prev.disabled = i === 0
+-      if (next) next.disabled = i === n - 1
++      if (next) next.disabled = i >= last()
+     }
+     const go = (i: number) => {
+-      i = Math.max(0, Math.min(n - 1, i))
++      i = Math.max(0, Math.min(last(), i))
+       mark(i)
+-      const left = rtl * i * track.clientWidth
++      const left = rtl * i * step()
+       const behavior: ScrollBehavior = reducedMotion() ? 'auto' : 'smooth'
+       if (typeof track.scrollTo === 'function') track.scrollTo({ left, behavior })
+       else track.scrollLeft = left
+@@ -343,9 +348,9 @@ function carousel() {
+       () => {
+         cancelAnimationFrame(raf)
+         raf = requestAnimationFrame(() => {
+-          const w = track.clientWidth
++          const w = step()
+           if (w > 0) {
+-            const i = Math.max(0, Math.min(n - 1, Math.round(Math.abs(track.scrollLeft) / w)))
++            const i = Math.max(0, Math.min(last(), Math.round(Math.abs(track.scrollLeft) / w)))
+             if (i !== cur) mark(i)
+           }
+         })
+@@ -362,7 +367,7 @@ function carousel() {
+       e.preventDefault()
+       go(cur + (e.key === 'ArrowRight' ? rtl : -rtl))
+     })
+-    if (ui && n > 1) ui.hidden = false
++    if (ui && last() > 0) ui.hidden = false
+     track.setAttribute('aria-live', 'polite')
+     mark(0)
+     // Autoplay: off unless the section asks for it; a person's choice (the pause button) wins.
+@@ -374,7 +379,7 @@ function carousel() {
+     const sync = () => {
+       clearInterval(timer)
+       timer = 0
+-      if (!stopped && !held) timer = window.setInterval(() => go(cur === n - 1 ? 0 : cur + 1), Math.max(2, sec) * 1000)
++      if (!stopped && !held) timer = window.setInterval(() => go(cur >= last() ? 0 : cur + 1), Math.max(2, sec) * 1000)
+       track.setAttribute('aria-live', timer ? 'off' : 'polite')
+       pauseBtn.setAttribute('aria-label', stopped ? L.play : L.pause)
+       pauseBtn.textContent = stopped ? '\u25B6' : '\u275A\u275A'
+diff --git a/src/builder/sections.tsx b/src/builder/sections.tsx
+index 848f3827104972f5e9bf2a09914ebbcf766252d6..90f0bad4d7a07902508a00e0210b8549270b4c68 100644
+--- a/src/builder/sections.tsx
++++ b/src/builder/sections.tsx
+@@ -20,6 +20,7 @@ import { getMotion, motionData, useSectionMotion } from './motion'
+ import { LIVE_ANIM, LiveForm, LiveMenu } from './live/ui'
+ import { t } from './i18n'
+ import { isBlockWidget, isDynWidget } from './dynamic/model'
++import { showIfAttrs } from './dynamic/showIf'
+ import { DynWidgetView } from './dynamic/widgets'
+ import { LoopSection } from './dynamic/loop'
+ import { boundEl, useBound, withBinding } from './dynamic/menu'
+@@ -1276,6 +1277,66 @@ function AddCell({ s, grid }: { s: Section; grid: boolean }) {
+   )
+ }
+ 
++/** Is `id` this section or a container inside it? */
++const holds = (s: Section | undefined, id: string): boolean => !!s && (s.id === id || s.items.some((i) => holds(i.sub, id)))
++
++export const tabLabel = (it: Item, i: number) => it.label?.trim() || t('Tab {n}', { n: i + 1 })
++
++/**
++ * A container whose cells are tabs (content.view 'tabs', patch 0058). A cell can hold a container, so a
++ * tab holds anything, other tabs included. Without scripts every panel shows, one under the other.
++ */
++function TabCells({ s, inner, pad }: { s: Section; inner: CSSProperties; pad: ReactNode }) {
++  const b = useB()
++  const live = useLive()
++  const uid = useId()
++  const bx = getBox(s)
++  const [cur, setCur] = useState(0)
++  const sel = b.selection
++  const wanted = sel ? s.items.findIndex((i) => (sel.sectionId === s.id && sel.el === `items.${i.id}.text`) || holds(i.sub, sel.sectionId)) : -1
++  useEffect(() => {
++    if (wanted >= 0) setCur(wanted)
++  }, [wanted, sel])
++  const active = Math.min(cur, Math.max(0, s.items.length - 1))
++  return (
++    <div style={inner}>
++      {pad}
++      <div {...(live ? { 'data-wb-tabs': s.id } : {})}>
++        <div role="tablist" className="mb-6 flex gap-1 overflow-x-auto [scrollbar-width:none]" style={{ borderBottom: '1px solid var(--line)' }}>
++          {s.items.map((it, i) => (
++            <button
++              key={it.id}
++              type="button"
++              role="tab"
++              id={`${uid}t${i}`}
++              aria-controls={`${uid}p${i}`}
++              aria-selected={i === active}
++              {...(live ? { 'data-wb-tab': it.id } : {})}
++              onClick={(e) => {
++                if (live) return
++                if (!b.preview) e.stopPropagation()
++                setCur(i)
++                if (!b.preview) b.select({ sectionId: s.id, el: `items.${it.id}.text` })
++              }}
++              className="min-h-11 shrink-0 cursor-pointer whitespace-nowrap border-b-2 border-transparent px-4 text-[15.5px] font-medium text-(--muted) aria-selected:border-(--brand) aria-selected:text-(--fg)"
++            >
++              {tabLabel(it, i)}
++            </button>
++          ))}
++        </div>
++        {s.items.map((it, i) => (
++          <div key={it.id} role="tabpanel" id={`${uid}p${i}`} aria-labelledby={`${uid}t${i}`} hidden={!live && i !== active} className="grid grid-cols-1" {...(live ? { 'data-wb-panel': it.id, ...(i ? { 'data-wb-inactive': '' } : {}) } : {})}>
++            <CellBoxView s={s} item={it} index={i} row grid tall={false} />
++          </div>
++        ))}
++      </div>
++      <div style={{ marginTop: bx.gapY }}>
++        <AddCell s={s} grid />
++      </div>
++    </div>
++  )
++}
++
+ function Layout({ s }: { s: Section }) {
+   const b = useB()
+   const bx = getBox(s)
+@@ -1296,6 +1357,8 @@ function Layout({ s }: { s: Section }) {
+     position: 'relative',
+   }
+ 
++  if (s.content.view === 'tabs') return <TabCells s={s} inner={inner} pad={pad} />
++
+   if (grid) {
+     return (
+       <div style={inner}>
+@@ -1392,6 +1455,7 @@ export function NestedLayout({ parent, sub, fill }: { parent: Section; sub: Sect
+         id={live ? sub.style.cssId || sub.id : sub.style.cssId || undefined}
+         className={cn('nf', widget && '@container', !b.preview && hiddenHere && 'opacity-40', live && hideOnClass(sub.style.hideOn))}
+         data-section={sub.id}
++        {...(live ? showIfAttrs(sub.style.showIf) : {})}
+         data-selected={selected || undefined}
+         data-hint={(b.hoverSection === sub.id && !selected) || undefined}
+         style={{
+diff --git a/src/builder/store.ts b/src/builder/store.ts
+index 68996a78acc3dbebba1868be82e488941effa2c0..ddc495dc98a443224644289f85203f73dbd579e2 100644
+--- a/src/builder/store.ts
++++ b/src/builder/store.ts
+@@ -308,7 +308,7 @@ function apply(doc: DocState, a: DocAction): { doc: DocState; label: string; key
+     case 'itemPatch':
+       return {
+         doc: mapSection(doc, a.id, (s) => ({ ...s, items: s.items.map((i) => (i.id === a.itemId ? { ...i, ...a.patch } : i)) })),
+-        label: t('Link changed'),
++        label: 'label' in a.patch ? t('Tab name changed') : t('Link changed'),
+       }
+     case 'dyn':
+       return {
+diff --git a/src/builder/types.ts b/src/builder/types.ts
+index 6b725376d70aec6aa631798ca44f4ed77304ab5a..47d3a71d1f416eabf21c7d288f536f038c3be2f2 100644
+--- a/src/builder/types.ts
++++ b/src/builder/types.ts
+@@ -96,6 +96,8 @@ export interface Item {
+   sub?: Section
+   /** Layout cells holding a dynamic widget (Theme Builder): its settings. */
+   dyn?: DynSettings
++  /** Cells of a container shown as tabs (content.view 'tabs', patch 0058): the tab's name, ≤ 60 characters. */
++  label?: string
+ }
+ 
+ /** Elementor-style container settings for Flexbox / Grid sections. */
+@@ -124,6 +126,15 @@ export interface ContainerBox {
+   zIndex: number
+ }
+ 
++/** Conditional visibility (Go: webbuilder.ShowIf). `field` with a custom field name; the other sources only know set / empty. */
++export interface ShowIf {
++  what: 'field' | 'image' | 'terms' | 'archive'
++  field?: string
++  op: 'set' | 'empty' | 'is' | 'not' | 'has' | 'gt' | 'lt'
++  /** ≤ 200 characters */
++  value?: string
++}
++
+ export interface SectionStyle {
+   palette: PaletteId
+   align: 'left' | 'center'
+@@ -135,6 +146,8 @@ export interface SectionStyle {
+   bodySize?: number
+   bg?: string
+   hideOn: Device[]
++  /** Shown only when the page's post (in a post list: the card's post) passes a check (patch 0058). */
++  showIf?: ShowIf
+   cssId?: string
+   /** Custom CSS; the word `selector` targets this section. */
+   css?: string
+@@ -308,8 +321,8 @@ export type DynWidget =
+   | 'site-logo' | 'site-title' | 'site-tagline' | 'nav-menu' | 'search-form' | 'copyright'
+   | 'post-title' | 'post-content' | 'post-excerpt' | 'post-image' | 'post-meta' | 'post-terms' | 'post-date' | 'post-author' | 'author-box' | 'post-nav' | 'post-comments' | 'custom-field'
+   | 'archive-title' | 'archive-desc' | 'search-query' | 'pagination'
+-  | 'language-switcher' | 'plugin-widget'
+-  | 'dual-heading' | 'dual-button' | 'team' | 'counter' | 'circle-progress' | 'star-rating' | 'social-share' | 'before-after' | 'toc' | 'flip-box' | 'data-table'
++  | 'breadcrumbs' | 'language-switcher' | 'plugin-widget'
++  | 'dual-heading' | 'dual-button' | 'team' | 'counter' | 'circle-progress' | 'star-rating' | 'social-share' | 'before-after' | 'toc' | 'flip-box' | 'data-table' | 'icon-box' | 'toggle' | 'logo-carousel' | 'content-carousel'
+   | 'shop-products' | 'shop-categories' | 'shop-add-to-cart' | 'shop-cart' | 'shop-mini-cart' | 'shop-notices' | 'shop-cart-page' | 'shop-checkout-page' | 'shop-account' | 'shop-account-page' | 'shop-wishlist'
+   | 'product-title' | 'product-images' | 'product-price' | 'product-add-to-cart' | 'product-rating' | 'product-stock' | 'product-meta' | 'product-short-desc' | 'product-content' | 'product-tabs' | 'product-related' | 'product-upsells' | 'product-sale-badge'
+   | 'shop-archive-products' | 'shop-archive-title' | 'shop-archive-desc' | 'shop-breadcrumb' | 'shop-filters'
+@@ -364,6 +377,12 @@ export interface DynSettings {
+   max?: number
+   /** social-share */
+   networks?: string[]
++  /** icon-box: an icon name (icons.ts) or an image URL */
++  icon?: string
++  /** icon-box */
++  hover?: 'none' | 'lift' | 'border' | 'fill'
++  /** carousels: seconds per step, 0 = off, ≤ 60 */
++  autoplay?: number
+   /** data-table: a line per row, cells separated by |; the first line is the heading, ≤ 20000 */
+   table?: string
+   /** language-switcher: a select; shop-cart: the mini cart in a disclosure panel */
+@@ -410,6 +429,8 @@ export interface DynSettings {
+ 
+ /** Section.content keys of a 'loop' section (all strings); card = items[0].sub, grid = section.grid. */
+ export interface LoopContent {
++  /** how the cards are laid out, default grid (patch 0058) */
++  view?: 'grid' | 'list' | 'carousel' | 'timeline'
+   source?: 'main' | 'query' | 'related'
+   postType?: string
+   /** '1'…'24' */

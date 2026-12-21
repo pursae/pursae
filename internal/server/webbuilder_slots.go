@@ -351,6 +351,22 @@ func (r *wbSlotResolver) Text(slot webbuilder.SlotName, a webbuilder.SlotArgs) (
 	switch slot {
 	case webbuilder.SlotPostField:
 		return e.fieldText(p, a.Field, a.Meta)
+	case webbuilder.SlotPostMatch:
+		if a.Field == "" || a.Match == "" {
+			return "", false
+		}
+		val, has := e.fieldText(p, a.Field, false)
+		if !has {
+			has = e.fieldURL(p, a.Field, false) != "" // an image or a link
+		}
+		if on, isBool := e.fieldValue(p, a.Field, false).(bool); isBool { // a true / false field
+			val, has = "0", on
+			if on {
+				val = "1"
+			}
+		}
+		ok := webbuilder.MatchValue(a.Match, val, has)
+		return "1", ok
 	case webbuilder.SlotPostTitleText:
 		// The title as stored (a design's own text: no texturizing, no title filters).
 		t := strings.TrimSpace(html.UnescapeString(p.Title))
@@ -414,6 +430,9 @@ func (r *wbSlotResolver) HTML(slot webbuilder.SlotName, a webbuilder.SlotArgs) (
 			return string(v.ArchiveDesc), v.ArchiveDesc != ""
 		}
 		return "", false
+	case webbuilder.SlotSiteBreadcrumbs:
+		out := e.breadcrumbs(a.Sep)
+		return out, out != ""
 	case webbuilder.SlotLoopPagination:
 		out := e.pagination()
 		return out, out != ""
@@ -864,6 +883,43 @@ func wbPrevNext(lb *links.Builder, base string, current, total int) string {
 		<h2 class="screen-reader-text">Posts pagination</h2>
 		<div class="nav-links">` + strings.Join(out, "\n") + `</div>
 	</nav>`
+}
+
+// breadcrumbs is the trail of the request: Pursae SEO's (names, blog page and primary category as
+// set there), or the store's on a store view. Empty on the front page.
+func (e *wbSlotEnv) breadcrumbs(sep string) string {
+	if e.s == nil || e.v == nil || e.v.Q == nil {
+		return ""
+	}
+	if fv := gooViewFrom(e.c); fv != nil && e.s.gooOn() {
+		return e.s.gooL10n(e.c, e.s.gooBreadcrumb(e.c, fv))
+	}
+	trail := e.s.seogoCtxFor(e.ctx, e.v.Q).breadcrumbs()
+	if len(trail) < 2 {
+		return ""
+	}
+	if sep == "" {
+		sep = "/"
+	}
+	var b strings.Builder
+	b.WriteString(`<ol class="wb-crumbs">`)
+	for i, c := range trail {
+		b.WriteString("<li>")
+		switch {
+		case i == len(trail)-1:
+			b.WriteString(`<span aria-current="page">` + html.EscapeString(c.Name) + `</span>`)
+		case c.URL != "":
+			b.WriteString(`<a href="` + html.EscapeString(c.URL) + `">` + html.EscapeString(c.Name) + `</a>`)
+		default:
+			b.WriteString(html.EscapeString(c.Name))
+		}
+		if i < len(trail)-1 {
+			b.WriteString(`<span aria-hidden="true">` + html.EscapeString(sep) + `</span>`)
+		}
+		b.WriteString("</li>")
+	}
+	b.WriteString("</ol>")
+	return b.String()
 }
 
 // comments is the theme's comments template for the singular post ("" when the theme has none).

@@ -88,7 +88,8 @@ func init() {
 	})
 	wpgo.RegisterBlock(wpgo.Block{Name: "badge", Title: "Gopher Badge", Description: "A small badge rendered by the ui-demo plugin.",
 		Icon: "awards", Keywords: []string{"badge", "gopher"}, Attributes: badgeFields, Render: badge})
-	wpgo.RegisterBuilderWidget(wpgo.BuilderWidget{ID: "badge", Title: "Gopher Badge", Icon: "awards", Category: "Gopher", Version: "1.0.0", Controls: badgeFields, Render: badge})
+	wpgo.EnqueueStyle(wpgo.Style{Handle: "badge", Src: "badge.css", Where: wpgo.Widget})
+	wpgo.RegisterBuilderWidget(wpgo.BuilderWidget{ID: "badge", Title: "Gopher Badge", Icon: "awards", Category: "Gopher", Version: "1.0.0", Controls: badgeFields, Styles: []string{"badge"}, Render: badge})
 }
 
 func main() {}

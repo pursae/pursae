@@ -1354,6 +1354,7 @@ existing elements with `data-wb-*` attributes, so the sanitizer allowlist of §8
 | `data-wb-menu-loc="<location>"` | a link list | repeats its `data-wb-loop-item` (`<a data-wb-slot="menu.url"><span data-wb-slot="menu.label">`) per menu item, depth first (three levels; a sub-item's link has class `wb-menu-d<level>`, a parent's `has-children`) |
 | `data-wb-loop-part="1/2"` \| `"2/2"` | a `data-wb-menu-loc` list | first / second half of the items (split-logo navs) |
 | `data-wb-format`, `data-wb-size`, `data-wb-tax`, `data-wb-sep`, `data-wb-words`, `data-wb-field` | a slot element | `Item.dyn` values; the server re-validates them (§11.4 rules) |
+| `data-wb-match` | a `post.match` element | the check of the field `data-wb-field`: `set`, `empty`, or `is:`, `not:`, `has:`, `gt:`, `lt:` with a value (≤ 200 characters) |
 | `data-wb-search` | `<form method="get" action="<home>/">` | search form; one `<input type="search" name="s">` |
 | `data-wb-item="<item id>"` | a slot element of a Commerce, plugin or language-switcher widget | the cell whose `Item.dyn` the server reads from the **stored** doc (§11.12); an id the doc does not have gets the widget defaults |
 | `data-wb-text="<text slot>"` | any element (code bindings) | only the element's first direct text that is not blank takes the slot's value (escaped), its white space and other children stay |
@@ -1386,12 +1387,14 @@ Slots:
 |------|------|-------|
 | `site.title`, `site.tagline` | text | `blogname`, `blogdescription` |
 | `site.url` | attr | `href` = the home page in the request language (`links.Front()`: `/fr/` with Pursae Multi Language) |
+| `site.breadcrumbs` | html | `<ol class="wb-crumbs">` from the home page to the page being viewed (Pursae SEO's trail, or the store's); empty on the front page |
 | `site.languages` | html | the Pursae Multi Language switcher (§11.12); empty while it is off |
 | `plugin.widget` | html | the widget a plugin registered, rendered per request from the stored cell (`data-wb-item`); empty while the plugin is off |
 | `site.logo` | attr | `img` attributes of `custom_logo` (`attachmentImage`) |
 | `site.year` | text | current year in the site time zone |
 | `menu.label` | text | menu item label |
 | `post.field` | text | Pursae Custom Fields value of the post named by `data-wb-field` (`[A-Za-z0-9_-]{1,64}`), a field some field group defines; with `data-wb-meta` (code bindings) also the post meta string of a site import's field name (`design_<n>`, `list<n>_<k>`, …) |
+| `post.match` | text | `1` when the custom field passes `data-wb-match`; used with `data-wb-if` for `SectionStyle.showIf` |
 | `post.field-url` | attr | `href` (`src` on `<img>`) from a URL, link or image field named by `data-wb-field` |
 | `menu.url` | attr | `href`; the current item also gets `aria-current="page"` and class `is-current` |
 | `menu.link` | attr | `href` and `target` only (a code section's menu: the design's active-link rule marks the current item) |

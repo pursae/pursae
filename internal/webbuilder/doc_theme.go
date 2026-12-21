@@ -287,6 +287,7 @@ func (v *validator) loop(s *Section, path string) {
 		}
 	}
 	v.enum(cp(LoopPagination), "loopPaging", c[LoopPagination])
+	v.enum(cp(LoopView), "loopView", c[LoopView])
 	if utf8.RuneCountInString(c[LoopEmpty]) > MaxDynEmptyRunes {
 		v.add(cp(LoopEmpty), VErrTooLong, fmt.Sprintf("longer than %d characters", MaxDynEmptyRunes))
 	}
@@ -316,6 +317,11 @@ func (v *validator) contentWidget(d *DynSettings, path string) {
 	long(ptr(path, "accent"), d.Accent, MaxDynTextRunes)
 	long(ptr(path, "sub"), d.Sub, MaxDynSubRunes)
 	long(ptr(path, "table"), d.Table, MaxDynTableRunes)
+	v.icon(ptr(path, "icon"), d.Icon)
+	v.enum(ptr(path, "hover"), "dynHover", d.Hover)
+	if a := d.Autoplay; a != nil && (math.IsNaN(*a) || *a < 0 || *a > MaxDynAutoplay) {
+		v.add(ptr(path, "autoplay"), VErrEnum, fmt.Sprintf("autoplay must be 0…%d", MaxDynAutoplay))
+	}
 	if len(d.Rows) > MaxDynRows {
 		v.add(ptr(path, "rows"), VErrTooMany, fmt.Sprintf("more than %d entries", MaxDynRows))
 		return

@@ -453,6 +453,8 @@ export interface PluginWidget {
   category?: string
   version?: string
   controls: PluginWidgetControl[]
+  /** the widget's own stylesheets, for the canvas */
+  styles?: string[]
 }
 
 /** PUT routes.kitTrust(slug) answer. */
@@ -735,8 +737,8 @@ export const DYN_WIDGETS = [
   'site-logo', 'site-title', 'site-tagline', 'nav-menu', 'search-form', 'copyright',
   'post-title', 'post-content', 'post-excerpt', 'post-image', 'post-meta', 'post-terms', 'post-date', 'post-author', 'author-box', 'post-nav', 'post-comments', 'custom-field',
   'archive-title', 'archive-desc', 'search-query', 'pagination',
-  'language-switcher', 'plugin-widget',
-  'dual-heading', 'dual-button', 'team', 'counter', 'circle-progress', 'star-rating', 'social-share', 'before-after', 'toc', 'flip-box', 'data-table',
+  'breadcrumbs', 'language-switcher', 'plugin-widget',
+  'dual-heading', 'dual-button', 'team', 'counter', 'circle-progress', 'star-rating', 'social-share', 'before-after', 'toc', 'flip-box', 'data-table', 'icon-box', 'toggle', 'logo-carousel', 'content-carousel',
   'shop-products', 'shop-categories', 'shop-add-to-cart', 'shop-cart', 'shop-mini-cart', 'shop-notices', 'shop-cart-page', 'shop-checkout-page', 'shop-account', 'shop-account-page', 'shop-wishlist',
   'product-title', 'product-images', 'product-price', 'product-add-to-cart', 'product-rating', 'product-stock', 'product-meta', 'product-short-desc', 'product-content', 'product-tabs', 'product-related', 'product-upsells', 'product-sale-badge',
   'shop-archive-products', 'shop-archive-title', 'shop-archive-desc', 'shop-breadcrumb', 'shop-filters',
@@ -809,6 +811,12 @@ export interface DynSettings {
   max?: number
   /** social-share */
   networks?: string[]
+  /** icon-box: an icon name or an image URL */
+  icon?: string
+  /** icon-box */
+  hover?: 'none' | 'lift' | 'border' | 'fill'
+  /** carousels: seconds per step, 0 = off, ≤ 60 */
+  autoplay?: number
   /** data-table: a line per row, cells separated by |; the first line is the heading, ≤ 20000 */
   table?: string
   /** language-switcher: a select; shop-cart: the mini cart in a disclosure panel */
@@ -866,6 +874,8 @@ export const DYN_FORMAT_PATTERN = /^[A-Za-z ,.:/-]{1,32}$/
 
 /** Section.content keys of a 'loop' section (all strings); card = items[0].sub, grid = section.grid. */
 export interface LoopContent {
+  /** how the cards are laid out, default grid */
+  view?: 'grid' | 'list' | 'carousel' | 'timeline'
   source?: 'main' | 'query' | 'related'
   postType?: string
   /** '1'…'24' */
@@ -907,6 +917,7 @@ export const DYN_ATTR = {
   sep: 'data-wb-sep',
   words: 'data-wb-words',
   field: 'data-wb-field',
+  match: 'data-wb-match',
   search: 'data-wb-search',
   item: 'data-wb-item',
 } as const
@@ -924,6 +935,8 @@ export const SLOTS = {
   'menu.label': 'text',
   'menu.url': 'attr',
   'menu.link': 'attr',
+  'post.match': 'text',
+  'site.breadcrumbs': 'html',
   'post.field': 'text',
   'post.field-url': 'attr',
   'post.field-html': 'html',

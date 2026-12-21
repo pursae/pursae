@@ -4,7 +4,9 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"github.com/gin-gonic/gin"
 	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"os"
 	"os/exec"
@@ -97,8 +99,9 @@ func uiDemoPackage(t *testing.T) []byte {
 	}
 	wasm, _ := os.ReadFile(out)
 	manifest, _ := os.ReadFile("../../examples/plugins/ui-demo/plugin.json")
+	css, _ := os.ReadFile("../../examples/plugins/ui-demo/assets/badge.css")
 	var buf bytes.Buffer
-	if err := plugins.WritePackage(&buf, manifest, wasm, nil, nil); err != nil {
+	if err := plugins.WritePackage(&buf, manifest, wasm, map[string][]byte{"assets/badge.css": css}, nil); err != nil {
 		t.Fatal(err)
 	}
 	return buf.Bytes()
@@ -122,6 +125,18 @@ func TestPluginUIAdminPageDashboardMetaBoxAndBlock(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, _ = srv.store.Pool.Exec(ctx, `UPDATE plugins SET status = 'active', permissions = $2 WHERE slug = $1`, m.Slug, raw)
+
+	// The Web Builder widget's stylesheet: once per response, next to the widget, on no other page.
+	wc, _ := gin.CreateTestContext(httptest.NewRecorder())
+	if tags := srv.pluginWidgetAssets(wc, "ui-demo/badge"); !strings.Contains(tags, "/assets/badge.css") || !strings.Contains(tags, "rel='stylesheet'") {
+		t.Errorf("widget assets = %q", tags)
+	}
+	if tags := srv.pluginWidgetAssets(wc, "ui-demo/badge"); tags != "" {
+		t.Errorf("a second widget printed the assets again: %q", tags)
+	}
+	if tags := string(srv.pluginStyleTags("front", "")); strings.Contains(tags, "badge.css") {
+		t.Errorf("every page loads the widget's stylesheet: %s", tags)
+	}
 
 	// Admin page: in the Tools menu, a nonce-protected form, notices from the plugin.
 	code, body, _ := get(t, c, base+"/wp-admin/admin?page=ui-demo")
