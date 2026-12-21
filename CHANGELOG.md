@@ -22,6 +22,10 @@ under a new `## [x.y.z] - YYYY-MM-DD` heading, which `tools/release.sh` publishe
   notification that leaves the page usable, with a fade, slide or zoom. Existing popups look as before.
 - **Web Builder: light mode.** The builder menu switches the editor's interface between dark and light. The page
   keeps its own colours, and the browser remembers the choice.
+- **Web Builder: product cards.** Product lists can choose the parts of their card and their order, and show as a
+  grid, a list or a carousel.
+- **Web Builder: product filters, account and wishlist widgets.** The filters include availability, which also
+  works on the shop as `?stock_status=`.
 - **Web Builder: custom forms.** A form design whose fields you choose: 13 field types, half-width fields,
   conditions, own error messages and file uploads that are attached to the notification email.
 - **Web Builder forms: mailing lists and checkout.** A form can add its sender to Mailchimp, Brevo, MailerLite or

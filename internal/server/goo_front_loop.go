@@ -588,6 +588,9 @@ func (s *Server) gooLoopItem(c *gin.Context, p *gooProduct, i, cols int) string 
 			pos = "last"
 		}
 	}
+	if parts := c.GetStringSlice(ctxWBCard); len(parts) > 0 {
+		return s.wbLoopCard(c, p, pos, parts)
+	}
 	link := s.gooPermalink(ctx, p)
 	var b strings.Builder
 	b.WriteString(`<li class="` + s.gooProductClasses(c, p, strings.TrimSpace(pos)) + `">`)
@@ -787,6 +790,9 @@ func (s *Server) gooApplyFilters(c *gin.Context, q *gooProductQuery) {
 	if mp := s.gooParseAmount(v.Get("max_price")); mp != nil {
 		q.MaxPrice = mp
 	}
+	if st := v.Get("stock_status"); containsStr(gooStockStatuses, st) {
+		q.StockStatus = st
+	}
 	// Layered nav filters: the keys are read in a stable order and capped, and each key's comma list is
 	// deduplicated, capped and resolved in one query, so a long URL cannot fan out into thousands of
 	// term lookups and product query conditions.
@@ -930,7 +936,7 @@ func (s *Server) gooArchiveHTML(c *gin.Context, fv *gooFrontView) string {
 // gooFiltered reports whether the request carries catalog filters.
 func gooFiltered(c *gin.Context) bool {
 	for k := range c.Request.URL.Query() {
-		if k == "min_price" || k == "max_price" || k == "rating_filter" || strings.HasPrefix(k, "filter_") {
+		if k == "min_price" || k == "max_price" || k == "rating_filter" || k == "stock_status" || strings.HasPrefix(k, "filter_") {
 			return true
 		}
 	}
@@ -1220,7 +1226,7 @@ func (s *Server) gooFilterBase(c *gin.Context) string {
 
 // gooFilterLinkArgs are the query args a filter link carries over besides the layered nav selection,
 // as WC_Widget::get_current_page_url does (plus the Multi Language lang arg).
-var gooFilterLinkArgs = []string{"min_price", "max_price", "orderby", "rating_filter", "s", "post_type", "product_cat", "product_tag", "lang"}
+var gooFilterLinkArgs = []string{"min_price", "max_price", "orderby", "rating_filter", "stock_status", "s", "post_type", "product_cat", "product_tag", "lang"}
 
 // gooFilterLinkArgLen bounds one carried arg, so a long junk value is not repeated in every widget link.
 const gooFilterLinkArgLen = 256
@@ -1418,6 +1424,9 @@ func (s *Server) gooWidgetActiveFilters(c *gin.Context, title string) string {
 				items = append(items, `<li class="chosen"><a rel="nofollow" aria-label="Remove filter" href="`+gooEsc(s.gooFilterLink(c, map[string]string{"rating_filter": ""}))+`">Rated `+strconv.Itoa(n)+` out of 5</a></li>`)
 			}
 		}
+	}
+	if st := v.Get("stock_status"); gooStockLabels[st] != "" {
+		items = append(items, `<li class="chosen"><a rel="nofollow" aria-label="Remove filter" href="`+gooEsc(s.gooFilterLink(c, map[string]string{"stock_status": ""}))+`">`+gooStockLabels[st]+`</a></li>`)
 	}
 	if len(items) == 0 {
 		return ""

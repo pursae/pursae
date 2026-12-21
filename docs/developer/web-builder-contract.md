@@ -1684,6 +1684,19 @@ Patch `0054`; additive. The form design `custom` draws the fields of the content
 - `error` replaces the general message of a 422 answer. `data.fields` can also say `too_large` (files).
 - `formList` (`mailchimp brevo mailerlite hubspot`) and `formProduct` (a product ID) work in every form section.
 
+### 11.16 Store cards, filters and account
+
+Patch `0055`; additive.
+
+- `shop-products` and `shop-archive-products` take `card` (`image badge category title rating price stock excerpt
+  button extras`, in order; empty = the store's card) and `view` (`grid list carousel`, published as the class
+  `wb-view-<view>`). An archive with a `card` runs the archive query a second time.
+- `shop-filters` (group `shop-archive`, slot `shop.filters`): `filters` (`active search categories price attributes
+  rating stock`, in order; empty = all).
+- `shop-account` (`shop.account`): `dropdown`. A guest gets a link only, so the page stays cacheable.
+- `shop-account-page` (`shop.account-page`): rendered on the My account store view only.
+- `shop-wishlist` (`shop.wishlist`): `list`. Empty while the Wishlist extension is off.
+
 ### 11.13 Site layout
 
 Patch `0048-site-layout.patch`. A `layout` template is one doc for the top and the bottom of every

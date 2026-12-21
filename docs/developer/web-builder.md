@@ -219,6 +219,17 @@ JavaScript the number and both photos still show, and the table of contents stay
 Widgets of active plugins are listed in the same panel under their own category; see
 [Web Builder widgets](plugins/admin-ui.md#web-builder-widgets).
 
+### Store widgets
+
+**Products** and **Archive products** can design their card: choose its parts (photo, sale badge, category, title,
+rating, price, stock, short description, button, wishlist and compare) and their order, and show the products as a
+grid, a list or a carousel. Without a design they use the store's own card.
+
+**Product filters** (product archives) shows the store's filters in the order you choose: active filters, search,
+categories, price, attributes, rating and availability (`?stock_status=instock`). **Account menu**, **My account**
+(the whole account, on the My account page only) and **Wishlist** (a link with the number of products, or the list)
+complete the set.
+
 ### Custom forms
 
 The **Custom form** design has a field editor: text, email, phone, web address, number, date, long text, lists,
@@ -266,9 +277,6 @@ Not in the builder (yet):
 - Archives of Pursae Custom Fields taxonomies are not routed, so conditions on them match nothing.
 - **Forms**: only the Custom form design has a field editor; the others keep their designed fields. There are no
   auto-replies, and a payment goes through the store's checkout, not the form itself.
-- Pursae Commerce: product templates and widgets exist (Theme Builder), but not a product loop
-  card designed widget by widget (the products grid uses the store's own cards), filters or the
-  account page as a widget.
 - A colour picker in the editor that writes design tokens: the tokens themselves exist (below), but the
   editor's own colour and font fields still write fixed values; use a global class or
   `var(--wb-color-primary)` in custom CSS to follow one. Breakpoints are fixed.

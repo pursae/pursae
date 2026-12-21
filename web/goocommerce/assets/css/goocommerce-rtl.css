@@ -1751,3 +1751,98 @@ details.goo-installments summary{cursor:pointer;font-weight:600}
 .goo-pay-page .goo-pay-secure{margin:1em 0 .5em;font-size:.9em;opacity:.8}
 .goo-pay-page .goo-pay-redirect{margin:0 0 1em}
 @media (max-width:600px){.goo-pay-page iframe.goo-pay-frame{min-height:720px}}
+
+/* Web Builder product cards and views (webbuilder_shop_widgets.go) */
+.woocommerce ul.products li.product.wb-card {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: 0.5em;
+}
+.woocommerce ul.products li.product.wb-card > * {
+	margin: 0;
+}
+.woocommerce ul.products li.product .wb-card-image {
+	position: relative;
+	align-self: stretch;
+}
+.woocommerce ul.products li.product .wb-card-category,
+.woocommerce ul.products li.product .wb-card-excerpt {
+	font-size: 0.875em;
+}
+/* The badge stays on the photo: a scrolling list clips what sticks out. */
+.woocommerce ul.products li.product.wb-card .onsale,
+.wb-view-carousel .woocommerce ul.products li.product .onsale {
+	margin: 0.5em;
+}
+.wb-view-carousel .woocommerce ul.products {
+	display: flex;
+	flex-wrap: nowrap;
+	gap: 1.5em;
+	overflow-x: auto;
+	scroll-snap-type: x mandatory;
+}
+.wb-view-carousel .woocommerce ul.products::before,
+.wb-view-carousel .woocommerce ul.products::after {
+	display: none;
+}
+.wb-view-carousel .woocommerce ul.products li.product {
+	flex: 0 0 clamp(200px, 23%, 340px);
+	width: auto;
+	float: none;
+	margin: 0;
+	scroll-snap-align: start;
+}
+.wb-view-list .woocommerce ul.products {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 1.5em;
+}
+.wb-view-list .woocommerce ul.products::before,
+.wb-view-list .woocommerce ul.products::after {
+	display: none;
+}
+.wb-view-list .woocommerce ul.products li.product {
+	display: block;
+	width: auto;
+	float: none;
+	margin: 0;
+	min-height: 140px;
+	padding-inline-start: 164px;
+	position: relative;
+}
+.wb-view-list .woocommerce ul.products li.product > * + * {
+	margin-top: 0.4em;
+}
+.wb-view-list .woocommerce ul.products li.product img {
+	position: absolute;
+	inset-block-start: 0;
+	inset-inline-start: 0;
+	width: 140px;
+	height: 140px;
+	object-fit: cover;
+	margin: 0;
+}
+.wb-view-list .woocommerce ul.products li.product .wb-card-image {
+	position: static;
+}
+.wb-shop-filters {
+	display: grid;
+	gap: 1.75em;
+}
+.wb-shop-filters .widget-title {
+	font-size: 1em;
+	margin: 0 0 0.6em;
+}
+.wb-shop-filters ul {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+}
+.wb-shop-filters ul ul {
+	padding-inline-start: 1em;
+}
+.wb-shop-filters .current-cat > a,
+.wb-shop-filters .chosen > a {
+	font-weight: 700;
+}

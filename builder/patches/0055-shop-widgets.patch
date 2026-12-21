@@ -1,0 +1,431 @@
+diff --git a/src/builder/dynamic/model.ts b/src/builder/dynamic/model.ts
+index f3beaf69bb0aaff38e3a28f26bbae8984a5800a3..64d45bbe518d4f2e35d2032d90be8ab251907f64 100644
+--- a/src/builder/dynamic/model.ts
++++ b/src/builder/dynamic/model.ts
+@@ -57,6 +57,7 @@ import {
+   Gift,
+   Layers,
+   type LucideIcon,
++  CircleUserRound, Heart, SlidersHorizontal,
+ } from 'lucide-react'
+ import type { CellType, DynSettings, DynWidget, LoopContent, Payload } from '../types'
+ import type { PluginWidgetInfo } from './types'
+@@ -69,9 +70,9 @@ export const DYN_WIDGETS: readonly DynWidget[] = [
+   'archive-title', 'archive-desc', 'search-query', 'pagination',
+   'language-switcher', 'plugin-widget',
+   'dual-heading', 'dual-button', 'team', 'counter', 'circle-progress', 'star-rating', 'social-share', 'before-after', 'toc', 'flip-box', 'data-table',
+-  'shop-products', 'shop-categories', 'shop-add-to-cart', 'shop-cart', 'shop-mini-cart', 'shop-notices', 'shop-cart-page', 'shop-checkout-page',
++  'shop-products', 'shop-categories', 'shop-add-to-cart', 'shop-cart', 'shop-mini-cart', 'shop-notices', 'shop-cart-page', 'shop-checkout-page', 'shop-account', 'shop-account-page', 'shop-wishlist',
+   'product-title', 'product-images', 'product-price', 'product-add-to-cart', 'product-rating', 'product-stock', 'product-meta', 'product-short-desc', 'product-content', 'product-tabs', 'product-related', 'product-upsells', 'product-sale-badge',
+-  'shop-archive-products', 'shop-archive-title', 'shop-archive-desc', 'shop-breadcrumb',
++  'shop-archive-products', 'shop-archive-title', 'shop-archive-desc', 'shop-breadcrumb', 'shop-filters',
+ ]
+ 
+ /** Pursae Commerce widgets (contract §11.12): the server reads their settings from the stored doc (data-wb-item). */
+@@ -140,6 +141,9 @@ export const DYN_DEFS: Record<DynWidget, DynWidgetDef> = {
+   'shop-notices': { label: t('Store notices'), icon: Bell, group: 'shop', defaults: {} },
+   'shop-cart-page': { label: t('Cart'), icon: ShoppingCart, group: 'shop', defaults: {} },
+   'shop-checkout-page': { label: t('Checkout'), icon: CreditCard, group: 'shop', defaults: {} },
++  'shop-account': { label: t('Account menu'), icon: CircleUserRound, group: 'shop', defaults: { dropdown: true } },
++  'shop-account-page': { label: t('My account'), icon: UserSquare, group: 'shop', defaults: {} },
++  'shop-wishlist': { label: t('Wishlist'), icon: Heart, group: 'shop', defaults: { list: false } },
+   'product-title': { label: t('Product title'), icon: Heading1, group: 'product', defaults: { tag: 'h1', link: false } },
+   'product-images': { label: t('Product images'), icon: Images, group: 'product', defaults: { gallery: true, size: 'large' } },
+   'product-price': { label: t('Product price'), icon: Tag, group: 'product', defaults: {} },
+@@ -157,6 +161,7 @@ export const DYN_DEFS: Record<DynWidget, DynWidgetDef> = {
+   'shop-archive-title': { label: t('Archive title'), icon: Store, group: 'shop-archive', defaults: { tag: 'h1' } },
+   'shop-archive-desc': { label: t('Archive description'), icon: ReceiptText, group: 'shop-archive', defaults: {} },
+   'shop-breadcrumb': { label: t('Breadcrumb'), icon: Waypoints, group: 'shop-archive', defaults: {} },
++  'shop-filters': { label: t('Product filters'), icon: SlidersHorizontal, group: 'shop-archive', defaults: {} },
+ }
+ 
+ export const dynLabel = (w: DynWidget) => DYN_DEFS[w].label
+@@ -165,9 +170,9 @@ export const dynLabel = (w: DynWidget) => DYN_DEFS[w].label
+ const BLOCK_WIDGETS = new Set<string>([
+   'dual-heading', 'dual-button', 'team', 'counter', 'circle-progress', 'star-rating', 'social-share', 'before-after', 'toc', 'flip-box', 'data-table',
+   'plugin-widget', 'post-content', 'post-image', 'author-box', 'post-nav', 'post-comments', 'search-form', 'pagination',
+-  'shop-products', 'shop-categories', 'shop-mini-cart', 'shop-notices', 'shop-cart-page', 'shop-checkout-page',
++  'shop-products', 'shop-categories', 'shop-mini-cart', 'shop-notices', 'shop-cart-page', 'shop-checkout-page', 'shop-account', 'shop-account-page', 'shop-wishlist',
+   'product-images', 'product-add-to-cart', 'product-short-desc', 'product-content', 'product-tabs', 'product-related', 'product-upsells', 'product-meta',
+-  'shop-archive-products', 'shop-archive-desc',
++  'shop-archive-products', 'shop-archive-desc', 'shop-filters',
+ ])
+ export const isBlockWidget = (v: string) => BLOCK_WIDGETS.has(v)
+ 
+diff --git a/src/builder/dynamic/shop-inspector.tsx b/src/builder/dynamic/shop-inspector.tsx
+index 8e0cb2e97aec1241f28b46b4491ee236266b1f9e..756e930c149875e569429a64418319ea9d60dc67 100644
+--- a/src/builder/dynamic/shop-inspector.tsx
++++ b/src/builder/dynamic/shop-inspector.tsx
+@@ -5,7 +5,9 @@ import { Toggle, cn } from '../ui'
+ import { Ctl, Panel, Select, Slider, inputCls } from '../StudioPanel'
+ import { t } from '../i18n'
+ import { useDynamic } from './ctx'
++import { ArrowDown, ArrowUp } from 'lucide-react'
+ import { DYN_DEFS, isDynWidget } from './model'
++import { SHOP_CARD_DEFAULT, SHOP_CARD_LABELS, SHOP_FILTER_IDS, SHOP_FILTER_LABELS } from './shop-options'
+ 
+ /* Inspector of the Pursae Commerce widgets and the language switcher (contract §11.12). */
+ 
+@@ -38,6 +40,37 @@ function IdList({ value, onChange, placeholder }: { value: string; onChange: (v:
+   )
+ }
+ 
++/** Checkboxes of an ordered list: the chosen ones first, each movable. */
++function OrderedPicks<K extends string>({ labels, value, onChange }: { labels: Record<K, string>; value: K[]; onChange: (v: K[]) => void }) {
++  const all = Object.keys(labels) as K[]
++  const swap = (i: number, j: number) => onChange(value.map((x, k) => (k === i ? value[j] : k === j ? value[i] : x)))
++  return (
++    <div className="space-y-0.5">
++      {[...value, ...all.filter((k) => !value.includes(k))].map((k) => {
++        const i = value.indexOf(k)
++        return (
++          <div key={k} className="flex h-7 items-center gap-1 text-[12px] text-ink-200">
++            <label className="flex min-w-0 flex-1 items-center gap-2">
++              <input type="checkbox" checked={i >= 0} onChange={() => onChange(i >= 0 ? value.filter((x) => x !== k) : [...value, k])} className="accent-[var(--color-accent)]" />
++              <span className="truncate">{labels[k]}</span>
++            </label>
++            {i >= 0 && (
++              <>
++                <button type="button" aria-label={t('Move up')} disabled={!i} onClick={() => swap(i - 1, i)} className="grid size-6 place-items-center rounded text-ink-500 hover:text-ink-200 disabled:opacity-30">
++                  <ArrowUp size={12} />
++                </button>
++                <button type="button" aria-label={t('Move down')} disabled={i === value.length - 1} onClick={() => swap(i, i + 1)} className="grid size-6 place-items-center rounded text-ink-500 hover:text-ink-200 disabled:opacity-30">
++                  <ArrowDown size={12} />
++                </button>
++              </>
++            )}
++          </div>
++        )
++      })}
++    </div>
++  )
++}
++
+ const PRODUCT_WIDGETS = new Set(['shop-add-to-cart', 'product-title', 'product-images', 'product-price', 'product-add-to-cart', 'product-rating', 'product-stock', 'product-meta', 'product-short-desc', 'product-content', 'product-tabs', 'product-related', 'product-upsells', 'product-sale-badge'])
+ 
+ /** Settings of a cell holding a shop, product or language-switcher widget. */
+@@ -174,6 +207,45 @@ export function ShopCellPanel({ s, item }: { s: Section; item: Item }) {
+           <IdList value={d.tags ?? ''} onChange={(v) => set({ tags: v || undefined })} />
+         </Ctl>
+       )}
++      {(w === 'shop-products' || w === 'shop-archive-products') && (
++        <>
++          <Ctl label={t('View')}>
++            <Select
++              value={d.view ?? 'grid'}
++              onChange={(v) => set({ view: v === 'grid' ? undefined : v })}
++              options={[
++                { value: 'grid', label: t('Grid') },
++                { value: 'list', label: t('List') },
++                { value: 'carousel', label: t('Carousel') },
++              ]}
++            />
++          </Ctl>
++          <Ctl label={t('Design the card')}>
++            <Toggle on={!!d.card?.length} onChange={(v) => set({ card: v ? [...SHOP_CARD_DEFAULT] : undefined })} />
++          </Ctl>
++          {!!d.card?.length && <OrderedPicks labels={SHOP_CARD_LABELS} value={d.card} onChange={(v) => v.length && set({ card: v })} />}
++        </>
++      )}
++      {w === 'shop-filters' && (
++        <>
++          <OrderedPicks labels={SHOP_FILTER_LABELS} value={d.filters?.length ? d.filters : SHOP_FILTER_IDS} onChange={(v) => v.length && set({ filters: v })} />
++          <Hint>{t('The filters work on the shop and on product categories. A filter with nothing to choose is hidden.')}</Hint>
++        </>
++      )}
++      {w === 'shop-account' && (
++        <Ctl label={t('Open from an icon')}>
++          <Toggle on={d.dropdown !== false} onChange={(v) => set({ dropdown: v })} />
++        </Ctl>
++      )}
++      {w === 'shop-account-page' && <Hint>{t('Shows the account on the My account page only. Design the My account page around it.')}</Hint>}
++      {w === 'shop-wishlist' && (
++        <>
++          <Ctl label={t('Show the whole list')}>
++            <Toggle on={!!d.list} onChange={(v) => set({ list: v })} />
++          </Ctl>
++          <Hint>{t('Needs the Wishlist extension of Pursae Commerce.')}</Hint>
++        </>
++      )}
+       {PRODUCT_WIDGETS.has(w) && (
+         <>
+           <Ctl label={t('Product')}>
+diff --git a/src/builder/dynamic/shop-options.ts b/src/builder/dynamic/shop-options.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..3ac39399eeec5954fd9d001535585d045c3a93b8
+--- /dev/null
++++ b/src/builder/dynamic/shop-options.ts
+@@ -0,0 +1,28 @@
++import { t } from '../i18n'
++import type { ShopCardPart, ShopFilter } from '../types'
++
++/** Parts of a product card and boxes of the filter widget (contract §11.16, patch 0055). */
++export const SHOP_CARD_LABELS: Record<ShopCardPart, string> = {
++  image: t('Image'),
++  badge: t('Sale badge'),
++  category: t('Category'),
++  title: t('Title'),
++  rating: t('Rating'),
++  price: t('Price'),
++  stock: t('Stock'),
++  excerpt: t('Short description'),
++  button: t('Add to cart button'),
++  extras: t('Wishlist, compare and quick view'),
++}
++export const SHOP_CARD_DEFAULT: ShopCardPart[] = ['image', 'badge', 'title', 'price', 'button']
++
++export const SHOP_FILTER_LABELS: Record<ShopFilter, string> = {
++  active: t('Active filters'),
++  search: t('Search'),
++  categories: t('Categories'),
++  price: t('Price'),
++  attributes: t('Attributes'),
++  rating: t('Rating'),
++  stock: t('Availability'),
++}
++export const SHOP_FILTER_IDS = Object.keys(SHOP_FILTER_LABELS) as ShopFilter[]
+diff --git a/src/builder/dynamic/shop.tsx b/src/builder/dynamic/shop.tsx
+index 6d5565fb796d4652057357380af3f4e056189e5a..a4d67a83279e11ae2abd1ea5ad14ba6d2f850e4b 100644
+--- a/src/builder/dynamic/shop.tsx
++++ b/src/builder/dynamic/shop.tsx
+@@ -1,11 +1,12 @@
+-import { createElement, useMemo, type CSSProperties, type ReactNode } from 'react'
+-import { Image as ImageIcon, Minus, Plus, ShoppingCart, Star } from 'lucide-react'
+-import type { DynSettings, DynWidget } from '../types'
++import { Fragment, createElement, useMemo, type CSSProperties, type ReactNode } from 'react'
++import { CircleUserRound, Heart, Image as ImageIcon, Minus, Plus, ShoppingCart, Star } from 'lucide-react'
++import type { DynSettings, DynWidget, ShopCardPart } from '../types'
+ import { cn } from '../ui'
+ import { liveHref } from '../live/ctx'
+ import { LiveMenu } from '../live/ui'
+ import { t } from '../i18n'
+ import type { DynMode } from './ctx'
++import { SHOP_FILTER_IDS, SHOP_FILTER_LABELS } from './shop-options'
+ import { cleanHtml } from './format'
+ import type { DynLanguage, DynProduct, DynShop } from './types'
+ 
+@@ -64,7 +65,7 @@ function productsOf(shop: DynShop | null | undefined, d: DynSettings): DynProduc
+ 
+ const Price = ({ html, className }: { html: string; className?: string }) => {
+   const safe = useMemo(() => cleanHtml(html), [html])
+-  return <span className={cn('wb-price [&_del]:mr-1.5 [&_del]:opacity-60 [&_ins]:no-underline', className)} dangerouslySetInnerHTML={{ __html: safe }} />
++  return <span className={cn('wb-price [&_del]:mr-1.5 [&_del]:opacity-60 [&_ins]:no-underline [&_.screen-reader-text]:sr-only', className)} dangerouslySetInnerHTML={{ __html: safe }} />
+ }
+ 
+ function Pic({ p, className, style }: { p: DynProduct | null; className?: string; style?: CSSProperties }) {
+@@ -84,6 +85,34 @@ function Button({ children }: { children: ReactNode }) {
+   )
+ }
+ 
++/** A product with the widget's own card parts (patch 0055), in their order. */
++function PartsCard({ p, parts, shop }: { p: DynProduct; parts: ShopCardPart[]; shop: DynShop }) {
++  const badge = parts.includes('badge') && p.onSale
++  const cat = shop.categories.find((c) => p.categories.includes(c.id))
++  const one: Record<ShopCardPart, ReactNode> = {
++    image: (
++      <div className="relative w-full">
++        <Pic p={p} className="aspect-square" style={{ borderRadius: 'var(--r-card)' }} />
++        {badge && <SaleBadge className="absolute left-2 top-2" />}
++      </div>
++    ),
++    badge: badge && !parts.includes('image') ? <SaleBadge /> : null,
++    category: cat ? <span className="text-[13px]" style={MUTED}>{cat.name}</span> : null,
++    title: <p className="w-full truncate text-[15px] font-semibold">{p.title}</p>,
++    rating: p.ratingCount > 0 ? <Stars value={p.rating} /> : null,
++    price: <Price html={p.priceHtml} className="text-[14.5px]" />,
++    stock: <span className="text-[13px]" style={MUTED}>{p.inStock ? t('In stock') : t('Out of stock')}</span>,
++    excerpt: <span aria-hidden className="h-2 w-4/5 rounded-full" style={{ background: 'color-mix(in srgb, var(--fg) 8%, transparent)' }} />,
++    button: <Button>{p.addToCartText || t('Add to cart')}</Button>,
++    extras: <Heart size={16} aria-hidden style={MUTED} />,
++  }
++  return (
++    <div className="flex min-w-0 flex-col items-start gap-2">
++      {parts.map((k) => one[k] && <Fragment key={k}>{one[k]}</Fragment>)}
++    </div>
++  )
++}
++
+ function Card({ p }: { p: DynProduct }) {
+   return (
+     <div className="flex min-w-0 flex-col gap-2.5">
+@@ -100,12 +129,32 @@ function Card({ p }: { p: DynProduct }) {
+   )
+ }
+ 
+-function Grid({ items, cols }: { items: DynProduct[]; cols: number }) {
++function Grid({ items, cols, d, shop }: { items: DynProduct[]; cols: number; d?: DynSettings; shop?: DynShop | null }) {
++  const parts = d?.card?.length && shop ? d.card : null
++  const card = (p: DynProduct) => (parts ? <PartsCard key={p.id} p={p} parts={parts} shop={shop!} /> : <Card key={p.id} p={p} />)
++  if (d?.view === 'list')
++    return (
++      <div className="grid gap-6">
++        {items.map((p) => (
++          <div key={p.id} className="max-w-[420px]">
++            {card(p)}
++          </div>
++        ))}
++      </div>
++    )
++  if (d?.view === 'carousel')
++    return (
++      <div className="flex gap-6 overflow-x-auto">
++        {items.map((p) => (
++          <div key={p.id} className="w-[23%] min-w-[200px] shrink-0">
++            {card(p)}
++          </div>
++        ))}
++      </div>
++    )
+   return (
+     <div className="grid gap-6" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
+-      {items.map((p) => (
+-        <Card key={p.id} p={p} />
+-      ))}
++      {items.map(card)}
+     </div>
+   )
+ }
+@@ -155,6 +204,8 @@ function NoProduct({ editing }: { editing: boolean }) {
+   )
+ }
+ 
++const viewClass = (d: DynSettings) => (d.view === 'list' || d.view === 'carousel' ? `wb-view-${d.view}` : '')
++
+ /** A shop or product widget. `itemId` is the cell id the server reads the settings by. */
+ export function ShopWidget({ w, d, m, editing, itemId }: { w: DynWidget; d: DynSettings; m: DynMode; editing: boolean; itemId: string }) {
+   const shop = m.ctx.shop ?? null
+@@ -170,9 +221,9 @@ export function ShopWidget({ w, d, m, editing, itemId }: { w: DynWidget; d: DynS
+   const product = productOf(shop, d)
+   switch (w) {
+     case 'shop-products': {
+-      if (m.ph) return <div className={cn(SHOP, 'wb-products')} {...ph('shop.products')} />
++      if (m.ph) return <div className={cn(SHOP, 'wb-products', viewClass(d))} {...ph('shop.products')} />
+       const items = productsOf(shop, d)
+-      return items.length ? <Grid items={items} cols={clamp(d.columns, 1, 6, 4)} /> : <p style={MUTED}>{t('No products were found matching your selection.')}</p>
++      return items.length ? <Grid items={items} cols={clamp(d.columns, 1, 6, 4)} d={d} shop={shop} /> : <p style={MUTED}>{t('No products were found matching your selection.')}</p>
+     }
+     case 'shop-categories': {
+       if (m.ph) return <div className={cn(SHOP, 'wb-categories')} {...ph('shop.categories')} />
+@@ -211,6 +262,46 @@ export function ShopWidget({ w, d, m, editing, itemId }: { w: DynWidget; d: DynS
+           <Button>{product.addToCartText || t('Add to cart')}</Button>
+         </div>
+       )
++    case 'shop-account': {
++      const body = m.ph ? <div className={cn(SHOP, 'wb-account')} {...ph('shop.account')} /> : <p className="text-[14px]" style={MUTED}>{t('Log in, or the account menu of a signed-in customer.')}</p>
++      if (d.dropdown === false || !m.live) return d.dropdown === false ? body : <CircleUserRound size={22} aria-hidden />
++      return (
++        <LiveMenu
++          label={t('Account')}
++          className="wb-account-menu relative inline-block"
++          summaryClass="inline-flex items-center"
++          panelClass="absolute right-0 top-full z-50 mt-2 w-[260px] max-w-[90vw] p-5 shadow-[0_30px_40px_-30px_rgba(0,0,0,.35)]"
++          panelStyle={{ background: 'var(--bg)', color: 'var(--fg)', borderRadius: 'min(var(--r-card), 14px)' }}
++          icon={<CircleUserRound size={22} aria-hidden />}
++        >
++          {body}
++        </LiveMenu>
++      )
++    }
++    case 'shop-account-page':
++      if (m.ph) return <div className={cn(SHOP, 'wb-account-page')} {...ph('shop.account-page')} />
++      return <StandIn title={t('My account')} hint={t('The sign-in form or the customer’s account shows here on the My account page.')} lines={4} />
++    case 'shop-wishlist':
++      if (m.ph) return <div className={cn(SHOP, 'wb-wishlist')} {...ph('shop.wishlist')} />
++      if (d.list) return <StandIn title={t('Wishlist')} hint={t('The visitor’s saved products show here.')} />
++      return (
++        <span className="inline-flex items-center gap-2 text-[14px]">
++          <Heart size={20} aria-hidden /> {t('Wishlist')}
++        </span>
++      )
++    case 'shop-filters':
++      if (m.ph) return <div className={cn(SHOP, 'wb-filters')} {...ph('shop.filters')} />
++      return (
++        <div className="grid gap-5">
++          {(d.filters?.length ? d.filters : SHOP_FILTER_IDS).map((f) => (
++            <div key={f}>
++              <p className="text-[14.5px] font-semibold">{SHOP_FILTER_LABELS[f]}</p>
++              <span aria-hidden className="mt-2.5 block h-2 w-3/4 rounded-full" style={{ background: 'color-mix(in srgb, var(--fg) 8%, transparent)' }} />
++              <span aria-hidden className="mt-2 block h-2 w-1/2 rounded-full" style={{ background: 'color-mix(in srgb, var(--fg) 8%, transparent)' }} />
++            </div>
++          ))}
++        </div>
++      )
+     case 'shop-cart':
+       return <CartIcon m={m} d={d} shop={shop} ph={ph} />
+     case 'shop-mini-cart':
+@@ -335,8 +426,8 @@ export function ShopWidget({ w, d, m, editing, itemId }: { w: DynWidget; d: DynS
+       if (!product || (!product.onSale && !editing)) return null
+       return <SaleBadge />
+     case 'shop-archive-products':
+-      if (m.ph) return <div className={cn(SHOP, 'wb-archive-products')} {...ph('shop.archive')} />
+-      return <Grid items={(shop?.products ?? []).slice(0, 8)} cols={4} />
++      if (m.ph) return <div className={cn(SHOP, 'wb-archive-products', viewClass(d))} {...ph('shop.archive')} />
++      return <Grid items={(shop?.products ?? []).slice(0, 8)} cols={4} d={d} shop={shop} />
+     case 'shop-archive-title': {
+       const tag = tagOf(d, 'h1')
+       if (m.ph) return createElement(tag, { className: 'woocommerce-products-header__title page-title', ...ph('shop.archive-title') })
+diff --git a/src/builder/i18n/tr.ts b/src/builder/i18n/tr.ts
+index c0d1e5fb5f94203a4f450003a286381065d14516..6ee8b0de6b7dc54f7cb23412b1f59bde25026d12 100644
+--- a/src/builder/i18n/tr.ts
++++ b/src/builder/i18n/tr.ts
+@@ -2405,6 +2405,26 @@ const tr: Record<string, string> = {
+   "Form fields": "Form alanları", // i18n-ignore
+   "Custom form": "Özel form", // i18n-ignore
+   "Choose the fields yourself: text, lists, choices, dates, files and consent, side by side or only when needed.": "Alanları kendin seç: metin, liste, seçim, tarih, dosya ve onay; yan yana ya da yalnız gerektiğinde.", // i18n-ignore
++  "Account menu": "Hesap menüsü", // i18n-ignore
++  "My account": "Hesabım", // i18n-ignore
++  "Wishlist": "Favoriler", // i18n-ignore
++  "Product filters": "Ürün filtreleri", // i18n-ignore
++  "Log in, or the account menu of a signed-in customer.": "Giriş bağlantısı ya da giriş yapmış müşterinin hesap menüsü.", // i18n-ignore
++  "Account": "Hesap", // i18n-ignore
++  "The sign-in form or the customer’s account shows here on the My account page.": "Hesabım sayfasında giriş formu ya da müşterinin hesabı burada görünür.", // i18n-ignore
++  "The visitor’s saved products show here.": "Ziyaretçinin kaydettiği ürünler burada görünür.", // i18n-ignore
++  "Category": "Kategori", // i18n-ignore
++  "Wishlist, compare and quick view": "Favori, karşılaştırma ve hızlı bakış", // i18n-ignore
++  "Active filters": "Etkin filtreler", // i18n-ignore
++  "Availability": "Stok durumu", // i18n-ignore
++  "View": "Görünüm", // i18n-ignore
++  "Carousel": "Kaydırmalı", // i18n-ignore
++  "Design the card": "Kartı tasarla", // i18n-ignore
++  "The filters work on the shop and on product categories. A filter with nothing to choose is hidden.": "Filtreler mağazada ve ürün kategorilerinde çalışır. Seçeneği olmayan filtre gizlenir.", // i18n-ignore
++  "Open from an icon": "Simgeyle açılsın", // i18n-ignore
++  "Shows the account on the My account page only. Design the My account page around it.": "Hesabı yalnız Hesabım sayfasında gösterir. Hesabım sayfasını bunun etrafında tasarla.", // i18n-ignore
++  "Show the whole list": "Listenin tamamını göster", // i18n-ignore
++  "Needs the Wishlist extension of Pursae Commerce.": "Pursae Commerce'in Favoriler eklentisi gerekir.", // i18n-ignore
+ }
+ 
+ export default tr
+diff --git a/src/builder/types.ts b/src/builder/types.ts
+index 4cca80e6710368daa784a4750e28b97c3b63ea55..6b725376d70aec6aa631798ca44f4ed77304ab5a 100644
+--- a/src/builder/types.ts
++++ b/src/builder/types.ts
+@@ -310,9 +310,12 @@ export type DynWidget =
+   | 'archive-title' | 'archive-desc' | 'search-query' | 'pagination'
+   | 'language-switcher' | 'plugin-widget'
+   | 'dual-heading' | 'dual-button' | 'team' | 'counter' | 'circle-progress' | 'star-rating' | 'social-share' | 'before-after' | 'toc' | 'flip-box' | 'data-table'
+-  | 'shop-products' | 'shop-categories' | 'shop-add-to-cart' | 'shop-cart' | 'shop-mini-cart' | 'shop-notices' | 'shop-cart-page' | 'shop-checkout-page'
++  | 'shop-products' | 'shop-categories' | 'shop-add-to-cart' | 'shop-cart' | 'shop-mini-cart' | 'shop-notices' | 'shop-cart-page' | 'shop-checkout-page' | 'shop-account' | 'shop-account-page' | 'shop-wishlist'
+   | 'product-title' | 'product-images' | 'product-price' | 'product-add-to-cart' | 'product-rating' | 'product-stock' | 'product-meta' | 'product-short-desc' | 'product-content' | 'product-tabs' | 'product-related' | 'product-upsells' | 'product-sale-badge'
+-  | 'shop-archive-products' | 'shop-archive-title' | 'shop-archive-desc' | 'shop-breadcrumb'
++  | 'shop-archive-products' | 'shop-archive-title' | 'shop-archive-desc' | 'shop-breadcrumb' | 'shop-filters'
++
++export type ShopCardPart = 'image' | 'badge' | 'category' | 'title' | 'rating' | 'price' | 'stock' | 'excerpt' | 'button' | 'extras'
++export type ShopFilter = 'active' | 'search' | 'categories' | 'price' | 'attributes' | 'rating' | 'stock'
+ 
+ export interface DynSettings {
+   tag?: 'h1' | 'h2' | 'h3' | 'h4' | 'h5' | 'h6' | 'p' | 'div' | 'span'
+@@ -395,6 +398,14 @@ export interface DynSettings {
+   showTotal?: boolean
+   /** product-images: false = the featured image only */
+   gallery?: boolean
++  /** shop-products, shop-archive-products: the card's parts in order; empty = the store's card (patch 0055) */
++  card?: ShopCardPart[]
++  /** the same widgets (default grid) */
++  view?: 'grid' | 'list' | 'carousel'
++  /** shop-filters, in order; empty = all */
++  filters?: ShopFilter[]
++  /** shop-wishlist: the list itself instead of a link */
++  list?: boolean
+ }
+ 
+ /** Section.content keys of a 'loop' section (all strings); card = items[0].sub, grid = section.grid. */

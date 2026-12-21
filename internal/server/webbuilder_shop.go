@@ -309,7 +309,7 @@ func (e *wbSlotEnv) shopHTML(slot webbuilder.SlotName, a webbuilder.SlotArgs) (s
 	switch slot {
 	case webbuilder.SlotShopProducts:
 		e.shopEnv().catalog = true
-		return l10n(s.gooProductsShortcode(c, "products", e.productsArgs(a)))
+		return l10n(wbWithCard(c, e.cell(a).Card, func() string { return s.gooProductsShortcode(c, "products", e.productsArgs(a)) }))
 	case webbuilder.SlotShopCategories:
 		e.shopEnv().catalog = true
 		d := e.cell(a)
@@ -334,6 +334,13 @@ func (e *wbSlotEnv) shopHTML(slot webbuilder.SlotName, a webbuilder.SlotArgs) (s
 		return l10n(s.gooCategoriesShortcode(c, args))
 	case webbuilder.SlotShopArchive:
 		if wbStoreArchive(fv) {
+			if d := e.cell(a); len(d.Card) > 0 { // its own cards: the archive is drawn again
+				notices := c.GetString(gooCtxNoticesTaken)
+				c.Set(gooCtxNoticesTaken, "")
+				e.shopEnv().catalog = true
+				out, ok := l10n(wbWithCard(c, d.Card, func() string { return s.gooArchiveHTML(c, fv) }))
+				return notices + out, ok
+			}
 			if v, ok := c.Get(gooCtxRender); ok {
 				out, _ := v.(string)          // already localized (gooRenderSynthetic)
 				c.Set(gooCtxNoticesTaken, "") // the archive markup carries the notices it took
@@ -375,6 +382,18 @@ func (e *wbSlotEnv) shopHTML(slot webbuilder.SlotName, a webbuilder.SlotArgs) (s
 		return `<span class="wb-cart-subtotal-n" data-goo-cart-subtotal="">` + string(s.gooPrice(s.gooCartFor(c).SubtotalDisplay())) + `</span>`, true
 	case webbuilder.SlotShopMiniCart:
 		return string(s.gooMiniCart(c)), true
+	case webbuilder.SlotShopFilters:
+		e.shopEnv().catalog = true
+		return l10n(s.wbShopFilters(c, e.cell(a)))
+	case webbuilder.SlotShopAccount:
+		return l10n(s.wbShopAccount(c))
+	case webbuilder.SlotShopWishlist:
+		return l10n(s.wbShopWishlist(c, dynBool(e.cell(a).List, false)))
+	case webbuilder.SlotShopAccountPage:
+		if fv != nil && fv.Kind == webbuilder.StoreKindAccount {
+			return l10n(s.gooAccountPageHTML(c))
+		}
+		return "", false
 	case webbuilder.SlotShopCartPage:
 		if fv != nil && fv.Kind == webbuilder.StoreKindCart {
 			return l10n(s.gooCartPageHTML(c))

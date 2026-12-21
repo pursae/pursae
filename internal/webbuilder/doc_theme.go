@@ -420,6 +420,20 @@ func (v *validator) dyn(d *DynSettings, path string) {
 	v.contentWidget(d, path)
 	v.enum(ptr(path, "source"), "shopSource", d.Source)
 	v.enum(ptr(path, "orderBy"), "shopOrderBy", d.OrderBy)
+	v.enum(ptr(path, "view"), "shopView", d.View)
+	for _, l := range []struct {
+		key, enum string
+		vals      []string
+		max       int
+	}{{"card", "shopCard", d.Card, len(ShopCardParts)}, {"filters", "shopFilter", d.Filters, len(ShopFilters)}} {
+		if len(l.vals) > l.max {
+			v.add(ptr(path, l.key), VErrTooMany, fmt.Sprintf("more than %d entries", l.max))
+			continue
+		}
+		for i, x := range l.vals {
+			v.enum(ptr(ptr(path, l.key), strconv.Itoa(i)), l.enum, x)
+		}
+	}
 	v.enum(ptr(path, "order"), "loopOrder", d.Order)
 	num := func(key string, f *float64, lo, hi float64) {
 		if f != nil && *f != 0 && (math.IsNaN(*f) || *f < lo || *f > hi || *f != math.Trunc(*f)) {

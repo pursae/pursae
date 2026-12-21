@@ -1454,6 +1454,9 @@ const (
 	DynShopNotices      DynWidget = "shop-notices"
 	DynShopCartPage     DynWidget = "shop-cart-page"
 	DynShopCheckoutPage DynWidget = "shop-checkout-page"
+	DynShopAccount      DynWidget = "shop-account"
+	DynShopAccountPage  DynWidget = "shop-account-page"
+	DynShopWishlist     DynWidget = "shop-wishlist"
 
 	DynProductTitle     DynWidget = "product-title"
 	DynProductImages    DynWidget = "product-images"
@@ -1473,19 +1476,20 @@ const (
 	DynShopArchiveTitle    DynWidget = "shop-archive-title"
 	DynShopArchiveDesc     DynWidget = "shop-archive-desc"
 	DynShopBreadcrumb      DynWidget = "shop-breadcrumb"
+	DynShopFilters         DynWidget = "shop-filters"
 )
 
 var DynWidgets = []DynWidget{DynSiteLogo, DynSiteTitle, DynSiteTagline, DynNavMenu, DynSearchForm, DynCopyright, DynPostTitle, DynPostContent, DynPostExcerpt, DynPostImage, DynPostMeta, DynPostTerms, DynPostDate, DynPostAuthor, DynAuthorBox, DynPostNav, DynPostComments, DynCustomField, DynArchiveTitle, DynArchiveDesc, DynSearchQuery, DynPagination,
 	DynLanguageSwitcher, DynPluginWidget,
 	DynDualHeading, DynDualButton, DynTeam, DynCounter, DynCircleProgress, DynStarRating, DynSocialShare, DynBeforeAfter, DynTOC, DynFlipBox, DynDataTable,
-	DynShopProducts, DynShopCategories, DynShopAddToCart, DynShopCart, DynShopMiniCart, DynShopNotices, DynShopCartPage, DynShopCheckoutPage,
+	DynShopProducts, DynShopCategories, DynShopAddToCart, DynShopCart, DynShopMiniCart, DynShopNotices, DynShopCartPage, DynShopCheckoutPage, DynShopAccount, DynShopAccountPage, DynShopWishlist,
 	DynProductTitle, DynProductImages, DynProductPrice, DynProductAddToCart, DynProductRating, DynProductStock, DynProductMeta, DynProductShortDesc, DynProductContent, DynProductTabs, DynProductRelated, DynProductUpsells, DynProductSaleBadge,
-	DynShopArchiveProducts, DynShopArchiveTitle, DynShopArchiveDesc, DynShopBreadcrumb}
+	DynShopArchiveProducts, DynShopArchiveTitle, DynShopArchiveDesc, DynShopBreadcrumb, DynShopFilters}
 
 // ShopWidgets are the Pursae Commerce widgets (§11.12).
-var ShopWidgets = []DynWidget{DynShopProducts, DynShopCategories, DynShopAddToCart, DynShopCart, DynShopMiniCart, DynShopNotices, DynShopCartPage, DynShopCheckoutPage,
+var ShopWidgets = []DynWidget{DynShopProducts, DynShopCategories, DynShopAddToCart, DynShopCart, DynShopMiniCart, DynShopNotices, DynShopCartPage, DynShopCheckoutPage, DynShopAccount, DynShopAccountPage, DynShopWishlist,
 	DynProductTitle, DynProductImages, DynProductPrice, DynProductAddToCart, DynProductRating, DynProductStock, DynProductMeta, DynProductShortDesc, DynProductContent, DynProductTabs, DynProductRelated, DynProductUpsells, DynProductSaleBadge,
-	DynShopArchiveProducts, DynShopArchiveTitle, DynShopArchiveDesc, DynShopBreadcrumb}
+	DynShopArchiveProducts, DynShopArchiveTitle, DynShopArchiveDesc, DynShopBreadcrumb, DynShopFilters}
 
 // StaticCellTypes are the upstream CellType values ("" is a plain text cell); a layout cell's
 // Title is one of these or one of DynWidgets.
@@ -1552,12 +1556,20 @@ type DynSettings struct {
 	Parent    string   `json:"parent,omitempty"`    // shop-categories: "" every level, "0" top level, or a category id
 	ShowTotal *bool    `json:"showTotal,omitempty"` // shop-cart: the subtotal after the count
 	Gallery   *bool    `json:"gallery,omitempty"`   // product-images: false = the featured image only
+	Card      []string `json:"card,omitempty"`      // shop-products, shop-archive-products: ShopCardParts in order; empty = the store's card
+	View      string   `json:"view,omitempty"`      // the same widgets: ShopViews, default grid
+	Filters   []string `json:"filters,omitempty"`   // shop-filters: ShopFilters in order; empty = all
+	List      *bool    `json:"list,omitempty"`      // shop-wishlist: the list itself instead of a link
 }
 
 // Pursae Commerce widget settings.
 var (
 	ShopSources  = []string{"recent", "featured", "sale", "best-selling", "top-rated", "ids"}
 	ShopOrderBys = []string{"date", "title", "price", "price-desc", "popularity", "rating", "rand", "menu_order"}
+	// ShopCardParts are the parts of a product card; ShopFilters the boxes of a shop-filters widget.
+	ShopCardParts = []string{"image", "badge", "category", "title", "rating", "price", "stock", "excerpt", "button", "extras"}
+	ShopViews     = []string{"grid", "list", "carousel"}
+	ShopFilters   = []string{"active", "search", "categories", "price", "attributes", "rating", "stock"}
 )
 
 const (
@@ -1771,6 +1783,10 @@ const (
 	SlotShopMiniCart     SlotName = "shop.mini-cart"
 	SlotShopCartPage     SlotName = "shop.cart-page"
 	SlotShopCheckoutPage SlotName = "shop.checkout-page"
+	SlotShopAccount      SlotName = "shop.account"
+	SlotShopAccountPage  SlotName = "shop.account-page"
+	SlotShopWishlist     SlotName = "shop.wishlist"
+	SlotShopFilters      SlotName = "shop.filters"
 
 	SlotProductTitle           SlotName = "product.title"
 	SlotProductOnSale          SlotName = "product.on-sale"
@@ -1824,6 +1840,7 @@ var Slots = map[SlotName]SlotMode{
 	SlotShopProducts: SlotHTML, SlotShopCategories: SlotHTML, SlotShopArchive: SlotHTML, SlotShopArchiveDesc: SlotHTML,
 	SlotShopBreadcrumb: SlotHTML, SlotShopNotices: SlotHTML, SlotShopCartCount: SlotHTML, SlotShopCartSubtotal: SlotHTML,
 	SlotShopMiniCart: SlotHTML, SlotShopCartPage: SlotHTML, SlotShopCheckoutPage: SlotHTML,
+	SlotShopAccount: SlotHTML, SlotShopAccountPage: SlotHTML, SlotShopWishlist: SlotHTML, SlotShopFilters: SlotHTML,
 	SlotProductTitle: SlotText, SlotProductOnSale: SlotText, SlotProductSKU: SlotText, SlotProductURL: SlotAttr, SlotProductImage: SlotAttr,
 	SlotProductGallery: SlotHTML, SlotProductPrice: SlotHTML, SlotProductRating: SlotHTML, SlotProductShortDesc: SlotHTML,
 	SlotProductDescription: SlotHTML, SlotProductAddToCart: SlotHTML, SlotProductAddToCartButton: SlotHTML, SlotProductMeta: SlotHTML,

@@ -737,9 +737,9 @@ export const DYN_WIDGETS = [
   'archive-title', 'archive-desc', 'search-query', 'pagination',
   'language-switcher', 'plugin-widget',
   'dual-heading', 'dual-button', 'team', 'counter', 'circle-progress', 'star-rating', 'social-share', 'before-after', 'toc', 'flip-box', 'data-table',
-  'shop-products', 'shop-categories', 'shop-add-to-cart', 'shop-cart', 'shop-mini-cart', 'shop-notices', 'shop-cart-page', 'shop-checkout-page',
+  'shop-products', 'shop-categories', 'shop-add-to-cart', 'shop-cart', 'shop-mini-cart', 'shop-notices', 'shop-cart-page', 'shop-checkout-page', 'shop-account', 'shop-account-page', 'shop-wishlist',
   'product-title', 'product-images', 'product-price', 'product-add-to-cart', 'product-rating', 'product-stock', 'product-meta', 'product-short-desc', 'product-content', 'product-tabs', 'product-related', 'product-upsells', 'product-sale-badge',
-  'shop-archive-products', 'shop-archive-title', 'shop-archive-desc', 'shop-breadcrumb',
+  'shop-archive-products', 'shop-archive-title', 'shop-archive-desc', 'shop-breadcrumb', 'shop-filters',
 ] as const
 export type DynWidget = (typeof DYN_WIDGETS)[number]
 
@@ -756,9 +756,9 @@ export const SHARE_NETWORKS = ['facebook', 'x', 'linkedin', 'whatsapp', 'telegra
 
 /** Pursae Commerce widgets (contract §11.12); their settings are read from the stored doc via data-wb-item. */
 export const SHOP_WIDGETS = [
-  'shop-products', 'shop-categories', 'shop-add-to-cart', 'shop-cart', 'shop-mini-cart', 'shop-notices', 'shop-cart-page', 'shop-checkout-page',
+  'shop-products', 'shop-categories', 'shop-add-to-cart', 'shop-cart', 'shop-mini-cart', 'shop-notices', 'shop-cart-page', 'shop-checkout-page', 'shop-account', 'shop-account-page', 'shop-wishlist',
   'product-title', 'product-images', 'product-price', 'product-add-to-cart', 'product-rating', 'product-stock', 'product-meta', 'product-short-desc', 'product-content', 'product-tabs', 'product-related', 'product-upsells', 'product-sale-badge',
-  'shop-archive-products', 'shop-archive-title', 'shop-archive-desc', 'shop-breadcrumb',
+  'shop-archive-products', 'shop-archive-title', 'shop-archive-desc', 'shop-breadcrumb', 'shop-filters',
 ] as const satisfies readonly DynWidget[]
 export type CellType = '' | 'heading' | 'text' | 'button' | 'image' | 'layout' | DynWidget
 
@@ -843,10 +843,21 @@ export interface DynSettings {
   showTotal?: boolean
   /** product-images: false = the featured image only */
   gallery?: boolean
+  /** shop-products, shop-archive-products: the card's parts in order; empty = the store's card */
+  card?: (typeof SHOP_CARD_PARTS)[number][]
+  /** the same widgets (default grid) */
+  view?: (typeof SHOP_VIEWS)[number]
+  /** shop-filters, in order; empty = all */
+  filters?: (typeof SHOP_FILTERS)[number][]
+  /** shop-wishlist: the list itself instead of a link */
+  list?: boolean
 }
 
 export const SHOP_SOURCES = ['recent', 'featured', 'sale', 'best-selling', 'top-rated', 'ids'] as const
 export const SHOP_ORDER_BYS = ['date', 'title', 'price', 'price-desc', 'popularity', 'rating', 'rand', 'menu_order'] as const
+export const SHOP_CARD_PARTS = ['image', 'badge', 'category', 'title', 'rating', 'price', 'stock', 'excerpt', 'button', 'extras'] as const
+export const SHOP_VIEWS = ['grid', 'list', 'carousel'] as const
+export const SHOP_FILTERS = ['active', 'search', 'categories', 'price', 'attributes', 'rating', 'stock'] as const
 export const SHOP_LIMITS = { maxColumns: 6, maxLimit: 24, maxIds: 24 } as const
 export const SHOP_IDS_PATTERN = /^[1-9][0-9]{0,18}(,[1-9][0-9]{0,18}){0,23}$/
 
@@ -956,6 +967,10 @@ export const SLOTS = {
   'shop.mini-cart': 'html',
   'shop.cart-page': 'html',
   'shop.checkout-page': 'html',
+  'shop.account': 'html',
+  'shop.account-page': 'html',
+  'shop.wishlist': 'html',
+  'shop.filters': 'html',
   'product.title': 'text',
   'product.on-sale': 'text',
   'product.sku': 'text',

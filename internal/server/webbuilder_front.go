@@ -132,7 +132,7 @@ func (s *Server) wbFrontDecide(c *gin.Context, q *siteQuery, p *store.Post) *wbF
 }
 
 // wbStorePageDoc: the Cart or Checkout page (q.Post is the real page there) keeps its builder doc
-// when the doc shows the matching store widget (shop-cart-page / shop-checkout-page), so the page
+// when the doc shows the matching store widget (shop-cart-page / shop-checkout-page / shop-account-page), so the page
 // can be designed around the cart or the checkout form without losing it.
 func (s *Server) wbStorePageDoc(c *gin.Context, q *siteQuery, p *store.Post) bool {
 	var slot webbuilder.SlotName
@@ -141,6 +141,8 @@ func (s *Server) wbStorePageDoc(c *gin.Context, q *siteQuery, p *store.Post) boo
 		slot = webbuilder.SlotShopCartPage
 	case webbuilder.StoreKindCheckout:
 		slot = webbuilder.SlotShopCheckoutPage
+	case webbuilder.StoreKindAccount:
+		slot = webbuilder.SlotShopAccountPage
 	default:
 		return false
 	}

@@ -189,6 +189,9 @@ func TestTSThemeBuilderInSync(t *testing.T) {
 	eqList("RESERVED_SINGULAR_WORDS", tsList(t, ts, "RESERVED_SINGULAR_WORDS"), ReservedSingularWords)
 	eqList("RESERVED_ARCHIVE_WORDS", tsList(t, ts, "RESERVED_ARCHIVE_WORDS"), ReservedArchiveWords)
 	eqList("SHOP_SOURCES", tsList(t, ts, "SHOP_SOURCES"), ShopSources)
+	eqList("SHOP_CARD_PARTS", tsList(t, ts, "SHOP_CARD_PARTS"), ShopCardParts)
+	eqList("SHOP_VIEWS", tsList(t, ts, "SHOP_VIEWS"), ShopViews)
+	eqList("SHOP_FILTERS", tsList(t, ts, "SHOP_FILTERS"), ShopFilters)
 	eqList("SHOP_ORDER_BYS", tsList(t, ts, "SHOP_ORDER_BYS"), ShopOrderBys)
 	var shop []string
 	for _, v := range ShopWidgets {
