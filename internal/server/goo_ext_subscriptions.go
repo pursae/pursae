@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"html/template"
+	"log"
 	"strconv"
 	"strings"
 	"time"
@@ -902,6 +903,19 @@ func (s *Server) gsubDropPendingRenewal(ctx context.Context, sub *gooSubscriptio
 	_ = s.gsubSave(ctx, sub)
 }
 
+// gsubEarlyRenewalOnce reports whether this change to a paid status is the one that adds the early
+// renewal's period. An order becomes paid more than once (processing then completed, or back from on
+// hold), but it paid for one period.
+func (s *Server) gsubEarlyRenewalOnce(ctx context.Context, o *gooOrder, from string) bool {
+	first, err := s.gooClaimOrderFlag(ctx, o, "_subscription_renewal_applied", true)
+	if err != nil {
+		log.Printf("goocommerce: subscriptions: early renewal order %d: %v", o.ID, err)
+		return false
+	}
+	// Orders paid before the flag existed added their period when they became paid.
+	return first && !containsStr(gooPaidStatuses, from)
+}
+
 func (s *Server) gsubOrderStatusChanged(ctx context.Context, o *gooOrder, from, to string) {
 	if subID := gxaInt64(o.Meta, "_subscription_renewal"); subID > 0 {
 		sub, err := s.gsubGet(ctx, subID)
@@ -917,7 +931,7 @@ func (s *Server) gsubOrderStatusChanged(ctx context.Context, o *gooOrder, from, 
 			if gxaInt64(sub.Meta, "_pending_renewal") == o.ID {
 				delete(sub.Meta, "_pending_renewal")
 			}
-			if o.Meta["_subscription_renewal_early"] == true && sub.NextPayment != nil {
+			if o.Meta["_subscription_renewal_early"] == true && sub.NextPayment != nil && s.gsubEarlyRenewalOnce(ctx, o, from) {
 				np := gxaAddPeriod(*sub.NextPayment, sub.Period, sub.Interval)
 				if sub.End == nil || np.Before(*sub.End) {
 					sub.NextPayment = &np

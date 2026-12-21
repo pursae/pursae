@@ -79,6 +79,9 @@ func gooWCAPIRoute(s *Server, c *gin.Context, path string) bool {
 	// in flight must still arrive), answer: an unconfigured gateway's handler is not reachable.
 	if def := gooGatewayRegistry[name]; def != nil {
 		if g, ok := def.(gooAPIGateway); ok && (s.gooGateway(name).Enabled() || s.gooGatewaySetupProblem(def) == "") {
+			// The customer's return is a GET that marks the order paid: like the writes (writesRunToEnd) it
+			// runs to its end when the browser goes away, or the payment would be half applied.
+			c.Request = c.Request.WithContext(context.WithoutCancel(c.Request.Context()))
 			g.HandleAPI(s, c)
 			return true
 		}

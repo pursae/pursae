@@ -501,30 +501,21 @@ func (g gooStripeGateway) ProcessPayment(s *Server, c *gin.Context, o *gooOrder)
 			form.Set("setup_future_usage", "off_session")
 		}
 		gooStripeOrderMeta(form, "metadata", s, ctx, o)
-		pi, err := s.gooStripeCall(ctx, http.MethodPost, "/v1/payment_intents", form, "")
+		// One charge at a time: a form sent twice waits here and finds the order paid.
+		next := ""
+		err := gooWithOrderLock(ctx, o.ID, func(ctx context.Context) error {
+			var err error
+			next, err = s.gooStripeChargeSaved(ctx, o, form)
+			return err
+		})
 		if err != nil {
-			var se *gooStripeError
-			if errors.As(err, &se) && se.Type == "card_error" {
-				_ = s.gooSetStatusFrom(ctx, o, []string{"pending"}, "failed", "Stripe: "+gooEsc(se.Message), "")
-			}
 			return fail(err)
 		}
-		if gxaStr(pi, "status") == "requires_action" {
-			if next := gxaStr(gooJSONMap(gooJSONMap(pi["next_action"])["redirect_to_url"]), "url"); next != "" {
-				o.Meta["_stripe_intent_id"] = gxaStr(pi, "id")
-				_ = s.gooSaveOrder(ctx, o, false)
-				return gooPaymentResult{Result: "success", Redirect: next}, nil
-			}
-			return fail(errors.New("the saved card needs an authentication step that could not be started"))
+		if next == "" {
+			s.gooCartFor(c).Empty()
+			next = s.gooOrderReceivedURL(ctx, o)
 		}
-		if err := s.gooStripeApplyIntent(ctx, o, pi); err != nil {
-			return fail(err)
-		}
-		if !o.IsPaid() && o.Status != "on-hold" {
-			return fail(errors.New("the saved card was not charged: " + gxaStr(pi, "status")))
-		}
-		s.gooCartFor(c).Empty()
-		return gooPaymentResult{Result: "success", Redirect: s.gooOrderReceivedURL(ctx, o)}, nil
+		return gooPaymentResult{Result: "success", Redirect: next}, nil
 	}
 
 	// A new payment method: Stripe's hosted Checkout page.
@@ -569,6 +560,87 @@ func (g gooStripeGateway) ProcessPayment(s *Server, c *gin.Context, o *gooOrder)
 	return gooPaymentResult{Result: "success", Redirect: target}, nil
 }
 
+// gooStripeChargeSaved charges the order to a saved card (form is the PaymentIntent) and brings the order in
+// line with the answer. It returns the bank's authentication page when the customer has to go there. The
+// caller holds the order's lock.
+//
+// The request carries an idempotency key of the order, the form and the attempt number, so a retry after a
+// lost answer gets the first charge's answer instead of charging again. The attempt number moves on only
+// once Stripe has answered without taking the payment.
+func (s *Server) gooStripeChargeSaved(ctx context.Context, o *gooOrder, form url.Values) (string, error) {
+	cur, err := s.gooGetOrder(ctx, o.ID)
+	if err != nil {
+		return "", err
+	}
+	if cur.IsPaid() || cur.Status == "on-hold" { // another request paid it meanwhile
+		o.Status, o.TransactionID, o.DatePaid = cur.Status, cur.TransactionID, cur.DatePaid
+		return "", nil
+	}
+	const attemptKey = "_stripe_charge_attempt"
+	attempt := gxaInt(cur.Meta, attemptKey)
+	notTaken := func() {
+		o.Meta[attemptKey] = float64(attempt + 1)
+		if err := s.gooSaveOrder(ctx, o, false); err != nil {
+			log.Printf("goocommerce: stripe: order %d: charge attempt: %v", o.ID, err)
+		}
+	}
+	sum := sha256.Sum256([]byte(form.Encode()))
+	pi, err := s.gooStripeCall(ctx, http.MethodPost, "/v1/payment_intents", form, fmt.Sprintf("goo-pay-%d-%d-%x", o.ID, attempt, sum[:12]))
+	if err != nil {
+		var se *gooStripeError
+		if errors.As(err, &se) {
+			// 409 (the same request is still running), 429 and 5xx do not tell whether the card was charged.
+			if se.Status < 500 && se.Status != http.StatusConflict && se.Status != http.StatusTooManyRequests {
+				notTaken()
+			}
+			if se.Type == "card_error" {
+				_ = s.gooSetStatusFrom(ctx, o, []string{"pending"}, "failed", "Stripe: "+gooEsc(se.Message), "")
+			}
+		}
+		return "", err
+	}
+	if gxaStr(pi, "status") == "requires_action" {
+		next := gxaStr(gooJSONMap(gooJSONMap(pi["next_action"])["redirect_to_url"]), "url")
+		if next != "" {
+			o.Meta["_stripe_intent_id"] = gxaStr(pi, "id")
+		}
+		notTaken()
+		if next == "" {
+			return "", errors.New("the saved card needs an authentication step that could not be started")
+		}
+		return next, nil
+	}
+	if err := s.gooStripeApplyIntent(ctx, o, pi); err != nil {
+		return "", err
+	}
+	if !o.IsPaid() && o.Status != "on-hold" {
+		notTaken()
+		return "", errors.New("the saved card was not charged: " + gxaStr(pi, "status"))
+	}
+	return "", nil
+}
+
+// gooStripePaidBy reports whether the PaymentIntent (or its charge) is the order's transaction.
+func gooStripePaidBy(o *gooOrder, pi map[string]any) bool {
+	return o.TransactionID != "" && (o.TransactionID == gxaStr(pi, "id") || o.TransactionID == gooStripeRef(pi["latest_charge"]))
+}
+
+// gooStripeExtraPayment notes (once) that a PaymentIntent took money for an order another payment paid.
+func (s *Server) gooStripeExtraPayment(ctx context.Context, o *gooOrder, pi map[string]any) error {
+	id := gxaStr(pi, "id")
+	first, err := s.gooClaimOrderFlag(ctx, o, "_stripe_extra_"+id, true)
+	if err != nil || !first {
+		return err
+	}
+	cur := gxaStr(pi, "currency")
+	got := gxaFloat(pi, "amount_received")
+	if got == 0 {
+		got = gxaFloat(pi, "amount")
+	}
+	return s.gooAddOrderNote(ctx, o, fmt.Sprintf("A second Stripe payment arrived (PaymentIntent %s, %s %s) although the order was already paid. Refund it in the Stripe Dashboard.",
+		gooEsc(id), strconv.FormatFloat(gooStripeFromAmount(got, cur), 'f', -1, 64), gooEsc(strings.ToUpper(cur))), false, "")
+}
+
 // gooStripeApplyIntent brings an order in line with its PaymentIntent. It is called from the return
 // URL, from the webhook and after an immediate charge, in any order and any number of times: a paid
 // order is left alone, and the status changes go through the order's lock.
@@ -577,7 +649,13 @@ func (s *Server) gooStripeApplyIntent(ctx context.Context, o *gooOrder, pi map[s
 	if o.PaymentMethod != gooStripeID {
 		return fmt.Errorf("order %d was not paid with Stripe", o.ID)
 	}
-	if o.IsPaid() || o.Status == "refunded" {
+	// A payment that was applied once stays applied: the order may have moved on since (on hold for a
+	// dispute, say), and the return URL can be opened again at any time.
+	applied := o.DatePaid != nil && gooStripePaidBy(o, pi)
+	if o.IsPaid() || o.Status == "refunded" || applied {
+		if gxaStr(pi, "status") == "succeeded" && !gooStripePaidBy(o, pi) {
+			return s.gooStripeExtraPayment(ctx, o, pi)
+		}
 		return nil
 	}
 	switch gxaStr(pi, "status") {
@@ -608,6 +686,20 @@ func (s *Server) gooStripeApplyIntent(ctx context.Context, o *gooOrder, pi map[s
 		if o.IsPaid() && o.TransactionID == id {
 			_ = s.gooAddOrderNote(ctx, o, "Stripe payment complete (PaymentIntent "+gooEsc(id)+").", false, "")
 			s.gooStripeRenewalPaid(ctx, o)
+		}
+		if o.TransactionID != id { // paid meanwhile, by this payment (a webhook) or by another one
+			now, err := s.gooGetOrder(ctx, o.ID)
+			if err != nil {
+				return err
+			}
+			if !gooStripePaidBy(now, pi) {
+				return s.gooStripeExtraPayment(ctx, now, pi)
+			}
+		}
+		if gooJSONMap(pi["latest_charge"])["disputed"] == true { // disputed before the order was marked paid
+			if err := s.gooSetStatusFrom(ctx, o, gooPaidStatuses, "on-hold", "This payment is disputed in Stripe. Respond to it in the Stripe Dashboard.", ""); err != nil && !errors.Is(err, errGooStatusChanged) {
+				return err
+			}
 		}
 	case "processing":
 		o.TransactionID = id
@@ -704,7 +796,7 @@ func (s *Server) gooStripeReturn(c *gin.Context) {
 	var pi map[string]any
 	switch sid, pid := q.Get("session_id"), q.Get("payment_intent"); {
 	case gooStripeIDOK(sid):
-		sess, err := s.gooStripeCall(ctx, http.MethodGet, "/v1/checkout/sessions/"+sid, url.Values{"expand[]": {"payment_intent.payment_method"}}, "")
+		sess, err := s.gooStripeCall(ctx, http.MethodGet, "/v1/checkout/sessions/"+sid, url.Values{"expand[]": {"payment_intent.payment_method", "payment_intent.latest_charge"}}, "")
 		// client_reference_id is only a per-site order id: another store on the same Stripe account has
 		// the same numbers. The session and its PaymentIntent must carry this order's key, as on the
 		// payment_intent branch and the webhook.
@@ -714,7 +806,7 @@ func (s *Server) gooStripeReturn(c *gin.Context) {
 			}
 		}
 	case gooStripeIDOK(pid):
-		res, err := s.gooStripeCall(ctx, http.MethodGet, "/v1/payment_intents/"+pid, url.Values{"expand[]": {"payment_method"}}, "")
+		res, err := s.gooStripeCall(ctx, http.MethodGet, "/v1/payment_intents/"+pid, url.Values{"expand[]": {"payment_method", "latest_charge"}}, "")
 		if err == nil && gooStripeIntentIsFor(res, o) {
 			pi = res
 		}
@@ -895,7 +987,7 @@ func (s *Server) gooStripeEvent(ctx context.Context, typ string, obj map[string]
 		if o == nil || !gooStripeIDOK(pid) {
 			return nil
 		}
-		pi, err := s.gooStripeCall(ctx, http.MethodGet, "/v1/payment_intents/"+pid, url.Values{"expand[]": {"payment_method"}}, "")
+		pi, err := s.gooStripeCall(ctx, http.MethodGet, "/v1/payment_intents/"+pid, url.Values{"expand[]": {"payment_method", "latest_charge"}}, "")
 		if err != nil {
 			return err
 		}
@@ -918,6 +1010,18 @@ func (s *Server) gooStripeEvent(ctx context.Context, typ string, obj map[string]
 			if o, err = s.gooStripeEventOrderByIntent(ctx, obj); err != nil || o == nil {
 				return err
 			}
+		}
+		// The refund of another payment of the order (a second one, gooStripeExtraPayment) is not a refund of
+		// the order: it is only noted, once per refunded total.
+		if ref := gooStripeRef(obj["payment_intent"]); ref != "" && o.TransactionID != "" && o.TransactionID != ref && o.TransactionID != gxaStr(obj, "id") {
+			back := gooStripeFromAmount(gxaFloat(obj, "amount_refunded"), o.Currency)
+			amount := strconv.FormatFloat(back, 'f', -1, 64)
+			first, err := s.gooClaimOrderFlag(ctx, o, "_stripe_extra_refund_"+ref+"_"+amount, true)
+			if err != nil || !first {
+				return err
+			}
+			return s.gooAddOrderNote(ctx, o, fmt.Sprintf("Stripe refunded %s %s of PaymentIntent %s, which is not the payment of this order. The order was not changed.",
+				gooEsc(amount), gooEsc(o.Currency), gooEsc(ref)), false, "")
 		}
 		// The order is brought to Stripe's refunded total: refunds made from the order screen are
 		// already recorded (the record is written before Stripe is called), so only refunds made in

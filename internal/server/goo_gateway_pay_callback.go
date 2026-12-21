@@ -380,7 +380,7 @@ func (s *Server) gooPayApplySuccess(ctx context.Context, db gooPayDB, g *gooPayG
 	}
 	defer func() {
 		if err != nil {
-			if _, rerr := db.Exec(ctx, `UPDATE goo_payment_attempts SET status = $2, code = $3, updated_at = now() WHERE id = $1 AND status = 'paid'`,
+			if _, rerr := db.Exec(context.WithoutCancel(ctx), `UPDATE goo_payment_attempts SET status = $2, code = $3, updated_at = now() WHERE id = $1 AND status = 'paid'`,
 				a.ID, prevStatus, prevCode); rerr != nil {
 				log.Printf("goocommerce: %s: attempt %s: giving back the claim after %v: %q", g.ID(), a.Ref, err, rerr.Error()) //nolint:gosec // G706: gateway id, a validated attempt reference and quoted error texts
 			}
@@ -599,15 +599,23 @@ func (g *gooPayGateway) refundLocked(s *Server, ctx context.Context, o *gooOrder
 			log.Printf("goocommerce: %s: refund of attempt %s: %q", g.ID(), a.Ref, err.Error()) //nolint:gosec // G706: gateway and order ids, a validated attempt reference and a quoted error text
 			return fmt.Errorf("%s refund failed.", g.spec.Title)
 		}
-		if res == nil || res.Status != pay.StatusSuccess {
+		// A pending refund was accepted and the provider finishes it later (PayPal, from a bank account): it
+		// counts as refunded, or a second try would pay the customer twice.
+		pending := res != nil && res.Status == pay.StatusPending
+		if res == nil || (res.Status != pay.StatusSuccess && !pending) {
 			detail := ""
 			if res != nil {
 				detail = strings.TrimSpace(res.ProviderCode + " " + pay.Trunc(res.ProviderMessage, 200))
 			}
 			return fmt.Errorf("%s refund failed. %s", g.spec.Title, detail)
 		}
-		_ = s.gooAddOrderNote(ctx, o, fmt.Sprintf("Refunded %s %s through %s (attempt %s, transaction %s).", gooEsc(pay.FormatMinor(minor, a.Currency)),
-			gooEsc(a.Currency), gooEsc(g.spec.Title), gooEsc(a.Ref), gooEsc(res.TxnID)), false, "")
+		note := fmt.Sprintf("Refunded %s %s through %s (attempt %s, transaction %s).", gooEsc(pay.FormatMinor(minor, a.Currency)),
+			gooEsc(a.Currency), gooEsc(g.spec.Title), gooEsc(a.Ref), gooEsc(res.TxnID))
+		if pending {
+			note = fmt.Sprintf("%s accepted the refund of %s %s but has not finished it yet (attempt %s, transaction %s). Do not refund it again; check in the %s panel that it completes.",
+				gooEsc(g.spec.Title), gooEsc(pay.FormatMinor(minor, a.Currency)), gooEsc(a.Currency), gooEsc(a.Ref), gooEsc(res.TxnID), gooEsc(g.spec.Title))
+		}
+		_ = s.gooAddOrderNote(ctx, o, note, false, "")
 		if _, err := s.store.Pool.Exec(ctx, `UPDATE goo_payment_attempts SET refunded_minor = refunded_minor + $2, updated_at = now() WHERE id = $1`, a.ID, minor); err != nil {
 			// The money went back: the caller must keep its refund record (gooCreateRefund deletes it
 			// on an error, so this is errGooRefundUnrecorded, which it keeps), and the admin must not

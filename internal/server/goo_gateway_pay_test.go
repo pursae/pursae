@@ -26,6 +26,7 @@ type gooFakePay struct {
 	query     *pay.Result
 	queryErr  error
 	refundErr error
+	refundRes *pay.Result // the answer to a refund when set
 	refunds   []pay.RefundRequest
 	inflight  atomic.Int32
 	maxIn     atomic.Int32
@@ -105,6 +106,9 @@ func (f *gooFakePay) Refund(ctx context.Context, r pay.RefundRequest) (*pay.Resu
 	f.refunds = append(f.refunds, r)
 	if f.refundErr != nil {
 		return nil, f.refundErr
+	}
+	if f.refundRes != nil {
+		return f.refundRes, nil
 	}
 	return &pay.Result{Status: pay.StatusSuccess, TxnID: "rf_" + r.RefundRef, PaidAmount: r.Amount}, nil
 }
@@ -364,6 +368,16 @@ func TestGooPayBridge(t *testing.T) {
 	if as := gooFakePayAttempts(t, srv, o.ID); as[0].Refunded != 500 {
 		t.Errorf("refunded total: %d", as[0].Refunded)
 	}
+	// A refund the provider finishes later keeps its record, so it cannot be sent twice.
+	fake.refundRes = &pay.Result{Status: pay.StatusPending, TxnID: "rf_later"}
+	before := srv.gooTotalRefunded(ctx, o.ID)
+	if _, err := srv.gooCreateRefund(ctx, order(o.ID), 1, "", nil, false, true, 1); err != nil {
+		t.Fatalf("pending refund: %v", err)
+	}
+	if got := srv.gooTotalRefunded(ctx, o.ID); got != before+1 {
+		t.Errorf("refunded after a pending refund: %v, want %v", got, before+1)
+	}
+	fake.refundRes = nil
 	o2, _ := gooFakePayCheckout(t, srv, "Pay Rug", 10)
 	a2 := gooFakePayAttempts(t, srv, o2.ID)[0]
 	notify(url.Values{"ref": {a2.Ref}, "sig": {"ok"}, "status": {"success"}, "amount": {"2000"}})
