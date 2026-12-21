@@ -4,6 +4,8 @@ import (
 	"strings"
 
 	"github.com/gin-gonic/gin"
+
+	"wpgo/internal/cache"
 )
 
 // noStoreCacheControl is what a private response gets when its handler chose no Cache-Control.
@@ -47,6 +49,11 @@ func (w *noStoreWriter) apply() {
 	}
 	if w.admin || currentUser(w.c) != nil || restCurrent(w.c) != nil {
 		h.Set("Cache-Control", noStoreCacheControl)
+		if !w.admin && restCurrent(w.c) == nil {
+			// Only the default for a signed-in visitor's page: the page cache may keep it in that session's
+			// own bucket when "Cache Logged-in Users" is on.
+			h.Set(cache.HeaderPrivateDefault, "1")
+		}
 	}
 }
 

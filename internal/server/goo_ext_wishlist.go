@@ -470,7 +470,9 @@ func gooWLRoute(s *Server, c *gin.Context, path string) bool {
 		c.Redirect(http.StatusSeeOther, gooXCSafeReferer(c, s.gooWLPageURL(ctx)))
 		return true
 	}
-	if !s.checkNonce(c, gooWLNonce) {
+	// A guest's button comes from the page cache and its nonce can outlive its validity. A guest has no
+	// account to act for, so (as for guest reviews) only a post from another site is refused.
+	if refused := !s.checkNonce(c, gooWLNonce); refused && (currentUser(c) != nil || c.Request.Method != http.MethodPost || s.crossSitePost(c)) {
 		return fail(http.StatusForbidden, "Your session has expired. Please reload the page and try again.", nil)
 	}
 	if s.gooExtBool(gooWLKey, "require_login") && currentUser(c) == nil {

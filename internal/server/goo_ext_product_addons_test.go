@@ -15,6 +15,8 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
+
+	"wpgo/internal/store"
 )
 
 func TestGooExtAddons(t *testing.T) {
@@ -286,7 +288,7 @@ func TestGooExtAddonsFormUpload(t *testing.T) {
 	}
 }
 
-func paoTestUpload(srv *Server, nonce, ip string) (int, string) {
+func paoTestUpload(srv *Server, nonce, ip string, opts ...func(*gin.Context)) (int, string) {
 	var body bytes.Buffer
 	mw := multipart.NewWriter(&body)
 	if nonce != "" {
@@ -300,11 +302,15 @@ func paoTestUpload(srv *Server, nonce, ip string) (int, string) {
 	c.Request = httptest.NewRequest(http.MethodPost, "/?goo-ajax=addon_upload", &body)
 	c.Request.RemoteAddr = ip + ":1234"
 	c.Request.Header.Set("Content-Type", mw.FormDataContentType())
+	for _, o := range opts {
+		o(c)
+	}
 	paoFrontRoute(srv, c, "")
 	return w.Code, w.Body.String()
 }
 
-// The upload endpoint needs the page's nonce, is rate limited per address, and abandoned uploads are
+// The upload endpoint takes a guest's file from this site whatever the age of the page's nonce, refuses
+// one from another site and a signed-in user without a valid nonce, is rate limited per address, and abandoned uploads are
 // removed by the daily job while referenced ones stay.
 func TestGooExtAddonsUploadHardening(t *testing.T) {
 	_, _, srv := gooSite(t)
@@ -312,11 +318,28 @@ func TestGooExtAddonsUploadHardening(t *testing.T) {
 	if err := srv.gooSetExtension(ctx, paoKey, true); err != nil {
 		t.Fatal(err)
 	}
-	if code, _ := paoTestUpload(srv, "", "203.0.113.10"); code != http.StatusForbidden {
-		t.Errorf("no nonce: %d", code)
-	}
-	if code, _ := paoTestUpload(srv, "bogus", "203.0.113.10"); code != http.StatusForbidden {
-		t.Errorf("bad nonce: %d", code)
+	for name, tc := range map[string]struct {
+		nonce, origin string
+		u             *store.User
+		want          int
+	}{
+		"guest, no nonce":              {want: http.StatusOK},
+		"guest, expired nonce":         {nonce: "bogus", want: http.StatusOK},
+		"guest, another site":          {nonce: "bogus", origin: "https://other.example", want: http.StatusForbidden},
+		"signed in, expired nonce":     {nonce: "bogus", u: &store.User{ID: 1}, want: http.StatusForbidden},
+		"signed in, without any nonce": {u: &store.User{ID: 1}, want: http.StatusForbidden},
+	} {
+		code, body := paoTestUpload(srv, tc.nonce, "203.0.113.10", func(c *gin.Context) {
+			if tc.origin != "" {
+				c.Request.Header.Set("Origin", tc.origin)
+			}
+			if tc.u != nil {
+				c.Set(ctxUser, tc.u)
+			}
+		})
+		if code != tc.want {
+			t.Errorf("%s: %d %s, want %d", name, code, body, tc.want)
+		}
 	}
 	nonce := srv.nonce(gooTestCtx(), paoUploadNonce)
 	for i := 0; i < paoUploadMax; i++ {

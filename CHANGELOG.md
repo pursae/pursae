@@ -18,6 +18,28 @@ under a new `## [x.y.z] - YYYY-MM-DD` heading, which `tools/release.sh` publishe
 
 ### Fixed
 
+- **Sign-in: an account's second factors must be readable.** When the database cannot say which factors an
+  account has, the sign-in stops with a "try again" page (503) instead of going on, and the Security screen does
+  not save over factors it could not read.
+- **Settings API: Tag Manager and self-hosted Matomo need `unfiltered_html`.** Adding, changing or enabling one
+  through `/pursae/v1/options` (Cookie, Pixel) now asks for the same permission as custom script code.
+- **Forum: similar topics follow the topic's access rules,** as the other topic lists do.
+- **Stripe: one payment is applied once.** A saved card is charged once per attempt even when the order is
+  submitted twice or the answer is lost. A payment seen again no longer takes an order out of a dispute, and a
+  second payment of a paid order, or its refund, is noted on the order instead of changing it.
+- **Subscriptions: an early renewal moves the next payment once,** however often its order becomes paid.
+- **Payment gateways: a refund the provider finishes later stays recorded,** with a note not to send it again.
+- **Payment gateways: a customer who closes the page no longer interrupts the payment's confirmation.**
+- **PostgreSQL: waiting for a lock no longer uses up the database connections.** Many requests for the same order
+  or topic could stop the whole site. A request now waits at most 30 seconds and then asks to try again.
+- **SQLite: a request cancelled while its transaction starts no longer leaves the database locked.**
+- **Backup Manager: restore works when the plugins, themes or uploads folder is a mount,** such as the volumes of
+  the Docker setup.
+- **Backup Manager: the safety snapshot being restored is not deleted** when old snapshots are cleaned up.
+- **Commerce: guests can use the wishlist and add-on file upload on cached pages.** The security code in a page
+  from the cache could be expired. Requests from other sites are still refused.
+- **Page cache: "Cache Logged-in Users" works again.** Nothing was stored for signed-in visitors. Their private
+  copies are kept for at most 10 hours.
 - **iyzico: a refund with an unreadable answer is no longer reported as failed.** iyzico may have processed it,
   so the order screen now says the outcome is unknown and asks to check the iyzico panel before trying again.
   A same-day cancel with such an answer is not followed by a refund.

@@ -134,7 +134,7 @@ func (cw *captureWriter) WriteHeader(code int) {
 	}
 	cw.status = code
 	h := cw.w.Header()
-	ttl, ok := cw.c.storableTTL(cw.r, code, h)
+	ttl, ok := cw.c.storableTTL(cw.r, code, h, cw.d.Private)
 	cw.tags = parseTags(h.Get(HeaderTags))
 	cw.asWritten = hasToken(h.Get(HeaderOptimize), "as-written")
 	stripInternal(h)
@@ -308,8 +308,12 @@ func (c *Cache) keepFailed(d Decision) bool {
 	return !ok || e.Failed || !e.usable(c.cspMode())
 }
 
+// privateTTL caps a logged-in visitor's copy: the page carries that session's nonces, which are valid for
+// at least 12 hours.
+const privateTTL = 10 * time.Hour
+
 // storableTTL decides whether a response may be stored and for how long.
-func (c *Cache) storableTTL(r *http.Request, code int, h http.Header) (time.Duration, bool) {
+func (c *Cache) storableTTL(r *http.Request, code int, h http.Header, private bool) (time.Duration, bool) {
 	if r.Method == http.MethodHead || len(h.Values("Set-Cookie")) > 0 || len(h.Values("Trailer")) > 0 || h.Get("Content-Encoding") != "" || !cacheableVary(h) {
 		return 0, false
 	}
@@ -319,6 +323,9 @@ func (c *Cache) storableTTL(r *http.Request, code int, h http.Header) (time.Dura
 		}
 	}
 	for _, cc := range h.Values("Cache-Control") {
+		if private && h.Get(HeaderPrivateDefault) != "" {
+			break
+		}
 		if hasToken(cc, "private") || hasToken(cc, "no-store") || hasToken(cc, "no-cache") {
 			return 0, false
 		}
@@ -361,6 +368,9 @@ func (c *Cache) storableTTL(r *http.Request, code int, h http.Header) (time.Dura
 	// Search results: every ?s= value is its own entry, so they expire soon instead of piling up for days.
 	if ttl > searchTTL && r.URL.Query().Has("s") {
 		ttl = searchTTL
+	}
+	if private {
+		ttl = min(ttl, privateTTL)
 	}
 	return ttl, ttl > 0
 }

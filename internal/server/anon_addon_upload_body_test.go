@@ -219,8 +219,8 @@ func TestAnonAddonUploadBodyLimitStore(t *testing.T) {
 	// The default setting (5 MB plus framing, 8 MB at least): a 2 MiB upload is answered by the route
 	// and read under the store's bound.
 	code, read, _ := app.upload(t, anon, http.MethodPost, "/?goo-ajax=addon_upload", 2<<20, true)
-	if code != http.StatusForbidden {
-		t.Errorf("a 2 MiB anonymous upload without a nonce: %d, want 403", code)
+	if code != http.StatusBadRequest {
+		t.Errorf("a 2 MiB anonymous upload of a type the store does not accept: %d, want 400", code)
 	}
 	if limit := gooUploadBodyLimit(srv); read <= 0 || read > limit {
 		t.Errorf("the application read %d body bytes of a 2 MiB upload, want between 1 and %d (the store's bound)", read, limit)
@@ -238,17 +238,17 @@ func TestAnonAddonUploadBodyLimitStore(t *testing.T) {
 	if read != 0 {
 		t.Errorf("the application read %d body bytes of a 10 MiB upload with max_upload_mb=1, want 0", read)
 	}
-	if code := app.formPost(t, anon, http.MethodPost, "/?goo-ajax=addon_upload", 2<<20); code != http.StatusForbidden {
-		t.Errorf("a 2 MiB anonymous upload with max_upload_mb=1: %d, want 403", code)
+	if code := app.formPost(t, anon, http.MethodPost, "/?goo-ajax=addon_upload", 2<<20); code != http.StatusBadRequest {
+		t.Errorf("a 2 MiB anonymous upload with max_upload_mb=1: %d, want 400", code)
 	}
 	// A store that accepts files larger than the visitor limit keeps doing so: with max_upload_mb = 50
-	// a 40 MiB upload reaches the route (403 without a nonce), as it did while the URL was exempt.
+	// a 40 MiB upload reaches the route (400: the store does not accept .bin files), as it did while the URL was exempt.
 	if err := srv.gooSetOpts(ctx, map[string]any{"ext_" + paoKey + "_settings": map[string]any{"max_upload_mb": float64(50)}}); err != nil {
 		t.Fatal(err)
 	}
 	code, read, _ = app.upload(t, anon, http.MethodPost, "/?goo-ajax=addon_upload", 40<<20, true)
-	if code != http.StatusForbidden {
-		t.Errorf("a 40 MiB anonymous upload with max_upload_mb=50: %d, want 403 (answered by the route)", code)
+	if code != http.StatusBadRequest {
+		t.Errorf("a 40 MiB anonymous upload with max_upload_mb=50: %d, want 400 (answered by the route)", code)
 	}
 	if limit := gooUploadBodyLimit(srv); read <= 0 || read > limit {
 		t.Errorf("the application read %d body bytes of a 40 MiB upload, want between 1 and %d (the store's bound)", read, limit)

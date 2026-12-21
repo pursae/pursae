@@ -762,8 +762,11 @@ func paoFrontRoute(s *Server, c *gin.Context, path string) bool {
 		c.JSON(http.StatusMethodNotAllowed, gin.H{"error": "Invalid request."})
 		return true
 	}
-	// The upload form carries the nonce the product page printed; a script posting blindly has none.
-	if !s.checkNonceValue(c, c.PostForm("_wpnonce"), paoUploadNonce) && !s.checkNonceValue(c, c.GetHeader("X-WP-Nonce"), paoUploadNonce) {
+	// The upload form carries the nonce the product page printed. A guest's page comes from the page cache
+	// and its nonce can outlive its validity, so a guest needs none: a post from another site is refused,
+	// and the size, type and rate limits below apply to everybody.
+	if (currentUser(c) != nil || s.crossSitePost(c)) &&
+		!s.checkNonceValue(c, c.PostForm("_wpnonce"), paoUploadNonce) && !s.checkNonceValue(c, c.GetHeader("X-WP-Nonce"), paoUploadNonce) {
 		c.JSON(http.StatusForbidden, gin.H{"error": "The upload link has expired. Please reload the page and try again."})
 		return true
 	}
