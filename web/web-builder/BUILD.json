@@ -52,7 +52,8 @@
     "0050-theme-quality.patch": "8e8f874e5351ab80cbbe0bebc784798069dc8f2689c5ab65aeb5c2d14235311e",
     "0051-canvas-zoom-multiselect.patch": "a022fa5b1c1e7e15047cd56a436464c65e468abb790ca4e6033e4a7224072153",
     "0052-field-plugin-widgets.patch": "5dbbb26ead6e4e1cb044905b82acd7b0dae67609438f70a01a675296651ea60d",
-    "0053-content-widgets.patch": "fad9e7195a5b19d81325d7f9d0663eff48beec456a26ec41b8018fcad1692f4a"
+    "0053-content-widgets.patch": "fad9e7195a5b19d81325d7f9d0663eff48beec456a26ec41b8018fcad1692f4a",
+    "0054-form-fields.patch": "5400bdecc5ebb6f1367f536040b4c9bc3ee30bb68fac6d8c0244124726c8e816"
   },
   "apiVersion": 2,
   "rendererVersion": 1

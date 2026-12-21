@@ -42,6 +42,8 @@ type gontactWebhookJobPayload struct {
 	// Event and Agent: a Web Builder form's delivery (webbuilder_forms_webhook.go); "" = Contact Form.
 	Event string `json:"event,omitempty"`
 	Agent string `json:"agent,omitempty"`
+	// Provider: a contact for a mailing list instead of a webhook (webbuilder_forms_lists.go).
+	Provider string `json:"provider,omitempty"`
 	// What the personal data exporter and eraser match the delivery on, like the entry's columns:
 	// the e-mail fields of the posted data (gfSubmission.emailFields) and the signed-in visitor.
 	EmailFields []string `json:"email_fields"`
@@ -99,6 +101,9 @@ func (s *Server) gontactWebhookRun(ctx context.Context, p map[string]any) error 
 	var job gontactWebhookJobPayload
 	if err := json.Unmarshal(raw, &job); err != nil {
 		return nil // a payload that cannot be read never will be
+	}
+	if job.Provider != "" {
+		return s.wbFormListRun(ctx, job)
 	}
 	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
 	defer cancel()

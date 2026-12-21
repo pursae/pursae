@@ -104,7 +104,7 @@ func (s *Server) wbFormEnhance(c *gin.Context, d *store.WebBuilderDoc, h string)
 
 func (s *Server) wbFormRedirects(c *gin.Context, d *store.WebBuilderDoc, h string) string {
 	global := strings.TrimSpace(s.settings.String(wbFormRedirectOption)) != ""
-	if d == nil || (!global && !strings.Contains(string(d.Doc), webbuilder.FormKeyRedirect)) {
+	if d == nil || (!global && !strings.Contains(string(d.Doc), webbuilder.FormKeyRedirect) && !strings.Contains(string(d.Doc), webbuilder.FormKeyProduct)) {
 		return h
 	}
 	var schemas map[string]webbuilder.FormSchema
@@ -126,7 +126,7 @@ func (s *Server) wbFormRedirects(c *gin.Context, d *store.WebBuilderDoc, h strin
 				}
 			}
 		}
-		to := s.wbFormRedirectURL(c.Request.Context(), defaultStr(schemas[m[2]].Redirect, s.settings.String(wbFormRedirectOption)))
+		to := s.wbFormDoneURL(c.Request.Context(), schemas[m[2]])
 		if to == "" {
 			return tag
 		}

@@ -219,6 +219,23 @@ JavaScript the number and both photos still show, and the table of contents stay
 Widgets of active plugins are listed in the same panel under their own category; see
 [Web Builder widgets](plugins/admin-ui.md#web-builder-widgets).
 
+### Custom forms
+
+The **Custom form** design has a field editor: text, email, phone, web address, number, date, long text, lists,
+single and several choices, consent and newsletter boxes, and file uploads. Each field can be required, half
+width, carry help text and its own error message, and be shown only while an earlier field matches. The server
+checks every value against the stored page, so a hidden field is never required or kept. Files (8 MB per message
+in all) are checked by name and content and attached to the notification email; the submissions list keeps their
+names only.
+
+**After sending** in every form section sets its recipients, messages and the page to open. A Pursae Commerce
+product ID there sends the visitor to the checkout with that product in the cart.
+
+**Mailing list** adds the sender to Mailchimp, Brevo, MailerLite or HubSpot, with the key and list from Settings ›
+Web Builder. If the form has a newsletter box, only visitors who tick it are added. Mailchimp sends new contacts
+its own confirmation email. The calls run in the job queue; no custom field values are sent, only the email
+address, name, phone and company.
+
 ### Form webhooks
 
 Settings › Web Builder › **Webhook URLs** (one per line, up to 10) receive every accepted form as JSON:
@@ -247,11 +264,8 @@ Not in the builder (yet):
 - **AI** — the upstream AI assistant, AI images and site cloning are stubbed out of the build; no
   AI request leaves the site. The design for a server-side proxy is in the contract (§9).
 - Archives of Pursae Custom Fields taxonomies are not routed, so conditions on them match nothing.
-- **Form fields**: forms keep their designed fields (no field editor, conditional or file fields). There are no
-  ready-made mailing list or CRM connections beyond webhooks, no auto-replies and no **payments**. Recipients,
-  messages and the redirect are set per site under Settings › Web Builder (or per form through the `formTo`,
-  `formCc`, `formSuccess`, `formError`, `formRedirect` section content keys), and submissions are stored and
-  listed there.
+- **Forms**: only the Custom form design has a field editor; the others keep their designed fields. There are no
+  auto-replies, and a payment goes through the store's checkout, not the form itself.
 - Pursae Commerce: product templates and widgets exist (Theme Builder), but not a product loop
   card designed widget by widget (the products grid uses the store's own cards), filters or the
   account page as a widget.

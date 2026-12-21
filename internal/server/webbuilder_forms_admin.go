@@ -1,6 +1,8 @@
 package server
 
 import (
+	"context"
+	"encoding/json"
 	"net/http"
 	"sort"
 	"strconv"
@@ -10,6 +12,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"wpgo/internal/store"
+	"wpgo/internal/webbuilder"
 )
 
 // Stored form submissions on Settings › Web Builder: the newest wbFormListPer rows with a delete
@@ -40,9 +43,42 @@ func (s *Server) wbLoadSubmissions(c *gin.Context, d *wbSettingsData) {
 		return
 	}
 	d.SubmissionMore = n > len(list)
+	docs := map[int64]map[string]string{} // post → section/field → label
 	for _, x := range list {
-		d.Submissions = append(d.Submissions, wbSubmissionRowOf(x))
+		labels, ok := docs[x.PostID]
+		if !ok {
+			labels = s.wbFormLabels(c, x.PostID)
+			docs[x.PostID] = labels
+		}
+		row := wbSubmissionRowOf(x)
+		for i, f := range row.Fields {
+			if l := labels[x.SectionID+"/field_"+f.Name]; l != "" {
+				row.Fields[i].Name = l
+			}
+		}
+		d.Submissions = append(d.Submissions, row)
 	}
+}
+
+// wbFormLabels are the labels of the custom forms' own fields on a page, as it is now.
+func (s *Server) wbFormLabels(ctx context.Context, postID int64) map[string]string {
+	out := map[string]string{}
+	d, err := s.store.WebBuilder().Doc(ctx, postID)
+	if err != nil || d == nil || !strings.Contains(string(d.Doc), webbuilder.FormKeyFields) {
+		return out
+	}
+	var doc webbuilder.DocState
+	if json.Unmarshal(d.Doc, &doc) != nil {
+		return out
+	}
+	for _, f := range webbuilder.FormSchemas(&doc) {
+		for _, x := range f.Fields {
+			if f.Variant == webbuilder.FormVariantCustom && strings.HasPrefix(x.Name, "field_") {
+				out[f.SectionID+"/"+x.Name] = wbFormLine(x.Label)
+			}
+		}
+	}
+	return out
 }
 
 func wbSubmissionRowOf(x store.WebBuilderSubmission) wbSubmissionRow {

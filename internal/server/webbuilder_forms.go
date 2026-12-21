@@ -8,6 +8,7 @@ import (
 	"html"
 	"log/slog"
 	"mime"
+	"mime/multipart"
 	"net"
 	"net/http"
 	"net/url"
@@ -155,7 +156,7 @@ func (s *Server) wbRESTForm(c *gin.Context, r *restRequest) {
 	if !ok {
 		return
 	}
-	values, ok := wbFormValues(c)
+	values, upload, ok := wbFormValues(c, wbFormHasFiles(schema))
 	if !ok {
 		return
 	}
@@ -172,6 +173,7 @@ func (s *Server) wbRESTForm(c *gin.Context, r *restRequest) {
 		return
 	}
 	clean, errs := schema.Validate(values)
+	files := wbFormFiles(schema, upload, clean, errs)
 	if len(errs) > 0 {
 		finish(wbFormInvalid, schema.InputErrors(errs))
 		return
@@ -202,9 +204,10 @@ func (s *Server) wbRESTForm(c *gin.Context, r *restRequest) {
 	if u := currentUser(c); u != nil {
 		userID = u.ID
 	}
-	mailErr := s.wbFormMail(ctx, p, link, schema, clean, clientIP(c))
+	mailErr := s.wbFormMail(ctx, p, link, schema, clean, clientIP(c), files...)
 	if mailErr == nil || stored != nil { // accepted; otherwise the visitor is asked to send it again
 		s.wbFormWebhooks(ctx, p, link, schema, clean, subID, userID)
+		s.wbFormListQueue(ctx, p.ID, schema, clean, userID)
 	}
 	if err := mailErr; err != nil {
 		slog.Error("web builder form: mail", "post", p.ID, "section", schema.SectionID, "err", err)
@@ -285,30 +288,38 @@ func (s *Server) wbFormTarget(c *gin.Context, r *restRequest) (*store.Post, webb
 
 // wbFormValues reads the posted fields: application/x-www-form-urlencoded or multipart/form-data
 // (files are ignored), at most webbuilder.MaxFormBodyBytes. The first value of each name wins.
-func wbFormValues(c *gin.Context) (map[string]string, bool) {
+func wbFormValues(c *gin.Context, files bool) (map[string]string, *multipart.Form, bool) {
 	limit := int64(webbuilder.MaxFormBodyBytes)
+	if files {
+		limit += webbuilder.FormFilesMax
+	}
+	var upload *multipart.Form
 	if c.Request.ContentLength > limit {
 		restErr(c, http.StatusRequestEntityTooLarge, webbuilder.ErrTooLarge, "The request body is too large.", map[string]any{"limit": limit})
-		return nil, false
+		return nil, nil, false
 	}
 	mt, _, _ := mime.ParseMediaType(c.GetHeader("Content-Type"))
 	if mt != "application/x-www-form-urlencoded" && mt != "multipart/form-data" {
 		restErr(c, http.StatusUnsupportedMediaType, "rest_invalid_param", "Send the form as application/x-www-form-urlencoded or multipart/form-data.")
-		return nil, false
+		return nil, nil, false
 	}
 	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, limit)
 	var form url.Values
 	if mt == "multipart/form-data" {
 		if err := c.Request.ParseMultipartForm(limit); err != nil {
-			return wbFormBodyErr(c, err)
+			return wbFormBodyErr(c, err, limit)
 		}
 		if c.Request.MultipartForm != nil {
-			_ = c.Request.MultipartForm.RemoveAll()
 			form = c.Request.MultipartForm.Value
+			if files { // held in memory: the limit is the memory limit too
+				upload = c.Request.MultipartForm
+			} else {
+				_ = c.Request.MultipartForm.RemoveAll()
+			}
 		}
 	} else {
 		if err := c.Request.ParseForm(); err != nil {
-			return wbFormBodyErr(c, err)
+			return wbFormBodyErr(c, err, limit)
 		}
 		form = c.Request.PostForm
 	}
@@ -317,19 +328,22 @@ func wbFormValues(c *gin.Context) (map[string]string, bool) {
 		if len(v) > 0 {
 			out[k] = v[0]
 		}
+		if len(v) > 1 {
+			out[webbuilder.FormMulti+k] = strings.Join(v, "\n")
+		}
 	}
-	return out, true
+	return out, upload, true
 }
 
-func wbFormBodyErr(c *gin.Context, err error) (map[string]string, bool) {
+func wbFormBodyErr(c *gin.Context, err error, limit int64) (map[string]string, *multipart.Form, bool) {
 	var mbe *http.MaxBytesError
 	if errors.As(err, &mbe) {
 		restErr(c, http.StatusRequestEntityTooLarge, webbuilder.ErrTooLarge, "The request body is too large.",
-			map[string]any{"limit": webbuilder.MaxFormBodyBytes})
+			map[string]any{"limit": limit})
 	} else {
 		restErr(c, http.StatusBadRequest, "rest_invalid_param", "The form data could not be read.")
 	}
-	return nil, false
+	return nil, nil, false
 }
 
 // wbFormSpam: a filled honeypot, or a timing the runtime measured below webbuilder.FormMinMillis.
@@ -564,7 +578,7 @@ func (s *Server) wbFormMessage(ctx context.Context, custom, option, def string) 
 
 // wbFormMail queues the message to the form's recipients (the wp_mail job of the core mailer). link
 // is the page the form was sent from (wbFormPageURL). The mail text is in the site language.
-func (s *Server) wbFormMail(ctx context.Context, p *store.Post, link string, schema webbuilder.FormSchema, clean map[string]string, ip string) error {
+func (s *Server) wbFormMail(ctx context.Context, p *store.Post, link string, schema webbuilder.FormSchema, clean map[string]string, ip string, files ...mail.Attachment) error {
 	to, cc := s.wbFormRecipients(ctx, p, schema)
 	if len(to) == 0 {
 		return errors.New("no recipient")
@@ -587,6 +601,12 @@ func (s *Server) wbFormMail(ctx context.Context, p *store.Post, link string, sch
 			continue
 		}
 		label := defaultStr(wbFormLine(f.Label), f.Name)
+		switch f.Type {
+		case "consent", "optin":
+			v = t("Yes")
+		case "checkbox":
+			v = strings.ReplaceAll(v, "\n", ", ")
+		}
 		if f.Type == "textarea" {
 			b.WriteString(label + ":\n" + v + "\n\n")
 		} else {
@@ -602,7 +622,7 @@ func (s *Server) wbFormMail(ctx context.Context, p *store.Post, link string, sch
 	if blog != "" {
 		subject = "[" + blog + "] " + title
 	}
-	msg := mail.Message{To: to, Cc: cc, Subject: subject, Body: b.String(), ReplyTo: clean["email"]}
+	msg := mail.Message{To: to, Cc: cc, Subject: subject, Body: b.String(), ReplyTo: clean["email"], Attachments: files}
 	s.mailOnConfiguredHome(ctx, &msg)
 	if _, err := s.mailer().Build(msg); err != nil {
 		return err
@@ -627,12 +647,12 @@ func (s *Server) wbFormRespond(c *gin.Context, p *store.Post, schema webbuilder.
 	ctx := c.Request.Context()
 	redirect := ""
 	if o == wbFormSent {
-		redirect = s.wbFormRedirectURL(ctx, defaultStr(schema.Redirect, s.settings.String(wbFormRedirectOption)))
+		redirect = s.wbFormDoneURL(ctx, schema)
 	}
 	if wantJSON {
 		switch o {
 		case wbFormInvalid:
-			restErr(c, http.StatusUnprocessableEntity, webbuilder.ErrFormInvalid, s.frontT(ctx, wbFormBadMsg), map[string]any{"fields": fields})
+			restErr(c, http.StatusUnprocessableEntity, webbuilder.ErrFormInvalid, defaultStr(wbFormFieldMessage(schema, fields), s.frontT(ctx, wbFormBadMsg)), map[string]any{"fields": fields})
 		case wbFormFailed:
 			restErr(c, http.StatusInternalServerError, "wb_form_failed", s.wbFormMessage(ctx, schema.Failure, wbFormFailureOption, wbFormFailMsg))
 		default:
@@ -649,6 +669,32 @@ func (s *Server) wbFormRespond(c *gin.Context, p *store.Post, schema webbuilder.
 		state = "error"
 	}
 	c.Redirect(http.StatusSeeOther, wbFormBackURL(s.wbFormPageURL(c, p), state, schema.SectionID))
+}
+
+// wbFormFieldMessage is the own message of the first rejected field that has one.
+func wbFormFieldMessage(schema webbuilder.FormSchema, fields map[string]string) string {
+	for _, f := range schema.Fields {
+		if fields[f.Name] != "" && f.Error != "" {
+			return wbFormLine(f.Error)
+		}
+	}
+	return ""
+}
+
+// wbFormDoneURL is the page opened after a sent form: the checkout with the form's product in the
+// cart while Pursae Commerce is on, else the form's or the site's redirect.
+func (s *Server) wbFormDoneURL(ctx context.Context, schema webbuilder.FormSchema) string {
+	if id, err := strconv.ParseInt(schema.Product, 10, 64); err == nil && id > 0 && s.gooOn() {
+		if p, err := s.store.GetPost(ctx, id); err == nil && p.Type == "product" && p.Status == "publish" {
+			if u, err := url.Parse(s.gooPageURL(ctx, "checkout")); err == nil && u.Path != "" {
+				q := u.Query()
+				q.Set("add-to-cart", itoa64(id))
+				u.RawQuery = q.Encode()
+				return u.String()
+			}
+		}
+	}
+	return s.wbFormRedirectURL(ctx, defaultStr(schema.Redirect, s.settings.String(wbFormRedirectOption)))
 }
 
 // wbFormRedirectURL turns a configured redirect into an absolute URL of this site, or "" when it is

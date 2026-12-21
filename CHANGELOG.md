@@ -22,6 +22,10 @@ under a new `## [x.y.z] - YYYY-MM-DD` heading, which `tools/release.sh` publishe
   notification that leaves the page usable, with a fade, slide or zoom. Existing popups look as before.
 - **Web Builder: light mode.** The builder menu switches the editor's interface between dark and light. The page
   keeps its own colours, and the browser remembers the choice.
+- **Web Builder: custom forms.** A form design whose fields you choose: 13 field types, half-width fields,
+  conditions, own error messages and file uploads that are attached to the notification email.
+- **Web Builder forms: mailing lists and checkout.** A form can add its sender to Mailchimp, Brevo, MailerLite or
+  HubSpot, and can continue to the checkout with a Pursae Commerce product.
 - **Web Builder forms: webhooks.** Settings › Web Builder sends each submitted form as JSON to up to 10
   addresses, optionally signed.
 
@@ -33,6 +37,7 @@ under a new `## [x.y.z] - YYYY-MM-DD` heading, which `tools/release.sh` publishe
 
 ### Fixed
 
+- **Web Builder: Studio panels no longer cut off their first row.** The top edge of the Typography cards was hidden.
 - **iyzico: a refund with an unreadable answer is no longer reported as failed.** iyzico may have processed it,
   so the order screen now says the outcome is unknown and asks to check the iyzico panel before trying again.
   A same-day cancel with such an answer is not followed by a refund.

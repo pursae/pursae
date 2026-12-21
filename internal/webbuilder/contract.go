@@ -1020,13 +1020,13 @@ var ElementAttrs = map[string][]string{
 	"img":      {"src", "srcset", "sizes", "alt", "width", "height", "loading", "decoding", "fetchpriority"},
 	"source":   {"srcset", "sizes", "type", "media"},
 	"video":    {"src", "poster", "controls", "autoplay", "muted", "loop", "playsinline", "preload", "width", "height"},
-	"input":    {"type", "name", "placeholder", "required", "autocomplete", "value", "maxlength", "checked", "disabled", "readonly"},
+	"input":    {"type", "name", "placeholder", "required", "autocomplete", "value", "maxlength", "checked", "disabled", "readonly", "min", "max", "step", "accept"},
 	"textarea": {"name", "rows", "placeholder", "required", "maxlength"},
 	"select":   {"name", "required"},
 	"option":   {"value", "selected"},
 	"label":    {"for"},
 	"button":   {"type", "disabled"},
-	"form":     {"method", "action", "novalidate"},
+	"form":     {"method", "action", "novalidate", "enctype"},
 	"details":  {"open"},
 	"time":     {"datetime"},
 	"td":       {"colspan", "rowspan"},
@@ -1047,7 +1047,7 @@ var SVGAttrs = []string{
 }
 
 // InputTypes are the allowed <input type> values.
-var InputTypes = []string{"text", "email", "tel", "date", "hidden", "checkbox", "radio", "submit"}
+var InputTypes = []string{"text", "email", "tel", "date", "hidden", "checkbox", "radio", "submit", "number", "url", "file"}
 
 // URLSchemes are allowed in href; src/srcset/poster allow only http, https, relative and
 // data:image/* (DataImageTypes, at most MaxDataURIBytes). svg href/xlink:href, clip-path and

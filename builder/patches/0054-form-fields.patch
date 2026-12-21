@@ -1,0 +1,676 @@
+diff --git a/src/builder/BasicPanel.tsx b/src/builder/BasicPanel.tsx
+index 77d1eb3f37e2144bf9e663ec297fbce0732aec46..becf563fa4313dbc84f51841ac6e6ea8f0e3044b 100644
+--- a/src/builder/BasicPanel.tsx
++++ b/src/builder/BasicPanel.tsx
+@@ -45,6 +45,7 @@ import { allPicks } from './picks'
+ import { entranceLabel, getMotion, motionPatch, replayMotion } from './motion'
+ import { FontPresetGrid } from './TypographyControls'
+ import { DesignPicker, LibraryButton } from './variants/VariantControls'
++import { FormPanels } from './variants/FormBuilder'
+ import type { CellType, CornerId, DocState, Payload, Section, SectionKind } from './types'
+ import { Segmented, Toggle, cn, ease, spring } from './ui'
+ import { t } from './i18n'
+@@ -621,6 +622,8 @@ function SectionFields({ s }: { s: Section }) {
+         ))
+       })()}
+ 
++      <FormPanels s={s} />
++
+       {def.items && (
+         <Group title={def.items.label}>
+           <div className="space-y-2">
+diff --git a/src/builder/StudioPanel.tsx b/src/builder/StudioPanel.tsx
+index e74791ebc626e1ba1c41d0772dcd82460c51e784..1d78fc6dc0ca14a131fb852a4b12a807c05d7f54 100644
+--- a/src/builder/StudioPanel.tsx
++++ b/src/builder/StudioPanel.tsx
+@@ -37,6 +37,7 @@ import type { PluginWidgetInfo } from './dynamic/types'
+ import { getHost, hostTemplate } from './host'
+ import { useDynamic } from './dynamic/ctx'
+ import { CardContentTab } from './CardInspector'
++import { FormPanels } from './variants/FormBuilder'
+ import { DesignRow, LibraryButton } from './variants/VariantControls'
+ import { useB } from './store'
+ import { SlotNote } from './BasicPanel'
+@@ -267,8 +268,9 @@ export function Panel({ title, children, open: initial = true }: { title: string
+       </button>
+       <AnimatePresence initial={false}>
+         {open && (
+-          <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.22, ease }} className="overflow-hidden">
+-            <div className="space-y-3 px-4 pb-4">{children}</div>
++          // The body clips while it opens; pt-1 keeps the selection ring of a first row inside it.
++          <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.22, ease }} className="-mt-1 overflow-hidden">
++            <div className="space-y-3 px-4 pb-4 pt-1">{children}</div>
+           </motion.div>
+         )}
+       </AnimatePresence>
+@@ -559,6 +561,7 @@ function ContentTab({ s, el }: { s: Section; el?: string }) {
+         ))}
+       </Panel>
+       <DynSectionPanel s={s} />
++      <FormPanels s={s} />
+       {s.kind === 'layout' && (
+         <>
+           <Panel title={t('Structure')}>
+diff --git a/src/builder/i18n/tr.ts b/src/builder/i18n/tr.ts
+index a43c9c67a872fe9cf98ac50c0db0870beaf72bec..c0d1e5fb5f94203a4f450003a286381065d14516 100644
+--- a/src/builder/i18n/tr.ts
++++ b/src/builder/i18n/tr.ts
+@@ -2358,6 +2358,53 @@ const tr: Record<string, string> = {
+   'Highest value': 'En yüksek değer',
+   'Deepest heading': 'En alt başlık düzeyi',
+   'One line per row, cells separated by |. The first line is the heading.': 'Her satır bir tablo satırıdır, hücreler | ile ayrılır. İlk satır başlıktır.',
++  "Options, one per line": "Seçenekler, her satıra bir tane", // i18n-ignore
++  "Always": "Her zaman", // i18n-ignore
++  "Depends on: {v}": "Şuna bağlı: {v}", // i18n-ignore
++  "When its value": "Değeri", // i18n-ignore
++  "is filled in": "doldurulmuşsa", // i18n-ignore
++  "is": "şuysa", // i18n-ignore
++  "is not": "şu değilse", // i18n-ignore
++  "Allowed file types": "İzin verilen dosya türleri", // i18n-ignore
++  "Smallest value": "En küçük değer", // i18n-ignore
++  "Largest value": "En büyük değer", // i18n-ignore
++  "Hint inside the field": "Alanın içindeki ipucu", // i18n-ignore
++  "Help text": "Yardım metni", // i18n-ignore
++  "Required": "Zorunlu", // i18n-ignore
++  "Half width": "Yarım genişlik", // i18n-ignore
++  "Error message": "Hata mesajı", // i18n-ignore
++  "The general message": "Genel mesaj", // i18n-ignore
++  "Form fields changed": "Form alanları değişti", // i18n-ignore
++  "Form fields ({count})": "Form alanları ({count})", // i18n-ignore
++  "Without an email field you cannot reply to the visitor from the notification.": "E-posta alanı olmadan ziyaretçiye bildirimden yanıt veremezsin.", // i18n-ignore
++  "Files are attached to the notification email and not kept on the site. At most 8 MB per message.": "Dosyalar bildirim e-postasına eklenir, sitede saklanmaz. Mesaj başına en fazla 8 MB.", // i18n-ignore
++  "Add field": "Alan ekle", // i18n-ignore
++  "After sending": "Gönderdikten sonra", // i18n-ignore
++  "Empty fields follow Settings › Web Builder.": "Boş alanlar Ayarlar › Web Builder değerlerini kullanır.", // i18n-ignore
++  "Send to": "Alıcı", // i18n-ignore
++  "Copy to": "Kopya", // i18n-ignore
++  "Success message": "Başarı mesajı", // i18n-ignore
++  "Failure message": "Hata mesajı", // i18n-ignore
++  "Page to open": "Açılacak sayfa", // i18n-ignore
++  "Product to pay for (ID)": "Ödenecek ürün (ID)", // i18n-ignore
++  "With Pursae Commerce on, the visitor continues to the checkout with this product in the cart.": "Pursae Commerce açıkken ziyaretçi, sepetinde bu ürünle ödeme sayfasına geçer.", // i18n-ignore
++  "Mailing list": "E-posta listesi", // i18n-ignore
++  "Do not add": "Ekleme", // i18n-ignore
++  "The API key is set in Settings › Web Builder. If the form has a newsletter sign-up box, only visitors who tick it are added.": "API anahtarı Ayarlar › Web Builder ekranından girilir. Formda bülten kutusu varsa yalnız onu işaretleyenler eklenir.", // i18n-ignore
++  "Web address": "Web adresi", // i18n-ignore
++  "Long text": "Uzun metin", // i18n-ignore
++  "Drop-down list": "Açılır liste", // i18n-ignore
++  "One choice": "Tek seçim", // i18n-ignore
++  "Several choices": "Çoklu seçim", // i18n-ignore
++  "Consent box": "Onay kutusu", // i18n-ignore
++  "Newsletter sign-up box": "Bülten kutusu", // i18n-ignore
++  "File upload": "Dosya yükleme", // i18n-ignore
++  "Option {v}": "Seçenek {v}", // i18n-ignore
++  "I agree that my details are used to answer me.": "Bilgilerimin bana yanıt vermek için kullanılmasını kabul ediyorum.", // i18n-ignore
++  "Send me news and offers by email.": "Haberleri ve fırsatları e-postayla gönderin.", // i18n-ignore
++  "Form fields": "Form alanları", // i18n-ignore
++  "Custom form": "Özel form", // i18n-ignore
++  "Choose the fields yourself: text, lists, choices, dates, files and consent, side by side or only when needed.": "Alanları kendin seç: metin, liste, seçim, tarih, dosya ve onay; yan yana ya da yalnız gerektiğinde.", // i18n-ignore
+ }
+ 
+ export default tr
+diff --git a/src/builder/live/runtime.ts b/src/builder/live/runtime.ts
+index e45656178638ecf6d878167aaec870b6a2d93b87..49386e1a95e0767156bd9aa5a189703b224cd26a 100644
+--- a/src/builder/live/runtime.ts
++++ b/src/builder/live/runtime.ts
+@@ -131,6 +131,23 @@ function forms() {
+       }
+       first?.focus()
+     }
++    // Fields shown only while another one matches (patch 0054): "<name>|<op>|<value>", in form order.
++    const cond = [...f.querySelectorAll<HTMLElement>('[data-wb-when]')]
++    const sync = () => {
++      for (const box of cond) {
++        const [name, op, ...v] = box.dataset.wbWhen!.split('|')
++        const got = new FormData(f).getAll(name)
++        const hit = op === 'filled' ? got.some(Boolean) : got.includes(v.join('|')) === (op === 'is')
++        box.hidden = !hit
++        for (const el of box.querySelectorAll<HTMLInputElement>('input,select,textarea')) el.disabled = !hit
++      }
++    }
++    if (cond.length) {
++      f.addEventListener('input', sync)
++      f.addEventListener('reset', () => setTimeout(sync))
++      sync()
++    }
++    const files = !!f.querySelector('[type=file]')
+     f.addEventListener('submit', async (e) => {
+       e.preventDefault()
+       if (f.dataset.wbState === 'sending') return
+@@ -139,7 +156,7 @@ function forms() {
+       say('sending', '')
+       mark()
+       try {
+-        const r = await fetch(f.action, { method: 'POST', body: new URLSearchParams(new FormData(f) as unknown as Record<string, string>), headers: { Accept: 'application/json' }, credentials: 'same-origin' })
++        const r = await fetch(f.action, { method: 'POST', body: files ? new FormData(f) : new URLSearchParams(new FormData(f) as unknown as Record<string, string>), headers: { Accept: 'application/json' }, credentials: 'same-origin' })
+         const j = (await r.json().catch(() => ({}))) as { ok?: boolean; message?: string; data?: { fields?: Record<string, unknown> } }
+         const ok = r.ok && j.ok !== false
+         say(ok ? 'sent' : 'error', j.message || (ok ? 'Thank you, your message was sent.' : 'Sorry, the message could not be sent.'))
+diff --git a/src/builder/live/ui.tsx b/src/builder/live/ui.tsx
+index d731e2198793a90d52566b4df458bab6d94923e2..9bb193ac3e155586677f430d553240a6dda76ba6 100644
+--- a/src/builder/live/ui.tsx
++++ b/src/builder/live/ui.tsx
+@@ -33,10 +33,10 @@ export const LIVE_ANIM = { spin: 'wb-spin', float: 'wb-float', pulse: 'wb-pulse'
+  * A real form on the published page: posts to this section's form endpoint (plain POST without JavaScript,
+  * fetch with the runtime), with the honeypot and timing fields and a live status line.
+  */
+-export function LiveForm({ label, className, style, children }: { label?: string; className?: string; style?: CSSProperties; children: ReactNode }) {
++export function LiveForm({ label, files, className, style, children }: { label?: string; /** Has a file field. */ files?: boolean; className?: string; style?: CSSProperties; children: ReactNode }) {
+   const live = useLive()!
+   return (
+-    <form data-wb-form="" method="post" action={live.formAction(live.sectionId)} aria-label={label} className={className} style={style}>
++    <form data-wb-form="" method="post" encType={files ? 'multipart/form-data' : undefined} action={live.formAction(live.sectionId)} aria-label={label} className={className} style={style}>
+       {children}
+       <div aria-hidden="true" className="sr-only">
+         <input type="text" name="wb_hp" tabIndex={-1} autoComplete="off" />
+diff --git a/src/builder/variants/FormBuilder.tsx b/src/builder/variants/FormBuilder.tsx
+new file mode 100644
+index 0000000000000000000000000000000000000000..33aa3b00d93f1314b3de89c017fa701df69de6ec
+--- /dev/null
++++ b/src/builder/variants/FormBuilder.tsx
+@@ -0,0 +1,216 @@
++import { useState, type ReactNode } from 'react'
++import { ArrowDown, ArrowUp, ChevronDown, Copy, Plus, X } from 'lucide-react'
++import { t } from '../i18n'
++import { useB } from '../store'
++import { Ctl, Panel, Select, inputCls } from '../StudioPanel'
++import type { Section } from '../types'
++import { Toggle, cn } from '../ui'
++import { FIELD_TYPE_LABELS, FILE_ACCEPT, FORM_FIELD_LIMITS, FORM_FIELD_TYPES, hasOptions, newFormField, parseFormFields, stringifyFormFields, type FormFieldDef, type FormFieldType } from './form-fields'
++
++/** Panels of a form section (patch 0054): the custom design's fields, and what happens after sending. */
++
++const AREA = 'w-full resize-y rounded-[5px] border border-white/[0.08] bg-ink-850 px-2 py-1.5 text-[12px] leading-snug text-ink-100 outline-none focus:border-accent/70'
++const ICON = 'grid size-6 place-items-center rounded text-ink-500 hover:text-ink-200 disabled:opacity-30'
++const HINT = 'text-[11px] leading-snug text-ink-500'
++
++function Text({ label, value, onChange, rows = 1, ph }: { label: string; value?: string; onChange: (v: string) => void; rows?: number; ph?: string }) {
++  return (
++    <Ctl label={label} stack>
++      {rows > 1 ? (
++        <textarea aria-label={label} rows={rows} value={value ?? ''} placeholder={ph} onChange={(e) => onChange(e.target.value)} className={AREA} />
++      ) : (
++        <input aria-label={label} value={value ?? ''} placeholder={ph} maxLength={FORM_FIELD_LIMITS.text} onChange={(e) => onChange(e.target.value)} className={cn(inputCls, 'w-full')} />
++      )}
++    </Ctl>
++  )
++}
++
++/** One option per line; the text being typed stays as it is, the field gets the filled lines. */
++function Options({ list, onChange }: { list: string[]; onChange: (v: string[]) => void }) {
++  const [text, setText] = useState(list.join('\n'))
++  return (
++    <Text
++      label={t('Options, one per line')}
++      rows={4}
++      value={text}
++      onChange={(v) => {
++        setText(v)
++        onChange([...new Set(v.split('\n').map((x) => x.trim().slice(0, FORM_FIELD_LIMITS.text)).filter(Boolean))].slice(0, FORM_FIELD_LIMITS.options))
++      }}
++    />
++  )
++}
++
++function Num({ label, value, onChange }: { label: string; value?: number; onChange: (v: number | undefined) => void }) {
++  return (
++    <Ctl label={label}>
++      <input type="number" step="any" aria-label={label} value={value ?? ''} onChange={(e) => onChange(Number.isFinite(e.target.valueAsNumber) ? e.target.valueAsNumber : undefined)} className={cn(inputCls, 'w-[90px]')} />
++    </Ctl>
++  )
++}
++
++function Condition({ f, earlier, put }: { f: FormFieldDef; earlier: FormFieldDef[]; put: (p: Partial<FormFieldDef>) => void }) {
++  if (!earlier.length) return null
++  const c = f.if
++  const src = earlier.find((x) => x.id === c?.field)
++  return (
++    <>
++      <Ctl label={t('Show')}>
++        <Select value={c?.field ?? ''} onChange={(v) => put({ if: v ? { field: v, op: 'filled' } : undefined })} options={[{ value: '', label: t('Always') }, ...earlier.map((x) => ({ value: x.id, label: t('Depends on: {v}', { v: x.label || x.id }) }))]} />
++      </Ctl>
++      {c && (
++        <>
++          <Ctl label={t('When its value')}>
++            <Select
++              value={c.op}
++              onChange={(op) => put({ if: { field: c.field, op, ...(op === 'filled' ? {} : { value: c.value ?? src?.options?.[0] ?? '' }) } })}
++              options={[
++                { value: 'filled', label: t('is filled in') },
++                { value: 'is', label: t('is') },
++                { value: 'not', label: t('is not') },
++              ]}
++            />
++          </Ctl>
++          {c.op !== 'filled' &&
++            (src?.options?.length ? (
++              <Ctl label={t('Value')}>
++                <Select value={c.value ?? ''} onChange={(value) => put({ if: { ...c, value } })} options={src.options.map((o) => ({ value: o, label: o }))} />
++              </Ctl>
++            ) : (
++              <Text label={t('Value')} value={c.value} onChange={(value) => put({ if: { ...c, value } })} />
++            ))}
++        </>
++      )}
++    </>
++  )
++}
++
++function FieldCard({ f, i, list, save, open, setOpen }: { f: FormFieldDef; i: number; list: FormFieldDef[]; save: (l: FormFieldDef[]) => void; open: boolean; setOpen: (v: boolean) => void }) {
++  const put = (p: Partial<FormFieldDef>) => save(list.map((x) => (x.id === f.id ? { ...x, ...p } : x)))
++  const swap = (j: number) => save(list.map((x, k) => (k === i ? list[j] : k === j ? list[i] : x)))
++  const box = f.type === 'consent' || f.type === 'optin'
++  let extra: ReactNode = null
++  if (hasOptions(f.type)) extra = <Options list={f.options ?? []} onChange={(options) => put({ options })} />
++  else if (f.type === 'file') extra = <Text label={t('Allowed file types')} value={f.accept} ph={FILE_ACCEPT} onChange={(accept) => put({ accept })} />
++  else if (f.type === 'number')
++    extra = (
++      <>
++        <Num label={t('Smallest value')} value={f.min} onChange={(min) => put({ min })} />
++        <Num label={t('Largest value')} value={f.max} onChange={(max) => put({ max })} />
++      </>
++    )
++  return (
++    <div className="rounded-[6px] border border-white/[0.08]" data-wb-form-field-card={f.id}>
++      <div className="flex items-center gap-1 pl-2.5 pr-1">
++        <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="flex h-9 min-w-0 flex-1 items-center gap-2 text-left text-[12px] font-medium text-ink-200">
++          <ChevronDown size={12} className={cn('shrink-0 text-ink-500 transition-transform', !open && '-rotate-90')} />
++          <span className="truncate">{f.label || FIELD_TYPE_LABELS[f.type]}</span>
++          {f.required && <span className="text-red-300">*</span>}
++        </button>
++        <button type="button" aria-label={t('Move up')} disabled={!i} onClick={() => swap(i - 1)} className={ICON}><ArrowUp size={12} /></button>
++        <button type="button" aria-label={t('Move down')} disabled={i === list.length - 1} onClick={() => swap(i + 1)} className={ICON}><ArrowDown size={12} /></button>
++        <button
++          type="button"
++          aria-label={t('Duplicate')}
++          disabled={list.length >= FORM_FIELD_LIMITS.fields}
++          onClick={() => save([...list.slice(0, i + 1), { ...f, id: newFormField(f.type, list).id }, ...list.slice(i + 1)])}
++          className={ICON}
++        >
++          <Copy size={11} />
++        </button>
++        <button type="button" aria-label={t('Remove')} onClick={() => save(list.filter((x) => x.id !== f.id))} className={ICON}><X size={12} /></button>
++      </div>
++      {open && (
++        <div className="space-y-2.5 border-t border-white/[0.07] p-2.5">
++          <Ctl label={t('Type')}>
++            <Select value={f.type} onChange={(type: FormFieldType) => put({ type, options: hasOptions(type) ? (f.options ?? newFormField(type, []).options) : undefined })} options={FORM_FIELD_TYPES.map((v) => ({ value: v, label: FIELD_TYPE_LABELS[v] }))} />
++          </Ctl>
++          <Text label={t('Label')} value={f.label} onChange={(label) => put({ label })} rows={box ? 2 : 1} />
++          {!box && !['file', 'radio', 'checkbox', 'date'].includes(f.type) && <Text label={t('Hint inside the field')} value={f.ph} onChange={(ph) => put({ ph })} />}
++          <Text label={t('Help text')} value={f.help} onChange={(help) => put({ help })} />
++          {extra}
++          <Ctl label={t('Required')}>
++            <Toggle on={!!f.required} label={t('Required')} onChange={(required) => put({ required })} />
++          </Ctl>
++          <Ctl label={t('Half width')}>
++            <Toggle on={!!f.half} label={t('Half width')} onChange={(half) => put({ half })} />
++          </Ctl>
++          <Text label={t('Error message')} value={f.error} ph={t('The general message')} onChange={(error) => put({ error })} />
++          <Condition f={f} earlier={list.slice(0, i).filter((x) => x.type !== 'file')} put={put} />
++        </div>
++      )}
++    </div>
++  )
++}
++
++function Fields({ s }: { s: Section }) {
++  const b = useB()
++  const [open, setOpen] = useState('')
++  const [type, setType] = useState<FormFieldType>('text')
++  const list = parseFormFields(s.content.formFields)
++  const save = (l: FormFieldDef[]) => b.dispatch({ type: 'content', id: s.id, key: 'formFields', value: stringifyFormFields(l), label: t('Form fields changed') })
++  const add = () => {
++    const f = newFormField(type, list)
++    save([...list, f])
++    setOpen(f.id)
++  }
++  return (
++    <Panel title={t('Form fields ({count})', { count: list.length })}>
++      {list.map((f, i) => (
++        <FieldCard key={f.id} f={f} i={i} list={list} save={save} open={open === f.id} setOpen={(v) => setOpen(v ? f.id : '')} />
++      ))}
++      {!list.some((f) => f.type === 'email') && <p className={HINT}>{t('Without an email field you cannot reply to the visitor from the notification.')}</p>}
++      {list.some((f) => f.type === 'file') && <p className={HINT}>{t('Files are attached to the notification email and not kept on the site. At most 8 MB per message.')}</p>}
++      {list.length < FORM_FIELD_LIMITS.fields && (
++        <div className="flex items-center gap-2">
++          <Select value={type} onChange={setType} options={FORM_FIELD_TYPES.map((v) => ({ value: v, label: FIELD_TYPE_LABELS[v] }))} />
++          <button type="button" onClick={add} className="flex h-7 flex-1 items-center justify-center gap-1.5 rounded-[5px] bg-accent text-[12px] font-medium text-white hover:brightness-110">
++            <Plus size={13} /> {t('Add field')}
++          </button>
++        </div>
++      )}
++    </Panel>
++  )
++}
++
++function AfterSending({ s }: { s: Section }) {
++  const b = useB()
++  const put = (key: string, label: string) => (value: string) => b.dispatch({ type: 'content', id: s.id, key, value, label: t('{label} changed', { label }) })
++  const row = (key: string, label: string, ph?: string) => <Text label={label} value={s.content[key]} ph={ph} onChange={put(key, label)} />
++  return (
++    <Panel title={t('After sending')} open={false}>
++      <p className={HINT}>{t('Empty fields follow Settings › Web Builder.')}</p>
++      {row('formTo', t('Send to'), 'name@example.com')}
++      {row('formCc', t('Copy to'))}
++      {row('formSuccess', t('Success message'))}
++      {row('formError', t('Failure message'))}
++      {row('formRedirect', t('Page to open'), '/thank-you/')}
++      {row('formProduct', t('Product to pay for (ID)'))}
++      <p className={HINT}>{t('With Pursae Commerce on, the visitor continues to the checkout with this product in the cart.')}</p>
++      <Ctl label={t('Mailing list')}>
++        <Select
++          value={s.content.formList ?? ''}
++          onChange={put('formList', t('Mailing list'))}
++          options={[
++            { value: '', label: t('Do not add') },
++            { value: 'mailchimp', label: 'Mailchimp' },
++            { value: 'brevo', label: 'Brevo' },
++            { value: 'mailerlite', label: 'MailerLite' },
++            { value: 'hubspot', label: 'HubSpot' },
++          ]}
++        />
++      </Ctl>
++      {!!s.content.formList && <p className={HINT}>{t('The API key is set in Settings › Web Builder. If the form has a newsletter sign-up box, only visitors who tick it are added.')}</p>}
++    </Panel>
++  )
++}
++
++export function FormPanels({ s }: { s: Section }) {
++  if (s.kind !== 'form') return null
++  return (
++    <>
++      {s.content.variant === 'custom' && <Fields s={s} />}
++      <AfterSending s={s} />
++    </>
++  )
++}
+diff --git a/src/builder/variants/form-fields.ts b/src/builder/variants/form-fields.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..629cbcc059c8a7d260da4d2cfb33ea7d3a1eb951
+--- /dev/null
++++ b/src/builder/variants/form-fields.ts
+@@ -0,0 +1,111 @@
++import { t } from '../i18n'
++
++/**
++ * Fields of the custom form design (patch 0054): `content.formFields` holds them as JSON. The server
++ * reads the same value (internal/webbuilder/form_fields.go) to validate what visitors send, so the
++ * names, limits and the reading rules here and there must stay the same.
++ */
++export const FORM_FIELD_TYPES = ['text', 'email', 'tel', 'url', 'number', 'date', 'textarea', 'select', 'radio', 'checkbox', 'consent', 'optin', 'file'] as const
++export type FormFieldType = (typeof FORM_FIELD_TYPES)[number]
++export const FORM_FIELD_LIMITS = { fields: 40, options: 60, text: 300 } as const
++
++export interface FormFieldDef {
++  /** [a-z0-9_], unique; the input is called `id` when that is a standard name, else field_<id>. */
++  id: string
++  type: FormFieldType
++  label: string
++  ph?: string
++  help?: string
++  required?: boolean
++  options?: string[]
++  /** Half of the row on wide screens. */
++  half?: boolean
++  min?: number
++  max?: number
++  /** file: allowed extensions ("pdf, jpg"); '' = the usual documents and pictures. */
++  accept?: string
++  /** Shown instead of the general message when the value is missing or wrong. */
++  error?: string
++  /** Shown and sent only while an earlier field matches. */
++  if?: { field: string; op: 'is' | 'not' | 'filled'; value?: string }
++}
++
++const STANDARD = new Set(['name', 'email', 'phone', 'message', 'date', 'choice', 'company', 'subject'])
++const ID = /^[a-z0-9_]{1,34}$/
++export const FILE_ACCEPT = 'pdf, doc, docx, odt, xls, xlsx, txt, csv, jpg, jpeg, png, gif, webp'
++export const hasOptions = (type: FormFieldType) => type === 'select' || type === 'radio' || type === 'checkbox'
++export const inputName = (id: string) => (STANDARD.has(id) ? id : `field_${id}`)
++export const acceptAttr = (v?: string) =>
++  (v?.trim() || FILE_ACCEPT)
++    .split(',')
++    .map((x) => x.trim().replace(/^\./, '').toLowerCase())
++    .filter((x) => /^[a-z0-9]{1,8}$/.test(x))
++    .map((x) => `.${x}`)
++    .join(',')
++
++const str = (v: unknown) => (typeof v === 'string' ? v.slice(0, FORM_FIELD_LIMITS.text) : '')
++const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : undefined)
++
++export function parseFormFields(json: string | undefined): FormFieldDef[] {
++  let raw: unknown
++  try {
++    raw = JSON.parse(json || '[]')
++  } catch {
++    return []
++  }
++  if (!Array.isArray(raw)) return []
++  const out: FormFieldDef[] = []
++  for (const r of raw.slice(0, FORM_FIELD_LIMITS.fields) as Record<string, unknown>[]) {
++    if (!r || typeof r !== 'object' || typeof r.id !== 'string' || !ID.test(r.id) || out.some((f) => f.id === r.id)) continue
++    if (!FORM_FIELD_TYPES.includes(r.type as FormFieldType)) continue
++    const f: FormFieldDef = { id: r.id, type: r.type as FormFieldType, label: str(r.label) }
++    for (const k of ['ph', 'help', 'error', 'accept'] as const) if (str(r[k])) f[k] = str(r[k])
++    for (const k of ['required', 'half'] as const) if (r[k] === true) f[k] = true
++    for (const k of ['min', 'max'] as const) if (num(r[k]) !== undefined) f[k] = num(r[k])
++    if (hasOptions(f.type)) f.options = (Array.isArray(r.options) ? r.options : []).map(str).filter(Boolean).slice(0, FORM_FIELD_LIMITS.options)
++    const c = r.if as Record<string, unknown> | undefined
++    if (c && typeof c === 'object' && typeof c.field === 'string' && out.some((x) => x.id === c.field && x.type !== 'file') && (c.op === 'is' || c.op === 'not' || c.op === 'filled')) {
++      f.if = { field: c.field, op: c.op, ...(c.op === 'filled' ? {} : { value: str(c.value) }) }
++    }
++    out.push(f)
++  }
++  return out
++}
++
++/** Keeps options that are still being typed (empty lines) out of the stored value's way. */
++export const stringifyFormFields = (list: FormFieldDef[]) => JSON.stringify(list)
++
++export const FIELD_TYPE_LABELS: Record<FormFieldType, string> = {
++  text: t('Text'),
++  email: t('Email'),
++  tel: t('Phone'),
++  url: t('Web address'),
++  number: t('Number'),
++  date: t('Date'),
++  textarea: t('Long text'),
++  select: t('Drop-down list'),
++  radio: t('One choice'),
++  checkbox: t('Several choices'),
++  consent: t('Consent box'),
++  optin: t('Newsletter sign-up box'),
++  file: t('File upload'),
++}
++
++/** A new field of `type`, with an id no other field has (the standard name when it is free). */
++export function newFormField(type: FormFieldType, list: FormFieldDef[]): FormFieldDef {
++  const base = { email: 'email', tel: 'phone', textarea: 'message', date: 'date' }[type as string] ?? type
++  let id = base
++  for (let n = 2; list.some((f) => f.id === id); n++) id = `${base}_${n}`
++  const f: FormFieldDef = { id, type, label: FIELD_TYPE_LABELS[type] }
++  if (hasOptions(type)) f.options = [t('Option {v}', { v: 1 }), t('Option {v}', { v: 2 })]
++  if (type === 'consent') Object.assign(f, { label: t('I agree that my details are used to answer me.'), required: true })
++  if (type === 'optin') f.label = t('Send me news and offers by email.')
++  return f
++}
++
++export const defaultFormFields = () =>
++  stringifyFormFields([
++    { id: 'name', type: 'text', label: t('Your name'), required: true, half: true },
++    { id: 'email', type: 'email', label: t('Email'), required: true, half: true },
++    { id: 'message', type: 'textarea', label: t('Your message'), required: true },
++  ])
+diff --git a/src/builder/variants/form.tsx b/src/builder/variants/form.tsx
+index 7ebb6f4c937a448747b7f8d00542dde917e48726..db5a5e34e07406719e31ae3ef563ec1007d4a34e 100644
+--- a/src/builder/variants/form.tsx
++++ b/src/builder/variants/form.tsx
+@@ -10,6 +10,7 @@ import { useLive } from '../live/ctx'
+ import { LiveForm, fieldName } from '../live/ui'
+ import { t } from '../i18n'
+ import { mapAttr, osmLink, parseMapAt } from '../mapAt'
++import { acceptAttr, defaultFormFields, inputName, parseFormFields, type FormFieldDef } from './form-fields'
+ 
+ /* ---------- Shared bits ---------- */
+ const SOLID = 'linear-gradient(var(--card), var(--card)), var(--bg)'
+@@ -123,10 +124,10 @@ function Note({ s, className, style }: { s: Section; className?: string; style?:
+   return <E s={s} el="note" kind="text" as="p" hint="p" className={cn('block text-[12.5px] leading-snug', className)} style={{ color: 'var(--muted)', ...style }} />
+ }
+ 
+-function Form({ children, className, style, label }: { children: ReactNode; className?: string; style?: CSSProperties; label?: string }) {
++function Form({ children, className, style, label, files }: { files?: boolean; children: ReactNode; className?: string; style?: CSSProperties; label?: string }) {
+   if (useLive())
+     return (
+-      <LiveForm label={label ?? 'Contact form'} className={className} style={style}>
++      <LiveForm label={label ?? 'Contact form'} files={files} className={className} style={style}>
+         {children}
+       </LiveForm>
+     )
+@@ -804,9 +805,112 @@ function FormContactCards({ s }: { s: Section }) {
+   )
+ }
+ 
++/** One field of the custom form. A condition is data-wb-when="<input name>|<op>|<value>" (runtime). */
++function CustomField({ f, all }: { f: FormFieldDef; all: FormFieldDef[] }) {
++  const id = useId()
++  const { preview } = useB()
++  const live = useLive()
++  const name = live ? inputName(f.id) : undefined
++  const off = !preview
++  const helpId = f.help ? `${id}h` : undefined
++  const req = f.required ? true : undefined
++  const mark = f.required && <span aria-hidden style={{ color: 'var(--accent)' }}> *</span>
++  const src = f.if && all.find((x) => x.id === f.if!.field)
++  const when = live && src ? `${inputName(src.id)}|${f.if!.op}|${f.if!.value ?? ''}` : undefined
++  const common = { id, name, disabled: off, 'aria-required': req, 'aria-describedby': helpId } as const
++  const tick = (type: 'radio' | 'checkbox', value: string, label: ReactNode, key?: string) => (
++    <label key={key} className="flex cursor-pointer items-start gap-2.5 text-[15px] leading-snug">
++      <input type={type} name={name} value={value} disabled={off} className="mt-[3px] size-4 shrink-0" style={{ accentColor: 'var(--accent)' }} />
++      <span>{label}</span>
++    </label>
++  )
++  let body: ReactNode
++  if (f.type === 'consent' || f.type === 'optin') body = tick('checkbox', 'yes', <>{f.label}{mark}</>)
++  else if (f.type === 'radio' || f.type === 'checkbox')
++    body = (
++      <fieldset aria-describedby={helpId}>
++        <legend className={LABEL}>{f.label}{mark}</legend>
++        <div className="grid gap-2">{(f.options ?? []).map((o) => tick(f.type as 'radio' | 'checkbox', o, o, o))}</div>
++      </fieldset>
++    )
++  else {
++    let ctl: ReactNode
++    if (f.type === 'textarea') ctl = <textarea {...common} rows={5} placeholder={f.ph} className={cn(BOX, 'h-auto resize-none py-3')} style={AREA_ST} />
++    else if (f.type === 'select')
++      ctl = (
++        <div className="relative">
++          <select {...common} className={cn(BOX, 'appearance-none pr-10')} style={BOX_ST}>
++            <option value="">{f.ph || '–'}</option>
++            {(f.options ?? []).map((o) => (
++              <option key={o} value={o}>
++                {o}
++              </option>
++            ))}
++          </select>
++          <ChevronDown aria-hidden size={16} className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2" style={{ color: 'var(--muted)' }} />
++        </div>
++      )
++    else if (f.type === 'file') ctl = <input {...common} type="file" accept={acceptAttr(f.accept)} className={cn(CTL, 'border px-4 py-2.5')} style={BOX_ST} />
++    else
++      ctl = (
++        <input
++          {...common}
++          type={f.type}
++          placeholder={f.ph}
++          autoComplete={f.type === 'email' ? 'email' : f.type === 'tel' ? 'tel' : f.id === 'name' ? 'name' : undefined}
++          {...(f.type === 'number' ? { min: f.min, max: f.max, step: 'any' } : {})}
++          className={BOX}
++          style={BOX_ST}
++        />
++      )
++    body = (
++      <>
++        <label htmlFor={id} className={LABEL}>{f.label}{mark}</label>
++        {ctl}
++      </>
++    )
++  }
++  return (
++    <div className={f.half ? '' : '@md:col-span-2'} data-wb-when={when}>
++      {body}
++      {f.help && (
++        <p id={helpId} className="mt-1.5 text-[12.5px] leading-snug" style={{ color: 'var(--muted)' }}>
++          {f.help}
++        </p>
++      )}
++    </div>
++  )
++}
++
++/** The form whose fields are chosen in the panel (FormBuilder.tsx). */
++function FormCustom({ s }: { s: Section }) {
++  const fields = parseFormFields(s.content.formFields)
++  return (
++    <div style={secPad(s)}>
++      <W>
++        <div className="mx-auto max-w-[640px] text-center">
++          <Eyebrow s={s} />
++          <Title s={s} className="mt-4" />
++          <Body s={s} className="mx-auto mt-5 max-w-[540px]" />
++        </div>
++        <Form files={fields.some((f) => f.type === 'file')} className="mx-auto mt-12 grid max-w-[720px] gap-5 p-6 @md:grid-cols-2 @md:p-9" style={{ background: SOLID, borderRadius: 'var(--r-card)', border: '1px solid var(--line)' }}>
++          {fields.map((f) => (
++            <CustomField key={f.id} f={f} all={fields} />
++          ))}
++          <div className="@md:col-span-2">
++            <Submit s={s} className="w-full" />
++            <Note s={s} className="mt-3 text-center" />
++          </div>
++        </Form>
++      </W>
++    </div>
++  )
++}
++
+ export const FORM: KindVariants = {
+   kind: 'form',
+   fields: [
++    { key: 'formFields', label: t('Form fields'), el: 'text', def: defaultFormFields(), hidden: true },
+     { key: 'nameLabel', label: t('Name field label'), el: 'text', def: t('Your name'), group: t('Form labels') },
+     { key: 'emailLabel', label: t('Email field label'), el: 'text', def: t('Email'), group: t('Form labels') },
+     { key: 'messageLabel', label: t('Message field label'), el: 'text', def: t('Your message'), group: t('Form labels') },
+@@ -847,6 +951,7 @@ export const FORM: KindVariants = {
+   ],
+   variants: [
+     { id: 'default', name: t('Two-column form'), tags: ['Modern'], blurb: t('Heading on the left, form on the right.') },
++    { id: 'custom', name: t('Custom form'), tags: ['Modern'], blurb: t('Choose the fields yourself: text, lists, choices, dates, files and consent, side by side or only when needed.'), C: FormCustom, extras: ['formFields', 'note'] },
+     { id: 'card-center', name: t('Centered card'), tags: ['Modern', 'SaaS'], blurb: t('A glowing form card under a centered heading.'), C: FormCard, extras: ['nameLabel', 'emailLabel', 'messageLabel', 'note'] },
+     { id: 'contact-list', name: t('With contact details'), tags: ['Corporate'], blurb: t('Address, phone and hours on the left; a form card on the right.'), C: FormContact, extras: ['nameLabel', 'emailLabel', 'messageLabel', 'address', 'phone', 'email', 'hours'] },
+     { id: 'dark', name: t('Dark panel'), tags: ['Dark', 'SaaS'], blurb: t('A form with line fields in a dark card with a grid pattern.'), C: FormDark, style: { palette: 'dark' }, extras: ['nameLabel', 'emailLabel', 'messageLabel', 'hours', 'note'] },
+diff --git a/src/builder/variants/index.ts b/src/builder/variants/index.ts
+index 62b4615bae797bed2551848d8ef018301569fdaf..4e3a30ebb103739a1aef0440ef975f5d1673c3d1 100644
+--- a/src/builder/variants/index.ts
++++ b/src/builder/variants/index.ts
+@@ -93,7 +93,7 @@ for (const kv of LIBRARY) {
+     }
+   }
+   for (const x of kv.fields) {
+-    if (def.fields.some((f) => f.key === x.key)) continue
++    if (x.hidden || def.fields.some((f) => f.key === x.key)) continue
+     def.fields.push({ key: x.key, label: x.label, el: x.el, multiline: x.multiline, group: x.group ?? t('Design'), hint: x.hint, showIf: (s) => !!currentVariant(s)?.extras?.includes(x.key) })
+   }
+ }
+diff --git a/src/builder/variants/types.ts b/src/builder/variants/types.ts
+index 1c03e34b40499e7f5289ede6079df13eb783a204..20d1c051b5d090c65f2e9359846a7be81fbce48a 100644
+--- a/src/builder/variants/types.ts
++++ b/src/builder/variants/types.ts
+@@ -21,6 +21,8 @@ export interface ExtraField {
+   multiline?: boolean
+   group?: string
+   hint?: string
++  /** No plain field in the panels: a panel of its own edits it (patch 0054). */
++  hidden?: boolean
+ }
+ 
+ export interface Variant {

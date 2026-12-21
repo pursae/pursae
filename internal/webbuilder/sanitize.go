@@ -578,9 +578,11 @@ func (s *treeSanitizer) attr(el string, isSVG bool, a html.Attribute) (string, b
 			return v, !strings.Contains(v, "<")
 		}
 	case "name":
-		return val, formNameSet[val] || (s.inSearch && el == "input" && val == SearchInputName)
+		return val, formNameSet[val] || FormFieldOK(val) || (s.inSearch && el == "input" && val == SearchInputName)
 	case "method":
 		return "post", true
+	case "enctype":
+		return "multipart/form-data", strings.EqualFold(strings.TrimSpace(val), "multipart/form-data")
 	case "action":
 		return s.formAction(val)
 	case "sandbox":

@@ -335,7 +335,8 @@ password inputs) under its own input name, mapped to a field name above by the b
 `aria-required="true"` or the binding's `required` list, a select's value one of its options; values
 are stored and mailed under the field names with the inputs' labels.
 
-Body is `application/x-www-form-urlencoded` or `multipart/form-data` (no files), at most 64 KiB.
+Body is `application/x-www-form-urlencoded` or `multipart/form-data` at most 64 KiB; only a form with
+a `file` field takes files, 8 MiB more in all.
 Per-IP rate limit → **429** `wb_rate_limited` with `Retry-After`. Invalid → **422**
 `wb_form_invalid`, `data.fields: {field: "required"|"invalid"|"too_long"}` (a code form's fields by the design's input names). Mail goes through the
 core mailer to the form's recipients: its own `formTo` / `formCc` section content keys, else Settings ›
@@ -1658,7 +1659,7 @@ store's strings).
   gallery, categories: number[], addToCartText}`; `shortHtml`, `contentHtml` and `gallery` only
   for the preview product.
 
-### 11.13 Custom field and content widgets
+### 11.15 Custom field and content widgets
 
 Patches `0052` and `0053`; additive, so neither version number changed.
 
@@ -1669,6 +1670,19 @@ Patches `0052` and `0053`; additive, so neither version number changed.
   social-share before-after toc flip-box data-table`. Settings: `text`, `accent` (≤ 300), `sub` (≤ 1000), `rows`
   (≤ 50 of `{title, text, image, href}`), `value`, `max`, `networks`, `table` (≤ 20000). They have no slots.
   `data-wb-count`, `data-wb-compare`, `data-wb-toc` and `data-wb-share` turn on the `media` feature.
+
+### 11.14 Custom form
+
+Patch `0054`; additive. The form design `custom` draws the fields of the content key `formFields`, a JSON list
+(≤ 40, ≤ 64 KiB) of `{id, type, label, ph?, help?, required?, options?, half?, min?, max?, accept?, error?, if?}`.
+
+- `id`: `^[a-z0-9_]{1,34}$`, unique. The input is named `id` when that is a standard name (§3.5), else `field_<id>`.
+- `type`: `text email tel url number date textarea select radio checkbox consent optin file`. `checkbox` sends one
+  value per ticked option, stored one per line; `consent` and `optin` send `yes`.
+- `if`: `{field, op: is|not|filled, value?}` on an earlier field. Published as
+  `data-wb-when="<input name>|<op>|<value>"`; the runtime hides and disables the field, and the server skips it.
+- `error` replaces the general message of a 422 answer. `data.fields` can also say `too_large` (files).
+- `formList` (`mailchimp brevo mailerlite hubspot`) and `formProduct` (a product ID) work in every form section.
 
 ### 11.13 Site layout
 

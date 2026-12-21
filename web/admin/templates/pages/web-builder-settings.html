@@ -57,7 +57,14 @@
 <td><input name="web_builder_form_webhook_secret" type="password" id="web_builder_form_webhook_secret" value="" class="regular-text code" autocomplete="new-password" />
 <p class="description">{{if .FormSecretSet}}A secret is saved. Leave empty to keep it.{{else}}Optional: signs each request in the X-Pursae-Signature header.{{end}}</p></td>
 </tr>
-<tr>
+{{range .FormLists}}<tr>
+<th scope="row"><label for="{{.KeyField}}">{{.Name}}</label></th>
+<td><input name="{{.KeyField}}" type="password" id="{{.KeyField}}" value="" class="regular-text code" autocomplete="new-password" placeholder="{{if .KeySet}}A key is saved{{else}}API key{{end}}" />
+{{if .ListName}}<label for="{{.ListField}}">{{.ListName}}</label> <input name="{{.ListField}}" type="text" id="{{.ListField}}" value="{{.List}}" class="code" />{{end}}
+{{if .KeySet}}<label for="{{.KeyField}}_remove"><input name="{{.KeyField}}_remove" type="checkbox" id="{{.KeyField}}_remove" value="1" /> Remove the key</label>{{end}}
+<p class="description">{{.KeyHint}} A form uses it when its Mailing list setting names {{.Name}}.</p></td>
+</tr>
+{{end}}<tr>
 <th scope="row">Submissions</th>
 <td><label for="web_builder_form_store"><input name="web_builder_form_store" type="checkbox" id="web_builder_form_store" value="1"{{if .FormStore}} checked="checked"{{end}} /> Keep every submitted form in the database</label>
 <p class="description">A message stays listed below even when the email cannot be delivered.</p></td>

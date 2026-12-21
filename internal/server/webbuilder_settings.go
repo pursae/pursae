@@ -396,11 +396,18 @@ type wbSettingsData struct {
 	FormStore       bool
 	FormWebhooks    string
 	FormSecretSet   bool // the secret itself is never printed
+	FormLists       []wbFormListRow
 	RegenerateURL   string
 	TokenFields     []wbTokenField
 	Submissions     []wbSubmissionRow
 	SubmissionTotal int
 	SubmissionMore  bool
+}
+
+// wbFormListRow is one mailing list provider on the screen.
+type wbFormListRow struct {
+	Name, KeyField, KeyHint, ListField, ListName, List string
+	KeySet                                             bool
 }
 
 // wbSettingsScreen renders Settings › Web Builder (GET options-general?page=web-builder; the caller
@@ -429,6 +436,10 @@ func (s *Server) wbSettingsScreen(c *gin.Context) {
 		FormTo: s.settings.String(wbFormToOption), FormCc: s.settings.String(wbFormCcOption), FormSuccess: s.settings.String(wbFormSuccessOption),
 		FormError: s.settings.String(wbFormFailureOption), FormRedirect: s.settings.String(wbFormRedirectOption), FormStore: s.wbFormStoreOn(),
 		FormWebhooks: s.settings.String(wbFormWebhookOption), FormSecretSet: s.settings.String(wbFormWebhookSecretOption) != ""}
+	for _, l := range wbFormLists {
+		d.FormLists = append(d.FormLists, wbFormListRow{Name: l.Name, KeyField: l.keyOption(), KeyHint: l.KeyHint, KeySet: s.settings.String(l.keyOption()) != "",
+			ListField: l.listOption(), ListName: l.ListName, List: s.settings.String(l.listOption())})
+	}
 	d.RegenerateURL = wbSettingsURL + "&regenerate-frame=1"
 	d.TokenFields = s.wbTokenFields()
 	s.wbLoadSubmissions(c, &d)
@@ -481,6 +492,19 @@ func (s *Server) wbSettingsSave(c *gin.Context) {
 	secret := strings.TrimSpace(c.PostForm(wbFormWebhookSecretOption))
 	if secret == "" && len(hooks) > 0 {
 		secret = s.settings.String(wbFormWebhookSecretOption) // left empty: keep it; no URL left: forget it
+	}
+	lists := map[string]any{}
+	for _, l := range wbFormLists {
+		if v := strings.TrimSpace(c.PostForm(l.keyOption())); c.PostForm(l.keyOption()+"_remove") != "" {
+			lists[l.keyOption()] = nil
+		} else if v != "" { // left empty: the saved key stays
+			lists[l.keyOption()] = v
+		}
+		lists[l.listOption()] = strings.TrimSpace(c.PostForm(l.listOption()))
+	}
+	if err := s.settings.Set(ctx, lists); err != nil {
+		c.String(http.StatusInternalServerError, internalError(c, err))
+		return
 	}
 	if err := s.settings.Set(ctx, map[string]any{wbPostTypesOption: strings.Join(keep, ","), wbRevisionsKeepOption: revKeep,
 		wbFormToOption:       strings.Join(webbuilder.FormAddresses(c.PostForm(wbFormToOption)), ", "),

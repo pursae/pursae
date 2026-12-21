@@ -115,7 +115,7 @@ func TestWebBuilderSettingsScreen(t *testing.T) {
 	if i := strings.Index(body, `id="wpbody-content"`); i >= 0 {
 		content = body[i:]
 	}
-	for _, bad := range []string{"web_builder_post_types-attachment", "AI", "API key"} {
+	for _, bad := range []string{"web_builder_post_types-attachment", "AI"} {
 		if strings.Contains(content, bad) {
 			t.Errorf("settings screen contains %q", bad)
 		}

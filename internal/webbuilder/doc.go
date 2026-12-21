@@ -859,6 +859,10 @@ func (v *validator) section(s *Section, path string, depth int) {
 			v.imageOrCSS(kp, val)
 		case k == "icon":
 			v.icon(kp, val)
+		case k == FormKeyFields && s.Kind == KindForm:
+			for _, m := range checkFormFields(val) {
+				v.add(kp, VErrEnum, m)
+			}
 		}
 	}
 	itemIDs := map[string]bool{}
