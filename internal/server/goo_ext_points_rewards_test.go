@@ -260,7 +260,7 @@ func TestGptsPointsFollowPayments(t *testing.T) {
 	}
 
 	// 100 order, 50 paid with 5000 points: earns 50.
-	o, uid = buy("half-pts@example.test", 5000)
+	o, _ = buy("half-pts@example.test", 5000)
 	if got := gxaInt(o.Meta, "_wc_points_earned"); got != 50 {
 		t.Errorf("points earned on an order half paid with points: %d, want 50", got)
 	}

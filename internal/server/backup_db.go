@@ -233,7 +233,7 @@ func bmgrPrepareUserMerge(ctx context.Context, tx pgx.Tx, sc *bmgrSchema, o bmgr
 				}
 				f(x)
 			}
-			if err == io.EOF {
+			if errors.Is(err, io.EOF) {
 				return nil
 			}
 			if err != nil {
