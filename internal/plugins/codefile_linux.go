@@ -40,7 +40,7 @@ func fileBackCode(mod api.Module, dir string) error {
 	}
 	defer runtime.KeepAlive(mod) // wazero unmaps the code when the compiled module is collected
 	page := uintptr(os.Getpagesize())
-	addr := unsafe.Pointer(unsafe.SliceData(code))
+	addr := unsafe.Pointer(unsafe.SliceData(code)) //nolint:gosec // G103: the address is only passed to mremap
 	if len(code) == 0 || uintptr(addr)%page != 0 {
 		return fmt.Errorf("%w: unexpected code address", errNoCodeFile)
 	}

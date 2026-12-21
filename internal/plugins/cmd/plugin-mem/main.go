@@ -38,7 +38,7 @@ func footprint() (cur, peak float64) {
 		}
 		return get("VmRSS"), get("VmHWM")
 	}
-	out, _ := exec.Command("/usr/bin/footprint", "-f", "bytes", "-p", strconv.Itoa(os.Getpid())).Output()
+	out, _ := exec.Command("/usr/bin/footprint", "-f", "bytes", "-p", strconv.Itoa(os.Getpid())).Output() //nolint:gosec // G204: a fixed command and our own pid
 	get := func(k string) float64 {
 		m := regexp.MustCompile(k + `:\s+(\d+) B`).FindSubmatch(out)
 		if m == nil {
