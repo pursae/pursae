@@ -25,6 +25,7 @@ import (
 	"wpgo/internal/coreupdate"
 	"wpgo/internal/db"
 	"wpgo/internal/db/dbopen"
+	"wpgo/internal/memtrim"
 	"wpgo/internal/plugins/pkgtool"
 	"wpgo/internal/server"
 )
@@ -326,6 +327,7 @@ func serve(ctx context.Context, cfg config.Config) error {
 	goWatched(&bg, "settings watch", func() { srv.WatchSettings(ctx) })       // settings changed by other instances (settings.Store.Watch)
 	goWatched(&bg, "cache purge watch", func() { srv.WatchCachePurges(ctx) }) // page cache purges made by other instances
 	goWatched(&bg, "confirm update", func() { confirmUpdate(ctx, cfg.Addr, pool) })
+	goWatched(&bg, "memory trim", func() { memtrim.Run(ctx) }) // memory back to the system after a burst
 	goWatched(&bg, "prune previous binary", func() { prunePrevBinary(ctx) })
 	ln, err := coreupdate.Listen(cfg.Addr) // inherited across a core update's restart
 	if err != nil {
