@@ -10,6 +10,8 @@ under a new `## [x.y.z] - YYYY-MM-DD` heading, which `tools/release.sh` publishe
 
 ## [Unreleased]
 
+## [0.8.8] - 2026-12-22
+
 ### Changed
 
 - **Pursae Web Builder: the editor sources are in the repository.** They live in `builder/editor/src` and are
