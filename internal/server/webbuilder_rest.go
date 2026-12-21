@@ -239,6 +239,32 @@ func wbUnfiltered(c *gin.Context, u *store.User) bool {
 // (html and code sections, content.html, style.css) are those of the stored docs, by section id
 // (webbuilder.DocOptions.Stored; see wbStoredDocs), and dropped where nothing is stored. It answers
 // 413 / 422 itself.
+// wbDraftOnlyKeys are root keys of an editor draft that a published doc never holds: the
+// unpublished global class edits (wbClasses) and the classes they were based on (wbClassesBase).
+// The editor drops them on publish; a draft published as it is (MCP web_builder_publish) must too,
+// or the editor would open the page as if it had unpublished class edits.
+var wbDraftOnlyKeys = []string{"wbClasses", "wbClassesBase"}
+
+// wbDropDraftKeys returns raw without wbDraftOnlyKeys (raw itself when it has none).
+func wbDropDraftKeys(raw json.RawMessage) json.RawMessage {
+	var m map[string]json.RawMessage
+	if json.Unmarshal(raw, &m) != nil {
+		return raw
+	}
+	n := len(m)
+	for _, k := range wbDraftOnlyKeys {
+		delete(m, k)
+	}
+	if len(m) == n {
+		return raw
+	}
+	out, err := json.Marshal(m)
+	if err != nil {
+		return raw
+	}
+	return out
+}
+
 func wbParseDoc(c *gin.Context, raw json.RawMessage, u *store.User, stored ...json.RawMessage) (*webbuilder.DocResult, bool) {
 	if len(raw) == 0 || string(raw) == "null" {
 		wbInvalid1(c, "/doc", webbuilder.VErrRequired, "The doc is required.")
@@ -441,6 +467,9 @@ func (s *Server) wbRESTAutosave(c *gin.Context, r *restRequest) {
 	}
 	res, ok := wbParseDoc(c, body.Doc, u, s.wbStoredDocs(c, p.ID, u, nil)...)
 	if !ok {
+		return
+	}
+	if row, err := s.store.WebBuilder().Doc(c, p.ID); errors.Is(err, store.ErrNotFound) && s.wbStartStripped(c, p, row, res) {
 		return
 	}
 	_, pageJSON := wbPage(body.Page)
@@ -709,8 +738,11 @@ func (s *Server) wbRESTPublish(c *gin.Context, r *restRequest) {
 		return
 	}
 	unfiltered := wbUnfiltered(c, u)
-	res, ok := wbParseDoc(c, body.Doc, u, s.wbStoredDocs(c, p.ID, u, row)...)
+	res, ok := wbParseDoc(c, wbDropDraftKeys(body.Doc), u, s.wbStoredDocs(c, p.ID, u, row)...)
 	if !ok {
+		return
+	}
+	if s.wbStartStripped(c, p, row, res) {
 		return
 	}
 	// trusted: the snapshot is sanitized as an unfiltered_html author's. Without unfiltered_html a
@@ -721,14 +753,17 @@ func (s *Server) wbRESTPublish(c *gin.Context, r *restRequest) {
 	// stops; any other render error is logged and the request's render is sanitized as usual (the html
 	// sections' frames and the custom CSS are then missing until an unfiltered_html user publishes; code
 	// sections are filled below either way).
+	// The same goes for a request with section CSS (the local styles of builder sections and the
+	// renderer's own rules): it cannot be told apart from custom CSS, so instead of dropping it the page
+	// is drawn from the parsed doc, whose only CSS is what the validator accepted.
 	trusted := unfiltered
 	switch {
 	case body.ServerRender:
 		if !s.wbServerRenderInto(c, p, res, &body) {
 			return
 		}
-		trusted = unfiltered || res.Kept
-	case !unfiltered && res.Kept:
+		trusted = true // drawn from the parsed doc
+	case !unfiltered && (res.Kept || strings.TrimSpace(body.Render.CSS) != ""):
 		if rr, err := s.wbServerRender(c, p, res); err == nil {
 			body.Render, body.UtilityCSS, trusted = *rr, "", true
 		} else if clientContext(c).Err() != nil {
@@ -846,6 +881,7 @@ func (s *Server) wbRESTPublish(c *gin.Context, r *restRequest) {
 	case status == webbuilder.StatusPublish && fresh.Status == webbuilder.StatusFuture:
 		fresh.PublishedAt = nil // "publish now" of a scheduled page: the store dates it now
 	}
+	prevStatus := fresh.Status
 	fresh.Status = status
 	if fresh.Meta == nil {
 		fresh.Meta = map[string]any{}
@@ -911,7 +947,15 @@ func (s *Server) wbRESTPublish(c *gin.Context, r *restRequest) {
 		restErr(c, http.StatusInternalServerError, "db_error", "Could not prune the old revisions.")
 		return
 	}
-	if err := wbtx.DeleteDraft(c, p.ID, u.ID); err != nil {
+	// The same document and page settings published again with the same status (Settings › Web
+	// Builder › Regenerate pages draws every page anew): nothing the drafts are based on changed, so
+	// they stay (the publisher's too) and keep counting as newer than the page.
+	if row != nil && when == nil && prevStatus == status && wbJSONSame(row.Doc, res.JSON) && wbPageSame(row.Page, pageJSON) {
+		if err := wbtx.RepublishedSame(c, p.ID, row.Rev, d.Rev, row.UpdatedAt); err != nil {
+			restErr(c, http.StatusInternalServerError, "db_error", "Could not publish the page.")
+			return
+		}
+	} else if err := wbtx.DeleteDraft(c, p.ID, u.ID); err != nil {
 		restErr(c, http.StatusInternalServerError, "db_error", "Could not publish the page.")
 		return
 	}

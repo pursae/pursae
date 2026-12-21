@@ -397,3 +397,20 @@ func TestGooExtPDFThermal100x150(t *testing.T) {
 		t.Error("no page break in multi-page thermal invoice")
 	}
 }
+
+// Invoice number placeholders and the dates on the document use the site's calendar: an invoice issued
+// at 01:30 on January 1 in Istanbul (22:30 UTC on December 31) belongs to the new year.
+func TestGooPDFSiteZoneDates(t *testing.T) {
+	_, _, srv := gooSite(t)
+	ctx := context.Background()
+	if err := srv.settings.Set(ctx, map[string]any{"timezone_string": "Europe/Istanbul"}); err != nil {
+		t.Fatal(err)
+	}
+	gooExtSwitch(t, srv, gooPDFKey, true)
+	_ = srv.gooSetOpts(ctx, map[string]any{"ext_pdf_invoices_settings": map[string]any{
+		"number_prefix": "[invoice_year]/[invoice_month]-", "number_suffix": "-[order_year]"}})
+	at := time.Date(2026, 12, 31, 22, 30, 0, 0, time.UTC)
+	if got := srv.gooPDFFormatNumber(7, &gooOrder{DateCreated: at}, at); got != "2027/01-7-2027" {
+		t.Errorf("number issued on January 1 in Istanbul: %q", got)
+	}
+}

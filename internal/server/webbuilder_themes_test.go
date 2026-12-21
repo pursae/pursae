@@ -2,8 +2,10 @@ package server
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"os"
+	"strings"
 	"testing"
 	"wpgo/internal/store"
 
@@ -254,5 +256,79 @@ func TestWBThemeStoreLink(t *testing.T) {
 		if got := wbThemeStoreLink(u); got != want {
 			t.Errorf("wbThemeStoreLink(%q) = %v, want %v", u, got, want)
 		}
+	}
+}
+
+// Importing a theme again does not overwrite a page the owner edited since: the page is reported
+// under "kept" and its live content stays. Pages left as the theme made them are imported again.
+func TestWBThemeReimportKeepsEditedPages(t *testing.T) {
+	srv, _, admin := wbrStart(t)
+	srv.themeLibrary = os.DirFS(themeLibraryDir)
+	ctx := context.Background()
+	base := "/web-builder/v2/themes/kite-and-crayon"
+	importIt := func() map[string]any {
+		code, v, _ := admin.do(http.MethodPost, base+"/import", map[string]any{"mode": "replace"}, nil)
+		if code != http.StatusOK {
+			t.Fatalf("import: %d %v", code, v)
+		}
+		return wbrObj(v)
+	}
+	ids := func(o map[string]any, key string) []int64 {
+		var out []int64
+		for _, x := range asList(o[key]) {
+			out = append(out, int64(wbrObj(x)["id"].(float64)))
+		}
+		return out
+	}
+	o := importIt()
+	tpl, pg := ids(o, "templates"), ids(o, "pages")
+	if len(pg) < 2 {
+		t.Fatalf("pages: %v", o["pages"])
+	}
+	doc, render := wbrFixture(t, "initial")
+	for i, x := range asList(o["pages"]) {
+		rev := int(wbrObj(x)["rev"].(float64))
+		page := map[string]any{"title": wbrObj(x)["title"], "slug": "p" + itoa64(pg[i]), "indexable": true}
+		if code, v, _ := admin.do(http.MethodPost, wbrDocPath(pg[i], "/publish"), wbrPublishBody(doc, render, rev, "publish", page), nil); code != http.StatusOK {
+			t.Fatalf("publish %d: %d %v", pg[i], code, v)
+		}
+	}
+	if code, v, _ := admin.do(http.MethodPost, base+"/finish", map[string]any{"mode": "replace", "templates": tpl, "pages": pg}, nil); code != http.StatusOK {
+		t.Fatalf("finish: %d %v", code, v)
+	}
+	// The owner edits the first page after the import.
+	row, err := srv.store.WebBuilder().Doc(ctx, pg[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	edited := map[string]any{"title": "Our own words", "slug": "p" + itoa64(pg[0]), "indexable": true}
+	if code, v, _ := admin.do(http.MethodPost, wbrDocPath(pg[0], "/publish"), wbrPublishBody(doc, render, row.Rev, "publish", edited), nil); code != http.StatusOK {
+		t.Fatalf("edit: %d %v", code, v)
+	}
+	before, _ := srv.store.WebBuilder().Doc(ctx, pg[0])
+	o2 := importIt()
+	kept := ids(o2, "kept")
+	if len(kept) != 1 || kept[0] != pg[0] {
+		t.Fatalf("kept %v, want [%d] (pages %v)", o2["kept"], pg[0], o2["pages"])
+	}
+	for _, id := range ids(o2, "pages") {
+		if id == pg[0] {
+			t.Error("the edited page was imported again")
+		}
+	}
+	after, _ := srv.store.WebBuilder().Doc(ctx, pg[0])
+	if after.Rev != before.Rev || string(after.Page) != string(before.Page) {
+		t.Errorf("the edited page changed: rev %d → %d", before.Rev, after.Rev)
+	}
+	if p, _ := srv.store.GetPost(ctx, pg[0]); p.Title != "Our own words" {
+		t.Errorf("title %q", p.Title)
+	}
+	// Finishing without the kept page still finds it, so the theme's menus link to it.
+	code, v, _ := admin.do(http.MethodPost, base+"/finish", map[string]any{"mode": "replace", "templates": tpl, "pages": []int64{}}, nil)
+	if code != http.StatusOK {
+		t.Fatalf("second finish: %d %v", code, v)
+	}
+	if got := fmt.Sprint(wbrObj(v)["pages"]); !strings.Contains(got, "/p"+itoa64(pg[0])) {
+		t.Errorf("second finish: pages %s, want the kept page p%d among them", got, pg[0])
 	}
 }

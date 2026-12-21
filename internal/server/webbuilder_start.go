@@ -1,6 +1,7 @@
 package server
 
 import (
+	"errors"
 	"log"
 	"net/http"
 	"net/url"
@@ -334,6 +335,7 @@ func (s *Server) wbStartBlankURL(c *gin.Context) string {
 // wbStartBlank is "Start from a blank design": Theme Builder's Add New › Front Page › Blank
 // (wbTemplateCreate) without the dialog. It creates an empty front-page template as a draft (shown
 // on the site's home page once published) and opens it in the builder; Get Started counts as answered.
+// A blank draft the user started before and has not saved anything in is opened again.
 func (s *Server) wbStartBlank(c *gin.Context, u *store.User) {
 	if !s.checkNonce(c, "web-builder-start") {
 		s.denyNonce(c)
@@ -344,6 +346,10 @@ func (s *Server) wbStartBlank(c *gin.Context, u *store.User) {
 		c.Redirect(http.StatusFound, wbThemeBuilderURL())
 		return
 	}
+	if id := s.wbUntouchedBlank(c, u.ID); id > 0 {
+		c.Redirect(http.StatusFound, wbEditURL(id))
+		return
+	}
 	t, err := s.store.WebBuilder().CreateTemplate(c, store.NewWBTemplate{Type: webbuilder.TemplateFrontPage,
 		Title: s.__(c, "Home page"), Starter: webbuilder.StarterBlank, AuthorID: u.ID})
 	if err != nil {
@@ -352,4 +358,25 @@ func (s *Server) wbStartBlank(c *gin.Context, u *store.User) {
 		return
 	}
 	c.Redirect(http.StatusFound, wbEditURL(t.ID))
+}
+
+// wbUntouchedBlank is the user's newest blank front-page draft without a design or an autosave, 0 for none.
+func (s *Server) wbUntouchedBlank(c *gin.Context, userID int64) int64 {
+	wb := s.store.WebBuilder()
+	list, err := wb.Templates(c, store.WBTemplateFilter{Type: webbuilder.TemplateFrontPage, Statuses: []string{"draft"}}) // newest first
+	if err != nil {
+		return 0
+	}
+	for _, t := range list {
+		if t.AuthorID != userID || t.Starter != webbuilder.StarterBlank {
+			continue
+		}
+		if _, err := wb.Doc(c, t.ID); !errors.Is(err, store.ErrNotFound) {
+			continue
+		}
+		if _, err := wb.Draft(c, t.ID, userID); errors.Is(err, store.ErrNotFound) {
+			return t.ID
+		}
+	}
+	return 0
 }

@@ -200,7 +200,7 @@ func (s *Server) gcV3Update(c *gin.Context, req *restRequest) {
 		if str := gooStr(v); str == "" {
 			_, _ = s.store.Pool.Exec(ctx, `UPDATE goo_gift_cards SET expires = NULL WHERE id = $1`, g.ID)
 		} else if e, err := time.ParseInLocation("2006-01-02", str, s.gxLoc()); err == nil {
-			_, _ = s.store.Pool.Exec(ctx, `UPDATE goo_gift_cards SET expires = $2 WHERE id = $1`, g.ID, e)
+			_, _ = s.store.Pool.Exec(ctx, `UPDATE goo_gift_cards SET expires = $2::date WHERE id = $1`, g.ID, s.gcDateArg(&e))
 		} else {
 			restErr(c, http.StatusBadRequest, "rest_invalid_param", "Invalid parameter(s): date_expires")
 			return

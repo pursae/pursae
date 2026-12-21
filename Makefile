@@ -2,7 +2,7 @@ COMPOSE = docker compose -f docker/compose.yaml
 # Production: the development file plus compose.prod.yaml, settings from docker/.env (see docker/.env.example).
 PROD = docker compose $(if $(wildcard docker/.env),--env-file docker/.env) -f docker/compose.yaml -f docker/compose.prod.yaml
 
-.PHONY: bench dev db test test-pg test-sqlite upgrade-test wp2p-test docker-up docker-down prod-up prod-down prod-logs docker-test build publish-themes builder builder-watch builder-test builder-parity builder-fidelity builder-bump release lint e2e e2e-run smoke fse-reference
+.PHONY: bench dev db test test-pg test-sqlite upgrade-test wp2p-test docker-up docker-down prod-up prod-down prod-logs docker-test build publish-themes builder builder-watch builder-test builder-parity builder-fidelity release lint e2e e2e-run smoke fse-reference
 
 ## dev: run Postgres in Docker and the app locally, reading templates from ./web
 dev: db
@@ -129,10 +129,9 @@ fse-reference:
 publish-themes:
 	tools/publish-themes.sh $(if $(PREINSTALL),-preinstall $(PREINSTALL)) $(if $(ACCESS),-access $(ACCESS))
 
-## builder: build the Pursae Web Builder (builder/ → web/web-builder/, committed). Needs Node 22+ (builder/.nvmrc)
-## and git; Go and Docker builds use the committed dist and need no Node.
+## builder: build the Pursae Web Builder (builder/editor + builder/host → web/web-builder/, committed). Needs Node 22+
+## (builder/.nvmrc); Go and Docker builds use the committed dist and need no Node.
 builder: builder/node_modules/.package-lock.json
-	git submodule update --init builder/upstream
 	cd builder && node scripts/build.mjs
 
 builder/node_modules/.package-lock.json: builder/package.json builder/package-lock.json
@@ -140,15 +139,12 @@ builder/node_modules/.package-lock.json: builder/package.json builder/package-lo
 
 ## builder-watch: rebuild the editor on change (pair with `make dev`, which reads web/ live)
 builder-watch: builder/node_modules/.package-lock.json
-	git submodule update --init builder/upstream
 	cd builder && node scripts/build.mjs --watch
 
 ## builder-test: host unit tests (vitest), UI string lint (no Turkish outside the i18n catalog), audit the built dist
 ## (no AI provider strings, manifest/BUILD.json shape, size budgets) and check BUILD.json against builder/UPSTREAM_SHA
-## and the patch hashes. The host tests import the patched upstream copy (builder/.work/upstream), so it is
-## prepared first from the pinned submodule and builder/patches (the dist in web/web-builder is not touched).
+## and the hash of builder/editor/src + builder/host (the dist in web/web-builder is not touched).
 builder-test: builder/node_modules/.package-lock.json
-	git submodule update --init builder/upstream
 	cd builder && node scripts/build.mjs --prepare
 	cd builder && npm test --silent
 	node builder/scripts/lint-strings.mjs
@@ -157,11 +153,10 @@ builder-test: builder/node_modules/.package-lock.json
 
 ## builder-parity: Playwright parity suite (builder/test/parity): every renderStatic fixture drawn by the editor's live
 ## preview and as the static snapshot, pixel-compared at 1280/820/400 px (≤ 0.1 % differing pixels), the snapshot
-## without JavaScript, and the site runtime's behaviours. Needs `make builder` (run here when its scratch copy is
-## missing) and Playwright's Chromium; skips with a message when the browser is not installed
+## without JavaScript, and the site runtime's behaviours. Needs a current `make builder` dist and Playwright's
+## Chromium; skips with a message when the browser is not installed
 ## (cd builder && npx playwright install chromium); set PARITY_STRICT=1 (CI) to make a skip fail. Report: builder/.work/parity/report.json.
 builder-parity: builder/node_modules/.package-lock.json
-	@test -d builder/.work/upstream/src/builder/live || $(MAKE) builder
 	@cd builder && { node test/parity/check-browsers.mjs; rc=$$?; if [ $$rc -eq 3 ]; then if [ -n "$$PARITY_STRICT" ]; then echo '[parity] PARITY_STRICT set: skip counts as failure'; exit 1; fi; exit 0; elif [ $$rc -ne 0 ]; then exit $$rc; fi; \
 		npx playwright test -c test/parity/playwright.config.ts; }
 
@@ -173,14 +168,3 @@ OUT ?= builder/.work/fidelity
 builder-fidelity: builder/node_modules/.package-lock.json
 	@test -n "$(SRC)" -a -n "$(SITE)" || { echo "usage: make builder-fidelity SRC=<folder> SITE=<url> [MAP=map.json] [OUT=dir] [SCENARIOS=file.json]"; exit 2; }
 	node builder/test/fidelity/fidelity.mjs --src "$(SRC)" --site "$(SITE)" --out "$(OUT)" $(if $(MAP),--map "$(MAP)") $(if $(SCENARIOS),--scenarios "$(SCENARIOS)") $(ARGS)
-
-## builder-bump SHA=<commit>: move builder/upstream and builder/UPSTREAM_SHA to an upstream commit, then
-## rebuild (patches must still apply). Stages the pin; commit it with web/web-builder.
-builder-bump:
-	@test -n "$(SHA)" || { echo "usage: make builder-bump SHA=<upstream commit>"; exit 1; }
-	git submodule update --init builder/upstream
-	git -C builder/upstream fetch --quiet origin
-	git -C builder/upstream -c advice.detachedHead=false checkout --quiet --detach "$(SHA)"
-	git -C builder/upstream rev-parse HEAD > builder/UPSTREAM_SHA
-	git add builder/upstream builder/UPSTREAM_SHA
-	$(MAKE) builder

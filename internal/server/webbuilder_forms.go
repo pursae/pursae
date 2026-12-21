@@ -273,7 +273,8 @@ func (s *Server) wbFormTarget(c *gin.Context, r *restRequest) (*store.Post, webb
 }
 
 // wbFormValues reads the posted fields: application/x-www-form-urlencoded or multipart/form-data
-// (files are ignored), at most webbuilder.MaxFormBodyBytes. The first value of each name wins.
+// (files are ignored), at most webbuilder.MaxFormBodyBytes. A name sent more than once (ticked
+// checkboxes, a select multiple) keeps every value, joined with webbuilder.FormValueSep.
 func wbFormValues(c *gin.Context) (map[string]string, bool) {
 	limit := int64(webbuilder.MaxFormBodyBytes)
 	if c.Request.ContentLength > limit {
@@ -303,8 +304,14 @@ func wbFormValues(c *gin.Context) (map[string]string, bool) {
 	}
 	out := make(map[string]string, len(form))
 	for k, v := range form {
-		if len(v) > 0 {
-			out[k] = v[0]
+		switch {
+		case len(v) == 0:
+		case len(v) == 1 || strings.HasPrefix(k, "wb_") || strings.HasSuffix(k, "-response"):
+			out[k] = v[0] // the runtime's own fields and captcha tokens: one value
+		default:
+			// Every value of a repeated name (checkboxes, a select multiple): Validate keeps them
+			// all for those fields and the first for the others.
+			out[k] = strings.Join(v, webbuilder.FormValueSep)
 		}
 	}
 	return out, true

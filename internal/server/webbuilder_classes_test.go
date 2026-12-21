@@ -1,6 +1,7 @@
 package server
 
 import (
+	"maps"
 	"net/http"
 	"strings"
 	"testing"
@@ -88,4 +89,42 @@ func TestWBGlobalClasses(t *testing.T) {
 	}
 	_, body = wbtfGet(t, base+"/classy-page/")
 	wbtfBad(t, "cleared", body, `id="wb-classes"`)
+}
+
+// Two open editors: each save applies that editor's own changes, so neither undoes the other's.
+func TestWBClassesMerge(t *testing.T) {
+	srv, base, admin := wbtfStart(t)
+	rc := newWBRClient(t, admin, base)
+	cls := func(m map[string]string) map[string]any {
+		out := map[string]any{}
+		for id, label := range m {
+			out[id] = map[string]any{"label": label, "v": []any{}}
+		}
+		return out
+	}
+	save := func(base, next map[string]string) {
+		t.Helper()
+		body := map[string]any{"classes": cls(next)}
+		if base != nil {
+			body["base"] = cls(base)
+		}
+		if code, v, _ := rc.do(http.MethodPut, "/web-builder/v2/classes", body, nil); code != http.StatusOK {
+			t.Fatalf("put: %d %v", code, v)
+		}
+	}
+	start := map[string]string{"c_aaaa1": "A", "c_bbbb1": "B", "c_cccc1": "C"}
+	save(nil, start)
+	save(start, map[string]string{"c_aaaa1": "A2", "c_bbbb1": "B", "c_cccc1": "C", "c_dddd1": "D"}) // editor 1: edits A, adds D
+	save(start, map[string]string{"c_aaaa1": "A", "c_bbbb1": "B2", "c_eeee1": "E"})                 // editor 2: edits B, deletes C, adds E
+	got := map[string]string{}
+	for id, e := range srv.wbSiteClasses() {
+		got[id] = e.Label
+	}
+	if want := map[string]string{"c_aaaa1": "A2", "c_bbbb1": "B2", "c_dddd1": "D", "c_eeee1": "E"}; !maps.Equal(got, want) {
+		t.Errorf("merged %v, want %v", got, want)
+	}
+	save(nil, map[string]string{"c_aaaa1": "A"}) // without base: replaced
+	if n := len(srv.wbSiteClasses()); n != 1 {
+		t.Errorf("replace left %d classes", n)
+	}
 }

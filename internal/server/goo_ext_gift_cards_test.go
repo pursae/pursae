@@ -14,6 +14,8 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
+
+	"wpgo/internal/db"
 )
 
 // gxPostRoute calls a front route with a POST form on the given visitor context's session.
@@ -703,4 +705,129 @@ func TestGiftCardV3AdjustFinite(t *testing.T) {
 		t.Fatal(err)
 	}
 	gooAlmost(t, "balance unchanged", got.Balance, 30)
+}
+
+// Returning a line of an order partly paid with a gift card gives back what the line cost, not more;
+// deleting a partial refund takes its gift card credit back.
+func TestGcRefundLineValue(t *testing.T) {
+	_, _, srv := gooSite(t)
+	ctx := context.Background()
+	gxaEnableGateways(t, srv)
+	gxaOn(t, srv, gcKey, true)
+	a := gooMakeSimple(t, srv, "Coat", 80, func(p *gooProduct) { p.Virtual = true })
+	b := gooMakeSimple(t, srv, "Scarf", 20, func(p *gooProduct) { p.Virtual = true })
+	buy := func(email string) (*gooOrder, *gcCard) {
+		t.Helper()
+		card := &gcCard{Initial: 60, Recipient: email, Sender: "Shop"}
+		if err := srv.gcCreate(ctx, card, 1, "t"); err != nil {
+			t.Fatal(err)
+		}
+		u := gxaCustomer(t, srv, email)
+		c := gxaCtx(u, http.MethodGet, "/", nil)
+		cart := srv.gooCartFor(c)
+		for _, p := range []*gooProduct{a, b} {
+			if _, err := cart.Add(ctx, p.ID, 1, 0, nil, nil, nil); err != nil {
+				t.Fatal(err)
+			}
+		}
+		gcSetApplied(cart.sess, []string{card.Code})
+		_, o, errs := srv.gooProcessCheckout(c, gxaCheckoutForm(email, "goo_test"))
+		if len(errs) > 0 || o == nil {
+			t.Fatalf("checkout: %v", errs)
+		}
+		o, _ = srv.gooGetOrder(ctx, o.ID)
+		if o.Total != 40 {
+			t.Fatalf("order total %v, want 40", o.Total)
+		}
+		return o, card
+	}
+	balance := func(card *gcCard) float64 {
+		g, _ := srv.gcGet(ctx, card.ID)
+		return g.Balance
+	}
+	o, card := buy("line-refund@example.test")
+	var scarf int64
+	for _, it := range o.ItemsOf("line_item") {
+		if it.ProductID == b.ID {
+			scarf = it.ID
+		}
+	}
+	if _, err := srv.gooCreateRefund(ctx, o, 20, "", []gooRefundLine{{ItemID: scarf, Qty: 1, Total: 20}}, false, false, 0); err != nil {
+		t.Fatal(err)
+	}
+	if got := balance(card); got != 0 {
+		t.Errorf("returning the 20 scarf with a 20 refund also credited the gift card %v", got)
+	}
+
+	o, card = buy("deleted-refund@example.test")
+	r, err := srv.gooCreateRefund(ctx, o, 20, "", nil, false, false, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := balance(card); got != 30 {
+		t.Fatalf("half refunded: gift card %v, want 30", got)
+	}
+	if err := srv.gooDeleteRefund(ctx, r.ID); err != nil {
+		t.Fatal(err)
+	}
+	if got := balance(card); got != 0 {
+		t.Errorf("refund deleted: gift card %v, want 0", got)
+	}
+}
+
+// Gift card dates are calendar days of the site: a card is usable on its last day and a scheduled card
+// is delivered on its day whatever the site's zone, and older SQLite rows stored as instants are fixed.
+func TestGcCalendarDates(t *testing.T) {
+	_, _, srv := gooSite(t)
+	ctx := context.Background()
+	gxaRecordMails(t)
+	gxaOn(t, srv, gcKey, true)
+	for _, tz := range []string{"Europe/Istanbul", "America/New_York", "UTC"} {
+		if err := srv.settings.Set(ctx, map[string]any{"timezone_string": tz}); err != nil {
+			t.Fatal(err)
+		}
+		loc := srv.gxLoc()
+		now := time.Now().In(loc)
+		today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, loc)
+		card := &gcCard{Initial: 20, Recipient: "dates@example.test", Sender: "Shop", Expires: &today, DeliverDate: &today}
+		if err := srv.gcCreate(ctx, card, 1, "t"); err != nil {
+			t.Fatal(err)
+		}
+		g, _ := srv.gcGet(ctx, card.ID)
+		if g.Expires == nil || g.Expires.In(loc).Format("2006-01-02") != today.Format("2006-01-02") {
+			t.Errorf("%s: expires read back as %v, want %s", tz, g.Expires, today.Format("2006-01-02"))
+		}
+		o := &gooOrder{Items: []*gooOrderItem{{Type: "fee", Total: -5, Meta: map[string]any{"_fee_id": gcFeePref + strings.ToLower(strings.ReplaceAll(card.Code, "-", ""))}}}, Meta: map[string]any{}}
+		if _, err := gcReserve(srv, ctx, nil, o); err != nil {
+			t.Errorf("%s: card refused on its last day: %v", tz, err)
+		}
+		srv.gcDaily(ctx)
+		if g, _ := srv.gcGet(ctx, card.ID); !g.Delivered {
+			t.Errorf("%s: card scheduled for today not delivered", tz)
+		}
+	}
+
+	// A PostgreSQL date (UTC midnight) and an older SQLite instant both read as the site's day.
+	ny, _ := time.LoadLocation("America/New_York")
+	pg := time.Date(2027, 3, 10, 0, 0, 0, 0, time.UTC)
+	if d := gcDay(&pg, ny); d.In(ny).Format("2006-01-02") != "2027-03-10" {
+		t.Errorf("PostgreSQL date in New York: %v", d)
+	}
+	ist, _ := time.LoadLocation("Europe/Istanbul")
+	old := time.Date(2027, 3, 9, 21, 0, 0, 0, time.UTC)
+	if d := gcDay(&old, ist); d.In(ist).Format("2006-01-02") != "2027-03-10" {
+		t.Errorf("stored instant in Istanbul: %v", d)
+	}
+	if db.IsSQLite(srv.store.Pool) {
+		_ = srv.settings.Set(ctx, map[string]any{"timezone_string": "Europe/Istanbul", "goo_gift_card_dates_fixed": false})
+		card := &gcCard{Initial: 20, Recipient: "old@example.test", Sender: "Shop"}
+		_ = srv.gcCreate(ctx, card, 1, "t")
+		_, _ = srv.store.Pool.Exec(ctx, `UPDATE goo_gift_cards SET expires = '2027-03-09 21:00:00.000000' WHERE id = $1`, card.ID)
+		srv.gcFixStoredDates(ctx)
+		var stored string
+		_ = srv.store.Pool.QueryRow(ctx, `SELECT CAST(expires AS TEXT) FROM goo_gift_cards WHERE id = $1`, card.ID).Scan(&stored)
+		if stored != "2027-03-10" {
+			t.Errorf("older SQLite date rewritten as %q", stored)
+		}
+	}
 }

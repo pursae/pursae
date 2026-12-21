@@ -43,3 +43,19 @@ func checkHierarchyLoop(ctx context.Context, q DBTX, table string, id, parent in
 	}
 	return parent
 }
+
+// SetPostParent stores parent as the parent of post id through checkHierarchyLoop, so a link that
+// would close a loop leaves the post at the top level. onlyEmpty keeps a parent that is already set.
+func (s *Store) SetPostParent(ctx context.Context, id, parent int64, onlyEmpty bool) error {
+	parent = checkHierarchyLoop(ctx, s.Pool, "posts", id, parent)
+	var p any
+	if parent > 0 {
+		p = parent
+	}
+	q := `UPDATE posts SET parent_id = $2 WHERE id = $1`
+	if onlyEmpty {
+		q += ` AND parent_id IS NULL`
+	}
+	_, err := s.Pool.Exec(ctx, q, id, p)
+	return err
+}

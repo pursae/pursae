@@ -453,6 +453,59 @@ func TestAdminSecMFA(t *testing.T) {
 	}
 }
 
+// A second-factor lookup that fails is not "no second factor": the password login, the challenge and the
+// account screen refuse instead of ending the login with the password alone or saving an empty record.
+func TestAdminSecFactorsReadErrorFailsClosed(t *testing.T) {
+	base, c, srv := asStart(t)
+	srv.cfg.SMTPHost = "smtp.example.test"
+	asEnableMFA(t, c, base, "admin@example.test")
+	asEnableTOTP(t, c, base)
+
+	// A challenge opened while the factors could still be read.
+	early := asNewClient()
+	_, body, _ := asLogin(t, early, base, "/wp-login", "admin", "correct horse")
+	tok := asToken(t, body)
+
+	ctx := context.Background()
+	if _, err := getPool(t).Exec(ctx, `ALTER TABLE adminsec_factors RENAME TO adminsec_factors_away`); err != nil {
+		t.Fatal(err)
+	}
+	restore := func() { _, _ = getPool(t).Exec(ctx, `ALTER TABLE adminsec_factors_away RENAME TO adminsec_factors`) }
+	t.Cleanup(restore)
+
+	if f := srv.asFactors(ctx, 1); f.Err == nil || !f.any() {
+		t.Fatalf("read error not reported: %+v", f)
+	}
+	if err := srv.asSaveFactors(ctx, srv.asFactors(ctx, 1)); err == nil {
+		t.Error("factors that were not read were saved")
+	}
+
+	anon := asNewClient()
+	code, body, loc := asLogin(t, anon, base, "/wp-login", "admin", "correct horse")
+	if code != http.StatusServiceUnavailable || !strings.Contains(body, "Login is not available right now") {
+		t.Fatalf("password login with unreadable factors: %d %s %.300s", code, loc, body)
+	}
+	if code, _, _ := get(t, anon, base+"/wp-admin/"); code == http.StatusOK {
+		t.Fatal("logged in with the password alone")
+	}
+	code, body, loc = post(t, early, base+"/wp-login?action=adminsec_2fa", url.Values{"adminsec_token": {tok}, "provider": {"totp"}, "authcode": {"000000"}})
+	if code != http.StatusServiceUnavailable || !strings.Contains(body, "Login is not available right now") {
+		t.Fatalf("challenge with unreadable factors: %d %s", code, loc)
+	}
+	if code, _, _ := get(t, early, base+"/wp-admin/"); code == http.StatusOK {
+		t.Fatal("challenge ended the login")
+	}
+
+	restore()
+	if n := asCount(t, `SELECT count(*) FROM adminsec_factors WHERE email_enabled AND totp_enabled`); n != 1 {
+		t.Errorf("factors lost: %d", n)
+	}
+	// Readable again: the same login asks for the second step.
+	if code, body, _ := asLogin(t, asNewClient(), base, "/wp-login", "admin", "correct horse"); code != http.StatusOK || !strings.Contains(body, "adminsec_token") {
+		t.Errorf("login after recovery: %d", code)
+	}
+}
+
 // Parallel second-factor guesses share the challenge's attempt budget (count first, then verify).
 func TestAdminSecParallelCodeGuessesLimited(t *testing.T) {
 	base, c, srv := asStart(t)

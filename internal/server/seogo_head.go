@@ -83,7 +83,10 @@ func (sc *seogoCtx) robots(preview bool) []string {
 	case sc.Term != nil:
 		meta = sc.Term.Meta
 		if o.NoindexEmptyTerms && sc.Term.Count == 0 {
-			noindex = true
+			// A parent whose posts all sit in its subcategories lists them: it is not empty.
+			if below, err := s.store.TermHasPostsBelow(sc.ctx, sc.Term.ID); err != nil || !below {
+				noindex = true
+			}
 		}
 	}
 	if meta != nil {

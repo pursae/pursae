@@ -208,7 +208,7 @@ posts and a site with Pursae Custom Fields off print nothing.
 
 Settings › Web Builder › Regenerate pages lists how many pages were published by an older renderer (or
 imported from a WordPress export without markup) and publishes them all again with one button: the
-editor's renderer runs in a frame of that screen, page after page, keeping each page's status, with a
+editor's renderer runs in a frame of that screen, page after page, keeping each page's status (and the editors' unpublished drafts of it), with a
 progress bar and the pages that failed. The work list is `GET web-builder/v2/outdated?after=<id>&limit=<n>`
 (no cap). Only the browser can draw a snapshot, so the tab has to stay open until it is done.
 
@@ -274,7 +274,7 @@ screen size only: their element editor selects one element at a time.
 | `internal/server/webbuilder_*.go` | plugin switch and settings, admin entry points, editor screen, assets, REST, front-end render, forms, hooks (drift, copies, export, cache), redirects of old URLs, one-time upgrade and cleanup |
 | `internal/server/webbuilder_templates*.go`, `webbuilder_dynamic_ctx.go`, `webbuilder_theme_front.go`, `webbuilder_slots.go`, `webbuilder_shop.go` | Theme Builder: template index and pick, template REST, editor sample data, front assembly, slot resolver and loops, Commerce and language-switcher slots |
 | `internal/server/theme_hellopursae.go`, `web/themes/hello-pursae/` | the Hello Pursae theme |
-| `builder/` | Node workspace: `upstream/` (git submodule, pinned by `UPSTREAM_SHA`), `patches/`, `host/` (CMS adapter), `vite/`, `scripts/`, `test/` |
+| `builder/` | Node workspace: `editor/src/` (the editor, vendored from pursae/Builder), `host/` (CMS adapter), `vite/`, `scripts/`, `test/` |
 | `web/web-builder/` | the committed build output, embedded in the binary |
 
 ### Data model
@@ -306,7 +306,7 @@ logged).
 
 ### Publish = static snapshot
 
-The editor calls the upstream live renderer (`renderStatic`, from `builder/patches/0002`) and
+The editor calls the upstream live renderer (`renderStatic`, `builder/editor/src/builder/live/`) and
 compiles the Tailwind classes it used. The server then, in one transaction: checks the API version
 header, `edit_post`, the post lock and the revision (`baseRev`, else 409); validates the doc
 (kinds, sizes, depth, URL schemes); strips html sections and custom CSS for users without
@@ -351,41 +351,36 @@ The dist in `web/web-builder/` is committed, so `go build` and the Docker image 
 Rebuild it after changing `builder/`:
 
 ```sh
-make builder          # submodule at UPSTREAM_SHA → patched copy in builder/.work → vite build → manifest, BUILD.json, fixtures, audit
+make builder          # builder/editor + builder/host → vite build → manifest, BUILD.json, fixtures, audit
 make builder-watch    # rebuild the editor on change (with `make dev`, which reads web/ live)
 make builder-test     # vitest (host), UI string lint, audit of the dist
 ```
 
 Node 22+ (`builder/.nvmrc`). Commit `web/web-builder/` together with the source change.
 
-**Patches.** The upstream code is never edited in place. `builder/patches/*.patch` are applied in
-name order with `git apply --3way` to a copy of the submodule; a patch that no longer applies fails
-the build loudly.
+**Editor sources.** `builder/editor/src` is the editor itself, edited in place. It was vendored
+on 2026-12-18 from `github.com/pursae/Builder` at the commit in `builder/UPSTREAM_SHA`, with the
+54 patches that used to live in `builder/patches/` (and were applied on every build) already
+applied; their history is in git before that date. Where the former patches put things:
 
 - `0001-host-seam` — the `BuilderHost` interface: load, autosave, publish, media, fonts, exit and
-  site URLs go through the host (`builder/host/cms-host.ts`); upstream still runs standalone.
+  site URLs go through the host (`builder/host/cms-host.ts`).
 - `0002-live-render` — `src/builder/live/`: `renderStatic(doc)` and the vanilla `data-wb-*`
   runtime.
 - `0004-i18n` — `t()` with English sources and the Turkish catalog
   ([contract §2.1](web-builder-contract.md#21-editor-ui-language)).
-- `0005-parity`, `0006-no-remote-fonts`, `0007-page-title` — fixes found by the parity suite
-  (`make builder-parity`), no remote font stylesheet in the editor, the page title in the top bar.
 - `0008-dynamic` — dynamic widgets, the loop section, menu/logo binding, starters, the sample
   `DynContext` seam and placeholder output in live mode.
 - `0009-template-mode` — template mode driven by the host (`BuilderHost.template()`, top-bar
   controls, `beforePublish`, the page `layout` setting while Hello Pursae is active). The Theme
   Builder dialogs themselves (Display Conditions, Preview as) live in `builder/host/`.
 - `0024-basic-seam` — Basic mode shows a code section as named blocks (the elements seam's `Basic`
-  panel and `summary` row) instead of its HTML code and Head code fields; the panel is
-  `builder/host/elements/BasicCode.tsx`.
+  panel and `summary` row); the panel is `builder/host/elements/BasicCode.tsx`.
 
-(`0003`, the AI seam, is reserved for when AI comes back.) Change a patch by editing the patched
-copy, regenerating the diff against the pinned upstream and rebuilding.
-
-**Bumping upstream.** `make builder-bump SHA=<commit>` moves the submodule and
-`builder/UPSTREAM_SHA` and rebuilds; fix any patch that stops applying, then commit the pin, the
-patches and `web/web-builder/` together. `BUILD.json` records the upstream SHA, the patch hashes
-and the API and renderer versions; a Go test checks it against the repository. An incompatible
+The pursae/Builder repository is no longer pulled in; a change there is carried over by hand.
+`BUILD.json` records that source commit, `sourceSha256` (a hash of `builder/editor/src` and
+`builder/host`) and the API and renderer versions; `TestWebBuilderDistIsCurrent` recomputes the
+hash, so a source change committed without `make builder` fails it. An incompatible
 change to the static markup or the `data-wb-*` attributes bumps `RendererVersion` (pages then show
 up under Regenerate pages; additive attributes do not); an incompatible payload change bumps
 `APIVersion`.

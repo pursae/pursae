@@ -92,6 +92,16 @@ func (s *Store) DeleteMenu(ctx context.Context, id int64) error {
 	return err
 }
 
+// MenuAtLocation is the id of the menu assigned to a theme location (0: none).
+func (s *Store) MenuAtLocation(ctx context.Context, location string) (int64, error) {
+	var id int64
+	err := s.Pool.QueryRow(ctx, `SELECT menu_id FROM menu_locations WHERE location = $1`, location).Scan(&id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return 0, nil
+	}
+	return id, err
+}
+
 // SetMenuLocations assigns theme locations: location -> menu id (0 unassigns). Each location holds one
 // menu; one menu may hold several locations (nav_menu_locations).
 func (s *Store) SetMenuLocations(ctx context.Context, locs map[string]int64) error {
@@ -124,7 +134,8 @@ type MenuTreeItem struct {
 	Children []MenuTreeItem
 }
 
-// ReplaceNamedMenu saves an imported menu and its location in one transaction.
+// ReplaceNamedMenu saves an imported menu and its location ("" keeps the locations as they are) in one
+// transaction.
 // It returns the menu ID and the item IDs in depth-first order.
 func (s *Store) ReplaceNamedMenu(ctx context.Context, name, location string, items []MenuTreeItem) (int64, []int64, error) {
 	var id int64
@@ -164,6 +175,9 @@ func (s *Store) ReplaceNamedMenu(ctx context.Context, name, location string, ite
 		}
 		if err := insert(items, 0); err != nil {
 			return err
+		}
+		if location == "" {
+			return nil // saved without a location (a draft import assigns it when it is published)
 		}
 		return setMenuLocation(ctx, tx, location, id)
 	})

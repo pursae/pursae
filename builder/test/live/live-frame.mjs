@@ -26,8 +26,7 @@ import { chromium } from 'playwright'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 const builder = path.resolve(here, '../..')
-const work = path.join(builder, '.work', 'upstream', 'src')
-const upstream = fs.existsSync(work) ? work : path.join(builder, 'upstream', 'src')
+const upstream = path.join(builder, 'editor', 'src')
 const args = Object.fromEntries(process.argv.slice(2).reduce((a, x, i, all) => (x.startsWith('--') ? [...a, [x.slice(2), all[i + 1] && !all[i + 1].startsWith('--') ? all[i + 1] : '1']] : a), []))
 const SITE = (args.site || process.env.LIVE_SITE || '').replace(/\/+$/, '')
 const POST = Number(args.post || process.env.LIVE_POST || 0)

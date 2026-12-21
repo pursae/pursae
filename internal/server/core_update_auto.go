@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"log/slog"
 	"net/http"
 	"net/url"
@@ -138,6 +139,9 @@ func (s *Server) coreAutoUpdate(ctx context.Context) string {
 		coreBusy.Store(false)
 		slog.Warn("core auto-update skipped: the database backup before the update failed", "version", latest, "err", err)
 		s.setCoreAutoLast(ctx, coreAutoResult{Version: latest, At: time.Now().UTC(), Status: "skipped", Error: err.Error()})
+		if errors.Is(err, errBmgrBusy) {
+			s.retryHubCheckLater(ctx)
+		}
 		return ""
 	}
 	version, err := s.coreUpdate(ctx, target, latest)
@@ -152,6 +156,21 @@ func (s *Server) coreAutoUpdate(ctx context.Context) string {
 	s.hubEvent("core_update", "core", "", version)
 	s.coreRestartLater(target)
 	return version
+}
+
+// coreAutoBusyRetry is when an automatic update that met a running backup is tried again.
+const coreAutoBusyRetry = 30 * time.Minute
+
+// retryHubCheckLater queues one extra Manager check. The daily backup and the daily check keep their
+// distance, so an update skipped because of the backup would otherwise meet it again every day.
+func (s *Server) retryHubCheckLater(ctx context.Context) {
+	var queued bool
+	if err := s.store.Pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM jobs WHERE name = 'wpgo_hub_check' AND recurrence = '' AND status = 'queued')`).Scan(&queued); err != nil || queued {
+		return
+	}
+	if err := s.queueJob(ctx, "wpgo_hub_check", nil, time.Now().Add(coreAutoBusyRetry)); err != nil {
+		slog.Warn("core auto-update: queue another try", "err", err)
+	}
 }
 
 // preUpdateBackupKeep is how many pre-update backups are kept (the oldest beyond it are deleted).

@@ -22,7 +22,9 @@ features to the Theme Builder.
   the site to **Hello Pursae** and remembers the previous theme; a notice on the Dashboard,
   Plugins and Themes screens says so and offers **Switch back**. Deactivating the plugin later puts
   the previous theme back (unless you picked another theme in between, or chose Hello Pursae
-  yourself before turning the plugin on).
+  yourself before turning the plugin on). The first activation also publishes a ready header and
+  footer; a header or footer you disabled later stays disabled when the plugin is turned off and on
+  again.
 - On a site that already had the plugin on before the Theme Builder existed, nothing switches by
   itself: the same screens show a one-time **Switch to Hello Pursae** notice.
 - Templates need the `edit_theme_options` capability (administrators). Authors and editors can
@@ -42,7 +44,9 @@ after it.
   the editor; another header, footer or popup asks first where it should show.
 - **Use this one** publishes an alternative and disables the published templates of the same type
   with exactly the same display conditions (and language); nothing is deleted. Templates with other
-  conditions are not touched.
+  conditions are not touched. While a site layout for the entire site is on, a disabled header or
+  footer offers no **Use this one** (the layout draws the top and the bottom): disable the layout
+  first.
 - "Another design is shown instead" marks a published template that never shows: another one with the
   same conditions wins, or a site layout for the entire site takes the place of the header and footer.
 

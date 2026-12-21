@@ -168,7 +168,8 @@ type gsubNew struct {
 }
 
 // gsubManualCreate makes a subscription without an order: the store manager sold it by phone or moved it
-// from another system. Without dates the next payment is one period after the start.
+// from another system. Without dates the next payment is the first renewal after now on the schedule
+// that began at the start date.
 func (s *Server) gsubManualCreate(ctx context.Context, in gsubNew) (*gooSubscription, error) {
 	if in.CustomerID == 0 {
 		return nil, errors.New("A customer is required.")
@@ -230,11 +231,14 @@ func (s *Server) gsubManualCreate(ctx context.Context, in gsubNew) (*gooSubscrip
 	sub.TrialEnd, sub.End = in.TrialEnd, in.End
 	sub.NextPayment = in.NextPayment
 	if sub.NextPayment == nil && containsStr([]string{"active", "on-hold"}, sub.Status) {
-		first := gxaAddPeriod(sub.Start, sub.Period, sub.Interval)
-		if sub.TrialEnd != nil && sub.TrialEnd.After(first) {
-			first = *sub.TrialEnd
+		// One period after the start, moved on to the first renewal still ahead (a subscription migrated
+		// with an old start date is not charged for every period since), or the trial end.
+		if sub.TrialEnd != nil && sub.TrialEnd.After(now) {
+			first := *sub.TrialEnd
+			sub.NextPayment = &first
+		} else {
+			sub.NextPayment = gsubNextAfter(sub, sub.Start, now)
 		}
-		sub.NextPayment = &first
 	}
 	if sub.End != nil && sub.NextPayment != nil && !sub.NextPayment.Before(*sub.End) {
 		return nil, errors.New("The end date must be after the next payment date.")

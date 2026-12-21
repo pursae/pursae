@@ -87,6 +87,7 @@ func (s *Server) heartbeatPostLock(c *gin.Context, out gin.H) {
 		lockErr := gin.H{}
 		if lu, err := s.store.UserByID(c, uid); err == nil {
 			name = wbUserName(lu)
+			lockErr["name"] = name // the block editor's lock dialog reads name
 			lockErr["avatar_src"] = s.avatarURL(c, lu.Email, 64)
 			lockErr["avatar_src_2x"] = s.avatarURL(c, lu.Email, 128)
 		}

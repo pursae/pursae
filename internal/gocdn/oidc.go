@@ -35,8 +35,11 @@ import (
 // signature checks against the JWKS of Vercel's issuer (https://oidc.vercel.com), it has not
 // expired, and it was issued to this project. VERCEL_PROJECT_ID names the project when it is set;
 // otherwise the first header token that verifies pins the project, and a token for another project
-// cannot replace it. Work that runs without a request (housekeeping) uses the last good header
-// token while it is valid.
+// cannot replace it while the pinned one is valid (once it has expired, the next token that verifies
+// pins again, so a stranger's token sent first stops uploads for its lifetime at most). Work that runs
+// without a request (housekeeping) uses the last good header token while it is valid. A check that
+// could not reach the issuer (network, a rotated key) does not count against the token: it is tried
+// again after oidcRetryAfter.
 
 // BlobStoreIDEnv is the variable Vercel sets when a Blob store is connected with OIDC.
 const BlobStoreIDEnv = "BLOB_STORE_ID"
@@ -66,6 +69,15 @@ const oidcIssuerHost = "oidc.vercel.com"
 // oidcExpiryMargin: a token that expires sooner is not used (an upload may take a while).
 const oidcExpiryMargin = time.Minute
 
+// oidcRetryAfter is how long after a check that could not finish (the issuer unreachable, a key not
+// published yet) no header token is checked.
+const oidcRetryAfter = 30 * time.Second
+
+// oidcRetryable marks a check that failed for a reason outside the token: it is not rejected for it.
+type oidcRetryable struct{ error }
+
+func (e oidcRetryable) Unwrap() error { return e.error }
+
 // VercelOIDC hands out the current Vercel OIDC token. The zero value reads the real environment
 // and Vercel's issuer; tests set the fields.
 type VercelOIDC struct {
@@ -82,6 +94,7 @@ type VercelOIDC struct {
 	header   string    // the last header token that verified
 	headerTo time.Time // its expiry
 	rejected string    // the last header token that did not (not tried again)
+	retryAt  time.Time // no header token is checked before (oidcRetryAfter)
 	keys     map[string]oidcKeySet
 	busy     atomic.Bool
 }
@@ -158,7 +171,7 @@ func (v *VercelOIDC) Wants(tok string) bool {
 	}
 	v.mu.Lock()
 	defer v.mu.Unlock()
-	if tok == v.header || tok == v.rejected {
+	if tok == v.header || tok == v.rejected || v.now().Before(v.retryAt) {
 		return false
 	}
 	return v.header == "" || v.now().Add(10*time.Minute).After(v.headerTo)
@@ -177,16 +190,22 @@ func (v *VercelOIDC) Offer(tok string) {
 }
 
 // Accept verifies a header token and keeps it when it expires later than the one already kept, and
-// only when it is for the same project. Errors are returned for tests; Offer drops them.
+// only when it is for the same project (or the kept one is no longer usable). Errors are returned for
+// tests; Offer drops them.
 func (v *VercelOIDC) Accept(ctx context.Context, tok string) error {
 	exp, err := v.verify(ctx, tok)
 	v.mu.Lock()
 	defer v.mu.Unlock()
 	if err != nil {
-		v.rejected = tok
+		var retry oidcRetryable
+		if errors.As(err, &retry) {
+			v.retryAt = v.now().Add(oidcRetryAfter)
+		} else {
+			v.rejected = tok
+		}
 		return err
 	}
-	if v.header != "" {
+	if v.header != "" && v.now().Add(oidcExpiryMargin).Before(v.headerTo) {
 		kept, kerr := oidcClaimsOf(v.header)
 		next, nerr := oidcClaimsOf(tok)
 		if kerr != nil || nerr != nil || next.ProjectID != kept.ProjectID {
@@ -305,11 +324,11 @@ func (v *VercelOIDC) key(ctx context.Context, iss *url.URL, kid string) (*rsa.Pu
 		return k, nil
 	}
 	if ok && now.Sub(set.fetched) < time.Minute {
-		return nil, errors.New("OIDC token: unknown signing key")
+		return nil, oidcRetryable{errors.New("OIDC token: unknown signing key")}
 	}
 	keys, err := v.fetchKeys(ctx, iss)
 	if err != nil {
-		return nil, err
+		return nil, oidcRetryable{err}
 	}
 	v.mu.Lock()
 	if v.keys == nil {
@@ -320,7 +339,7 @@ func (v *VercelOIDC) key(ctx context.Context, iss *url.URL, kid string) (*rsa.Pu
 	if k := keys[kid]; k != nil {
 		return k, nil
 	}
-	return nil, errors.New("OIDC token: unknown signing key")
+	return nil, oidcRetryable{errors.New("OIDC token: unknown signing key")} // published a little later after a rotation
 }
 
 func (v *VercelOIDC) getJSON(ctx context.Context, u string, out any) error {

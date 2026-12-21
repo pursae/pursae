@@ -1,10 +1,10 @@
 /**
  * Builds the parity harness (harness/live.tsx) with the editor's own Vite config (same plugins: AI
  * stubs, local fonts, React, Tailwind) into builder/.work/parity/live/, and returns its entry files.
- * Needs the patched upstream copy in builder/.work/upstream that `make builder` prepares, and fails
- * when web/web-builder/BUILD.json does not match builder/patches (the dist and fixtures are stale).
+ * Fails when web/web-builder/BUILD.json does not match the editor sources (the dist and fixtures are
+ * stale: run `make builder`).
  */
-import crypto from 'node:crypto'
+import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -15,24 +15,13 @@ export const REPO = path.resolve(BUILDER, '..')
 export const WORK = path.join(BUILDER, '.work')
 export const OUT = path.join(WORK, 'parity', 'live')
 
-/** Throws with a hint when the scratch copy or the dist is missing or stale. */
+/** Throws with a hint when the dist is missing or older than the editor sources. */
 export function checkPrepared() {
-  if (!fs.existsSync(path.join(WORK, 'upstream', 'src', 'builder', 'live', 'renderStatic.tsx'))) {
-    throw new Error('builder/.work/upstream is missing; run `make builder` first.')
-  }
-  const info = JSON.parse(fs.readFileSync(path.join(REPO, 'web', 'web-builder', 'BUILD.json'), 'utf8'))
-  const dir = path.join(BUILDER, 'patches')
-  const now = Object.fromEntries(
-    fs.readdirSync(dir).filter((f) => f.endsWith('.patch')).sort()
-      .map((f) => [f, crypto.createHash('sha256').update(fs.readFileSync(path.join(dir, f))).digest('hex')]),
-  )
-  if (JSON.stringify(now) !== JSON.stringify(info.patches)) {
-    throw new Error('web/web-builder/BUILD.json does not match builder/patches; run `make builder` first.')
-  }
-  // The scratch copy must be at least as new as the build that wrote the fixtures.
-  const work = fs.statSync(path.join(WORK, 'upstream', 'src', 'builder', 'live', 'renderStatic.tsx')).mtimeMs
-  const newest = Math.max(...Object.keys(now).map((f) => fs.statSync(path.join(dir, f)).mtimeMs))
-  if (work < newest) throw new Error('builder/.work/upstream is older than builder/patches; run `make builder` first.')
+  const file = path.join(REPO, 'web', 'web-builder', 'BUILD.json')
+  if (!fs.existsSync(file)) throw new Error('web/web-builder/BUILD.json is missing; run `make builder` first.')
+  const info = JSON.parse(fs.readFileSync(file, 'utf8'))
+  const r = spawnSync('go', ['test', './web', '-run', 'TestWebBuilderDistIsCurrent', '-count=1'], { cwd: REPO, encoding: 'utf8' })
+  if (r.status !== 0) throw new Error(`web/web-builder is stale (BUILD.json sourceSha256 ${String(info.sourceSha256).slice(0, 12)}); run \`make builder\` first.\n${r.stdout}${r.stderr}`)
 }
 
 /** Vite build of the harness; returns { js, css[] } relative to OUT. */

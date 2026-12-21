@@ -86,8 +86,9 @@ func TestGooExtPoints(t *testing.T) {
 	if len(errs) > 0 {
 		t.Fatal(errs)
 	}
-	// 100 − 100 redeemed + 30 earned on the line total (a negative fee does not reduce the lines).
-	if n := srv.gptsBalance(ctx, u.ID); n != 30 {
+	// 100 − 100 redeemed + 29 earned: the $1 paid with points earns nothing ("Earn points on
+	// discounted price" spreads the points discount over the lines).
+	if n := srv.gptsBalance(ctx, u.ID); n != 29 {
 		t.Errorf("balance after redeeming: %d", n)
 	}
 	if v, _ := gptsSessionPoints(srv.gooSessionFor(c2)); v != 0 {
@@ -211,4 +212,68 @@ func TestGooExtPointsMaxDiscount(t *testing.T) {
 	cart.Calculate()
 	d, _ = srv.gptsRedeemable(c, cart, u.ID, 0)
 	gooAlmost(t, "discount without maximums", d, 30)
+}
+
+// Earned points follow the money: a partial refund takes back its share, the part paid with points
+// earns nothing, and a cancelled order that is paid again earns its points back.
+func TestGptsPointsFollowPayments(t *testing.T) {
+	_, _, srv := gooSite(t)
+	ctx := context.Background()
+	gxaEnableGateways(t, srv)
+	gxaOn(t, srv, gptsKey, true)
+	p := gooMakeSimple(t, srv, "Kettle", 50, func(p *gooProduct) { p.Virtual = true })
+	buy := func(email string, redeem int) (*gooOrder, int64) {
+		t.Helper()
+		u := gxaCustomer(t, srv, email)
+		if redeem > 0 {
+			_ = srv.gptsLog(ctx, u.ID, redeem, "admin-adjustment", 0, "test")
+		}
+		c := gxaCtx(u, http.MethodGet, "/", nil)
+		cart := srv.gooCartFor(c)
+		if _, err := cart.Add(ctx, p.ID, 2, 0, nil, nil, nil); err != nil {
+			t.Fatal(err)
+		}
+		if redeem > 0 {
+			cart.sess.Data.Extra[gptsKey] = map[string]any{"points": float64(0)}
+		}
+		_, o, errs := srv.gooProcessCheckout(c, gxaCheckoutForm(email, "goo_test"))
+		if len(errs) > 0 || o == nil {
+			t.Fatalf("checkout: %v", errs)
+		}
+		o, _ = srv.gooGetOrder(ctx, o.ID)
+		return o, u.ID
+	}
+	o, uid := buy("refund-pts@example.test", 0)
+	if b := srv.gptsBalance(ctx, uid); b != 100 {
+		t.Fatalf("earned %d, want 100", b)
+	}
+	if _, err := srv.gooCreateRefund(ctx, o, 98, "", nil, false, false, 0); err != nil {
+		t.Fatal(err)
+	}
+	if b := srv.gptsBalance(ctx, uid); b != 2 {
+		t.Errorf("after refunding 98 of 100: balance %d, want 2", b)
+	}
+	o, _ = srv.gooGetOrder(ctx, o.ID)
+	_ = srv.gooSetStatus(ctx, o, "cancelled", "", "")
+	if b := srv.gptsBalance(ctx, uid); b != 0 {
+		t.Errorf("after cancelling the refunded order: balance %d, want 0", b)
+	}
+
+	// 100 order, 50 paid with 5000 points: earns 50.
+	o, _ = buy("half-pts@example.test", 5000)
+	if got := gxaInt(o.Meta, "_wc_points_earned"); got != 50 {
+		t.Errorf("points earned on an order half paid with points: %d, want 50", got)
+	}
+
+	// Cancelled, then processing again: the earned points come back.
+	o, uid = buy("reopen-pts@example.test", 0)
+	_ = srv.gooSetStatus(ctx, o, "cancelled", "", "")
+	if b := srv.gptsBalance(ctx, uid); b != 0 {
+		t.Fatalf("cancelled: balance %d", b)
+	}
+	o, _ = srv.gooGetOrder(ctx, o.ID)
+	_ = srv.gooSetStatus(ctx, o, "processing", "", "")
+	if b := srv.gptsBalance(ctx, uid); b != 100 {
+		t.Errorf("reopened order: balance %d, want 100", b)
+	}
 }

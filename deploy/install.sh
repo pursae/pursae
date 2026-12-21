@@ -23,7 +23,9 @@
 #   --no-start           install everything but do not enable or start the service
 #   -h, --help           this text
 #
-# Running it again upgrades the binary to the requested release and keeps the settings and data.
+# Running it again upgrades the binary to the requested release and keeps the settings and data. The
+# port stays the one in the existing environment file (Caddy is pointed at it); a --domain added later
+# moves Pursae to 127.0.0.1 behind Caddy and sets PURSAE_SITE_URL if the file has none.
 
 set -euo pipefail
 
@@ -33,6 +35,7 @@ EMAIL=""
 DATABASE_URL_OPT=""
 VERSION=""
 PORT="8080"
+PORT_SET=0
 START=1
 
 say() { printf '\033[1m==> %s\033[0m\n' "$*"; }
@@ -61,7 +64,7 @@ while [ $# -gt 0 ]; do
 	--email) EMAIL="${2:-}"; shift 2 ;;
 	--database-url) DATABASE_URL_OPT="${2:-}"; shift 2 ;;
 	--version) VERSION="${2#v}"; shift 2 ;;
-	--port) PORT="${2:-}"; shift 2 ;;
+	--port) PORT="${2:-}"; PORT_SET=1; shift 2 ;;
 	--no-start) START=0; shift ;;
 	-h | --help) usage; exit 0 ;;
 	*) die "unknown option: $1 (see --help)" ;;
@@ -146,6 +149,42 @@ env_file=/etc/pursae/pursae.env
 install -d -m 0755 /etc/pursae
 if [ -f "$env_file" ]; then
 	say "Keeping the existing $env_file"
+	# The service listens where the file says: Caddy must proxy to that port, not to --port's.
+	cur_addr=$(sed -n 's/^[[:space:]]*PURSAE_ADDR=[[:space:]]*//p' "$env_file" | tail -n1 | tr -d '"'"'"' \r')
+	cur_port="${cur_addr##*:}"
+	case "$cur_port" in '' | *[!0-9]*) cur_port=8080 ;; esac
+	if [ "$PORT_SET" -eq 1 ] && [ "$PORT" != "$cur_port" ]; then
+		warn "--port $PORT is ignored: $env_file keeps PURSAE_ADDR=${cur_addr:-:8080}. Change it there and run this again to move the port."
+	fi
+	PORT="$cur_port"
+	if [ -n "$DOMAIN" ]; then
+		changed=""
+		# Behind Caddy the plain-HTTP port must not stay open on every address.
+		case "${cur_addr:-:8080}" in
+		:* | 0.0.0.0:* | "[::]:"*)
+			changed="PURSAE_ADDR=127.0.0.1:$PORT"
+			;;
+		esac
+		if ! grep -q '^[[:space:]]*PURSAE_SITE_URL=' "$env_file"; then
+			changed="$changed${changed:+ and }PURSAE_SITE_URL=https://$DOMAIN"
+		fi
+		if [ -n "$changed" ]; then
+			say "Serving on https://$DOMAIN: setting $changed in $env_file (the old file is $env_file.bak)"
+			cp -p "$env_file" "$env_file.bak"
+			cp -p "$env_file" "$work/pursae.env"
+			if grep -q '^[[:space:]]*PURSAE_ADDR=' "$work/pursae.env"; then
+				case "$changed" in PURSAE_ADDR=*)
+					sed -i "s|^[[:space:]]*PURSAE_ADDR=.*|PURSAE_ADDR=127.0.0.1:$PORT|" "$work/pursae.env" ;;
+				esac
+			else
+				echo "PURSAE_ADDR=127.0.0.1:$PORT" >>"$work/pursae.env"
+			fi
+			if ! grep -q '^[[:space:]]*PURSAE_SITE_URL=' "$work/pursae.env"; then
+				echo "PURSAE_SITE_URL=https://$DOMAIN" >>"$work/pursae.env"
+			fi
+			install -m 0640 -o root -g pursae "$work/pursae.env" "$env_file"
+		fi
+	fi
 else
 	say "Writing $env_file"
 	secret=$(head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n')

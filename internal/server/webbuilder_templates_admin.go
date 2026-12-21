@@ -560,6 +560,8 @@ func (s *Server) wbTemplatesNotices(c *gin.Context) []notice {
 		out = append(out, notice{Type: "error", Dismissible: true, Message: "The site layout could not be made. It needs one published header and one published footer shown on the entire site, and no published site layout yet."})
 	case "layout-translated":
 		out = append(out, notice{Type: "error", Dismissible: true, Message: "The site layout could not be made: the header or the footer has translations. Translate a site layout instead."})
+	case "layout-mismatch":
+		out = append(out, notice{Type: "error", Dismissible: true, Message: "The site layout could not be made: the header and the footer are shown on different pages, with different priorities or with different site colours and fonts. Give them the same display conditions and look, or keep them as they are. Nothing was changed."})
 	case "layout-stripped":
 		out = append(out, notice{Type: "error", Dismissible: true, Message: "The site layout could not be made: some of the header or footer code may only be published by an administrator. Nothing was changed."})
 	}
@@ -1007,6 +1009,14 @@ func (s *Server) wbDuplicateTemplate(ctx context.Context, src *store.WBTemplate,
 		return nil, err
 	}
 	s.pllCopyLang(ctx, pllPost, src.ID, cp.ID)
+	if src.Type == webbuilder.TemplatePopup {
+		// The copy opens like the original: trigger, delay, frequency, position, width.
+		if raw, err := wb.TemplatePopup(ctx, src.ID); err == nil && raw != "" {
+			if err := wb.SetTemplatePopup(ctx, cp.ID, raw); err != nil {
+				return cp, err
+			}
+		}
+	}
 	from, err := wb.Doc(ctx, src.ID)
 	if errors.Is(err, store.ErrNotFound) {
 		return cp, nil // nothing designed yet

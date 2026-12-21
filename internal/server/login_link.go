@@ -102,6 +102,9 @@ func (s *Server) loginWithLink(c *gin.Context) bool {
 	}
 	if s.adminsecOn() { // audit, new-IP alert, forced password change and enrolment gates
 		f := s.asFactors(c, u.ID)
+		if f.Err != nil { // fail closed; the link is spent, a new one can be asked for
+			return false
+		}
 		// Same gate as a password login: an enabled second factor is asked, unless a remembered
 		// device may stand in for it. A passkey the role requires is never skipped that way.
 		passkeyRequired := f.Passkeys > 0 && strings.Contains(s.asLoad().required(u), "passkey")

@@ -10,7 +10,7 @@
  * "Custom" and is edited under Advanced. No React here.
  */
 import { DEFAULT_CONDITIONS, type SiteBoot, type TemplateType } from './contract'
-import { isAudienceRule, parseRule, ruleLabel } from './conditions'
+import { isAudienceRule, parseRule, ruleLabel, ruleScore } from './conditions'
 import { t } from './i18n'
 
 export type PlaceId = 'everywhere' | 'not-front' | 'front' | 'pages' | 'posts' | 'one-page' | 'one-post' | 'lists' | 'blog-home' | 'categories' | 'search' | '404' | 'products' | 'shop'
@@ -176,6 +176,27 @@ export function coverage(rules: readonly string[]): Coverage {
 /** Nodes both rule sets reach: where two templates can compete. */
 export function overlap(a: Coverage, b: Coverage): Node[] {
   return NODES.filter((n) => a[n] !== 'none' && b[n] !== 'none')
+}
+
+/**
+ * "Show this design there instead": raising the priority only decides between rules of the same
+ * specificity, so for each of the other template's include rules that is more specific than every
+ * rule of ours reaching the same views (and that our rules already reach, so the design shows
+ * nowhere new), the same rule is added to ours. With those rules and a higher priority ours wins.
+ */
+export function takeOverRules(ours: readonly string[], theirs: readonly string[]): string[] {
+  const inc = (rs: readonly string[]) => rs.map((r) => r.trim()).filter((r) => r.startsWith('include/') && !isAudienceRule(r))
+  const mine = inc(ours)
+  const cov = coverage(ours)
+  const out: string[] = []
+  for (const r of inc(theirs)) {
+    if (mine.includes(r) || out.includes(r)) continue
+    const where = NODES.filter((n) => coverage([r])[n] !== 'none')
+    if (!where.length || where.some((n) => cov[n] === 'none')) continue
+    const best = Math.max(0, ...mine.filter((m) => overlap(coverage([m]), coverage([r])).length > 0).map(ruleScore))
+    if (ruleScore(r) > best) out.push(r)
+  }
+  return out
 }
 
 /** The nodes worth drawing: store nodes only when the site (or a rule) has products. */

@@ -1,6 +1,7 @@
 package server
 
 import (
+	"encoding/json"
 	"errors"
 	"log"
 	"net/http"
@@ -195,6 +196,7 @@ func (s *Server) wbRESTTranslate(c *gin.Context, r *restRequest) {
 		return
 	}
 	s.pllCopyForTranslation(c, p, cp, l, true)
+	s.wbCopyDraftForTranslation(c, p, cp, u)
 	if wbIsTemplate(p) {
 		s.wbTemplatesChanged(c) // the source's translation group changed
 	}
@@ -204,6 +206,33 @@ func (s *Server) wbRESTTranslate(c *gin.Context, r *restRequest) {
 	c.Header("Cache-Control", "no-store")
 	c.JSON(http.StatusCreated, wbLangTranslation{wbLangRef: wbLangRefOf(l), PostID: cp.ID, Title: cp.Title,
 		Status: cp.Status, EditURL: wbEditURL(cp.ID)})
+}
+
+// wbCopyDraftForTranslation gives the translation u's unpublished editor draft of the source as
+// u's draft of the copy, the way the editor promises it ("the copy starts from what is on screen"):
+// the copy itself got the published document (none for a page never published), which would open
+// empty or out of date.
+func (s *Server) wbCopyDraftForTranslation(c *gin.Context, src, cp *store.Post, u *store.User) {
+	wb := s.store.WebBuilder()
+	dr, err := wb.Draft(c, src.ID, u.ID)
+	if err != nil {
+		return
+	}
+	if row, err := wb.Doc(c, src.ID); err == nil && (!dr.UpdatedAt.After(row.UpdatedAt) || wbJSONSame(dr.Doc, row.Doc)) {
+		return // the published document is what the editor showed
+	}
+	page := map[string]any{}
+	_ = json.Unmarshal(dr.Page, &page)
+	if page == nil {
+		page = map[string]any{}
+	}
+	delete(page, wbPageLoadedKey)
+	page["title"], page["slug"] = cp.Title, cp.Slug
+	pageJSON, _ := json.Marshal(page)
+	rev, _ := wb.DocRev(c, cp.ID)
+	if err := wb.SaveDraft(c, &store.WebBuilderDraft{PostID: cp.ID, UserID: u.ID, Doc: dr.Doc, Page: pageJSON, BaseRev: rev}); err != nil {
+		log.Printf("web builder: translation %d: copy the draft: %v", cp.ID, err)
+	}
 }
 
 // wbDiscardCopy removes a translation draft that could not be linked, so the editor never opens an

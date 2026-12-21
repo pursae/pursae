@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"mime/multipart"
 	"net/http"
@@ -623,6 +624,56 @@ func TestBmgrManifestCategoryNotTrusted(t *testing.T) {
 	}
 	if got.Tables[0].Category != "users" {
 		t.Errorf("users filed under %q", got.Tables[0].Category)
+	}
+}
+
+// The manifest holds a checksum per archive entry: a site with a quarter of a million files makes one larger
+// than 32 MiB, and its archive must still open. A manifest larger than its entries can explain is refused.
+func TestBmgrManifestScalesWithEntries(t *testing.T) {
+	write := func(entries int, note string) *zip.Reader {
+		t.Helper()
+		f, err := os.Create(filepath.Join(t.TempDir(), "a.zip"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { f.Close() })
+		zw := zip.NewWriter(f)
+		m := bmgrManifest{Format: bmgrFormat, Note: note, Checksums: map[string]string{}}
+		sum := strings.Repeat("0123456789abcdef", 4)
+		for i := 0; i < entries; i++ {
+			name := fmt.Sprintf("files/uploads/2026/12/a-rather-long-product-photo-name-for-the-shop-%07d-1536x1024.webp", i)
+			if _, err := zw.CreateHeader(&zip.FileHeader{Name: name, Method: zip.Store}); err != nil {
+				t.Fatal(err)
+			}
+			m.Checksums[name] = sum
+		}
+		w, _ := zw.Create("manifest.json")
+		enc := json.NewEncoder(w)
+		enc.SetIndent("", "  ")
+		if err := enc.Encode(m); err != nil {
+			t.Fatal(err)
+		}
+		if err := zw.Close(); err != nil {
+			t.Fatal(err)
+		}
+		fi, _ := f.Stat()
+		zr, err := zip.NewReader(f, fi.Size())
+		if err != nil {
+			t.Fatal(err)
+		}
+		return zr
+	}
+	zr := write(230_000, "")
+	for _, f := range zr.File {
+		if f.Name == "manifest.json" && f.UncompressedSize64 <= 32<<20 {
+			t.Fatalf("the manifest is only %d bytes", f.UncompressedSize64)
+		}
+	}
+	if m, err := bmgrManifestOf(zr); err != nil || len(m.Checksums) != 230_000 {
+		t.Fatalf("large manifest: %v", err)
+	}
+	if _, err := bmgrManifestOf(write(10, strings.Repeat("x", 40<<20))); err == nil {
+		t.Error("a 40 MiB manifest of ten entries was read")
 	}
 }
 

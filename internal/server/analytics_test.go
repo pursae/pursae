@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 )
 
 func TestAnalyticsUA(t *testing.T) {
@@ -185,5 +186,25 @@ func TestAnalyticsFlow(t *testing.T) {
 	_ = srv.store.Pool.QueryRow(ctx, `SELECT count(*) FROM analytics_events`).Scan(&n)
 	if n != 2 {
 		t.Errorf("data lost on deactivation: %d", n)
+	}
+}
+
+// A long path or campaign name cut in the middle of a multi-byte letter stays valid UTF-8: the
+// lead byte of the cut letter used to stay at the end, and PostgreSQL refused the row.
+func TestAnalyticsTrimKeepsUTF8(t *testing.T) {
+	for _, tc := range []struct {
+		in string
+		n  int
+	}{
+		{"/" + strings.Repeat("ş", 300), 512},
+		{strings.Repeat("ş", 100), 150},
+		{"a" + strings.Repeat("€", 60), 150},
+		{strings.Repeat("😀", 50), 150},
+		{"ascii-only", 4},
+	} {
+		got := analyticsTrim(tc.in, tc.n)
+		if !utf8.ValidString(got) || len(got) > tc.n || len(got) < tc.n-3 {
+			t.Errorf("analyticsTrim(%q…, %d) = %d bytes, valid %v", tc.in[:4], tc.n, len(got), utf8.ValidString(got))
+		}
 	}
 }

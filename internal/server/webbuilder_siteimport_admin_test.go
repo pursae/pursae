@@ -197,8 +197,8 @@ func TestWBImportZipValidation(t *testing.T) {
 		})
 	}
 	// Only what the pages use is unpacked: a CSS file's font and image, a script's string literal,
-	// a srcset candidate; unused files, files a kit cannot hold (shell.php, "my pic.png") are left
-	// out and listed; a used file too large for a kit but not for the Media Library is unpacked for
+	// a srcset candidate, a file named with a space ("my pic.png"); unused files and files a kit
+	// cannot hold (shell.php) are left out and listed; a used file too large for a kit but not for the Media Library is unpacked for
 	// it, one larger than that is left out.
 	t.Run("referenced files only", func(t *testing.T) {
 		dir := t.TempDir()
@@ -220,13 +220,13 @@ func TestWBImportZipValidation(t *testing.T) {
 			kit = append(kit, p)
 		}
 		sort.Strings(kit)
-		if strings.Join(kit, " ") != "css/site.css data/menu.json fonts/x.woff2 img/a-2x.png img/a.png img/bg.webp img/icon.svg js/app.js" {
+		if strings.Join(kit, " ") != "css/site.css data/menu.json fonts/x.woff2 img/a-2x.png img/a.png img/bg.webp img/icon.svg js/app.js my pic.png" {
 			t.Errorf("kit: %v", kit)
 		}
 		if len(ex.Media) != 1 || ex.Media["media/film.mp4"] != 120 {
 			t.Errorf("media: %v", ex.Media)
 		}
-		if strings.Join(ex.TooLarge, ",") != "media/huge.mp4 (160 B)" || strings.Join(ex.Unkeepable, ",") != "my pic.png,shell.php" {
+		if strings.Join(ex.TooLarge, ",") != "media/huge.mp4 (160 B)" || strings.Join(ex.Unkeepable, ",") != "shell.php" {
 			t.Errorf("too large %v, unkeepable %v", ex.TooLarge, ex.Unkeepable)
 		}
 		if len(ex.Skipped) != 2 || !strings.HasPrefix(ex.Skipped[0], "img/unused-1536x864.png") || ex.SkippedBytes != 51 {
@@ -1309,5 +1309,52 @@ func TestWBImportWizardRetriesPreserveLaterVisibilityChanges(t *testing.T) {
 				t.Fatal("repeated publication did not preserve the private page and publish the pending page")
 			}
 		})
+	}
+}
+
+// A draft import through the wizard leaves the live site alone (its header, footer and 404 saved
+// disabled, the primary menu location untouched); "Publish the pages" then puts them on the site,
+// and Remove gives the primary location back to the menu it had before.
+func TestWBImportWizardDraftTemplatesAndMenu(t *testing.T) {
+	srv, _, _, w := wizStart(t)
+	ctx := t.Context()
+	before, _ := srv.store.MenuAtLocation(ctx, "primary")
+	_, _, loc := w.upload(wizSite(t), "site.zip", "draft-parts")
+	id := wizIDRE.FindStringSubmatch(loc)[1]
+	_, analysis, _ := w.get(loc)
+	at := wbWizURL + "?import=" + id
+	code, _, result := w.postForm(at+"&action=import", url.Values{"_wpnonce": {wizHiddenRE.FindStringSubmatch(analysis)[1]},
+		"kit": {"draft-parts"}, "status": {"draft"}, "templates": {"1"}, "menus": {"1"}})
+	if code != http.StatusSeeOther {
+		t.Fatalf("draft import: %d", code)
+	}
+	tplLive := func() int {
+		return wizCount(t, srv, `SELECT count(*) FROM posts WHERE type=$2 AND status='publish' AND meta->>$1 = 'draft-parts'`, wbSiteMetaKit, "wb_template")
+	}
+	if n := tplLive(); n != 0 {
+		t.Fatalf("a draft import published %d templates", n)
+	}
+	if now, _ := srv.store.MenuAtLocation(ctx, "primary"); now != before {
+		t.Fatalf("a draft import moved the primary menu: %d → %d", before, now)
+	}
+
+	_, report, _ := w.get(result)
+	if code, body, _ := w.postForm(at+"&action=publish", url.Values{"_wpnonce": {wizHiddenRE.FindStringSubmatch(report)[1]}}); code != http.StatusOK || strings.Contains(body, "Publish the pages") {
+		t.Fatalf("publish: %d %s", code, wbSnippet(body, "notice"))
+	}
+	if n := tplLive(); n == 0 {
+		t.Error("publishing the import left its templates disabled")
+	}
+	menu, _ := srv.store.MenuAtLocation(ctx, "primary")
+	if menu == 0 || menu == before {
+		t.Errorf("publishing did not assign the import's menu: %d (before %d)", menu, before)
+	}
+	_, undo, _ := w.get("/wp-admin/web-builder-import?action=undo&import=" + id)
+	if code, done, _ := w.postForm("/wp-admin/web-builder-import?action=undo&import="+id,
+		url.Values{"_wpnonce": {wizHiddenRE.FindStringSubmatch(undo)[1]}, "confirm": {"1"}}); code != http.StatusOK {
+		t.Fatalf("undo: %d %s", code, wbSnippet(done, "notice"))
+	}
+	if now, _ := srv.store.MenuAtLocation(ctx, "primary"); now != before {
+		t.Errorf("undo left the primary location at %d, want %d", now, before)
 	}
 }

@@ -161,8 +161,8 @@ func (s *Server) gooAnalyticsRevenueStats(c *gin.Context, req *restRequest) {
 	fig := func(t gooTotalsRow) map[string]any {
 		return map[string]any{
 			"orders_count": t.Orders, "num_items_sold": t.Items - t.RefundedItems,
-			"gross_sales": s.gooAnalyticsNum(t.Gross - t.Tax - t.ShippingTax + t.Discount), "total_sales": s.gooAnalyticsNum(t.Gross - t.Refunds),
-			"coupons": s.gooAnalyticsNum(t.Discount), "refunds": s.gooAnalyticsNum(t.Refunds), "taxes": s.gooAnalyticsNum(t.Tax + t.ShippingTax),
+			"gross_sales": s.gooAnalyticsNum(t.Gross - t.Tax - t.ShippingTax - t.Shipping + t.Discount), "total_sales": s.gooAnalyticsNum(t.Gross - t.Refunds),
+			"coupons": s.gooAnalyticsNum(t.Discount), "refunds": s.gooAnalyticsNum(t.Refunds), "taxes": s.gooAnalyticsNum(t.Taxes()),
 			"shipping": s.gooAnalyticsNum(t.Shipping), "net_revenue": s.gooAnalyticsNum(t.Net),
 		}
 	}
@@ -215,9 +215,12 @@ func (s *Server) gooAnalyticsProducts(c *gin.Context, req *restRequest) {
 		limit = n
 	}
 	ctx := c.Request.Context()
-	rows, err := s.store.Pool.Query(ctx, `SELECT i.product_id, max(i.name), sum(i.quantity)::float8, sum(i.total)::float8, count(DISTINCT o.id)
-		FROM goo_order_items i JOIN goo_orders o ON o.id = i.order_id
-		WHERE o.type = 'shop_order' AND o.status = ANY($1) AND i.type = 'line_item' AND o.date_created >= $2 AND o.date_created < $3
+	// The refunds made in the range take their items back (negative quantities and totals), as on the
+	// Products screen (gooSoldOrRefunded); orders counts the orders, not the refunds.
+	rows, err := s.store.Pool.Query(ctx, `SELECT i.product_id, max(i.name), sum(i.quantity)::float8, sum(i.total)::float8,
+		count(DISTINCT CASE WHEN o.type = 'shop_order' THEN o.id END)
+		FROM goo_order_items i JOIN goo_orders o ON o.id = i.order_id LEFT JOIN goo_orders po ON po.id = o.parent_id
+		WHERE i.type = 'line_item' AND `+gooSoldOrRefunded+`
 		GROUP BY i.product_id ORDER BY 3 DESC, i.product_id LIMIT $4`, gooPaidList, from, to, limit)
 	if err != nil {
 		restErr(c, http.StatusInternalServerError, "woocommerce_rest_cannot_view", err.Error())

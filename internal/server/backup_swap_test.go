@@ -178,3 +178,44 @@ func TestBmgrSwapRollsBack(t *testing.T) {
 		t.Errorf("finish: %d %s %v", moved, where, err)
 	}
 }
+
+// A restore stopped with the process leaves its staging copy and the folder of previous files beside the
+// site's folders: the staging copy (an unpacked archive) is swept once it is old, the previous files are
+// named for the administrator and kept, and nothing is touched while a restore runs or for a young folder.
+func TestBmgrRestoreLeftovers(t *testing.T) {
+	base := t.TempDir()
+	srv := &Server{}
+	srv.cfg.UploadsDir = filepath.Join(base, "uploads")
+	stage := filepath.Join(base, ".wpgo-restore-uploads-123")
+	old := filepath.Join(base, ".wpgo-restore-old-plugins-abc")
+	young := filepath.Join(base, ".wpgo-restore-themes-456")
+	for _, d := range []string{stage, old, young} {
+		writeFileT(t, filepath.Join(d, "f"), "x")
+	}
+	past := time.Now().Add(-2 * bmgrLeftoverAge)
+	for _, d := range []string{stage, old} {
+		if err := os.Chtimes(d, past, past); err != nil {
+			t.Fatal(err)
+		}
+	}
+	srv.bmgr.busy = true
+	if got := srv.bmgrRestoreLeftovers(); len(got) != 0 {
+		t.Errorf("reported while a restore runs: %v", got)
+	}
+	if _, err := os.Stat(stage); err != nil {
+		t.Fatal("swept while a restore runs")
+	}
+	srv.bmgr.busy = false
+	got := srv.bmgrRestoreLeftovers()
+	if len(got) != 1 || got[0] != old {
+		t.Errorf("left-behind previous files: %v", got)
+	}
+	if _, err := os.Stat(stage); !os.IsNotExist(err) {
+		t.Error("the old staging folder stayed")
+	}
+	for _, d := range []string{old, young} {
+		if _, err := os.Stat(d); err != nil {
+			t.Errorf("%s was removed", d)
+		}
+	}
+}

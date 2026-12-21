@@ -269,6 +269,7 @@ type PostQuery struct {
 	StickyFirst              bool
 	Loc                      *time.Location // site time zone for year/month/day filters
 	Format                   string         // post format slug (edit.php?post_format=aside)
+	Formats                  []string       // any of these post formats ("standard" included), the Query Loop's format filter
 	Sticky                   *bool          // only sticky (true) or only non-sticky (false) posts (edit.php?show_sticky=1)
 	// ReadableBy limits the result to what that user may read without a capability of their own: published
 	// posts (and private ones when ReadablePrivate) of anybody, and their own posts of any status. This is
@@ -415,6 +416,9 @@ func (q *PostQuery) where(args *[]any) string {
 	}
 	if q.Format != "" {
 		conds = append(conds, "format = "+add(q.Format))
+	}
+	if len(q.Formats) > 0 {
+		conds = append(conds, "coalesce(nullif(format, ''), 'standard') = ANY("+add(q.Formats)+")")
 	}
 	if q.Sticky != nil {
 		conds = append(conds, "sticky = "+add(*q.Sticky))
@@ -842,7 +846,8 @@ func insertPostTx(ctx context.Context, tx pgx.Tx, p *Post) error {
 	return nil
 }
 
-// UpdatePost writes every editable field and stores a revision of the previous content when it changed.
+// UpdatePost writes every editable field and stores a revision when the title, content or excerpt changed
+// (and, before the first one, a revision of what the post held until then).
 func (s *Store) UpdatePost(ctx context.Context, p *Post, editorID int64) error {
 	return pgx.BeginFunc(ctx, s.Pool, func(tx pgx.Tx) error { return UpdatePostTx(ctx, tx, p, editorID) })
 }
@@ -891,6 +896,19 @@ func UpdatePostTx(ctx context.Context, tx pgx.Tx, p *Post, editorID int64) error
 	}
 	changed := old.Title != p.Title || old.Content != p.Content || old.Excerpt != p.Excerpt
 	if changed && old.Status != "auto-draft" {
+		autosave := ctx.Value(autosaveKey{}) != nil
+		// A post without revisions (imported, written by the API, saved once): its original is kept first,
+		// as revisions hold what a save wrote and nothing else would remember the text this one replaces.
+		if old.Title != "" || old.Content != "" || old.Excerpt != "" {
+			if _, err = tx.Exec(ctx, `INSERT INTO post_revisions(post_id, author_id, title, excerpt, content, created_at)
+				SELECT $1, $2, $3, $4, $5, $6 WHERE NOT EXISTS (SELECT 1 FROM post_revisions WHERE post_id = $1 AND NOT is_autosave)`,
+				p.ID, nullable(old.AuthorID), old.Title, old.Excerpt, old.Content, old.ModifiedAt); err != nil {
+				return err
+			}
+		}
+		if autosave { // DOING_AUTOSAVE: wp_save_post_revision() stores nothing
+			return nil
+		}
 		_, err = tx.Exec(ctx, `INSERT INTO post_revisions(post_id, author_id, title, excerpt, content)
 			VALUES ($1,$2,$3,$4,$5)`, p.ID, nullable(editorID), p.Title, p.Excerpt, p.Content)
 		if err == nil {
@@ -898,6 +916,15 @@ func UpdatePostTx(ctx context.Context, tx pgx.Tx, p *Post, editorID int64) error
 		}
 	}
 	return err
+}
+
+type autosaveKey struct{}
+
+// AsAutosave marks ctx as an autosave (DOING_AUTOSAVE): UpdatePost then writes the post without a
+// new revision, so a draft autosaved once a minute does not push the saved versions out of the
+// history. The original text of a post that has no revision yet is still kept.
+func AsAutosave(ctx context.Context) context.Context {
+	return context.WithValue(ctx, autosaveKey{}, true)
 }
 
 // RevisionsLimit is how many revisions a post keeps (WP_POST_REVISIONS): PURSAE_POST_REVISIONS, default 25;
@@ -1021,21 +1048,24 @@ func (s *Store) PostByOldSlug(ctx context.Context, slug string, year, month, day
 	// A containment test the posts_meta GIN index serves: every 404 runs this lookup, so it must not
 	// scan the table. recordOldSlug always writes an array, and {"k":["x"]} only matches an array holding "x".
 	probe, _ := json.Marshal(map[string]any{OldSlugMeta: []string{slug}})
-	args := []any{string(probe)}
+	// A single old slug stored as a plain string (an import from before the WXR importer kept them
+	// as a list) matches too.
+	plain, _ := json.Marshal(map[string]any{OldSlugMeta: slug})
+	args := []any{string(probe), string(plain)}
 	// meta ? '_wp_old_slug' adds nothing on PostgreSQL; on SQLite it is the term of the partial index
 	// posts_old_slug (migrations_sqlite/0120), which has no containment index.
 	sql := `SELECT ` + postCols + ` FROM posts WHERE type IN ('post','page') AND status = 'publish'
-		AND meta ? '_wp_old_slug' AND meta @> $1::jsonb`
+		AND meta ? '_wp_old_slug' AND (meta @> $1::jsonb OR meta @> $2::jsonb)`
 	if year != 0 {
 		args = append(args, PGZone(loc), year)
-		local := "(published_at AT TIME ZONE $2)"
-		sql += " AND extract(year FROM " + local + ") = $3"
+		local := "(published_at AT TIME ZONE $3)"
+		sql += " AND extract(year FROM " + local + ") = $4"
 		if month != 0 {
 			args = append(args, month)
-			sql += " AND extract(month FROM " + local + ") = $4"
+			sql += " AND extract(month FROM " + local + ") = $5"
 			if day != 0 {
 				args = append(args, day)
-				sql += " AND extract(day FROM " + local + ") = $5"
+				sql += " AND extract(day FROM " + local + ") = $6"
 			}
 		}
 	}

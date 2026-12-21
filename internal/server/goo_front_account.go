@@ -13,6 +13,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -950,7 +951,8 @@ func (s *Server) gooDownload(c *gin.Context) {
 	var remaining *int
 	var expires *time.Time
 	err := s.store.Pool.QueryRow(ctx, `SELECT id, order_id, user_id, user_email, downloads_remaining, access_expires FROM goo_download_permissions
-		WHERE product_id = $1 AND order_key = $2 AND download_id = $3 ORDER BY id LIMIT 1`, pid, orderKey, key).Scan(&id, &oid, &uid, &permEmail, &remaining, &expires)
+		WHERE product_id = $1 AND order_key = $2 AND download_id = $3
+		ORDER BY (downloads_remaining IS NULL OR downloads_remaining > 0) DESC, id LIMIT 1`, pid, orderKey, key).Scan(&id, &oid, &uid, &permEmail, &remaining, &expires)
 	// A guest link always has to name the billing e-mail. downloads_require_login replaces that
 	// with a login, but a supplied e-mail that does not match is still refused.
 	emailOK := strings.EqualFold(strings.TrimSpace(email), permEmail)
@@ -976,7 +978,10 @@ func (s *Server) gooDownload(c *gin.Context) {
 			return
 		}
 	}
-	if remaining != nil && *remaining <= 0 {
+	// The rest of a download already counted (a download manager's or a resumed transfer's Range
+	// request that does not start at the first byte) is not another download, as in WooCommerce.
+	cont := gooDownloadContinues(c.Request, id)
+	if !cont && remaining != nil && *remaining <= 0 {
 		die(http.StatusForbidden, "Sorry, you have reached your download limit for this file")
 		return
 	}
@@ -999,7 +1004,9 @@ func (s *Server) gooDownload(c *gin.Context) {
 	}
 	// The decrement is the gate (a claim): parallel requests cannot all pass the limit check above.
 	var claimed int64
-	if err := s.store.Pool.QueryRow(ctx, `UPDATE goo_download_permissions SET download_count = download_count + 1,
+	if cont {
+		// not counted again
+	} else if err := s.store.Pool.QueryRow(ctx, `UPDATE goo_download_permissions SET download_count = download_count + 1,
 		downloads_remaining = downloads_remaining - 1
 		WHERE id = $1 AND (downloads_remaining IS NULL OR downloads_remaining > 0) AND (access_expires IS NULL OR access_expires > now())
 		RETURNING id`, id).Scan(&claimed); errors.Is(err, pgx.ErrNoRows) {
@@ -1008,6 +1015,8 @@ func (s *Server) gooDownload(c *gin.Context) {
 	} else if err != nil {
 		die(http.StatusInternalServerError, "The download could not be started. Please try again.")
 		return
+	} else {
+		gooDownloadCounted(id)
 	}
 	gooNoStore(c)
 	// A private file (Media Library › Make private) has no public URL: it is sent by this handler, or
@@ -1028,6 +1037,49 @@ func (s *Server) gooDownload(c *gin.Context) {
 		}
 	}
 	c.Redirect(http.StatusFound, file.File)
+}
+
+// gooDownloadRangeWindow is how long after a counted download the rest of it can be fetched in parts
+// without counting again.
+const gooDownloadRangeWindow = 30 * time.Minute
+
+// gooDownloadRecent is when each download permission last counted a download (in this process).
+var gooDownloadRecent = struct {
+	sync.Mutex
+	at map[int64]time.Time
+}{at: map[int64]time.Time{}}
+
+// gooDownloadCounted records a counted download of a permission.
+func gooDownloadCounted(id int64) {
+	gooDownloadRecent.Lock()
+	defer gooDownloadRecent.Unlock()
+	now := time.Now()
+	if len(gooDownloadRecent.at) > 10000 {
+		for k, t := range gooDownloadRecent.at {
+			if now.Sub(t) > gooDownloadRangeWindow {
+				delete(gooDownloadRecent.at, k)
+			}
+		}
+	}
+	gooDownloadRecent.at[id] = now
+}
+
+// gooDownloadContinues reports whether the request fetches the rest of a download the permission
+// counted within the window: a Range that does not start at the first byte.
+func gooDownloadContinues(r *http.Request, id int64) bool {
+	spec, ok := strings.CutPrefix(strings.TrimSpace(r.Header.Get("Range")), "bytes=")
+	if !ok {
+		return false
+	}
+	first, _, _ := strings.Cut(spec, ",")
+	start, _, _ := strings.Cut(strings.TrimSpace(first), "-")
+	if n, err := strconv.ParseInt(strings.TrimSpace(start), 10, 64); err != nil || n <= 0 {
+		return false // from the first byte (or a suffix range): a new download
+	}
+	gooDownloadRecent.Lock()
+	defer gooDownloadRecent.Unlock()
+	t, ok := gooDownloadRecent.at[id]
+	return ok && time.Since(t) < gooDownloadRangeWindow
 }
 
 // gooOrderGetAllowed is the sliding window for order-key lookups (downloads and GET /order/{id}).

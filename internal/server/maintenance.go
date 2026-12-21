@@ -1,6 +1,7 @@
 package server
 
 import (
+	"bufio"
 	"context"
 	"crypto/hmac"
 	"crypto/sha256"
@@ -257,12 +258,19 @@ func (s *Server) maintSave(ctx context.Context, st maintSettings) error {
 // maintSetMode switches maintenance mode on or off.
 func (s *Server) maintSetMode(ctx context.Context, on bool) error {
 	st := s.maintLoad()
-	was := st.Enabled
 	st.Enabled = on
+	return s.maintSaveNotify(ctx, st)
+}
+
+// maintSaveNotify is maintSave that tells the subscribers when the save switches maintenance mode
+// off (when "notify on open" is set): the toolbar, the settings screen and the REST / MCP option
+// group all end maintenance through it.
+func (s *Server) maintSaveNotify(ctx context.Context, st maintSettings) error {
+	was := s.maintLoad().Enabled
 	if err := s.maintSave(ctx, st); err != nil {
 		return err
 	}
-	if was && !on {
+	if was && !st.Enabled {
 		s.maintNotifyOpen(ctx, st)
 	}
 	return nil
@@ -279,8 +287,18 @@ func (s *Server) maintClosed(ctx context.Context) (maintSettings, bool) {
 	if !st.Enabled {
 		return st, false
 	}
-	if start, ok := s.maintStart(st); ok && time.Now().Before(start) { // scheduled: the site is open until then
-		return st, false
+	if start, ok := s.maintStart(st); ok {
+		if time.Now().Before(start) { // scheduled: the site is open until then
+			return st, false
+		}
+		// The site closes now: pages cached while it was open (here and at Cloudflare) must go,
+		// once per scheduled start (the scheduler's tick gets here without a visitor too).
+		if prev := s.maintStartPurged.Load(); prev == nil || *prev != st.StartDate {
+			v := st.StartDate
+			if s.maintStartPurged.CompareAndSwap(prev, &v) {
+				s.purgeAll(context.WithoutCancel(ctx))
+			}
+		}
 	}
 	if end, ok := s.maintEnd(st); ok && st.AutoDisable && !time.Now().Before(end) {
 		st.Enabled = false
@@ -328,40 +346,46 @@ func (s *Server) maintParseTime(v string) (time.Time, bool) {
 }
 
 // maintenanceServe is the gate, called by Handler for every request before the page cache. It
-// reports whether it answered the request.
-func (s *Server) maintenanceServe(w http.ResponseWriter, r *http.Request) bool {
+// reports whether it answered the request, and whether a request it lets through must be served
+// privately: the site is closed and this visitor passes (secret link, site password, IP list, search
+// engine, role), so the real page must neither enter the page cache nor be kept by a proxy or
+// Cloudflare in front, which would show it to everyone.
+func (s *Server) maintenanceServe(w http.ResponseWriter, r *http.Request) (served, private bool) {
 	if !s.maintOn() || !s.settings.Installed() { // the plugin is off: cached option reads, nothing else
-		return false
+		return false, false
 	}
 	p := maintCleanPath(r.URL.Path)
+	if s.maintPaymentCallback(r, p) { // payment providers' notifications and the return from the bank
+		return false, false
+	}
 	if p == "/wp-admin/admin-post" || p == "/wp-admin/admin-post.php" { // admin_post_nopriv_ actions of the page
 		switch r.URL.Query().Get("action") {
 		case "mtnc_subscribe":
 			s.maintSubscribe(w, r)
-			return true
+			return true, false
 		case "mtnc_unlock":
 			s.maintUnlock(w, r)
-			return true
+			return true, false
 		case "mtnc_confirm", "mtnc_unsubscribe":
 			s.maintSubLink(w, r, r.URL.Query().Get("action"))
-			return true
+			return true, false
 		}
-		return false
+		return false, false
 	}
 	if maintAlwaysOpen(r.Method, p) { // before the settings are read: static files and wp-admin cost nothing here
-		return false
+		return false, false
 	}
 	_, preview := r.URL.Query()[maintPreviewParam]
 	st, closed := s.maintClosed(r.Context())
 	if !closed && !preview {
-		return false
+		return false, false
 	}
 	if preview { // the settings screen's Preview (the Themes tab passes &theme=)
 		if th := r.URL.Query().Get("theme"); maintThemeByKey(th) != nil && th != st.Theme {
 			maintThemeByKey(th).apply(&st)
 		}
 		s.maintRender(w, r, st, http.StatusOK)
-		return true
+		return true, false
 	}
 	u := s.maintUser(r)
 	bypass := s.maintBypass(w, r, st, u)
@@ -370,10 +394,13 @@ func (s *Server) maintenanceServe(w http.ResponseWriter, r *http.Request) bool {
 	if closed && maintRPCOrCron(p) && !bypass {
 		s.maintHeaders(w, st, "text/plain; charset=utf-8")
 		s.maintStatus(w, st, http.StatusServiceUnavailable)
-		return true
+		return true, false
 	}
-	if bypass || !s.maintURLGated(st, s.maintListedPath(r, p)) {
-		return false
+	if bypass {
+		return false, closed
+	}
+	if !s.maintURLGated(st, s.maintListedPath(r, p)) {
+		return false, false
 	}
 	switch {
 	case pathUnder(p, "/wp-json") || (r.URL.Query().Has("rest_route") && strings.Trim(p, "/") == ""):
@@ -384,7 +411,7 @@ func (s *Server) maintenanceServe(w http.ResponseWriter, r *http.Request) bool {
 		// Clients that authenticate per request (Application Passwords, OAuth/MCP tokens, Commerce
 		// API keys) still reach the REST layer, which validates them and enforces capabilities.
 		if !st.BlockREST || maintHeadlessLogin(r, p) || maintRESTCredentials(r) || (u != nil && (u.Can("edit_posts", nil) || u.Can("edit_pages", nil))) {
-			return false
+			return false, false
 		}
 		// Coming Soon answers pages with 200 so search engines keep what they know; the REST API gets a plain
 		// 403 there instead of a 503 that would tell clients and crawlers the site is down.
@@ -395,10 +422,10 @@ func (s *Server) maintenanceServe(w http.ResponseWriter, r *http.Request) bool {
 		s.maintHeaders(w, st, "application/json; charset=utf-8")
 		s.maintStatus(w, st, code)
 		_, _ = fmt.Fprintf(w, `{"code":"maintenance_mode","message":"The site is undergoing maintenance.","data":{"status":%d}}`, code)
-		return true
+		return true, false
 	case maintIsFeed(r) || strings.HasPrefix(path.Base(p), "wp-sitemap"):
 		if !st.BlockFeeds {
-			return false
+			return false, false
 		}
 	}
 	status := http.StatusServiceUnavailable
@@ -406,7 +433,72 @@ func (s *Server) maintenanceServe(w http.ResponseWriter, r *http.Request) bool {
 		status = http.StatusOK
 	}
 	s.maintRender(w, r, st, status)
-	return true
+	return true, false
+}
+
+// maintPrivateWriter marks every response it writes as private: no proxy, LiteSpeed, nginx or
+// Cloudflare in front may keep it, whatever the page set itself.
+func maintPrivateWriter(w http.ResponseWriter) http.ResponseWriter {
+	return &maintPrivateResponse{ResponseWriter: w}
+}
+
+type maintPrivateResponse struct {
+	http.ResponseWriter
+	done bool
+}
+
+func (m *maintPrivateResponse) seal() {
+	if m.done {
+		return
+	}
+	m.done = true
+	h := m.ResponseWriter.Header()
+	h.Set("Cache-Control", "private, no-store")
+	h.Set("Cloudflare-CDN-Cache-Control", "no-store")
+	h.Set("CDN-Cache-Control", "no-store")
+	h.Set("X-Accel-Expires", "0")
+	h.Set("X-LiteSpeed-Cache-Control", "no-cache")
+	h.Del("Surrogate-Control")
+	h.Del("Surrogate-Key")
+	h.Del("Cache-Tag")
+}
+
+func (m *maintPrivateResponse) WriteHeader(code int) {
+	m.seal()
+	m.ResponseWriter.WriteHeader(code)
+}
+
+func (m *maintPrivateResponse) Write(b []byte) (int, error) {
+	m.seal()
+	return m.ResponseWriter.Write(b)
+}
+
+func (m *maintPrivateResponse) Flush() {
+	m.seal()
+	_ = http.NewResponseController(m.ResponseWriter).Flush()
+}
+
+func (m *maintPrivateResponse) Hijack() (net.Conn, *bufio.ReadWriter, error) {
+	return http.NewResponseController(m.ResponseWriter).Hijack()
+}
+
+// Unwrap gives http.ResponseController (deadlines and the rest) the writer underneath.
+func (m *maintPrivateResponse) Unwrap() http.ResponseWriter { return m.ResponseWriter }
+
+// maintPaymentCallback reports a payment provider's callback (/wc-api/<gateway>/ or /?wc-api=<gateway>)
+// while Pursae Commerce is on. It passes the gate: a notification answered with the maintenance page
+// is lost (Coming Soon answers 200, so the provider counts it as delivered), and a customer coming back
+// from the bank would not complete the payment. The gateway's handler checks the request itself, and
+// the store answers every /wc-api/ request there (an unknown gateway gets 400), so no page is shown.
+func (s *Server) maintPaymentCallback(r *http.Request, p string) bool {
+	if !s.gooOn() {
+		return false
+	}
+	if rest, ok := strings.CutPrefix(p, "/wc-api/"); ok {
+		return strings.Trim(rest, "/") != ""
+	}
+	t := strings.Trim(p, "/")
+	return (t == "" || t == "index.php") && r.URL.Query().Get("wc-api") != ""
 }
 
 // maintRESTCredentials reports whether a REST request carries credentials a REST layer validates: Basic

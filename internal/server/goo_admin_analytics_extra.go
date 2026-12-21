@@ -13,7 +13,7 @@ import (
 // quantities and totals), so Products / Variations / Categories agree with the Overview. It needs
 // "goo_orders o" and "LEFT JOIN goo_orders po ON po.id = o.parent_id" in the query.
 const gooSoldOrRefunded = `((o.type = 'shop_order' AND o.status = ANY($1) AND o.date_created >= $2 AND o.date_created < $3)
-	OR (o.type = 'shop_order_refund' AND po.status = ANY($1 || '{refunded}'::text[]) AND o.date_created >= $2 AND o.date_created < $3))`
+	OR (o.type = 'shop_order_refund' AND po.status = ANY($1) AND o.date_created >= $2 AND o.date_created < $3))`
 
 type gooStockInfo struct{ sku, status, stock string }
 
@@ -58,7 +58,7 @@ func (s *Server) gooTotalsByInterval(ctx context.Context, ivs []gooInterval) []g
 		starts[i], ends[i] = iv.Start, iv.End
 	}
 	const buckets = `unnest($2::timestamptz[], $3::timestamptz[]) WITH ORDINALITY AS x(s, e, idx)`
-	if rows, err := s.store.Pool.Query(ctx, `SELECT x.idx, count(*), coalesce(sum(o.total),0)::float8, coalesce(sum(o.total_tax),0)::float8, coalesce(sum(o.shipping_total),0)::float8,
+	if rows, err := s.store.Pool.Query(ctx, `SELECT x.idx, count(*), coalesce(sum(o.total),0)::float8, coalesce(sum(o.total_tax - o.shipping_tax),0)::float8, coalesce(sum(o.shipping_total),0)::float8,
 		coalesce(sum(o.shipping_tax),0)::float8, coalesce(sum(o.discount_total),0)::float8 FROM `+buckets+`
 		JOIN goo_orders o ON o.date_created >= x.s AND o.date_created < x.e WHERE o.type = 'shop_order' AND o.status = ANY($1) GROUP BY x.idx`, gooPaidList, starts, ends); err == nil {
 		for rows.Next() {
@@ -82,14 +82,14 @@ func (s *Server) gooTotalsByInterval(ctx context.Context, ivs []gooInterval) []g
 		}
 		rows.Close()
 	}
-	if rows, err := s.store.Pool.Query(ctx, `SELECT x.idx, coalesce(sum(-r.total),0)::float8 FROM `+buckets+`
+	if rows, err := s.store.Pool.Query(ctx, `SELECT x.idx, coalesce(sum(-r.total),0)::float8, `+gooRefundTaxShippingSQL+` FROM `+buckets+`
 		JOIN goo_orders r ON r.date_created >= x.s AND r.date_created < x.e JOIN goo_orders o ON o.id = r.parent_id
-		WHERE r.type = 'shop_order_refund' AND o.status = ANY($1 || '{refunded}'::text[]) GROUP BY x.idx`, gooPaidList, starts, ends); err == nil {
+		WHERE r.type = 'shop_order_refund' AND o.status = ANY($1) GROUP BY x.idx`, gooPaidList, starts, ends); err == nil {
 		for rows.Next() {
 			var idx int
-			var v float64
-			if rows.Scan(&idx, &v) == nil && idx >= 1 && idx <= len(out) {
-				out[idx-1].Refunds = v
+			var v, tax, ship float64
+			if rows.Scan(&idx, &v, &tax, &ship) == nil && idx >= 1 && idx <= len(out) {
+				out[idx-1].Refunds, out[idx-1].RefundTax, out[idx-1].RefundShipping = v, tax, ship
 			}
 		}
 		rows.Close()
@@ -106,8 +106,7 @@ func (s *Server) gooTotalsByInterval(ctx context.Context, ivs []gooInterval) []g
 		rows.Close()
 	}
 	for i := range out {
-		t := &out[i]
-		t.Net = t.Gross - t.Tax - t.Shipping - t.ShippingTax - t.Refunds
+		out[i].net()
 	}
 	return out
 }
@@ -118,9 +117,10 @@ func gooCount(n int) template.HTML { return gooH(formatNumber(n)) }
 
 // gooAnalyticsSubscriptions: active count, monthly recurring revenue, new and ended subscriptions, churn.
 func (s *Server) gooAnalyticsSubscriptions(ctx context.Context, d *gooAnalyticsData, tbl *gooTable, from, to time.Time) {
-	// A subscription's recurring total normalised to one month.
-	const mrr = `CASE billing_period WHEN 'day' THEN recurring_total * 30.4375 WHEN 'week' THEN recurring_total * 4.348214
-		WHEN 'year' THEN recurring_total / 12 ELSE recurring_total END / GREATEST(billing_interval, 1)`
+	// A subscription's recurring total normalised to one month. Floating-point division throughout:
+	// SQLite stores a whole-number amount as an integer and would divide 100 / 12 as integers.
+	const mrr = `CASE billing_period WHEN 'day' THEN recurring_total::float8 * 30.4375 WHEN 'week' THEN recurring_total::float8 * 4.348214
+		WHEN 'year' THEN recurring_total::float8 / 12.0 ELSE recurring_total::float8 END / GREATEST(billing_interval, 1)::float8`
 	var active, added, ended, atStart int
 	var activeMRR float64
 	_ = s.store.Pool.QueryRow(ctx, `SELECT count(*), coalesce(sum(`+mrr+`),0)::float8 FROM goo_subscriptions WHERE status IN ('active','pending-cancel')`).Scan(&active, &activeMRR)

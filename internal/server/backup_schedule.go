@@ -131,6 +131,38 @@ func bmgrFirstRunAt(o bmgrScheduleSettings, now time.Time, loc *time.Location) t
 	return t
 }
 
+// bmgrKeepHour puts the next run back on the chosen hour. Slots are counted in steps of 24 hours from
+// the last one, so a run that was retried later, or a clock change, would move every following backup.
+func (s *Server) bmgrKeepHour(ctx context.Context, id int64) {
+	o := s.bmgrSchedule()
+	if o.Hour < 0 || o.Freq == "hourly" || o.Freq == "off" {
+		return
+	}
+	var next time.Time
+	if err := s.store.Pool.QueryRow(ctx, `SELECT run_at FROM jobs WHERE id = $1`, id).Scan(&next); err != nil {
+		return
+	}
+	if at := bmgrNearestHour(next, time.Now(), o.Hour, s.loc()); !at.Equal(next) {
+		_, _ = s.store.Pool.Exec(ctx, `UPDATE jobs SET run_at = $2 WHERE id = $1 AND status = 'queued'`, id, at)
+	}
+}
+
+// bmgrNearestHour is the time closest to next at hour o'clock in loc, at least an hour after now.
+func bmgrNearestHour(next, now time.Time, hour int, loc *time.Location) time.Time {
+	n := next.In(loc)
+	var best time.Time
+	for d := -1; d <= 2; d++ {
+		t := time.Date(n.Year(), n.Month(), n.Day()+d, hour, 0, 0, 0, loc)
+		if t.After(now.Add(time.Hour)) && (best.IsZero() || t.Sub(next).Abs() < best.Sub(next).Abs()) {
+			best = t
+		}
+	}
+	if best.IsZero() {
+		return next
+	}
+	return best
+}
+
 // bmgrNextRun is when the scheduled backup runs next (zero: not scheduled).
 func (s *Server) bmgrNextRun(ctx context.Context) time.Time {
 	var t time.Time
@@ -176,7 +208,15 @@ func (s *Server) bmgrScheduledRun(ctx context.Context) error {
 	return rerr
 }
 
+// bmgrRecordRun stores and e-mails the outcome of a scheduled run. A run cut off by its time limit is
+// recorded too, so it does not use the run's own, ended context. A run the server's shutdown interrupted
+// is not an outcome: the job goes back to the queue and runs again after the start.
 func (s *Server) bmgrRecordRun(ctx context.Context, file string, runErr error) error {
+	if runErr != nil && errors.Is(ctx.Err(), context.Canceled) {
+		return runErr
+	}
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 2*time.Minute)
+	defer cancel()
 	defer s.bmgrNotify(ctx, file, runErr)
 	last := map[string]any{"time": time.Now().UTC().Format(time.RFC3339), "file": file, "error": ""}
 	if runErr != nil {

@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 )
 
@@ -203,4 +204,54 @@ func (w *bmgrSwap) finish(quarantineBase string, now time.Time) (moved int, wher
 // beside the uploads, plugins and themes folders, outside the web root.
 func (s *Server) bmgrQuarantineDir() string {
 	return filepath.Join(filepath.Dir(filepath.Clean(s.cfg.UploadsDir)), "backup-quarantine")
+}
+
+// bmgrLeftoverAge is how old a restore's folder must be before it counts as left behind: a restore that
+// stopped with the process (a crash, a restart, the memory limit) skips its deferred clean-up.
+const bmgrLeftoverAge = 12 * time.Hour
+
+// bmgrRestoreLeftovers deletes the staging folders (".wpgo-restore-<group>-*", unpacked copies of an
+// archive's files) that a stopped restore left beside the media, plugins and themes folders, and returns
+// the folders of previous files (".wpgo-restore-old-*") that it left too. Those may be the only copy of the
+// site's previous plugins or themes, so they are not deleted: the Backup Manager screen names them. Nothing
+// is touched while this process runs a backup or restore, or for a folder younger than bmgrLeftoverAge
+// (another instance's restore).
+func (s *Server) bmgrRestoreLeftovers() (old []string) {
+	s.bmgr.mu.Lock()
+	busy := s.bmgr.busy
+	s.bmgr.mu.Unlock()
+	if busy {
+		return nil
+	}
+	seen := map[string]bool{}
+	for _, root := range s.bmgrFileRoots() {
+		if root == "" {
+			continue
+		}
+		if r, err := filepath.EvalSymlinks(root); err == nil {
+			root = r
+		}
+		parent := filepath.Dir(root)
+		if seen[parent] {
+			continue
+		}
+		seen[parent] = true
+		ents, _ := os.ReadDir(parent)
+		for _, e := range ents {
+			name := e.Name()
+			if !e.IsDir() || !strings.HasPrefix(name, ".wpgo-restore-") {
+				continue
+			}
+			if fi, err := e.Info(); err != nil || time.Since(fi.ModTime()) < bmgrLeftoverAge {
+				continue
+			}
+			p := filepath.Join(parent, name)
+			if strings.HasPrefix(name, ".wpgo-restore-old-") {
+				old = append(old, p)
+				continue
+			}
+			_ = os.RemoveAll(p)
+		}
+	}
+	return old
 }

@@ -9,7 +9,7 @@ import { renderStatic } from '@/builder/live/renderStatic'
 import { CLASS_ID_RE, classesCSS, clsIds, newClassId, sectionClassCSS, type LocalStyles } from '@/builder/localStyles'
 import { historyReducer, initHistory, type DocAction } from '@/builder/store'
 import type { DocState, Section } from '@/builder/types'
-import { ClassesController, stableJson, withoutClasses } from '../../host/classes'
+import { BASE_KEY, ClassesController, rebaseClasses, stableJson, withoutClasses } from '../../host/classes'
 
 const run = (doc: DocState, a: DocAction) => {
   const h = historyReducer(initHistory(doc), a)
@@ -130,12 +130,53 @@ describe('global classes: host', () => {
     expect(request).not.toHaveBeenCalled()
     const next = { ...classes, c_new001: { label: 'New', v: [] } }
     await c.publish({ ...doc, wbClasses: next })
-    expect(request).toHaveBeenCalledWith('PUT', 'web-builder/v2/classes', { json: { classes: next } })
+    expect(request).toHaveBeenCalledWith('PUT', 'web-builder/v2/classes', { json: { classes: next, base: classes } })
     await c.publish({ ...doc, wbClasses: next })
     expect(request).toHaveBeenCalledTimes(1)
+    // The next save starts from what was sent, not from an answer holding another editor's classes.
+    await c.publish({ ...doc, wbClasses: {} })
+    expect(request).toHaveBeenLastCalledWith('PUT', 'web-builder/v2/classes', { json: { classes: {}, base: next } })
+    request.mockClear()
     const ro = new ClassesController({ rest: { request } as never, notify, editable: false, initial: classes })
     await ro.publish({ ...doc, wbClasses: next })
-    expect(request).toHaveBeenCalledTimes(1)
+    expect(request).not.toHaveBeenCalled()
     expect(stableJson({ b: 1, a: [2, { d: 1, c: 2 }] })).toBe('{"a":[2,{"c":2,"d":1}],"b":1}')
+  })
+})
+
+describe('global classes: unpublished edits are kept in the draft (scan 2026-12-17)', () => {
+  const request = vi.fn()
+  const ctl = () => new ClassesController({ rest: { request } as never, notify: vi.fn(), editable: true, initial: classes })
+
+  it('the autosaved doc carries the working copy and its base while it differs', () => {
+    const c = ctl()
+    const { doc } = hero()
+    // Unchanged: nothing extra in the draft.
+    expect('wbClasses' in c.forDraft(doc)).toBe(false)
+    // "Class from these styles": the element's own styles moved into a new class.
+    const moved = run(doc, { type: 'classCreate', id: doc.sections[0].id, el: 'title', cid: 'c_abcd12', label: 'Mine', fromOwn: true } as DocAction)
+    const draft = c.forDraft(moved) as DocState & { [BASE_KEY]?: LocalStyles }
+    expect(draft.wbClasses?.c_abcd12).toBeTruthy()
+    expect(draft[BASE_KEY]).toEqual(classes)
+    // Never published with the page.
+    expect(BASE_KEY in withoutClasses(draft)).toBe(false)
+    expect('wbClasses' in withoutClasses(draft)).toBe(false)
+    // Read-only: never.
+    const ro = new ClassesController({ rest: { request } as never, notify: vi.fn(), editable: false, initial: classes })
+    expect('wbClasses' in ro.forDraft(moved)).toBe(false)
+  })
+
+  it('a restored draft keeps its class edits, rebased on the classes stored now', () => {
+    const mine: LocalStyles = { c_btn01: { label: 'Button', v: [{ bp: '', st: '', p: { color: 'blue' } }] }, c_mine01: { label: 'Mine', v: [] } } // c_big01 deleted
+    const current: LocalStyles = { ...classes, c_other1: { label: 'Other', v: [] } }
+    const c = new ClassesController({ rest: { request } as never, notify: vi.fn(), editable: true, initial: current })
+    const { doc } = hero()
+    const restored = c.restore({ ...doc, wbClasses: mine, [BASE_KEY]: classes } as DocState)
+    expect(Object.keys(restored.wbClasses ?? {}).sort()).toEqual(['c_btn01', 'c_mine01', 'c_other1'])
+    expect(restored.wbClasses?.c_btn01).toEqual(mine.c_btn01)
+    expect(BASE_KEY in restored).toBe(false)
+    // A published doc (no base) opens without a working copy.
+    expect('wbClasses' in c.restore(doc)).toBe(false)
+    expect(rebaseClasses({}, {}, current)).toEqual(current)
   })
 })

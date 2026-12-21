@@ -7,6 +7,7 @@ import { lang, type Vars } from '@/builder/i18n'
 import { t as hostT } from '../i18n'
 
 const tr: Record<string, string> = {
+  "This part of the editor could not be drawn: {reason}. Your page is not changed. Undo your last change or reload the editor.": "Editörün bu bölümü çizilemedi: {reason}. Sayfanız değişmedi. Son değişikliğinizi geri alın ya da editörü yeniden yükleyin.", // i18n-ignore
   "This design uses scripts. Run them so the editor matches your site?": "Bu tasarım betik kullanıyor. Editör sitenizle aynı görünsün diye çalıştırılsın mı?", // i18n-ignore
   "Scripts run inside the editor with your admin access: they can do anything you can do on this site, such as change content, settings and users. Only run designs you trust.": "Betikler editörde yönetici yetkinizle çalışır: bu sitede sizin yapabildiğiniz her şeyi (içeriği, ayarları, kullanıcıları değiştirmek gibi) yapabilirler. Yalnızca güvendiğiniz tasarımları çalıştırın.", // i18n-ignore
   "Always for this design": "Bu tasarım için her zaman", // i18n-ignore

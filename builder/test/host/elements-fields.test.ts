@@ -3,9 +3,9 @@
  * markup, in document order, grouped, capped, and named for the section list.
  */
 import { beforeEach, describe, expect, it } from 'vitest'
-import { extractFields, fieldFor, flatFields, limitItems, nameOf, pathTo, summarize, type Field, type Group } from '../../host/elements/fields'
+import { extractFields, fieldFor, fileName, flatFields, limitItems, nameOf, pathTo, plainInner, summarize, type Field, type Group } from '../../host/elements/fields'
 import { setIdSource, tree, withIds } from '../../host/elements/ops'
-import { textOf } from '../../host/elements/html'
+import { decode, textOf } from '../../host/elements/html'
 import { splice } from '../../host/elements/html'
 
 let n = 0
@@ -251,5 +251,25 @@ describe('summarize and names', () => {
       expect(out).toBe(html)
       expect(out).not.toContain('ENERJİ OSGB Sakarya')
     })
+  })
+})
+
+describe('malformed addresses and character references (scan 2026-12-17)', () => {
+  it('an image address with a stray % never throws (it blanked the whole editor)', () => {
+    for (const src of ['https://old.example/img/%FCr%FCn.jpg', '/foto/indirim-100%.jpg', '/a/%5-indirim.jpg']) {
+      const html = ided(`<section><h2>Products</h2><img src="${src}" alt="x"></section>`)
+      expect(() => flatFields(extractFields(html))).not.toThrow()
+      expect(() => summarize(html)).not.toThrow()
+    }
+    expect(fileName('https://old.example/img/%FCr%FCn.jpg')).toBe('%FCr%FCn.jpg')
+    expect(fileName('/a/fiyat%20listesi.pdf')).toBe('fiyat listesi.pdf')
+  })
+
+  it('shows named references as characters, so an edit never stores &amp;copy;', () => {
+    expect(decode('&copy; 2026 Firma &ndash; T&uuml;m haklar &Uuml;st &frac12;')).toBe('© 2026 Firma – Tüm haklar Üst ½') // i18n-ignore
+    expect(decode('&nosuchname; &amp;')).toBe('&nosuchname; &')
+    const fields = flatFields(extractFields(ided('<section><p>&copy; 2026 Firma &ndash; T&uuml;m haklar</p></section>')))
+    expect(fields[0].text).toBe('© 2026 Firma – Tüm haklar') // i18n-ignore
+    expect(plainInner('&copy; 2026', fields[0].text)).toBe('© 2026 Firma – Tüm haklar') // i18n-ignore
   })
 })

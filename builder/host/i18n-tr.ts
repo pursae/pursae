@@ -556,6 +556,7 @@ const tr: Record<string, string> = {
   "Value": "Değer", // i18n-ignore
   "Required": "Zorunlu", // i18n-ignore
   "Options (value|label, one per line)": "Seçenekler (değer|etiket, her satırda bir tane)", // i18n-ignore
+  "This list groups its options; edit them in the code.": "Bu liste seçeneklerini gruplara ayırıyor; onları kodda düzenleyin.", // i18n-ignore
   "For (field id)": "İlgili alan (alan kimliği)", // i18n-ignore
   "The form keeps the design’s own handling (its action and method in the attributes below).": "Form tasarımın kendi işleyişini korur (action ve method aşağıdaki özniteliklerde).", // i18n-ignore
   "HTML inside": "İçerideki HTML", // i18n-ignore
@@ -626,6 +627,7 @@ const tr: Record<string, string> = {
   "Classes pasted": "Sınıflar yapıştırıldı", // i18n-ignore
   "The design’s classes or variables were changed in another editor. Reload to see their changes.": "Tasarımın sınıfları ya da değişkenleri başka bir düzenleyicide değiştirildi. Değişiklikleri görmek için yeniden yükleyin.", // i18n-ignore
   "The design’s classes and variables could not be saved.": "Tasarımın sınıfları ve değişkenleri kaydedilemedi.", // i18n-ignore
+  "The design’s classes and variables could not be saved. Check your connection; saving is retried.": "Tasarımın sınıfları ve değişkenleri kaydedilemedi. Bağlantınızı kontrol edin; kaydetme yeniden denenecek.", // i18n-ignore
   "The design’s class and variable changes could not be published: {m}": "Tasarımın sınıf ve değişken değişiklikleri yayınlanamadı: {m}", // i18n-ignore
   "Embedded content plays on the published page. Publish and open the page to watch it.": "Gömülü içerik yayınlanan sayfada oynar. İzlemek için yayınlayıp sayfayı açın.", // i18n-ignore
   "The site style could not be saved.": "Site stili kaydedilemedi.", // i18n-ignore

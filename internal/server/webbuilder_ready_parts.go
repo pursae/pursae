@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"log"
 	"net/http"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -17,13 +18,14 @@ import (
 // Ready parts: a site that turns Pursae Web Builder on (or imports a theme that lacks one) gets a live
 // header and footer straight away, so a beginner never starts from a site without navigation.
 //
-//   - The "Main menu" is created when the primary location holds no menu: "auto add" on (every new
+//   - When the primary location holds no menu it gets the one the site already shows as its main menu in
+//     another location (wbMainMenu), else a new "Main menu": "auto add" on (every new
 //     top-level page joins it) and the published top-level pages already there, a few of them.
 //   - Unless a site-wide site layout is live (it draws both regions), a header and a footer
 //     template are created from the editor's own starters (bundle __wbStarter,
 //     builder dynamic/starters.ts) and published with the server renderer, exactly as Pursae MCP
-//     publishes a page (mcpSaveDoc: REST documents/{id}/publish with serverRender), when no published
-//     template of that type exists.
+//     publishes a page (mcpSaveDoc: REST documents/{id}/publish with serverRender), when no template
+//     of that type exists, live or disabled (a disabled one is the owner's choice).
 //
 // Failures are logged and skipped: the parts are a convenience, activation must not fail on them.
 
@@ -52,7 +54,7 @@ func (s *Server) wbReadyParts(c *gin.Context) {
 		typ   webbuilder.TemplateType
 		title string
 	}{{webbuilder.TemplateHeader, "Header"}, {webbuilder.TemplateFooter, "Footer"}} {
-		if s.wbHasLiveTemplate(c, p.typ) {
+		if s.wbHasTemplate(c, p.typ) {
 			continue
 		}
 		if err := s.wbPublishStarter(c, r, u, p.typ, s.__(c, p.title)); err != nil {
@@ -76,9 +78,12 @@ func (s *Server) wbSiteWideLayout(c *gin.Context) bool {
 	return false
 }
 
-// wbHasLiveTemplate reports whether a published template of typ exists.
-func (s *Server) wbHasLiveTemplate(c *gin.Context, typ webbuilder.TemplateType) bool {
-	list, err := s.store.WebBuilder().Templates(c, store.WBTemplateFilter{Type: typ, Statuses: []string{"publish"}, Limit: 1})
+// wbHasTemplate reports whether a template of typ exists, live or disabled: a header or footer the
+// owner disabled (to show the theme's own) is a choice, which turning the builder off and on again
+// or importing a theme must not undo by publishing a new one.
+func (s *Server) wbHasTemplate(c *gin.Context, typ webbuilder.TemplateType) bool {
+	list, err := s.store.WebBuilder().Templates(c, store.WBTemplateFilter{Type: typ,
+		Statuses: []string{"publish", "draft", "pending", "private", "future"}, Limit: 1})
 	return err != nil || len(list) > 0 // on a read error do nothing rather than add a duplicate
 }
 
@@ -133,6 +138,41 @@ func (s *Server) wbInternalREST(c *gin.Context, method, route string, body, out 
 	return s.mcpREST(c, method, route, body, out)
 }
 
+// wbMainLocationRE and wbOtherLocationRE tell a theme's main menu location ("menu-1", "header-menu",
+// "main") from its others ("footer", "social", "top-bar").
+var (
+	wbMainLocationRE  = regexp.MustCompile(`(?i)primary|main|header|menu-1$|nav`)
+	wbOtherLocationRE = regexp.MustCompile(`(?i)foot|social|secondary|legal|bottom|mobile|top-?bar|account|utility|expanded`)
+)
+
+// wbMainMenu is the menu a site on another theme shows as its main one: the menu with items in a main
+// location, else the only one assigned outside the footer, social links and the like; nil for none.
+func wbMainMenu(menus []*store.Menu) *store.Menu {
+	var rest []*store.Menu
+	for _, m := range menus {
+		if m.Count == 0 {
+			continue
+		}
+		other := false
+		for _, l := range m.Locations {
+			if wbOtherLocationRE.MatchString(l) {
+				continue
+			}
+			if wbMainLocationRE.MatchString(l) {
+				return m
+			}
+			other = true
+		}
+		if other {
+			rest = append(rest, m)
+		}
+	}
+	if len(rest) == 1 {
+		return rest[0]
+	}
+	return nil
+}
+
 // wbReadyMenu gives the primary location a "Main menu" when it has none.
 func (s *Server) wbReadyMenu(c *gin.Context) {
 	menus, err := s.store.Menus(c)
@@ -145,6 +185,12 @@ func (s *Server) wbReadyMenu(c *gin.Context) {
 				return
 			}
 		}
+	}
+	if m := wbMainMenu(menus); m != nil {
+		if err := s.store.SetMenuLocations(c, map[string]int64{"primary": m.ID}); err != nil {
+			log.Printf("web builder: ready menu location: %v", err)
+		}
+		return
 	}
 	name := s.__(c, "Main menu")
 	var id int64

@@ -31,6 +31,35 @@ type acfObject struct {
 	Prefix string // options: the option name prefix ("options")
 	Post   *store.Post
 	meta   map[string]any
+	rowMax map[string]int // storedRowCount's index of meta, built on first use and reset on writes
+}
+
+// storedRowCount is one past the highest row index stored under name ("<name>_<i>_<sub>" keys or
+// their "_" references). A repeater's count is a plain meta value anyone who edits the object can
+// set (the Custom Fields box): loading trusts it only as far as rows really exist, so a forged
+// count cannot make a page or the editor build millions of empty rows.
+func (o *acfObject) storedRowCount(name string) int {
+	if o.rowMax == nil {
+		o.rowMax = map[string]int{}
+		for k := range o.meta {
+			k = strings.TrimPrefix(k, "_")
+			for i := 0; i < len(k); i++ {
+				if k[i] != '_' {
+					continue
+				}
+				j := i + 1
+				for j < len(k) && k[j] >= '0' && k[j] <= '9' {
+					j++
+				}
+				if j > i+1 && j < len(k) && k[j] == '_' && j-i <= 7 {
+					if n, err := strconv.Atoi(k[i+1 : j]); err == nil && n+1 > o.rowMax[k[:i]] {
+						o.rowMax[k[:i]] = n + 1
+					}
+				}
+			}
+		}
+	}
+	return o.rowMax[name]
 }
 
 // get reads a meta value (for options: the <prefix>_<key> option).
@@ -268,6 +297,7 @@ func (s *Server) acfgoCommit(ctx context.Context, o *acfObject, w *acfWrite) err
 		}
 		return s.settings.Set(ctx, vals)
 	}
+	o.rowMax = nil         // the stored rows change
 	if o.Kind == "block" { // block data lives in the block's attributes: changed in memory only
 		for _, k := range dels {
 			delete(o.meta, k)
@@ -307,12 +337,33 @@ func (s *Server) acfgoCommit(ctx context.Context, o *acfObject, w *acfWrite) err
 		}
 	}
 	if o.Kind == "post" {
+		if sink, _ := ctx.Value(acfgoTermsSinkKey{}).(*acfgoTermsSink); sink != nil {
+			// The edit screen's own save writes the post's terms after this: the field's terms
+			// are written once it is done (acfgoMiddleware), as ACF saves on save_post.
+			sink.postID = o.ID
+			for tax, ids := range w.terms {
+				sink.terms[tax] = ids
+			}
+			return nil
+		}
 		for tax, ids := range w.terms {
 			_ = s.store.SetPostTerms(ctx, o.ID, tax, ids)
 		}
 	}
 	return nil
 }
+
+// acfgoTermsSink collects the terms of taxonomy fields with save_terms on the classic edit
+// screen, where the core save that follows would overwrite them with the (possibly hidden)
+// category box's values.
+type acfgoTermsSink struct {
+	postID int64
+	terms  map[string][]int64
+}
+
+type acfgoTermsSinkKey struct{}
+
+const acfgoTermsSinkCtx = "acfgo_terms_sink"
 
 // acfgoInputFor reads a field's input from a map keyed by field key or by field name.
 func acfgoInputFor(in map[string]any, f acfField) (any, bool) {
@@ -397,17 +448,35 @@ func (s *Server) acfgoUpdate(ctx context.Context, o *acfObject, w *acfWrite, f a
 		}
 		for i, row := range rows {
 			for _, sf := range acfgoSubFields(f) {
-				v, _ := acfgoInputFor(row, sf)
+				// ACF's update_row(): a sub field the row does not send (hidden by conditional
+				// logic, left out of a REST body) keeps its stored value.
+				v, ok := acfgoInputFor(row, sf)
+				if !ok {
+					continue
+				}
 				s.acfgoUpdate(ctx, o, w, sf, fmt.Sprintf("%s_%d_", name, i), v, unfiltered)
 			}
 		}
 		w.put(name, key, len(rows))
 	case "flexible_content":
 		rows := acfgoRows(in)
+		var kept []map[string]any
+		var names []any
+		for _, row := range rows {
+			if ln := acfgoStr(row["acf_fc_layout"]); acfgoLayout(f, ln) != nil {
+				kept = append(kept, row)
+				names = append(names, ln)
+			}
+		}
+		// Old rows that are gone, or now hold another layout, are deleted (ACF's update_value()); a
+		// row that keeps its layout keeps the sub fields this save does not send.
 		old, _ := s.acfgoGet(o, name)
 		for i, ln := range acfgoStrList(old) {
 			if i >= acfgoMaxRows {
 				break
+			}
+			if i < len(names) && names[i] == ln {
+				continue
 			}
 			if l := acfgoLayout(f, ln); l != nil {
 				for _, sf := range acfgoLayoutSubs(l) {
@@ -415,17 +484,13 @@ func (s *Server) acfgoUpdate(ctx context.Context, o *acfObject, w *acfWrite, f a
 				}
 			}
 		}
-		var names []any
-		for _, row := range rows {
-			ln := acfgoStr(row["acf_fc_layout"])
-			l := acfgoLayout(f, ln)
-			if l == nil {
-				continue
-			}
-			i := len(names)
-			names = append(names, ln)
+		for i, row := range kept {
+			l := acfgoLayout(f, acfgoStr(row["acf_fc_layout"]))
 			for _, sf := range acfgoLayoutSubs(l) {
-				v, _ := acfgoInputFor(row, sf)
+				v, ok := acfgoInputFor(row, sf)
+				if !ok {
+					continue // not sent: the stored value stays, as in ACF
+				}
 				s.acfgoUpdate(ctx, o, w, sf, fmt.Sprintf("%s_%d_", name, i), v, unfiltered)
 			}
 		}
@@ -438,8 +503,8 @@ func (s *Server) acfgoUpdate(ctx context.Context, o *acfObject, w *acfWrite, f a
 		m, _ := in.(map[string]any)
 		for _, sf := range acfgoSubFields(f) {
 			v, ok := acfgoInputFor(m, sf)
-			if !ok && m == nil {
-				continue
+			if !ok {
+				continue // ACF's group update_value(): a sub field not sent keeps its value
 			}
 			s.acfgoUpdate(ctx, o, w, sf, name+"_", v, unfiltered)
 		}
@@ -898,7 +963,10 @@ func (s *Server) acfgoLoad(ctx context.Context, o *acfObject, f acfField, base s
 		return nil
 	case "repeater":
 		raw, _ := s.acfgoGet(o, name)
-		n := int(acfgoInt(raw))
+		n := acfgoStoredRows(raw)
+		if o != nil && o.Kind != "option" {
+			n = min(n, o.storedRowCount(name))
+		}
 		var rows []any
 		for i := 0; i < n; i++ {
 			row := map[string]any{}

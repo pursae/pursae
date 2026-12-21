@@ -1174,22 +1174,33 @@ func renderPageListBlock(ctx context.Context, b *blocks.Block, _ string) string 
 			top = append(top, it)
 		}
 	}
-	var nest func(list []*pageListItem) []*pageListItem
-	nest = func(list []*pageListItem) []*pageListItem {
+	// nested marks pages already placed, so a parent loop in stored data (A under B under A) ends
+	// instead of recursing until the stack overflows.
+	var nest func(list []*pageListItem, placed map[int64]bool) []*pageListItem
+	nest = func(list []*pageListItem, placed map[int64]bool) []*pageListItem {
+		out := list[:0:0]
 		for _, it := range list {
+			if placed[it.page.ID] {
+				continue
+			}
+			placed[it.page.ID] = true
+			out = append(out, it)
+		}
+		for _, it := range out {
+			it.children = nil
 			if kids := withChildren[it.page.ID]; len(kids) > 0 {
-				it.children = nest(kids)
+				it.children = nest(kids, placed)
 			}
 		}
-		return list
+		return out
 	}
-	nested := nest(top)
+	nested := nest(top, map[int64]bool{})
 	if parent := int64(attrInt(b, "parentPageID", 0)); parent != 0 {
 		kids, ok := withChildren[parent]
 		if !ok {
 			return ""
 		}
-		nested = nest(kids)
+		nested = nest(kids, map[int64]bool{parent: true})
 	}
 	isNested := nc.insideSubmenu || attrBool(b, "isNested", false)
 	colors := pageListColors(nc)

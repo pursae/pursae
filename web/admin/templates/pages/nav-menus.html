@@ -132,8 +132,8 @@
 				</div><!-- .inside -->
 			</div><!-- .accordion-section-content -->
 		</li><!-- .accordion-section -->
-		{{template "menu-box" dict "ID" "category" "Title" "Categories" "Recent" .Categories "All" .Categories "Kind" "taxonomy" "Disabled" .Disabled}}
-		{{template "menu-box" dict "ID" "post_tag" "Title" "Tags" "Recent" .Tags "All" .Tags "Kind" "taxonomy" "Disabled" .Disabled}}
+		{{template "menu-box" dict "ID" "category" "Title" "Categories" "Recent" .Categories "All" .AllCategories "Kind" "taxonomy" "Disabled" .Disabled}}
+		{{template "menu-box" dict "ID" "post_tag" "Title" "Tags" "Recent" .Tags "All" .AllTags "Kind" "taxonomy" "Disabled" .Disabled}}
 		</ul><!-- .outer-border -->
 		</div><!-- .accordion-container -->
 	</form>
@@ -215,12 +215,17 @@
 			{{else}}<ul id="taxonomy-{{.ID}}-tabs" class="taxonomy-tabs add-menu-item-tabs">
 				<li class="tabs"><a class="nav-tab-link" data-type="tabs-panel-{{.ID}}-pop" href="#tabs-panel-{{.ID}}-pop">Most Used</a></li>
 				<li><a class="nav-tab-link" data-type="tabs-panel-{{.ID}}-all" href="#tabs-panel-{{.ID}}-all">View All</a></li>
+				<li><a class="nav-tab-link" data-type="tabs-panel-search-taxonomy-{{.ID}}" href="#tabs-panel-search-taxonomy-{{.ID}}">Search</a></li>
 			</ul><!-- .taxonomy-tabs -->
 			<div id="tabs-panel-{{.ID}}-pop" class="tabs-panel tabs-panel-active" role="region" aria-label="Most Used" tabindex="0">
 				<ul id="{{.ID}}checklist-pop" class="categorychecklist form-no-clear">{{$d := .Disabled}}{{range $i, $it := .Recent}}{{checklist $it (sub -100 $i) $d}}{{end}}</ul>
 			</div><!-- /.tabs-panel -->
 			<div id="tabs-panel-{{.ID}}-all" class="tabs-panel tabs-panel-view-all tabs-panel-inactive" role="region" aria-label="View All" tabindex="0">
 				<ul id="{{.ID}}checklist" data-wp-lists="list:{{.ID}}" class="categorychecklist form-no-clear">{{range $i, $it := .All}}{{checklist $it (sub -500 $i) $d}}{{end}}</ul>
+			</div><!-- /.tabs-panel -->
+			<div class="tabs-panel tabs-panel-inactive" id="tabs-panel-search-taxonomy-{{.ID}}" role="region" aria-label="Search" tabindex="0">
+				<p class="quick-search-wrap"><label for="quick-search-taxonomy-{{.ID}}" class="screen-reader-text">Search</label><input type="search"{{if .Disabled}} disabled='disabled'{{end}} class="quick-search" value="" name="quick-search-taxonomy-{{.ID}}" id="quick-search-taxonomy-{{.ID}}" /><span class="spinner"></span> <input type="submit" name="submit" id="submit-quick-search-taxonomy-{{.ID}}" class="button button-small quick-search-submit hide-if-js" value="Search" /></p>
+				<ul id="{{.ID}}-search-checklist" data-wp-lists="list:{{.ID}}" class="categorychecklist form-no-clear"></ul>
 			</div><!-- /.tabs-panel -->{{end}}
 			<p class="button-controls" data-items-type="{{$pfx}}">
 				<span class="list-controls hide-if-no-js">

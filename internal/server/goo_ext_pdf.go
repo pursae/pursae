@@ -191,8 +191,11 @@ func (s *Server) gooPDFFormatNumber(n int64, o *gooOrder, invoiceDate time.Time)
 	if pad := s.gooExtInt(gooPDFKey, "number_padding"); pad > len(digits) && pad < 20 {
 		digits = strings.Repeat("0", pad-len(digits)) + digits
 	}
+	// The site's calendar, not the server's or UTC: an invoice issued at 01:30 on January 1 in Istanbul
+	// belongs to the new year.
+	invoiceDate, created := invoiceDate.In(s.loc()), o.DateCreated.In(s.loc())
 	r := strings.NewReplacer("[invoice_year]", invoiceDate.Format("2006"), "[invoice_month]", invoiceDate.Format("01"),
-		"[order_year]", o.DateCreated.Format("2006"), "[order_month]", o.DateCreated.Format("01"), "[order_number]", o.Number())
+		"[order_year]", created.Format("2006"), "[order_month]", created.Format("01"), "[order_number]", o.Number())
 	return r.Replace(s.gooExtString(gooPDFKey, "number_prefix")) + digits + r.Replace(s.gooExtString(gooPDFKey, "number_suffix"))
 }
 
@@ -450,9 +453,9 @@ func (s *Server) gooPDFDocument(ctx context.Context, p *gooPDF, doc string, o *g
 	var data []kv
 	dateFmt := defaultStr(s.settings.String("date_format"), "F j, Y")
 	if invoice {
-		data = append(data, kv{"Invoice Number:", o.MetaString("_wcpdf_invoice_number")}, kv{"Invoice Date:", wp.FormatDate(gooPDFInvoiceDate(o), dateFmt)})
+		data = append(data, kv{"Invoice Number:", o.MetaString("_wcpdf_invoice_number")}, kv{"Invoice Date:", wp.FormatDate(gooPDFInvoiceDate(o).In(s.loc()), dateFmt)})
 	}
-	data = append(data, kv{"Order Number:", o.Number()}, kv{"Order Date:", wp.FormatDate(o.DateCreated, dateFmt)})
+	data = append(data, kv{"Order Number:", o.Number()}, kv{"Order Date:", wp.FormatDate(o.DateCreated.In(s.loc()), dateFmt)})
 	if invoice {
 		if o.PaymentMethodTitle != "" {
 			data = append(data, kv{"Payment Method:", o.PaymentMethodTitle})

@@ -477,7 +477,7 @@ func TestWebBuilderRESTContributorForged(t *testing.T) {
 	h := render["html"].(string)
 	i := strings.LastIndex(h, "</div>")
 	render["html"] = h[:i] + `<script>alert(1)</script><img src="x.png" onerror="alert(2)"><a href="javascript:alert(3)">x</a><iframe data-wb-embed="e1" sandbox="allow-scripts" srcdoc="&lt;script&gt;parent.alert(4)&lt;/script&gt;"></iframe>` + h[i:]
-	render["css"] = "#x{color:red}"
+	render["css"] = ""
 	body := wbrPublishBody(doc, render, 0, "publish", nil)
 	body["utilityCss"] = "@import url(https://evil.test/x.css);.p-4{padding:1rem}"
 
@@ -521,6 +521,57 @@ func TestWebBuilderRESTContributorForged(t *testing.T) {
 	adminPage := wbrPost(t, srv, "page", "Admin Page", "draft", 1)
 	if code, _, _ := contrib.do(http.MethodGet, wbrDocPath(adminPage.ID, ""), nil, nil); code != http.StatusForbidden {
 		t.Errorf("contributor on admin page: %d", code)
+	}
+
+	// With section CSS the page is drawn on the server from the parsed doc: nothing of the forged
+	// render is stored.
+	render["css"] = "#x{color:red}"
+	body = wbrPublishBody(doc, render, 1, "publish", nil)
+	if code, v, _ = contrib.do(http.MethodPost, wbrDocPath(post.ID, "/publish"), body, nil); code != http.StatusOK {
+		t.Fatalf("contributor publish with css: %d %v", code, v)
+	}
+	if row, err = srv.store.WebBuilder().Doc(ctx, post.ID); err != nil {
+		t.Fatal(err)
+	}
+	for _, bad := range []string{"<script", "onerror", "javascript:", "srcdoc", "alert(", "x.png", "#x{", "p-4{"} {
+		if strings.Contains(row.HTML+row.CSS, bad) {
+			t.Errorf("server-drawn snapshot contains %q", bad)
+		}
+	}
+	if row.SnapshotUnfiltered {
+		t.Error("a contributor's server-drawn snapshot counts as unfiltered")
+	}
+}
+
+// The colours and sizes an author gives single elements (local styles) are on the published page.
+func TestWBAuthorLocalStyles(t *testing.T) {
+	srv, base, _ := wbrStart(t)
+	ctx := context.Background()
+	author := wbrUser(t, srv, base, "localau", "author")
+	u, _ := srv.store.UserByLoginOrEmail(ctx, "localau")
+	post := wbrPost(t, srv, "post", "Local Styles", "draft", u.ID)
+	doc, render := wbrFixture(t, "local")
+	if css, _ := render["css"].(string); !strings.Contains(css, "letter-spacing:-0.02em") {
+		t.Fatalf("fixture css: %q", css)
+	}
+	body := wbrPublishBody(doc, render, 0, "publish", nil)
+	body["utilityCss"] = ""
+	code, v, _ := author.do(http.MethodPost, wbrDocPath(post.ID, "/publish"), body, nil)
+	if code != http.StatusOK || strings.Contains(mustJSON(wbrObj(v)["stripped"]), webbuilder.StrippedCustomCSS) {
+		t.Fatalf("author publish: %d %v", code, v)
+	}
+	row, err := srv.store.WebBuilder().Doc(ctx, post.ID)
+	if err != nil || !strings.Contains(row.CSS, "letter-spacing:-0.02em") {
+		t.Fatalf("local styles lost: %v %q", err, row.CSS)
+	}
+	// The same over MCP and REST, where the server always draws the page.
+	body = wbrPublishBody(doc, map[string]any{}, 1, "publish", nil)
+	body["utilityCss"], body["serverRender"] = "", true
+	if code, v, _ := author.do(http.MethodPost, wbrDocPath(post.ID, "/publish"), body, nil); code != http.StatusOK {
+		t.Fatalf("server-rendered publish: %d %v", code, v)
+	}
+	if row, err := srv.store.WebBuilder().Doc(ctx, post.ID); err != nil || row.Rev != 2 || !strings.Contains(row.CSS, "letter-spacing:-0.02em") || row.SnapshotUnfiltered {
+		t.Fatalf("server-rendered local styles: %v rev %d unfiltered %v %q", err, row.Rev, row.SnapshotUnfiltered, row.CSS)
 	}
 }
 
@@ -929,5 +980,71 @@ func TestWebBuilderRESTDraftEqualToStoredIsNotUnpublished(t *testing.T) {
 	}
 	if _, v, _ = admin.do(http.MethodGet, wbrDocPath(page.ID, ""), nil, nil); wbrObj(v)["draft"] == nil {
 		t.Fatalf("a changed draft was dropped: %v", v)
+	}
+}
+
+// Regenerating a page (publishing the stored doc and page again, as "Regenerate pages" after a
+// renderer update does) keeps the publisher's unpublished editor draft: only a real publish of
+// new content replaces it. The draft follows the new revision.
+func TestWebBuilderRESTRegenerateKeepsDraft(t *testing.T) {
+	srv, _, admin := wbrStart(t)
+	page := wbrPost(t, srv, "page", "Keep Draft", "draft", 1)
+	doc, render := wbrFixture(t, "initial")
+	if code, v, _ := admin.do(http.MethodPost, wbrDocPath(page.ID, "/publish"), wbrPublishBody(doc, render, 0, "publish", nil), nil); code != http.StatusOK {
+		t.Fatalf("publish: %d %v", code, v)
+	}
+	_, v, _ := admin.do(http.MethodGet, wbrDocPath(page.ID, ""), nil, nil)
+	boot := wbrObj(v)
+	changed := map[string]any{}
+	for k, x := range wbrObj(boot["page"]) {
+		changed[k] = x
+	}
+	changed["title"] = "Work in progress"
+	if code, v, _ := admin.do(http.MethodPut, wbrDocPath(page.ID, "/autosave"), map[string]any{"doc": boot["doc"], "page": changed, "baseRev": 1}, nil); code != http.StatusOK {
+		t.Fatalf("autosave: %d %v", code, v)
+	}
+	body := map[string]any{"baseRev": 1, "status": "publish", "doc": boot["doc"], "page": boot["page"], "render": render, "utilityCss": ".p-4{padding:1rem}"}
+	if code, v, _ := admin.do(http.MethodPost, wbrDocPath(page.ID, "/publish"), body, nil); code != http.StatusOK {
+		t.Fatalf("regenerate: %d %v", code, v)
+	}
+	_, v, _ = admin.do(http.MethodGet, wbrDocPath(page.ID, ""), nil, nil)
+	d := wbrObj(wbrObj(v)["draft"])
+	if d == nil || wbrObj(d["page"])["title"] != "Work in progress" {
+		t.Fatalf("the draft was lost by a regenerate: %v", wbrObj(v)["draft"])
+	}
+	if d["baseRev"] != wbrObj(v)["rev"] {
+		t.Errorf("draft baseRev %v, rev %v", d["baseRev"], wbrObj(v)["rev"])
+	}
+	// A publish with new content still replaces the draft.
+	changedBody := map[string]any{"baseRev": wbrObj(v)["rev"], "status": "publish", "doc": boot["doc"], "page": changed, "render": render, "utilityCss": ".p-4{padding:1rem}"}
+	if code, v, _ := admin.do(http.MethodPost, wbrDocPath(page.ID, "/publish"), changedBody, nil); code != http.StatusOK {
+		t.Fatalf("publish: %d %v", code, v)
+	}
+	if _, v, _ = admin.do(http.MethodGet, wbrDocPath(page.ID, ""), nil, nil); wbrObj(v)["draft"] != nil {
+		t.Errorf("a publish of new content kept the draft: %v", wbrObj(v)["draft"])
+	}
+}
+
+// A draft published as it is (MCP web_builder_publish) does not carry the editor's unpublished
+// global class edits into the published doc.
+func TestWebBuilderRESTPublishDropsDraftClassKeys(t *testing.T) {
+	srv, _, admin := wbrStart(t)
+	page := wbrPost(t, srv, "page", "Class Draft", "draft", 1)
+	doc, render := wbrFixture(t, "initial")
+	withDraft := map[string]any{}
+	for k, v := range doc {
+		withDraft[k] = v
+	}
+	withDraft["wbClasses"] = []any{map[string]any{"id": "c_abcd12", "name": "Big"}}
+	withDraft["wbClassesBase"] = []any{}
+	if code, v, _ := admin.do(http.MethodPost, wbrDocPath(page.ID, "/publish"), wbrPublishBody(withDraft, render, 0, "publish", nil), nil); code != http.StatusOK {
+		t.Fatalf("publish: %d %v", code, v)
+	}
+	row, err := srv.store.WebBuilder().Doc(context.Background(), page.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(row.Doc), "wbClasses") {
+		t.Errorf("published doc keeps the draft's class keys: %.200s", row.Doc)
 	}
 }

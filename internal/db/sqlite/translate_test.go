@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"strings"
 	"testing"
 	"time"
 )
@@ -280,7 +281,7 @@ func TestSeriesInitcapBytea(t *testing.T) {
 
 func TestOrderByNullsAsPostgres(t *testing.T) {
 	for pg, want := range map[string]string{
-		`SELECT a FROM t ORDER BY array_position(ARRAY['x','y'], a), name`: `SELECT a FROM t ORDER BY pursae_array_position(json_array('x','y'), a) NULLS LAST, name NULLS LAST`,
+		`SELECT a FROM t ORDER BY array_position(ARRAY['x','y'], a), name`: `SELECT a FROM t ORDER BY pursae_array_position(json_array('x','y'), a) NULLS LAST, name COLLATE pursae_text NULLS LAST`,
 		`SELECT a FROM t ORDER BY b DESC, c ASC NULLS FIRST LIMIT 3`:       `SELECT a FROM t ORDER BY b DESC NULLS FIRST, c ASC NULLS FIRST LIMIT 3`,
 		`SELECT row_number() OVER (PARTITION BY a ORDER BY b DESC) FROM t`: `SELECT row_number() OVER (PARTITION BY a ORDER BY b DESC NULLS FIRST) FROM t`,
 		// id is never NULL (TestIDColumnsNotNull): no clause, so an index on (…, id DESC) still serves
@@ -288,6 +289,49 @@ func TestOrderByNullsAsPostgres(t *testing.T) {
 	} {
 		if got := Translate(pg); got != want {
 			t.Errorf("Translate(%q)\n got  %q\n want %q", pg, got, want)
+		}
+	}
+}
+
+// A list sorted by a name follows PostgreSQL's locale order, not SQLite's bytes: lower case does not go
+// behind every capital, and Ç, Ş, Ü stand next to C, S, U instead of after z. Other items keep SQLite's
+// comparison (an index on a date still serves the order).
+func TestOrderByNameCollation(t *testing.T) {
+	for pg, want := range map[string]string{
+		`SELECT a FROM t ORDER BY title`:                          `SELECT a FROM t ORDER BY title COLLATE pursae_text NULLS LAST`,
+		`SELECT a FROM t ORDER BY lower(p.title) DESC, id`:        `SELECT a FROM t ORDER BY pursae_lower(p.title) COLLATE pursae_text DESC NULLS FIRST, id`,
+		`SELECT a FROM t ORDER BY u.display_name ASC NULLS FIRST`: `SELECT a FROM t ORDER BY u.display_name COLLATE pursae_text ASC NULLS FIRST`,
+		`SELECT a FROM t ORDER BY name COLLATE "C"`:               `SELECT a FROM t ORDER BY name COLLATE BINARY NULLS LAST`,
+		`SELECT a FROM t ORDER BY created_at DESC, lower(a) || b`: `SELECT a FROM t ORDER BY created_at DESC NULLS FIRST, pursae_lower(a) || b NULLS LAST`,
+	} {
+		if got := Translate(pg); got != want {
+			t.Errorf("Translate(%q)\n got  %q\n want %q", pg, got, want)
+		}
+	}
+	d := openTest(t)
+	ctx := context.Background()
+	if _, err := d.Exec(ctx, `CREATE TABLE fruit (name text)`); err != nil {
+		t.Fatal(err)
+	}
+	for _, n := range []string{"Zeytin", "şeftali", "Elma", "Üzüm", "armut", "Çilek", "incir"} {
+		if _, err := d.Exec(ctx, `INSERT INTO fruit (name) VALUES ($1)`, n); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, q := range []string{`SELECT name FROM fruit ORDER BY name`, `SELECT name FROM fruit ORDER BY lower(name)`} {
+		rows, err := d.Query(ctx, q)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var got []string
+		for rows.Next() {
+			var n string
+			_ = rows.Scan(&n)
+			got = append(got, n)
+		}
+		rows.Close()
+		if want := "armut Çilek Elma incir şeftali Üzüm Zeytin"; strings.Join(got, " ") != want {
+			t.Errorf("%s: %v, want %s", q, got, want)
 		}
 	}
 }

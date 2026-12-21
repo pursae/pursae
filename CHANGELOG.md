@@ -12,11 +12,34 @@ under a new `## [x.y.z] - YYYY-MM-DD` heading, which `tools/release.sh` publishe
 
 ### Changed
 
+- **Pursae Web Builder: the editor sources are in the repository.** They live in `builder/editor/src` and are
+  edited in place; the `pursae/Builder` submodule and the 54 patches applied on every build are gone. The built
+  editor is unchanged. `BUILD.json` records a hash of the sources instead of the patch hashes.
 - **Headless REST API: a bad `page` is an error.** `GET /pursae/v1/headless/entries/{uid}` answers 400
   `rest_invalid_param` for a `page` that is empty, not a number or outside 1 to 1,000,000,000, as the delivery API
   does. It used to answer with page 1, so a client could read the first page again and again.
 
 ### Fixed
+
+- **Web Builder: opening an existing post no longer loses its text.** The first publish keeps the post's original in
+  its revisions (so does the first update of any imported post), blocks the server draws (latest posts, …) start as
+  the HTML they show, and a user who may not store the page's pictures or tables is told so instead of publishing an
+  empty page.
+- **Web Builder: turning it on keeps a blog's home page.** A home page that lists published posts is no longer
+  replaced by the "getting ready" page; the installer's sample post does not count.
+- **Web Builder: an author's element styles are published.** Colours and sizes set on single elements were dropped
+  when the publisher had no `unfiltered_html`; the page is now drawn on the server from the checked document.
+- **Web Builder: two open editors no longer delete each other's global classes.** `PUT web-builder/v2/classes` takes
+  `base` and applies only that editor's changes.
+- **Web Builder: "Make a site layout"** works with a header that ends in a script, style or comment, and with a footer
+  made as a copy of the header.
+- **Web Builder: activation uses the site's own main menu** instead of adding a new one, and "Start from a blank
+  design" opens your untouched blank draft again.
+- **Payments: a paid order can no longer stay "pending"** when the connection drops while the payment is applied; the
+  hourly check finishes it and asks about every open payment in turn.
+- **Backups: a scheduled backup may take up to 12 hours** (it was stopped after 10 minutes) and its result is always
+  recorded and mailed.
+- **Pursae Cache: turning the plugin off removes its Cloudflare rule and purges the zone.**
 
 - **iyzico: a refund with an unreadable answer is no longer reported as failed.** iyzico may have processed it,
   so the order screen now says the outcome is unknown and asks to check the iyzico panel before trying again.
@@ -40,6 +63,140 @@ under a new `## [x.y.z] - YYYY-MM-DD` heading, which `tools/release.sh` publishe
 - **`DATABASE_URL` in keyword form keeps its `pool_*` settings** when a value, such as the password, has a `?`.
 - **Web Builder: validation errors and imported fonts come in a fixed order,** so the same page gives the same
   message every time.
+- **A second-factor lookup that fails no longer lets a login through with the password alone.** When the
+  database could not read a user's second factors (a restart, a lock, the connection limit), the login, the
+  second step, the passkey sign-in and one-time links treated it as "no second factor" and signed the user in;
+  an account action could also save the empty record over the factors. They now refuse with "try again", and
+  factors that were not read are never saved.
+- **The gift card code of the cart's Remove link no longer reaches the access log.** The `giftcard` query
+  parameter is redacted like the other credentials.
+- **Restoring a backup of chosen users no longer deletes every other account.** An archive made for chosen
+  roles or users is merged: its accounts are added or replaced, the site's other accounts, the administrator
+  running the restore, their roles and their content stay; an account that clashes with another login, e-mail
+  or author slug stops the restore before anything changes.
+- **Maintenance subscribers come back when a backup is restored on a new site.** Their table, which the
+  Maintenance plugin makes for itself, is created before the restore; a chosen table the site still cannot
+  hold ends the job with a warning.
+- **Backups of sites with a few hundred thousand files can be restored again.** The manifest's read limit
+  follows the archive's entries (it was a fixed 32 MiB), so such archives are listed, restored and pruned;
+  a new backup is read back before it is kept.
+- **An interrupted restore no longer leaves a full copy of the files on the disk for good.** Staging folders
+  older than 12 hours are removed; folders of previous files are kept and named on the Backup Manager screen.
+- **A restore keeps the scheduled backup's hour and e-mail choice.** They came from the archive while the
+  queued job kept the old hour.
+- **install.sh run again keeps Caddy on Pursae's port, and a domain added later closes the plain port.**
+  Caddy follows the port in `pursae.env`; a new `--domain` moves `PURSAE_ADDR` to 127.0.0.1 and sets
+  `PURSAE_SITE_URL` when it is missing.
+- **On SQLite, lists sorted by a name follow the same order as on PostgreSQL.** Lower-case names no longer go
+  behind every capital, and Ç, Ş, Ü, Ö and İ sort next to C, S, U, O and I instead of after Z.
+- **Vercel Blob with OIDC: a network error no longer stops media uploads until a new token comes.** A token
+  whose check could not reach Vercel's issuer is checked again 30 seconds later; without `VERCEL_PROJECT_ID`
+  the project pinned by the first token is released when that token expires.
+- **Cloudflare: the container has time to save its last writes when it stops.** The grace after SIGTERM is
+  75 seconds (it was 30, shorter than Pursae's own shutdown plus Litestream's last sync), and a request that
+  arrives during a stop waits for it and starts a new container.
+- **`pursae user login-link` help no longer says no second factor is asked.** A user with a second factor is
+  asked for it, as with a password login.
+- **Stripe payments finish when the customer closes the tab.** The return from Stripe now completes the order (stock, coupons, e-mails) even if the browser leaves before the page loads.
+- **Paying an order twice from "Pay for order" no longer charges the saved card twice.** The payment runs under the order lock with an idempotency key, the button cannot be submitted twice, and a second payment that still arrives is noted on the order for a refund.
+- **Failed and abandoned payments give coupon uses back.** A failed order releases its coupon uses, and a pending checkout order left unpaid longer than the stock hold releases them too.
+- **Editing an order adjusts stock and coupon usage.** Changing quantities, adding or removing lines, and adding or removing coupons on an order whose stock or coupon usage was already counted now updates stock and usage, in the order screen and in wc/v3.
+- **Tax uses the billing address when nothing is shipped.** A shipping address entered for a cart that needs no shipping, or in a store that ships to billing addresses only, no longer decides the tax.
+- **Orders keep their taxes when a product is deleted.** Updating an order through wc/v3 taxes a line whose product is gone with the line's own tax class.
+- **Two partial refunds at once no longer restock too much.** Refund lines are read inside the refund lock.
+- **Marking an order Refunded records the refund.** The remaining amount is recorded as a refund, so reports and the order total agree.
+- **Pending gateway refunds are kept.** A refund the provider accepted but is still processing (PayPal PENDING) is no longer deleted and sent again.
+- **Sales reports count refunded orders and shipping tax correctly.** Fully refunded orders are no longer negative, shipping tax is counted once, refunded tax and shipping are taken out of net sales, and the products report subtracts refunds.
+- **Order recalculation reports discount tax without fee tax.**
+- **Retain inactive accounts keeps active customers.** Customers who signed in or checked out within the period, or who have a running subscription or membership, are no longer deleted.
+- **Products past the first 500 can be added to orders.** The product search of the order screen and reports searches the whole catalogue by name, SKU and id.
+- **Resumed downloads count once.** The rest of a download fetched in parts does not use another download, and an order with two permissions for the same file can use both.
+- **Moving an order to another customer moves its download permissions.**
+- **Admin order edits deliver the order.updated webhook.**
+- **The tax rates CSV import reads decimal commas.** Semicolon-separated files are recognised, and a rate that cannot be read stops the import with its line number instead of importing 0%.
+- **Store API cart items show the regular price on the cart's tax basis.**
+- **Hosted payment checks no longer stall behind a removed gateway.** Attempts of a gateway that is no longer set up move to the back of the queue.
+- **Subscriptions renew on the right day of short months.** A subscription started on the 29th–31st renews on the last day of shorter months and returns to its day afterwards, and a fixed-length subscription is charged exactly its length.
+- **A next payment date in the past is charged once.** A subscription whose payment date is long overdue is renewed once and moved into the future, instead of one charge per hour for every missed period.
+- **Renewal orders move the schedule once.** Completing a paid early-renewal order no longer pushes the next payment again, paying the last period early ends the schedule, and completing an old renewal order no longer reactivates a subscription the customer suspended.
+- **Interrupted automatic renewals are retried.** A renewal order that was created but never charged because the job was cut off is charged on a later run instead of putting the subscription on hold.
+- **Late switch payments keep the renewal date.** Paying a plan switch late no longer moves the next payment into the past when a renewal has happened since checkout.
+- **Subscription renewals charge add-ons and tax.** Product Add-Ons fees are part of the recurring price, a free trial no longer makes renewals tax-free, and resubscribing charges no sign-up fee and gives no new trial.
+- **Cancelling subscriptions with an unpaid renewal ends them now.** The unpaid renewal order is cancelled instead of giving a free period; withdrawing a pending cancellation restores the next payment.
+- **Subscription edit: "Never" and overdue on-hold subscriptions.** "Never" removes the end date, and an on-hold subscription whose payment date has passed can be edited again.
+- **Subscription MRR on SQLite.** The subscriptions report no longer rounds monthly recurring revenue down with integer division.
+- **Gift cards pay after discounts.** With points or a cart discount rule in the same order, the gift card covers only what is left and keeps the rest of its balance.
+- **Fixed discounts in stores with prices including tax.** Points discounts and fixed cart discount rules take off the amount the customer sees, not that amount plus tax.
+- **Points follow payments.** A partial refund takes back its share of earned points, the part paid with points earns none, and a cancelled order that is paid again gets its points back.
+- **Gift card refunds and dates.** Refunding a line of an order partly paid by gift card returns at most the line's value, deleting a refund takes its gift card credit back, and gift card expiry and delivery dates are site calendar days in both PostgreSQL and SQLite.
+- **Pricing rules leave bundled items alone.** Items priced as part of a bundle are skipped by pricing rules, no rule raises a price, and rule start and end dates use the site's time zone.
+- **Charge-upon-release pre-orders are not cancelled as unpaid.** A released pre-order waits for the customer's payment instead of being cancelled an hour later; mixed carts use the latest release date and are paid now unless every line is charged upon release.
+- **Membership repurchases.** Buying a plan again while its membership is pending cancellation makes it active again, and refunding one of two purchases takes back only that purchase's time.
+- **Site time zone in invoices and booking calendars.** PDF invoice dates and the year/month number placeholders, and all-day bookings in .ics files, use the site's calendar instead of UTC.
+- **Block editor post lock and take over.** The block editor shows who is editing a post and "Take over" works; a stale tab's autosave no longer overwrites the other editor's changes or a pending post.
+- **Autosaves keep the revision history.** Autosaving a draft no longer writes a revision every minute, so manually saved revisions are no longer pruned away.
+- **Revisions compare in bounded memory.** Comparing two large single-line revisions no longer exhausts the server's memory.
+- **Query Loop matches the editor.** The Query Loop block on the site honours offset, requires every chosen taxonomy (category AND tag), and applies the parent and format filters.
+- **Pattern overrides on the site.** Overridden texts, links and images of synced patterns now render on the published page instead of the pattern's original content.
+- **Large menus save.** Menus with more than about 80 items no longer fail with 403; all categories and tags can be added and searched on the Menus screen.
+- **Menu auto-add only for new pages.** "Automatically add new top-level pages" no longer re-adds an old page when it is edited; menu items of deleted categories and tags are removed.
+- **Custom Fields in the block editor.** Required-field validation runs before the block editor saves, failed field saves show an error, and repeaters with many rows save completely.
+- **Custom Fields keep sub fields.** Group and repeater sub fields that were not on the form are no longer deleted, and a taxonomy field with "save terms" sets the post's categories.
+- **Custom Fields repeater row count is bounded.** A forged repeater row count can no longer make the edit screen allocate without limit.
+- **WXR category tree and descriptions.** Export writes parent categories first; import rebuilds the tree with names and descriptions of categories, tags and custom terms.
+- **WXR old slugs.** Every `_wp_old_slug` of an imported post redirects, and export writes each old slug as its own row.
+- **WXR re-import without duplicates.** Importing the same file again no longer duplicates posts with non-Latin slugs or undated drafts; undated drafts get their date when published, trashed comments stay in the trash.
+- **WXR image URLs.** Image-size links of `-scaled` originals now point at the imported files, URLs that only start like an imported file are left alone, and importing again with files fixes posts imported earlier without them.
+- **WXR export authors on large sites.** Authors are no longer missing from exports of sites with more than 10,000 users.
+- **Comment and page parent loops.** The REST API refuses a comment parent that is the comment itself or one of its replies, and a page parent loop no longer crashes the Page List block or comes from a WXR import.
+- **Comments title.** The comments block title no longer double-escapes apostrophes and ampersands in the post title.
+- **Admin lists.** Authors see their own private posts under All, and the Media Library's author link filters the list.
+- **Maintenance mode no longer blocks payment callbacks.** `/wc-api/…` and `?wc-api=` notifications from payment providers pass through maintenance and Coming Soon mode, so orders paid during maintenance are recorded.
+- **Maintenance bypass pages are never cached publicly.** A visitor let through maintenance (admin, allowed IP, secret link) gets a private, no-store response that neither the page cache nor Cloudflare keeps; a scheduled maintenance purges the cache once when it starts.
+- **Maintenance subscribers are notified exactly once.** The "site is back" e-mail is sent once per subscriber, also when maintenance is turned off from its settings screen or the REST options; empty announcements are refused and a visitor who subscribes again is notified next time.
+- **Built-in SMTP no longer sends the same e-mail five times.** A connection dropped after the server accepted the message (no answer to QUIT) counts as sent instead of being retried.
+- **Contact form keeps messages past the e-mail limit.** Past the hourly e-mail cap a submission is stored as "Held back (e-mail limit)" or, without stored entries, the visitor is told it failed; entries show "skipped" when no e-mail was sent and stay queued while the SMTP rate limit holds them.
+- **Contact form changes over REST and MCP refresh cached pages.** Updating or deleting a form through the API purges the page cache.
+- **Failed mail jobs no longer stay forever.** Failed one-off jobs are deleted after 30 days, and the contact form's retention period also covers its failed e-mails.
+- **Pursae SMTP failure alerts reach the admin.** When Pursae SMTP is the only mailer, the alert goes through the backup or another working connection.
+- **Pursae SEO redirects can no longer loop.** A redirect or the "redirect all 404s" target that points to the requested address itself is skipped, new and imported redirects purge the page cache, an automatic slug redirect no longer hides a new post published at the old address, and parent categories whose posts are in child categories stay indexed and in the sitemap.
+- **Multi Language pages follow media changes.** Editing or deleting an image purges the cached pages that show it on multilingual sites.
+- **XLIFF import keeps existing translations.** A file that covers only part of a translated post updates those parts and keeps the rest of the published translation, with a revision saved first.
+- **Pursae Pixel server events follow implied consent.** Under CCPA and in geo-targeted regions without a consent law, server-side events and the Purchase are sent like the browser tags (marketing withheld under CCPA when Global Privacy Control is on), and the hourly retry reaches every order of the last day.
+- **Personal data erasure removes Pixel data from orders.** Erasing or anonymizing an order also removes the stored IP address, user agent, advertising cookies and attribution referrer.
+- **Analytics keeps long non-ASCII paths and campaigns.** Values cut to their length limit stay valid UTF-8, so PostgreSQL no longer drops the visit.
+- **Contact form defaults use the site language.** A new form, its messages and its e-mails are created in the site's language (Turkish included) with the site locale.
+- **Wishlist and add-on uploads work on cached product pages.** A guest's same-site request is accepted after the cached page's nonce expired.
+- **Phone, mail and file links with spaces stay on published pages.** A `tel:0532 123 45 67` button, a mailto subject or a file name with spaces was dropped from the published page; spaces are now made URL-safe, and `whatsapp:` and `sms:` links are allowed.
+- **Section CSS ids written like anchors no longer block saving.** `#iletisim`, `bize ulaşın` or `1-bolum` made every save and publish fail; the id is tidied or accepted.
+- **No false "html sections stripped" warning for authors.** Saving a page with an administrator's code section reported it as removed although nothing had changed.
+- **Imported forms send every ticked value.** Checkboxes sharing a name and multiple selects kept only the first value, and an option without a value made the form refuse to send.
+- **Reservation and consultation forms use your field labels in the notification mail.** The phone, guests and topic fields were named in English.
+- **Regenerate pages keeps unpublished drafts.** Regenerating after an update deleted or hid the editors' unpublished changes.
+- **AI (MCP) page edits keep the page's status and your draft.** A private page was published, an unpublished editor draft was replaced, and a page written in another editor could be emptied.
+- **Importing a design or site as a draft no longer changes the live site.** Its header, footer, 404 and menu went live at once; they now wait for the pages to be published, and removing the import gives the primary menu back.
+- **Site imports keep files with Turkish letters, spaces or brackets.** Such files were left out and their images were broken; template names starting with a Turkish letter are no longer garbled.
+- **Importing a theme again keeps the pages you edited.** The demo text was written over pages changed since the first import.
+- **A translation starts from what is on screen.** Translating a page with unpublished changes, or never published, opened an empty or outdated copy.
+- **Make a site layout keeps where the footer shows.** A footer with its own display conditions or look is no longer merged silently; the layout is refused with a notice.
+- **A header or footer you disabled stays disabled.** Turning Pursae Web Builder off and on again published a new one beside it.
+- **"Use this one" is not offered for a header or footer hidden by a site layout.**
+- **Duplicated popups keep their settings, and closing a popup stops its video.**
+- **Publishing a draft through AI (MCP) no longer stores unpublished class edits in the page.**
+- **Publish stays enabled after a settings-only change.** Changing only the page title, address, description, search visibility or header/footer choice, choosing a new schedule date or "publish now", or opening a page awaiting review as a user who may publish now enables Publish.
+- **A failed revision restore no longer stops saving.** When restoring a revision fails, the editor goes on saving your work instead of silently dropping every later change.
+- **Unpublished global class edits survive a reload.** Class edits (and "Class from these styles") are kept in your draft until you publish, merged with classes others saved meanwhile.
+- **Design class and variable edits are retried after a connection drop.** They are saved again with backoff, a lasting notice shows while they are not saved, and the browser warns before closing the tab with unsaved edits.
+- **A refused autosave says where the problem is.** The notice names the section holding the invalid CSS ID or link.
+- **Links typed by hand work.** A button address like `www.site.com`, an e-mail address, a phone number (with spaces), `whatsapp://send` or `//host` becomes a working link; spaces in addresses no longer drop the link from the published page.
+- **CSS IDs are always valid.** The CSS ID field turns `hakkımızda`, `#iletisim` or `1-bolum` into a valid id instead of blocking every save.
+- **"Go to a section" links follow a section's CSS ID.** Buttons pointing at a section that later got a CSS ID now jump to it on the published page.
+- **A malformed image address no longer blanks the editor.** An address with a stray `%` is shown as written, and each part of the element editor shows a notice instead of taking the whole editor down.
+- **Character references show as characters.** `&copy;`, `&uuml;`, `&ndash;` and other named references in code sections are shown and kept as the characters they stand for.
+- **Select options keep their text and attributes.** Editing a list's options no longer multiplies `&amp;`, keeps selected/disabled options and value-less options, and leaves grouped lists to the code editor.
+- **Duplicating a dynamic cell keeps its settings.** The copy shows the same category, count and layout as the original.
+- **The grid size slider no longer empties cells.** Sliding past a smaller size and back keeps the cells' content.
+- **"Show this design there instead" works against more specific templates.** It now also takes over the other template's more specific rules where this design already shows, so it actually wins.
 
 ## [0.8.7] - 2026-12-17
 

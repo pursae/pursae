@@ -453,7 +453,7 @@ Open gaps are tracked in the project notes.
 ## Project layout
 
 ```
-builder/            Pursae Web Builder editor sources: upstream submodule, patches, host adapter (Node)
+builder/            Pursae Web Builder editor sources (editor/src) and host adapter (Node)
 cmd/wpgo            entry point (serve, migrate, version)
 docker/             Dockerfile, compose.yaml, compose.prod.yaml, .env.example
 internal/blocks     block parser, renderer, serializer
@@ -476,7 +476,7 @@ web/wp-includes     vendored core CSS/JS (block library, dashicons, admin bar, j
 ## License
 
 GPL-2.0-or-later. The bundled themes and the vendored WordPress CSS/JS are GPL-licensed by the
-WordPress contributors. Pursae Web Builder's editor is built from `github.com/pursae/Builder`
-(`builder/upstream`); that repository needs a GPL-compatible LICENSE before a release ships it.
+WordPress contributors. Pursae Web Builder's editor (`builder/editor`) was taken from `github.com/pursae/Builder`
+and is distributed under this repository's license.
 "WordPress" is a trademark of its owner;
 Pursae is not affiliated with it. Third-party attributions are in [NOTICE](../NOTICE).

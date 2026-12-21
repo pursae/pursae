@@ -108,8 +108,8 @@ ever part of it.**
 
 ### 2.1 Editor UI language
 
-The editor UI is English; translations are catalogs in the patched upstream sources
-(`builder/patches/0004-i18n.patch`):
+The editor UI is English; translations are catalogs in the editor sources
+(`builder/editor/src`):
 
 - `src/builder/i18n.ts`: `t('English source', { name: value })` returns the string in the current
   language (`{name}` placeholders), falling back to the English source. `setLocale(locale)` picks the
@@ -761,9 +761,10 @@ names. The `editor-noai` prefix stays reserved for the AI split.
 ```
 
 `web/web-builder/BUILD.json` (BuildInfo):
-`{"upstreamSha": "<40 hex>", "patches": {"0001-host-seam.patch": "<sha256>", …}, "apiVersion": 2, "rendererVersion": 1}`.
-A Go test compares it with `builder/UPSTREAM_SHA`, the patch files and the constants in
-`contract.go`.
+`{"upstreamSha": "<40 hex>", "sourceSha256": "<sha256>", "apiVersion": 2, "rendererVersion": 1}`.
+`upstreamSha` is the pursae/Builder commit the editor sources were vendored from; `sourceSha256`
+hashes `builder/editor/src` and `builder/host`. A Go test compares them with `builder/UPSTREAM_SHA`,
+the sources and the constants in `contract.go`.
 
 ## 8. Trust: validation and sanitizer allowlist
 
@@ -897,7 +898,9 @@ elements by id; a class edit shows on every page at once, without publishing the
   `[data-wb-cls~="<id>"]:not(#_):not(#_)[:state]{…}`, every declaration `!important`, devices
   `@container` 1023 / 639. An element's own local styles have the same specificity and come later, so
   they win over its classes; between classes the later id wins.
-- REST `GET web-builder/v2/classes` (`edit_posts`) → `{classes}`; `PUT` `{classes}` replaces them all
+- REST `GET web-builder/v2/classes` (`edit_posts`) → `{classes}`; `PUT` `{classes, base?}` applies the
+  changes from `base` (the classes the client started from) to the stored ones and answers the result, so two
+  open editors keep each other's classes; without `base` it replaces them all
   (`edit_theme_options`; 422 `wb_bad_classes` with `problems`, or when the sanitizer would change the
   stylesheet), purges the page cache.
 - Boot: `site.classes` for every editor user, `site.classesEditable` with `edit_theme_options`.
@@ -905,8 +908,10 @@ elements by id; a class edit shows on every page at once, without publishing the
   classes (click edits the class, × removes it), a picker of the site's other classes, *New class* /
   *Class from these styles* (moves the element's own local styles into the new class). While a class
   is edited the rows write the class; its name and *Delete* are above them. The editor keeps its edits
-  in `doc.wbClasses`, a working copy the host never saves with the page; publishing the page sends it
-  with `PUT classes` when it differs from the stored classes. Without `edit_theme_options` classes can
+  in `doc.wbClasses`, a working copy the host never publishes with the page; publishing the page sends it
+  with `PUT classes` when it differs from what this editor loaded or last saved. While it differs, the
+  autosaved draft carries it with the classes it started from (`wbClassesBase`), so unpublished class
+  edits survive a reload; a restored draft's edits are applied over the classes stored now. Without `edit_theme_options` classes can
   only be applied and removed.
 - MCP: `web_builder_catalog` lists the classes (`classes: [{id, name}]`); build specs and the
   `update` op take `cls` (merged per key, `null` removes one); `duplicate` renames item keys;
@@ -1689,5 +1694,7 @@ footer region, and the page goes in between.
   a published header and footer with `include/general` exist and no site layout is published.
   It joins the header's and the footer's sections around a new slot (the header's site settings,
   conditions and priority), publishes it with the server renderer, then disables (drafts) the
-  header and footer; nothing is deleted. It refuses a header or footer with translations, and keeps
-  everything as it was when the publish would strip a privileged (code or html) section.
+  header and footer; nothing is deleted. It refuses a header or footer with translations, a pair
+  whose display conditions, priority or site settings differ (`layout-mismatch`: one layout has one
+  of each, so the footer would show elsewhere or change its look), and keeps everything as it was
+  when the publish would strip a privileged (code or html) section.

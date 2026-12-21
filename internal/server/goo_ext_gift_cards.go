@@ -13,6 +13,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"wpgo/internal/db"
 	"wpgo/internal/mail"
 
 	"github.com/jackc/pgx/v5"
@@ -61,7 +62,7 @@ func init() {
 	gooAddToCartHooks = append(gooAddToCartHooks, gcAddToCart)
 	gooCartItemPriceHooks = append(gooCartItemPriceHooks, gcCartPrice)
 	gooCartItemDataHooks = append(gooCartItemDataHooks, gcItemData)
-	gooCartFeesHooks = append(gooCartFeesHooks, gcCartFees)
+	gooCartPaymentFeesHooks = append(gooCartPaymentFeesHooks, gcCartFees)
 	gooPriceHTMLHooks = append(gooPriceHTMLHooks, gcPriceHTML)
 	gooOn("order_created", 20, func(s *Server, ctx context.Context, arg any) { s.gcOrderCreated(ctx, arg.(*gooOrder)) })
 	gooCheckoutReserveHooks = append(gooCheckoutReserveHooks, gcReserve)
@@ -78,6 +79,7 @@ func init() {
 		return false
 	})
 	gooOn("order_partially_refunded", 20, func(s *Server, ctx context.Context, arg any) { s.gcRefundCreditProp(ctx, arg.(*gooRefundEvent)) })
+	gooOn("order_refund_deleted", 20, func(s *Server, ctx context.Context, arg any) { s.gcRefundDeleted(ctx, arg.(*gooRefundEvent)) })
 	gooOn("cart_emptied", 20, func(s *Server, ctx context.Context, arg any) {
 		if cart, ok := arg.(*gooCart); ok && cart.sess.Data.Extra != nil {
 			if _, had := cart.sess.Data.Extra[gcKey]; had {
@@ -87,6 +89,11 @@ func init() {
 		}
 	})
 	gooOn("daily", 20, func(s *Server, ctx context.Context, _ any) { s.gcDaily(ctx) })
+	gooOn("hourly", 20, func(s *Server, ctx context.Context, _ any) {
+		if s.gooExtOn(gcKey) {
+			s.gcFixStoredDates(ctx) // older SQLite rows, before the first daily run
+		}
+	})
 	gooRegisterEmail(&gooEmailDef{ID: "gift_card_received", Title: "Gift card received", Module: gcKey, Customer: true,
 		Description: "Gift card e-mails are sent to gift card recipients when their gift card is issued, or on its delivery date.",
 		Subject:     "You have received a {giftcard_amount} gift card from {sender}", Heading: "You have received a gift card!"})
@@ -137,11 +144,54 @@ type gcCard struct {
 const gcCols = `id, code, initial::float8, balance::float8, currency, order_id, order_item_id, recipient, recipient_name, sender, sender_email, message,
 	deliver_date, delivered, expires, status, redeemed_by, created`
 
-func gcScan(row pgx.Row) (*gcCard, error) {
+func gcScan(row pgx.Row, loc *time.Location) (*gcCard, error) {
 	g := &gcCard{}
 	err := row.Scan(&g.ID, &g.Code, &g.Initial, &g.Balance, &g.Currency, &g.OrderID, &g.OrderItemID, &g.Recipient, &g.RecipientName, &g.Sender,
 		&g.SenderEmail, &g.Message, &g.DeliverDate, &g.Delivered, &g.Expires, &g.Status, &g.RedeemedBy, &g.Created)
+	g.DeliverDate, g.Expires = gcDay(g.DeliverDate, loc), gcDay(g.Expires, loc)
 	return g, err
+}
+
+// gcDay is a stored calendar date (deliver_date, expires) as midnight in the site's zone. PostgreSQL
+// reads a date column as UTC midnight of that day; SQLite rows written before dates were stored as
+// plain days hold the UTC instant of the site's midnight ("2026-12-30 21:00:00" for December 31 in
+// Istanbul).
+func gcDay(t *time.Time, loc *time.Location) *time.Time {
+	if t == nil {
+		return nil
+	}
+	u := t.UTC()
+	y, m, d := u.Date()
+	if u.Hour() != 0 || u.Minute() != 0 || u.Second() != 0 || u.Nanosecond() != 0 {
+		y, m, d = t.In(loc).Date()
+	}
+	day := time.Date(y, m, d, 0, 0, 0, 0, loc)
+	return &day
+}
+
+// gcDateArg is a calendar date parameter (written with $n::date): the site's day as "2006-01-02", so
+// both databases store the day itself, not an instant that SQLite would keep as UTC text.
+func (s *Server) gcDateArg(t *time.Time) any {
+	if t == nil {
+		return nil
+	}
+	return t.In(s.gxLoc()).Format("2006-01-02")
+}
+
+// gcFixStoredDates rewrites, once, the SQLite gift card dates stored as instants into plain days
+// (date comparisons with "2026-12-31" then match on the card's last day and on its delivery day).
+func (s *Server) gcFixStoredDates(ctx context.Context) {
+	if !db.IsSQLite(s.store.Pool) || s.settings.Bool("goo_gift_card_dates_fixed") {
+		return
+	}
+	cards := s.gcQuery(ctx, `length(CAST(expires AS TEXT)) > 10 OR length(CAST(deliver_date AS TEXT)) > 10`)
+	for _, g := range cards {
+		if _, err := s.store.Pool.Exec(ctx, `UPDATE goo_gift_cards SET expires = $2::date, deliver_date = $3::date WHERE id = $1`,
+			g.ID, s.gcDateArg(g.Expires), s.gcDateArg(g.DeliverDate)); err != nil {
+			return
+		}
+	}
+	_ = s.settings.Set(ctx, map[string]any{"goo_gift_card_dates_fixed": true})
 }
 
 func (s *Server) gcQuery(ctx context.Context, where string, args ...any) []*gcCard {
@@ -152,7 +202,7 @@ func (s *Server) gcQuery(ctx context.Context, where string, args ...any) []*gcCa
 	defer rows.Close()
 	var out []*gcCard
 	for rows.Next() {
-		if g, err := gcScan(rows); err == nil {
+		if g, err := gcScan(rows, s.gxLoc()); err == nil {
 			out = append(out, g)
 		}
 	}
@@ -160,11 +210,11 @@ func (s *Server) gcQuery(ctx context.Context, where string, args ...any) []*gcCa
 }
 
 func (s *Server) gcGet(ctx context.Context, id int64) (*gcCard, error) {
-	return gcScan(s.store.Pool.QueryRow(ctx, `SELECT `+gcCols+` FROM goo_gift_cards WHERE id = $1`, id))
+	return gcScan(s.store.Pool.QueryRow(ctx, `SELECT `+gcCols+` FROM goo_gift_cards WHERE id = $1`, id), s.gxLoc())
 }
 
 func (s *Server) gcByCode(ctx context.Context, code string) (*gcCard, error) {
-	return gcScan(s.store.Pool.QueryRow(ctx, `SELECT `+gcCols+` FROM goo_gift_cards WHERE code = $1`, gcNormalize(code)))
+	return gcScan(s.store.Pool.QueryRow(ctx, `SELECT `+gcCols+` FROM goo_gift_cards WHERE code = $1`, gcNormalize(code)), s.gxLoc())
 }
 
 // gcNormalize upper-cases a code and restores its dashes.
@@ -209,9 +259,9 @@ func (s *Server) gcCreate(ctx context.Context, g *gcCard, userID int64, note str
 	for i := 0; i < 5; i++ {
 		g.Code = gcNewCode()
 		err = s.store.Pool.QueryRow(ctx, `INSERT INTO goo_gift_cards (code, initial, balance, currency, order_id, order_item_id, recipient, recipient_name, sender,
-			sender_email, message, deliver_date, delivered, expires, status, redeemed_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)
+			sender_email, message, deliver_date, delivered, expires, status, redeemed_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12::date,$13,$14::date,$15,$16)
 			ON CONFLICT (code) DO NOTHING RETURNING id, created`, g.Code, g.Initial, g.Balance, g.Currency, g.OrderID, g.OrderItemID, g.Recipient, g.RecipientName,
-			g.Sender, g.SenderEmail, g.Message, g.DeliverDate, g.Delivered, g.Expires, g.Status, g.RedeemedBy).Scan(&g.ID, &g.Created)
+			g.Sender, g.SenderEmail, g.Message, s.gcDateArg(g.DeliverDate), g.Delivered, s.gcDateArg(g.Expires), g.Status, g.RedeemedBy).Scan(&g.ID, &g.Created)
 		if !errors.Is(err, pgx.ErrNoRows) {
 			break
 		}
@@ -518,6 +568,9 @@ func gcCartFees(s *Server, ctx context.Context, cart *gooCart) {
 		if f.Taxable {
 			// approximate: the fee's taxes are added by Calculate after the hooks
 			remaining += gooSumTaxes(gooCalcTax(f.Amount, s.gooFindRates(ctx, f.TaxClass, cart.TaxLocation, false), false))
+		} else if f.Amount < 0 && s.gooTaxEnabled() && cart.CartContentsTotal > 0 {
+			// a discount fee (points, cart rule) also takes its share of the taxes off (Calculate)
+			remaining += f.Amount * gooSumTaxes(cart.Taxes) / cart.CartContentsTotal
 		}
 	}
 	remaining += s.gcShippingEstimate(ctx, cart)
@@ -825,8 +878,9 @@ func (s *Server) gcDaily(ctx context.Context) {
 	if !s.gooExtOn(gcKey) {
 		return
 	}
+	s.gcFixStoredDates(ctx)
 	now := time.Now().In(s.gxLoc())
-	for _, g := range s.gcQuery(ctx, `NOT delivered AND status <> 'disabled' AND deliver_date IS NOT NULL AND deliver_date <= $1`, now.Format("2006-01-02")) {
+	for _, g := range s.gcQuery(ctx, `NOT delivered AND status <> 'disabled' AND deliver_date IS NOT NULL AND deliver_date <= $1::date`, now.Format("2006-01-02")) {
 		s.gcDeliver(ctx, g)
 	}
 	s.gcExpiryReminders(ctx, now)
@@ -937,6 +991,38 @@ func (s *Server) gcOutstandingRefx(ctx context.Context, orderID int64) (map[int6
 	return out, ids
 }
 
+// gcRefundDeleted takes back the gift card credit of a partial refund whose record the store deleted.
+func (s *Server) gcRefundDeleted(ctx context.Context, ev *gooRefundEvent) {
+	if !s.gooExtOn(gcKey) || ev == nil || ev.Order == nil || ev.Refund == nil {
+		return
+	}
+	rows, err := s.store.Pool.Query(ctx, `SELECT card_id, sum(amount)::float8 FROM goo_gift_card_activity
+		WHERE order_id = $1 AND type = 'refunded' AND note = $2 GROUP BY card_id ORDER BY card_id`, ev.Order.ID, fmt.Sprintf("Partial refund #%d", ev.Refund.ID))
+	if err != nil {
+		return
+	}
+	credited := map[int64]float64{}
+	var ids []int64
+	for rows.Next() {
+		var id int64
+		var amt float64
+		if rows.Scan(&id, &amt) == nil && amt > 0 {
+			credited[id] = amt
+			ids = append(ids, id)
+		}
+	}
+	rows.Close()
+	for _, id := range ids {
+		g, err := s.gcGet(ctx, id)
+		if err != nil {
+			continue
+		}
+		_ = s.gcAdjust(ctx, g, -credited[id], "used", ev.Order.ID, 0, fmt.Sprintf("Refund #%d deleted", ev.Refund.ID))
+		_ = s.gooAddOrderNote(ctx, ev.Order, fmt.Sprintf("Gift card %s debited again: %s (refund #%d deleted).", g.Code,
+			s.gooPricePlain(credited[id], ev.Order.Currency), ev.Refund.ID), false, "")
+	}
+}
+
 // gcRefundCreditProp credits the gift cards of a partially refunded order in proportion to the refund:
 // refunding a share of what the order charged restores the same share of what each card paid, up to
 // what the card has not been credited back yet. A full refund credits the rest (gcOrderStatus).
@@ -956,12 +1042,27 @@ func (s *Server) gcRefundCreditProp(ctx context.Context, ev *gooRefundEvent) {
 	share := min(refund/o.Total, 1)
 	outstanding, ids := s.gcOutstandingRefx(ctx, o.ID)
 	dp := s.gooDecimals()
+	// A refund of chosen lines gives back what those lines cost, no more: the money refunded first,
+	// the gift cards the rest (80 + 20 paid with a 60 card and 40 by card: returning the 20 line with a
+	// 20 refund credits nothing to the gift card).
+	lineValue := 0.0
+	for _, it := range ev.Refund.Items {
+		lineValue -= it.Total + it.TotalTax
+	}
+	room := -1.0
+	if lineValue > 0 {
+		room = max(gooRound(lineValue-refund, dp), 0)
+	}
 	for _, id := range ids {
 		g, err := s.gcGet(ctx, id)
 		if err != nil {
 			continue
 		}
 		amt := gooRound(min(paid[g.Code]*share, outstanding[id]), dp)
+		if room >= 0 {
+			amt = min(amt, room)
+			room -= amt
+		}
 		if amt <= 0 {
 			continue
 		}
