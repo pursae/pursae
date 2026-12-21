@@ -2,8 +2,10 @@ package server
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"os"
+	"strings"
 	"testing"
 	"wpgo/internal/store"
 
@@ -320,5 +322,13 @@ func TestWBThemeReimportKeepsEditedPages(t *testing.T) {
 	}
 	if p, _ := srv.store.GetPost(ctx, pg[0]); p.Title != "Our own words" {
 		t.Errorf("title %q", p.Title)
+	}
+	// Finishing without the kept page still finds it, so the theme's menus link to it.
+	code, v, _ := admin.do(http.MethodPost, base+"/finish", map[string]any{"mode": "replace", "templates": tpl, "pages": []int64{}}, nil)
+	if code != http.StatusOK {
+		t.Fatalf("second finish: %d %v", code, v)
+	}
+	if got := fmt.Sprint(wbrObj(v)["pages"]); !strings.Contains(got, "/p"+itoa64(pg[0])) {
+		t.Errorf("second finish: pages %s, want the kept page p%d among them", got, pg[0])
 	}
 }

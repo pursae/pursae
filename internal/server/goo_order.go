@@ -688,7 +688,7 @@ func (s *Server) gooOrderFullyRefunded(ctx context.Context, o *gooOrder) {
 		return // refunded through gooCreateRefund already
 	}
 	if _, err := s.gooCreateRefund(ctx, o, left, "Order fully refunded.", nil, false, false, 0); err != nil {
-		log.Printf("goocommerce: order %d set to refunded: recording the refund: %v", o.ID, err)
+		log.Printf("goocommerce: order %d set to refunded: recording the refund: %q", o.ID, err.Error()) //nolint:gosec // G706: an order id and a quoted error text
 	}
 }
 

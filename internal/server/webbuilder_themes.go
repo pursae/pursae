@@ -697,7 +697,7 @@ func (s *Server) wbRESTThemeFinish(c *gin.Context, r *restRequest) {
 		}
 	}
 	// The theme's pages the import kept (the owner changed them) still belong in its menus.
-	if rows, err := s.store.Pool.Query(c, `SELECT id, coalesce(meta->>$2, '') FROM posts WHERE type = 'page' AND status = 'publish' AND meta->>$3 = $4`,
+	if rows, err := s.store.Pool.Query(c, `SELECT id, coalesce(meta->>$1, '') FROM posts WHERE type = 'page' AND status = 'publish' AND meta->>$2 = $3`,
 		wbThemeMetaKey, wbThemeMetaSlug, slug); err == nil {
 		for rows.Next() {
 			var id int64

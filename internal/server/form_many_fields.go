@@ -42,7 +42,7 @@ func parseManyFieldsForm(r *http.Request) error {
 	parts := 0
 	for {
 		p, err := mr.NextPart()
-		if err == io.EOF {
+		if errors.Is(err, io.EOF) {
 			break
 		}
 		if err != nil {
