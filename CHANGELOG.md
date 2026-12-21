@@ -12,6 +12,11 @@ under a new `## [x.y.z] - YYYY-MM-DD` heading, which `tools/release.sh` publishe
 
 ### Changed
 
+- **The server uses less memory:** in a 1,000-post benchmark on Linux, 22 to 34% less at peak and 30 to 38% less
+  when idle, with the same pages. Block style variations no longer build the schema of every block on each
+  request, the admin templates are parsed at the first admin or login request instead of at start, a SQLite
+  connection keeps a 1 MB page cache (was 2 MB) and closes after five idle minutes, and memory left from a burst
+  of traffic goes back to the system once the server is quiet.
 - **Wasm plugins use far less memory:** with the six example plugins on Linux, 112 MB instead of 330 MB. The
   plugin SDK no longer links `net/http` and TLS into every plugin, a module's data segments are joined before it
   is compiled, plugin memory lives outside the Go heap, and what the compiler leaves behind is returned to the
