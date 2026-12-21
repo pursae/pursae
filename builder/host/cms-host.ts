@@ -861,6 +861,11 @@ export function createCmsHost(boot: Boot, deps: CmsHostDeps = {}): CmsHost {
     locale: boot.locale || 'en_US',
     dynamic: dyn.get,
     onDynamic: (cb) => dyn.subscribe(cb),
+    pluginWidgets: Array.isArray(boot.pluginWidgets) ? boot.pluginWidgets : [],
+    renderPluginWidget: async (type, settings, signal) => {
+      const r = await rest.request<{ rendered?: string }>('POST', routes.pluginWidgetRender(), { json: { type, settings }, signal })
+      return typeof r.data?.rendered === 'string' ? r.data.rendered : ''
+    },
     template: () => templateBoot,
     themeParts: !template && !!boot.site?.themeParts,
     partChoices: template ? undefined : boot.site?.partChoices,

@@ -3,9 +3,10 @@
  * template, Popup settings. Same look as SiteSettingsDialog / PageToolsDialog.
  */
 import { useEffect, useRef, useSyncExternalStore, type ReactNode } from 'react'
-import { CalendarClock, Check, History, LoaderCircle, PanelTop, X } from 'lucide-react'
-import { POPUP_LIMITS, type PopupFrequency, type PopupPosition, type PopupTrigger } from './contract'
+import { CalendarClock, Check, History, LoaderCircle, Moon, PanelTop, Sun, X } from 'lucide-react'
+import { POPUP_LIMITS, type PopupFrequency, type PopupAnimation, type PopupLayout, type PopupPosition, type PopupTrigger } from './contract'
 import { t } from './i18n'
+import { setUiTheme, uiTheme } from './ui-theme'
 import { fromLocalInput, toLocalInput, type PopupController, type RevisionsController, type ScheduleController } from './tools'
 
 const BTN = 'inline-flex h-9 items-center justify-center gap-1.5 rounded-lg px-4 text-[13px] font-semibold outline-none transition focus-visible:ring-2 focus-visible:ring-accent/70 disabled:opacity-50'
@@ -120,6 +121,21 @@ export function ScheduleDialog({ c }: { c: ScheduleController }) {
   )
 }
 
+/** The menu's last row: light or dark interface. The page being edited keeps its own colours. */
+export function UiThemeMenuRow({ close }: { close: () => void }) {
+  const light = uiTheme() === 'light'
+  return (
+    <div className="mt-1 border-t border-white/10 pt-1">
+      <MenuRow
+        icon={light ? <Moon size={14} className="text-ink-300" /> : <Sun size={14} className="text-ink-300" />}
+        label={light ? t('Dark mode') : t('Light mode')}
+        onClick={() => setUiTheme(light ? 'dark' : 'light')}
+        close={close}
+      />
+    </div>
+  )
+}
+
 /* ---------- Revisions ---------- */
 
 export function RevisionsDialog({ c }: { c: RevisionsController }) {
@@ -186,6 +202,37 @@ const POSITIONS = (): [PopupPosition, string][] => [
   ['top', t('Top')],
   ['bottom', t('Bottom')],
 ]
+
+const LAYOUTS = (): [PopupLayout, string][] => [
+  ['modal', t('Window')],
+  ['slide-left', t('Panel from the left')],
+  ['slide-right', t('Panel from the right')],
+  ['fullscreen', t('Full screen')],
+  ['notification', t('Notification in the corner')],
+]
+const ANIMATIONS = (): [PopupAnimation, string][] => [
+  ['none', t('None')],
+  ['fade', t('Fade')],
+  ['slide', t('Slide')],
+  ['zoom', t('Zoom')],
+]
+
+function Choice<T extends string>({ id, label, value, options, onChange }: { id: string; label: string; value: T; options: [T, string][]; onChange: (v: T) => void }) {
+  return (
+    <div>
+      <label className={LABEL} htmlFor={id}>
+        {label}
+      </label>
+      <select id={id} className={FIELD} value={value} onChange={(e) => onChange(e.target.value as T)}>
+        {options.map(([v, l]) => (
+          <option key={v} value={v}>
+            {l}
+          </option>
+        ))}
+      </select>
+    </div>
+  )
+}
 
 function Num({ id, label, value, min, max, onChange, hint }: { id: string; label: string; value: number; min: number; max: number; onChange: (n: number) => void; hint?: string }) {
   return (
@@ -261,23 +308,20 @@ export function PopupDialog({ c }: { c: PopupController }) {
             </select>
           </div>
           {d.frequency === 'days' && <Num id="wb-popup-days" label={t('Days')} value={d.days} min={1} max={POPUP_LIMITS.maxDays} onChange={(n) => c.edit({ days: n })} />}
-          <div>
-            <label className={LABEL} htmlFor="wb-popup-position">
-              {t('Position')}
-            </label>
-            <select id="wb-popup-position" className={FIELD} value={d.position} onChange={(e) => c.edit({ position: e.target.value as PopupPosition })}>
-              {POSITIONS().map(([v, l]) => (
-                <option key={v} value={v}>
-                  {l}
-                </option>
-              ))}
-            </select>
-          </div>
+          <Choice id="wb-popup-layout" label={t('Layout')} value={d.layout} options={LAYOUTS()} onChange={(layout) => c.edit({ layout })} />
+          <Choice id="wb-popup-animation" label={t('Animation')} value={d.animation} options={ANIMATIONS()} onChange={(animation) => c.edit({ animation })} />
+          {(d.layout === 'modal' || d.layout === 'notification') && <Choice id="wb-popup-position" label={t('Position')} value={d.position} options={POSITIONS()} onChange={(position) => c.edit({ position })} />}
           <Num id="wb-popup-width" label={t('Width (px)')} value={d.width} min={POPUP_LIMITS.minWidth} max={POPUP_LIMITS.maxWidth} onChange={(n) => c.edit({ width: n })} />
           <label className="flex items-center gap-2 text-[13px] sm:col-span-2">
             <input type="checkbox" checked={d.overlay} onChange={(e) => c.edit({ overlay: e.target.checked })} />
             {t('Close when the backdrop is clicked')}
           </label>
+          {d.overlay && d.layout !== 'notification' && d.layout !== 'fullscreen' && (
+            <label className="flex items-center gap-2 text-[13px] sm:col-span-2">
+              <input type="checkbox" checked={d.hideClose} onChange={(e) => c.edit({ hideClose: e.target.checked })} />
+              {t('Hide the close button')}
+            </label>
+          )}
           <label className="flex items-center gap-2 text-[13px] sm:col-span-2">
             <input type="checkbox" checked={d.afterConsent} onChange={(e) => c.edit({ afterConsent: e.target.checked })} />
             {t('Wait until the visitor answered the cookie banner')}

@@ -1353,7 +1353,7 @@ existing elements with `data-wb-*` attributes, so the sanitizer allowlist of §8
 | `data-wb-loop-part="1/2"` \| `"2/2"` | a `data-wb-menu-loc` list | first / second half of the items (split-logo navs) |
 | `data-wb-format`, `data-wb-size`, `data-wb-tax`, `data-wb-sep`, `data-wb-words`, `data-wb-field` | a slot element | `Item.dyn` values; the server re-validates them (§11.4 rules) |
 | `data-wb-search` | `<form method="get" action="<home>/">` | search form; one `<input type="search" name="s">` |
-| `data-wb-item="<item id>"` | a slot element of a Commerce or language-switcher widget | the cell whose `Item.dyn` the server reads from the **stored** doc (§11.12); an id the doc does not have gets the widget defaults |
+| `data-wb-item="<item id>"` | a slot element of a Commerce, plugin or language-switcher widget | the cell whose `Item.dyn` the server reads from the **stored** doc (§11.12); an id the doc does not have gets the widget defaults |
 | `data-wb-text="<text slot>"` | any element (code bindings) | only the element's first direct text that is not blank takes the slot's value (escaped), its white space and other children stay |
 | `data-wb-menu-tree` | a `data-wb-menu-loc` list (code bindings) | top-level items only; the list may hold several `data-wb-loop-item` templates: an item takes the one whose value lists `k:<menu item id>`, else `parent` when it has sub-items, else `default`, else the first; `menu-<id>` as the location names a menu by id |
 | `data-wb-menu-sub` | an element inside such a template | repeats its own `data-wb-loop-item` templates per sub-item of the item (one level below a menu) |
@@ -1385,6 +1385,7 @@ Slots:
 | `site.title`, `site.tagline` | text | `blogname`, `blogdescription` |
 | `site.url` | attr | `href` = the home page in the request language (`links.Front()`: `/fr/` with Pursae Multi Language) |
 | `site.languages` | html | the Pursae Multi Language switcher (§11.12); empty while it is off |
+| `plugin.widget` | html | the widget a plugin registered, rendered per request from the stored cell (`data-wb-item`); empty while the plugin is off |
 | `site.logo` | attr | `img` attributes of `custom_logo` (`attachmentImage`) |
 | `site.year` | text | current year in the site time zone |
 | `menu.label` | text | menu item label |
@@ -1615,6 +1616,7 @@ product), `shop-archive` (templates only).
 
 | Widget | Group | Slots | Settings (`Item.dyn`) |
 |--------|-------|-------|-----------------------|
+| `plugin-widget` | plugin | `plugin.widget` | `plugin` (`<slug>/<id>`), `settings` (control id → text, number or boolean; ≤ 100 keys, 32 KB) |
 | `language-switcher` | site | `site.languages` | `dropdown`, `flags`, `names` (default true), `hideCurrent` |
 | `shop-products` | shop | `shop.products` (`[products]`) | `source` (`recent featured sale best-selling top-rated ids`), `columns` 1…6 (4), `limit` 1…24 (8), `orderBy` (`date title price price-desc popularity rating rand menu_order`), `order`, `cats`, `tags`, `ids`, `paginate` |
 | `shop-categories` | shop | `shop.categories` (`[product_categories]`) | `columns`, `limit`, `hideEmpty` (true), `parent` (`""` all, `"0"` top level, or an id), `cats` |
@@ -1655,6 +1657,18 @@ store's strings).
   priceHtml, onSale, inStock, stockHtml, rating, ratingCount, shortHtml, contentHtml, image,
   gallery, categories: number[], addToCartText}`; `shortHtml`, `contentHtml` and `gallery` only
   for the preview product.
+
+### 11.13 Custom field and content widgets
+
+Patches `0052` and `0053`; additive, so neither version number changed.
+
+- `custom-field` (group `post`): `field`, `as` (`text html image link button`), `tag`, `prefix`, `suffix`
+  (≤ 60), `button`, `ratio`, `empty`. Prints `post.field`, `post.field-html` or `post.field-url`; every element
+  with `data-wb-if` / `data-wb-if-not` carries its own `data-wb-field`.
+- Content widgets (group `content`): `dual-heading dual-button team counter circle-progress star-rating
+  social-share before-after toc flip-box data-table`. Settings: `text`, `accent` (≤ 300), `sub` (≤ 1000), `rows`
+  (≤ 50 of `{title, text, image, href}`), `value`, `max`, `networks`, `table` (≤ 20000). They have no slots.
+  `data-wb-count`, `data-wb-compare`, `data-wb-toc` and `data-wb-share` turn on the `media` feature.
 
 ### 11.13 Site layout
 

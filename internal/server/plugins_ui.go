@@ -16,6 +16,7 @@ import (
 	"wpgo/internal/blocks"
 	"wpgo/internal/plugins"
 	"wpgo/internal/store"
+	"wpgo/internal/webbuilder"
 	"wpgo/internal/wp"
 )
 
@@ -549,15 +550,24 @@ func (s *Server) wbPluginWidgets(c *gin.Context, _ *restRequest) {
 	if wbUser(c, "edit_posts") == nil {
 		return
 	}
-	out := []map[string]any{}
+	restJSON(c, http.StatusOK, s.pluginWidgetList())
+}
+
+// pluginWidgetList is the Web Builder widgets of the active plugins, sorted by type (never nil).
+func (s *Server) pluginWidgetList() []webbuilder.PluginWidget {
+	out := []webbuilder.PluginWidget{}
 	if rt := s.pluginRT(); rt != nil {
 		for _, w := range rt.BuilderWidgets() {
-			out = append(out, map[string]any{"type": w.Type(), "plugin": w.Plugin.Slug(), "title": w.Widget.Title,
-				"description": w.Widget.Description, "icon": w.Widget.Icon, "controls": w.Widget.Controls})
+			controls := w.Widget.Controls
+			if controls == nil {
+				controls = []plugins.SettingsField{}
+			}
+			out = append(out, webbuilder.PluginWidget{Type: w.Type(), Plugin: w.Plugin.Slug(), Title: w.Widget.Title,
+				Description: w.Widget.Description, Icon: w.Widget.Icon, Category: w.Widget.Category, Version: w.Widget.Version, Controls: controls})
 		}
 	}
-	sort.Slice(out, func(i, j int) bool { return out[i]["type"].(string) < out[j]["type"].(string) })
-	restJSON(c, http.StatusOK, out)
+	sort.Slice(out, func(i, j int) bool { return out[i].Type < out[j].Type })
+	return out
 }
 
 // wbPluginWidgetRender is POST web-builder/v2/plugin-widgets/render {"type", "settings"}: the

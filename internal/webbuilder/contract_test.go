@@ -382,7 +382,7 @@ func TestDynAttrNames(t *testing.T) {
 		}
 	}
 	for name := range Slots {
-		if !regexp.MustCompile(`^(site|menu|post|archive|search|loop|shop|product)\.[a-z-]{1,20}$`).MatchString(string(name)) {
+		if !regexp.MustCompile(`^(site|menu|post|archive|search|loop|shop|product|plugin)\.[a-z-]{1,20}$`).MatchString(string(name)) {
 			t.Errorf("bad slot name %q", name)
 		}
 	}

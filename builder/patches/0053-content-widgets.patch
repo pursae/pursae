@@ -1,0 +1,1034 @@
+diff --git a/src/builder/StudioPanel.tsx b/src/builder/StudioPanel.tsx
+index f5b58515eccde33f678f15a53b2eaade7fb148c1..e74791ebc626e1ba1c41d0772dcd82460c51e784 100644
+--- a/src/builder/StudioPanel.tsx
++++ b/src/builder/StudioPanel.tsx
+@@ -44,7 +44,7 @@ import type { CellType, CornerId, Device, Payload, Section, Selection } from './
+ import { Toggle, cn, ease, spring } from './ui'
+ import { intlLocale, t } from './i18n'
+ import { DynSectionPanel } from './dynamic/inspector'
+-import { cellTypeOptions, isDynWidget, pluginWidgetEntries } from './dynamic/model'
++import { cellTypeOptions, isDynWidget, pluginWidgetEntries, showsAnywhere } from './dynamic/model'
+ import { elementsSeam } from './elementsSeam'
+ import { followStyle, sameStyle, styleOf, useSiteStyleSeam } from './siteStyleHost'
+ 
+@@ -152,10 +152,9 @@ function Widgets() {
+         </label>
+       </div>
+       {WIDGET_GROUPS.flatMap((g) => (g.dynamic === 'plugin' ? plugins.map((p) => ({ ...g, title: p.title || g.title, items: p.items as typeof g.items })) : [g])).filter((g) => {
+-        if (g.dynamic === 'plugin') return true
+         // Shop and Product widgets need Pursae Commerce (a product widget can show a chosen product on any page);
+         // Product archive widgets, like Post / Archive / Search, a template's view.
+-        if (!g.dynamic || g.dynamic === 'site') return true
++        if (!g.dynamic || showsAnywhere(g.dynamic)) return true
+         if (g.dynamic === 'shop' || g.dynamic === 'product') return shop
+         if (g.dynamic === 'shop-archive') return shop && template
+         return template
+diff --git a/src/builder/dynamic/content-inspector.tsx b/src/builder/dynamic/content-inspector.tsx
+new file mode 100644
+index 0000000000000000000000000000000000000000..219213f1cb450414111711388e4a4b875f82c7c5
+--- /dev/null
++++ b/src/builder/dynamic/content-inspector.tsx
+@@ -0,0 +1,171 @@
++import { useState, type ReactNode } from 'react'
++import { ArrowDown, ArrowUp, ImageIcon, Plus, X } from 'lucide-react'
++import { getHost } from '../host'
++import { t } from '../i18n'
++import { useB } from '../store'
++import { Ctl, Panel, Select, inputCls } from '../StudioPanel'
++import type { DynRow, DynSettings, DynWidget } from '../types'
++import { cn } from '../ui'
++import { SHARE } from './content'
++import { DYN_DEFS } from './model'
++
++/** Settings of the content widgets (patch 0053). */
++
++const AREA = 'w-full resize-y rounded-[5px] border border-white/[0.08] bg-ink-850 px-2 py-1.5 text-[12px] leading-snug text-ink-100 outline-none focus:border-accent/70'
++const ICON = 'grid size-6 place-items-center rounded text-ink-500 hover:text-ink-200 disabled:opacity-30'
++
++function Field({ label, value, max, rows, onChange }: { label: string; value: string | undefined; max: number; rows?: number; onChange: (v: string) => void }) {
++  return (
++    <Ctl label={label} stack>
++      <textarea aria-label={label} rows={rows ?? 1} value={value ?? ''} maxLength={max} onChange={(e) => onChange(e.target.value)} className={AREA} />
++    </Ctl>
++  )
++}
++
++function Num({ label, value, onChange, min, max, step }: { label: string; value: number | undefined; onChange: (v: number) => void; min?: number; max?: number; step?: number }) {
++  return (
++    <Ctl label={label}>
++      <input type="number" aria-label={label} value={value ?? ''} min={min} max={max} step={step ?? 'any'} onChange={(e) => Number.isFinite(e.target.valueAsNumber) && onChange(e.target.valueAsNumber)} className={cn(inputCls, 'w-[90px]')} />
++    </Ctl>
++  )
++}
++
++function Rows({ d, set, name, photo, text, link, fixed }: { d: DynSettings; set: (p: Partial<DynSettings>, key?: string) => void; name: (i: number) => string; photo?: boolean; text?: boolean; link?: boolean; fixed?: number }) {
++  const b = useB()
++  const media = getHost().media
++  const [busy, setBusy] = useState(false)
++  const rows: DynRow[] = fixed ? Array.from({ length: fixed }, (_, i) => d.rows?.[i] ?? {}) : (d.rows ?? [])
++  const put = (i: number, patch: DynRow, key?: string) => set({ rows: rows.map((r, j) => (j === i ? { ...r, ...patch } : r)) }, key && `row-${i}-${key}`)
++  const swap = (i: number, j: number) => set({ rows: rows.map((r, k) => (k === i ? rows[j] : k === j ? rows[i] : r)) })
++  const pick = (i: number) => {
++    setBusy(true)
++    media.pick!('image')
++      .then((a) => a?.url && put(i, { image: a.url }))
++      .catch((e: unknown) => b.notify(e instanceof Error && e.message ? e.message : t('The photo could not be uploaded')))
++      .finally(() => setBusy(false))
++  }
++  let add: ReactNode = null
++  if (!fixed && rows.length < 50)
++    add = (
++      <button type="button" onClick={() => set({ rows: [...rows, { title: name(rows.length) }] })} className="flex h-8 w-full items-center justify-center gap-1.5 rounded-[5px] border border-dashed border-white/15 text-[12px] text-ink-300 hover:border-accent/60">
++        <Plus size={13} /> {t('Add')}
++      </button>
++    )
++  return (
++    <>
++      {rows.map((r, i) => (
++        <div key={i} className="space-y-2 rounded-[6px] border border-white/[0.08] p-2.5">
++          <div className="flex items-center justify-between text-[11.5px] font-medium text-ink-300">
++            {name(i)}
++            {!fixed && (
++              <span className="flex">
++                <button type="button" aria-label={t('Move up')} disabled={!i} onClick={() => swap(i, i - 1)} className={ICON}><ArrowUp size={12} /></button>
++                <button type="button" aria-label={t('Move down')} disabled={i === rows.length - 1} onClick={() => swap(i, i + 1)} className={ICON}><ArrowDown size={12} /></button>
++                <button type="button" aria-label={t('Remove')} onClick={() => set({ rows: rows.filter((_, j) => j !== i) })} className={ICON}><X size={12} /></button>
++              </span>
++            )}
++          </div>
++          <Field label={t('Title')} value={r.title} max={300} onChange={(v) => put(i, { title: v }, 't')} />
++          {text && <Field label={t('Text')} value={r.text} max={1000} rows={2} onChange={(v) => put(i, { text: v }, 'x')} />}
++          {link && <Field label={t('Link')} value={r.href} max={2000} onChange={(v) => put(i, { href: v.trim() }, 'h')} />}
++          {photo && (
++            <>
++              <Field label={t('Image URL')} value={r.image} max={2000} onChange={(v) => put(i, { image: v.trim() }, 'i')} />
++              {media.pick && (
++                <button type="button" disabled={busy} onClick={() => pick(i)} className="flex h-8 w-full items-center justify-center gap-1.5 rounded-[5px] border border-white/15 text-[12px] text-ink-300 hover:border-accent/60">
++                  <ImageIcon size={13} /> {t('Choose from the Media Library')}
++                </button>
++              )}
++            </>
++          )}
++        </div>
++      ))}
++      {add}
++    </>
++  )
++}
++
++export function ContentPanel({ w, d, set }: { w: DynWidget; d: DynSettings; set: (patch: Partial<DynSettings>, key?: string) => void }) {
++  const text = (label: string, rows?: number) => <Field label={label} value={d.text} max={300} rows={rows} onChange={(v) => set({ text: v }, 'text')} />
++  const unit = (
++    <Ctl label={t('Text after')}>
++      <input aria-label={t('Text after')} value={d.accent ?? ''} maxLength={20} onChange={(e) => set({ accent: e.target.value }, 'accent')} className={cn(inputCls, 'w-[90px]')} />
++    </Ctl>
++  )
++  const ratio = <Num label={t('Width / height')} value={d.ratio} min={0.2} max={5} step={0.1} onChange={(v) => v >= 0.2 && v <= 5 && set({ ratio: v }, 'ratio')} />
++  const nets = d.networks ?? []
++  return (
++    <Panel title={DYN_DEFS[w].label}>
++      {w === 'dual-heading' && (
++        <>
++          {text(t('Text'), 2)}
++          <Field label={t('Highlighted text')} value={d.accent} max={300} rows={2} onChange={(v) => set({ accent: v }, 'accent')} />
++          <Field label={t('Subtitle')} value={d.sub} max={1000} rows={2} onChange={(v) => set({ sub: v }, 'sub')} />
++          <Ctl label={t('HTML tag')}>
++            <Select value={d.tag ?? 'h2'} w={90} onChange={(v) => set({ tag: v })} options={(['h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'p', 'div'] as const).map((v) => ({ value: v, label: v.toUpperCase() }))} />
++          </Ctl>
++        </>
++      )}
++      {w === 'dual-button' && <Rows d={d} set={set} fixed={2} link name={(i) => t('Button {n}', { n: i + 1 })} />}
++      {w === 'team' && <Rows d={d} set={set} photo text link name={(i) => t('Team member {n}', { n: i + 1 })} />}
++      {w === 'counter' && (
++        <>
++          <Num label={t('Number')} value={d.value} onChange={(v) => set({ value: v }, 'value')} />
++          <Ctl label={t('Thousands separator')}>
++            <Select value={d.sep ?? ','} w={110} onChange={(v) => set({ sep: v })} options={[{ value: ',', label: '1,000' }, { value: '.', label: '1.000' }, { value: ' ', label: '1 000' }, { value: '', label: '1000' }]} />
++          </Ctl>
++          {unit}
++          {text(t('Label'))}
++        </>
++      )}
++      {(w === 'circle-progress' || w === 'star-rating') && (
++        <>
++          <Num label={t('Value')} value={d.value} min={0} onChange={(v) => set({ value: v }, 'value')} />
++          <Num label={t('Highest value')} value={d.max} min={1} max={w === 'star-rating' ? 10 : undefined} onChange={(v) => v > 0 && set({ max: v }, 'max')} />
++          {w === 'circle-progress' && unit}
++          {text(t('Label'))}
++        </>
++      )}
++      {w === 'social-share' && (
++        <>
++          {text(t('Label'))}
++          <div className="grid grid-cols-2 gap-1.5">
++            {Object.entries(SHARE).map(([id, n]) => (
++              <label key={id} className="flex items-center gap-2 text-[12px] text-ink-300">
++                <input type="checkbox" checked={nets.includes(id)} onChange={(e) => set({ networks: e.target.checked ? [...nets, id] : nets.filter((x) => x !== id) })} />
++                {n.name}
++              </label>
++            ))}
++          </div>
++        </>
++      )}
++      {w === 'before-after' && (
++        <>
++          <Rows d={d} set={set} fixed={2} photo name={(i) => (i ? t('After') : t('Before'))} />
++          {ratio}
++        </>
++      )}
++      {w === 'flip-box' && (
++        <>
++          <Rows d={d} set={set} fixed={2} photo text link name={(i) => (i ? t('Back side') : t('Front side'))} />
++          {ratio}
++        </>
++      )}
++      {w === 'toc' && (
++        <>
++          {text(t('Title'))}
++          <Ctl label={t('Deepest heading')}>
++            <Select value={String(d.max ?? 3)} w={90} onChange={(v) => set({ max: Number(v) })} options={['2', '3', '4'].map((v) => ({ value: v, label: `H${v}` }))} />
++          </Ctl>
++        </>
++      )}
++      {w === 'data-table' && (
++        <>
++          {text(t('Caption'))}
++          <Field label={t('Rows')} value={d.table} max={20000} rows={8} onChange={(v) => set({ table: v }, 'table')} />
++          <p className="text-[11px] leading-relaxed text-ink-500">{t('One line per row, cells separated by |. The first line is the heading.')}</p>
++        </>
++      )}
++    </Panel>
++  )
++}
+diff --git a/src/builder/dynamic/content.tsx b/src/builder/dynamic/content.tsx
+new file mode 100644
+index 0000000000000000000000000000000000000000..a0f546d57527bc777a6dc978a7d7e915cd8de82c
+--- /dev/null
++++ b/src/builder/dynamic/content.tsx
+@@ -0,0 +1,228 @@
++import { createElement, useId, type CSSProperties, type ReactNode } from 'react'
++import { Mail, MessageCircle, MoveHorizontal, Send, Star, User } from 'lucide-react'
++import { liveHref } from '../live/ctx'
++import { t } from '../i18n'
++import type { DynRow, DynSettings, DynWidget } from '../types'
++import { SocialIcon } from '../variants/social'
++import type { DynMode } from './ctx'
++
++/*
++ * Content widgets (patch 0053): cells whose settings hold their own text and photos. They publish
++ * plain markup; counters, the before / after handle, the table of contents and share links are
++ * completed by the runtime (feature "media") and stay readable without it.
++ */
++
++const MUTED: CSSProperties = { color: 'var(--muted)' }
++const HEAD: CSSProperties = { fontFamily: 'var(--f-head)', fontWeight: 600 }
++const SOFT = 'color-mix(in srgb, var(--fg) 6%, transparent)'
++const PRIMARY: CSSProperties = { background: 'var(--btn-bg)', color: 'var(--btn-fg)', borderRadius: 'var(--r-btn)' }
++const OUTLINE: CSSProperties = { boxShadow: 'inset 0 0 0 1.5px var(--line)', borderRadius: 'var(--r-btn)' }
++
++export const SHARE: Record<string, { name: string; icon: ReactNode }> = {
++  facebook: { name: 'Facebook', icon: <SocialIcon name="facebook" /> },
++  x: { name: 'X', icon: <SocialIcon name="x" /> },
++  linkedin: { name: 'LinkedIn', icon: <SocialIcon name="linkedin" /> },
++  whatsapp: { name: 'WhatsApp', icon: <MessageCircle size={18} strokeWidth={1.7} aria-hidden /> },
++  telegram: { name: 'Telegram', icon: <Send size={18} strokeWidth={1.7} aria-hidden /> },
++  pinterest: { name: 'Pinterest', icon: <SocialIcon name="pinterest" /> },
++  reddit: { name: 'Reddit', icon: <span aria-hidden className="text-[15px] font-bold">r/</span> },
++  email: { name: 'E-mail', icon: <Mail size={18} strokeWidth={1.7} aria-hidden /> },
++}
++
++const num = (v: number | undefined, d = 0) => (typeof v === 'number' && Number.isFinite(v) ? v : d)
++
++/** 1234567.5 with `sep` between thousands (the runtime writes the same while counting). */
++export function groupNumber(v: number, sep: string): string {
++  const [i, f] = String(Math.round(v * 100) / 100).split('.')
++  return i.replace(/\B(?=(\d{3})+$)/g, sep) + (f ? (sep === '.' ? ',' : '.') + f : '')
++}
++
++export const tableRows = (src: string | undefined): string[][] =>
++  (src ?? '')
++    .split('\n')
++    .filter((l) => l.trim())
++    .slice(0, 200)
++    .map((l) => l.split('|').map((c) => c.trim()).slice(0, 20))
++
++function Photo({ row, className, style }: { row: DynRow | undefined; className: string; style?: CSSProperties }) {
++  if (row?.image) return <img src={row.image} alt={row.title ?? ''} loading="lazy" className={`${className} object-cover`} style={style} />
++  return (
++    <span className={`${className} grid place-items-center`} style={{ ...style, background: SOFT, ...MUTED }}>
++      <User size={26} strokeWidth={1.4} aria-hidden />
++    </span>
++  )
++}
++
++function Face({ row, back }: { row: DynRow | undefined; back?: boolean }) {
++  return (
++    <div
++      className={`absolute inset-0 flex flex-col items-center justify-center gap-2 overflow-hidden p-6 text-center [backface-visibility:hidden] ${back ? '[transform:rotateY(180deg)]' : ''}`}
++      style={{ borderRadius: 'var(--r-card)', ...(back ? { background: 'var(--btn-bg)', color: 'var(--btn-fg)' } : { background: SOFT }) }}
++    >
++      {row?.image && <img src={row.image} alt="" loading="lazy" className="mb-2 size-16 rounded-full object-cover" />}
++      <p className="text-[20px] leading-tight" style={HEAD}>{row?.title}</p>
++      {row?.text && <p className="text-[15px] leading-[1.55]">{row.text}</p>}
++      {row?.href && back && (
++        <a href={liveHref(row.href)} className="mt-1 font-medium underline underline-offset-4">
++          {row.title}
++        </a>
++      )}
++    </div>
++  )
++}
++
++export function ContentWidget({ w, d, m }: { w: DynWidget; d: DynSettings; m: DynMode }) {
++  const label = useId()
++  const rows = d.rows ?? []
++  switch (w) {
++    case 'dual-heading': {
++      const tag = d.tag && /^(h[1-6]|p|div)$/.test(d.tag) ? d.tag : 'h2'
++      return (
++        <div>
++          {createElement(tag, { style: { font: 'inherit', letterSpacing: 'inherit' } }, d.text, d.text && d.accent ? ' ' : '', d.accent && <span key="a" style={{ color: 'var(--brand)' }}>{d.accent}</span>)}
++          {d.sub && <p className="mt-3 text-[17px] font-normal leading-[1.6] tracking-normal" style={{ ...MUTED, fontFamily: 'var(--f-body)' }}>{d.sub}</p>}
++        </div>
++      )
++    }
++    case 'dual-button':
++      return (
++        <div className="flex flex-wrap gap-3">
++          {rows.slice(0, 2).map((r, i) => (
++            <a key={i} href={liveHref(r.href)} className="inline-flex min-h-11 items-center justify-center px-6 py-2.5 text-[15px] font-semibold transition-opacity hover:opacity-80" style={i ? OUTLINE : PRIMARY}>
++              {r.title}
++            </a>
++          ))}
++        </div>
++      )
++    case 'team':
++      return (
++        <ul className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,180px),1fr))] gap-8">
++          {rows.map((r, i) => (
++            <li key={i} className="text-center">
++              <Photo row={r} className="mx-auto size-28 rounded-full" />
++              <p className="mt-4 text-[18px] leading-tight" style={HEAD}>{r.href ? <a href={liveHref(r.href)} className="hover:underline">{r.title}</a> : r.title}</p>
++              {r.text && <p className="mt-1 text-[15px] leading-[1.5]" style={MUTED}>{r.text}</p>}
++            </li>
++          ))}
++        </ul>
++      )
++    case 'counter': {
++      const sep = (d.sep ?? ',').slice(0, 1)
++      const v = num(d.value)
++      return (
++        <div>
++          <p className="text-[48px] leading-none tabular-nums" style={HEAD}>
++            {d.prefix}
++            <span data-wb-count={String(v)} data-wb-count-sep={sep}>{groupNumber(v, sep)}</span>
++            {d.accent}
++          </p>
++          {d.text && <p className="mt-2" style={MUTED}>{d.text}</p>}
++        </div>
++      )
++    }
++    case 'circle-progress': {
++      const max = Math.max(num(d.max, 100), 1e-6)
++      const v = num(d.value)
++      const part = Math.min(1, Math.max(0, v / max))
++      const C = 2 * Math.PI * 45
++      return (
++        <div className="inline-flex flex-col items-center gap-3">
++          <div className="relative size-36" role="img" aria-label={`${v}${d.accent ?? ''} ${d.text ?? ''}`.trim()}>
++            <svg viewBox="0 0 100 100" width="100%" height="100%" fill="none" aria-hidden="true">
++              <circle cx="50" cy="50" r="45" stroke="var(--line)" strokeWidth="8" />
++              <circle cx="50" cy="50" r="45" stroke="var(--brand)" strokeWidth="8" strokeLinecap="round" strokeDasharray={`${(part * C).toFixed(2)} ${C.toFixed(2)}`} transform="rotate(-90 50 50)" />
++            </svg>
++            <span className="absolute inset-0 grid place-items-center text-[26px] tabular-nums" style={HEAD}>{`${v}${d.accent ?? ''}`}</span>
++          </div>
++          {d.text && <p style={MUTED}>{d.text}</p>}
++        </div>
++      )
++    }
++    case 'star-rating': {
++      const max = Math.min(10, Math.max(1, Math.round(num(d.max, 5))))
++      const v = Math.min(max, Math.max(0, num(d.value)))
++      const stars = Array.from({ length: max }, (_, i) => <Star key={i} size={20} fill="currentColor" strokeWidth={0} className="shrink-0" aria-hidden />)
++      return (
++        <div className="inline-flex flex-wrap items-center gap-3">
++          <span className="relative inline-flex" role="img" aria-label={`${v} / ${max}`}>
++            <span className="flex" style={{ color: 'var(--line)' }}>{stars}</span>
++            <span className="absolute inset-y-0 left-0 flex overflow-hidden" style={{ color: '#f5a623', width: `${(v / max) * 100}%` }}>{stars}</span>
++          </span>
++          {d.text && <span style={MUTED}>{d.text}</span>}
++        </div>
++      )
++    }
++    case 'social-share':
++      return (
++        <div className="flex flex-wrap items-center gap-2">
++          {d.text && <span className="mr-1 font-medium">{d.text}</span>}
++          {(d.networks ?? []).filter((n) => SHARE[n]).map((n) => (
++            <a key={n} data-wb-share={n} aria-label={SHARE[n].name} className="grid size-10 place-items-center rounded-full transition-opacity hover:opacity-70" style={{ background: SOFT }}>
++              {SHARE[n].icon}
++            </a>
++          ))}
++        </div>
++      )
++    case 'before-after': {
++      const [a, z] = rows
++      const tag = 'absolute top-3 rounded-full bg-black/60 px-3 py-1 text-[12.5px] font-medium text-white'
++      const face = 'absolute inset-0 block size-full'
++      return (
++        <div data-wb-compare="" className="relative touch-pan-y select-none overflow-hidden" style={{ aspectRatio: d.ratio || 1.5, borderRadius: 'var(--r-card)' }}>
++          <Photo row={z} className={face} />
++          <div data-wb-compare-top="" className="absolute inset-0 [clip-path:inset(0_50%_0_0)]">
++            <Photo row={a} className={face} />
++            {a?.title && <span className={`${tag} left-3`}>{a.title}</span>}
++          </div>
++          {z?.title && <span className={`${tag} right-3`}>{z.title}</span>}
++          <button type="button" role="slider" data-wb-compare-handle="" aria-label={`${a?.title ?? ''} / ${z?.title ?? ''}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={50} className="absolute inset-y-0 left-1/2 w-11 -translate-x-1/2 cursor-ew-resize">
++            <span className="absolute inset-y-0 left-1/2 w-0.5 -translate-x-1/2 bg-white" />
++            <span className="absolute left-1/2 top-1/2 grid size-11 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-white text-black shadow-lg">
++              <MoveHorizontal size={18} aria-hidden />
++            </span>
++          </button>
++        </div>
++      )
++    }
++    case 'toc': {
++      const level = Math.min(4, Math.max(2, Math.round(num(d.max, 3))))
++      return (
++        <nav data-wb-toc={String(level)} hidden={m.live || undefined} aria-labelledby={m.live ? undefined : label} className="p-5" style={{ background: SOFT, borderRadius: 'var(--r-card)' }}>
++          {d.text && <p id={m.live ? undefined : label} className="mb-3 text-[17px]" style={HEAD}>{d.text}</p>}
++          <ol className="space-y-2">{!m.live && <li style={MUTED}>{t('The headings of the page are listed here on the site.')}</li>}</ol>
++        </nav>
++      )
++    }
++    case 'flip-box':
++      return (
++        <div tabIndex={0} className="group outline-offset-4 [perspective:1200px]" style={{ aspectRatio: d.ratio || 1.3 }}>
++          <div className="relative size-full transition-transform duration-500 [transform-style:preserve-3d] group-focus-within:[transform:rotateY(180deg)] group-hover:[transform:rotateY(180deg)] group-focus:[transform:rotateY(180deg)] motion-reduce:transition-none">
++            <Face row={rows[0]} />
++            <Face row={rows[1]} back />
++          </div>
++        </div>
++      )
++    case 'data-table': {
++      const [head, ...body] = tableRows(d.table)
++      if (!head) return null
++      const cell = 'px-4 py-3 text-left'
++      return (
++        <div className="overflow-x-auto" tabIndex={0} style={{ border: '1px solid var(--line)', borderRadius: 'var(--r-card)' }}>
++          <table className="w-full border-collapse text-[15px]">
++            {d.text && <caption className="px-4 pt-3 text-left font-medium">{d.text}</caption>}
++            <thead style={{ background: SOFT }}>
++              <tr>{head.map((c, i) => <th key={i} className={`${cell} font-semibold`}>{c}</th>)}</tr>
++            </thead>
++            <tbody>
++              {body.map((r, y) => (
++                <tr key={y} style={{ borderTop: '1px solid var(--line)' }}>{head.map((_, i) => <td key={i} className={cell}>{r[i] ?? ''}</td>)}</tr>
++              ))}
++            </tbody>
++          </table>
++        </div>
++      )
++    }
++    default:
++      return null
++  }
++}
+diff --git a/src/builder/dynamic/inspector.tsx b/src/builder/dynamic/inspector.tsx
+index 106c17767f9c61475334754684df1ef4b80f5c49..d8d4bf6c0d94ebaadba6aafcabaf932b7c9701fd 100644
+--- a/src/builder/dynamic/inspector.tsx
++++ b/src/builder/dynamic/inspector.tsx
+@@ -9,6 +9,7 @@ import { CONTENT_LOGO_SOURCE, CONTENT_MENU } from './menu'
+ import { BURGER_WIDTHS, DYN_DEFS, burgerWidth, isDynWidget, isShopWidget, loopQuery, pluginDefaults } from './model'
+ import { ShopCellPanel } from './shop-inspector'
+ import { FIELD_RE } from './field'
++import { ContentPanel } from './content-inspector'
+ import { getHost } from '../host'
+ import { DATE_FORMAT_RE } from './format'
+ 
+@@ -44,6 +45,7 @@ export function DynCellPanel({ s, item }: { s: Section; item: Item }) {
+   const taxLabel = (x: string) => (x === 'category' ? t('Categories') : x === 'post_tag' ? t('Tags') : x)
+   if (w === 'plugin-widget') return <PluginPanel d={d} set={set} />
+   if (w === 'custom-field') return <FieldPanel d={d} set={set} />
++  if (DYN_DEFS[w].group === 'content') return <ContentPanel w={w} d={d} set={set} />
+   return (
+     <Panel title={DYN_DEFS[w].label}>
+       {has(w, ['site-title', 'site-tagline', 'post-title', 'archive-title', 'search-query']) && (
+diff --git a/src/builder/dynamic/model.ts b/src/builder/dynamic/model.ts
+index 0e7aec45137b24aa29880ea476ba5103f2b8d9dc..f3beaf69bb0aaff38e3a28f26bbae8984a5800a3 100644
+--- a/src/builder/dynamic/model.ts
++++ b/src/builder/dynamic/model.ts
+@@ -26,6 +26,17 @@ import {
+   UserSquare,
+   Braces,
+   Puzzle,
++  Highlighter,
++  RectangleEllipsis,
++  UsersRound,
++  Hash,
++  CircleGauge,
++  Star,
++  Share2,
++  FlipHorizontal,
++  FlipHorizontal2,
++  TableOfContents,
++  Table2,
+   Hexagon,
+   BadgePercent,
+   Bell,
+@@ -40,7 +51,6 @@ import {
+   ReceiptText,
+   ShoppingBag,
+   ShoppingCart,
+-  Star,
+   Store,
+   Tag,
+   Waypoints,
+@@ -58,6 +68,7 @@ export const DYN_WIDGETS: readonly DynWidget[] = [
+   'post-title', 'post-content', 'post-excerpt', 'post-image', 'post-meta', 'post-terms', 'post-date', 'post-author', 'author-box', 'post-nav', 'post-comments', 'custom-field',
+   'archive-title', 'archive-desc', 'search-query', 'pagination',
+   'language-switcher', 'plugin-widget',
++  'dual-heading', 'dual-button', 'team', 'counter', 'circle-progress', 'star-rating', 'social-share', 'before-after', 'toc', 'flip-box', 'data-table',
+   'shop-products', 'shop-categories', 'shop-add-to-cart', 'shop-cart', 'shop-mini-cart', 'shop-notices', 'shop-cart-page', 'shop-checkout-page',
+   'product-title', 'product-images', 'product-price', 'product-add-to-cart', 'product-rating', 'product-stock', 'product-meta', 'product-short-desc', 'product-content', 'product-tabs', 'product-related', 'product-upsells', 'product-sale-badge',
+   'shop-archive-products', 'shop-archive-title', 'shop-archive-desc', 'shop-breadcrumb',
+@@ -74,7 +85,7 @@ export const DYN_CELL_TEXT = Object.fromEntries(DYN_WIDGETS.map((w) => [w, '']))
+ export const isDynWidget = (v: string | undefined | null): v is DynWidget => !!v && DYN_SET.has(v)
+ 
+ /** Widget panel group of a dynamic widget (template mode decides which groups show, patch 0009). */
+-export type DynGroup = 'plugin' | 'site' | 'post' | 'archive' | 'search' | 'shop' | 'product' | 'shop-archive'
++export type DynGroup = 'content' | 'plugin' | 'site' | 'post' | 'archive' | 'search' | 'shop' | 'product' | 'shop-archive'
+ 
+ export interface DynWidgetDef {
+   label: string
+@@ -109,6 +120,18 @@ export const DYN_DEFS: Record<DynWidget, DynWidgetDef> = {
+   pagination: { label: t('Pagination'), icon: ListOrdered, group: 'archive', defaults: {} },
+   'language-switcher': { label: t('Language switcher'), icon: Languages, group: 'site', defaults: { names: true, flags: false, dropdown: false } },
+   'plugin-widget': { label: t('Plugin widget'), icon: Puzzle, group: 'plugin', defaults: {} },
++  // Content widgets (patch 0053). `defaults` hold no words: the published page must not depend on the editor language; new cells get the texts of contentSeed.
++  'dual-heading': { label: t('Dual heading'), icon: Highlighter, group: 'content', defaults: { tag: 'h2' } },
++  'dual-button': { label: t('Dual button'), icon: RectangleEllipsis, group: 'content', defaults: {} },
++  team: { label: t('Team'), icon: UsersRound, group: 'content', defaults: {} },
++  counter: { label: t('Counter'), icon: Hash, group: 'content', defaults: { value: 0, sep: ',' } },
++  'circle-progress': { label: t('Circle progress'), icon: CircleGauge, group: 'content', defaults: { value: 0, max: 100 } },
++  'star-rating': { label: t('Star rating'), icon: Star, group: 'content', defaults: { value: 5, max: 5 } },
++  'social-share': { label: t('Social share'), icon: Share2, group: 'content', defaults: { networks: ['facebook', 'x', 'linkedin', 'whatsapp', 'email'] } },
++  'before-after': { label: t('Before / after'), icon: FlipHorizontal2, group: 'content', defaults: { ratio: 1.5 } },
++  toc: { label: t('Table of contents'), icon: TableOfContents, group: 'content', defaults: { max: 3 } },
++  'flip-box': { label: t('Flip box'), icon: FlipHorizontal, group: 'content', defaults: { ratio: 1.3 } },
++  'data-table': { label: t('Data table'), icon: Table2, group: 'content', defaults: {} },
+   'shop-products': { label: t('Products'), icon: LayoutGrid, group: 'shop', defaults: { source: 'recent', columns: 4, limit: 8, orderBy: 'date', order: 'desc' } },
+   'shop-categories': { label: t('Product categories'), icon: Boxes, group: 'shop', defaults: { columns: 4, hideEmpty: true, parent: '0' } },
+   'shop-add-to-cart': { label: t('Add to cart button'), icon: ShoppingBag, group: 'shop', defaults: { showPrice: false } },
+@@ -140,6 +163,7 @@ export const dynLabel = (w: DynWidget) => DYN_DEFS[w].label
+ 
+ /** Widgets that fill their grid cell like an empty or container cell (blocks, not text runs). */
+ const BLOCK_WIDGETS = new Set<string>([
++  'dual-heading', 'dual-button', 'team', 'counter', 'circle-progress', 'star-rating', 'social-share', 'before-after', 'toc', 'flip-box', 'data-table',
+   'plugin-widget', 'post-content', 'post-image', 'author-box', 'post-nav', 'post-comments', 'search-form', 'pagination',
+   'shop-products', 'shop-categories', 'shop-mini-cart', 'shop-notices', 'shop-cart-page', 'shop-checkout-page',
+   'product-images', 'product-add-to-cart', 'product-short-desc', 'product-content', 'product-tabs', 'product-related', 'product-upsells', 'product-meta',
+@@ -147,15 +171,46 @@ const BLOCK_WIDGETS = new Set<string>([
+ ])
+ export const isBlockWidget = (v: string) => BLOCK_WIDGETS.has(v)
+ 
++/** Example texts and photos of a new content widget, in the editor's language. */
++function contentSeed(w: DynWidget): DynSettings {
++  switch (w) {
++    case 'dual-heading':
++      return { text: t('Design that'), accent: t('works for you'), sub: t('A short line that supports the heading.') }
++    case 'dual-button':
++      return { rows: [{ title: t('Get started'), href: '#' }, { title: t('Learn more'), href: '#' }] }
++    case 'team':
++      return { rows: [1, 2, 3].map((n) => ({ title: t('Team member {n}', { n }), text: t('Role') })) }
++    case 'counter':
++      return { value: 1200, accent: '+', text: t('Happy customers') }
++    case 'circle-progress':
++      return { value: 75, accent: '%', text: t('Completed') }
++    case 'star-rating':
++      return { value: 4.5, text: t('Based on customer reviews') }
++    case 'before-after':
++      return { rows: [{ title: t('Before') }, { title: t('After') }] }
++    case 'toc':
++      return { text: t('On this page') }
++    case 'flip-box':
++      return { rows: [{ title: t('Front side'), text: t('Hover or focus to turn the card.') }, { title: t('Back side'), text: t('More details go here.') }] }
++    case 'data-table':
++      return { table: [t('Plan | Users | Support'), t('Starter | 1 | Email'), t('Team | 10 | Priority')].join('\n') }
++    default:
++      return {}
++  }
++}
++
+ /** Settings of a new dynamic cell (a fresh copy). */
+ export const dynDefaults = (w: DynWidget): DynSettings => {
+   const d = DYN_DEFS[w].defaults
+-  return { ...d, ...(d.fields ? { fields: [...d.fields] } : {}) }
++  return { ...d, ...(d.fields ? { fields: [...d.fields] } : {}), ...contentSeed(w) }
+ }
+ 
+ 
+ /* ---------- Widget panel ---------- */
+ 
++/** Groups offered on every page: their widgets need neither a template's view nor the shop. */
++export const showsAnywhere = (g: DynGroup) => g === 'content' || g === 'plugin' || g === 'site'
++
+ export interface DynWidgetEntry {
+   id: string
+   label: string
+@@ -174,6 +229,7 @@ const entry = (w: DynWidget): DynWidgetEntry => ({
+ const LOOP_ENTRY: DynWidgetEntry = { id: 'loop', label: t('Posts'), icon: Repeat, payload: { kind: 'loop', label: t('Posts') } }
+ 
+ export const DYN_GROUP_LABELS: Record<DynGroup, string> = {
++  content: t('Content widgets'),
+   plugin: t('Plugins'),
+   site: t('Site'),
+   post: t('Post'),
+@@ -185,7 +241,7 @@ export const DYN_GROUP_LABELS: Record<DynGroup, string> = {
+ }
+ 
+ /** Widget panel groups of the Theme Builder, in order; `dynamic` names the group (data.ts WIDGET_GROUPS). */
+-export const DYN_WIDGET_GROUPS: { title: string; dynamic: DynGroup; items: DynWidgetEntry[] }[] = (['plugin', 'site', 'post', 'archive', 'search', 'shop', 'product', 'shop-archive'] as DynGroup[]).map((g) => ({
++export const DYN_WIDGET_GROUPS: { title: string; dynamic: DynGroup; items: DynWidgetEntry[] }[] = (['content', 'plugin', 'site', 'post', 'archive', 'search', 'shop', 'product', 'shop-archive'] as DynGroup[]).map((g) => ({
+   title: DYN_GROUP_LABELS[g],
+   dynamic: g,
+   items: [
+diff --git a/src/builder/dynamic/widgets.tsx b/src/builder/dynamic/widgets.tsx
+index 1996b78a0971d439bee69ece9f661538684e89c1..feaebd05b436ed838ed0e7b54f123caedfc33ac4 100644
+--- a/src/builder/dynamic/widgets.tsx
++++ b/src/builder/dynamic/widgets.tsx
+@@ -11,6 +11,7 @@ import { DYN_DEFS, burgerWidth, isShopWidget } from './model'
+ import { dropdownTemplates } from './menu'
+ import { LanguageSwitcher, ShopWidget } from './shop'
+ import { CustomField, PluginWidget } from './field'
++import { ContentWidget } from './content'
+ import { When, attr, html, txt, useDyn, type DynMode } from './ctx'
+ import { DATE_FORMAT_RE, cleanHtml, formatDate, paginationHtml, postNavHtml, termsHtml, trimWords } from './format'
+ import type { DynMenuItem } from './types'
+@@ -50,6 +51,7 @@ function baseStyle(w: DynWidget, title: CSSProperties, body: CSSProperties): { s
+     case 'search-query':
+     case 'product-title':
+     case 'shop-archive-title':
++    case 'dual-heading':
+       return { style: title, kind: 'heading' }
+     case 'product-price':
+       return { style: { fontSize: 20, fontWeight: 600 }, kind: 'text' }
+@@ -231,6 +233,18 @@ function Widget({ w, d, m, editing, itemId }: { w: DynWidget; d: DynSettings; m:
+       )
+     case 'search-query':
+       return mk(tagOf(d, 'h1'), {}, d.prefix ? `${d.prefix} ` : '', <span key="q" {...txt(m, 'search.query', m.ctx.view.search)} />)
++    case 'dual-heading':
++    case 'dual-button':
++    case 'team':
++    case 'counter':
++    case 'circle-progress':
++    case 'star-rating':
++    case 'social-share':
++    case 'before-after':
++    case 'toc':
++    case 'flip-box':
++    case 'data-table':
++      return <ContentWidget w={w} d={d} m={m} />
+     case 'pagination':
+       return <nav aria-label="Pagination" className={PAGINATION} {...html(m, 'loop.pagination', paginationHtml(m.ctx.pagination))} />
+   }
+diff --git a/src/builder/i18n/tr.ts b/src/builder/i18n/tr.ts
+index 6ee36164fbb7ab5fb3f3ac1ee54cee232a11b517..a43c9c67a872fe9cf98ac50c0db0870beaf72bec 100644
+--- a/src/builder/i18n/tr.ts
++++ b/src/builder/i18n/tr.ts
+@@ -2319,6 +2319,45 @@ const tr: Record<string, string> = {
+   'An empty field shows this text, or nothing when it is blank.': 'Alan boşsa bu metin görünür; burası da boşsa hiçbir şey görünmez.',
+   'Widget': 'Widget',
+   'This widget comes from a plugin; it shows nothing while the plugin is off.': 'Bu widget bir eklentiden gelir; eklenti kapalıyken hiçbir şey göstermez.',
++  // Content widgets (patch 0053)
++  'Dual heading': 'Çift renkli başlık',
++  'Dual button': 'İkili düğme',
++  'Team': 'Ekip',
++  'Counter': 'Sayaç',
++  'Circle progress': 'Daire ilerleme',
++  'Star rating': 'Yıldız puan',
++  'Social share': 'Sosyal paylaşım',
++  'Before / after': 'Önce / sonra',
++  'Table of contents': 'İçindekiler',
++  'Flip box': 'Çevrilen kutu',
++  'Data table': 'Veri tablosu',
++  'Content widgets': "İçerik widget'ları",
++  'Design that': 'Sizin için',
++  'works for you': 'çalışan tasarım',
++  'A short line that supports the heading.': 'Başlığı destekleyen kısa bir satır.',
++  'Team member {n}': 'Ekip üyesi {n}',
++  'Role': 'Görev',
++  'Completed': 'Tamamlandı',
++  'Based on customer reviews': 'Müşteri yorumlarına göre',
++  'On this page': 'Bu sayfada',
++  'Front side': 'Ön yüz',
++  'Back side': 'Arka yüz',
++  'Hover or focus to turn the card.': 'Kartı çevirmek için üzerine gelin.',
++  'More details go here.': 'Ayrıntılar buraya gelir.',
++  'Plan | Users | Support': 'Plan | Kullanıcı | Destek',
++  'Starter | 1 | Email': 'Başlangıç | 1 | E-posta',
++  'Team | 10 | Priority': 'Ekip | 10 | Öncelikli',
++  'The headings of the page are listed here on the site.': 'Sayfanın başlıkları sitede burada listelenir.',
++  'Image URL': 'Görsel adresi',
++  'Width / height': 'En / boy',
++  'Highlighted text': 'Vurgulu metin',
++  'Subtitle': 'Alt başlık',
++  'Button {n}': 'Düğme {n}',
++  'Thousands separator': 'Binlik ayırıcı',
++  'Value': 'Değer',
++  'Highest value': 'En yüksek değer',
++  'Deepest heading': 'En alt başlık düzeyi',
++  'One line per row, cells separated by |. The first line is the heading.': 'Her satır bir tablo satırıdır, hücreler | ile ayrılır. İlk satır başlıktır.',
+ }
+ 
+ export default tr
+diff --git a/src/builder/live/fixtures.tsx b/src/builder/live/fixtures.tsx
+index 961a81b8194418917c4b8c0596b854eb1eb6b797..61137c98cc2e4f59e92a636ae0964bfee71dea86 100644
+--- a/src/builder/live/fixtures.tsx
++++ b/src/builder/live/fixtures.tsx
+@@ -110,6 +110,17 @@ function widgetsDoc(): DocState {
+     cell('custom-field', { field: 'photo', as: 'image', ratio: 1.5 }),
+     cell('custom-field', { field: 'site', as: 'button', button: 'Visit' }),
+     cell('custom-field', { field: 'body', as: 'html' }),
++    cell('dual-heading', { text: 'Design that', accent: 'works', sub: 'A short line.', tag: 'h2' }),
++    cell('dual-button', { rows: [{ title: 'Start', href: '/start/' }, { title: 'More', href: '#more' }] }),
++    cell('team', { rows: [{ title: 'Ada', text: 'Engineer', href: '/ada/' }, { title: 'Grace', text: 'Researcher' }] }),
++    cell('counter', { value: 1234567, sep: ',', accent: '+', text: 'Visitors' }),
++    cell('circle-progress', { value: 75, max: 100, accent: '%', text: 'Done' }),
++    cell('star-rating', { value: 4.5, max: 5, text: 'Reviews' }),
++    cell('social-share', { text: 'Share', networks: ['facebook', 'x', 'linkedin', 'whatsapp', 'telegram', 'pinterest', 'reddit', 'email'] }),
++    cell('before-after', { rows: [{ title: 'Before' }, { title: 'After' }], ratio: 1.5 }),
++    cell('toc', { text: 'On this page', max: 3 }),
++    cell('flip-box', { rows: [{ title: 'Front', text: 'Turn me' }, { title: 'Back', text: 'Details', href: '/more/' }] }),
++    cell('data-table', { text: 'Plans', table: 'Plan | Users\nStarter | 1\nTeam | 10' }),
+     cell('plugin-widget', { plugin: 'ui-demo/badge', settings: { text: 'Hi', loud: true } }),
+     cell('nav-menu', { location: 'footer', menuLayout: 'column' }),
+     cell('nav-menu', { location: 'primary', menuLayout: 'burger' }),
+diff --git a/src/builder/live/renderStatic.tsx b/src/builder/live/renderStatic.tsx
+index 82cfa850921e4d3f258cdd8cdb5931f4d1ba9218..82f9d912fc64eac9cb30fe1914524b409f595902 100644
+--- a/src/builder/live/renderStatic.tsx
++++ b/src/builder/live/renderStatic.tsx
+@@ -309,7 +309,7 @@ const FEATURES: [Feature, RegExp][] = [
+   ['dismiss', / data-wb-dismiss=/],
+   ['embed', / data-wb-embed=/],
+   ['form', / data-wb-form=/],
+-  ['media', / data-wb-(?:map|lightbox|carousel)=/],
++  ['media', / data-wb-(?:map|lightbox|carousel|count|compare|toc|share)=/],
+   ['menu', / data-wb-menu=/],
+   ['motion', / data-wb-(?:motion|parallax|scroll-fade|scroll-scale)=/],
+   ['tabs', / data-wb-tabs=/],
+diff --git a/src/builder/live/runtime.ts b/src/builder/live/runtime.ts
+index eff4fe8b518cc5a7af7bafa4de70d224f79f4b38..e45656178638ecf6d878167aaec870b6a2d93b87 100644
+--- a/src/builder/live/runtime.ts
++++ b/src/builder/live/runtime.ts
+@@ -438,8 +438,116 @@ function motion() {
+   targets.forEach(reveal)
+ }
+ 
++/* ---------- content widgets (patch 0053): counter, before / after, table of contents, share links ---------- */
++function counters() {
++  const els = $$('[data-wb-count]')
++  if (!els.length || reducedMotion() || !('IntersectionObserver' in window)) return
++  const run = (el: HTMLElement) => {
++    const end = Number(el.dataset.wbCount)
++    const final = el.textContent ?? ''
++    if (!Number.isFinite(end) || !end) return
++    const sep = el.dataset.wbCountSep ?? ','
++    let t0 = 0
++    const step = (now: number) => {
++      t0 ||= now
++      const p = Math.min(1, (now - t0) / 1400)
++      el.textContent = p < 1 ? String(Math.round(end * (1 - (1 - p) ** 3))).replace(/\B(?=(\d{3})+$)/g, sep) : final
++      if (p < 1) requestAnimationFrame(step)
++    }
++    requestAnimationFrame(step)
++  }
++  const io = new IntersectionObserver((list) => {
++    for (const e of list)
++      if (e.isIntersecting) {
++        io.unobserve(e.target)
++        run(e.target as HTMLElement)
++      }
++  }, { threshold: 0.4 })
++  for (const el of els) io.observe(el)
++}
++
++function compares() {
++  for (const box of $$('[data-wb-compare]')) {
++    const top = box.querySelector<HTMLElement>('[data-wb-compare-top]')
++    const handle = box.querySelector<HTMLElement>('[data-wb-compare-handle]')
++    if (!top || !handle) continue
++    let at = 50
++    const set = (v: number) => {
++      at = Math.min(100, Math.max(0, v))
++      top.style.clipPath = `inset(0 ${100 - at}% 0 0)`
++      handle.style.left = `${at}%`
++      handle.setAttribute('aria-valuenow', String(Math.round(at)))
++    }
++    const move = (e: PointerEvent) => {
++      const r = box.getBoundingClientRect()
++      if (r.width) set(((e.clientX - r.left) / r.width) * 100)
++    }
++    box.addEventListener('pointerdown', (e) => {
++      if (e.button) return
++      box.setPointerCapture?.(e.pointerId)
++      move(e)
++      box.addEventListener('pointermove', move)
++    })
++    for (const n of ['pointerup', 'pointercancel'] as const) box.addEventListener(n, () => box.removeEventListener('pointermove', move))
++    handle.addEventListener('keydown', (e) => {
++      const to = { ArrowLeft: at - 5, ArrowDown: at - 5, ArrowRight: at + 5, ArrowUp: at + 5, Home: 0, End: 100 }[e.key]
++      if (to == null) return
++      e.preventDefault()
++      set(to)
++    })
++  }
++}
++
++function toc() {
++  for (const nav of $$('[data-wb-toc]')) {
++    const list = nav.querySelector('ol')
++    const max = Math.min(4, Math.max(2, Number(nav.dataset.wbToc) || 3))
++    const heads = $$(['h2', 'h3', 'h4'].slice(0, max - 1).join(), nav.closest('[data-wb-root]') ?? document).filter((h) => h.textContent?.trim() && !h.closest('nav,header,footer,[hidden]'))
++    if (!list || heads.length < 2) continue
++    heads.forEach((h, i) => {
++      if (!h.id) {
++        let id = `wb-h-${i + 1}`
++        while (document.getElementById(id)) id += '-'
++        h.id = id
++      }
++      const li = document.createElement('li')
++      const a = document.createElement('a')
++      li.style.paddingInlineStart = `${(Number(h.tagName[1]) - 2) * 16}px`
++      a.href = `#${encodeURIComponent(h.id)}`
++      a.textContent = h.textContent!.trim()
++      li.append(a)
++      list.append(li)
++    })
++    nav.hidden = false
++  }
++}
++
++function share() {
++  const u = encodeURIComponent(document.querySelector<HTMLLinkElement>('link[rel=canonical]')?.href || location.href.split('#')[0])
++  const n = encodeURIComponent(document.title)
++  const to: Record<string, string> = {
++    facebook: `https://www.facebook.com/sharer/sharer.php?u=${u}`,
++    x: `https://x.com/intent/post?url=${u}&text=${n}`,
++    linkedin: `https://www.linkedin.com/sharing/share-offsite/?url=${u}`,
++    whatsapp: `https://wa.me/?text=${n}%20${u}`,
++    telegram: `https://t.me/share/url?url=${u}&text=${n}`,
++    pinterest: `https://www.pinterest.com/pin/create/button/?url=${u}&description=${n}`,
++    reddit: `https://www.reddit.com/submit?url=${u}&title=${n}`,
++    email: `mailto:?subject=${n}&body=${u}`,
++  }
++  for (const a of $$<HTMLAnchorElement>('a[data-wb-share]')) {
++    const k = a.dataset.wbShare ?? ''
++    if (!to[k]) continue
++    a.href = to[k]
++    if (k !== 'email') {
++      a.target = '_blank'
++      a.rel = 'noopener noreferrer'
++    }
++  }
++}
++
+ function init() {
+-  for (const f of [menus, accordions, tabs, dismiss, forms, embeds, maps, lightbox, carousel, motion])
++  for (const f of [menus, accordions, tabs, dismiss, forms, embeds, maps, lightbox, carousel, motion, counters, compares, toc, share])
+     try {
+       f()
+     } catch (e) {
+diff --git a/src/builder/live/site.css b/src/builder/live/site.css
+index 249e580fac00399773b97ef0788607ad65e965dd..b3d6c6323ff7c8819ca3d80a79f9eb05e48bbf42 100644
+--- a/src/builder/live/site.css
++++ b/src/builder/live/site.css
+@@ -19,6 +19,8 @@
+ @source '../dynamic/loop.tsx';
+ @source '../dynamic/menu.tsx';
+ @source '../dynamic/shop.tsx';
++@source '../dynamic/field.tsx';
++@source '../dynamic/content.tsx';
+ 
+ /* Per-device hiding (hideOnClass in sections.tsx). */
+ @source inline('@max-[640px]:hidden! @min-[640px]:@max-[1024px]:hidden! @min-[1024px]:hidden!');
+diff --git a/src/builder/types.ts b/src/builder/types.ts
+index 4f23de6d5edb5371f5a7a56f77b84090f71c8d3d..4cca80e6710368daa784a4750e28b97c3b63ea55 100644
+--- a/src/builder/types.ts
++++ b/src/builder/types.ts
+@@ -295,12 +295,21 @@ export interface KindDef {
+ }
+ 
+ /* ---------- Theme Builder: dynamic widgets (contract §11.4; same shapes as builder/host/contract.ts) ---------- */
++/** One entry of a content widget (DynSettings.rows). */
++export interface DynRow {
++  title?: string
++  text?: string
++  image?: string
++  href?: string
++}
++
+ /** Layout cell types that show site or post data (list: DYN_WIDGETS in dynamic/model.ts). */
+ export type DynWidget =
+   | 'site-logo' | 'site-title' | 'site-tagline' | 'nav-menu' | 'search-form' | 'copyright'
+   | 'post-title' | 'post-content' | 'post-excerpt' | 'post-image' | 'post-meta' | 'post-terms' | 'post-date' | 'post-author' | 'author-box' | 'post-nav' | 'post-comments' | 'custom-field'
+   | 'archive-title' | 'archive-desc' | 'search-query' | 'pagination'
+   | 'language-switcher' | 'plugin-widget'
++  | 'dual-heading' | 'dual-button' | 'team' | 'counter' | 'circle-progress' | 'star-rating' | 'social-share' | 'before-after' | 'toc' | 'flip-box' | 'data-table'
+   | 'shop-products' | 'shop-categories' | 'shop-add-to-cart' | 'shop-cart' | 'shop-mini-cart' | 'shop-notices' | 'shop-cart-page' | 'shop-checkout-page'
+   | 'product-title' | 'product-images' | 'product-price' | 'product-add-to-cart' | 'product-rating' | 'product-stock' | 'product-meta' | 'product-short-desc' | 'product-content' | 'product-tabs' | 'product-related' | 'product-upsells' | 'product-sale-badge'
+   | 'shop-archive-products' | 'shop-archive-title' | 'shop-archive-desc' | 'shop-breadcrumb'
+@@ -338,6 +347,22 @@ export interface DynSettings {
+   plugin?: string
+   /** plugin-widget: control id → value */
+   settings?: Record<string, string | number | boolean>
++  /** Content widgets (patch 0053): the main text, ≤ 300 characters */
++  text?: string
++  /** the highlighted part of the text, or the unit after a number, ≤ 300 */
++  accent?: string
++  /** a line under the text, ≤ 1000 */
++  sub?: string
++  /** people, buttons, photos or faces, ≤ 50 */
++  rows?: DynRow[]
++  /** counter, circle progress, star rating */
++  value?: number
++  /** circle progress, star rating: the full value; toc: the deepest heading level (2–4) */
++  max?: number
++  /** social-share */
++  networks?: string[]
++  /** data-table: a line per row, cells separated by |; the first line is the heading, ≤ 20000 */
++  table?: string
+   /** language-switcher: a select; shop-cart: the mini cart in a disclosure panel */
+   dropdown?: boolean
+   /** language-switcher */
+diff --git a/src/builder/variants/kit.tsx b/src/builder/variants/kit.tsx
+index 3810ce0001d6b7dd10d20c119d8b9e7477959927..15cf68f6049df21cabb25be942492fc9198171e9 100644
+--- a/src/builder/variants/kit.tsx
++++ b/src/builder/variants/kit.tsx
+@@ -10,6 +10,9 @@ import { cn, ease } from '../ui'
+ import { liveHref, useLive } from '../live/ctx'
+ import { LiveMenu } from '../live/ui'
+ import { t } from '../i18n'
++import { SOCIAL_NAMES, SocialIcon } from './social'
++
++export { SocialIcon }
+ 
+ /*
+  * Shared building blocks of the section designs (variants/*). Every visible text / image / icon is an
+@@ -313,57 +316,6 @@ export function chunk<T>(arr: T[], n: number): T[][] {
+ }
+ 
+ /* ---------- Social icons ---------- */
+-const SOCIAL: Record<string, ReactNode> = {
+-  instagram: (
+-    <>
+-      <rect x="3" y="3" width="18" height="18" rx="5" />
+-      <circle cx="12" cy="12" r="4" />
+-      <circle cx="17.5" cy="6.5" r=".6" fill="currentColor" />
+-    </>
+-  ),
+-  x: <path d="M4 4l6.6 8.8L4.3 20H6l5.4-6.1L16 20h4l-6.9-9.2L19 4h-1.7l-4.9 5.6L8 4H4z" fill="currentColor" stroke="none" />,
+-  twitter: <path d="M4 4l6.6 8.8L4.3 20H6l5.4-6.1L16 20h4l-6.9-9.2L19 4h-1.7l-4.9 5.6L8 4H4z" fill="currentColor" stroke="none" />,
+-  linkedin: (
+-    <>
+-      <rect x="3" y="3" width="18" height="18" rx="3" />
+-      <path d="M8 10.5V17M8 7.2v.1M12 17v-6.5M12 13.5c0-1.7 1-3 2.5-3s2.5 1 2.5 3V17" />
+-    </>
+-  ),
+-  youtube: (
+-    <>
+-      <rect x="2.5" y="5.5" width="19" height="13" rx="4" />
+-      <path d="M10.2 9.4v5.2l4.4-2.6z" fill="currentColor" />
+-    </>
+-  ),
+-  facebook: <path d="M14.5 8.2H17V4.6h-2.7c-2.6 0-4 1.6-4 4.1v2.1H8v3.5h2.3V21h3.6v-6.7h2.6l.5-3.5h-3.1V9.2c0-.6.3-1 1-1z" />,
+-  github: <path d="M9 19c-4 1.3-4-2-6-2.5m12 5v-3.4c0-1 .1-1.4-.5-2 2.8-.3 5.5-1.4 5.5-6a4.6 4.6 0 0 0-1.3-3.2 4.3 4.3 0 0 0-.1-3.2s-1-.3-3.4 1.3a11.6 11.6 0 0 0-6 0C6.8 2.4 5.8 2.7 5.8 2.7a4.3 4.3 0 0 0-.1 3.2A4.6 4.6 0 0 0 4.4 9.1c0 4.6 2.7 5.7 5.5 6-.6.6-.6 1.2-.5 2V21" />,
+-  tiktok: <path d="M14 3.5v11.2a3.7 3.7 0 1 1-3.7-3.7M14 3.5c.4 2.6 2.4 4.4 5 4.6" />,
+-  dribbble: (
+-    <>
+-      <circle cx="12" cy="12" r="9" />
+-      <path d="M8.5 3.7c3.6 4.6 5.7 10 6.6 16.5M3.1 10.6c5.3.3 10.1-.9 14.4-4.4M5.6 18.4c3-4.2 7.7-5.8 15.2-4.7" />
+-    </>
+-  ),
+-  behance: <path d="M3 7h5a2.5 2.5 0 0 1 0 5H3zm0 5h5.5a2.75 2.75 0 0 1 0 5.5H3zM14.5 8h5m-6 6.2h7.3a3.7 3.7 0 1 0-1 2.6" />,
+-  pinterest: (
+-    <>
+-      <circle cx="12" cy="12" r="9" />
+-      <path d="M11 9.5 8.5 21M10 15c4 1.5 7-1 7-4.5A5 5 0 0 0 7.5 9c0 1 .3 1.8.9 2.3" />
+-    </>
+-  ),
+-}
+-const SOCIAL_NAMES: Record<string, string> = { x: 'X', twitter: 'X', instagram: 'Instagram', linkedin: 'LinkedIn', youtube: 'YouTube', facebook: 'Facebook', github: 'GitHub', tiktok: 'TikTok', dribbble: 'Dribbble', behance: 'Behance', pinterest: 'Pinterest' }
+-
+-export function SocialIcon({ name, size = 18 }: { name: string; size?: number }) {
+-  const g = SOCIAL[name.toLowerCase()]
+-  if (!g) return <Globe size={size} strokeWidth={1.7} />
+-  return (
+-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+-      {g}
+-    </svg>
+-  )
+-}
+-
+ /**
+  * Social links from a field ("instagram, x, linkedin" or "instagram|https://…"), one selectable slot.
+  * `tile`: round / square tiles; otherwise bare icons.
+diff --git a/src/builder/variants/social.tsx b/src/builder/variants/social.tsx
+new file mode 100644
+index 0000000000000000000000000000000000000000..1008f64199ff59794d997bda9b696eb43dca7244
+--- /dev/null
++++ b/src/builder/variants/social.tsx
+@@ -0,0 +1,53 @@
++import type { ReactNode } from 'react'
++import { Globe } from 'lucide-react'
++
++const SOCIAL: Record<string, ReactNode> = {
++  instagram: (
++    <>
++      <rect x="3" y="3" width="18" height="18" rx="5" />
++      <circle cx="12" cy="12" r="4" />
++      <circle cx="17.5" cy="6.5" r=".6" fill="currentColor" />
++    </>
++  ),
++  x: <path d="M4 4l6.6 8.8L4.3 20H6l5.4-6.1L16 20h4l-6.9-9.2L19 4h-1.7l-4.9 5.6L8 4H4z" fill="currentColor" stroke="none" />,
++  twitter: <path d="M4 4l6.6 8.8L4.3 20H6l5.4-6.1L16 20h4l-6.9-9.2L19 4h-1.7l-4.9 5.6L8 4H4z" fill="currentColor" stroke="none" />,
++  linkedin: (
++    <>
++      <rect x="3" y="3" width="18" height="18" rx="3" />
++      <path d="M8 10.5V17M8 7.2v.1M12 17v-6.5M12 13.5c0-1.7 1-3 2.5-3s2.5 1 2.5 3V17" />
++    </>
++  ),
++  youtube: (
++    <>
++      <rect x="2.5" y="5.5" width="19" height="13" rx="4" />
++      <path d="M10.2 9.4v5.2l4.4-2.6z" fill="currentColor" />
++    </>
++  ),
++  facebook: <path d="M14.5 8.2H17V4.6h-2.7c-2.6 0-4 1.6-4 4.1v2.1H8v3.5h2.3V21h3.6v-6.7h2.6l.5-3.5h-3.1V9.2c0-.6.3-1 1-1z" />,
++  github: <path d="M9 19c-4 1.3-4-2-6-2.5m12 5v-3.4c0-1 .1-1.4-.5-2 2.8-.3 5.5-1.4 5.5-6a4.6 4.6 0 0 0-1.3-3.2 4.3 4.3 0 0 0-.1-3.2s-1-.3-3.4 1.3a11.6 11.6 0 0 0-6 0C6.8 2.4 5.8 2.7 5.8 2.7a4.3 4.3 0 0 0-.1 3.2A4.6 4.6 0 0 0 4.4 9.1c0 4.6 2.7 5.7 5.5 6-.6.6-.6 1.2-.5 2V21" />,
++  tiktok: <path d="M14 3.5v11.2a3.7 3.7 0 1 1-3.7-3.7M14 3.5c.4 2.6 2.4 4.4 5 4.6" />,
++  dribbble: (
++    <>
++      <circle cx="12" cy="12" r="9" />
++      <path d="M8.5 3.7c3.6 4.6 5.7 10 6.6 16.5M3.1 10.6c5.3.3 10.1-.9 14.4-4.4M5.6 18.4c3-4.2 7.7-5.8 15.2-4.7" />
++    </>
++  ),
++  behance: <path d="M3 7h5a2.5 2.5 0 0 1 0 5H3zm0 5h5.5a2.75 2.75 0 0 1 0 5.5H3zM14.5 8h5m-6 6.2h7.3a3.7 3.7 0 1 0-1 2.6" />,
++  pinterest: (
++    <>
++      <circle cx="12" cy="12" r="9" />
++      <path d="M11 9.5 8.5 21M10 15c4 1.5 7-1 7-4.5A5 5 0 0 0 7.5 9c0 1 .3 1.8.9 2.3" />
++    </>
++  ),
++}
++export const SOCIAL_NAMES: Record<string, string> = { x: 'X', twitter: 'X', instagram: 'Instagram', linkedin: 'LinkedIn', youtube: 'YouTube', facebook: 'Facebook', github: 'GitHub', tiktok: 'TikTok', dribbble: 'Dribbble', behance: 'Behance', pinterest: 'Pinterest' }
++
++export function SocialIcon({ name, size = 18 }: { name: string; size?: number }) {
++  const g = SOCIAL[name.toLowerCase()]
++  if (!g) return <Globe size={size} strokeWidth={1.7} />
++  return (
++    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
++      {g}
++    </svg>
++  )
++}

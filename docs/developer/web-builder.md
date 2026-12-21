@@ -150,13 +150,14 @@ are printed, best match first). **Popup Settings** in the template's row actions
 |---------|--------|
 | Opens | page load (after a delay), scroll depth, exit intent (the pointer leaves through the top; touch screens use the delay), click on `#id` / `.class` |
 | Shown | every page view, once per session, once per visitor, again after N days; raise **Version** to show it again to everyone |
-| Look | position (center, top, bottom), width, close on backdrop click (the close button and Esc always work) |
+| Layout | a window (center, top or bottom), a panel sliding in from the left or the right, full screen, or a notification in the corner |
+| Look | width, entrance animation (none, fade, slide, zoom; never for visitors who prefer reduced motion), close on backdrop click, no close button (Esc always works, and the button stays when nothing else visible closes the popup) |
 | Cookie banner | wait until the visitor has answered the Pursae Cookie banner (while Pursae Cookie is on) |
 
 The markup is the same for every visitor, so Pursae Cache keeps serving the page: the dialog is
 printed hidden before `</body>` with one inline script, and the visitor's choice is kept in the browser
 (`localStorage` / `sessionStorage`, key `wb-popup:<id>`), not in a cookie. The dialog traps focus, closes
-on Esc and gives focus back. A click trigger always opens the popup. While previewing a popup
+on Esc and gives focus back; a notification is not modal, so it takes no focus and the page stays usable. A click trigger always opens the popup. While previewing a popup
 (`?wb_template_preview=<id>`) only that popup shows, at once.
 
 ### Design tokens
@@ -204,6 +205,33 @@ post (text, escaped; lists are joined with a comma); `post.field-url` sets `href
 `<img>`) from a URL, link or image field. Hidden fields (`_name`), unset fields, password-protected
 posts and a site with Pursae Custom Fields off print nothing.
 
+In the editor the **Custom field** widget (Post group) inserts these slots: pick the field, show it as text,
+formatted text, an image, a link or a button, with a text before, after, or for an empty field.
+
+### Content widgets
+
+Any layout cell can hold a dual-colour heading, a dual button, a team, a counter, a circle progress, a star
+rating, share buttons, a before / after photo, a table of contents, a flip box or a data table. Their
+settings live in the cell and publish as plain markup. The counter, the before / after handle, the table of
+contents and the share links use the page runtime, which loads only on pages that need it; without
+JavaScript the number and both photos still show, and the table of contents stays hidden.
+
+Widgets of active plugins are listed in the same panel under their own category; see
+[Web Builder widgets](plugins/admin-ui.md#web-builder-widgets).
+
+### Form webhooks
+
+Settings › Web Builder › **Webhook URLs** (one per line, up to 10) receive every accepted form as JSON:
+
+```json
+{"event": "form.submitted", "page_id": 5, "page_url": "…", "section_id": "…", "form_title": "…",
+ "submission_id": 12, "submitted_at": "2026-12-22T10:00:00Z", "posted_data": {"email": "…"}}
+```
+
+Deliveries run in the job queue, are retried with backoff and reach public addresses only. With a **Webhook
+secret** each request carries `X-Pursae-Signature: sha256=<hex HMAC-SHA256(body, secret)>`. The visitor's IP
+address is not sent. Personal data exports and erasures cover the deliveries.
+
 ### Regenerating pages
 
 Settings › Web Builder › Regenerate pages lists how many pages were published by an older renderer (or
@@ -219,22 +247,17 @@ Not in the builder (yet):
 - **AI** — the upstream AI assistant, AI images and site cloning are stubbed out of the build; no
   AI request leaves the site. The design for a server-side proxy is in the contract (§9).
 - Archives of Pursae Custom Fields taxonomies are not routed, so conditions on them match nothing.
-- **Popup designer UI in the editor**: popups are designed like any template; their trigger and
-  frequency are set under Appearance › Theme Builder › Popup Settings (no panel in the editor yet), and
-  they show only with Hello Pursae.
-- **Custom field widget in the editor**: the `post.field` slot works in snapshots and the code widget;
-  the editor has no widget that inserts it yet.
-- **Form integrations** (mailing lists, webhooks, CRMs, auto-replies) and **payments**. Forms keep their
-  designed fields (no field editor); recipients, messages and the redirect are set per site under
-  Settings › Web Builder (or per form through the `formTo`, `formCc`, `formSuccess`, `formError`,
-  `formRedirect` section content keys), and submissions are stored and listed there.
+- **Form fields**: forms keep their designed fields (no field editor, conditional or file fields). There are no
+  ready-made mailing list or CRM connections beyond webhooks, no auto-replies and no **payments**. Recipients,
+  messages and the redirect are set per site under Settings › Web Builder (or per form through the `formTo`,
+  `formCc`, `formSuccess`, `formError`, `formRedirect` section content keys), and submissions are stored and
+  listed there.
 - Pursae Commerce: product templates and widgets exist (Theme Builder), but not a product loop
   card designed widget by widget (the products grid uses the store's own cards), filters or the
   account page as a widget.
-- **Global classes** and a colour picker in the editor that writes design tokens (popups, design
-  kits and the site style do exist, see Popups and Site style above and [code sections](web-builder-code-sections.md)):
-  the tokens themselves exist (below), but the editor's own colour and font fields still write fixed
-  values; use `var(--wb-color-primary)` in custom CSS or an HTML section to follow a token.
+- A colour picker in the editor that writes design tokens: the tokens themselves exist (below), but the
+  editor's own colour and font fields still write fixed values; use a global class or
+  `var(--wb-color-primary)` in custom CSS to follow one. Breakpoints are fixed.
 - A setup wizard and a template library beyond saved sections. (The builder menu has **Revisions** — restore loads a published version as your draft — **Schedule publish**, and in a popup template **Popup settings**; builder revisions are pruned to the newest 50 per page, Settings › Web Builder › Revisions to keep.)
 
 These come back as later features. The previous builder and its data were removed in the release
@@ -378,6 +401,9 @@ the build loudly.
 - `0024-basic-seam` — Basic mode shows a code section as named blocks (the elements seam's `Basic`
   panel and `summary` row) instead of its HTML code and Head code fields; the panel is
   `builder/host/elements/BasicCode.tsx`.
+
+- `0052-field-plugin-widgets` — the custom field widget and the widgets of plugins in the panel.
+- `0053-content-widgets` — the content widgets (`dynamic/content.tsx`) and their runtime parts.
 
 (`0003`, the AI seam, is reserved for when AI comes back.) Change a patch by editing the patched
 copy, regenerating the diff against the pinned upstream and rebuilding.

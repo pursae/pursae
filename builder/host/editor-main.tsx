@@ -23,9 +23,12 @@ import { SiteSettingsDialog, SiteSettingsMenuRow } from './SiteSettingsDialog'
 import { PageToolsController } from './page-tools'
 import { PageToolsDialog, PageToolsMenuRow } from './PageToolsDialog'
 import { PopupController, RevisionsController } from './tools'
-import { PopupDialog, PopupMenuRow, RevisionsDialog, RevisionsMenuRow, ScheduleDialog, ScheduleMenuRow } from './HostToolsDialogs'
+import { PopupDialog, PopupMenuRow, RevisionsDialog, RevisionsMenuRow, ScheduleDialog, ScheduleMenuRow, UiThemeMenuRow } from './HostToolsDialogs'
 import { installElements } from './elements'
 import { SiteParts } from './SiteParts'
+import { initUiTheme } from './ui-theme'
+
+initUiTheme()
 
 function mountPoint(): HTMLElement {
   let el = document.getElementById('root')
@@ -117,6 +120,7 @@ async function boot() {
       {popup && <PopupMenuRow c={popup} close={close} />}
       <ScheduleMenuRow c={host.schedule} close={close} />
       <RevisionsMenuRow c={revisions} close={close} />
+      <UiThemeMenuRow close={close} />
     </>
   )
   setHost(host)

@@ -195,7 +195,18 @@ func (s *Server) wbRESTForm(c *gin.Context, r *restRequest) {
 			stored = nil
 		}
 	}
-	if err := s.wbFormMail(ctx, p, link, schema, clean, clientIP(c)); err != nil {
+	var subID, userID int64
+	if stored != nil {
+		subID = stored.ID
+	}
+	if u := currentUser(c); u != nil {
+		userID = u.ID
+	}
+	mailErr := s.wbFormMail(ctx, p, link, schema, clean, clientIP(c))
+	if mailErr == nil || stored != nil { // accepted; otherwise the visitor is asked to send it again
+		s.wbFormWebhooks(ctx, p, link, schema, clean, subID, userID)
+	}
+	if err := mailErr; err != nil {
 		slog.Error("web builder form: mail", "post", p.ID, "section", schema.SectionID, "err", err)
 		if stored == nil {
 			finish(wbFormFailed, nil)

@@ -48,6 +48,16 @@
 <p class="description">A path (or full URL) on this site to open after a form was sent. Leave empty to stay on the page.</p></td>
 </tr>
 <tr>
+<th scope="row"><label for="web_builder_form_webhooks">Webhook URLs</label></th>
+<td><textarea name="web_builder_form_webhooks" id="web_builder_form_webhooks" rows="3" class="large-text code" placeholder="https://example.com/hook">{{.FormWebhooks}}</textarea>
+<p class="description">Each submitted form is sent as JSON to these addresses, one per line (at most 10). Connect a CRM or an email marketing service here, for example through Zapier or Make.</p></td>
+</tr>
+<tr>
+<th scope="row"><label for="web_builder_form_webhook_secret">Webhook secret</label></th>
+<td><input name="web_builder_form_webhook_secret" type="password" id="web_builder_form_webhook_secret" value="" class="regular-text code" autocomplete="new-password" />
+<p class="description">{{if .FormSecretSet}}A secret is saved. Leave empty to keep it.{{else}}Optional: signs each request in the X-Pursae-Signature header.{{end}}</p></td>
+</tr>
+<tr>
 <th scope="row">Submissions</th>
 <td><label for="web_builder_form_store"><input name="web_builder_form_store" type="checkbox" id="web_builder_form_store" value="1"{{if .FormStore}} checked="checked"{{end}} /> Keep every submitted form in the database</label>
 <p class="description">A message stays listed below even when the email cannot be delivered.</p></td>

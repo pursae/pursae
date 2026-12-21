@@ -99,7 +99,7 @@ func wbCellDefs(d *store.WebBuilderDoc) map[string]wbCell {
 // wbItemSlot reports whether a slot belongs to the item-bound widgets of this file.
 func wbItemSlot(slot webbuilder.SlotName) bool {
 	n := string(slot)
-	return strings.HasPrefix(n, "shop.") || strings.HasPrefix(n, "product.") || slot == webbuilder.SlotSiteLanguages
+	return strings.HasPrefix(n, "shop.") || strings.HasPrefix(n, "product.") || slot == webbuilder.SlotSiteLanguages || slot == webbuilder.SlotPluginWidget
 }
 
 // wbLightShopSlots need no store stylesheet or script (a header cart icon on every page).
@@ -287,6 +287,14 @@ func (e *wbSlotEnv) shopHTML(slot webbuilder.SlotName, a webbuilder.SlotArgs) (s
 	if slot == webbuilder.SlotSiteLanguages {
 		out := e.languages(a)
 		return out, out != ""
+	}
+	if slot == webbuilder.SlotPluginWidget {
+		d := e.cell(a)
+		if d.Plugin == "" {
+			return "", false
+		}
+		out, ok := s.renderPluginWidget(e.ctx, d.Plugin, d.Settings)
+		return out, ok && strings.TrimSpace(out) != ""
 	}
 	if !s.gooOn() {
 		return "", false

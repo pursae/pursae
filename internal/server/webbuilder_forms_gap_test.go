@@ -278,3 +278,60 @@ func TestWebBuilderFormSubmissionsScreen(t *testing.T) {
 }
 
 func strconvI(n int64) string { return strconv.FormatInt(n, 10) }
+
+// Webhooks: each accepted submission is queued once per URL, signed with the stored secret, without
+// the visitor's IP; refused submissions queue nothing.
+func TestWebBuilderFormWebhooks(t *testing.T) {
+	if got := wbFormWebhookURLs("https://a.test/x\n ftp://b.test\nnot a url\nhttps://a.test/x\nhttp://c.test"); len(got) != 2 || got[1] != "http://c.test" {
+		t.Fatalf("urls = %v", got)
+	}
+	w := wbformStart(t)
+	ctx := context.Background()
+	jobs := func() (out []gontactWebhookJobPayload) {
+		rows, err := w.srv.store.Pool.Query(ctx, `SELECT payload FROM jobs WHERE name = $1 ORDER BY id`, gontactWebhookJob)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var raw []byte
+			var p gontactWebhookJobPayload
+			if err := rows.Scan(&raw); err != nil || json.Unmarshal(raw, &p) != nil {
+				t.Fatalf("job: %v %s", err, raw)
+			}
+			out = append(out, p)
+		}
+		return out
+	}
+	send := func(email string) {
+		w.submit(t, nil, w.page.ID, wbfNewsletter, url.Values{"email": {email}}, true)
+	}
+	send("bob@example.test")
+	if n := len(jobs()); n != 0 {
+		t.Fatalf("%d deliveries without a URL", n)
+	}
+	if err := w.srv.settings.Set(ctx, map[string]any{wbFormWebhookOption: "https://a.example.test/h\nhttps://b.example.test/h", wbFormWebhookSecretOption: "s3"}); err != nil {
+		t.Fatal(err)
+	}
+	send("not-an-address")
+	if n := len(jobs()); n != 0 {
+		t.Fatalf("%d deliveries of an invalid submission", n)
+	}
+	send("carl@example.test")
+	got := jobs()
+	if len(got) != 2 || got[0].URL != "https://a.example.test/h" || got[0].Secret != "s3" || got[0].Event != wbFormWebhookEvent || len(got[0].EmailFields) != 1 {
+		t.Fatalf("deliveries: %+v", got)
+	}
+	var body map[string]any
+	if err := json.Unmarshal([]byte(got[0].Body), &body); err != nil {
+		t.Fatal(err)
+	}
+	if posted, _ := body["posted_data"].(map[string]any); posted["email"] != "carl@example.test" || body["section_id"] != wbfNewsletter || body["submission_id"] == float64(0) {
+		t.Errorf("body: %v", body)
+	}
+	for k := range body {
+		if k == "ip" || k == "remote_ip" {
+			t.Errorf("the visitor's IP is sent as %s: %s", k, got[0].Body)
+		}
+	}
+}

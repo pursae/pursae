@@ -621,6 +621,8 @@ var enums = map[string]map[string]bool{
 	"hoverOn":     toSet([]string{"self", "items"}),
 	"kind":        toSet(SectionKinds),
 	"dynTag":      toSet(DynTags),
+	"dynFieldAs":  toSet(DynFieldAs),
+	"dynNetwork":  toSet(ShareNetworks),
 	"dynSize":     toSet(DynImageSizes),
 	"dynField":    toSet(DynMetaFields),
 	"menuLayout":  toSet(DynMenuLayouts),

@@ -124,3 +124,42 @@ func TestWebBuilderRESTPopupSettings(t *testing.T) {
 		t.Errorf("subscriber: %d", code)
 	}
 }
+
+// Layouts: a notification is no modal dialog and has no backdrop; settings stored before layouts
+// existed read as the old centred window; the × button stays when nothing else closes the popup.
+func TestWebBuilderPopupLayouts(t *testing.T) {
+	old := webbuilder.ParsePopup(`{"trigger":"load","delay":2,"scroll":50,"selector":"","frequency":"session","days":7,"version":1,"position":"center","width":640,"overlay":true,"afterConsent":true}`)
+	if old.Layout != webbuilder.PopupLayoutModal || old.Animation != webbuilder.PopupAnimNone || !old.ShowsClose() {
+		t.Fatalf("old settings: %+v", old)
+	}
+	srv, _, _ := wbtfStart(t)
+	draw := func(change func(*webbuilder.PopupSettings)) string {
+		st := webbuilder.DefaultPopupSettings()
+		change(&st)
+		if msg := webbuilder.ValidatePopup(st); msg != "" {
+			t.Fatal(msg)
+		}
+		return srv.wbPopupHTML(&wbPopup{id: 7, settings: st, filled: wbFilled{html: "x"}})
+	}
+	for _, l := range webbuilder.PopupLayouts {
+		h := draw(func(s *webbuilder.PopupSettings) { s.Layout = l; s.Animation = "slide"; s.HideClose = true })
+		note := l == webbuilder.PopupLayoutNotification
+		if !strings.Contains(h, "wb-popup-l-"+l) || !strings.Contains(h, "wb-popup-a-slide") {
+			t.Errorf("%s: classes missing: %s", l, h)
+		}
+		if strings.Contains(h, "aria-modal") == note || strings.Contains(h, "wb-popup-backdrop") == note {
+			t.Errorf("%s: modal markup: %s", l, h)
+		}
+		if closes := note || l == webbuilder.PopupLayoutFullscreen; strings.Contains(h, "wb-popup-x") != closes {
+			t.Errorf("%s: close button: %s", l, h)
+		}
+	}
+	if h := draw(func(s *webbuilder.PopupSettings) { s.HideClose = true; s.Overlay = false }); !strings.Contains(h, "wb-popup-x") {
+		t.Error("a popup without any visible way to close it")
+	}
+	bad := webbuilder.DefaultPopupSettings()
+	bad.Layout = `x" onload="`
+	if webbuilder.ValidatePopup(bad) == "" {
+		t.Error("a bad layout is accepted")
+	}
+}

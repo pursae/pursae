@@ -394,6 +394,8 @@ type wbSettingsData struct {
 	FormError       string
 	FormRedirect    string
 	FormStore       bool
+	FormWebhooks    string
+	FormSecretSet   bool // the secret itself is never printed
 	RegenerateURL   string
 	TokenFields     []wbTokenField
 	Submissions     []wbSubmissionRow
@@ -425,7 +427,8 @@ func (s *Server) wbSettingsScreen(c *gin.Context) {
 	d := wbSettingsData{Nonce: s.nonce(c, wbSettingsNonce), OptionPage: pluginSettingsSlug + wbSettingsPage,
 		Types: s.wbPostTypeChoices(ctx), RendererVersion: webbuilder.RendererVersion, RevisionsKeep: s.wbRevisionsKeep(),
 		FormTo: s.settings.String(wbFormToOption), FormCc: s.settings.String(wbFormCcOption), FormSuccess: s.settings.String(wbFormSuccessOption),
-		FormError: s.settings.String(wbFormFailureOption), FormRedirect: s.settings.String(wbFormRedirectOption), FormStore: s.wbFormStoreOn()}
+		FormError: s.settings.String(wbFormFailureOption), FormRedirect: s.settings.String(wbFormRedirectOption), FormStore: s.wbFormStoreOn(),
+		FormWebhooks: s.settings.String(wbFormWebhookOption), FormSecretSet: s.settings.String(wbFormWebhookSecretOption) != ""}
 	d.RegenerateURL = wbSettingsURL + "&regenerate-frame=1"
 	d.TokenFields = s.wbTokenFields()
 	s.wbLoadSubmissions(c, &d)
@@ -474,13 +477,19 @@ func (s *Server) wbSettingsSave(c *gin.Context) {
 			revKeep = min(n, wbRevisionsKeepMax)
 		}
 	}
+	hooks := wbFormWebhookURLs(c.PostForm(wbFormWebhookOption))
+	secret := strings.TrimSpace(c.PostForm(wbFormWebhookSecretOption))
+	if secret == "" && len(hooks) > 0 {
+		secret = s.settings.String(wbFormWebhookSecretOption) // left empty: keep it; no URL left: forget it
+	}
 	if err := s.settings.Set(ctx, map[string]any{wbPostTypesOption: strings.Join(keep, ","), wbRevisionsKeepOption: revKeep,
 		wbFormToOption:       strings.Join(webbuilder.FormAddresses(c.PostForm(wbFormToOption)), ", "),
 		wbFormCcOption:       strings.Join(webbuilder.FormAddresses(c.PostForm(wbFormCcOption)), ", "),
 		wbFormSuccessOption:  wbFormLine(c.PostForm(wbFormSuccessOption)),
 		wbFormFailureOption:  wbFormLine(c.PostForm(wbFormFailureOption)),
 		wbFormRedirectOption: strings.TrimSpace(c.PostForm(wbFormRedirectOption)),
-		wbFormStoreOption:    c.PostForm(wbFormStoreOption) != ""}); err != nil {
+		wbFormWebhookOption:  strings.Join(hooks, "\n"), wbFormWebhookSecretOption: secret,
+		wbFormStoreOption: c.PostForm(wbFormStoreOption) != ""}); err != nil {
 		c.String(http.StatusInternalServerError, internalError(c, err))
 		return
 	}

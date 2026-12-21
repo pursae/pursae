@@ -10,6 +10,21 @@ under a new `## [x.y.z] - YYYY-MM-DD` heading, which `tools/release.sh` publishe
 
 ## [Unreleased]
 
+### Added
+
+- **Web Builder: eleven content widgets.** Dual-colour heading, dual button, team, counter, circle progress, star
+  rating, social share, before / after photo, table of contents, flip box and data table, on any page.
+- **Web Builder: custom field widget.** Shows a Pursae Custom Fields value as text, formatted text, an image, a
+  link or a button, with text before, after, or for an empty field.
+- **Web Builder: plugin widgets in the editor.** Widgets registered with `wpgo.RegisterBuilderWidget` are listed
+  in the Widgets panel, edited there and rendered on published pages. They can set a category and a version.
+- **Popups: layouts and animations.** A popup can be a window, a panel from the left or right, full screen or a
+  notification that leaves the page usable, with a fade, slide or zoom. Existing popups look as before.
+- **Web Builder: light mode.** The builder menu switches the editor's interface between dark and light. The page
+  keeps its own colours, and the browser remembers the choice.
+- **Web Builder forms: webhooks.** Settings › Web Builder sends each submitted form as JSON to up to 10
+  addresses, optionally signed.
+
 ### Changed
 
 - **Headless REST API: a bad `page` is an error.** `GET /pursae/v1/headless/entries/{uid}` answers 400

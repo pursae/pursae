@@ -80,7 +80,7 @@ describe('RevisionsController', () => {
 })
 
 describe('PopupController', () => {
-  const base: PopupSettings = { trigger: 'load', delay: 2, scroll: 50, selector: '', frequency: 'session', days: 7, version: 1, position: 'center', width: 640, overlay: true, afterConsent: true }
+  const base: PopupSettings = { trigger: 'load', delay: 2, scroll: 50, selector: '', frequency: 'session', days: 7, version: 1, position: 'center', width: 640, overlay: true, afterConsent: true, layout: 'modal', animation: 'none', hideClose: false }
 
   it('validates like the server', () => {
     expect(popupProblem(base)).toBe('')

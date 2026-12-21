@@ -184,6 +184,28 @@ func TestPluginUIAdminPageDashboardMetaBoxAndBlock(t *testing.T) {
 	if html, ok := srv.renderPluginWidget(ctx, "ui-demo/badge", map[string]any{"text": "WB"}); !ok || !strings.Contains(html, ">WB</span>") {
 		t.Errorf("builder widget = %q %v", html, ok)
 	}
+	// On a published page: the placeholder names the cell, the settings come from the stored doc.
+	list := srv.pluginWidgetList()
+	if len(list) != 1 || list[0].Type != "ui-demo/badge" || list[0].Title != "Gopher Badge" || list[0].Category != "Gopher" || list[0].Version != "1.0.0" {
+		t.Fatalf("plugin widgets = %+v", list)
+	}
+	src := `<div data-wb-slot="plugin.widget" data-wb-item="c_1"></div>`
+	d := &store.WebBuilderDoc{PostID: 987654, Rev: 1, Doc: json.RawMessage(`{"sections":[{"id":"s1","kind":"layout","items":[
+		{"id":"c_1","title":"plugin-widget","text":"","dyn":{"plugin":"ui-demo/badge","settings":{"text":"Stored","nope":"x"}}}]}]}`)}
+	draw := func() string {
+		return wbExec(t, src, &wbSlotResolver{env: &wbSlotEnv{s: srv, ctx: ctx, v: &siteView{}, doc: d}})
+	}
+	if out := draw(); !strings.Contains(out, ">Stored</span>") {
+		t.Errorf("plugin widget not drawn from the stored doc: %s", out)
+	}
+	// Nothing, and no error, while the plugin is off.
+	srv.pluginRT().Unload(ctx, m.Slug)
+	if out := draw(); strings.Contains(out, "Stored") || strings.Contains(out, "ui-demo") {
+		t.Errorf("widget of an inactive plugin drawn: %s", out)
+	}
+	if list := srv.pluginWidgetList(); list == nil || len(list) != 0 {
+		t.Errorf("widgets of an inactive plugin listed: %+v", list)
+	}
 }
 
 // An untouched optional color field must save as "", not as the black a bare <input type="color">

@@ -696,6 +696,19 @@ const tr: Record<string, string> = {
   "“{title}” can also show on: {where}.": "“{title}” da şurada görünebilir: {where}.", // i18n-ignore
   "“{title}” can show on some of the same views.": "“{title}” da aynı görünümlerin bazılarında görünebilir.", // i18n-ignore
   "Shows on:": "Görünür:", // i18n-ignore
+  "Window": "Pencere", // i18n-ignore
+  "Panel from the left": "Soldan açılan panel", // i18n-ignore
+  "Panel from the right": "Sağdan açılan panel", // i18n-ignore
+  "Full screen": "Tam ekran", // i18n-ignore
+  "Notification in the corner": "Köşede bildirim", // i18n-ignore
+  "None": "Yok", // i18n-ignore
+  "Fade": "Belirme", // i18n-ignore
+  "Slide": "Kayma", // i18n-ignore
+  "Zoom": "Yakınlaşma", // i18n-ignore
+  "Animation": "Animasyon", // i18n-ignore
+  "Hide the close button": "Kapatma düğmesini gizle", // i18n-ignore
+  "Light mode": "Açık mod", // i18n-ignore
+  "Dark mode": "Koyu mod", // i18n-ignore
 }
 
 export default tr

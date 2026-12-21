@@ -1,0 +1,693 @@
+diff --git a/src/builder/Builder.tsx b/src/builder/Builder.tsx
+index 2721da49096751e19f16d655408e8df85762daf5..9a80c3733d4babce854021a3ccf85f8c3eb62661 100644
+--- a/src/builder/Builder.tsx
++++ b/src/builder/Builder.tsx
+@@ -197,7 +197,7 @@ export default function Builder() {
+       if (p.items && !p.section) section = { ...section, items: p.items.map((it, i) => ({ ...section.items[i % Math.max(1, section.items.length)], ...it, id: uid('i') })) }
+       if (p.variant && !p.section) section = applyVariant(section, p.variant)
+       // A dynamic widget added to the page: a one-cell container holding it.
+-      if (isDynWidget(p.cell) && section.kind === 'layout' && section.items[0]) section = { ...section, items: [{ ...section.items[0], title: p.cell, text: '', dyn: dynDefaults(p.cell) }, ...section.items.slice(1)] }
++      if (isDynWidget(p.cell) && section.kind === 'layout' && section.items[0]) section = { ...section, items: [{ ...section.items[0], title: p.cell, text: '', dyn: p.dyn ?? dynDefaults(p.cell) }, ...section.items.slice(1)] }
+       dispatch({ type: 'insert', section, index: at })
+       setFlags((f) => ({ ...f, section: true }))
+       setInsertAt(null)
+diff --git a/src/builder/StudioPanel.tsx b/src/builder/StudioPanel.tsx
+index 3c4b0fd7b97041f3d0653808ea3efac7f409f505..f5b58515eccde33f678f15a53b2eaade7fb148c1 100644
+--- a/src/builder/StudioPanel.tsx
++++ b/src/builder/StudioPanel.tsx
+@@ -1,4 +1,4 @@
+-import { Fragment, useEffect, useState, type ReactNode } from 'react'
++import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react'
+ import { AnimatePresence, motion } from 'motion/react'
+ import {
+   AlignCenter,
+@@ -33,7 +33,8 @@ import { LinkField } from './LinkField'
+ import { RichField, richKind } from './RichText'
+ import { isRich } from './rich'
+ import { parentSelection, restoreEl, toggleHideSelection } from './selectionActions'
+-import { hostTemplate } from './host'
++import type { PluginWidgetInfo } from './dynamic/types'
++import { getHost, hostTemplate } from './host'
+ import { useDynamic } from './dynamic/ctx'
+ import { CardContentTab } from './CardInspector'
+ import { DesignRow, LibraryButton } from './variants/VariantControls'
+@@ -43,7 +44,7 @@ import type { CellType, CornerId, Device, Payload, Section, Selection } from './
+ import { Toggle, cn, ease, spring } from './ui'
+ import { intlLocale, t } from './i18n'
+ import { DynSectionPanel } from './dynamic/inspector'
+-import { cellTypeOptions, isDynWidget } from './dynamic/model'
++import { cellTypeOptions, isDynWidget, pluginWidgetEntries } from './dynamic/model'
+ import { elementsSeam } from './elementsSeam'
+ import { followStyle, sameStyle, styleOf, useSiteStyleSeam } from './siteStyleHost'
+ 
+@@ -136,6 +137,11 @@ function Widgets() {
+   const [q, setQ] = useState('')
+   const [closed, setClosed] = useState<string[]>([])
+   const drag = useDragAdd()
++  const plugins = useMemo(() => {
++    const by = new Map<string, PluginWidgetInfo[]>()
++    for (const p of getHost().pluginWidgets ?? []) by.set(p.category ?? '', [...(by.get(p.category ?? '') ?? []), p])
++    return [...by].sort(([a], [z]) => a.localeCompare(z)).map(([title, list]) => ({ title, items: pluginWidgetEntries(list) }))
++  }, [])
+   const query = q.trim().toLocaleLowerCase(intlLocale())
+   return (
+     <div className="pb-6">
+@@ -145,7 +151,8 @@ function Widgets() {
+           <input id="widget-search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('Search widgets…')} className="w-full bg-transparent text-[12px] text-ink-100 outline-none placeholder:text-ink-500" />
+         </label>
+       </div>
+-      {WIDGET_GROUPS.filter((g) => {
++      {WIDGET_GROUPS.flatMap((g) => (g.dynamic === 'plugin' ? plugins.map((p) => ({ ...g, title: p.title || g.title, items: p.items as typeof g.items })) : [g])).filter((g) => {
++        if (g.dynamic === 'plugin') return true
+         // Shop and Product widgets need Pursae Commerce (a product widget can show a chosen product on any page);
+         // Product archive widgets, like Post / Archive / Search, a template's view.
+         if (!g.dynamic || g.dynamic === 'site') return true
+diff --git a/src/builder/dynamic/field.tsx b/src/builder/dynamic/field.tsx
+new file mode 100644
+index 0000000000000000000000000000000000000000..ae5c7ccddd6721c585f71bcfb7312837e0e30aa7
+--- /dev/null
++++ b/src/builder/dynamic/field.tsx
+@@ -0,0 +1,114 @@
++import { createElement, useEffect, useState, type CSSProperties, type ReactNode } from 'react'
++import { Braces, Puzzle } from 'lucide-react'
++import { getHost } from '../host'
++import { t } from '../i18n'
++import type { DynSettings } from '../types'
++import type { DynMode } from './ctx'
++import { cleanHtml } from './format'
++
++/*
++ * The custom field widget and the plugin widget (patch 0052). A custom field prints the post.field*
++ * placeholders with data-wb-field; a plugin widget prints plugin.widget with data-wb-item, and the
++ * server renders it from the stored doc's settings for every request.
++ */
++
++type P = Record<string, unknown>
++
++export const FIELD_RE = /^[A-Za-z0-9_-]{1,64}$/
++const PRIMARY: CSSProperties = { background: 'var(--btn-bg)', color: 'var(--btn-fg)', borderRadius: 'var(--r-btn)' }
++const BUTTON = 'inline-flex h-11 items-center justify-center px-5 text-[14.5px] font-semibold'
++
++function Note({ icon, children }: { icon: ReactNode; children: ReactNode }) {
++  return (
++    <p className="flex items-center gap-2 p-4 text-[14px]" style={{ border: '1.5px dashed var(--line)', borderRadius: 'var(--r-card)', color: 'var(--muted)' }}>
++      {icon}
++      {children}
++    </p>
++  )
++}
++
++export function CustomField({ m, d, editing }: { m: DynMode; d: DynSettings; editing: boolean }) {
++  const name = d.field ?? ''
++  if (!FIELD_RE.test(name)) return editing ? <Note icon={<Braces size={16} aria-hidden />}>{t('Choose a custom field')}</Note> : null
++  const as = d.as ?? 'text'
++  const f = m.post?.fields?.find((x) => x.name === name)
++  const slot = as === 'html' ? 'post.field-html' : as === 'text' ? 'post.field' : 'post.field-url'
++  const value = as === 'html' ? f?.html : as === 'text' ? f?.text : f?.url
++  const ref: P = m.ph ? { 'data-wb-field': name } : {}
++  const prefix = d.prefix ? `${d.prefix} ` : ''
++  const suffix = d.suffix ? ` ${d.suffix}` : ''
++  const empty = (d.empty ?? '').slice(0, 200)
++
++  const body = (p: P) => {
++    if (as === 'html') return <div {...p} {...(m.ph ? { 'data-wb-slot': slot } : { dangerouslySetInnerHTML: { __html: cleanHtml(value ?? '') } })} />
++    if (as === 'image') {
++      const src: P = m.ph ? { ...ref, 'data-wb-slot': slot } : { src: value }
++      return (
++        <div {...p}>
++          <img alt={d.prefix ?? ''} loading="lazy" className="block w-full object-cover" {...src} style={{ borderRadius: 'inherit', aspectRatio: d.ratio || undefined }} />
++        </div>
++      )
++    }
++    if (as === 'link' || as === 'button') {
++      const href: P = m.ph ? { ...ref, 'data-wb-slot': slot } : { href: value }
++      const label = d.button ? d.button : m.ph ? <span {...ref} data-wb-slot="post.field" /> : f?.text || value
++      return (
++        <p {...p}>
++          <a {...href} className={as === 'button' ? BUTTON : 'underline underline-offset-4'} style={as === 'button' ? PRIMARY : undefined}>
++            {label}
++          </a>
++        </p>
++      )
++    }
++    const tag = d.tag && /^(h[1-6]|p|div|span)$/.test(d.tag) ? d.tag : 'p'
++    return createElement(tag, p, prefix, <span key="v" {...(m.ph ? { ...ref, 'data-wb-slot': slot } : { children: value })} />, suffix)
++  }
++
++  if (m.ph) {
++    return (
++      <>
++        {body({ ...ref, 'data-wb-if': slot })}
++        {empty && (
++          <p {...ref} data-wb-if-not={slot}>
++            {empty}
++          </p>
++        )}
++      </>
++    )
++  }
++  if (value) return body({})
++  if (empty) return <p>{empty}</p>
++  return editing ? <Note icon={<Braces size={16} aria-hidden />}>{t('{name} is empty here', { name: f?.label || name })}</Note> : null
++}
++
++/** A plugin's widget. In the editor its HTML comes from the server, drawn again when a setting changes. */
++export function PluginWidget({ m, d, itemId, editing }: { m: DynMode; d: DynSettings; itemId: string; editing: boolean }) {
++  const type = d.plugin ?? ''
++  const settings = JSON.stringify(d.settings ?? {})
++  const [state, setState] = useState<{ html: string; failed: boolean }>({ html: '', failed: false })
++  const live = m.live
++  useEffect(() => {
++    const draw = getHost().renderPluginWidget
++    if (live || !type || !draw) return
++    const ac = new AbortController()
++    const timer = window.setTimeout(() => {
++      draw(type, JSON.parse(settings) as Record<string, unknown>, ac.signal).then(
++        (html) => !ac.signal.aborted && setState({ html: cleanHtml(html), failed: false }),
++        () => !ac.signal.aborted && setState({ html: '', failed: true }),
++      )
++    }, 250)
++    return () => {
++      window.clearTimeout(timer)
++      ac.abort()
++    }
++  }, [live, type, settings])
++  if (m.ph) return <div data-wb-slot="plugin.widget" data-wb-item={itemId} />
++  if (state.html) return <div dangerouslySetInnerHTML={{ __html: state.html }} />
++  if (!editing) return null
++  const title = getHost().pluginWidgets?.find((p) => p.type === type)?.title
++  return (
++    <Note icon={<Puzzle size={16} aria-hidden />}>
++      {!type ? t('Choose a plugin widget') : !title ? t('The plugin of this widget is not active: {type}', { type }) : state.failed ? t('{name} could not be drawn', { name: title }) : title}
++    </Note>
++  )
++}
+diff --git a/src/builder/dynamic/inspector.tsx b/src/builder/dynamic/inspector.tsx
+index acd0bf8191ab5471c88510446f188cdf395b5127..106c17767f9c61475334754684df1ef4b80f5c49 100644
+--- a/src/builder/dynamic/inspector.tsx
++++ b/src/builder/dynamic/inspector.tsx
+@@ -2,12 +2,14 @@ import type { ReactNode } from 'react'
+ import { useB } from '../store'
+ import type { DynSettings, DynWidget, Item, Section } from '../types'
+ import { Toggle, cn } from '../ui'
+-import { Ctl, Panel, Select, Slider, inputCls } from '../StudioPanel'
++import { ColorInput, Ctl, Panel, Select, Slider, inputCls } from '../StudioPanel'
+ import { t } from '../i18n'
+ import { useDynamic } from './ctx'
+ import { CONTENT_LOGO_SOURCE, CONTENT_MENU } from './menu'
+-import { BURGER_WIDTHS, DYN_DEFS, burgerWidth, isDynWidget, isShopWidget, loopQuery } from './model'
++import { BURGER_WIDTHS, DYN_DEFS, burgerWidth, isDynWidget, isShopWidget, loopQuery, pluginDefaults } from './model'
+ import { ShopCellPanel } from './shop-inspector'
++import { FIELD_RE } from './field'
++import { getHost } from '../host'
+ import { DATE_FORMAT_RE } from './format'
+ 
+ /* Studio inspector panels of the Theme Builder: dynamic widget settings, the loop query and the nav / footer binding. */
+@@ -40,6 +42,8 @@ export function DynCellPanel({ s, item }: { s: Section; item: Item }) {
+   const locations = ctx.locations.length ? ctx.locations : [{ slug: 'primary', name: t('Primary menu') }]
+   const taxes = [...new Set(['category', 'post_tag', d.tax ?? 'category'])]
+   const taxLabel = (x: string) => (x === 'category' ? t('Categories') : x === 'post_tag' ? t('Tags') : x)
++  if (w === 'plugin-widget') return <PluginPanel d={d} set={set} />
++  if (w === 'custom-field') return <FieldPanel d={d} set={set} />
+   return (
+     <Panel title={DYN_DEFS[w].label}>
+       {has(w, ['site-title', 'site-tagline', 'post-title', 'archive-title', 'search-query']) && (
+@@ -180,6 +184,120 @@ export function DynCellPanel({ s, item }: { s: Section; item: Item }) {
+   )
+ }
+ 
++type SetDyn = (patch: Partial<DynSettings>, key?: string) => void
++
++function FieldPanel({ d, set }: { d: DynSettings; set: SetDyn }) {
++  const ctx = useDynamic()
++  const known = new Map<string, string>()
++  for (const p of [ctx.post, ...ctx.posts]) for (const f of p?.fields ?? []) if (!known.has(f.name)) known.set(f.name, f.label || f.name)
++  const name = d.field ?? ''
++  const as = d.as ?? 'text'
++  const link = as === 'link' || as === 'button'
++  return (
++    <Panel title={t('Custom field')}>
++      {known.size > 0 && (
++        <Ctl label={t('Field')}>
++          <Select value={known.has(name) ? name : ''} onChange={(v) => set({ field: v })} options={[{ value: '', label: t('Choose…') }, ...[...known].map(([value, label]) => ({ value, label }))]} />
++        </Ctl>
++      )}
++      <Ctl label={t('Field name')}>
++        <Text value={name} max={64} placeholder="price" onChange={(v) => set({ field: v.trim() }, 'field')} />
++      </Ctl>
++      {name && !FIELD_RE.test(name) && <Hint>{t('Use letters, digits, - and _ only.')}</Hint>}
++      <Ctl label={t('Show as')}>
++        <Select
++          value={as}
++          onChange={(v) => set({ as: v })}
++          options={[
++            { value: 'text', label: t('Text') },
++            { value: 'html', label: t('Formatted text') },
++            { value: 'image', label: t('Image') },
++            { value: 'link', label: t('Link') },
++            { value: 'button', label: t('Button') },
++          ]}
++        />
++      </Ctl>
++      {as === 'text' && (
++        <>
++          <Ctl label={t('HTML tag')}>
++            <Select value={d.tag ?? 'p'} w={90} onChange={(v) => set({ tag: v })} options={TAGS.map((v) => ({ value: v, label: v.toUpperCase() }))} />
++          </Ctl>
++          <Ctl label={t('Text before')}>
++            <Text value={d.prefix ?? ''} max={60} onChange={(v) => set({ prefix: v }, 'prefix')} />
++          </Ctl>
++          <Ctl label={t('Text after')}>
++            <Text value={d.suffix ?? ''} max={60} onChange={(v) => set({ suffix: v }, 'suffix')} />
++          </Ctl>
++        </>
++      )}
++      {as === 'image' && (
++        <Ctl label={t('Alternative text')}>
++          <Text value={d.prefix ?? ''} max={60} onChange={(v) => set({ prefix: v }, 'prefix')} />
++        </Ctl>
++      )}
++      {link && (
++        <Ctl label={t('Link text')}>
++          <Text value={d.button ?? ''} max={40} placeholder={t('The value')} onChange={(v) => set({ button: v }, 'btn')} />
++        </Ctl>
++      )}
++      <Ctl label={t('Text when empty')} stack>
++        <Text value={d.empty ?? ''} max={200} rows={2} onChange={(v) => set({ empty: v }, 'empty')} />
++      </Ctl>
++      <Hint>{t('An empty field shows this text, or nothing when it is blank.')}</Hint>
++    </Panel>
++  )
++}
++
++function PluginPanel({ d, set }: { d: DynSettings; set: SetDyn }) {
++  const list = getHost().pluginWidgets ?? []
++  const cur = list.find((p) => p.type === d.plugin)
++  const values = d.settings ?? {}
++  const put = (id: string, v: string | number | boolean) => set({ settings: { ...values, [id]: v } }, `plugin-${id}`)
++  return (
++    <Panel title={cur?.title ?? t('Plugin widget')}>
++      {!cur && (
++        <Ctl label={t('Widget')}>
++          <Select
++            value=""
++            onChange={(v) => {
++              const p = list.find((x) => x.type === v)
++              if (p) set({ plugin: p.type, settings: pluginDefaults(p) })
++            }}
++            options={[{ value: '', label: t('Choose…') }, ...list.map((p) => ({ value: p.type, label: p.title }))]}
++          />
++        </Ctl>
++      )}
++      {cur?.description && <Hint>{cur.description}</Hint>}
++      {cur?.version && <Hint>{t('Version {v}', { v: cur.version })}</Hint>}
++      {cur?.controls.map((c) => {
++        const v = values[c.id] ?? c.default
++        const text = v == null ? '' : String(v)
++        return (
++          <div key={c.id}>
++            <Ctl label={c.label || c.id} stack={c.type === 'textarea'}>
++              {c.type === 'checkbox' ? (
++                <Toggle on={v === true || v === 'true' || v === '1'} onChange={(on) => put(c.id, on)} />
++              ) : c.type === 'select' || c.type === 'radio' ? (
++                <Select value={text} onChange={(x) => put(c.id, x)} options={(c.options ?? []).map((o) => ({ value: o.value, label: o.label || o.value }))} />
++              ) : c.type === 'color' ? (
++                <ColorInput value={text} onChange={(x) => put(c.id, x)} onReset={text ? () => put(c.id, '') : undefined} />
++              ) : c.type === 'date' ? (
++                <input type="date" value={text} onChange={(e) => put(c.id, e.target.value)} className={cn(inputCls, 'w-[140px]')} />
++              ) : c.type === 'number' ? (
++                <input type="number" value={text} min={c.min} max={c.max} onChange={(e) => e.target.value !== '' && Number.isFinite(e.target.valueAsNumber) && put(c.id, e.target.valueAsNumber)} className={cn(inputCls, 'w-[90px]')} />
++              ) : (
++                <Text value={text} max={c.type === 'textarea' ? 5000 : 500} rows={c.type === 'textarea' ? Math.min(12, c.rows || 3) : undefined} placeholder={c.placeholder} onChange={(x) => put(c.id, x)} />
++              )}
++            </Ctl>
++            {c.description && <Hint>{c.description}</Hint>}
++          </div>
++        )
++      })}
++      <Hint>{t('This widget comes from a plugin; it shows nothing while the plugin is off.')}</Hint>
++    </Panel>
++  )
++}
++
+ /** Content tab panels of a loop section and of a nav / footer section (menu and logo binding). */
+ export function DynSectionPanel({ s }: { s: Section }) {
+   const b = useB()
+diff --git a/src/builder/dynamic/model.ts b/src/builder/dynamic/model.ts
+index 3c4fed08f60176e1f24cdce5b13c3ca0dee175e6..0e7aec45137b24aa29880ea476ba5103f2b8d9dc 100644
+--- a/src/builder/dynamic/model.ts
++++ b/src/builder/dynamic/model.ts
+@@ -24,6 +24,8 @@ import {
+   Type,
+   User,
+   UserSquare,
++  Braces,
++  Puzzle,
+   Hexagon,
+   BadgePercent,
+   Bell,
+@@ -47,14 +49,15 @@ import {
+   type LucideIcon,
+ } from 'lucide-react'
+ import type { CellType, DynSettings, DynWidget, LoopContent, Payload } from '../types'
++import type { PluginWidgetInfo } from './types'
+ import { t } from '../i18n'
+ 
+ /** Every dynamic widget, in panel order. */
+ export const DYN_WIDGETS: readonly DynWidget[] = [
+   'site-logo', 'site-title', 'site-tagline', 'nav-menu', 'search-form', 'copyright',
+-  'post-title', 'post-content', 'post-excerpt', 'post-image', 'post-meta', 'post-terms', 'post-date', 'post-author', 'author-box', 'post-nav', 'post-comments',
++  'post-title', 'post-content', 'post-excerpt', 'post-image', 'post-meta', 'post-terms', 'post-date', 'post-author', 'author-box', 'post-nav', 'post-comments', 'custom-field',
+   'archive-title', 'archive-desc', 'search-query', 'pagination',
+-  'language-switcher',
++  'language-switcher', 'plugin-widget',
+   'shop-products', 'shop-categories', 'shop-add-to-cart', 'shop-cart', 'shop-mini-cart', 'shop-notices', 'shop-cart-page', 'shop-checkout-page',
+   'product-title', 'product-images', 'product-price', 'product-add-to-cart', 'product-rating', 'product-stock', 'product-meta', 'product-short-desc', 'product-content', 'product-tabs', 'product-related', 'product-upsells', 'product-sale-badge',
+   'shop-archive-products', 'shop-archive-title', 'shop-archive-desc', 'shop-breadcrumb',
+@@ -71,7 +74,7 @@ export const DYN_CELL_TEXT = Object.fromEntries(DYN_WIDGETS.map((w) => [w, '']))
+ export const isDynWidget = (v: string | undefined | null): v is DynWidget => !!v && DYN_SET.has(v)
+ 
+ /** Widget panel group of a dynamic widget (template mode decides which groups show, patch 0009). */
+-export type DynGroup = 'site' | 'post' | 'archive' | 'search' | 'shop' | 'product' | 'shop-archive'
++export type DynGroup = 'plugin' | 'site' | 'post' | 'archive' | 'search' | 'shop' | 'product' | 'shop-archive'
+ 
+ export interface DynWidgetDef {
+   label: string
+@@ -99,11 +102,13 @@ export const DYN_DEFS: Record<DynWidget, DynWidgetDef> = {
+   'author-box': { label: t('Author box'), icon: UserSquare, group: 'post', defaults: {} },
+   'post-nav': { label: t('Post navigation'), icon: ArrowLeftRight, group: 'post', defaults: {} },
+   'post-comments': { label: t('Comments'), icon: MessagesSquare, group: 'post', defaults: {} },
++  'custom-field': { label: t('Custom field'), icon: Braces, group: 'post', defaults: { as: 'text', tag: 'p' } },
+   'archive-title': { label: t('Archive title'), icon: Heading1, group: 'archive', defaults: { tag: 'h1' } },
+   'archive-desc': { label: t('Archive description'), icon: AlignLeft, group: 'archive', defaults: {} },
+   'search-query': { label: t('Search query'), icon: SearchCheck, group: 'search', defaults: { tag: 'h1', prefix: 'Search results for:' } },
+   pagination: { label: t('Pagination'), icon: ListOrdered, group: 'archive', defaults: {} },
+   'language-switcher': { label: t('Language switcher'), icon: Languages, group: 'site', defaults: { names: true, flags: false, dropdown: false } },
++  'plugin-widget': { label: t('Plugin widget'), icon: Puzzle, group: 'plugin', defaults: {} },
+   'shop-products': { label: t('Products'), icon: LayoutGrid, group: 'shop', defaults: { source: 'recent', columns: 4, limit: 8, orderBy: 'date', order: 'desc' } },
+   'shop-categories': { label: t('Product categories'), icon: Boxes, group: 'shop', defaults: { columns: 4, hideEmpty: true, parent: '0' } },
+   'shop-add-to-cart': { label: t('Add to cart button'), icon: ShoppingBag, group: 'shop', defaults: { showPrice: false } },
+@@ -135,7 +140,7 @@ export const dynLabel = (w: DynWidget) => DYN_DEFS[w].label
+ 
+ /** Widgets that fill their grid cell like an empty or container cell (blocks, not text runs). */
+ const BLOCK_WIDGETS = new Set<string>([
+-  'post-content', 'post-image', 'author-box', 'post-nav', 'post-comments', 'search-form', 'pagination',
++  'plugin-widget', 'post-content', 'post-image', 'author-box', 'post-nav', 'post-comments', 'search-form', 'pagination',
+   'shop-products', 'shop-categories', 'shop-mini-cart', 'shop-notices', 'shop-cart-page', 'shop-checkout-page',
+   'product-images', 'product-add-to-cart', 'product-short-desc', 'product-content', 'product-tabs', 'product-related', 'product-upsells', 'product-meta',
+   'shop-archive-products', 'shop-archive-desc',
+@@ -169,6 +174,7 @@ const entry = (w: DynWidget): DynWidgetEntry => ({
+ const LOOP_ENTRY: DynWidgetEntry = { id: 'loop', label: t('Posts'), icon: Repeat, payload: { kind: 'loop', label: t('Posts') } }
+ 
+ export const DYN_GROUP_LABELS: Record<DynGroup, string> = {
++  plugin: t('Plugins'),
+   site: t('Site'),
+   post: t('Post'),
+   archive: t('Archive'),
+@@ -179,7 +185,7 @@ export const DYN_GROUP_LABELS: Record<DynGroup, string> = {
+ }
+ 
+ /** Widget panel groups of the Theme Builder, in order; `dynamic` names the group (data.ts WIDGET_GROUPS). */
+-export const DYN_WIDGET_GROUPS: { title: string; dynamic: DynGroup; items: DynWidgetEntry[] }[] = (['site', 'post', 'archive', 'search', 'shop', 'product', 'shop-archive'] as DynGroup[]).map((g) => ({
++export const DYN_WIDGET_GROUPS: { title: string; dynamic: DynGroup; items: DynWidgetEntry[] }[] = (['plugin', 'site', 'post', 'archive', 'search', 'shop', 'product', 'shop-archive'] as DynGroup[]).map((g) => ({
+   title: DYN_GROUP_LABELS[g],
+   dynamic: g,
+   items: [
+@@ -189,6 +195,20 @@ export const DYN_WIDGET_GROUPS: { title: string; dynamic: DynGroup; items: DynWi
+   ],
+ }))
+ 
++/** Panel entries of the widgets plugins registered (BuilderHost.pluginWidgets). */
++export const pluginWidgetEntries = (list: readonly PluginWidgetInfo[]): DynWidgetEntry[] =>
++  list.map((p) => {
++    const e = entry('plugin-widget')
++    return { ...e, id: `plugin:${p.type}`, label: p.title, payload: { ...e.payload, label: p.title, dyn: { plugin: p.type, settings: pluginDefaults(p) } } }
++  })
++
++/** The declared defaults of a plugin widget's controls (flat values only). */
++export function pluginDefaults(p: PluginWidgetInfo): Record<string, string | number | boolean> {
++  const out: Record<string, string | number | boolean> = {}
++  for (const c of p.controls) if (typeof c.default === 'string' || typeof c.default === 'number' || typeof c.default === 'boolean') out[c.id] = c.default
++  return out
++}
++
+ /* ---------- Menus ---------- */
+ 
+ /** Container widths (px) a row menu can switch to a burger at; the published stylesheet has classes for exactly these. */
+diff --git a/src/builder/dynamic/types.ts b/src/builder/dynamic/types.ts
+index dcf27ab2ca24818428770bd628edcaae77230476..815cc3aa5ef6753d82164bc7d723cb10fe429ed8 100644
+--- a/src/builder/dynamic/types.ts
++++ b/src/builder/dynamic/types.ts
+@@ -33,6 +33,20 @@ export interface DynPost {
+   terms: Record<string, { name: string; url: string }[]>
+   commentsCount: number
+   commentsUrl: string
++  /** Custom fields a custom-field widget can show; absent without any. */
++  fields?: DynField[]
++}
++
++/** One custom field of a DynPost (Pursae Custom Fields). */
++export interface DynField {
++  name: string
++  label: string
++  type: string
++  /** plain text value, '' when unset */
++  text: string
++  url: string
++  /** sanitized markup of a text value */
++  html: string
+ }
+ 
+ export interface DynMenuItem {
+@@ -150,3 +164,32 @@ export interface TemplateBoot {
+    */
+   live?: boolean
+ }
++
++/* ---------- Plugin widgets (patch 0052; same shapes as builder/host/contract.ts PluginWidget) ---------- */
++
++export interface PluginControl {
++  id: string
++  label: string
++  /** text | textarea | number | checkbox | select | radio | email | url | password | color | date */
++  type: string
++  description?: string
++  placeholder?: string
++  default?: unknown
++  options?: { value: string; label: string }[]
++  min?: number
++  max?: number
++  rows?: number
++}
++
++export interface PluginWidgetInfo {
++  /** <plugin slug>/<id> */
++  type: string
++  plugin: string
++  title: string
++  description: string
++  icon: string
++  /** panel heading, '' = the general plugin group */
++  category?: string
++  version?: string
++  controls: PluginControl[]
++}
+diff --git a/src/builder/dynamic/widgets.tsx b/src/builder/dynamic/widgets.tsx
+index 45500569551eecff128e62bddefd16cfb6b8890f..1996b78a0971d439bee69ece9f661538684e89c1 100644
+--- a/src/builder/dynamic/widgets.tsx
++++ b/src/builder/dynamic/widgets.tsx
+@@ -10,6 +10,7 @@ import { t } from '../i18n'
+ import { DYN_DEFS, burgerWidth, isShopWidget } from './model'
+ import { dropdownTemplates } from './menu'
+ import { LanguageSwitcher, ShopWidget } from './shop'
++import { CustomField, PluginWidget } from './field'
+ import { When, attr, html, txt, useDyn, type DynMode } from './ctx'
+ import { DATE_FORMAT_RE, cleanHtml, formatDate, paginationHtml, postNavHtml, termsHtml, trimWords } from './format'
+ import type { DynMenuItem } from './types'
+@@ -216,6 +217,10 @@ function Widget({ w, d, m, editing, itemId }: { w: DynWidget; d: DynSettings; m:
+           ))}
+         </div>
+       )
++    case 'custom-field':
++      return <CustomField m={m} d={d} editing={editing} />
++    case 'plugin-widget':
++      return <PluginWidget m={m} d={d} itemId={itemId} editing={editing} />
+     case 'archive-title':
+       return mk(tagOf(d, 'h1'), txt(m, 'archive.title', m.ctx.view.archiveTitle))
+     case 'archive-desc':
+diff --git a/src/builder/host.ts b/src/builder/host.ts
+index bc3b9a6811ddd3bc57b1fa2654e42791fcd60094..3c75d5dad96a8409905109c43455aac65227c469 100644
+--- a/src/builder/host.ts
++++ b/src/builder/host.ts
+@@ -12,7 +12,7 @@
+ import type { ReactNode } from 'react'
+ import type { LocalStyles } from './localStyles'
+ import type { DocState, PageSettings, PartChoice } from './types'
+-import type { DynContext, TemplateBoot } from './dynamic/types'
++import type { DynContext, PluginWidgetInfo, TemplateBoot } from './dynamic/types'
+ 
+ /* ---------- Local persistence (used by the standalone host) ---------- */
+ export const STORE_KEY = 'pursae-builder:v2'
+@@ -158,6 +158,10 @@ export interface BuilderHost {
+   dynamic?(): DynContext
+   /** Calls `cb` whenever dynamic() changes (e.g. "Preview as"); returns the unsubscribe function. */
+   onDynamic?(cb: (ctx: DynContext) => void): () => void
++  /** Web Builder widgets of the site's plugins (patch 0052); must not change while the editor is open. */
++  pluginWidgets?: PluginWidgetInfo[]
++  /** The HTML a visitor gets for a plugin widget with these settings (rejects when it cannot be drawn). */
++  renderPluginWidget?(type: string, settings: Record<string, unknown>, signal?: AbortSignal): Promise<string>
+   /**
+    * Theme Builder template mode (contract §11.7): the template being edited, null / absent for an
+    * ordinary page. Read once when the editor starts; must not change afterwards. In template mode
+diff --git a/src/builder/i18n/tr.ts b/src/builder/i18n/tr.ts
+index 35bebc28b8b49c0f535b6c402a0d6b9ab1192985..6ee36164fbb7ab5fb3f3ac1ee54cee232a11b517 100644
+--- a/src/builder/i18n/tr.ts
++++ b/src/builder/i18n/tr.ts
+@@ -2297,6 +2297,28 @@ const tr: Record<string, string> = {
+   'Add a layer to the selection': 'Seçime katman ekle',
+   'Select the layers in between': 'Aradaki katmanları seç',
+   'First screen ends here · {v} px': 'İlk ekran burada biter · {v} px',
++  // Custom field and plugin widgets (patch 0052)
++  'Version {v}': 'Sürüm {v}',
++  'Custom field': 'Özel alan',
++  'Plugin widget': "Eklenti widget'ı",
++  'Plugins': 'Eklentiler',
++  'Choose a custom field': 'Bir özel alan seçin',
++  '{name} is empty here': '{name} burada boş',
++  'Choose a plugin widget': "Bir eklenti widget'ı seçin",
++  'The plugin of this widget is not active: {type}': "Bu widget'ın eklentisi etkin değil: {type}",
++  '{name} could not be drawn': '{name} çizilemedi',
++  'Field': 'Alan',
++  'Choose…': 'Seçin…',
++  'Field name': 'Alan adı',
++  'Use letters, digits, - and _ only.': 'Yalnızca harf, rakam, - ve _ kullanın.',
++  'Show as': 'Gösterim',
++  'Formatted text': 'Biçimli metin',
++  'Text after': 'Sonraki metin',
++  'Alternative text': 'Alternatif metin',
++  'The value': 'Değerin kendisi',
++  'An empty field shows this text, or nothing when it is blank.': 'Alan boşsa bu metin görünür; burası da boşsa hiçbir şey görünmez.',
++  'Widget': 'Widget',
++  'This widget comes from a plugin; it shows nothing while the plugin is off.': 'Bu widget bir eklentiden gelir; eklenti kapalıyken hiçbir şey göstermez.',
+ }
+ 
+ export default tr
+diff --git a/src/builder/live/fixtures.tsx b/src/builder/live/fixtures.tsx
+index bc34730c941d9893fc22c9c7eeba82d0b7c99dca..961a81b8194418917c4b8c0596b854eb1eb6b797 100644
+--- a/src/builder/live/fixtures.tsx
++++ b/src/builder/live/fixtures.tsx
+@@ -106,6 +106,11 @@ function widgetsDoc(): DocState {
+     cell('post-terms', { tax: 'post_tag', sep: ' · ', prefix: 'Tags:', empty: 'Untagged' }),
+     cell('post-author', { link: false, prefix: 'By' }),
+     cell('archive-desc', { empty: 'No description.' }),
++    cell('custom-field', { field: 'price', as: 'text', tag: 'h3', prefix: 'From', suffix: 'EUR', empty: 'Ask us' }),
++    cell('custom-field', { field: 'photo', as: 'image', ratio: 1.5 }),
++    cell('custom-field', { field: 'site', as: 'button', button: 'Visit' }),
++    cell('custom-field', { field: 'body', as: 'html' }),
++    cell('plugin-widget', { plugin: 'ui-demo/badge', settings: { text: 'Hi', loud: true } }),
+     cell('nav-menu', { location: 'footer', menuLayout: 'column' }),
+     cell('nav-menu', { location: 'primary', menuLayout: 'burger' }),
+     cell('nav-menu', { location: 'primary', menuLayout: 'row', burgerAt: 1024 }),
+diff --git a/src/builder/sections.tsx b/src/builder/sections.tsx
+index 4cb07df3764070aa45505b51dc741f5434fc9c6e..5842f05bcee8db3304c62f4f528d7552302417c2 100644
+--- a/src/builder/sections.tsx
++++ b/src/builder/sections.tsx
+@@ -957,7 +957,7 @@ function Cell({ s, item, tall, dashed }: { s: Section; item: Item; tall: boolean
+   // A widget dropped on a filled cell becomes a new child right after it (patch 0026, Elementor-style).
+   const appends = !!type && !!drag?.cell
+   const set = (cell: CellType) => {
+-    b.dispatch({ type: 'cell', id: s.id, itemId: item.id, cell })
++    b.dispatch({ type: 'cell', id: s.id, itemId: item.id, cell, dyn: drag?.cell === cell ? drag.dyn : undefined })
+     setMenu(null)
+     if (cell) window.setTimeout(() => b.select({ sectionId: s.id, el }, { focus: true }), 30)
+   }
+@@ -1023,7 +1023,7 @@ function Cell({ s, item, tall, dashed }: { s: Section; item: Item; tall: boolean
+         e.preventDefault()
+         e.stopPropagation()
+         if (drag.cell && appends) {
+-          b.dispatch({ type: 'appendCell', id: s.id, cell: drag.cell, after: item.id })
++          b.dispatch({ type: 'appendCell', id: s.id, cell: drag.cell, after: item.id, dyn: drag.dyn })
+         } else if (drag.cell) set(drag.cell)
+         else {
+           const t = drag.content?.type === 'grid' ? 'grid' : 'flex'
+diff --git a/src/builder/store.ts b/src/builder/store.ts
+index 25aab577af422195991b99490f34354509a03809..0e86881193a5b75fc1c6ce6bf28be0503967b8ca 100644
+--- a/src/builder/store.ts
++++ b/src/builder/store.ts
+@@ -12,14 +12,14 @@ export type DocAction =
+   | { type: 'content'; id: string; key: string; value: string; label: string }
+   | { type: 'rename'; id: string; name: string }
+   | { type: 'style'; id: string; patch: Partial<SectionStyle>; label?: string; key?: string }
+-  | { type: 'cell'; id: string; itemId: string; cell: CellType }
++  | { type: 'cell'; id: string; itemId: string; cell: CellType; dyn?: DynSettings }
+   | { type: 'nest'; id: string; itemId: string; section: Section }
+   | { type: 'structure'; id: string; structure: string }
+   | { type: 'box'; id: string; patch: Partial<ContainerBox>; key?: string }
+   | { type: 'cellBox'; id: string; itemId: string; patch: Partial<CellBox>; key?: string }
+   | { type: 'gridSize'; id: string; cols: number; rows: number }
+   /** Containers take any number of children (patch 0026): a new cell, optionally holding `cell`, after `after` (else last). */
+-  | { type: 'appendCell'; id: string; cell?: CellType; after?: string }
++  | { type: 'appendCell'; id: string; cell?: CellType; after?: string; dyn?: DynSettings }
+   | { type: 'elStyle'; id: string; el: string; patch: Partial<ElStyle> | null; key?: string }
+   | { type: 'addItem'; id: string; item?: Item }
+   | { type: 'removeItem'; id: string; itemId: string }
+@@ -140,7 +140,7 @@ function apply(doc: DocState, a: DocAction): { doc: DocState; label: string; key
+         return apply(doc, { type: 'nest', id: a.id, itemId: a.itemId, section: createLayout('flex', '50-50', { nested: true, palette: loc.s.style.palette }) })
+       }
+       return {
+-        doc: mapSection(doc, a.id, (s) => ({ ...s, items: s.items.map((i) => (i.id === a.itemId ? { ...emptyCell(i), title: a.cell, text: CELL_DEFAULTS[a.cell], ...(isDynWidget(a.cell) ? { dyn: dynDefaults(a.cell) } : {}) } : i)) })),
++        doc: mapSection(doc, a.id, (s) => ({ ...s, items: s.items.map((i) => (i.id === a.itemId ? { ...emptyCell(i), title: a.cell, text: CELL_DEFAULTS[a.cell], ...(isDynWidget(a.cell) ? { dyn: a.dyn ?? dynDefaults(a.cell) } : {}) } : i)) })),
+         label: a.cell ? t('Element added to cell') : t('Cell emptied'),
+         structural: !!findSection(doc, a.id)?.items.find((i) => i.id === a.itemId)?.sub,
+       }
+@@ -191,7 +191,7 @@ function apply(doc: DocState, a: DocAction): { doc: DocState; label: string; key
+     case 'appendCell': {
+       const sec = findSection(doc, a.id)
+       if (!sec || sec.kind !== 'layout' || sec.items.length >= MAX_CELLS) return null
+-      const cell: Item = { id: uid('c'), title: a.cell ?? '', text: a.cell ? CELL_DEFAULTS[a.cell] : '', ...(a.cell && isDynWidget(a.cell) ? { dyn: dynDefaults(a.cell) } : {}) }
++      const cell: Item = { id: uid('c'), title: a.cell ?? '', text: a.cell ? CELL_DEFAULTS[a.cell] : '', ...(a.cell && isDynWidget(a.cell) ? { dyn: a.dyn ?? dynDefaults(a.cell) } : {}) }
+       return {
+         doc: mapSection(doc, a.id, (x) => {
+           const i = a.after ? x.items.findIndex((it) => it.id === a.after) : -1
+diff --git a/src/builder/types.ts b/src/builder/types.ts
+index 15c6aa2df71e36ddc2d011b99740fef6c4158b97..4f23de6d5edb5371f5a7a56f77b84090f71c8d3d 100644
+--- a/src/builder/types.ts
++++ b/src/builder/types.ts
+@@ -298,9 +298,9 @@ export interface KindDef {
+ /** Layout cell types that show site or post data (list: DYN_WIDGETS in dynamic/model.ts). */
+ export type DynWidget =
+   | 'site-logo' | 'site-title' | 'site-tagline' | 'nav-menu' | 'search-form' | 'copyright'
+-  | 'post-title' | 'post-content' | 'post-excerpt' | 'post-image' | 'post-meta' | 'post-terms' | 'post-date' | 'post-author' | 'author-box' | 'post-nav' | 'post-comments'
++  | 'post-title' | 'post-content' | 'post-excerpt' | 'post-image' | 'post-meta' | 'post-terms' | 'post-date' | 'post-author' | 'author-box' | 'post-nav' | 'post-comments' | 'custom-field'
+   | 'archive-title' | 'archive-desc' | 'search-query' | 'pagination'
+-  | 'language-switcher'
++  | 'language-switcher' | 'plugin-widget'
+   | 'shop-products' | 'shop-categories' | 'shop-add-to-cart' | 'shop-cart' | 'shop-mini-cart' | 'shop-notices' | 'shop-cart-page' | 'shop-checkout-page'
+   | 'product-title' | 'product-images' | 'product-price' | 'product-add-to-cart' | 'product-rating' | 'product-stock' | 'product-meta' | 'product-short-desc' | 'product-content' | 'product-tabs' | 'product-related' | 'product-upsells' | 'product-sale-badge'
+   | 'shop-archive-products' | 'shop-archive-title' | 'shop-archive-desc' | 'shop-breadcrumb'
+@@ -328,6 +328,16 @@ export interface DynSettings {
+   button?: string
+   /** ≤ 200 characters */
+   empty?: string
++  /** custom-field: the field name, /^[A-Za-z0-9_-]{1,64}$/ */
++  field?: string
++  /** custom-field (default text) */
++  as?: 'text' | 'html' | 'image' | 'link' | 'button'
++  /** custom-field: text after the value, ≤ 60 characters */
++  suffix?: string
++  /** plugin-widget: <plugin slug>/<widget id> */
++  plugin?: string
++  /** plugin-widget: control id → value */
++  settings?: Record<string, string | number | boolean>
+   /** language-switcher: a select; shop-cart: the mini cart in a disclosure panel */
+   dropdown?: boolean
+   /** language-switcher */
+@@ -403,6 +413,8 @@ export interface Payload {
+   content?: Record<string, string>
+   /** When dropped into a layout cell, the cell becomes this type. */
+   cell?: CellType
++  /** Settings of that dynamic cell instead of the widget's defaults (a plugin's widget, patch 0052). */
++  dyn?: DynSettings
+   /** A saved component: inserted as a fresh copy. */
+   section?: Section
+   /** A library design of `kind` the new section starts with (patch 0030). */

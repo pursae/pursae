@@ -96,7 +96,10 @@ func (s *Server) wbPopupHTML(p *wbPopup) string {
 	st := p.settings
 	id := strconv.FormatInt(p.id, 10)
 	var b strings.Builder
-	b.WriteString(`<div id="wb-popup-` + id + `" class="wb-popup wb-popup-` + st.Position + `" role="dialog" aria-modal="true" aria-label="Dialog" hidden`)
+	b.WriteString(`<div id="wb-popup-` + id + `" class="wb-popup wb-popup-` + st.Position + ` wb-popup-l-` + st.Layout + ` wb-popup-a-` + st.Animation + `" role="dialog" aria-label="Dialog" hidden`)
+	if st.Layout != webbuilder.PopupLayoutNotification {
+		b.WriteString(` aria-modal="true"`)
+	}
 	attrs := [][2]string{{"data-wb-popup", id}, {"data-trigger", st.Trigger}, {"data-delay", strconv.Itoa(st.Delay)},
 		{"data-scroll", strconv.Itoa(st.Scroll)}, {"data-frequency", st.Frequency}, {"data-days", strconv.Itoa(st.Days)},
 		{"data-version", strconv.Itoa(st.Version)}, {"data-overlay", b2s(st.Overlay)}}
@@ -110,8 +113,13 @@ func (s *Server) wbPopupHTML(p *wbPopup) string {
 		b.WriteString(` ` + a[0] + `="` + html.EscapeString(a[1]) + `"`)
 	}
 	b.WriteString(` style="--wb-popup-w:` + strconv.Itoa(st.Width) + `px">`)
-	b.WriteString(`<div class="wb-popup-backdrop" data-wb-popup-close></div><div class="wb-popup-box" tabindex="-1">`)
-	b.WriteString(`<button type="button" class="wb-popup-x" data-wb-popup-close aria-label="Close">&times;</button>`)
+	if st.Layout != webbuilder.PopupLayoutNotification {
+		b.WriteString(`<div class="wb-popup-backdrop" data-wb-popup-close></div>`)
+	}
+	b.WriteString(`<div class="wb-popup-box" tabindex="-1">`)
+	if st.ShowsClose() {
+		b.WriteString(`<button type="button" class="wb-popup-x" data-wb-popup-close aria-label="Close">&times;</button>`)
+	}
 	b.WriteString(`<div class="wb-popup-body">` + p.filled.html + `</div></div></div>` + "\n")
 	return b.String()
 }
@@ -130,6 +138,24 @@ const wbPopupCSS = `<style id="wb-popups">
 .wb-popup-box{position:relative;box-sizing:border-box;width:min(100%,var(--wb-popup-w,640px));max-height:100%;overflow:auto;background:#fff;color:#1d2327;border-radius:8px;box-shadow:0 20px 60px rgba(0,0,0,.35);outline:0}
 .wb-popup-x{position:absolute;top:6px;right:8px;z-index:1;width:36px;height:36px;border:0;background:transparent;color:inherit;font:28px/1 system-ui,sans-serif;cursor:pointer}
 .wb-popup-open{overflow:hidden}
+.wb-popup-l-slide-left,.wb-popup-l-slide-right,.wb-popup-l-fullscreen{padding:0;align-items:stretch}
+.wb-popup-l-slide-left{justify-content:flex-start}.wb-popup-l-slide-right{justify-content:flex-end}
+.wb-popup-l-slide-left .wb-popup-box,.wb-popup-l-slide-right .wb-popup-box{width:min(calc(100% - 40px),var(--wb-popup-w,420px));border-radius:0}
+.wb-popup-l-fullscreen .wb-popup-box{width:100%;border-radius:0;box-shadow:none}
+.wb-popup-l-notification{inset:auto 0 0 auto;width:min(100%,calc(var(--wb-popup-w,360px) + 32px));box-sizing:border-box;max-height:100%}
+.wb-popup-l-notification.wb-popup-top{inset:0 0 auto auto}
+.wb-popup-l-notification .wb-popup-box{max-height:calc(100vh - 32px);box-shadow:0 8px 30px rgba(0,0,0,.25)}
+@media (prefers-reduced-motion:no-preference){
+.wb-popup:not(.wb-popup-a-none) .wb-popup-backdrop{animation:wb-pop-fade .2s ease-out}
+.wb-popup-a-fade .wb-popup-box{animation:wb-pop-fade .25s ease-out}
+.wb-popup-a-zoom .wb-popup-box{animation:wb-pop-zoom .25s ease-out}
+.wb-popup-a-slide .wb-popup-box{--wb-pop-y:40px;animation:wb-pop-slide .3s ease-out}
+.wb-popup-a-slide.wb-popup-top .wb-popup-box{--wb-pop-y:-40px}
+.wb-popup-a-slide.wb-popup-l-slide-left .wb-popup-box{--wb-pop-x:-100%;--wb-pop-y:0}
+.wb-popup-a-slide.wb-popup-l-slide-right .wb-popup-box{--wb-pop-x:100%;--wb-pop-y:0}
+}
+@keyframes wb-pop-fade{from{opacity:0}}@keyframes wb-pop-zoom{from{opacity:0;transform:scale(.92)}}
+@keyframes wb-pop-slide{from{opacity:0;transform:translate(var(--wb-pop-x,0),var(--wb-pop-y,0))}}
 </style>
 `
 
@@ -149,9 +175,10 @@ var l=st('localStorage');if(!l)return false;var raw=l.getItem(k);if(!raw)return 
 if(f==='once')return true;return Date.now()-o.t<(+el.getAttribute('data-days'))*864e5}catch(e){return false}}
 function mark(el){var f=el.getAttribute('data-frequency'),k=K+el.getAttribute('data-wb-popup'),v=el.getAttribute('data-version');
 try{if(f==='session'){var a=st('sessionStorage');if(a)a.setItem(k,v)}else if(f!=='always'){var l=st('localStorage');if(l)l.setItem(k,JSON.stringify({v:v,t:Date.now()}))}}catch(e){}}
-function open(el){if(!el.hidden)return;el.hidden=false;el._wbPrev=D.activeElement;H.classList.add('wb-popup-open');
-var box=el.querySelector('.wb-popup-box');if(box)box.focus();mark(el)}
-function close(el){if(el.hidden)return;el.hidden=true;if(!D.querySelector('[data-wb-popup]:not([hidden])'))H.classList.remove('wb-popup-open');
+var M='[data-wb-popup][aria-modal]:not([hidden])';
+function open(el){if(!el.hidden)return;el.hidden=false;mark(el);if(!el.hasAttribute('aria-modal'))return;
+el._wbPrev=D.activeElement;H.classList.add('wb-popup-open');var box=el.querySelector('.wb-popup-box');if(box)box.focus()}
+function close(el){if(el.hidden)return;el.hidden=true;if(!D.querySelector(M))H.classList.remove('wb-popup-open');
 if(el._wbPrev&&el._wbPrev.focus)try{el._wbPrev.focus()}catch(e){}}
 function consent(el,cb){var re=/(^|; )gooike_consent=/;if(!el.getAttribute('data-consent')||re.test(D.cookie))return cb();
 var t=setInterval(function(){if(re.test(D.cookie)){clearInterval(t);cb()}},500)}
@@ -166,9 +193,9 @@ else if(tr==='exit'){if(window.matchMedia&&window.matchMedia('(hover:none)').mat
 else{var out=function(e){if(e.clientY<=0&&!e.relatedTarget){D.removeEventListener('mouseout',out);auto(el,function(){open(el)})}};D.addEventListener('mouseout',out)}}
 else if(tr==='click'){var sel=el.getAttribute('data-selector');D.addEventListener('click',function(e){var t=e.target;
 if(sel&&t&&t.closest&&t.closest(sel)){e.preventDefault();open(el)}})}});
-D.addEventListener('keydown',function(e){var el=D.querySelector('[data-wb-popup]:not([hidden])');if(!el)return;
+D.addEventListener('keydown',function(e){var el=D.querySelector(M)||D.querySelector('[data-wb-popup]:not([hidden])');if(!el)return;
 if(e.key==='Escape'||e.key==='Esc'){close(el);return}
-if(e.key==='Tab'){var f=el.querySelectorAll('a[href],button:not([disabled]),input:not([disabled]),select,textarea,[tabindex]:not([tabindex="-1"])');
+if(e.key==='Tab'&&el.hasAttribute('aria-modal')){var f=el.querySelectorAll('a[href],button:not([disabled]),input:not([disabled]),select,textarea,[tabindex]:not([tabindex="-1"])');
 if(!f.length){e.preventDefault();return}var a=f[0],z=f[f.length-1];
 if(e.shiftKey&&(D.activeElement===a||!el.contains(D.activeElement))){e.preventDefault();z.focus()}
 else if(!e.shiftKey&&(D.activeElement===z||!el.contains(D.activeElement))){e.preventDefault();a.focus()}}});
