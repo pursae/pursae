@@ -58,6 +58,10 @@ type Config struct {
 	// one else can write (the core does not use it; tests do, to share
 	// compilations).
 	CacheDir string
+	// CodeDir, when set, is a directory on a local disk through which the machine code of plugins is
+	// paged (Linux only): each plugin's code goes to an unlinked file there, so that only the pages
+	// in use take memory. Where that is not possible the code stays in memory.
+	CodeDir string
 	// CoreVersion is checked against the manifest's "requires" field.
 	CoreVersion string
 	// Logger, when set, receives a copy of every plugin log entry.
@@ -221,7 +225,7 @@ func (rt *Runtime) Load(ctx context.Context, pkg *Package, granted []Permission,
 		return nil, fmt.Errorf("plugin %s: %w", m.Slug, err)
 	}
 
-	compiled, err := rt.wz.CompileModule(ctx, pkg.Wasm)
+	compiled, err := rt.wz.CompileModule(ctx, mergeDataSegments(pkg.Wasm))
 	if err != nil {
 		return fail(fmt.Errorf("compile plugin.wasm: %w", err))
 	}
@@ -241,6 +245,11 @@ func (rt *Runtime) Load(ctx context.Context, pkg *Package, granted []Permission,
 	}
 	p.compiled = compiled
 	err = p.instantiate(ctx)
+	if err == nil && rt.cfg.CodeDir != "" {
+		if ferr := fileBackCode(p.mod, rt.cfg.CodeDir); ferr != nil {
+			p.logs.add("debug", "runtime", "machine code is kept in memory: "+ferr.Error())
+		}
+	}
 	p.unlock()
 	if err != nil {
 		return fail(err)

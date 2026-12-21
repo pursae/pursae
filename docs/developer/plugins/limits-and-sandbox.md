@@ -27,7 +27,7 @@ the host chose to give it.
 |-------|---------|
 | Linear memory | 1024 pages = 64 MiB per plugin |
 | Concurrency | one call at a time per plugin; a request waits at most one call timeout for a busy plugin, then skips it |
-| Compiled code | kept in memory, compiled again at start-up (never loaded from a disk cache) |
+| Compiled code | compiled again at start-up, never loaded from a disk cache. On Linux it is paged from a file in the plugins directory that is deleted before it is written, so only the parts in use take memory; this needs a local disk (ext4, XFS, Btrfs, F2FS, ZFS, overlayfs) that is not mounted `noexec`, otherwise it stays in memory |
 | Hook, shortcode callback | 2 s |
 | REST route handler | 10 s |
 | `cron_*` callback | 30 s |
@@ -67,3 +67,6 @@ the host chose to give it.
 - Goroutines run only while the host is inside your export; there is no background execution.
 - Memory use counts against the 64 MiB cap, and Go's runtime needs part of it — stream and page
   rather than loading everything.
+- The compiled machine code usually takes more memory than the plugin's data: about 6 bytes for each byte of
+  Wasm code. Avoid large imports. `net/http`, even only for `http.StatusOK`, adds about 2 MB of Wasm and
+  8 MB of machine code; write the number instead.

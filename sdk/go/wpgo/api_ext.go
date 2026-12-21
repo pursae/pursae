@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"net/http"
 	"strconv"
 	"strings"
 	"sync"
@@ -103,11 +102,18 @@ func Text(status int, contentType, text string) *RestResponse {
 	return &RestResponse{Status: status, Body: body, ContentType: contentType}
 }
 
+// The SDK must not import net/http, not even for its constants: it links the HTTP client, TLS and
+// X.509 into every plugin, about 2 MB of Wasm (TestSDKImports).
+const (
+	statusNoContent           = 204
+	statusInternalServerError = 500
+)
+
 // JSON builds a response with a JSON body.
 func JSON(status int, v any) *RestResponse {
 	body, err := json.Marshal(v)
 	if err != nil {
-		return RestError(http.StatusInternalServerError, "rest_encode_error", err.Error())
+		return RestError(statusInternalServerError, "rest_encode_error", err.Error())
 	}
 	return &RestResponse{Status: status, Body: body}
 }
@@ -146,12 +152,12 @@ func RegisterRestRouteWithHeaders(namespace, route string, methods, headers []st
 		}
 		resp := handler(ctx, &req)
 		if resp == nil {
-			resp = &RestResponse{Status: http.StatusNoContent}
+			resp = &RestResponse{Status: statusNoContent}
 		}
 		return json.Marshal(resp)
 	})
 	if len(methods) == 0 {
-		methods = []string{http.MethodGet}
+		methods = []string{"GET"}
 	}
 	queueRegistration(func() {
 		_, err := hostCall("register_rest_route", map[string]any{"namespace": namespace, "route": route, "methods": methods, "callback": name, "headers": headers})

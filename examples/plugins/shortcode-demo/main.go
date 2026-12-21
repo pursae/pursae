@@ -15,12 +15,20 @@ package main
 import (
 	"fmt"
 	"html"
-	"net/http"
 	"strconv"
 	"strings"
 	"time"
 
 	"wpgo/sdk/go/wpgo"
+)
+
+// HTTP status codes of the REST routes. Importing net/http for them would add about 2 MB of Wasm.
+const (
+	statusOK         = 200
+	statusCreated    = 201
+	statusBadRequest = 400
+	statusForbidden  = 403
+	statusNotFound   = 404
 )
 
 // facts are the built-in facts; facts added through the REST route live in plugin storage.
@@ -134,17 +142,17 @@ func recentPosts(_ wpgo.Context, attrs map[string]string, _ string) string {
 }
 
 func factsRoute(_ wpgo.Context, req *wpgo.RestRequest) *wpgo.RestResponse {
-	if req.Method == http.MethodGet {
-		return wpgo.JSON(http.StatusOK, map[string]any{"facts": allFacts()})
+	if req.Method == "GET" {
+		return wpgo.JSON(statusOK, map[string]any{"facts": allFacts()})
 	}
 	if !req.User.Can("edit_posts") {
-		return wpgo.RestError(http.StatusForbidden, "rest_forbidden", "Sorry, you are not allowed to add facts.")
+		return wpgo.RestError(statusForbidden, "rest_forbidden", "Sorry, you are not allowed to add facts.")
 	}
 	var in struct {
 		Fact string `json:"fact"`
 	}
 	if err := req.BindJSON(&in); err != nil || strings.TrimSpace(in.Fact) == "" {
-		return wpgo.RestError(http.StatusBadRequest, "rest_invalid_param", "fact is required")
+		return wpgo.RestError(statusBadRequest, "rest_invalid_param", "fact is required")
 	}
 	extra, _, _ := wpgo.Storage.Get("extra_facts")
 	if extra != "" {
@@ -152,16 +160,16 @@ func factsRoute(_ wpgo.Context, req *wpgo.RestRequest) *wpgo.RestResponse {
 	}
 	_ = wpgo.Storage.Set("extra_facts", extra+strings.TrimSpace(in.Fact))
 	_ = wpgo.Transients.Delete("facts")
-	return wpgo.JSON(http.StatusCreated, map[string]any{"id": len(allFacts()), "fact": in.Fact})
+	return wpgo.JSON(statusCreated, map[string]any{"id": len(allFacts()), "fact": in.Fact})
 }
 
 func factRoute(_ wpgo.Context, req *wpgo.RestRequest) *wpgo.RestResponse {
 	id, _ := strconv.Atoi(req.Param("id"))
 	list := allFacts()
 	if id < 1 || id > len(list) {
-		return wpgo.RestError(http.StatusNotFound, "rest_not_found", fmt.Sprintf("No fact %d.", id))
+		return wpgo.RestError(statusNotFound, "rest_not_found", fmt.Sprintf("No fact %d.", id))
 	}
-	return wpgo.JSON(http.StatusOK, map[string]any{"id": id, "fact": list[id-1]})
+	return wpgo.JSON(statusOK, map[string]any{"id": id, "fact": list[id-1]})
 }
 
 func main() {}

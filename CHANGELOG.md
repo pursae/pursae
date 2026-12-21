@@ -12,6 +12,11 @@ under a new `## [x.y.z] - YYYY-MM-DD` heading, which `tools/release.sh` publishe
 
 ### Changed
 
+- **Wasm plugins use far less memory:** with the six example plugins on Linux, 112 MB instead of 330 MB. The
+  plugin SDK no longer links `net/http` and TLS into every plugin, a module's data segments are joined before it
+  is compiled, plugin memory lives outside the Go heap, and what the compiler leaves behind is returned to the
+  system after each load. On Linux the compiled code is paged from an unlinked file in the plugins directory, so
+  only the parts in use stay in memory. Rebuild a plugin with the new SDK to get the full effect.
 - **Headless REST API: a bad `page` is an error.** `GET /pursae/v1/headless/entries/{uid}` answers 400
   `rest_invalid_param` for a `page` that is empty, not a number or outside 1 to 1,000,000,000, as the delivery API
   does. It used to answer with page 1, so a client could read the first page again and again.
