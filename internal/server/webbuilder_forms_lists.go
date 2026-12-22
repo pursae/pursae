@@ -3,7 +3,7 @@ package server
 import (
 	"bytes"
 	"context"
-	"crypto/md5"
+	"crypto/md5" //nolint:gosec // G501: Mailchimp defines its member id as an MD5 sum
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
@@ -68,7 +68,7 @@ var wbFormLists = []wbFormList{
 	{ID: "mailchimp", Name: "Mailchimp", KeyHint: "Account › Extras › API keys; ends with the data center, like -us21.", ListName: "Audience ID", ListRE: wbMailchimpListRE, KeyRE: wbMailchimpKeyRE,
 		request: func(key, list string, c wbFormContact) (string, string, map[string]string, any) {
 			dc := key[strings.LastIndexByte(key, '-')+1:]
-			sum := md5.Sum([]byte(strings.ToLower(c.Email))) // Mailchimp's member id
+			sum := md5.Sum([]byte(strings.ToLower(c.Email))) //nolint:gosec // G401: Mailchimp's member id, not a security use
 			// status_if_new keeps the status of someone who unsubscribed; "pending" sends the confirmation email.
 			body := map[string]any{"email_address": c.Email, "status_if_new": "pending"}
 			if m := wbNonEmpty(map[string]string{"FNAME": c.first(), "LNAME": c.last()}); len(m) > 0 {

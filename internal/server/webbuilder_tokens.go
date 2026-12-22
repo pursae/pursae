@@ -208,13 +208,13 @@ func wbTokenRules(t wbTokens) string {
 
 // Small print (12-14 px) keeps its size.
 const (
-	wbTokenHead = `.cv [style*="--wb-h-scale"]`
+	wbTokenHead = `.cv [style*="--wb-h-scale"]` //nolint:gosec // G101: a CSS selector, not a credential
 	// The heading and link colors are chosen for light backgrounds: a section in the Brand or Dark
 	// palette (light text: data.ts palette()) keeps its own, or they could not be read. The style
 	// attribute is "--fg:#fff…" in published markup and "--fg: #fff…" on the editor's canvas.
-	wbTokenOnLight = `:not(:is([style*="--fg:#ffffff"],[style*="--fg: #ffffff"],[style*="--fg:#f2f3f5"],[style*="--fg: #f2f3f5"]) *)`
-	wbTokenPara    = `.cv p:not([class*="text-[12"],[class*="text-[13"],[class*="text-[14"])`
-	wbTokenBtn     = `.cv :is(a,button)[style*="--r-btn"]`
+	wbTokenOnLight = `:not(:is([style*="--fg:#ffffff"],[style*="--fg: #ffffff"],[style*="--fg:#f2f3f5"],[style*="--fg: #f2f3f5"]) *)` //nolint:gosec // G101: a CSS selector, not a credential
+	wbTokenPara    = `.cv p:not([class*="text-[12"],[class*="text-[13"],[class*="text-[14"])`                                         //nolint:gosec // G101: a CSS selector, not a credential
+	wbTokenBtn     = `.cv :is(a,button)[style*="--r-btn"]`                                                                            //nolint:gosec // G101: a CSS selector, not a credential
 )
 
 func wbCustomBreakpoints(b webbuilder.Breakpoints) bool {
