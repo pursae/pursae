@@ -968,7 +968,7 @@ func (s *Server) gsubDropPendingRenewal(ctx context.Context, sub *gooSubscriptio
 func (s *Server) gsubEarlyRenewalOnce(ctx context.Context, o *gooOrder, from string) bool {
 	first, err := s.gooClaimOrderFlag(ctx, o, "_subscription_renewal_applied", true)
 	if err != nil {
-		log.Printf("goocommerce: subscriptions: early renewal order %d: %v", o.ID, err)
+		log.Printf("goocommerce: subscriptions: early renewal order %d: %q", o.ID, err.Error()) //nolint:gosec // G706: an order id and a quoted error text
 		return false
 	}
 	// Orders paid before the flag existed added their period when they became paid.
