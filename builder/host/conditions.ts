@@ -81,6 +81,27 @@ export function parseRule(rule: string): ConditionRow | null {
   return row
 }
 
+/**
+ * A rule's specificity, as the server ranks templates (webbuilder Condition.Score, contract §11.3):
+ * on a view several templates match, the most specific rule wins and the priority only breaks a tie.
+ * 0 for an audience rule (user/…) or an invalid one.
+ */
+export function ruleScore(rule: string): number {
+  const row = parseRule(rule)
+  if (!row || row.group === 'user') return 0
+  if (row.group === 'general') return 10
+  if (row.group === '404') return 45
+  if (row.group === 'singular') {
+    if (!row.sub) return 20
+    if (row.sub === 'front_page') return 45
+    if (!row.target) return 30
+    return row.target === 'id' ? 50 : 40
+  }
+  if (!row.sub) return 20 // archive
+  if ((row.sub === 'author' || isTaxSub(row.sub)) && row.target === 'id') return 50
+  return 30
+}
+
 /** Whether the row's target needs an id. */
 export const needsId = (row: Pick<ConditionRow, 'target'>) => row.target !== ''
 

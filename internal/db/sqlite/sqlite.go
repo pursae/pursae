@@ -15,6 +15,7 @@ package sqlite
 import (
 	"context"
 	"database/sql"
+	"database/sql/driver"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -23,6 +24,7 @@ import (
 	"regexp"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -36,6 +38,9 @@ const BusyTimeoutMS = 5000
 
 // DefaultMaxConns is the pool size: enough readers for a busy small site; writers queue on the lock.
 const DefaultMaxConns = 8
+
+// maxConnIdle is how long an unused connection stays open.
+const maxConnIdle = 5 * time.Minute
 
 // DB is a Pursae database on a SQLite file. It implements db.DB.
 type DB struct {
@@ -59,7 +64,7 @@ func DSN(path string) string {
 		"synchronous(NORMAL)",
 		"foreign_keys(ON)",
 		"temp_store(MEMORY)",
-		"cache_size(-2000)",       // about 2 MB of page cache per connection
+		"cache_size(-1000)",       // about 1 MB of page cache per connection; the system's file cache is behind it
 		"case_sensitive_like(ON)", // LIKE is case sensitive in PostgreSQL; ILIKE folds both sides (Translate)
 	} {
 		q.Add("_pragma", p)
@@ -81,6 +86,7 @@ func Open(ctx context.Context, path string) (*DB, error) {
 	}
 	pool.SetMaxOpenConns(DefaultMaxConns)
 	pool.SetMaxIdleConns(DefaultMaxConns)
+	pool.SetConnMaxIdleTime(maxConnIdle) // a quiet site does not keep eight page caches and schemas
 	if err := pool.PingContext(ctx); err != nil {
 		pool.Close()
 		return nil, err
@@ -156,25 +162,30 @@ func (d *DB) BeginTx(ctx context.Context, opts pgx.TxOptions) (pgx.Tx, error) {
 	if err != nil {
 		return nil, err
 	}
+	t := &tx{conn: conn, readOnly: opts.AccessMode == pgx.ReadOnly, broker: d.broker}
 	begin := "BEGIN IMMEDIATE"
 	if opts.AccessMode == pgx.ReadOnly {
 		// PRAGMA query_only refuses writes as PostgreSQL's READ ONLY does (db query in the CLI relies
 		// on it); tx.release turns it off before the connection goes back to the pool.
 		begin = "BEGIN DEFERRED"
 		if _, err := conn.ExecContext(ctx, "PRAGMA query_only = ON"); err != nil {
-			conn.Close()
+			t.release(ctx)
 			return nil, mapErr(err)
 		}
 	}
 	if _, err := conn.ExecContext(ctx, begin); err != nil {
-		if opts.AccessMode == pgx.ReadOnly {
-			(&tx{conn: conn, readOnly: true}).release(ctx)
-		} else {
-			conn.Close()
+		// A cancelled BEGIN can report the cancellation although the transaction started. Such a
+		// connection is discarded: back in the pool it would keep the write lock for ever.
+		if ctx.Err() != nil {
+			_, _ = conn.ExecContext(context.WithoutCancel(ctx), "ROLLBACK")
+			_ = conn.Raw(func(any) error { return driver.ErrBadConn })
+			_ = conn.Close()
+			return nil, mapErr(err)
 		}
+		t.release(ctx)
 		return nil, mapErr(err)
 	}
-	return &tx{conn: conn, readOnly: opts.AccessMode == pgx.ReadOnly, broker: d.broker}, nil
+	return t, nil
 }
 
 // Acquire returns a handle on the pool: SQLite has no per-session state Pursae relies on (session

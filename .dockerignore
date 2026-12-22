@@ -20,7 +20,7 @@ library/themes/*
 !library/themes/quiet-mat
 !library/themes/atelier-line
 !library/themes/taskline
-builder/upstream
+builder/editor
 builder/node_modules
 builder/.work
 builder/.cache

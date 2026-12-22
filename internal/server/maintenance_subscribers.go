@@ -120,17 +120,48 @@ func (s *Server) maintSubscribe(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Could not save the subscription.", http.StatusInternalServerError)
 		return
 	}
+	sendConfirm := func() {
+		site := s.settings.String("blogname")
+		s.sendMail(ctx, wpmail.Message{To: []string{email}, Subject: "[" + site + "] Please confirm your subscription",
+			Body: "Please confirm that you want to hear from " + site + " when it opens:\n\n" + s.maintSubURL(ctx, "mtnc_confirm", email) +
+				"\n\nIf you did not ask for this, ignore this message and nothing will be sent to you.\n"})
+	}
 	if tag.RowsAffected() == 1 {
 		if st.DoubleOptIn { // the address counts, and the admin hears of it, once its owner clicks the link
-			site := s.settings.String("blogname")
-			s.sendMail(ctx, wpmail.Message{To: []string{email}, Subject: "[" + site + "] Please confirm your subscription",
-				Body: "Please confirm that you want to hear from " + site + " when it opens:\n\n" + s.maintSubURL(ctx, "mtnc_confirm", email) +
-					"\n\nIf you did not ask for this, ignore this message and nothing will be sent to you.\n"})
+			sendConfirm()
 		} else {
 			s.maintTellAdmin(ctx, st, email)
 		}
+	} else if err := s.maintResubscribe(ctx, st, email, consent, sendConfirm); err != nil {
+		http.Error(w, "Could not save the subscription.", http.StatusInternalServerError)
+		return
 	}
 	http.Redirect(w, r, maintBack(r, url.Values{"mtnc_subscribed": {"1"}})+"#mtnc-subscribe", http.StatusSeeOther)
+}
+
+// maintResubscribe handles an address that is on the list already. One that was told about an
+// earlier opening is told again next time; one still waiting for its confirmation link (the mail may
+// have been lost) gets the link again, or counts at once when double opt-in has been switched off since.
+func (s *Server) maintResubscribe(ctx context.Context, st maintSettings, email string, consent bool, sendConfirm func()) error {
+	var pending bool
+	if err := s.store.Pool.QueryRow(ctx, `SELECT pending FROM maintenance_subscribers WHERE email = $1`, email).Scan(&pending); err != nil {
+		return err
+	}
+	if _, err := s.store.Pool.Exec(ctx, `UPDATE maintenance_subscribers SET notified_at = NULL, consent = (consent OR $2) WHERE email = $1`, email, consent); err != nil {
+		return err
+	}
+	if !pending {
+		return nil
+	}
+	if st.DoubleOptIn {
+		sendConfirm()
+		return nil
+	}
+	tag, err := s.store.Pool.Exec(ctx, `UPDATE maintenance_subscribers SET pending = false WHERE email = $1 AND pending`, email)
+	if err == nil && tag.RowsAffected() == 1 {
+		s.maintTellAdmin(ctx, st, email)
+	}
+	return err
 }
 
 // maintTellAdmin tells the site admin about a new, confirmed subscriber (when the setting is on).
@@ -226,14 +257,24 @@ func (s *Server) maintNotifySubscribers(ctx context.Context, subject, body strin
 	}
 	subject = strings.NewReplacer("\r", " ", "\n", " ").Replace(s.maintMailVars(ctx, subject))
 	body = s.maintMailVars(ctx, body)
+	sent := 0
 	for _, e := range emails {
+		// Claim the address before mailing it: requests that end maintenance at the same moment
+		// (the countdown running out) each read the list, but only one of them mails each address.
+		tag, err := s.store.Pool.Exec(ctx, `UPDATE maintenance_subscribers SET notified_at = now() WHERE email = $1 AND notified_at IS NULL AND NOT pending`, e)
+		if err != nil {
+			return sent, err
+		}
+		if tag.RowsAffected() != 1 {
+			continue
+		}
 		unsub := s.maintSubURL(ctx, "mtnc_unsubscribe", e)
 		s.sendMail(ctx, wpmail.Message{To: []string{e}, Subject: subject,
 			Kind: "maintenance_open",
 			Body: body + "\n\n--\nYou get this because you asked to be told when the site opens. Unsubscribe: " + unsub + "\n"})
-		_, _ = s.store.Pool.Exec(ctx, `UPDATE maintenance_subscribers SET notified_at = now() WHERE email = $1`, e)
+		sent++
 	}
-	return len(emails), nil
+	return sent, nil
 }
 
 func (s *Server) maintMailVars(ctx context.Context, v string) string {

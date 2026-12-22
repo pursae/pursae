@@ -60,7 +60,10 @@ Without `--domain` the site answers on `http://<server address>:8080`; put your 
 system without apt, install Caddy yourself: the script prints the `Caddyfile` block to use.
 
 Running the script again upgrades the binary to the latest (or `--version`) release and keeps
-`/etc/pursae/pursae.env` and the data. Day to day:
+`/etc/pursae/pursae.env` and the data. The port stays the one in that file (`--port` only applies to a first
+install; Caddy is pointed at the file's port). A `--domain` given later moves `PURSAE_ADDR` to `127.0.0.1` behind
+Caddy and adds `PURSAE_SITE_URL=https://<domain>` when the file has none; the previous file is kept as
+`pursae.env.bak`. Day to day:
 
 ```bash
 journalctl -u pursae -f                       # the log
@@ -224,8 +227,9 @@ How it works:
     `PURSAE_CDN_SETTINGS` (`"active": true`), so no upload stays on the disk. The site serves the files
     itself, so the bucket stays private and needs no public URL.
 - **Sleeping.** After `SLEEP_AFTER_MINUTES` (30 by default) without a request, the Worker stops the
-  container. It sends SIGTERM first, so the last writes reach R2. The next visit starts it again: a cold
-  start restores the database and answers in a few seconds.
+  container. It sends SIGTERM first and waits up to 75 seconds for Pursae and Litestream to finish, so the
+  last writes reach R2. A visit during that stop waits for it and starts a new container. The next visit
+  starts it again: a cold start restores the database and answers in a few seconds.
 
 ### Deploy
 

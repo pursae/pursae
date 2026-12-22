@@ -6,6 +6,9 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+
+	"wpgo/internal/store"
+	"wpgo/internal/webbuilder"
 )
 
 // A static site in the shape of the enerjiosgb design: body > div.shell > [skip link, header, main,
@@ -630,5 +633,44 @@ func TestMCPImportSiteDraftKeepsLiveHomepage(t *testing.T) {
 	}
 	if n := wizCount(t, srv, `SELECT count(*) FROM posts WHERE type='page' AND status='draft' AND meta->>$1='draft-home'`, wbSiteMetaKit); n != 1 {
 		t.Fatalf("draft index count = %d, want 1", n)
+	}
+}
+
+// A site imported as a draft keeps the live site as it was: its header, footer and 404 are saved
+// disabled, its menu is not put in the primary location, the earlier header stays on.
+func TestMCPImportSiteDraftKeepsLiveParts(t *testing.T) {
+	ts, c, srv := newTestServer(t, true)
+	installAndLogin(t, ts, c)
+	_, call := mcpTestAgent(t, ts.URL, c, "Draft parts", nil)
+	ctx := t.Context()
+	liveHdr, _ := srv.store.WebBuilder().Templates(ctx, store.WBTemplateFilter{Type: webbuilder.TemplateHeader, Statuses: []string{"publish"}})
+	primary, _ := srv.store.MenuAtLocation(ctx, "primary")
+	mcpStructured(t, "web_builder_kit_upload", call("web_builder_kit_upload", map[string]any{"kit": "draft-parts", "files": []any{
+		map[string]any{"path": "css/site.css", "text": ".nav{color:red}"}}}))
+	pages := []any{
+		map[string]any{"path": "index.html", "html": siteTestPage("index.html", "Home", `<section><h1>New home</h1></section>`)},
+		map[string]any{"path": "iletisim.html", "html": siteTestPage("iletisim.html", "Contact", `<section><h1>Contact</h1></section>`)},
+	}
+	out := mcpStructured(t, "web_builder_import_site", call("web_builder_import_site", map[string]any{"kit": "draft-parts", "pages": pages,
+		"status": "draft", "site_name": "Draft"}))
+	tpls := asList(out["templates"])
+	if len(tpls) == 0 {
+		t.Fatalf("no templates: %v", out)
+	}
+	for _, x := range tpls {
+		id := int64(x.(map[string]any)["id"].(float64))
+		if p, err := srv.store.GetPost(ctx, id); err != nil || p.Status == "publish" {
+			t.Errorf("draft import published template %v", x)
+		}
+	}
+	if m, _ := out["menu"].(map[string]any); m != nil && m["assigned"] != false {
+		t.Errorf("menu: %v", m)
+	}
+	if now, _ := srv.store.MenuAtLocation(ctx, "primary"); now != primary {
+		t.Errorf("primary menu changed from %d to %d by a draft import", primary, now)
+	}
+	after, _ := srv.store.WebBuilder().Templates(ctx, store.WBTemplateFilter{Type: webbuilder.TemplateHeader, Statuses: []string{"publish"}})
+	if len(after) != len(liveHdr) || len(after) > 0 && after[0].ID != liveHdr[0].ID {
+		t.Errorf("live headers changed: %d → %d", len(liveHdr), len(after))
 	}
 }

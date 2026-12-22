@@ -26,7 +26,8 @@
 			<option value="sent"{{if eq .MailFilter "sent"}} selected{{end}}>Sent</option>
 			<option value="failed"{{if eq .MailFilter "failed"}} selected{{end}}>Failed</option>
 			<option value="queued"{{if eq .MailFilter "queued"}} selected{{end}}>Queued</option>
-			<option value="skipped"{{if eq .MailFilter "skipped"}} selected{{end}}>Skipped</option></select>
+			<option value="skipped"{{if eq .MailFilter "skipped"}} selected{{end}}>Skipped</option>
+			<option value="capped"{{if eq .MailFilter "capped"}} selected{{end}}>Held back (e-mail limit)</option></select>
 		<input type="submit" id="search-submit" class="button" value="Filter" />
 	</p>
 </form>

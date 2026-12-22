@@ -201,6 +201,9 @@ func canonSection(s map[string]any) {
 	dropCaseVariants(s, sectionKeys)
 	if st, ok := s["style"].(map[string]any); ok {
 		dropCaseVariants(st, styleKeys)
+		if v, ok := st["cssId"].(string); ok && s["kind"] != KindCode && s["kind"] != KindHTML {
+			st["cssId"] = normCSSID(v)
+		}
 	}
 	if items, ok := s["items"].([]any); ok {
 		for _, it := range items {
@@ -321,7 +324,7 @@ func (n *normalizer) keepStored(s map[string]any) bool {
 	if st == nil || (st["kind"] == KindCode && n.depth > 0) {
 		return false
 	}
-	if !jsonEqualExcept(s, st, "hidden") {
+	if !jsonEqualExcept(privCanon(s), privCanon(st), "hidden") {
 		n.strip(StrippedHTMLSections) // the edit is not kept
 	}
 	hidden, hasHidden := s["hidden"].(bool)
@@ -337,6 +340,24 @@ func (n *normalizer) keepStored(s map[string]any) bool {
 	}
 	n.kept = true
 	return true
+}
+
+// privCanon is a copy of a privileged section for keepStored's comparison: the markup of a code
+// section as the editor got it differs from the stored one only by the data-wbc ids TagCodeDoc
+// adds when the editor opens the page (and the re-serialisation that comes with them), so
+// content.html is compared parsed, rendered and without those ids.
+func privCanon(s map[string]any) map[string]any {
+	var cp map[string]any
+	b, _ := json.Marshal(s)
+	if json.Unmarshal(b, &cp) != nil {
+		return s
+	}
+	if content, ok := cp["content"].(map[string]any); ok {
+		if src, ok := content["html"].(string); ok && cp["kind"] == KindCode {
+			content["html"] = codeMarkupCanon(src)
+		}
+	}
+	return cp
 }
 
 // jsonEqualExcept reports whether a and b are the same JSON object apart from the key skip.
@@ -477,6 +498,14 @@ func (n *normalizer) section(s map[string]any) bool {
 	return true
 }
 
+// normCSSID tidies a hand-typed section CSS id the way people write anchors: "#iletisim" →
+// "iletisim", "bize ulaşın" → "bize-ulaşın". Anything else invalid is left for the validator.
+func normCSSID(v string) string {
+	v = strings.TrimSpace(v)
+	v = strings.TrimLeft(v, "#")
+	return strings.Join(strings.Fields(v), "-")
+}
+
 // storedHTML is the stored content.html of the section id.
 func (n *normalizer) storedHTML(id string) (string, bool) {
 	if n.stored == nil || id == "" {
@@ -579,7 +608,7 @@ var (
 	idRE         = regexp.MustCompile(IDPattern)
 	contentKeyRE = regexp.MustCompile(`^[A-Za-z0-9_.-]{1,64}$`)
 	elKeyRE      = regexp.MustCompile(`^[A-Za-z0-9_.:-]{1,200}$`)
-	cssIDRE      = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9_-]{0,63}$`)
+	cssIDRE      = regexp.MustCompile(`^[\p{L}\p{N}_][\p{L}\p{N}_-]{0,63}$`) // the renderer escapes it in selectors (cssIdent)
 	tagRE        = regexp.MustCompile(`^[a-z][a-z0-9-]{0,15}$`)
 	iconNameRE   = regexp.MustCompile(`^[A-Za-z0-9 _.-]{0,64}$`)
 	fontNameRE   = regexp.MustCompile(`^@?[^'"\\;{}<>()]{0,100}$`)
@@ -963,7 +992,7 @@ func (v *validator) style(st *SectionStyle, path string) {
 	v.css(ptr(path, "titleColor"), st.TitleColor)
 	v.css(ptr(path, "bg"), st.Bg)
 	if st.CSSID != "" && !cssIDRE.MatchString(st.CSSID) {
-		v.add(ptr(path, "cssId"), VErrID, "CSS id must be a letter followed by letters, digits, - or _")
+		v.add(ptr(path, "cssId"), VErrID, "CSS id must be letters, digits, - or _ (up to 64)")
 	}
 	if st.CSS != "" && v.opts.UnfilteredHTML {
 		if _, _, err := SanitizeCSS(st.CSS, CSSOptions{}); err != nil {

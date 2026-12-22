@@ -26,7 +26,7 @@ func gsubTestProduct(t *testing.T, srv *Server) *gooProduct {
 
 func gsubTestSub(t *testing.T, srv *Server, uid int64, status string) *gooSubscription {
 	t.Helper()
-	next := time.Now().AddDate(0, 0, 5)
+	next := time.Now().AddDate(0, 0, 5).Truncate(time.Microsecond) // what the database keeps
 	sub := &gooSubscription{CustomerID: uid, Status: status, Period: "month", Interval: 1, Currency: "USD", Start: time.Now().AddDate(0, -1, 0),
 		NextPayment: &next, Billing: map[string]string{"email": "a@example.test"}, Shipping: map[string]string{}, PaymentMethod: "cheque", PaymentMethodTitle: "Cheque",
 		Items: []gsubItem{{ProductID: 0, Name: "Box", Qty: 1, Price: 10, Total: 10}}, RecurringTotal: 10, Meta: map[string]any{}}

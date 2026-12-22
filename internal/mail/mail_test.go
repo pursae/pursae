@@ -1,6 +1,7 @@
 package mail
 
 import (
+	"bufio"
 	"bytes"
 	"context"
 	"errors"
@@ -9,6 +10,7 @@ import (
 	"mime"
 	"mime/multipart"
 	"mime/quotedprintable"
+	"net"
 	"net/http"
 	"net/mail"
 	"os"
@@ -347,5 +349,61 @@ func TestWriteEMLSameTick(t *testing.T) {
 	}
 	if len(seen) != 3 {
 		t.Fatalf("a message was overwritten: %v", seen)
+	}
+}
+
+// A relay that accepts the message and closes the connection without answering QUIT: the mail was
+// delivered, so Send must not report a failure (the queue would send it again, up to five times).
+func TestSendIgnoresQuitAfterAcceptedData(t *testing.T) {
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ln.Close()
+	accepted := make(chan bool, 1)
+	go func() {
+		conn, err := ln.Accept()
+		if err != nil {
+			return
+		}
+		defer conn.Close()
+		r := bufio.NewReader(conn)
+		say := func(s string) { _, _ = conn.Write([]byte(s + "\r\n")) }
+		say("220 test")
+		inData := false
+		for {
+			line, err := r.ReadString('\n')
+			if err != nil {
+				return
+			}
+			if inData {
+				if line == ".\r\n" {
+					say("250 queued")
+					accepted <- true
+					return // closes without waiting for QUIT
+				}
+				continue
+			}
+			switch cmd := strings.ToUpper(strings.TrimSpace(line)); {
+			case strings.HasPrefix(cmd, "EHLO"), strings.HasPrefix(cmd, "HELO"):
+				say("250 test")
+			case cmd == "DATA":
+				inData = true
+				say("354 go")
+			default:
+				say("250 ok")
+			}
+		}
+	}()
+	host, port, _ := net.SplitHostPort(ln.Addr().String())
+	m := &Mailer{Host: host, Port: port, From: "site@example.test"}
+	err = m.Send(context.Background(), Message{To: []string{"a@example.test"}, Subject: "s", Body: "b"})
+	select {
+	case <-accepted:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the server never got the message")
+	}
+	if err != nil {
+		t.Fatalf("Send after an accepted DATA: %v, want nil", err)
 	}
 }

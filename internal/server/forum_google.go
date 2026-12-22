@@ -404,7 +404,7 @@ func (s *Server) forumGoogleCallback(c *gin.Context) {
 		return
 	}
 	// The sign-in gate: administrators and accounts with a second factor log in with their password.
-	if u.Can("manage_options", nil) || (s.adminsecOn() && s.asFactors(ctx, u.ID).any()) {
+	if u.Can("manage_options", nil) || s.asNeedsSecondStep(ctx, u) {
 		c.Redirect(http.StatusFound, login+"?forum_msg=google_blocked")
 		return
 	}

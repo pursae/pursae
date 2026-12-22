@@ -20,15 +20,16 @@ import (
 // gooFakePay is a provider for the bridge's tests. A callback is "signed" when it carries sig=ok; its
 // status, amount and currency come from the callback itself (status, amount, cur).
 type gooFakePay struct {
-	mu        sync.Mutex
-	mode      string // Start: redirect, form, embed, badhost
-	lastStart pay.StartRequest
-	query     *pay.Result
-	queryErr  error
-	refundErr error
-	refunds   []pay.RefundRequest
-	inflight  atomic.Int32
-	maxIn     atomic.Int32
+	mu           sync.Mutex
+	mode         string // Start: redirect, form, embed, badhost
+	lastStart    pay.StartRequest
+	query        *pay.Result
+	queryErr     error
+	refundErr    error
+	refundStatus pay.Status // what Refund answers; "" is success
+	refunds      []pay.RefundRequest
+	inflight     atomic.Int32
+	maxIn        atomic.Int32
 }
 
 func (f *gooFakePay) Start(ctx context.Context, r pay.StartRequest) (*pay.StartResult, error) {
@@ -106,7 +107,11 @@ func (f *gooFakePay) Refund(ctx context.Context, r pay.RefundRequest) (*pay.Resu
 	if f.refundErr != nil {
 		return nil, f.refundErr
 	}
-	return &pay.Result{Status: pay.StatusSuccess, TxnID: "rf_" + r.RefundRef, PaidAmount: r.Amount}, nil
+	st := pay.StatusSuccess
+	if f.refundStatus != "" {
+		st = f.refundStatus
+	}
+	return &pay.Result{Status: st, TxnID: "rf_" + r.RefundRef, PaidAmount: r.Amount}, nil
 }
 
 func gooFakePaySpec(f *gooFakePay) pay.Spec {
@@ -364,6 +369,16 @@ func TestGooPayBridge(t *testing.T) {
 	if as := gooFakePayAttempts(t, srv, o.ID); as[0].Refunded != 500 {
 		t.Errorf("refunded total: %d", as[0].Refunded)
 	}
+	// A refund the provider finishes later keeps its record, so it cannot be sent twice.
+	fake.refundStatus = pay.StatusPending
+	before := srv.gooTotalRefunded(ctx, o.ID)
+	if _, err := srv.gooCreateRefund(ctx, order(o.ID), 1, "", nil, false, true, 1); err != nil {
+		t.Fatalf("pending refund: %v", err)
+	}
+	if got := srv.gooTotalRefunded(ctx, o.ID); got != before+1 {
+		t.Errorf("refunded after a pending refund: %v, want %v", got, before+1)
+	}
+	fake.refundStatus = ""
 	o2, _ := gooFakePayCheckout(t, srv, "Pay Rug", 10)
 	a2 := gooFakePayAttempts(t, srv, o2.ID)[0]
 	notify(url.Values{"ref": {a2.Ref}, "sig": {"ok"}, "status": {"success"}, "amount": {"2000"}})
@@ -858,5 +873,164 @@ func TestGooPayCheckStatusAction(t *testing.T) {
 	}
 	if msg, err := srv.gooPayCheckStatus(ctx, got, ""); err != nil || !strings.Contains(msg, "confirms") {
 		t.Errorf("paid again: %q %v", msg, err)
+	}
+}
+
+// A payment confirmed while the customer's browser goes away still reaches the order, and one whose
+// process ended between recording the payment and updating the order is finished later.
+func TestGooPayPaidAttemptReachesOrder(t *testing.T) {
+	base, _, srv := gooSite(t)
+	ctx := context.Background()
+	_, g := gooFakePayRegister(t, srv)
+	paid := func(id int64) bool {
+		t.Helper()
+		o, err := srv.gooGetOrder(ctx, id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return o.IsPaid()
+	}
+
+	o, _ := gooFakePayCheckout(t, srv, "Gone Lamp", 12.5)
+	a := gooFakePayAttempts(t, srv, o.ID)[0]
+	cctx, cancel := context.WithCancel(ctx)
+	if err := srv.gooPayLocked(cctx, a, func(ctx context.Context, db gooPayDB, a *gooPayAttempt) error {
+		cancel() // the connection drops once the provider has captured the money
+		return srv.gooPayApply(ctx, db, g, a, &pay.Result{Status: pay.StatusSuccess, TxnID: "t1", PaidAmount: 2500, Currency: "USD"})
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if as := gooFakePayAttempts(t, srv, o.ID); !paid(o.ID) || as[0].Status != "paid" || as[0].Code != "" {
+		t.Fatalf("after a dropped connection: paid %v, attempt %+v", paid(o.ID), as[0])
+	}
+
+	leave := func(name, cur, age string) (*gooOrder, *gooPayAttempt) {
+		t.Helper()
+		o, _ := gooFakePayCheckout(t, srv, name, 12.5)
+		a := gooFakePayAttempts(t, srv, o.ID)[0]
+		if _, err := srv.store.Pool.Exec(ctx, `UPDATE goo_payment_attempts SET status = 'paid', txn_id = 't2', paid_minor = 2500, code = $2,
+			updated_at = now() - $3::interval WHERE id = $1`, a.ID, gooPayApplying+cur+":x", age); err != nil {
+			t.Fatal(err)
+		}
+		return o, a
+	}
+	stale, _ := leave("Stale Lamp", "USD", "10 minutes")
+	fresh, _ := leave("Fresh Lamp", "USD", "1 second")
+	wrong, _ := leave("Euro Lamp", "EUR", "10 minutes")
+	again, aa := leave("Again Lamp", "USD", "10 minutes")
+	if code, body, _ := post(t, gooGuestClient(), base+"/wc-api/"+gooFakePayID+"/?pay=notify",
+		url.Values{"ref": {aa.Ref}, "sig": {"ok"}, "status": {"success"}, "amount": {"2500"}, "cur": {"USD"}}); code != http.StatusOK {
+		t.Fatalf("repeated notification: %d %s", code, body)
+	}
+	if !paid(again.ID) {
+		t.Error("a repeated notification did not finish the order")
+	}
+	srv.gooPayResolve(ctx)
+	srv.gooPayResolve(ctx) // a second run changes nothing
+	if as := gooFakePayAttempts(t, srv, stale.ID); !paid(stale.ID) || as[0].Code != "" || as[0].TxnID != "t2" {
+		t.Errorf("the resolver did not finish the order: %+v", as[0])
+	}
+	if n := gooFakePayNotes(t, srv, stale.ID, "payment complete"); n != 1 {
+		t.Errorf("payment notes: %d", n)
+	}
+	if paid(fresh.ID) {
+		t.Error("an attempt another process may be applying was taken over")
+	}
+	if as := gooFakePayAttempts(t, srv, wrong.ID); paid(wrong.ID) || as[0].Code != "amount_mismatch" {
+		t.Errorf("a payment in another currency was accepted: %+v", as[0])
+	}
+}
+
+// A payment that reached the order but did not complete it is finished even when the order was cancelled
+// meanwhile; the hourly job does not cancel an order with such a payment; an order completed with it and
+// cancelled by hand stays cancelled.
+func TestGooPayHalfAppliedThenCancelled(t *testing.T) {
+	_, _, srv := gooSite(t)
+	ctx := context.Background()
+	gooFakePayRegister(t, srv)
+	half := func(name string, withRef, datePaid bool) int64 {
+		t.Helper()
+		o, _ := gooFakePayCheckout(t, srv, name, 12.5)
+		a := gooFakePayAttempts(t, srv, o.ID)[0]
+		if _, err := srv.store.Pool.Exec(ctx, `UPDATE goo_payment_attempts SET status = 'paid', txn_id = 't3', paid_minor = 2500, code = $2,
+			updated_at = now() - interval '10 minutes' WHERE id = $1`, a.ID, gooPayApplying+"USD:x"); err != nil {
+			t.Fatal(err)
+		}
+		if withRef {
+			fresh, err := srv.gooGetOrder(ctx, o.ID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if fresh.Meta == nil {
+				fresh.Meta = map[string]any{}
+			}
+			fresh.Meta["_goo_pay_ref"] = a.Ref
+			if datePaid {
+				now := time.Now()
+				fresh.DatePaid = &now
+			}
+			if err := srv.gooSaveOrder(ctx, fresh, true); err != nil {
+				t.Fatal(err)
+			}
+		}
+		return o.ID
+	}
+	status := func(id int64) string {
+		t.Helper()
+		o, err := srv.gooGetOrder(ctx, id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return o.Status
+	}
+	cancelled, byHand, waiting := half("Half Lamp", true, false), half("Hand Lamp", true, true), half("Wait Lamp", true, false)
+	if _, err := srv.store.Pool.Exec(ctx, `UPDATE goo_orders SET status = 'cancelled' WHERE id IN ($1, $2)`, cancelled, byHand); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := srv.store.Pool.Exec(ctx, `UPDATE goo_orders SET date_modified = now() - interval '3 days' WHERE id = $1`, waiting); err != nil {
+		t.Fatal(err)
+	}
+	if err := srv.gooHourly(ctx); err != nil {
+		t.Fatal(err)
+	}
+	srv.gooPayResolve(ctx)
+	for name, id := range map[string]int64{"cancelled meanwhile": cancelled, "past its hold time": waiting} {
+		if st := status(id); !containsStr(gooPaidStatuses, st) {
+			t.Errorf("%s: %s, want paid", name, st)
+		}
+	}
+	if st := status(byHand); st != "cancelled" {
+		t.Errorf("an order cancelled after its payment was completed: %s", st)
+	}
+	if n := gooFakePayNotes(t, srv, waiting, "time limit reached"); n != 0 {
+		t.Error("the order was cancelled before its payment was finished")
+	}
+}
+
+// More abandoned attempts than one run asks about do not keep the rest from being asked.
+func TestGooPayResolveAsksEveryAttempt(t *testing.T) {
+	_, _, srv := gooSite(t)
+	ctx := context.Background()
+	gooFakePayRegister(t, srv)
+	for range gooPayResolveBatch + 10 {
+		if _, err := srv.store.Pool.Exec(ctx, `INSERT INTO goo_payment_attempts (order_id, gateway, ref, amount_minor, currency, created_at, updated_at)
+			VALUES (999999, $1, $2, 100, 'USD', now() - interval '1 hour', now() - interval '1 hour')`, gooFakePayID, gooPayRef()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	unasked := func() (n int) {
+		t.Helper()
+		if err := srv.store.Pool.QueryRow(ctx, `SELECT count(*) FROM goo_payment_attempts WHERE order_id = 999999 AND updated_at < now() - interval '30 minutes'`).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	srv.gooPayResolve(ctx)
+	if n := unasked(); n != 10 {
+		t.Fatalf("not asked after one run: %d", n)
+	}
+	srv.gooPayResolve(ctx)
+	if n := unasked(); n != 0 {
+		t.Fatalf("not asked after two runs: %d", n)
 	}
 }

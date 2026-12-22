@@ -190,7 +190,7 @@
 </div>
 
 <div class="goo-inline-modal" id="goo-modal-add-products" hidden><h3>Add products</h3>
-<input type="search" class="goo-select-filter" data-target="add_item_id" placeholder="Search for a product…">
+<input type="search" class="goo-select-filter" data-target="add_item_id" data-search="/wp-admin/goocommerce?page=orders&amp;action=search_products" placeholder="Search for a product…" aria-label="Search for a product">
 <p><select name="add_item_id" id="add_item_id" size="8" class="wc-product-search">{{template "goo-store-options" (dict "Opts" .Products "Sel" "")}}</select></p>
 <p><label for="add_item_qty">Quantity</label> <input type="number" step="1" min="1" id="add_item_qty" name="add_item_qty" value="1" class="quantity"></p>
 <p><button type="submit" class="button button-primary" name="goo_do" value="add_item">Add</button> <button type="button" class="button modal-close">Cancel</button></p></div>
@@ -214,7 +214,7 @@
 <td><label>Downloads remaining</label> {{.Remaining}}</td><td><label>Access expires</label> {{.Expires}}</td></tr></tbody></table></div>{{else}}<p class="description">No downloadable product permissions.</p>{{end}}
 </div>
 <div class="toolbar">
-<p class="buttons"><select id="grant_access_id" class="wc-product-search" name="grant_access_id[]" multiple="multiple" data-placeholder="Search for a downloadable product…">{{template "goo-store-options" (dict "Opts" .DlProducts "Sel" "")}}</select>
+<p class="buttons"><input type="search" class="goo-select-filter" data-target="grant_access_id" data-search="/wp-admin/goocommerce?page=orders&amp;action=search_products&amp;downloadable=1" placeholder="Search for a downloadable product…" aria-label="Search for a downloadable product"><select id="grant_access_id" class="wc-product-search" name="grant_access_id[]" multiple="multiple" data-placeholder="Search for a downloadable product…">{{template "goo-store-options" (dict "Opts" .DlProducts "Sel" "")}}</select>
 <button type="submit" class="button grant_access" name="goo_do" value="grant_access">Grant access</button></p>
 <div class="clear"></div>
 </div>

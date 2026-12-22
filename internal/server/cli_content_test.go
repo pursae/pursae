@@ -201,7 +201,7 @@ func TestCLIContentIntegration(t *testing.T) {
 	run(1, "", "post", "exists", "999999")
 
 	run(0, "", "post", "update", id, "--post_title=Hello again", "--post_category=uncategorized")
-	if revs, _ := st.ListRevisions(ctx, pid, false); len(revs) != 1 {
+	if revs, _ := st.ListRevisions(ctx, pid, false); len(revs) != 2 { // the text it was created with, then the update
 		t.Errorf("revisions after update: %d", len(revs))
 	}
 	run(2, "", "post", "update", id)

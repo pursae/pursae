@@ -154,8 +154,13 @@ func (s *Server) jobHandlers() map[string]jobHandler {
 			if err := json.Unmarshal(raw, &msg); err != nil {
 				return err
 			}
-			err := s.mailer().Send(ctx, msg)
-			s.gontactJobDelivered(context.WithoutCancel(ctx), p, err)
+			run := &mailJobRun{payload: p}
+			m := s.mailer()
+			err := m.Send(context.WithValue(ctx, mailJobRunKey{}, run), msg)
+			if err == nil && m.Transport == nil && !m.Configured() {
+				run.notSent = true // no SMTP: the message went to an .eml file only
+			}
+			s.gontactJobFinished(context.WithoutCancel(ctx), p, run, err)
 			return err
 		},
 		"wp_mail_smtp_daily": func(ctx context.Context, _ map[string]any) error { return s.mailSMTPDaily(ctx) },
@@ -209,6 +214,27 @@ func (s *Server) mailer() *mail.Mailer {
 	m := &mail.Mailer{Host: s.cfg.SMTPHost, Port: s.cfg.SMTPPort, User: s.cfg.SMTPUser, Pass: s.cfg.SMTPPass, From: from, Dir: dir}
 	s.mailSMTPAttach(m) // WPGO Mail SMTP takes over delivery while it is active
 	return m
+}
+
+// failedJobKeepDays is how long a one-off job that failed for good is kept (runDueJobs).
+const failedJobKeepDays = 30
+
+// mailJobRun is what a wp_mail job learns from the delivery about a message that did not go out
+// although Send reported no error: Pursae SMTP's rate limit queued it again (with the job's own
+// payload, so what the job carries beyond the message, such as the contact form entry, stays), or
+// it was deliberately not sent (Do Not Send, Email Controls, no SMTP at all).
+type mailJobRun struct {
+	payload  map[string]any
+	requeued bool
+	notSent  bool
+}
+
+type mailJobRunKey struct{}
+
+// mailJobRunFrom is the wp_mail job a delivery runs in (nil for a mail sent outside the queue).
+func mailJobRunFrom(ctx context.Context) *mailJobRun {
+	r, _ := ctx.Value(mailJobRunKey{}).(*mailJobRun)
+	return r
 }
 
 // queueJob schedules a one-off job (runAt zero means now).
@@ -280,9 +306,10 @@ const (
 
 var jobHeartbeatEvery = time.Minute // a variable for tests
 
-// longJobNames are jobs that can run for hours (a whole site's import): each runs in its own goroutine
-// with its own heartbeat, so the loop keeps publishing posts and running the other jobs meanwhile.
-var longJobNames = map[string]bool{"wp2p_import": true}
+// longJobNames are jobs that can run for hours (a whole site's import, a large site's backup with its
+// upload): each runs in its own goroutine with its own heartbeat, so the loop keeps publishing posts and
+// running the other jobs meanwhile.
+var longJobNames = map[string]bool{"wp2p_import": true, bmgrScheduleJob: true}
 
 // RunScheduler runs scheduled posts and due jobs every 15 seconds until ctx ends. It returns once
 // the jobs in hand have finished (or, interrupted by ctx, were put back on the queue).
@@ -362,17 +389,22 @@ func (s *Server) runDueJobs(ctx context.Context, worker string, handlers map[str
 		runErr := s.runJobBounded(ctx, handlers, j)
 		s.finishJob(wctx, ctx, worker, j, runErr)
 	}
-	// Keep the table small: finished one-off jobs are kept for a week for Site Health.
+	// Keep the table small: finished one-off jobs are kept for a week for Site Health. One-off jobs
+	// that failed for good stay a month, for Tools › Scheduled Actions to show and retry; a failed
+	// e-mail carries its recipients, text and attachments, which must not be kept for ever.
 	_, _ = s.store.Pool.Exec(wctx, `DELETE FROM jobs WHERE status = 'done' AND recurrence = '' AND updated_at < now() - interval '7 days'`)
+	_, _ = s.store.Pool.Exec(wctx, `DELETE FROM jobs WHERE status = 'failed' AND recurrence = '' AND updated_at < now() - make_interval(days => $1)`, failedJobKeepDays)
 }
 
 // startLongJob runs a long job in its own goroutine. The job row stays claimed ("running", locked by
 // this worker) and its own heartbeat keeps the claim fresh, so no other instance takes it; on shutdown
 // ctx ends the job and finishJob puts it back on the queue. RunScheduler waits for it before returning.
-// One long job runs at a time per process: another one that is due waits for a later tick.
+// One long job runs at a time per process: another one that is due waits for a later tick. A recurring
+// one keeps its run_at, which its next slots are counted from.
 func (s *Server) startLongJob(ctx, wctx context.Context, worker string, handlers map[string]jobHandler, j dueJob) {
 	if !s.longBusy.CompareAndSwap(false, true) {
-		_, _ = s.store.Pool.Exec(wctx, `UPDATE jobs SET status = 'queued', locked_by = NULL, run_at = now() + interval '1 minute' WHERE id = $1 AND locked_by = $2`, j.id, worker)
+		_, _ = s.store.Pool.Exec(wctx, `UPDATE jobs SET status = 'queued', locked_by = NULL,
+			run_at = CASE WHEN recurrence <> '' THEN run_at ELSE now() + interval '1 minute' END WHERE id = $1 AND locked_by = $2`, j.id, worker)
 		return
 	}
 	s.longJobs.Add(1)
@@ -381,16 +413,22 @@ func (s *Server) startLongJob(ctx, wctx context.Context, worker string, handlers
 		defer s.longBusy.Store(false)
 		stop := s.jobHeartbeat(wctx, worker)
 		defer stop()
-		runErr := s.runJob(ctx, handlers, j)
+		var runErr error
+		if _, limited := jobTimeouts[j.name]; limited {
+			runErr = s.runJobBounded(ctx, handlers, j)
+		} else {
+			runErr = s.runJob(ctx, handlers, j)
+		}
 		s.finishJob(wctx, ctx, worker, j, runErr)
 	})
 }
 
-// jobTimeout bounds one in-loop job (long jobs run apart, startLongJob); jobTimeouts overrides it per
-// job name. Variables for tests.
+// jobTimeout bounds one in-loop job; jobTimeouts overrides it per job name. A long job (startLongJob) is
+// bounded only when jobTimeouts names it: a backup whose upload hangs must not block the next ones for
+// good. Variables for tests.
 var (
 	jobTimeout  = 10 * time.Minute
-	jobTimeouts = map[string]time.Duration{"wxr_import": 2 * time.Hour, "wpgo_cache_preload": 30 * time.Minute}
+	jobTimeouts = map[string]time.Duration{"wxr_import": 2 * time.Hour, "wpgo_cache_preload": 30 * time.Minute, bmgrScheduleJob: 12 * time.Hour}
 )
 
 // errJobTimeout is the error a job that ran past its timeout fails with.
@@ -449,7 +487,7 @@ func (s *Server) runJob(ctx context.Context, handlers map[string]jobHandler, j d
 		// callbacks run, elevated. A plugin listening on the same name is not handed the elevated
 		// scope (which the cron permission gates for its own events).
 		if s.plugins.hooks.DoActionOwner(withPluginElevated(ctx), plugins.CoreOwner, j.name, j.payload) {
-			return nil
+			return ctx.Err() // an action returns no error: one cut off by a shutdown or its limit is not done
 		}
 	}
 	return fmt.Errorf("no handler for %q", j.name)
@@ -472,6 +510,9 @@ func (s *Server) finishJob(wctx, ctx context.Context, worker string, j dueJob, r
 		_, _ = s.store.Pool.Exec(wctx, `UPDATE jobs SET status = 'queued', attempts = 0, last_error = '', locked_by = NULL,
 			run_at = run_at + make_interval(secs => ($2 * (floor(greatest(extract(epoch FROM now() - run_at), 0) / $2) + 1))::double precision)
 			WHERE id = $1`, j.id, secs)
+		if j.name == bmgrScheduleJob {
+			s.bmgrKeepHour(wctx, j.id)
+		}
 	case runErr == nil:
 		_, _ = s.store.Pool.Exec(wctx, `UPDATE jobs SET status = 'done', locked_by = NULL WHERE id = $1`, j.id)
 	case j.rec != "":

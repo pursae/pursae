@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"html"
+	"slices"
 	"strings"
 
 	"github.com/gin-gonic/gin"
@@ -205,19 +206,51 @@ func (s *Server) seogoCheckRaw(c *gin.Context, old, st *seogoOptions) []string {
 	return nil
 }
 
-// gooikeCheckRaw: the code of custom (non-service) scripts only with unfiltered_html.
+// gooikeRunsForeignCode reports whether a known service runs code its account's owner writes: a Tag
+// Manager container, or a script served from a host named in the ID (self-hosted Matomo).
+func gooikeRunsForeignCode(sv *gooikeService) bool { return sv.Key == "gtm" || sv.sources != nil }
+
+// pixelCheckRaw: a Tag Manager container runs any code its owner puts in it, so adding, changing or
+// enabling one needs unfiltered_html, like the code of a custom script.
+func (s *Server) pixelCheckRaw(c *gin.Context, old, st pixelSettings) []string {
+	if optionsActor(c).Can("unfiltered_html", nil) {
+		return nil
+	}
+	cur, prev := st.Platforms["gtm"], old.Platforms["gtm"]
+	on := cur.Enabled && len(cur.IDs) > 0
+	same := prev.Enabled == cur.Enabled && slices.Equal(prev.IDs, cur.IDs)
+	if (on && !same) || (!on && !slices.Equal(prev.IDs, cur.IDs) && len(cur.IDs) > 0) {
+		return []string{errNeedsUnfiltered}
+	}
+	// Who the running container is served to is part of it: administrators are left out by default.
+	if on && (st.RequireConsent != old.RequireConsent || !slices.Equal(st.ExcludeRoles, old.ExcludeRoles)) {
+		return []string{errNeedsUnfiltered}
+	}
+	return nil
+}
+
+// gooikeCheckRaw: the code of custom (non-service) scripts, and services that run code of the
+// account's owner (gooikeRunsForeignCode), only with unfiltered_html.
 func (s *Server) gooikeCheckRaw(c *gin.Context, old, st gooikeSettings) []string {
 	if optionsActor(c).Can("unfiltered_html", nil) {
 		return nil
 	}
-	prev := map[string]string{}
+	prev := map[string]gooikeScript{}
 	for _, sc := range old.Scripts {
-		if gooikeServiceByKey(sc.Service) == nil {
-			prev[sc.ID] = sc.Code
-		}
+		prev[sc.ID] = sc
 	}
 	for _, sc := range st.Scripts {
-		if code, ok := prev[sc.ID]; gooikeServiceByKey(sc.Service) == nil && (!ok || code != sc.Code) {
+		was, ok := prev[sc.ID]
+		same := ok && was.Service == sc.Service
+		switch sv := gooikeServiceByKey(sc.Service); {
+		case sv == nil:
+			same = ok && gooikeServiceByKey(was.Service) == nil && was.Code == sc.Code
+		case gooikeRunsForeignCode(sv):
+			same = same && was.ServiceID == sc.ServiceID && (was.Enabled || !sc.Enabled)
+		default:
+			continue
+		}
+		if !same {
 			return []string{errNeedsUnfiltered}
 		}
 	}

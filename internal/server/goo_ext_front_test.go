@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"io"
+	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -260,11 +261,35 @@ func TestGooExtWishlist(t *testing.T) {
 	if !hasCookie {
 		t.Fatal("no wishlist key cookie")
 	}
-	// Bad nonce.
-	c, rec = gooXCRequest("POST", "/?goo-ajax=wishlist_toggle", url.Values{"product_id": {itoa64(q.ID)}, "_wpnonce": {"bad"}}, jar, nil)
-	gooXCRoute(srv, c)
-	if m := gooXCDecode(t, rec); m["success"] != false {
-		t.Errorf("bad nonce accepted: %v", m)
+	// An expired nonce is refused from another site, without an Origin and from a signed-in user; a guest's
+	// own page may be an old copy from the page cache, so there it is accepted.
+	stale := url.Values{"product_id": {itoa64(q.ID)}, "_wpnonce": {"bad"}}
+	for name, tc := range map[string]struct {
+		method, origin string
+		u              *store.User
+		ok             bool
+	}{
+		"other site": {"POST", "https://other.example", nil, false},
+		"signed in":  {"POST", "http://example.com", &store.User{ID: 1}, false},
+		"GET":        {"GET", "", nil, false},
+		"guest":      {"POST", "http://example.com", nil, true},
+		"no origin":  {"POST", "", nil, false},
+	} {
+		target, form := "/?goo-ajax=wishlist_toggle", stale
+		if tc.method == "GET" {
+			target, form = target+"&"+stale.Encode(), nil
+		}
+		c, rec = gooXCRequest(tc.method, target, form, nil, tc.u)
+		if tc.origin != "" {
+			c.Request.Header.Set("Origin", tc.origin)
+		}
+		gooXCRoute(srv, c)
+		if m := gooXCDecode(t, rec); m["success"] != tc.ok {
+			t.Errorf("expired nonce, %s: %v", name, m)
+		}
+	}
+	if _, err := srv.store.Pool.Exec(ctx, `DELETE FROM goo_wishlists WHERE id = (SELECT max(id) FROM goo_wishlists)`); err != nil { // that other guest's list
+		t.Fatal(err)
 	}
 	// No-JS add of the second product.
 	c, rec = gooXCRequest("POST", "/product/wool-hat/", url.Values{"goo_module": {"wishlist"}, "goo_wishlist_action": {"add"}, "product_id": {itoa64(q.ID)}, "_wpnonce": {guestNonce}}, jar, nil)
@@ -387,5 +412,67 @@ func TestGooStorePostBodyBoundedBeforeParse(t *testing.T) {
 	gooCmpRoute(srv, c, "/shop/")
 	if c.Request.PostForm != nil || c.Request.MultipartForm != nil {
 		t.Error("the Compare route parsed a POST that is not its own")
+	}
+}
+
+// A guest's product page can come from the page cache with a nonce that stopped being valid: adding to
+// the wishlist and uploading an add-on file still work when the browser says the post is from this
+// site. A cross-site post, a post without those headers and a signed-in user's post keep needing it.
+func TestGooExtCachedGuestFormsWithStaleNonce(t *testing.T) {
+	_, _, srv := gooSite(t)
+	p := gooMakeSimple(t, srv, "Silk Scarf", 50, nil)
+	gooExtSwitch(t, srv, gooWLKey, true)
+	gooExtSwitch(t, srv, paoKey, true)
+	stale := "0123456789" // what a page cached days ago carries
+	wl := func(hdr map[string]string, u *store.User) bool {
+		c, rec := gooXCRequest("POST", "/?goo-ajax=wishlist_toggle", url.Values{"product_id": {itoa64(p.ID)}, "_wpnonce": {stale}}, nil, u)
+		for k, v := range hdr {
+			c.Request.Header.Set(k, v)
+		}
+		if !gooXCRoute(srv, c) {
+			t.Fatal("wishlist route did not answer")
+		}
+		return gooXCDecode(t, rec)["success"] == true
+	}
+	if !wl(map[string]string{"Origin": "http://example.com", "Sec-Fetch-Site": "same-origin"}, nil) {
+		t.Error("a guest's same-site add with a stale nonce was refused")
+	}
+	if wl(map[string]string{"Origin": "https://evil.example", "Sec-Fetch-Site": "cross-site"}, nil) {
+		t.Error("a cross-site add was accepted")
+	}
+	if wl(nil, nil) {
+		t.Error("an add without a nonce or origin headers was accepted")
+	}
+	if wl(map[string]string{"Sec-Fetch-Site": "same-origin"}, &store.User{ID: 1, Login: "admin"}) {
+		t.Error("a signed-in user's add with a stale nonce was accepted")
+	}
+
+	upload := func(origin string) int {
+		var body strings.Builder
+		mw := multipart.NewWriter(&body)
+		_ = mw.WriteField("_wpnonce", stale)
+		fw, _ := mw.CreateFormFile("file", "logo.png")
+		_, _ = fw.Write([]byte("\x89PNG\r\n\x1a\nfake"))
+		_ = mw.Close()
+		w := httptest.NewRecorder()
+		uc, _ := gin.CreateTestContext(w)
+		uc.Request = httptest.NewRequest(http.MethodPost, "/?goo-ajax=addon_upload", strings.NewReader(body.String()))
+		uc.Request.Header.Set("Content-Type", mw.FormDataContentType())
+		if origin != "" {
+			uc.Request.Header.Set("Origin", origin)
+		}
+		if !paoFrontRoute(srv, uc, "") {
+			t.Fatal("upload route not served")
+		}
+		return w.Code
+	}
+	if code := upload("http://example.com"); code != http.StatusOK {
+		t.Errorf("a guest's same-site upload with a stale nonce: %d, want 200", code)
+	}
+	if code := upload("https://evil.example"); code != http.StatusForbidden {
+		t.Errorf("a cross-site upload: %d, want 403", code)
+	}
+	if code := upload(""); code != http.StatusForbidden {
+		t.Errorf("an upload without a nonce or origin: %d, want 403", code)
 	}
 }

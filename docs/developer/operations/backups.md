@@ -80,7 +80,8 @@ are marked on the Backups tab. Restored on another site without the key, those s
 the restore says how many must be entered again. A full restore of **plugins** or **themes** makes those
 folders exactly the archive's: files the archive does not have are moved (not deleted) to
 `<uploads>/../backup-quarantine/<time>/`, outside the web root; extra media files are left in place.
-Files are staged first and swapped in with renames just before the database commits, so a failure on
+Files are staged first (beside the folder, or inside it as `.wpgo-restore-…` when the folder is a mount of
+its own, such as a Docker volume) and swapped in with renames just before the database commits, so a failure on
 either side leaves the site as it was. Plain secrets in an archive from an older version are encrypted by the restore, so they keep working after a move; Pursae Security backup codes
 are only stored as hashes and have to be generated again. If the archive's site encrypted with
 `PURSAE_SECRET`, start this site with the same value instead. An archive with accounts whose username or

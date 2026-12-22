@@ -22,6 +22,10 @@ const (
 	HeaderTTL = "X-WPGo-Cache-TTL"
 	// HeaderControl set to "no-cache" (or "private", "no-store") disables caching.
 	HeaderControl = "X-WPGo-Cache-Control"
+	// HeaderPrivateDefault marks a private Cache-Control as the application's default for signed-in
+	// visitors, not a choice of the page: it does not keep the page out of the visitor's own bucket
+	// (Config.CacheLoggedIn). A response that is not stored keeps its Cache-Control.
+	HeaderPrivateDefault = "X-WPGo-Cache-Private-Default"
 	// HeaderStatus is set by the cache on page responses: hit, miss or bypass.
 	HeaderStatus = "X-WPGo-Cache"
 	// HeaderOptimize set to "as-written" keeps a page's markup out of the image optimizer
@@ -440,6 +444,7 @@ func stripInternal(h http.Header) {
 	h.Del(HeaderTags)
 	h.Del(HeaderTTL)
 	h.Del(HeaderControl)
+	h.Del(HeaderPrivateDefault)
 	h.Del(HeaderOptimize)
 }
 

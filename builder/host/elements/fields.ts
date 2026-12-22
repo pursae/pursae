@@ -121,9 +121,19 @@ function base(tr: Tree, el: El, kind: FieldKind, id: string): Field {
   return { type: 'field', kind, id, tag: el.tag, level, edit: null, text: '', href: null, src: null, srcId: id, alt: null, placeholder: null, hint: '' }
 }
 
-const fileName = (u: string) => {
+/** "%20"-style escapes decoded; a malformed one ("%FCr%FCn.jpg", "100%.jpg") shows the name as written. */
+const safeDecode = (v: string) => {
+  try {
+    return decodeURIComponent(v)
+  } catch {
+    return v
+  }
+}
+
+/** The last path segment of an address (the panel's label of an image). */
+export const fileName = (u: string) => {
   const p = u.split(/[?#]/)[0].split('/').filter(Boolean)
-  return p.length ? decodeURIComponent(p[p.length - 1]).slice(0, 60) : ''
+  return p.length ? safeDecode(p[p.length - 1]).slice(0, 60) : ''
 }
 
 /** What the element is for the panel: a field, a container to look into, or nothing. */

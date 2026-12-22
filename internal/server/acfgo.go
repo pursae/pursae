@@ -152,6 +152,14 @@ func (s *Server) acfgoMiddleware() gin.HandlerFunc {
 			s.acfgoRenderScreen(c, screen)
 		}
 		c.Next()
+		// Taxonomy fields with save_terms: their terms win over the screen's category/tag boxes.
+		if v, ok := c.Get(acfgoTermsSinkCtx); ok {
+			if sink, _ := v.(*acfgoTermsSink); sink != nil && sink.postID != 0 && c.Writer.Status() < http.StatusBadRequest {
+				for tax, ids := range sink.terms {
+					_ = s.store.SetPostTerms(c.Request.Context(), sink.postID, tax, ids)
+				}
+			}
+		}
 	}
 }
 

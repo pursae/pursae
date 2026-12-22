@@ -70,15 +70,63 @@ func fontFamilySchema() []any {
 
 // shallowCopy copies an object's top level (nested schemas are shared, never modified).
 func shallowCopy(o *Obj) *Obj {
-	c := NewObj()
-	for _, k := range o.Keys() {
-		c.Set(k, o.Value(k))
+	if o == nil {
+		return NewObj()
+	}
+	c := &Obj{keys: append([]string(nil), o.keys...), m: make(map[string]any, len(o.m))}
+	for k, v := range o.m {
+		c.m[k] = v
 	}
 	return c
 }
 
-// sanitize is WP_Theme_JSON::sanitize.
+// sanitize is WP_Theme_JSON::sanitize. WordPress builds the schema of every registered block; only the
+// blocks the input names are ever looked up in it, so only those are built (the same result, and a
+// block style variation sanitized on every request no longer builds a hundred schemas).
 func sanitize(input *Obj, blocks *Blocks, validVariations map[string][]string) *Obj {
+	return sanitizeWith(input, validVariations, usedBlockNames(input, blocks))
+}
+
+// usedBlockNames returns the registered blocks that are a key of some "blocks" object of the input, at
+// any depth, in registration order. removeKeysNotInSchema looks a block's schema up only under such a key.
+func usedBlockNames(input *Obj, blocks *Blocks) []string {
+	used := map[string]bool{}
+	var walk func(v any)
+	walk = func(v any) {
+		switch t := v.(type) {
+		case *Obj:
+			for _, k := range t.Keys() {
+				x := t.Value(k)
+				if k == "blocks" {
+					if bo, ok := x.(*Obj); ok {
+						for _, name := range bo.Keys() {
+							used[name] = true
+						}
+					}
+				}
+				walk(x)
+			}
+		case []any:
+			for _, x := range t {
+				walk(x)
+			}
+		}
+	}
+	walk(input)
+	var out []string
+	if len(used) == 0 {
+		return out
+	}
+	for _, name := range blocks.Names() {
+		if used[name] {
+			out = append(out, name)
+		}
+	}
+	return out
+}
+
+// sanitizeWith is sanitize with the schemas of the blocks in names.
+func sanitizeWith(input *Obj, validVariations map[string][]string, names []string) *Obj {
 	output := NewObj()
 	for _, k := range input.Keys() {
 		if slices.Contains(validTopLevelKeys, k) {
@@ -102,7 +150,7 @@ func sanitize(input *Obj, blocks *Blocks, validVariations map[string][]string) *
 
 	blocksStyles := NewObj()
 	blocksSettings := NewObj()
-	for _, name := range blocks.Names() {
+	for _, name := range names {
 		bs := validSettings()
 		bs.Delete("viewport")
 		bs.Delete("blockVisibility")
@@ -135,7 +183,7 @@ func sanitize(input *Obj, blocks *Blocks, validVariations map[string][]string) *
 	variationStyles.Set("elements", elementsSchema)
 	// The variations schema of each block: 'blocks' above is the schema before variations are added.
 	withVariations := NewObj()
-	for _, name := range blocks.Names() {
+	for _, name := range names {
 		st := shallowCopy(blocksStyles.Obj(name))
 		vs := NewObj()
 		if inputVars, ok := GetPath(input, []string{"styles", "blocks", name, "variations"}, nil).(*Obj); ok && inputVars.Len() > 0 {

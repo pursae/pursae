@@ -121,6 +121,10 @@ type wbWizResult struct {
 
 	PublishFailures []string `json:"publishFailures,omitempty"`
 	SkipFront       bool     `json:"skipFront,omitempty"`
+	// A draft import: the templates saved as drafts and the menu not yet in the primary location,
+	// both made live by the Publish step.
+	PendingTemplates []int64 `json:"pendingTemplates,omitempty"`
+	PendingMenu      int64   `json:"pendingMenu,omitempty"`
 }
 
 type wbWizMeta struct {
@@ -155,6 +159,10 @@ type wbWizRecord struct {
 	FrontPage  int64   `json:"frontPage,omitempty"`
 	// Menu: the navigation menu this import created (removed with it).
 	Menu int64 `json:"menu,omitempty"`
+	// PrimarySet / PrevPrimary: the import put its menu in the primary location, which held
+	// PrevPrimary (0: none) before; "Remove this import" puts that menu back.
+	PrimarySet  bool  `json:"primarySet,omitempty"`
+	PrevPrimary int64 `json:"prevPrimary,omitempty"`
 	// Media: the Media Library items it made (files too large for the kit).
 	Media []int64 `json:"media,omitempty"`
 	At    string  `json:"at"`
@@ -1149,6 +1157,7 @@ func (s *Server) wbWizImport(c *gin.Context, m *wbWizMeta) {
 	remap, mediaIDs, mediaErr := s.wbWizMediaUpload(c, m, kit)
 	menuBefore := s.wbWizMenuID(c, kit)
 	prevShow, prevFront := s.settings.String("show_on_front"), int64(s.settings.Int("page_on_front"))
+	prevPrimary, _ := s.store.MenuAtLocation(c, webbuilder.MenuLocationPrimary)
 	// 2. The import: the code of the MCP tool web_builder_import_site.
 	paths := make([]string, 0, len(pages))
 	for p := range pages {
@@ -1202,6 +1211,11 @@ func (s *Server) wbWizImport(c *gin.Context, m *wbWizMeta) {
 	if menuBefore == 0 {
 		rec.Menu = s.wbWizMenuID(c, kit)
 	}
+	if menu := s.wbWizMenuID(c, kit); !draft && menu > 0 && !rec.PrimarySet && prevPrimary != menu {
+		if now, _ := s.store.MenuAtLocation(c, webbuilder.MenuLocationPrimary); now == menu {
+			rec.PrimarySet, rec.PrevPrimary = true, prevPrimary
+		}
+	}
 	res := &wbWizResult{At: rec.At, Kit: kit, Draft: draft, Split: split, SkipFront: !wantFront}
 	if importErr != nil {
 		res.Failed = importErr.Error()
@@ -1213,6 +1227,9 @@ func (s *Server) wbWizImport(c *gin.Context, m *wbWizMeta) {
 		w := res.Warnings
 		s.wbWizFillResult(c, res, om)
 		res.Warnings = append(w, res.Warnings...)
+		if draft {
+			res.PendingTemplates, res.PendingMenu = wbWizPending(om)
+		}
 	}
 	if ownedErr != nil {
 		log.Printf("web builder: record imported content: %v", ownedErr)
@@ -1241,6 +1258,80 @@ func (s *Server) wbWizImport(c *gin.Context, m *wbWizMeta) {
 		return
 	}
 	c.Redirect(http.StatusSeeOther, wbWizURL+"?action=result&import="+m.ID)
+}
+
+// wbWizPending is what a draft import left for its Publish step: the templates it saved as drafts
+// (header, footer, 404 and the single templates of collections) and its menu, not yet in the
+// primary location.
+func wbWizPending(out map[string]any) (templates []int64, menu int64) {
+	b, _ := json.Marshal(out)
+	var r struct {
+		Templates []struct {
+			ID int64 `json:"id"`
+		} `json:"templates"`
+		Bindings struct {
+			Menu *struct {
+				ID       int64 `json:"id"`
+				Assigned *bool `json:"assigned"`
+			} `json:"menu"`
+			Groups []struct {
+				Template int64 `json:"template"`
+			} `json:"groups"`
+		} `json:"bindings"`
+	}
+	if json.Unmarshal(b, &r) != nil {
+		return nil, 0
+	}
+	for _, t := range r.Templates {
+		if t.ID > 0 {
+			templates = append(templates, t.ID)
+		}
+	}
+	for _, g := range r.Bindings.Groups {
+		if g.Template > 0 {
+			templates = append(templates, g.Template)
+		}
+	}
+	if m := r.Bindings.Menu; m != nil && m.Assigned != nil && !*m.Assigned {
+		menu = m.ID
+	}
+	return templates, menu
+}
+
+// wbWizPublishPending makes live what a draft import held back: its templates and its menu in the
+// primary location (the location's menu before is recorded for "Remove this import").
+func (s *Server) wbWizPublishPending(c *gin.Context, m *wbWizMeta) []string {
+	var failed []string
+	var left []int64
+	for _, id := range m.Result.PendingTemplates {
+		if title, err := s.wbWizOwnedTitle(c, id, webbuilder.TemplatePostType, m.Result.Kit); err != nil || title == "" {
+			continue // removed or no longer the import's
+		}
+		if _, err := mcpWBPublish(s, c, map[string]any{"post_id": id, "status": "publish"}); err != nil {
+			failed = append(failed, fmt.Sprintf("template %d: %v", id, err))
+			left = append(left, id)
+		}
+	}
+	m.Result.PendingTemplates = left
+	if menu := m.Result.PendingMenu; menu > 0 && s.wbWizMenuID(c, m.Result.Kit) == menu {
+		prev, err := s.store.MenuAtLocation(c, webbuilder.MenuLocationPrimary)
+		if err == nil && prev != menu {
+			recs := s.wbWizRecords()
+			if rec := recs[m.ID]; rec != nil && !rec.PrimarySet {
+				rec.PrimarySet, rec.PrevPrimary = true, prev
+				if err := s.wbWizSetRecords(c, recs); err != nil {
+					log.Printf("web builder: record the previous primary menu: %v", err)
+				}
+			}
+			err = s.store.SetMenuLocations(c, map[string]int64{webbuilder.MenuLocationPrimary: menu})
+		}
+		if err != nil {
+			failed = append(failed, "menu: "+err.Error())
+		} else {
+			m.Result.PendingMenu = 0
+		}
+	}
+	return failed
 }
 
 // wbWizRESTSession lets the MCP tool code run for the admin's own session: the tools see the user as
@@ -1540,6 +1631,10 @@ func (s *Server) wbWizPublish(c *gin.Context, m *wbWizMeta) {
 			m.Result.Pages[i].URL = link
 		}
 	}
+	if len(failed) == 0 {
+		failed = append(failed, s.wbWizPublishPending(c, m)...)
+		publishedNow = true
+	}
 	if publishedNow {
 		wbKitRootLiveReset()
 	}
@@ -1769,6 +1864,12 @@ func (s *Server) wbWizUndoRun(c *gin.Context, id string) {
 		mediaDeleted, err = s.wbWizUndoMedia(c, rec.Media)
 		deleted += mediaDeleted
 	}
+	restorePrimary := false
+	if err == nil && rec.Menu > 0 && rec.PrimarySet {
+		// The location still shows the import's menu: it gets the menu it had before.
+		at, atErr := s.store.MenuAtLocation(c, webbuilder.MenuLocationPrimary)
+		restorePrimary = atErr == nil && at == rec.Menu && rec.PrevPrimary > 0
+	}
 	if err == nil && rec.Menu > 0 {
 		// Match both the recorded ID and the name at deletion time.
 		result, menuErr := s.store.Pool.Exec(c, `DELETE FROM menus WHERE id = $1 AND name = $2`, rec.Menu, wbSiteMenuName(rec.Kit))
@@ -1781,6 +1882,12 @@ func (s *Server) wbWizUndoRun(c *gin.Context, id string) {
 	if err != nil {
 		s.wbWizUndoError(c, id, err)
 		return
+	}
+	if restorePrimary {
+		if err := s.store.SetMenuLocations(c, map[string]int64{webbuilder.MenuLocationPrimary: rec.PrevPrimary}); err != nil {
+			s.wbWizUndoCleanupError(c, id, fmt.Errorf("restore the previous primary menu: %w", err))
+			return
+		}
 	}
 	if err := s.wbSiteDropClaims(c, rec.Pages); err != nil {
 		s.wbWizUndoCleanupError(c, id, fmt.Errorf("remove imported URL claims: %w", err))

@@ -23,7 +23,8 @@ import (
 //     the home page it stands for (tag "home"), and asks search engines not to index it.
 //
 // The site "has a design" (wbHomeDesigned) when a published template (any type but popup) has
-// content, or the static front page (Settings › Reading) has content, built with Web Builder or not.
+// content, or the static front page (Settings › Reading) has content, built with Web Builder or not,
+// or the home page lists posts the site wrote (the installer's untouched sample post does not count).
 // The header and footer that activation publishes (webbuilder_ready_parts.go) count only once
 // someone changed and republished them. Empty means: no text and no picture, video, frame, form or
 // drawing in the published HTML; an empty canvas published from the editor brings this page back.
@@ -78,6 +79,9 @@ func (s *Server) wbHomeDesigned(ctx context.Context, q *siteQuery) bool {
 			return true // a static front page written in the block editor
 		}
 	}
+	if q.Kind == "home" && s.wbHasOwnPosts(ctx) {
+		return true // a blog: turning Web Builder on must not take its posts off the home page
+	}
 	list, err := wb.Templates(ctx, store.WBTemplateFilter{Statuses: []string{webbuilder.StatusPublish}})
 	if err != nil {
 		return true // on a read error show the site, not the placeholder
@@ -91,6 +95,17 @@ func (s *Server) wbHomeDesigned(ctx context.Context, q *siteQuery) bool {
 		}
 	}
 	return false
+}
+
+// wbHasOwnPosts reports whether a published post other than the installer's sample ("Hello world!",
+// never edited) exists; true on a read error, which shows the site.
+func (s *Server) wbHasOwnPosts(ctx context.Context) bool {
+	const title = "Hello world!"
+	var own bool
+	err := s.store.Pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM posts WHERE type = 'post' AND status = 'publish'
+		AND NOT (slug IN ($1, $2) AND updated_at - created_at < interval '5 seconds'))`,
+		"hello-world", installSlug(s.lang.Catalog(s.siteLocale()).T(title), "hello-world")).Scan(&own)
+	return err != nil || own
 }
 
 var (

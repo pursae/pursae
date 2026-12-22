@@ -158,4 +158,25 @@ func TestLoginLink(t *testing.T) {
 	if n != 1 {
 		t.Errorf("%d audit rows after a link that still needs a second factor", n)
 	}
+	// The help says so (it used to say no second factor is asked).
+	if help := run(0, "help", "user", "login-link"); !strings.Contains(help, "asked for it") || strings.Contains(help, "no second factor") {
+		t.Errorf("login-link help: %s", help)
+	}
+
+	// Factors that cannot be read do not count as none: the link does not sign in.
+	link = run(0, "user", "login-link", "boss", "--porcelain")
+	if _, err := srv.store.Pool.Exec(ctx, `ALTER TABLE adminsec_factors RENAME TO adminsec_factors_away`); err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		_, _ = srv.store.Pool.Exec(ctx, `ALTER TABLE adminsec_factors_away RENAME TO adminsec_factors`)
+	}()
+	c = client()
+	if resp, err = c.Get(link); err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	if signedIn(c) {
+		t.Error("the link signed in while the second factors could not be read")
+	}
 }

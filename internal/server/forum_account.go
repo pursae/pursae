@@ -527,7 +527,7 @@ func (s *Server) forumVerifyGet(c *gin.Context) {
 		c.Redirect(http.StatusFound, index)
 		return
 	}
-	if u.Can("manage_options", nil) || u.Can("edit_posts", nil) || (s.adminsecOn() && s.asFactors(ctx, u.ID).any()) || s.forumSecRefused(c) {
+	if u.Can("manage_options", nil) || u.Can("edit_posts", nil) || s.asNeedsSecondStep(ctx, u) || s.forumSecRefused(c) {
 		c.Redirect(http.StatusFound, login)
 		return
 	}

@@ -109,11 +109,13 @@ func bmgrToken() string {
 
 // ---------------------------------------------------------------- job bookkeeping
 
+var errBmgrBusy = errors.New("another backup or restore is still running")
+
 func (s *Server) bmgrStart(kind string) (*bmgrJob, error) {
 	s.bmgr.mu.Lock()
 	defer s.bmgr.mu.Unlock()
 	if s.bmgr.busy {
-		return nil, errors.New("another backup or restore is still running")
+		return nil, errBmgrBusy
 	}
 	if s.bmgr.jobs == nil {
 		s.bmgr.jobs = map[string]*bmgrJob{}
@@ -414,6 +416,9 @@ func (s *Server) bmgrRunBackup(ctx context.Context, j *bmgrJob, sel bmgrSelectio
 		info := bmgrFilesInfo{Group: g}
 		var total int64
 		_ = filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
+			if err == nil && bmgrIsStaging(d) {
+				return filepath.SkipDir
+			}
 			if err == nil && d.Type().IsRegular() {
 				if fi, e := d.Info(); e == nil {
 					total += fi.Size()
@@ -428,6 +433,9 @@ func (s *Server) bmgrRunBackup(ctx context.Context, j *bmgrJob, sel bmgrSelectio
 					return nil
 				}
 				return err
+			}
+			if bmgrIsStaging(d) {
+				return filepath.SkipDir // left by a restore that was cut off
 			}
 			if !d.Type().IsRegular() || strings.HasSuffix(p, ".part") {
 				return nil // directories, symlinks and half-written files are not backed up
@@ -499,6 +507,9 @@ func (s *Server) bmgrRunBackup(ctx context.Context, j *bmgrJob, sel bmgrSelectio
 	if err := f.Close(); err != nil {
 		return "", err
 	}
+	if _, err := bmgrReadManifest(tmp); err != nil { // what a restore, the list and the pruning will read
+		return "", fmt.Errorf("the new archive cannot be read back: %w", err)
+	}
 	if err := os.Rename(tmp, filepath.Join(dir, name)); err != nil {
 		return "", err
 	}
@@ -557,6 +568,18 @@ func bmgrReadManifest(file string) (*bmgrManifest, error) {
 	return bmgrManifestOf(&zr.Reader)
 }
 
+// bmgrManifestLimit is the most of manifest.json that is read. The manifest lists a checksum for every
+// entry of the archive, so it grows with them: a fixed bound refused the archives of sites with a few
+// hundred thousand files. The bound follows the entries the archive really has (each name could be
+// JSON-escaped to six times its length), so a crafted manifest still cannot claim more.
+func bmgrManifestLimit(zr *zip.Reader) int64 {
+	n := int64(32 << 20)
+	for _, f := range zr.File {
+		n += int64(6*len(f.Name)) + 256
+	}
+	return n
+}
+
 func bmgrManifestOf(zr *zip.Reader) (*bmgrManifest, error) {
 	for _, f := range zr.File {
 		if f.Name != "manifest.json" {
@@ -568,7 +591,7 @@ func bmgrManifestOf(zr *zip.Reader) (*bmgrManifest, error) {
 		}
 		defer rc.Close()
 		var m bmgrManifest
-		if err := json.NewDecoder(io.LimitReader(rc, 32<<20)).Decode(&m); err != nil {
+		if err := json.NewDecoder(io.LimitReader(rc, bmgrManifestLimit(zr))).Decode(&m); err != nil {
 			return nil, errors.New("the manifest is damaged")
 		}
 		if m.Format < 1 || m.Format > bmgrFormat {
@@ -588,6 +611,7 @@ func bmgrManifestOf(zr *zip.Reader) (*bmgrManifest, error) {
 // bmgrList is every archive in the backups directory, newest first.
 func (s *Server) bmgrList() []bmgrEntry {
 	s.bmgrSweepParts()
+	s.bmgrRestoreLeftovers()
 	ents, _ := os.ReadDir(s.bmgrDir())
 	var out []bmgrEntry
 	for _, e := range ents {
@@ -638,6 +662,23 @@ type bmgrPlan struct {
 	Tables map[string]bool
 	Groups []string
 	Notes  []string
+	// Lost are the chosen tables with rows that this site has no table for: their rows are not
+	// restored, and the job ends with a warning instead of a plain note.
+	Lost []string
+}
+
+// bmgrEnsureRuntimeTables creates the tables a feature makes for itself (convertRuntimeTables: the
+// maintenance subscribers) that the archive holds in a chosen part and this site has not made yet, so
+// a restore on a new site brings their rows instead of skipping the table.
+func (s *Server) bmgrEnsureRuntimeTables(ctx context.Context, m *bmgrManifest, cats []string) error {
+	for _, t := range m.Tables {
+		if mk := convertRuntimeTables[t.Name]; mk != nil && contains(cats, t.Category) {
+			if err := mk(ctx, s.store.Pool); err != nil {
+				return fmt.Errorf("creating the table %s: %w", t.Name, err)
+			}
+		}
+	}
+	return nil
 }
 
 // bmgrMakePlan checks the archive against the live schema and works out what a restore replaces.
@@ -665,6 +706,8 @@ func (s *Server) bmgrMakePlan(ctx context.Context, m *bmgrManifest, cats []strin
 	for _, t := range m.Tables {
 		if chosen[t.Category] && sc.has(t.Name) {
 			plan.Tables[t.Name] = true
+		} else if chosen[t.Category] && t.Rows > 0 {
+			plan.Lost = append(plan.Lost, fmt.Sprintf("table %s (%d rows) does not exist on this site and is skipped: activate the plugin that makes it, then restore again", t.Name, t.Rows))
 		} else if chosen[t.Category] {
 			plan.Notes = append(plan.Notes, "table "+t.Name+" does not exist on this site and is skipped")
 		}
@@ -727,6 +770,9 @@ func (s *Server) bmgrRunRestore(ctx context.Context, j *bmgrJob, req bmgrRestore
 	if err != nil {
 		return err
 	}
+	if err := s.bmgrEnsureRuntimeTables(ctx, m, req.Categories); err != nil {
+		return err
+	}
 	plan, sc, err := s.bmgrMakePlan(ctx, m, req.Categories)
 	if err != nil {
 		return err
@@ -736,6 +782,10 @@ func (s *Server) bmgrRunRestore(ctx context.Context, j *bmgrJob, req bmgrRestore
 	}
 	for _, n := range plan.Notes {
 		s.bmgrLog(j, "note: %s", n)
+	}
+	for _, n := range plan.Lost {
+		s.bmgrUpdate(j, func(j *bmgrJob) { j.Warnings++ })
+		s.bmgrLog(j, "WARNING: %s", n)
 	}
 
 	s.bmgrProgress(j, "Verifying the archive", 1)
@@ -762,7 +812,8 @@ func (s *Server) bmgrRunRestore(ctx context.Context, j *bmgrJob, req bmgrRestore
 			return fmt.Errorf("the safety snapshot failed, nothing was restored: %w", err)
 		}
 		s.bmgrLog(j, "safety snapshot saved as %s", name)
-		if removed := s.bmgrPruneKind("safety", "pre-restore-", bmgrSafetyKeep); len(removed) > 0 {
+		// The snapshot being restored stays, however old: it is still needed if this restore fails.
+		if removed := s.bmgrPruneKind("safety", "pre-restore-", bmgrSafetyKeep, filepath.Base(file)); len(removed) > 0 {
 			s.bmgrLog(j, "removed %d older safety snapshots (the newest %d are kept)", len(removed), bmgrSafetyKeep)
 		}
 	}
@@ -858,6 +909,7 @@ func (s *Server) bmgrRunRestore(ctx context.Context, j *bmgrJob, req bmgrRestore
 		var open []io.Closer
 		err = bmgrRestoreDB(ctx, tx, sc, bmgrRestoreOpts{
 			Tables: plan.Tables, Columns: cols, OldURL: oldURL, NewURL: newURL, Me: req.Me,
+			UsersOnly: m.UserMode == "roles" || m.UserMode == "ids",
 			Open: func(t string) (io.Reader, error) {
 				f := byName["database/"+t+".jsonl"]
 				if f == nil {

@@ -340,7 +340,7 @@ func (s *Server) seogoSitemapChunks(ctx context.Context, typ string, per int) []
 	default:
 		q = `SELECT ((rn - 1) / $2)::int, max(m) FROM (SELECT row_number() OVER (ORDER BY t.id) AS rn,
 			(SELECT max(p.modified_at) FROM post_terms pt JOIN posts p ON p.id = pt.post_id WHERE pt.term_id = t.id AND p.status = 'publish') AS m
-			FROM terms t WHERE t.taxonomy = $1 AND t.post_count > 0) x GROUP BY 1 ORDER BY 1`
+			FROM terms t WHERE t.taxonomy = $1 AND t.id IN (` + store.NonEmptyTermsSQL + `)) x GROUP BY 1 ORDER BY 1`
 	}
 	rows, err := s.store.Pool.Query(ctx, q, typ, per)
 	if err != nil {
@@ -466,7 +466,7 @@ func (s *Server) seogoSitemapURLs(reqCtx context.Context, typ string, page int) 
 			out = append(out, u)
 		}
 	case "term":
-		terms, _, _ := s.store.QueryTerms(ctx, store.TermQuery{Taxonomy: typ, HideEmpty: true, OrderBy: "id", PerPage: per, Page: page})
+		terms, _, _ := s.store.QueryTerms(ctx, store.TermQuery{Taxonomy: typ, HideEmpty: true, Hierarchical: true, OrderBy: "id", PerPage: per, Page: page})
 		excluded := idSet(o.SitemapExcludeT)
 		var keep []*store.Term
 		locs := map[int64]string{}
@@ -506,7 +506,7 @@ func (s *Server) seogoSitemapURLs(reqCtx context.Context, typ string, page int) 
 				}
 			}
 			if len(missing) > 0 {
-				others, _, _ := s.store.QueryTerms(ctx, store.TermQuery{Taxonomy: typ, HideEmpty: true, IDs: missing, PerPage: len(missing), Page: 1})
+				others, _, _ := s.store.QueryTerms(ctx, store.TermQuery{Taxonomy: typ, HideEmpty: true, Hierarchical: true, IDs: missing, PerPage: len(missing), Page: 1})
 				for _, t := range others {
 					if !excluded[t.ID] && seogoMeta(t.Meta, "noindex") != "noindex" {
 						locs[t.ID] = s.seogoTermLoc(reqCtx, t)
@@ -855,10 +855,28 @@ func (s *Server) seogoActiveRedirects(ctx context.Context) []*seogoRedirectRow {
 	return rows
 }
 
-func (s *Server) seogoRedirectsChanged() {
+func (s *Server) seogoRedirectsChanged(ctx context.Context) {
 	seogoRedirects.Lock()
 	delete(seogoRedirects.m, s)
 	seogoRedirects.Unlock()
+	// A cached page (or a cached 404) at a source would keep being served: drop the cache, once
+	// per batch (seogoRedirectBatch) rather than per row.
+	if b, _ := ctx.Value(seogoRedirectBatchKey{}).(*bool); b != nil {
+		*b = true
+		return
+	}
+	s.purgeAll(context.WithoutCancel(ctx))
+}
+
+type seogoRedirectBatchKey struct{}
+
+// seogoRedirectBatch runs f, which may change many redirects, and purges the page cache once after it.
+func (s *Server) seogoRedirectBatch(ctx context.Context, f func(ctx context.Context)) {
+	changed := false
+	f(context.WithValue(ctx, seogoRedirectBatchKey{}, &changed))
+	if changed {
+		s.purgeAll(context.WithoutCancel(ctx))
+	}
 }
 
 // normPath is a redirect source or request path without slashes at either end, decoded.
@@ -931,6 +949,9 @@ func (s *Server) seogoRedirect(c *gin.Context) bool {
 			if !strings.Contains(loc, "://") {
 				loc = s.links(c).HomeURL(loc)
 			}
+			if s.seogoSelfRedirect(c, loc) { // "/about" → "/about/", "starts with /old" → "/old-new/": no loop
+				continue
+			}
 			code := r.Code
 			if code != 302 && code != 307 && code != 308 {
 				code = 301
@@ -940,6 +961,26 @@ func (s *Server) seogoRedirect(c *gin.Context) bool {
 		return true
 	}
 	return false
+}
+
+// seogoSelfRedirect reports whether loc is the requested URL itself: this site's host (or a
+// relative URL), the same path up to slashes at either end and the same query.
+func (s *Server) seogoSelfRedirect(c *gin.Context, loc string) bool {
+	u, err := url.Parse(loc)
+	if err != nil {
+		return false
+	}
+	if u.Host != "" {
+		reqHost := c.Request.Host
+		if h, _, err := net.SplitHostPort(reqHost); err == nil {
+			reqHost = h
+		}
+		home, _ := url.Parse(s.links(c).Home)
+		if !strings.EqualFold(u.Hostname(), reqHost) && (home == nil || !strings.EqualFold(u.Hostname(), home.Hostname())) {
+			return false
+		}
+	}
+	return normPath(u.EscapedPath()) == normPath(c.Request.URL.EscapedPath()) && u.RawQuery == c.Request.URL.RawQuery
 }
 
 // seogoAddRedirect stores a redirect (an existing source is updated).
@@ -984,7 +1025,7 @@ func (s *Server) seogoAddRedirect(ctx context.Context, r *seogoRedirectRow) erro
 			RETURNING id`,
 			r.Source, r.Target, r.Code, r.MatchType, r.Status, r.Category, r.Origin).Scan(&r.ID)
 	}
-	s.seogoRedirectsChanged()
+	s.seogoRedirectsChanged(ctx)
 	return err
 }
 
@@ -1013,13 +1054,14 @@ func (s *Server) seogoAfterSave(ctx context.Context, p *store.Post) {
 			}
 			var exists bool
 			_ = s.store.Pool.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM redirects WHERE trim(both '/' from source) = $1)`, normPath(src)).Scan(&exists)
-			if !exists {
+			// Another published post may have taken the old address since: a redirect would hide it.
+			if !exists && !s.seogoAddressTaken(ctx, p.ID, old, src, pathOf) {
 				_ = s.seogoAddRedirect(ctx, &seogoRedirectRow{Source: src, Target: newPath, Code: 301, Origin: "auto"})
 			}
 		}
 		// A redirect away from the post's current address would hide it: drop it.
 		if tag, _ := s.store.Pool.Exec(ctx, `DELETE FROM redirects WHERE trim(both '/' from source) = $1 AND match_type = 'exact'`, normPath(newPath)); tag.RowsAffected() > 0 {
-			s.seogoRedirectsChanged()
+			s.seogoRedirectsChanged(ctx)
 		}
 	}
 	if p.Status == "publish" && o.Modules["indexnow"] {
@@ -1037,6 +1079,30 @@ func (s *Server) seogoAfterSave(ctx context.Context, p *store.Post) {
 			s.seogoIndexNow(ctx, []string{loc})
 		}
 	}
+}
+
+// seogoAddressTaken reports whether a published post other than id lives at the path src, which
+// ends in slug.
+func (s *Server) seogoAddressTaken(ctx context.Context, id int64, slug, src string, pathOf func(string) string) bool {
+	rows, err := s.store.Pool.Query(ctx, `SELECT id FROM posts WHERE slug = $1 AND status = 'publish' AND id <> $2`, slug, id)
+	if err != nil {
+		return false
+	}
+	var ids []int64
+	for rows.Next() {
+		var n int64
+		if rows.Scan(&n) == nil {
+			ids = append(ids, n)
+		}
+	}
+	rows.Close()
+	lb := s.links(ctx)
+	for _, n := range ids {
+		if q, err := s.store.GetPost(ctx, n); err == nil && q != nil && normPath(pathOf(s.seogoPostLoc(ctx, lb, q))) == normPath(src) {
+			return true
+		}
+	}
+	return false
 }
 
 // --- 404 monitor -------------------------------------------------------------------------------
@@ -1065,7 +1131,9 @@ func (s *Server) seogo404(c *gin.Context) bool {
 	}
 	if o.Modules["redirections"] && strings.TrimSpace(o.Redirect404) != "" {
 		loc, ok := seogoSafeTarget(o.Redirect404)
-		if !ok {
+		// The fallback page itself not found (deleted, renamed, mistyped): a plain 404, not a
+		// permanent redirect to itself that browsers and search engines would remember.
+		if !ok || s.seogoSelfRedirect(c, loc) {
 			return false
 		}
 		c.Redirect(http.StatusMovedPermanently, loc)
@@ -1451,6 +1519,6 @@ func (s *Server) seogoTermMoved(ctx context.Context, old, cur *store.Term) {
 	}
 	// A redirect away from the term's current address would hide it: drop it.
 	if tag, _ := s.store.Pool.Exec(ctx, `DELETE FROM redirects WHERE trim(both '/' from source) = $1 AND match_type = 'exact'`, normPath(dst)); tag.RowsAffected() > 0 {
-		s.seogoRedirectsChanged()
+		s.seogoRedirectsChanged(ctx)
 	}
 }

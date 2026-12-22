@@ -10,6 +10,8 @@ import (
 	"strings"
 	"sync/atomic"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/gin-gonic/gin"
 
@@ -121,6 +123,9 @@ func mcpWBImportCode(s *Server, c *gin.Context, args map[string]any) (any, error
 	}
 	out := map[string]any{"method": "code (the design's own markup)", "editable_elements": res.Editable}
 	var pageID int64
+	// live: the header and footer templates go on the site now. Only with a published page (or
+	// templates_only with status publish): a page saved as a draft must not change every other page.
+	live := status == "" || status == "publish"
 
 	// The page (templates_only: the file only gives the site its header and footer, e.g. a design's
 	// forum page whose content the forum itself renders).
@@ -141,6 +146,11 @@ func mcpWBImportCode(s *Server, c *gin.Context, args map[string]any) (any, error
 		d, doc, page, err := s.mcpLoadDoc(c, id, false)
 		if err != nil {
 			return nil, err
+		}
+		if createdRoute == "" {
+			if err := mcpDraftGuard(d, args, id); err != nil {
+				return nil, err
+			}
 		}
 		doc.Sections = secs
 		if doc.Site, err = mcpSite(context.WithoutCancel(c.Request.Context()), r, doc.Site, nil); err != nil {
@@ -169,6 +179,7 @@ func mcpWBImportCode(s *Server, c *gin.Context, args map[string]any) (any, error
 		saved["created"] = createdRoute != ""
 		pageID = id
 		out["page"] = saved
+		live = saved["status"] == "publish"
 		if fields, warn := s.wbImportSEO(c, id, res.SEO); warn != "" {
 			warnings = append(warnings, warn)
 		} else if len(fields) > 0 {
@@ -214,12 +225,15 @@ func mcpWBImportCode(s *Server, c *gin.Context, args map[string]any) (any, error
 			// The page keeps the footer where the design put it (inside main); the template serves the rest.
 			conds = []string{"include/general", "exclude/singular/page/" + itoa64(pageID)}
 		}
-		tid, err := s.wbCodeTemplate(c, r, x.typ, argInt(args, x.arg), x.secs, argStr(args, "site_name"), conds)
+		tid, err := s.wbCodeTemplate(c, r, x.typ, argInt(args, x.arg), x.secs, argStr(args, "site_name"), conds, live)
 		if err != nil {
 			warnings = append(warnings, fmt.Sprintf("the %s template was not saved: %v", x.typ, err))
 			continue
 		}
-		out[x.typ+"_template"] = map[string]any{"id": tid, "edit_url": s.mcpAdminURL(c, wbEditURL(tid))}
+		out[x.typ+"_template"] = map[string]any{"id": tid, "edit_url": s.mcpAdminURL(c, wbEditURL(tid)), "live": live}
+		if !live {
+			warnings = append(warnings, fmt.Sprintf("the %s template %d was saved as a draft (the page is not published): publish it with web_builder_publish when the page goes live", x.typ, tid))
+		}
 	}
 	if len(warnings) > 0 {
 		out["warnings"] = warnings
@@ -227,34 +241,53 @@ func mcpWBImportCode(s *Server, c *gin.Context, args map[string]any) (any, error
 	return out, nil
 }
 
+// wbUpperFirst upper-cases the first letter of a title ("özel klinik" → "Özel klinik"), rune-wise:
+// slicing the first byte broke a title that starts with a multi-byte letter.
+func wbUpperFirst(s string) string {
+	r, n := utf8.DecodeRuneInString(s)
+	if n == 0 || r == utf8.RuneError {
+		return s
+	}
+	return string(unicode.ToUpper(r)) + s[n:]
+}
+
 // wbCodeTemplate saves a header or footer template made of code sections: the template id given,
-// or a new one shown on the whole site.
-func (s *Server) wbCodeTemplate(c *gin.Context, r *webbuilder.ServerRenderer, typ string, id int64, secs []map[string]any, siteName string, conds []string) (int64, error) {
+// or a new one shown on the whole site. Not live, a new or disabled template is saved disabled
+// (draft) and a live one keeps what visitors see (the sections go to its editor draft, its
+// conditions stay).
+func (s *Server) wbCodeTemplate(c *gin.Context, r *webbuilder.ServerRenderer, typ string, id int64, secs []map[string]any, siteName string, conds []string, live bool) (int64, error) {
 	if id == 0 && conds == nil {
 		conds = []string{"include/general"}
 	}
 	if id == 0 {
 		title := strings.TrimSpace(siteName + " " + typ)
 		var created webbuilder.TemplateCreateResponse
-		if err := s.mcpREST(c, http.MethodPost, "/web-builder/v2/templates", map[string]any{"type": typ, "title": strings.ToUpper(title[:1]) + title[1:]}, &created); err != nil {
+		if err := s.mcpREST(c, http.MethodPost, "/web-builder/v2/templates", map[string]any{"type": typ, "title": wbUpperFirst(title)}, &created); err != nil {
 			return 0, err
 		}
 		id = created.ID
-	}
-	if conds != nil {
-		if err := s.mcpREST(c, http.MethodPut, "/web-builder/v2/templates/"+itoa64(id)+"/conditions", map[string]any{"conditions": conds, "priority": 0}, nil); err != nil {
-			return id, err
-		}
 	}
 	d, doc, page, err := s.mcpLoadDoc(c, id, false)
 	if err != nil {
 		return id, err
 	}
+	status := "publish"
+	if !live {
+		status = "draft"
+		if d.Status == "publish" {
+			status = "draft-autosave"
+		}
+	}
+	if conds != nil && status != "draft-autosave" {
+		if err := s.mcpREST(c, http.MethodPut, "/web-builder/v2/templates/"+itoa64(id)+"/conditions", map[string]any{"conditions": conds, "priority": 0}, nil); err != nil {
+			return id, err
+		}
+	}
 	doc.Sections = secs
 	if doc.Site, err = mcpSite(context.WithoutCancel(c.Request.Context()), r, doc.Site, nil); err != nil {
 		return id, err
 	}
-	_, err = s.mcpSaveDoc(c, id, d, doc, page, nil, "publish", nil)
+	_, err = s.mcpSaveDoc(c, id, d, doc, page, nil, status, nil)
 	return id, err
 }
 

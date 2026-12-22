@@ -2,7 +2,9 @@ package server
 
 import (
 	"encoding/json"
+	"maps"
 	"net/http"
+	"reflect"
 	"strings"
 	"sync"
 
@@ -70,6 +72,32 @@ func (s *Server) wbClassesStyle(markups ...string) string {
 
 type wbClassesBody struct {
 	Classes webbuilder.LocalStyles `json:"classes"`
+	// Base (PUT) is the classes the client started from. With it only the client's own changes are
+	// applied to the stored classes, so two open editors do not undo each other's; without it
+	// Classes replaces them all.
+	Base webbuilder.LocalStyles `json:"base,omitempty"`
+}
+
+// wbClassesMu makes a save's read and write of the stored classes one step.
+var wbClassesMu sync.Mutex
+
+// wbMergeClasses applies what changed from base to next onto stored.
+func wbMergeClasses(stored, base, next webbuilder.LocalStyles) webbuilder.LocalStyles {
+	out := maps.Clone(stored)
+	if out == nil {
+		out = webbuilder.LocalStyles{}
+	}
+	for id, e := range next {
+		if old, ok := base[id]; !ok || !reflect.DeepEqual(old, e) {
+			out[id] = e
+		}
+	}
+	for id := range base {
+		if _, ok := next[id]; !ok {
+			delete(out, id)
+		}
+	}
+	return out
 }
 
 // wbRESTClasses is GET classes: every editor user may read them (they only style public pages).
@@ -85,8 +113,8 @@ func (s *Server) wbRESTClasses(c *gin.Context, _ *restRequest) {
 	c.JSON(http.StatusOK, wbClassesBody{Classes: out})
 }
 
-// wbRESTClassesSave is PUT classes {classes}: replaces every class (edit_theme_options). The
-// classes must pass CheckClasses and their stylesheet the CSS sanitizer unchanged.
+// wbRESTClassesSave is PUT classes {classes, base}: stores the changes from base to classes, or
+// without base replaces every class (edit_theme_options). It answers the stored classes. The classes must pass CheckClasses and their stylesheet the CSS sanitizer unchanged.
 func (s *Server) wbRESTClassesSave(c *gin.Context, r *restRequest) {
 	u := wbUser(c, "edit_theme_options")
 	if u == nil {
@@ -103,6 +131,11 @@ func (s *Server) wbRESTClassesSave(c *gin.Context, r *restRequest) {
 	}
 	if in.Classes == nil {
 		in.Classes = webbuilder.LocalStyles{}
+	}
+	wbClassesMu.Lock()
+	defer wbClassesMu.Unlock()
+	if in.Base != nil {
+		in.Classes = wbMergeClasses(s.wbSiteClasses(), in.Base, in.Classes)
 	}
 	if probs := webbuilder.CheckClasses(in.Classes); len(probs) > 0 {
 		restErr(c, http.StatusUnprocessableEntity, "wb_bad_classes", "The classes are not valid.", map[string]any{"problems": probs})

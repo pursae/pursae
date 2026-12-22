@@ -179,6 +179,7 @@ type mcpWBDoc struct {
 	PostID   int64           `json:"postId"`
 	PostType string          `json:"postType"`
 	Status   string          `json:"status"`
+	Date     string          `json:"date"`
 	Rev      int             `json:"rev"`
 	Doc      json.RawMessage `json:"doc"`
 	Page     json.RawMessage `json:"page"`
@@ -189,6 +190,48 @@ type mcpWBDoc struct {
 		SavedAt string          `json:"savedAt"`
 	} `json:"draft"`
 	Detached bool `json:"detached"`
+	// StartContent: the post's content from another editor when it has no builder document yet.
+	StartContent string `json:"startContent"`
+	// fromDraft: mcpLoadDoc took the caller's editor draft (its baseRev is the publish's base).
+	fromDraft bool
+}
+
+// baseRev is the rev a save of what was loaded is based on: the draft's own base when it came
+// from the draft, so a publish over someone else's later publish is a rev conflict, not an overwrite.
+func (d *mcpWBDoc) baseRev() int {
+	if d.fromDraft && d.Draft != nil {
+		return d.Draft.BaseRev
+	}
+	return d.Rev
+}
+
+// hasDraft reports whether the caller has an editor draft of the page that differs from it.
+func (d *mcpWBDoc) hasDraft() bool {
+	return d.Draft != nil && len(d.Draft.Doc) > 0 && string(d.Draft.Doc) != "null"
+}
+
+// mcpDraftGuard stops a tool that would build on the published page while the caller has unpublished
+// editor changes there: saving replaces that draft (a publish removes it). from_draft true builds on
+// the draft instead; from_draft false says to go ahead without it.
+func mcpDraftGuard(d *mcpWBDoc, args map[string]any, id int64) error {
+	if _, given := args["from_draft"]; given || !d.hasDraft() {
+		return nil
+	}
+	when := ""
+	if d.Draft.SavedAt != "" {
+		when = " (saved " + d.Draft.SavedAt + ")"
+	}
+	return mcpErrf("page %d has unpublished changes in your Web Builder editor draft%s; this save would replace them. Pass from_draft: true to work on the draft, or from_draft: false to start from the published page and discard the draft", id, when)
+}
+
+// mcpStartGuard stops a change that keeps the page's current content (append, prepend, section
+// operations, page settings) on a page that has no builder document yet but has content from
+// another editor: the tools would start from an empty page and publish it without that content.
+func mcpStartGuard(d *mcpWBDoc, id int64) error {
+	if (len(d.Doc) > 0 && string(d.Doc) != "null") || d.fromDraft || strings.TrimSpace(d.StartContent) == "" {
+		return nil
+	}
+	return mcpErrf("page %d was written in another editor and has no Web Builder document yet: open it once in the Web Builder editor (edit_url: %s), which keeps its content, and publish; or rebuild the whole page with web_builder_build_page mode replace", id, wbEditURL(id))
 }
 
 // wbDocJSON is a doc as maps, so fields the Go types do not know travel unchanged.
@@ -295,8 +338,9 @@ func (s *Server) mcpLoadDoc(c *gin.Context, id int64, useDraft bool) (*mcpWBDoc,
 		return nil, nil, nil, err
 	}
 	raw, page := d.Doc, d.Page
-	if useDraft && d.Draft != nil && len(d.Draft.Doc) > 0 {
+	if useDraft && d.hasDraft() {
 		raw, page = d.Draft.Doc, d.Draft.Page
+		d.fromDraft = true
 	}
 	doc, err := parseWBDoc(raw)
 	if err != nil {
@@ -506,16 +550,36 @@ func (s *Server) mcpSaveDoc(c *gin.Context, id int64, d *mcpWBDoc, doc *wbDocJSO
 		pg["indexable"] = true
 	}
 	out := map[string]any{"post_id": id, "edit_url": s.mcpAdminURL(c, wbEditURL(id))}
+	date := ""
+	if status == "" {
+		// No status asked for: the page keeps a status that hides it from visitors or holds it for
+		// review or a date; anything else (a new page, a draft) is published.
+		status = "publish"
+		switch d.Status {
+		case "private", "pending":
+			status = d.Status
+		case "future":
+			if d.Date != "" {
+				status, date = "future", d.Date
+			}
+		}
+		if status != "publish" {
+			warnings = append(warnings, "the page keeps its status "+status+"; pass status publish to publish it")
+		}
+	}
 	if status == "draft-autosave" {
 		var res map[string]any
-		if err := s.mcpREST(c, http.MethodPut, "/web-builder/v2/documents/"+itoa64(id)+"/autosave", map[string]any{"doc": doc.marshal(), "page": pg, "baseRev": d.Rev}, &res); err != nil {
+		if err := s.mcpREST(c, http.MethodPut, "/web-builder/v2/documents/"+itoa64(id)+"/autosave", map[string]any{"doc": doc.marshal(), "page": pg, "baseRev": d.baseRev()}, &res); err != nil {
 			return nil, err
 		}
 		out["saved"] = "draft"
 		out["note"] = "Saved as your draft in the editor; the live page did not change. Publish it with web_builder_publish."
 	} else {
 		var res webbuilder.PublishResponse
-		body := map[string]any{"baseRev": d.Rev, "status": status, "doc": doc.marshal(), "page": pg, "serverRender": true, "reattach": d.Detached}
+		body := map[string]any{"baseRev": d.baseRev(), "status": status, "doc": doc.marshal(), "page": pg, "serverRender": true, "reattach": d.Detached}
+		if date != "" {
+			body["date"] = date
+		}
 		if err := s.mcpREST(c, http.MethodPost, "/web-builder/v2/documents/"+itoa64(id)+"/publish", body, &res); err != nil {
 			return nil, err
 		}
@@ -594,10 +658,14 @@ func (s *Server) mcpEnsurePost(c *gin.Context, args map[string]any) (int64, stri
 	return created.ID, route, nil
 }
 
+// mcpPublishStatus maps the tools' status argument to mcpSaveDoc's; "" (none given) keeps a
+// private, pending or scheduled page as it is and publishes anything else (mcpSaveDoc).
 func mcpPublishStatus(args map[string]any) (string, error) {
 	st := argStr(args, "status")
 	switch st {
-	case "", "publish":
+	case "":
+		return "", nil
+	case "publish":
 		return "publish", nil
 	case "draft":
 		return "draft-autosave", nil
@@ -794,9 +862,19 @@ func mcpWBBuildPage(s *Server, c *gin.Context, args map[string]any) (any, error)
 	if err != nil {
 		return nil, err
 	}
-	d, doc, page, err := s.mcpLoadDoc(c, id, false)
+	d, doc, page, err := s.mcpLoadDoc(c, id, createdRoute == "" && argBool(args, "from_draft"))
 	if err != nil {
 		return nil, err
+	}
+	if createdRoute == "" {
+		if err := mcpDraftGuard(d, args, id); err != nil {
+			return nil, err
+		}
+		if mode == "append" || mode == "prepend" {
+			if err := mcpStartGuard(d, id); err != nil {
+				return nil, err
+			}
+		}
 	}
 	switch mode {
 	case "", "replace":
@@ -876,6 +954,12 @@ func mcpWBEditPage(s *Server, c *gin.Context, args map[string]any) (any, error) 
 	if err != nil {
 		return nil, err
 	}
+	if err := mcpDraftGuard(d, args, id); err != nil {
+		return nil, err
+	}
+	if err := mcpStartGuard(d, id); err != nil {
+		return nil, err
+	}
 	var warnings []string
 	for i, x := range argList(args, "ops") {
 		op, _ := x.(map[string]any)
@@ -896,6 +980,9 @@ func mcpWBEditPage(s *Server, c *gin.Context, args map[string]any) (any, error) 
 		if doc.Site, err = mcpSite(c.Request.Context(), r, nil, nil); err != nil {
 			return nil, err // the request ended: save nothing rather than a document without site settings
 		}
+	}
+	if len(doc.Sections) == 0 && status != "draft-autosave" {
+		return nil, mcpErrf("page %d would have no sections left: add a section, or delete or unpublish the page instead", id)
 	}
 	return s.mcpSaveDoc(c, id, d, doc, page, argObj(args, "page"), status, warnings)
 }
@@ -1222,11 +1309,8 @@ func mcpWBPublish(s *Server, c *gin.Context, args map[string]any) (any, error) {
 	if id <= 0 {
 		return nil, mcpErrf("post_id is required")
 	}
-	status := argStr(args, "status")
-	if status == "" {
-		status = "publish"
-	}
-	if status != "publish" && status != "private" && status != "pending" && status != "draft" {
+	status := argStr(args, "status") // "": keep private, pending, scheduled (mcpSaveDoc), else publish
+	if status != "" && status != "publish" && status != "private" && status != "pending" && status != "draft" {
 		return nil, mcpErrf("status must be publish, private, pending or draft")
 	}
 	d, doc, page, err := s.mcpLoadDoc(c, id, true)
@@ -1329,7 +1413,8 @@ Change pages later with web_builder_edit_page ops (add / update / remove / move 
 func mcpBuilderTools() []*mcpTool {
 	sectionsProp := map[string]any{"type": "array", "description": "Section specs, top to bottom: {kind, design?, name?, content?, items?, style?, bg?, grid?, box?, els?, hidden?}. See web_builder_catalog.",
 		"items": map[string]any{"type": "object"}}
-	statusProp := str("publish (default), draft (your editor draft only; the live page does not change), unpublished, private or pending.")
+	statusProp := str("publish, draft (your editor draft only; the live page does not change), unpublished, private or pending. Default: a private, pending or scheduled page keeps its status, any other is published.")
+	fromDraft := flag("When you have unpublished changes in your editor draft of this page: true starts from the draft, false from the published page (the draft is replaced). Required in that case.")
 	target := map[string]any{"post_id": num("Existing page/post ID. Omit to create a new page with title."), "title": str("Title of a new page (or the new title)."),
 		"post_type": str("page (default) or post, for a new one."), "slug": str("Slug of a new page."), "parent": num("Parent page ID of a new page.")}
 	with := func(base map[string]any, extra map[string]any) map[string]any {
@@ -1346,7 +1431,7 @@ func mcpBuilderTools() []*mcpTool {
 		"sections": sectionsProp, "html": str("Instead of or after sections: an HTML page or fragment to turn into editable free-form sections."),
 		"mode": str("replace (default), append or prepend to the page's sections."), "site": obj("Site look: {brand: \"#hex\", fontPair, corners, headingFont, bodyFont}."),
 		"page": obj("Page settings: {title, slug, description, indexable, layout}."), "layout": str("site (theme header/footer around the page, default) or canvas (only this page's sections)."),
-		"status": statusProp, "front_page": flag("Also make this page the site's front page."),
+		"status": statusProp, "front_page": flag("Also make this page the site's front page."), "from_draft": fromDraft,
 	})
 	ops := map[string]any{"type": "array", "items": map[string]any{"type": "object"},
 		"description": "Operations in order. {op: add, section: spec | sections: [spec] | html, before?|after?: section id, index?}; {op: update, section_id, content?, items?, item_updates?: [{id, title?, text?, icon?, href?}], style?, bg?, grid?, box?, els?, local?, name?, hidden?, design?} (objects are merged; null removes a key; local: per element key of els, {v: [{bp: ''|tablet|mobile, st: ''|hover|focus|focus-visible|active, p: {css-property: value}}]}, raw CSS per device and state, e.g. local: {title: {v: [{bp: 'mobile', st: '', p: {'font-size': '32px'}}]}}; cls: per element key the site's global class ids, e.g. cls: {title: ['c_btn01']}, from web_builder_catalog classes); {op: remove, section_id}; {op: move, section_id, before?|after?|index?}; {op: duplicate, section_id}; {op: nest, section_id: a container (layout), item_id: one of its empty cells, section: spec} puts a ready-made section (hero, features, steps, media, quote, faq, cta, text, image, form) or an inner layout in that cell. update and remove reach sections in cells too (get_page lists them under items[].sub); move and duplicate are for top-level sections."}
@@ -1361,7 +1446,7 @@ func mcpBuilderTools() []*mcpTool {
 			Path: "/web-builder/v2/documents/x", Props: build, run: run(mcpWBBuildPage), listAlways: true},
 		{Name: "web_builder_edit_page", Desc: "Change a Web Builder page with section operations (add, update text/items/style/design, remove, move, duplicate) and publish it again (or save your draft).",
 			Path: "/web-builder/v2/documents/x", Props: map[string]any{"post_id": num("Page/post ID."), "ops": ops, "site": obj("Site look patch."), "page": obj("Page settings patch."),
-				"status": statusProp, "from_draft": flag("Start from your newer editor draft instead of the published page.")}, Required: []string{"post_id"}, run: run(mcpWBEditPage), listAlways: true},
+				"status": statusProp, "from_draft": fromDraft}, Required: []string{"post_id"}, run: run(mcpWBEditPage), listAlways: true},
 		{Name: "web_builder_import_html", Desc: "Turn an HTML design into an editable Web Builder page. method code (the default for administrators) keeps the design's own HTML, CSS and JavaScript, 1:1 including animations and scripts: each top-level part becomes a code section the user reorders, every element in it is a block the user selects, moves, duplicates, deletes and restyles, and texts, links and images are edited in place on the canvas; upload the design's folder first with web_builder_kit_upload and pass kit + path; templates: true moves the header and footer into site-wide Theme Builder templates (for a site whose other pages, e.g. the forum or shop, share them). method exact rebuilds the design as free-form builder sections (boxes, headings, text, buttons, images) the user can restyle: it measures the design in a real browser so Tailwind, CSS variables, grids and fonts come over as rendered: the answer gives an import_url to open in a browser (yours, or the user's), then call web_builder_import_finish. method quick reads only style attributes and simple <style> rules, without a browser (approximate). Creates a new page when post_id is omitted.",
 			Path: "/web-builder/v2/documents/x", Props: with(target, map[string]any{"html": str("The complete HTML document (head with title, meta description and styles included)."), "method": str("code (default for administrators), exact or quick."),
 				"kit": str("method code: the design kit (web_builder_kit_upload) holding the design's files."), "path": str("method code: the HTML file's path inside the kit, e.g. index.html or en/index.html (relative links resolve from it)."),
@@ -1372,7 +1457,8 @@ func mcpBuilderTools() []*mcpTool {
 				"templates_only": flag("method code: only make the header and footer templates from this file (its content is not imported), e.g. a design's forum or shop page whose content the site renders itself."),
 				"font_map":       obj("Fonts the builder's library lacks → library fonts, e.g. {\"Mona\": \"Geist\"} (common ones are mapped by default)."),
 				"base_url":       str("Where the design's relative files (CSS, scripts, fonts, images) can be loaded from while it is measured, e.g. a local server for a folder. Upload images to the Media Library first if they must stay."), "mode": str("replace (default), append or prepend."),
-				"layout": str("canvas (default for a page with its own header/footer) or site."), "status": statusProp, "front_page": flag("Also make it the front page."), "site": obj("Site look patch.")}),
+				"layout": str("canvas (default for a page with its own header/footer) or site."), "status": statusProp, "front_page": flag("Also make it the front page."), "site": obj("Site look patch."),
+				"from_draft": fromDraft}),
 			Required: []string{"html"}, run: run(mcpWBImportHTML), listAlways: true},
 		{Name: "web_builder_kit_upload", Desc: "Upload a design's files (CSS, JS, fonts, images, with their folder structure) as a design kit, so pages imported with method code load them from the site. files: [{path: \"assets/style.css\", text: \"…\"} or {path: \"assets/img/a.webp\", data: \"<base64>\"}]. Large folders: send several calls with commit: false, then one with commit: true. Re-uploading replaces changed files (fresh: true starts from an empty kit). Needs an administrator (the files are site-wide code).",
 			Path: "/web-builder/v2/kits", Props: map[string]any{"kit": str("Kit slug, e.g. merge."), "name": str("Display name."), "files": map[string]any{"type": "array", "description": "Files: {path, text} or {path, data (base64)}.", "items": map[string]any{"type": "object"}},
@@ -1404,7 +1490,7 @@ func mcpBuilderTools() []*mcpTool {
 				"font_map": obj("Font replacements, as in web_builder_import_html.")},
 			Required: []string{"job"}, run: run(mcpWBImportFinish), listAlways: true},
 		{Name: "web_builder_publish", Desc: "Publish a Web Builder page as it stands (your newer editor draft if there is one), rendered on the server. Use after saving with status=draft, or to publish an imported page.",
-			Path: "/web-builder/v2/documents/x", Props: map[string]any{"post_id": num("Page/post ID."), "status": str("publish (default), private, pending or draft.")}, Required: []string{"post_id"}, run: run(mcpWBPublish), listAlways: true},
+			Path: "/web-builder/v2/documents/x", Props: map[string]any{"post_id": num("Page/post ID."), "status": str("publish, private, pending or draft. Default: a private, pending or scheduled page keeps its status, any other is published.")}, Required: []string{"post_id"}, run: run(mcpWBPublish), listAlways: true},
 		{Name: "web_builder_list_templates", Desc: "List Theme Builder templates (header, footer, single, archive, search, 404, front page, …) with status and display conditions.",
 			Method: http.MethodGet, Path: "/web-builder/v2/templates", Props: map[string]any{"type": str("Filter by template type.")}},
 		{Name: "web_builder_create_template", Desc: "Create a Theme Builder template (a draft): type header, footer, single, page, archive, search, 404, front, popup, …; then fill it with web_builder_build_page {post_id: <its id>, sections: […]} and it goes live. A header usually holds one nav section, a footer one footer section.",

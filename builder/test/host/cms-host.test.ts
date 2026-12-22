@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { AUTOSAVE_MIN_MS, AUTOSAVE_RETRY_MS, createCmsHost, pickInitial, readBoot, type CmsHost } from '../../host/cms-host'
+import { AUTOSAVE_MIN_MS, AUTOSAVE_RETRY_MS, createCmsHost, permanentSaveMessage, pickInitial, readBoot, type CmsHost } from '../../host/cms-host'
+import { RestError } from '../../host/rest'
 import { MemoryStorage, PAGE, makeBoot, makeDoc, mockFetch, restErr } from './helpers'
 import { API_VERSION } from '../../host/contract'
 
@@ -483,5 +484,17 @@ describe('lock', () => {
     await vi.advanceTimersByTimeAsync(60_000)
     expect(host.ui.getState().notices.filter((x) => x.key === 'locked')).toHaveLength(1)
     host.dispose()
+  })
+})
+
+describe('a rejected autosave names the section (scan 2026-12-17)', () => {
+  it('says which section holds the value the server refused', () => {
+    const doc = makeDoc()
+    doc.sections[0].name = 'Contact'
+    const err = (code: string) => new RestError(422, 'wb_invalid_doc', 'x', { errors: [{ path: '/doc/sections/0/style/cssId', code: code as 'bad_id', message: 'x' }] })
+    expect(permanentSaveMessage(422, err('bad_id'), doc)).toMatch(/CSS ID in “Contact”/)
+    expect(permanentSaveMessage(422, err('bad_url'), doc)).toMatch(/address in “Contact”/)
+    expect(permanentSaveMessage(422, err('too_long'), doc)).toMatch(/in “Contact” cannot be saved/)
+    expect(permanentSaveMessage(422)).toMatch(/Undo your last change/)
   })
 })

@@ -121,7 +121,7 @@ access tokens are stored encrypted; access tokens are refreshed automatically.
 
 | Channel | | |
 |---|---|---|
-| Email (up to 3 addresses) | Sent through Pursae's built-in transport (the plugin's mailer just failed) | ✅ |
+| Email (up to 3 addresses) | Sent past the connection that just failed: through Pursae's own SMTP (`PURSAE_SMTP_*`) when it is set, otherwise through the backup or another of the plugin's connections; when none works the server log says the alert could not be sent | ✅ |
 | Slack webhook, Discord webhook, Microsoft Teams webhook | JSON POST (`text` / `content` / MessageCard) | ✅ |
 | Twilio SMS (Account SID, Auth Token, From, To) | `POST api.twilio.com/2010-04-01/Accounts/{sid}/Messages.json` | ✅ |
 | Custom webhook (JSON POST of the failure) | ✅ |

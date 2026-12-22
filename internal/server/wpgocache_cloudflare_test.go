@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"regexp"
 	"slices"
 	"strings"
 	"sync"
@@ -59,6 +60,7 @@ type fakeCF struct {
 	have      bool // the zone has a cache ruleset
 	purged    []string
 	failPurge bool
+	failRule  bool // deleting the rule fails
 }
 
 func (f *fakeCF) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -122,6 +124,10 @@ func (f *fakeCF) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		i := slices.IndexFunc(f.rules, func(m map[string]any) bool { return m["id"] == id })
 		if i < 0 {
 			bad(404, "no such rule")
+			return
+		}
+		if r.Method == http.MethodDelete && f.failRule {
+			bad(500, "internal error")
 			return
 		}
 		if r.Method == http.MethodDelete {
@@ -370,5 +376,89 @@ func TestCloudflareVisitorAndLock(t *testing.T) {
 	var st map[string]any
 	if json.Unmarshal(raw, &st) != nil || st["mode"] != "proxy" || st["via"].(float64) < 1 || st["direct"].(float64) < 1 {
 		t.Fatalf("status: %s", raw)
+	}
+}
+
+// Deactivating Pursae Cache in automatic mode takes the rule and the pages out of Cloudflare first:
+// nothing would purge them afterwards. Activating it again puts the rule back.
+func TestCloudflareDeactivate(t *testing.T) {
+	f := &fakeCF{}
+	ts, c, srv := cfTestSite(t, f)
+	ctx := context.Background()
+	toggle := func(action string) string {
+		t.Helper()
+		screen := "/wp-admin/plugins"
+		if action == "activate" { // inactive built-ins are listed under Add Plugin › Pursae
+			screen = "/wp-admin/plugin-install?tab=pursae"
+		}
+		_, body, _ := get(t, c, ts.URL+screen)
+		m := regexp.MustCompile(`action=` + action + `(?:&amp;|&#38;|&)plugin=wpgo-cache[^"]*_wpnonce=([0-9a-zA-Z]+)`).FindStringSubmatch(body)
+		if m == nil {
+			t.Fatalf("no %s link", action)
+		}
+		_, _, loc := get(t, c, ts.URL+"/wp-admin/plugins?action="+action+"&plugin=wpgo-cache&_wpnonce="+m[1])
+		loc, _ = url.QueryUnescape(loc)
+		return loc
+	}
+	rules := func() int { f.mu.Lock(); defer f.mu.Unlock(); return len(f.rules) }
+	if err := srv.settings.Set(ctx, map[string]any{"wpgo_cache_enabled": true, "home": "http://www.example.com", "siteurl": "http://www.example.com"}); err != nil {
+		t.Fatal(err)
+	}
+	srv.configureCache()
+	if loc := cfPost(t, ts, c, url.Values{"wpgo_cf_mode": {"api"}, "wpgo_cf_token": {"good"}}); !strings.Contains(loc, "settings-updated") {
+		t.Fatal(loc)
+	}
+	if rules() != 1 {
+		t.Fatalf("rules after connecting: %d", rules())
+	}
+	f.mu.Lock()
+	f.purged = nil
+	f.mu.Unlock()
+	if loc := toggle("deactivate"); !strings.Contains(loc, "deactivate=true") {
+		t.Fatal(loc)
+	}
+	f.mu.Lock()
+	if len(f.rules) != 0 || !slices.Contains(f.purged, cache.EdgeAllTag(cfTagPrefix("www.example.com"))) {
+		t.Errorf("after deactivation: rules %v, purged %v", f.rules, f.purged)
+	}
+	f.mu.Unlock()
+	toggle("activate")
+	for i := 0; rules() != 1; i++ {
+		if i > 200 {
+			t.Fatal("activating again did not put the rule back")
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	f.mu.Lock()
+	f.failPurge = true
+	f.mu.Unlock()
+	if loc := toggle("deactivate"); !strings.Contains(loc, "could not be cleaned up") || srv.settings.Bool("wpgo_cache_enabled") {
+		t.Errorf("a failed clean-up: %s", loc)
+	}
+
+	// The rule cannot be deleted; the user deletes it by hand. Turning the cache on writes it again.
+	f.mu.Lock()
+	f.failPurge = false
+	f.mu.Unlock()
+	toggle("activate")
+	for i := 0; rules() != 1; i++ {
+		if i > 200 {
+			t.Fatal("activating again did not put the rule back")
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	f.mu.Lock()
+	f.failRule = true
+	f.mu.Unlock()
+	toggle("deactivate")
+	f.mu.Lock()
+	f.failRule, f.rules = false, nil
+	f.mu.Unlock()
+	toggle("activate")
+	for i := 0; rules() != 1; i++ {
+		if i > 200 {
+			t.Fatal("a rule deleted by hand after a failed removal was not written again")
+		}
+		time.Sleep(20 * time.Millisecond)
 	}
 }

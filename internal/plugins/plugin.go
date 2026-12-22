@@ -43,6 +43,7 @@ type Plugin struct {
 	sem     chan struct{}
 	mod     api.Module
 	modName string
+	mem     *guestMemory // linear memory of mod
 	// exports caches the guest exports the runtime calls (callExport), for the module instance
 	// in exportsMod. Guarded by sem like mod.
 	exports    map[string]*cachedExport
@@ -180,9 +181,7 @@ func (p *Plugin) lockCtx(ctx context.Context) error {
 // no hook ever reaches).
 func (p *Plugin) instantiate(parent context.Context) (err error) {
 	if p.mod != nil {
-		_ = p.mod.Close(parent)
-		p.rt.forgetModule(p.modName)
-		p.mod, p.exports, p.exportsMod = nil, nil, nil
+		p.closeModule(parent)
 	}
 	snap := p.snapshotRegistrations()
 	p.resetRegistrations()
@@ -203,8 +202,10 @@ func (p *Plugin) instantiate(parent context.Context) (err error) {
 
 	ctx, cancel := context.WithTimeout(withActive(parent, p), p.rt.cfg.InitTimeout)
 	defer cancel()
-	mod, err := p.rt.wz.InstantiateModule(ctx, p.compiled, cfg)
+	mem := &guestMemory{}
+	mod, err := p.rt.wz.InstantiateModule(withGuestMemory(ctx, mem), p.compiled, cfg)
 	if err != nil {
+		mem.release()
 		p.rt.forgetModule(name)
 		return fmt.Errorf("instantiate: %w", describeCallError(ctx, err))
 	}
@@ -215,12 +216,23 @@ func (p *Plugin) instantiate(parent context.Context) (err error) {
 		}
 		if _, err := f.Call(ctx); err != nil {
 			_ = mod.Close(parent)
+			p.exports, p.exportsMod = nil, nil // host calls made by fn cached exports of mod
+			mem.release()
 			p.rt.forgetModule(name)
 			return fmt.Errorf("%s: %w", fn, describeCallError(ctx, err))
 		}
 	}
-	p.mod, p.modName = mod, name
+	p.mod, p.modName, p.mem = mod, name, mem
 	return nil
+}
+
+// closeModule closes the module instance and gives its memory back. Callers hold the instance lock,
+// so no call into the instance is running.
+func (p *Plugin) closeModule(ctx context.Context) {
+	_ = p.mod.Close(ctx)
+	p.rt.forgetModule(p.modName)
+	p.mem.release()
+	p.mod, p.mem, p.exports, p.exportsMod = nil, nil, nil, nil
 }
 
 // cachedExport is a guest export kept for repeated calls. wazero builds a new call engine, with
@@ -453,9 +465,7 @@ func (p *Plugin) disableLocked(ctx context.Context, reason string) {
 	first := p.markDisabled(reason)
 	p.removeHooks()
 	if p.mod != nil {
-		_ = p.mod.Close(ctx)
-		p.rt.forgetModule(p.modName)
-		p.mod, p.exports, p.exportsMod = nil, nil, nil
+		p.closeModule(ctx)
 	}
 	if first {
 		p.logs.add("error", "runtime", reason)

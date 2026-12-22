@@ -443,12 +443,13 @@ func (s *Server) gooSaveOrderTx(ctx context.Context, tx pgx.Tx, o *gooOrder, wit
 // as entered, totals are summed from the items.
 func (s *Server) gooRecalculate(o *gooOrder) {
 	dp := s.gooDecimals()
-	var cartTax, shipTax, shipTotal, fees, items, subtotal, subtotalTax float64
+	var cartTax, itemsTax, shipTax, shipTotal, fees, items, subtotal, subtotalTax float64
 	for _, it := range o.Items {
 		switch it.Type {
 		case "line_item":
 			items += it.Total
 			cartTax += it.TotalTax
+			itemsTax += it.TotalTax
 			subtotal += it.Subtotal
 			subtotalTax += it.SubtotalTax
 		case "fee":
@@ -460,7 +461,7 @@ func (s *Server) gooRecalculate(o *gooOrder) {
 		}
 	}
 	o.DiscountTotal = gooRound(subtotal-items, dp)
-	o.DiscountTax = gooRound(subtotalTax-cartTax, dp)
+	o.DiscountTax = gooRound(subtotalTax-itemsTax, dp) // the items' tax only: a fee's tax is no discount
 	if o.DiscountTax < 0 {
 		o.DiscountTax = 0
 	}
@@ -527,6 +528,10 @@ func (s *Server) gooSetStatus(ctx context.Context, o *gooOrder, to, note string,
 // when it no longer is (a payment arrived, the order was cancelled meanwhile) nothing changes and
 // errGooStatusChanged is returned.
 func (s *Server) gooSetStatusFrom(ctx context.Context, o *gooOrder, from []string, to, note string, by string) error {
+	// A status change runs to its end even when the request that started it goes away (a GET return
+	// from a payment page whose browser tab was closed): stopping half-way would leave the stock
+	// flag claimed and the status unchanged.
+	ctx = context.WithoutCancel(ctx)
 	to = strings.TrimPrefix(to, "wc-")
 	valid := false
 	for _, st := range gooOrderStatuses {
@@ -660,9 +665,30 @@ func (s *Server) gooStatusTransition(ctx context.Context, o *gooOrder, from, to 
 		if to == "cancelled" || from == "on-hold" || from == "processing" {
 			s.gooRestoreStock(ctx, o)
 		}
-		if to == "cancelled" {
+		// A cancelled or failed order gives its coupon uses back (a declined card must not spend a
+		// single-use coupon); a later payment counts them again (gooSetStatusLocked).
+		if to == "cancelled" || to == "failed" {
 			_ = s.gooRecordCouponUsage(ctx, o, false, false)
 		}
+	case "refunded":
+		s.gooOrderFullyRefunded(ctx, o)
+	}
+}
+
+// gooOrderFullyRefunded is wc_order_fully_refunded(): an order set to Refunded by hand (the admin's
+// status, a bulk action, wc/v3) gets a refund record for what is left, without calling the payment
+// provider, so its refunded total, the reports and the refund e-mail (order_fully_refunded) match.
+func (s *Server) gooOrderFullyRefunded(ctx context.Context, o *gooOrder) {
+	if o.ID == 0 || o.Type != "shop_order" {
+		return
+	}
+	dp := s.gooDecimals()
+	left := gooRound(o.Total-s.gooTotalRefunded(ctx, o.ID), dp)
+	if left <= 0 {
+		return // refunded through gooCreateRefund already
+	}
+	if _, err := s.gooCreateRefund(ctx, o, left, "Order fully refunded.", nil, false, false, 0); err != nil {
+		log.Printf("goocommerce: order %d set to refunded: recording the refund: %q", o.ID, err.Error()) //nolint:gosec // G706: an order id and a quoted error text
 	}
 }
 
@@ -802,17 +828,7 @@ func (s *Server) gooRecordCouponUsage(ctx context.Context, o *gooOrder, increase
 	if claimed, err := s.gooClaimOrderFlag(ctx, o, "_recorded_coupon_usage_counts", increase); err != nil || !claimed {
 		return err
 	}
-	who := o.Billing["email"]
-	if o.CustomerID != 0 {
-		who = itoa64(o.CustomerID)
-	}
-	var keys []string // the customer's entries in used_by (gooCart.customerKeys)
-	if o.CustomerID != 0 {
-		keys = append(keys, itoa64(o.CustomerID))
-	}
-	if e := strings.ToLower(strings.TrimSpace(o.Billing["email"])); e != "" {
-		keys = append(keys, e)
-	}
+	who, keys := gooCouponUsageWho(o)
 	var counted []string
 	for _, c := range o.ItemsOf("coupon") {
 		if !increase {
@@ -833,6 +849,23 @@ func (s *Server) gooRecordCouponUsage(ctx context.Context, o *gooOrder, increase
 		counted = append(counted, c.Name)
 	}
 	return nil
+}
+
+// gooCouponUsageWho is the entry an order's coupon use adds to used_by, and the customer's entries in
+// used_by (gooCart.customerKeys) that the per-customer limit counts.
+func gooCouponUsageWho(o *gooOrder) (string, []string) {
+	who := o.Billing["email"]
+	if o.CustomerID != 0 {
+		who = itoa64(o.CustomerID)
+	}
+	var keys []string
+	if o.CustomerID != 0 {
+		keys = append(keys, itoa64(o.CustomerID))
+	}
+	if e := strings.ToLower(strings.TrimSpace(o.Billing["email"])); e != "" {
+		keys = append(keys, e)
+	}
+	return who, keys
 }
 
 // gooRecordSales counts total_sales once per order.
@@ -885,6 +918,7 @@ var gooNeedsPaymentStatuses = []string{"pending", "failed"}
 // completed when nothing needs processing: only virtual downloadable items). The status is checked
 // under the order's lock, so a payment and the unpaid-order job cannot both win.
 func (s *Server) gooPaymentComplete(ctx context.Context, o *gooOrder, transactionID string) error {
+	ctx = context.WithoutCancel(ctx) // as gooSetStatusFrom: a payment that was taken reaches the order
 	if o.ID == 0 {
 		if err := s.gooSaveOrder(ctx, o, true); err != nil {
 			return err
@@ -1084,6 +1118,15 @@ func (s *Server) gooCreateRefund(ctx context.Context, o *gooOrder, amount float6
 func (s *Server) gooCreateRefundLocked(ctx context.Context, o *gooOrder, amount float64, reason string, lines []gooRefundLine, restock, apiRefund bool, by int64) (*gooOrder, error) {
 	dp := s.gooDecimals()
 	amount = gooRound(amount, dp)
+	// The lines (and their _reduced_stock) as stored now, under the lock: a copy the caller loaded
+	// before another refund restocked the same line would put its units back a second time.
+	if o.ID != 0 {
+		items, err := s.gooOrderItems(ctx, o.ID)
+		if err != nil {
+			return nil, err
+		}
+		o.Items = items
+	}
 	already := s.gooTotalRefunded(ctx, o.ID)
 	if amount <= 0 || amount > gooRound(o.Total-already, dp)+0.00001 {
 		return nil, errors.New("Invalid refund amount.")
@@ -1192,10 +1235,17 @@ var errGooRefundUnrecorded = errors.New("The refund went through at the payment 
 
 // gooDeleteRefund removes a refund (the admin's "Delete refund").
 func (s *Server) gooDeleteRefund(ctx context.Context, refundID int64) error {
+	r, _ := s.gooGetOrder(ctx, refundID)
 	// A refund the payment provider already paid back stays: without its record the order would look
 	// refundable again and a second refund through the provider would pay the customer twice.
 	tag, err := s.store.Pool.Exec(ctx, `DELETE FROM goo_orders WHERE id = $1 AND type = 'shop_order_refund'
 		AND NOT (meta @> '{"_refunded_payment": true}'::jsonb)`, refundID)
+	if err == nil && tag.RowsAffected() > 0 && r != nil {
+		// Modules undo what the refund gave back (gift card credit): order_refund_deleted.
+		if o, oerr := s.gooGetOrder(ctx, r.ParentID); oerr == nil {
+			s.gooFire(ctx, "order_refund_deleted", &gooRefundEvent{Order: o, Refund: r})
+		}
+	}
 	if err == nil && tag.RowsAffected() == 0 {
 		var paid bool
 		if s.store.Pool.QueryRow(ctx, `SELECT meta @> '{"_refunded_payment": true}'::jsonb FROM goo_orders

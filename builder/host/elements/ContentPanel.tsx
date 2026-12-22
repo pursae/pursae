@@ -26,6 +26,7 @@ import { KEEP_ATTR, writeBack, type SrcMap } from './richtext'
 import { kindLabel, kindOf } from './kinds'
 import { locate, movable } from './ops'
 import { useLiveEdit } from './livefield'
+import { optionsEditable, optionsMarkup, optionsText } from './options'
 import { applyCode, checkMarkup, codeView, type CodeProblem, type Part } from './codeops'
 import { CodeEditor } from './CodeEditor'
 import { tc } from './code-tr'
@@ -544,9 +545,7 @@ const INPUT_TYPES = ['text', 'email', 'tel', 'number', 'url', 'password', 'date'
 function FieldPanel({ b, id, el, tr }: { b: B; id: string; el: El; tr: Tree }) {
   const tag = el.tag
   const label = t('Form field changed')
-  const options = tag === 'select' ? elementKids(el).filter((k) => k.tag === 'option') : []
-  const optText = options.map((o) => `${attr(o, 'value') ?? ''}|${inner(tr, o).trim()}`).join('\n')
-  const esc = (v: string) => v.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;')
+  const optText = tag === 'select' ? optionsText(tr, el) : ''
   return (
     <Panel title={tag === 'form' ? t('Form') : tag === 'label' ? t('Label') : t('Form field')}>
       {(tag === 'input' || tag === 'textarea' || tag === 'select' || tag === 'button') && (
@@ -593,33 +592,12 @@ function FieldPanel({ b, id, el, tr }: { b: B; id: string; el: El; tr: Tree }) {
           <input type="checkbox" name="required" checked={attr(el, 'required') !== null} onChange={(e) => act.setAttrs(b, id, { required: e.target.checked ? '' : null }, label)} /> {t('Required')}
         </label>
       )}
-      {tag === 'select' && (
+      {tag === 'select' && optionsEditable(el) && (
         <Ctl label={t('Options (value|label, one per line)')} stack>
-          <Field
-            area
-            live={false}
-            value={optText}
-            name="options"
-            onCommit={(v) =>
-              act.setInner(
-                b,
-                id,
-                v
-                  .split('\n')
-                  .map((l) => l.trim())
-                  .filter(Boolean)
-                  .map((l) => {
-                    const [val, ...rest] = l.split('|')
-                    const lab = rest.length ? rest.join('|') : val
-                    return `<option value="${esc(val.trim())}">${esc(lab.trim())}</option>`
-                  })
-                  .join(''),
-                label,
-              )
-            }
-          />
+          <Field area live={false} value={optText} name="options" onCommit={(v) => act.setInner(b, id, optionsMarkup(tr, el, v), label)} />
         </Ctl>
       )}
+      {tag === 'select' && !optionsEditable(el) && <div className="text-[10.5px] text-ink-500">{t('This list groups its options; edit them in the code.')}</div>}
       {tag === 'label' && (
         <Ctl label={t('For (field id)')}>
           <div className="w-[150px]">

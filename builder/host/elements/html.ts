@@ -78,15 +78,42 @@ const WS = /[\s]*/y
 
 const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' }
 
-/** Decodes the entities an attribute value or text commonly holds. */
+/**
+ * Named references hand-written markup often holds (a table: the element editor also
+ * runs where there is no DOM). Case matters (&Uuml; is Ü, &uuml; is ü); any other name is
+ * looked up by the browser (named()).
+ */
+const NAMED: Record<string, string> = {
+  copy: '©', reg: '®', trade: '™', ndash: '–', mdash: '—', hellip: '…', laquo: '«', raquo: '»',
+  lsquo: '‘', rsquo: '’', sbquo: '‚', ldquo: '“', rdquo: '”', bdquo: '„', bull: '•', middot: '·',
+  deg: '°', times: '×', divide: '÷', plusmn: '±', euro: '€', pound: '£', yen: '¥', cent: '¢',
+  sect: '§', para: '¶', dagger: '†', larr: '←', rarr: '→', uarr: '↑', darr: '↓', harr: '↔',
+  frac12: '½', frac14: '¼', frac34: '¾', sup2: '²', sup3: '³', micro: 'µ', iexcl: '¡', iquest: '¿',
+  shy: '\u00ad', ensp: '\u2002', emsp: '\u2003', thinsp: '\u2009', zwnj: '\u200c', zwj: '\u200d',
+  uuml: 'ü', Uuml: 'Ü', ouml: 'ö', Ouml: 'Ö', auml: 'ä', Auml: 'Ä', euml: 'ë', iuml: 'ï', // i18n-ignore: character data, not UI text
+  ccedil: 'ç', Ccedil: 'Ç', scedil: 'ş', Scedil: 'Ş', gbreve: 'ğ', Gbreve: 'Ğ', imath: 'ı', inodot: 'ı', Idot: 'İ', // i18n-ignore: character data, not UI text
+  acirc: 'â', Acirc: 'Â', icirc: 'î', Icirc: 'Î', ucirc: 'û', Ucirc: 'Û', ocirc: 'ô', ecirc: 'ê', // i18n-ignore: character data, not UI text
+  aacute: 'á', eacute: 'é', iacute: 'í', oacute: 'ó', uacute: 'ú', Eacute: 'É',
+  agrave: 'à', egrave: 'è', igrave: 'ì', ograve: 'ò', ugrave: 'ù', ntilde: 'ñ', Ntilde: 'Ñ', szlig: 'ß',
+}
+
+/** A named reference the tables lack, decoded by the browser's parser; null without a DOM or when unknown. */
+function named(ref: string): string | null {
+  if (typeof document === 'undefined') return null
+  const ta = document.createElement('textarea')
+  ta.innerHTML = ref
+  return ta.value !== ref ? ta.value : null
+}
+
+/** Decodes the character references of an attribute value or text (numeric and named). */
 export function decode(v: string): string {
   if (!v.includes('&')) return v
-  return v.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (m, e: string) => {
+  return v.replace(/&(#x[0-9a-f]+|#\d+|[a-z][a-z0-9]*);/gi, (m, e: string) => {
     if (e[0] === '#') {
       const n = e[1] === 'x' || e[1] === 'X' ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10)
       return Number.isFinite(n) && n > 0 && n < 0x110000 ? String.fromCodePoint(n) : m
     }
-    return ENTITIES[e.toLowerCase()] ?? m
+    return ENTITIES[e.toLowerCase()] ?? NAMED[e] ?? named(m) ?? m
   })
 }
 

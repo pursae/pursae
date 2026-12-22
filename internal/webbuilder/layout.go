@@ -8,7 +8,7 @@ import (
 // SplitLayout cuts a site layout's snapshot (TemplateLayout) at its slot (LayoutSlotMarkup) into
 // the header region (the sections above the slot) and the footer region (those below it), each
 // wrapped in the snapshot's own root element so both keep its tokens and classes. ok is false when
-// the snapshot is not one div.wb-page root holding exactly one slot as a direct child: the caller
+// the snapshot is not one div.wb-page root holding exactly one slot: the caller
 // then uses the whole snapshot as the header region. A region with no section is "".
 func SplitLayout(html string) (head, foot string, ok bool) {
 	if !strings.HasPrefix(html, "<div") || !strings.HasSuffix(html, "</div>") || strings.Count(html, LayoutSlotMarkup) != 1 {
@@ -20,12 +20,10 @@ func SplitLayout(html string) (head, foot string, ok bool) {
 		return "", "", false
 	}
 	root := html[:open+1]
-	// A direct child of the root: right after the root's start tag or a top-level section's end.
+	// The slot is a direct child of the root: the validator allows a slot section at the top level only.
+	// What stands before it is not checked, because a code section prints its own markup there, which may
+	// end in a script, a style or a comment.
 	before := html[open+1 : i]
-	if before != "" && !strings.HasSuffix(before, "</section>") && !strings.HasSuffix(before, "</nav>") &&
-		!strings.HasSuffix(before, "</footer>") && !strings.HasSuffix(before, "</header>") && !strings.HasSuffix(before, "</div>") {
-		return "", "", false
-	}
 	after := html[i+len(LayoutSlotMarkup) : len(html)-len("</div>")]
 	if strings.TrimSpace(before) != "" {
 		head = root + before + "</div>"

@@ -151,8 +151,8 @@ type gooPerf struct {
 
 func (s *Server) gooPerformance(ctx context.Context, from, to time.Time) gooPerf {
 	t := s.gooTotals(ctx, from, to)
-	p := gooPerf{Orders: t.Orders, ItemsSold: t.Items - t.RefundedItems, Returns: t.Refunds, GrossDiscounted: t.Discount, Tax: t.Tax + t.ShippingTax, Shipping: t.Shipping}
-	p.NetSales = t.Gross - t.Tax - t.ShippingTax - t.Shipping - t.Refunds
+	p := gooPerf{Orders: t.Orders, ItemsSold: t.Items - t.RefundedItems, Returns: t.Refunds, GrossDiscounted: t.Discount, Tax: t.Taxes(), Shipping: t.Shipping}
+	p.NetSales = t.Net
 	p.TotalSales = t.Gross - t.Refunds
 	if p.Orders > 0 {
 		p.AOV = p.NetSales / float64(p.Orders)
@@ -328,11 +328,11 @@ func (s *Server) gooAdminAnalytics(c *gin.Context) {
 			iv := ivDays[i]
 			t := perDay[i]
 			gross := t.Gross - t.Tax - t.ShippingTax - t.Shipping + t.Discount
-			net := t.Gross - t.Tax - t.ShippingTax - t.Shipping - t.Refunds
+			net := t.Net
 			total := t.Gross - t.Refunds
 			date := iv.Start.Format("January 2, 2006")
-			tbl.add([]template.HTML{gooH(date), gooH(strconv.Itoa(t.Orders)), s.gooPrice(gross), s.gooPrice(t.Refunds), s.gooPrice(t.Discount), s.gooPrice(net), s.gooPrice(t.Tax + t.ShippingTax), s.gooPrice(t.Shipping), s.gooPrice(total)},
-				[]string{iv.Start.Format("2006-01-02"), strconv.Itoa(t.Orders), s.gooFmtDec(gross), s.gooFmtDec(t.Refunds), s.gooFmtDec(t.Discount), s.gooFmtDec(net), s.gooFmtDec(t.Tax + t.ShippingTax), s.gooFmtDec(t.Shipping), s.gooFmtDec(total)})
+			tbl.add([]template.HTML{gooH(date), gooH(strconv.Itoa(t.Orders)), s.gooPrice(gross), s.gooPrice(t.Refunds), s.gooPrice(t.Discount), s.gooPrice(net), s.gooPrice(t.Taxes()), s.gooPrice(t.Shipping), s.gooPrice(total)},
+				[]string{iv.Start.Format("2006-01-02"), strconv.Itoa(t.Orders), s.gooFmtDec(gross), s.gooFmtDec(t.Refunds), s.gooFmtDec(t.Discount), s.gooFmtDec(net), s.gooFmtDec(t.Taxes()), s.gooFmtDec(t.Shipping), s.gooFmtDec(total)})
 		}
 		d.Cards = []gooCard{money("total_sales", "Total sales", cur.TotalSales, prev.TotalSales, ""), money("net_revenue", "Net sales", cur.NetSales, prev.NetSales, ""),
 			money("refunds", "Returns", cur.Returns, prev.Returns, ""), money("coupons", "Coupons", cur.GrossDiscounted, prev.GrossDiscounted, ""),

@@ -54,6 +54,7 @@ type gfSubmission struct {
 	consent     map[string]string
 	spamLog     []map[string]string
 	skipMail    bool
+	mailCapped  bool            // the mail flood limit held the message back (gontactMailCapped)
 	hidden      map[string]bool // fields inside conditional groups that are hidden
 	entryID     int64           // the stored gontact_entries row (0: not stored)
 	limited     bool            // refused by the per-address rate limit
@@ -130,7 +131,9 @@ func (s *Server) gontactSubmit(c *gin.Context, f *gfForm, user *store.User, nonc
 			}
 		} else {
 			sub.status, sub.message = "mail_failed", f.message("mail_sent_ng")
-			s.gontactEntryMailStatus(sub.ctx, sub.entryID, "failed")
+			if !sub.mailCapped {
+				s.gontactEntryMailStatus(sub.ctx, sub.entryID, "failed")
+			}
 		}
 	}
 	return sub
@@ -982,6 +985,7 @@ func (s *Server) gontactUpdateREST(c *gin.Context, r *restRequest) {
 		restErr(c, http.StatusInternalServerError, "wpcf7_cannot_save", "There was an error saving the contact form.")
 		return
 	}
+	s.purgeAll(c) // cached pages embed the form: a stale copy would refuse every submission (as the edit screen does)
 	restJSON(c, http.StatusOK, s.gontactRESTProps(f))
 }
 
@@ -998,6 +1002,7 @@ func (s *Server) gontactDeleteREST(c *gin.Context, r *restRequest) {
 		restErr(c, http.StatusInternalServerError, "wpcf7_cannot_delete", "There was an error deleting the contact form.")
 		return
 	}
+	s.purgeAll(c)
 	restJSON(c, http.StatusOK, map[string]any{"deleted": true})
 }
 

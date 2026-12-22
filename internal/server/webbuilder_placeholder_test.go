@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+	"time"
 
 	"wpgo/internal/store"
 	"wpgo/internal/webbuilder"
@@ -97,6 +98,31 @@ func TestWBPlaceholder(t *testing.T) {
 	wbpPublish(t, srv, tp, `<div class="wb-page"><img src="/wp-content/uploads/a.png" alt=""></div>`)
 	if b := bodyOf(anonGet(t, base+"/")); strings.Contains(b, "This site is getting ready") {
 		t.Error("a design with only a picture counts as empty")
+	}
+}
+
+// A site that already writes posts keeps them on its home page when Web Builder is turned on.
+func TestWBPlaceholderBlog(t *testing.T) {
+	srv, base, _ := wbrStart(t)
+	ctx := context.Background()
+	srv.wbSwitchToHello(ctx)
+	srv.purgeAll(ctx)
+	if b := bodyOf(anonGet(t, base+"/")); !strings.Contains(b, "This site is getting ready") {
+		t.Fatal("a fresh site shows no placeholder")
+	}
+	wbrPost(t, srv, "post", "My Draft", "draft", 1)
+	srv.purgeAll(ctx)
+	if b := bodyOf(anonGet(t, base+"/")); !strings.Contains(b, "This site is getting ready") {
+		t.Error("a draft counts as a post")
+	}
+	when := time.Now().Add(-time.Hour)
+	p := &store.Post{Type: "post", Title: "Our first harvest", Slug: "our-first-harvest", Status: "publish", AuthorID: 1, Content: "<p>Olives</p>", PublishedAt: &when}
+	if err := srv.store.InsertPost(ctx, p); err != nil {
+		t.Fatal(err)
+	}
+	srv.purgeAll(ctx)
+	if b := bodyOf(anonGet(t, base+"/")); strings.Contains(b, "This site is getting ready") || !strings.Contains(b, "Our first harvest") {
+		t.Errorf("the blog's home page is hidden: %.300s", b)
 	}
 }
 

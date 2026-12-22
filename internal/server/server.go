@@ -35,7 +35,7 @@ import (
 // Version is shown in the admin footer and the generator meta tag, sent to Pursae Manager and compared
 // with its core releases. It is a variable so release builds set it:
 // go build -ldflags "-X wpgo/internal/server.Version=0.2.0" ./cmd/wpgo
-var Version = "0.8.7"
+var Version = "0.8.8"
 
 type Server struct {
 	cfg      config.Config
@@ -75,9 +75,11 @@ type Server struct {
 	cacheBuildMu sync.Mutex                // orders retirement and installation of caches
 	longJobs     sync.WaitGroup            // long jobs running beside the scheduler loop (scheduler.go)
 	longBusy     atomic.Bool               // a long job is running in this process
-	plugins      *pluginSystem
-	bmgr         bmgrRuntime // Backup Manager state (backup.go)
-	warm         warmState
+	// maintStartPurged is the scheduled maintenance start whose arrival purged the cache (maintenance.go).
+	maintStartPurged atomic.Pointer[string]
+	plugins          *pluginSystem
+	bmgr             bmgrRuntime // Backup Manager state (backup.go)
+	warm             warmState
 
 	// sandbox is set on a theme-preview sandbox (theme_preview.go): a second Server over its own
 	// database schema, uploads and themes directory, served under /wp-admin/theme-preview/<slug>/.
@@ -212,8 +214,12 @@ func (s *Server) Handler() http.Handler {
 				return
 			}
 		}
-		if s.maintenanceServe(w, r) { // Maintenance-Go: before the page cache (maintenance.go)
+		served, private := s.maintenanceServe(w, r) // Maintenance-Go: before the page cache (maintenance.go)
+		if served {
 			return
+		}
+		if private { // a visitor who may see the closed site: never cached here or in front
+			w = maintPrivateWriter(w)
 		}
 		if s.gocdnServe(w, r) { // GoCDN: image service, offloaded uploads (gocdn.go)
 			return
@@ -221,7 +227,7 @@ func (s *Server) Handler() http.Handler {
 		if s.headlessServe(w, r) { // HeadlessGo: delivery API, CORS and headless mode (headlessgo.go)
 			return
 		}
-		if pc := s.cache.Load(); pc != nil {
+		if pc := s.cache.Load(); pc != nil && !private {
 			pc.h.ServeHTTP(w, r)
 			return
 		}

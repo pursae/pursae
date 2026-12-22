@@ -53,8 +53,10 @@ conversation:
 
 1. `POST /web-builder/v2/themes/{slug}/import` `{mode: "replace" | "keep", pages: bool}`: the server imports the
    demo images and creates (or updates) the templates and pages as **drafts** with their docs. It answers
-   `{mode, templates: [{id, key, type, title, rev}], pages: […], media}`. A failure trashes what the call
-   created.
+   `{mode, templates: [{id, key, type, title, rev}], pages: […], kept: […], media}`. A failure trashes what
+   the call created. Importing the theme again leaves a demo page the owner edited since the last import
+   as it is and lists it under `kept` (finish records each page's revision for this); the menus still
+   link it.
 2. The editor fetches each doc, draws it and publishes it through the ordinary publish route (`status:
    publish`; templates are skipped in *keep* mode).
 3. `POST /web-builder/v2/themes/{slug}/finish` `{mode, templates: [ids], pages: [ids]}`: only posts of this

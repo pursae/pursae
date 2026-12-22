@@ -218,6 +218,69 @@ func gxaAddMonths(t time.Time, n int) time.Time {
 	return time.Date(first.Year(), first.Month(), day, t.Hour(), t.Minute(), t.Second(), t.Nanosecond(), t.Location())
 }
 
+// gsubRenewalDay is the day of month a monthly or yearly schedule renews on (_renewal_day, the day it
+// started on). A date that does not match it (moved by the store, or older data) is its own anchor.
+func gsubRenewalDay(sub *gooSubscription, from time.Time) int {
+	day := gxaInt(sub.Meta, "_renewal_day")
+	if day <= 0 {
+		switch {
+		case sub.SyncDay > 0:
+			day = from.Day()
+		case sub.TrialEnd != nil:
+			day = sub.TrialEnd.In(from.Location()).Day()
+		case !sub.Start.IsZero():
+			day = sub.Start.In(from.Location()).Day()
+		default:
+			day = from.Day()
+		}
+	}
+	if min(day, gooSubsDaysIn(from.Month(), from.Year())) != from.Day() {
+		return from.Day()
+	}
+	return day
+}
+
+// gsubStep moves a renewal date on by one billing period. Monthly and yearly schedules keep their
+// renewal day (gsubRenewalDay) like wcs_add_months: bought on January 31, a subscription renews on
+// February 28, March 31 and April 30 instead of drifting to the 28th after February (which also fitted
+// one renewal too many before the end date of a fixed-length subscription).
+func gsubStep(sub *gooSubscription, from time.Time) time.Time {
+	n := max(sub.Interval, 1)
+	months := n
+	switch strings.TrimSuffix(sub.Period, "s") {
+	case "month":
+	case "year":
+		months = 12 * n
+	default:
+		return gxaAddPeriod(from, sub.Period, n)
+	}
+	day := gsubRenewalDay(sub, from)
+	first := time.Date(from.Year(), from.Month(), 1, 0, 0, 0, 0, time.UTC).AddDate(0, months, 0)
+	return time.Date(first.Year(), first.Month(), min(day, gooSubsDaysIn(first.Month(), first.Year())),
+		from.Hour(), from.Minute(), from.Second(), from.Nanosecond(), from.Location())
+}
+
+// gsubNextAfter is the renewal date that follows from: one billing period on, and further on until it is
+// in the future (WC_Subscription::calculate_date: a site that was down, a module that was switched off or
+// a migrated subscription with an old start date is charged once, not once per missed period). It is
+// nil when the subscription ends first.
+func gsubNextAfter(sub *gooSubscription, from, now time.Time) *time.Time {
+	if strings.TrimSuffix(sub.Period, "s") == "month" || strings.TrimSuffix(sub.Period, "s") == "year" {
+		if sub.Meta == nil {
+			sub.Meta = map[string]any{}
+		}
+		sub.Meta["_renewal_day"] = float64(gsubRenewalDay(sub, from))
+	}
+	np := gsubStep(sub, from)
+	for i := 0; !np.After(now) && i < 5000; i++ {
+		np = gsubStep(sub, np)
+	}
+	if sub.End != nil && !np.Before(*sub.End) {
+		return nil
+	}
+	return &np
+}
+
 // gxaPeriodLabel is "month" / "6 months".
 func gxaPeriodLabel(period string, n int) string {
 	period = strings.TrimSuffix(period, "s")
@@ -385,4 +448,19 @@ func gxaOrderLink(id int64) string {
 		return "&ndash;"
 	}
 	return `<a href="/wp-admin/goocommerce?page=orders&amp;action=edit&amp;id=` + itoa64(id) + `">#` + itoa64(id) + `</a>`
+}
+
+// gsubAnyList is v as a list (nil when it is not one).
+func gsubAnyList(v any) []any {
+	switch l := v.(type) {
+	case []any:
+		return l
+	case []map[string]any:
+		out := make([]any, len(l))
+		for i, m := range l {
+			out[i] = m
+		}
+		return out
+	}
+	return nil
 }

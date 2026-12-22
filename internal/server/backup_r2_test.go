@@ -164,6 +164,163 @@ func TestBmgrRestoreCaseDuplicateUsers(t *testing.T) {
 	}
 }
 
+// An archive of chosen users is merged on restore: its accounts are put back, every other account (the
+// administrator running the restore too), their roles and their content stay.
+func TestBmgrRestoreChosenUsersMerges(t *testing.T) {
+	ts, c, srv := testServerBuilderOff(t)
+	installAndLogin(t, ts, c)
+	ctx := context.Background()
+	if err := srv.bmgrPluginAction(ctx, "activate"); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PURSAE_BACKUPS_DIR", t.TempDir())
+	pool := srv.store.Pool
+	editor := asCreateUser(t, srv, "eddie", "editor", asStrongPass)
+	other := asCreateUser(t, srv, "sam", "subscriber", asStrongPass)
+	if _, err := pool.Exec(ctx, `INSERT INTO roles (slug, name, capabilities) VALUES ('curator', 'Curator', '{"read": true}')`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(ctx, `INSERT INTO user_roles (user_id, role_id) SELECT $1, id FROM roles WHERE slug = 'curator'`, editor); err != nil {
+		t.Fatal(err)
+	}
+	var posts int
+	_ = pool.QueryRow(ctx, `SELECT count(*) FROM posts WHERE author_id = 1`).Scan(&posts)
+
+	var archive string
+	bmgrRun(t, srv, "backup", func(j *bmgrJob) (err error) {
+		archive, err = srv.bmgrRunBackup(ctx, j, bmgrSelection{Categories: []string{"users"}, UserMode: "ids", UserIDs: []int64{editor}})
+		return err
+	})
+	// Afterwards: the editor is changed, the custom role is gone (and with it the editor's link), a new account comes.
+	if _, err := pool.Exec(ctx, `UPDATE users SET display_name = 'Changed' WHERE id = $1`, editor); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(ctx, `DELETE FROM roles WHERE slug = 'curator'`); err != nil {
+		t.Fatal(err)
+	}
+	later := asCreateUser(t, srv, "lena", "author", asStrongPass)
+
+	bmgrRun(t, srv, "restore", func(j *bmgrJob) error {
+		return srv.bmgrRunRestore(ctx, j, bmgrRestoreReq{File: archive, Categories: []string{"users"}, Me: 1})
+	})
+	roles := func(id int64) string {
+		var r string
+		_ = pool.QueryRow(ctx, `SELECT COALESCE(string_agg(r.slug, ',' ORDER BY r.slug), '') FROM user_roles ur JOIN roles r ON r.id = ur.role_id WHERE ur.user_id = $1`, id).Scan(&r)
+		return r
+	}
+	var name string
+	_ = pool.QueryRow(ctx, `SELECT display_name FROM users WHERE id = $1`, editor).Scan(&name)
+	if name == "Changed" || roles(editor) != "curator,editor" {
+		t.Errorf("chosen user not restored: %q, roles %q", name, roles(editor))
+	}
+	for id, want := range map[int64]string{1: "administrator", other: "subscriber", later: "author"} {
+		if got := roles(id); got != want {
+			t.Errorf("account %d after the restore: roles %q, want %q", id, got, want)
+		}
+	}
+	var n int
+	_ = pool.QueryRow(ctx, `SELECT count(*) FROM posts WHERE author_id = 1`).Scan(&n)
+	if n != posts || posts == 0 {
+		t.Errorf("the administrator's posts: %d, before %d", n, posts)
+	}
+
+	// An account of the backup whose login now belongs to another account is refused, nothing changes.
+	if _, err := pool.Exec(ctx, `DELETE FROM users WHERE id = $1`, editor); err != nil {
+		t.Fatal(err)
+	}
+	asCreateUser(t, srv, "Eddie", "subscriber", asStrongPass)
+	j, err := srv.bmgrStart("restore")
+	if err != nil {
+		t.Fatal(err)
+	}
+	err = srv.bmgrRunRestore(ctx, j, bmgrRestoreReq{File: archive, Categories: []string{"users"}, Me: 1})
+	srv.bmgrFinish(j, err)
+	if err == nil || !strings.Contains(err.Error(), "Eddie") {
+		t.Errorf("a clashing account was not refused: %v", err)
+	}
+	_ = pool.QueryRow(ctx, `SELECT count(*) FROM users`).Scan(&n)
+	if n != 4 {
+		t.Errorf("%d accounts after the refused restore, want 4", n)
+	}
+}
+
+// The maintenance subscribers live in a table the plugin makes for itself: a restore on a site that never
+// made it creates it and brings the addresses, and a chosen table this site cannot hold is a warning.
+func TestBmgrRestoreRuntimeTables(t *testing.T) {
+	ts, c, srv := testServerBuilderOff(t)
+	installAndLogin(t, ts, c)
+	ctx := context.Background()
+	if err := srv.bmgrPluginAction(ctx, "activate"); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PURSAE_BACKUPS_DIR", t.TempDir())
+	pool := srv.store.Pool
+	if err := maintEnsureTable(ctx, srv.store); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(ctx, `INSERT INTO maintenance_subscribers (email, consent) VALUES ('ada@example.test', true)`); err != nil {
+		t.Fatal(err)
+	}
+	var archive string
+	bmgrRun(t, srv, "backup", func(j *bmgrJob) (err error) {
+		archive, err = srv.bmgrRunBackup(ctx, j, bmgrSelection{Categories: []string{"other"}, UserMode: "all"})
+		return err
+	})
+	if _, err := pool.Exec(ctx, `DROP TABLE maintenance_subscribers`); err != nil { // a new site: the plugin never ran
+		t.Fatal(err)
+	}
+	var job *bmgrJob
+	bmgrRun(t, srv, "restore", func(j *bmgrJob) error {
+		job = j
+		return srv.bmgrRunRestore(ctx, j, bmgrRestoreReq{File: archive, Categories: []string{"other"}, Me: 1})
+	})
+	var n int
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM maintenance_subscribers WHERE email = 'ada@example.test'`).Scan(&n); err != nil || n != 1 {
+		t.Fatalf("subscribers after the restore: %d %v", n, err)
+	}
+	if w := srv.bmgrJobByID(job.ID).Warnings; w != 0 {
+		t.Errorf("%d warnings", w)
+	}
+
+	m := &bmgrManifest{Format: 1, Tables: []bmgrTableInfo{{Name: "no_such_plugin_table", Category: "other", Rows: 3}, {Name: "empty_plugin_table", Category: "other"}}}
+	plan, _, err := srv.bmgrMakePlan(ctx, m, []string{"other"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(plan.Lost) != 1 || !strings.Contains(plan.Lost[0], "no_such_plugin_table (3 rows)") || len(plan.Notes) != 1 {
+		t.Errorf("lost %q, notes %q", plan.Lost, plan.Notes)
+	}
+}
+
+// A restore keeps this site's whole schedule: the hour and the e-mail choice too, not only how often and
+// how many (the archive's hour would show on the screen while the queued job kept the old one).
+func TestBmgrRestoreKeepsScheduleHourAndNotify(t *testing.T) {
+	ts, c, srv := testServerBuilderOff(t)
+	installAndLogin(t, ts, c)
+	ctx := context.Background()
+	if err := srv.bmgrPluginAction(ctx, "activate"); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PURSAE_BACKUPS_DIR", t.TempDir())
+	if err := srv.settings.Set(ctx, map[string]any{bmgrOptHour: "3", bmgrOptNotify: "never"}); err != nil {
+		t.Fatal(err)
+	}
+	var archive string
+	bmgrRun(t, srv, "backup", func(j *bmgrJob) (err error) {
+		archive, err = srv.bmgrRunBackup(ctx, j, bmgrSelection{Categories: []string{"settings"}, UserMode: "all"})
+		return err
+	})
+	if err := srv.settings.Set(ctx, map[string]any{bmgrOptHour: "5", bmgrOptNotify: "always"}); err != nil {
+		t.Fatal(err)
+	}
+	bmgrRun(t, srv, "restore", func(j *bmgrJob) error {
+		return srv.bmgrRunRestore(ctx, j, bmgrRestoreReq{File: archive, Categories: []string{"settings"}, Me: 1})
+	})
+	if h, n := srv.settings.String(bmgrOptHour), srv.settings.String(bmgrOptNotify); h != "5" || n != "always" {
+		t.Errorf("after the restore: hour %q, notify %q", h, n)
+	}
+}
+
 // Secrets sealed on the archive's site open on this one after a restore: a site restored elsewhere keeps
 // its mail password and its users' authenticator apps.
 func TestBmgrRestoreResealsSecrets(t *testing.T) {

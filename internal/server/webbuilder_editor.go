@@ -5,11 +5,13 @@ import (
 	"encoding/json"
 	"errors"
 	"html"
+	"html/template"
 	"log"
 	"net/http"
 	"os"
 	"reflect"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -18,6 +20,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"wpgo/internal/blocks"
 	"wpgo/internal/media"
 	"wpgo/internal/store"
 	"wpgo/internal/webbuilder"
@@ -55,6 +58,12 @@ func (s *Server) wbEditor(c *gin.Context, p *store.Post) {
 	if err != nil {
 		c.String(http.StatusInternalServerError, "Pursae Web Builder is not built: "+err.Error())
 		return
+	}
+	if !wbUnfiltered(c, u) { // before the lock: the editor is not opened
+		if _, err := s.store.WebBuilder().Doc(c, p.ID); errors.Is(err, store.ErrNotFound) && wbStartNeedsCode(s.wbStartContent(c, p)) {
+			s.wbEditorNeedsCode(c, p)
+			return
+		}
 	}
 	// The core post lock (_edit_lock), as the block editor's post-lock dialog knows it: taken when
 	// free, expired or already ours; another user's live lock is reported to the editor instead.
@@ -301,6 +310,70 @@ type wbDraft struct {
 	SavedAt string          `json:"savedAt"`
 }
 
+// wbServerDrawn reports whether b or a block in it has no markup of its own (<!-- wp:latest-posts /-->):
+// the server draws it, so dropping the block comments would drop the block.
+func wbServerDrawn(b *blocks.Block) bool {
+	return b.BlockName != nil && len(b.InnerContent) == 0 || slices.ContainsFunc(b.InnerBlocks, wbServerDrawn)
+}
+
+// wbStartContent is the content p got in another editor, as the builder starts from it: without the
+// block comments, and with every top-level block that holds server-drawn ones as the HTML it shows now
+// (whole: a Query Loop's inner blocks mean nothing without it). "" when p has none.
+func (s *Server) wbStartContent(ctx context.Context, p *store.Post) string {
+	src := p.Content
+	if list := blocks.Parse(src); slices.ContainsFunc(list, wbServerDrawn) {
+		rctx := withRender(ctx, &renderCtx{s: s, lb: s.links(ctx), postID: p.ID})
+		var sb strings.Builder
+		var plain func(b *blocks.Block)
+		plain = func(b *blocks.Block) {
+			n := 0
+			for _, chunk := range b.InnerContent {
+				if chunk != nil {
+					sb.WriteString(*chunk)
+				} else if n < len(b.InnerBlocks) {
+					plain(b.InnerBlocks[n])
+					n++
+				}
+			}
+		}
+		for _, b := range list {
+			if wbServerDrawn(b) {
+				sb.WriteString(blocks.RenderBlock(rctx, b))
+			} else {
+				plain(b)
+			}
+		}
+		src = sb.String()
+	}
+	return strings.TrimSpace(wbBlockComment.ReplaceAllString(src, ""))
+}
+
+// wbStartRichRE is the editor's RICH_ONLY_RE (builder/editor/src, former patch 0026): content with one of these elements
+// opens as one code section, which only users with unfiltered_html may publish.
+var wbStartRichRE = regexp.MustCompile(`(?i)<(img|picture|video|audio|iframe|svg|canvas|form|input|object|embed|table|figure|script|style|button|select|textarea)\b`)
+
+func wbStartNeedsCode(start string) bool { return wbStartRichRE.MatchString(start) }
+
+// wbStartStripped is the error of a save that would drop the content p got in another editor: the post
+// has no builder document yet (row is nil) and the user may not store the code section holding it.
+func (s *Server) wbStartStripped(c *gin.Context, p *store.Post, row *store.WebBuilderDoc, res *webbuilder.DocResult) bool {
+	if row != nil || !slices.Contains(res.Stripped, webbuilder.StrippedHTMLSections) || s.wbStartContent(c, p) == "" {
+		return false
+	}
+	restErr(c, http.StatusUnprocessableEntity, "wb_start_content", wbStartNeedsCodeMessage)
+	return true
+}
+
+const wbStartNeedsCodeMessage = "This page has pictures, tables or embeds made in another editor. Only an administrator can move it to Web Builder: ask one to open and publish it there once, or keep editing it in the block editor."
+
+// wbEditorNeedsCode answers instead of the editor when the user could not publish the page's own content.
+func (s *Server) wbEditorNeedsCode(c *gin.Context, p *store.Post) {
+	esc := template.HTMLEscapeString
+	c.Data(http.StatusForbidden, "text/html; charset=UTF-8", []byte(`<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">`+
+		`<title>`+esc(s.__(c, "Edit with Web Builder"))+`</title><style>body{font:16px/1.5 system-ui,sans-serif;max-width:36em;margin:15vh auto;padding:0 1.5em;color:#1d2327}</style></head><body>`+
+		`<p>`+esc(s.__(c, wbStartNeedsCodeMessage))+`</p><p><a href="/wp-admin/post?post=`+itoa64(p.ID)+`&amp;action=edit">`+esc(s.__(c, "Open in the block editor"))+`</a></p></body></html>`))
+}
+
 // wbDocumentFor is the document of p as user u sees it: the stored doc and its rev, u's own draft
 // when it is newer, and another user's live edit lock.
 func (s *Server) wbDocumentFor(ctx context.Context, p *store.Post, u *store.User) (*wbDocument, error) {
@@ -326,8 +399,8 @@ func (s *Server) wbDocumentFor(ctx context.Context, p *store.Post, u *store.User
 		// The post owns title, slug, description and noindex: a rename through /wp/v2/pages (which
 		// does not detach) must not be reverted by the next builder publish.
 		d.Page = wbPageOverlay(row.Page, postPage)
-	} else if c := strings.TrimSpace(wbBlockComment.ReplaceAllString(p.Content, "")); c != "" {
-		d.StartContent = c
+	} else {
+		d.StartContent = s.wbStartContent(ctx, p)
 	}
 	var draftLoaded *wbPageLoaded
 	if u != nil {

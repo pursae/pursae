@@ -315,16 +315,22 @@ func (sub *gfSubmission) mail() bool {
 	if sub.skipMail {
 		return true
 	}
-	// Capped against mail floods (notifyMailAllowed): the entry is kept, marked as not mailed, and the
-	// visitor gets the usual answer.
-	if !sub.s.notifyMailAllowed("contact", sub.remoteIP) {
-		if sub.entryID > 0 {
-			sub.s.gontactEntryMailStatus(sub.ctx, sub.entryID, "skipped")
-		}
-		return true
-	}
 	msg, ok := sub.composeMail(sub.form.Mail)
 	if !ok {
+		return false
+	}
+	// Capped against mail floods (notifyMailAllowed): the entry is kept, marked as held back, and the
+	// visitor gets the usual answer. Only an entry holds everything that was sent: without one (the
+	// form does not store entries) or with uploaded files (an entry keeps only their names) the
+	// message would be lost, so the visitor is told it could not be sent and can try again later.
+	if !sub.s.notifyMailAllowed("contact", sub.remoteIP) {
+		if sub.entryID > 0 {
+			sub.s.gontactEntryMailStatus(sub.ctx, sub.entryID, gontactMailCapped)
+		}
+		if sub.entryID > 0 && len(msg.Attachments) == 0 {
+			return true
+		}
+		sub.mailCapped = true
 		return false
 	}
 	sub.s.mailOnConfiguredHome(sub.ctx, &msg)

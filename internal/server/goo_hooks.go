@@ -97,6 +97,11 @@ type gooCartFeesHook func(s *Server, ctx context.Context, cart *gooCart)
 
 var gooCartFeesHooks []gooCartFeesHook
 
+// gooCartPaymentFeesHooks add negative fees that pay what is left of the cart (gift cards). They run
+// after every gooCartFeesHook, so discounts (points, cart rules) are taken off first and a gift card
+// pays only the rest (WooCommerce Gift Cards applies the card to the final total).
+var gooCartPaymentFeesHooks []gooCartFeesHook
+
 // gooCartItemDataHook lists an item's extra data for display (woocommerce_get_item_data): label → value.
 type gooCartItemDataHook func(s *Server, ctx context.Context, item *gooCartItem) []gooKV
 

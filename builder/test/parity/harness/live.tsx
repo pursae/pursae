@@ -1,7 +1,7 @@
 /**
  * Parity harness, side (a): the editor's live React preview of a fixture doc.
  *
- * Mounts upstream's Canvas (the editor canvas, from the patched copy in .work/upstream) in preview
+ * Mounts upstream's Canvas (the editor canvas, from builder/editor/src) in preview
  * mode inside the same MotionConfig as Builder.tsx, with a read-only BuilderApi. The device follows the
  * viewport width like the editor's device switch (≥ 1024 desktop, ≥ 640 tablet, else mobile).
  * URL: live.html?f=<fixture>. Sets window.__parityReady once the doc is mounted.

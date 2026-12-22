@@ -8,6 +8,7 @@ import (
 	"log"
 	"net/http"
 	"net/url"
+	"reflect"
 	"slices"
 
 	"github.com/gin-gonic/gin"
@@ -30,7 +31,32 @@ var (
 	errWBLayoutHasLayout  = errors.New("a site layout is already published")
 	errWBLayoutTranslated = errors.New("the header or footer has translations")
 	errWBLayoutStripped   = errors.New("part of the design would be lost")
+	// errWBLayoutMismatch: one layout has one set of display conditions, one priority and one site
+	// look; a footer shown elsewhere than the header, or drawn with its own colours and fonts, would
+	// silently change.
+	errWBLayoutMismatch = errors.New("the header and footer differ in where they show or in their site look")
 )
+
+// wbLayoutPairMatches reports whether the header and footer can become one layout without a
+// visible change: the same display conditions and priority, and the same site settings.
+func wbLayoutPairMatches(hdr, ftr *store.WBTemplate, hdoc, fdoc json.RawMessage) bool {
+	if hdr.Priority != ftr.Priority {
+		return false
+	}
+	a, b := slices.Clone(hdr.Conditions), slices.Clone(ftr.Conditions)
+	slices.Sort(a)
+	slices.Sort(b)
+	if !slices.Equal(a, b) {
+		return false
+	}
+	var h, f struct {
+		Site map[string]any `json:"site"`
+	}
+	if json.Unmarshal(hdoc, &h) != nil || json.Unmarshal(fdoc, &f) != nil {
+		return false
+	}
+	return len(f.Site) == 0 || reflect.DeepEqual(h.Site, f.Site)
+}
 
 // wbLayoutPair is the published site-wide header and footer a layout would replace: the
 // header and the footer with include/general and the highest priority (the newest on a tie). nil
@@ -69,7 +95,8 @@ func (s *Server) wbLayoutPair(ctx context.Context) (hdr, ftr *store.WBTemplate, 
 }
 
 // wbLayoutDoc joins the header's and the footer's published docs around a slot section. Site
-// settings come from the header's doc.
+// settings come from the header's doc. A footer section with the id of a header section (one was made as
+// a copy of the other) gets a new id: ids are unique in a doc.
 func wbLayoutDoc(hdr, ftr json.RawMessage) (json.RawMessage, error) {
 	var h, f map[string]any
 	if err := json.Unmarshal(hdr, &h); err != nil {
@@ -85,9 +112,46 @@ func wbLayoutDoc(hdr, ftr json.RawMessage) (json.RawMessage, error) {
 	taken := func(id string) bool { return bytes.Contains(hdr, []byte(id)) || bytes.Contains(ftr, []byte(id)) }
 	secs = append(secs, map[string]any{"id": wbNewID("s_", taken), "kind": webbuilder.KindSlot, "name": "Page content", "hidden": false,
 		"content": map[string]any{}, "items": []any{}, "style": map[string]any{"palette": "light", "align": "left", "padding": 0, "titleSize": 40, "hideOn": []any{}}})
-	secs = append(secs, fs...)
+	secs = append(secs, wbFreshSectionIDs(hs, fs, taken)...)
 	h["sections"] = secs
 	return json.Marshal(h)
+}
+
+// wbFreshSectionIDs returns secs with a new id for every section, nested ones included, whose id used
+// also has. Only ids change: the ids of a code section's own markup are the design's.
+func wbFreshSectionIDs(used, secs []any, taken func(string) bool) []any {
+	ids := map[string]bool{}
+	var walk func(v any, f func(sec map[string]any))
+	walk = func(v any, f func(sec map[string]any)) {
+		switch t := v.(type) {
+		case []any:
+			for _, x := range t {
+				walk(x, f)
+			}
+		case map[string]any:
+			if _, ok := t["kind"].(string); ok {
+				f(t)
+			}
+			if items, ok := t["items"].([]any); ok {
+				walk(items, f)
+			}
+			if sub, ok := t["sub"].(map[string]any); ok {
+				walk(sub, f)
+			}
+		}
+	}
+	walk(used, func(sec map[string]any) {
+		if id, _ := sec["id"].(string); id != "" {
+			ids[id] = true
+		}
+	})
+	walk(secs, func(sec map[string]any) {
+		if id, _ := sec["id"].(string); ids[id] {
+			id = wbNewID("s_", func(n string) bool { return ids[n] || taken(n) })
+			sec["id"], ids[id] = id, true
+		}
+	})
+	return secs
 }
 
 // wbMakeLayout converts the pair (wbLayoutPair) into a published site layout and disables the
@@ -111,6 +175,9 @@ func (s *Server) wbMakeLayout(c *gin.Context, u *store.User) (int64, error) {
 	if err != nil {
 		return 0, err
 	}
+	if !wbLayoutPairMatches(hdr, ftr, hd.Doc, fd.Doc) {
+		return 0, errWBLayoutMismatch
+	}
 	doc, err := wbLayoutDoc(hd.Doc, fd.Doc)
 	if err != nil {
 		return 0, err
@@ -127,6 +194,13 @@ func (s *Server) wbMakeLayout(c *gin.Context, u *store.User) (int64, error) {
 	err = s.wbInternalREST(c, http.MethodPost, "/web-builder/v2/documents/"+itoa64(t.ID)+"/publish", body, &res)
 	if err == nil && len(res.Stripped) > 0 {
 		err = errWBLayoutStripped // a code or html section the user may not write: keep the pair
+	}
+	if err == nil {
+		if d, derr := wb.Doc(ctx, t.ID); derr != nil {
+			err = derr
+		} else if _, _, ok := webbuilder.SplitLayout(d.HTML); !ok {
+			err = errors.New("the layout's regions could not be told apart") // the footer would print above the page
+		}
 	}
 	if err != nil {
 		if p, gerr := s.store.GetPost(ctx, t.ID); gerr == nil {
@@ -165,6 +239,8 @@ func (s *Server) wbMakeLayoutAdmin(c *gin.Context) {
 			key = "layout-translated"
 		case errors.Is(err, errWBLayoutStripped):
 			key = "layout-stripped"
+		case errors.Is(err, errWBLayoutMismatch):
+			key = "layout-mismatch"
 		case errors.Is(err, errWBLayoutNoPair), errors.Is(err, errWBLayoutHasLayout):
 		default:
 			log.Printf("web builder: make layout: %v", err)

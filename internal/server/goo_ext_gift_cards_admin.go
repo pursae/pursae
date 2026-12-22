@@ -220,8 +220,8 @@ func (s *Server) gcAdminEdit(c *gin.Context) {
 			} else {
 				g.Expires = nil
 			}
-			_, _ = s.store.Pool.Exec(ctx, `UPDATE goo_gift_cards SET expires = $2, recipient = $3, recipient_name = $4, sender = $5, message = $6 WHERE id = $1`,
-				g.ID, g.Expires, strings.TrimSpace(c.PostForm("recipient")), strings.TrimSpace(c.PostForm("recipient_name")), strings.TrimSpace(c.PostForm("sender")), strings.TrimSpace(c.PostForm("message")))
+			_, _ = s.store.Pool.Exec(ctx, `UPDATE goo_gift_cards SET expires = $2::date, recipient = $3, recipient_name = $4, sender = $5, message = $6 WHERE id = $1`,
+				g.ID, s.gcDateArg(g.Expires), strings.TrimSpace(c.PostForm("recipient")), strings.TrimSpace(c.PostForm("recipient_name")), strings.TrimSpace(c.PostForm("sender")), strings.TrimSpace(c.PostForm("message")))
 		}
 		c.Redirect(http.StatusFound, back+"&goo-msg="+url.QueryEscape(msg))
 		return

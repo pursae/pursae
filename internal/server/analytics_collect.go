@@ -14,6 +14,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
 
 	"github.com/gin-gonic/gin"
 
@@ -156,18 +157,19 @@ func analyticsCLS(v *float64) any {
 	return float32(*v)
 }
 
+// analyticsTrim is v as valid UTF-8, at most n bytes, cut before the character that does not fit
+// whole (PostgreSQL refuses a text with half a "ş" at its end).
 func analyticsTrim(v string, n int) string {
 	v = strings.TrimSpace(strings.ToValidUTF8(v, ""))
 	if len(v) > n {
-		v = v[:n]
-		for len(v) > 0 && !utf8Start(v[len(v)-1]) {
-			v = v[:len(v)-1]
+		cut := n
+		for cut > 0 && !utf8.RuneStart(v[cut]) {
+			cut--
 		}
+		v = v[:cut]
 	}
 	return v
 }
-
-func utf8Start(b byte) bool { return b < 0x80 || b >= 0xC0 }
 
 // analyticsVisitor is the visitor's hash for today: SHA-256 of the day's salt, the address, the
 // user agent and the site's host, cut to a positive int64.

@@ -201,6 +201,7 @@ func TestRedactRequestURIPursaeCredentials(t *testing.T) {
 		"token=oauth-secret",
 		"%5Fwpnonce=oauth-secret", // escaped key
 		"TOKEN=oauth-secret",
+		"goo-ajax=remove_gift_card&giftcard=oauth-secret&redirect=cart", // the card's code is its balance
 	} {
 		u := &url.URL{Path: "/x", RawQuery: q}
 		got := redactRequestURI(u)

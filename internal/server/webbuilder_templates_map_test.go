@@ -71,3 +71,19 @@ func TestWBTemplatesMap(t *testing.T) {
 		t.Errorf("use without a nonce: %d", code)
 	}
 }
+
+// While a site-wide layout is on the site, a disabled header or footer offers no "Use this one":
+// using it would say "on the site now" while visitors keep seeing the layout's top and bottom.
+func TestWBTemplatesMapUnderLayout(t *testing.T) {
+	srv, base, admin := wbrStart(t)
+	wbtaDesigned(t, srv, webbuilder.TemplateLayout, "Layout", webbuilder.DefaultConditions[webbuilder.TemplateLayout], "publish")
+	hdr := wbtaDesigned(t, srv, webbuilder.TemplateHeader, "Spare header", webbuilder.DefaultConditions[webbuilder.TemplateHeader], "draft")
+	_, body, _ := get(t, admin.c, base+wbtaScreen)
+	m := regexp.MustCompile(`(?s)<li class="wbm-card is-\w+" id="post-` + itoa64(hdr.ID) + `".*?</li>`).FindString(body)
+	if m == "" {
+		t.Fatalf("no card for the disabled header")
+	}
+	if strings.Contains(m, "action=use") {
+		t.Errorf("a disabled header offers Use this one under a live site layout: %s", m)
+	}
+}

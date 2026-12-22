@@ -152,7 +152,9 @@ func TestGooAnalyticsRESTAndWeeklySummary(t *testing.T) {
 		t.Errorf("orders/stats aov: %s", r.Raw)
 	}
 	r = get("/reports/products?after=" + day + "&before=" + day)
-	if rows, _ := r.Body.([]any); len(rows) != 1 || gooJ(rows[0], "extended_info", "name") != "Stat Hat" || gooJ(rows[0], "items_sold") != float64(3) {
+	// 3 sold, 1 refunded the same day: products are net of refunds, like the overview.
+	if rows, _ := r.Body.([]any); len(rows) != 1 || gooJ(rows[0], "extended_info", "name") != "Stat Hat" || gooJ(rows[0], "items_sold") != float64(2) ||
+		gooJ(rows[0], "net_revenue") != float64(50) || gooJ(rows[0], "orders_count") != float64(2) {
 		t.Errorf("products: %s", r.Raw)
 	}
 	if r = get("/reports/revenue/stats?interval=fortnight"); r.Code != http.StatusBadRequest {
@@ -232,5 +234,24 @@ func TestGooAnalyticsOccupancyAndRenewals(t *testing.T) {
 	}
 	if got["Retention rate"] != "50.0%" || got["Renewals paid"] != "1" || got["Failed renewals"] != "1" || !strings.Contains(got["Renewal revenue"], "10.00") {
 		t.Errorf("subscription cards: %v", got)
+	}
+}
+
+// Monthly recurring revenue divides as decimals on both databases: a yearly 100 and a two-monthly 25
+// are 8.33 + 12.50, not 8 + 12 (SQLite stores whole amounts as integers).
+func TestGooAnalyticsSubscriptionsMRRDecimal(t *testing.T) {
+	_, _, srv := gooSite(t)
+	ctx := context.Background()
+	if _, err := srv.store.Pool.Exec(ctx, `INSERT INTO goo_subscriptions (status, billing_period, billing_interval, recurring_total, start_date) VALUES
+		('active','year',1,100, now()), ('active','month',2,25, now())`); err != nil {
+		t.Fatal(err)
+	}
+	d := &gooAnalyticsData{}
+	now := time.Now()
+	srv.gooAnalyticsSubscriptions(ctx, d, &gooTable{}, now.AddDate(0, 0, -30), now.Add(time.Hour))
+	for _, c := range d.Cards {
+		if c.Label == "Monthly recurring revenue" && !strings.Contains(string(c.Value), "20.83") {
+			t.Errorf("MRR %s, want 20.83", c.Value)
+		}
 	}
 }

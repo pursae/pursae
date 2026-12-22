@@ -7,16 +7,18 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 )
 
-// The file phase of a restore. Every group is first unpacked into a staging folder next to its
-// target (same filesystem); bmgrSwapIn then puts the staged groups in place with renames only,
+// The file phase of a restore. Every group is first unpacked into a staging folder on its target's
+// filesystem: next to it, or inside it when the target is a mount of its own (a Docker volume), which
+// cannot be renamed and takes no renames from outside. bmgrSwapIn then puts the staged groups in place with renames only,
 // before the database transaction commits, and keeps what is needed to undo them, so a failure
 // on either side leaves the site as it was (no new database with old files, or the other way round).
 //
 // Plugins and themes are code: after a restore those folders hold exactly the archive's files.
-// The whole folder is swapped; whatever the archive does not have (a file planted after a
+// The whole folder (of a mount: everything in it) is swapped; whatever the archive does not have (a file planted after a
 // compromise, a plugin installed later) is not deleted but moved to <data>/backup-quarantine/<time>/
 // outside the web root, where an administrator can look at it. Media is merged: files the archive
 // does not have stay where they are (they are users' uploads).
@@ -33,8 +35,20 @@ type bmgrSwap struct {
 	placed   map[string]int    // group -> files put in place
 }
 
-// bmgrStageDir resolves a group's root (a symlinked folder is restored in its target) and
-// returns it with a new staging folder beside it.
+// bmgrStagePrefix starts the name of every staging and set-aside folder of a restore.
+const bmgrStagePrefix = ".wpgo-restore-"
+
+// bmgrIsStaging reports whether d is a restore's staging or set-aside folder.
+func bmgrIsStaging(d fs.DirEntry) bool {
+	return d.IsDir() && strings.HasPrefix(d.Name(), bmgrStagePrefix)
+}
+
+// bmgrRename is os.Rename, replaced by tests to act as a mounted folder does.
+var bmgrRename = os.Rename
+
+// bmgrStageDir resolves a group's root (a symlinked folder is restored in its target) and returns it
+// with a new staging folder whose files can be renamed into it: beside the root or, when that is another
+// filesystem or cannot be written, inside it.
 func bmgrStageDir(root, group string) (resolved, stage string, err error) {
 	if err := os.MkdirAll(root, 0o755); err != nil {
 		return "", "", err
@@ -42,14 +56,53 @@ func bmgrStageDir(root, group string) (resolved, stage string, err error) {
 	if resolved, err = filepath.EvalSymlinks(root); err != nil {
 		return "", "", err
 	}
-	stage, err = os.MkdirTemp(filepath.Dir(resolved), ".wpgo-restore-"+group+"-")
+	stage, err = os.MkdirTemp(filepath.Dir(resolved), bmgrStagePrefix+group+"-")
+	if err == nil && !bmgrCanRenameInto(stage, resolved) {
+		os.RemoveAll(stage)
+		err = errors.New("not on the same filesystem")
+	}
 	if err != nil {
-		return "", "", err
+		if stage, err = os.MkdirTemp(resolved, bmgrStagePrefix+group+"-"); err != nil {
+			return "", "", err
+		}
 	}
 	if fi, err := os.Stat(resolved); err == nil {
 		_ = os.Chmod(stage, fi.Mode().Perm()) // MkdirTemp makes 0700; the swapped-in folder keeps the old mode
 	}
 	return resolved, stage, nil
+}
+
+// bmgrCanRenameInto tries whether a folder made in stage can be renamed into root.
+func bmgrCanRenameInto(stage, root string) bool {
+	name := bmgrStagePrefix + "probe-" + bmgrToken()
+	from, to := filepath.Join(stage, name), filepath.Join(root, name)
+	if err := os.Mkdir(from, 0o700); err != nil {
+		return false
+	}
+	defer os.Remove(from)
+	if err := bmgrRename(from, to); err != nil {
+		return false
+	}
+	return os.Remove(to) == nil
+}
+
+// moveEntries renames everything in from (but staging folders) into to, recording how to undo it.
+func (w *bmgrSwap) moveEntries(from, to string) error {
+	ents, err := os.ReadDir(from)
+	if err != nil {
+		return err
+	}
+	for _, e := range ents {
+		if bmgrIsStaging(e) {
+			continue
+		}
+		src, dst := filepath.Join(from, e.Name()), filepath.Join(to, e.Name())
+		if err := bmgrRename(src, dst); err != nil {
+			return err
+		}
+		w.undo = append(w.undo, func() error { return bmgrRename(dst, src) })
+	}
+	return nil
 }
 
 // bmgrSwapIn moves the staged groups into place. On error everything it did is already undone.
@@ -66,25 +119,42 @@ func (s *Server) bmgrSwapIn(ctx context.Context, j *bmgrJob, groups []string, st
 		if stage == "" {
 			continue
 		}
+		// What is set aside goes beside the staging folder: that is the root's filesystem.
+		old := filepath.Join(filepath.Dir(stage), bmgrStagePrefix+"old-"+g+"-"+bmgrToken())
 		if bmgrReplaceGroups[g] {
-			old := filepath.Join(filepath.Dir(root), ".wpgo-restore-old-"+g+"-"+bmgrToken())
-			if err := os.Rename(root, old); err != nil {
-				return fail(fmt.Errorf("moving the current %s folder aside: %w", g, err))
-			}
-			if err := os.Rename(stage, root); err != nil {
-				if rerr := os.Rename(old, root); rerr != nil {
-					err = fmt.Errorf("%w (and putting the old folder back failed: %w; it is at %s)", err, rerr, old)
+			if filepath.Dir(stage) == root { // a mount: its folder stays, everything in it is swapped
+				if err := os.Mkdir(old, 0o700); err != nil {
+					return fail(fmt.Errorf("moving the current %s files aside: %w", g, err))
 				}
-				return fail(fmt.Errorf("putting the restored %s folder in place: %w", g, err))
-			}
-			w.undo = append(w.undo, func() error {
-				if err := os.Rename(root, stage); err != nil {
-					return err
+				w.undo = append(w.undo, func() error { return os.Remove(old) }) // runs last: empty again by then
+				if err := w.moveEntries(root, old); err != nil {
+					return fail(fmt.Errorf("moving the current %s files aside: %w", g, err))
 				}
-				return os.Rename(old, root)
-			})
+				if err := w.moveEntries(stage, root); err != nil {
+					return fail(fmt.Errorf("putting the restored %s files in place: %w", g, err))
+				}
+			} else {
+				if err := bmgrRename(root, old); err != nil {
+					return fail(fmt.Errorf("moving the current %s folder aside: %w", g, err))
+				}
+				if err := bmgrRename(stage, root); err != nil {
+					if rerr := bmgrRename(old, root); rerr != nil {
+						err = fmt.Errorf("%w (and putting the old folder back failed: %w; it is at %s)", err, rerr, old)
+					}
+					return fail(fmt.Errorf("putting the restored %s folder in place: %w", g, err))
+				}
+				w.undo = append(w.undo, func() error {
+					if err := bmgrRename(root, stage); err != nil {
+						return err
+					}
+					return bmgrRename(old, root)
+				})
+			}
 			w.replaced[g], w.roots[g] = old, root
 			_ = filepath.WalkDir(root, func(_ string, d fs.DirEntry, err error) error {
+				if err == nil && bmgrIsStaging(d) {
+					return filepath.SkipDir
+				}
 				if err == nil && d.Type().IsRegular() {
 					w.placed[g]++
 				}
@@ -93,7 +163,7 @@ func (s *Server) bmgrSwapIn(ctx context.Context, j *bmgrJob, groups []string, st
 			continue
 		}
 		// Merge: each file is renamed into place; one it replaces is moved aside first.
-		backup := filepath.Join(filepath.Dir(root), ".wpgo-restore-old-"+g+"-"+bmgrToken())
+		backup := old
 		w.backups = append(w.backups, backup)
 		err := filepath.WalkDir(stage, func(p string, d fs.DirEntry, err error) error {
 			if err != nil || !d.Type().IsRegular() {
@@ -110,20 +180,20 @@ func (s *Server) bmgrSwapIn(ctx context.Context, j *bmgrJob, groups []string, st
 				if err := os.MkdirAll(filepath.Dir(prev), 0o700); err != nil {
 					return err
 				}
-				if err := os.Rename(dst, prev); err != nil {
+				if err := bmgrRename(dst, prev); err != nil {
 					return err
 				}
 			}
 			// p is inside the staging folder this restore created; a symlink is moved, not followed.
-			if err := os.Rename(p, dst); err != nil { //nolint:gosec // G122: see above
+			if err := bmgrRename(p, dst); err != nil { //nolint:gosec // G122: see above
 				if prev != "" {
-					_ = os.Rename(prev, dst)
+					_ = bmgrRename(prev, dst)
 				}
 				return err
 			}
 			w.undo = append(w.undo, func() error {
 				if prev != "" {
-					return os.Rename(prev, dst)
+					return bmgrRename(prev, dst)
 				}
 				return os.Remove(dst)
 			})
@@ -187,7 +257,7 @@ func (w *bmgrSwap) finish(quarantineBase string, now time.Time) (moved int, wher
 		}
 		moved += n
 		if err := os.MkdirAll(dest, 0o700); err == nil {
-			err = os.Rename(old, filepath.Join(dest, g))
+			err = bmgrMoveTree(old, filepath.Join(dest, g))
 			if err == nil {
 				continue
 			}
@@ -199,8 +269,71 @@ func (w *bmgrSwap) finish(quarantineBase string, now time.Time) (moved int, wher
 	return moved, dest, errors.Join(errs...)
 }
 
+// bmgrMoveTree moves a folder, copying it when the target is on another filesystem. The original goes
+// only once the copy is complete.
+func bmgrMoveTree(from, to string) error {
+	if bmgrRename(from, to) == nil {
+		return nil
+	}
+	if err := os.CopyFS(to, os.DirFS(from)); err != nil {
+		os.RemoveAll(to)
+		return err
+	}
+	return os.RemoveAll(from)
+}
+
 // bmgrQuarantineDir is where restores move plugin and theme files the archive did not have:
 // beside the uploads, plugins and themes folders, outside the web root.
 func (s *Server) bmgrQuarantineDir() string {
 	return filepath.Join(filepath.Dir(filepath.Clean(s.cfg.UploadsDir)), "backup-quarantine")
+}
+
+// bmgrLeftoverAge is how old a restore's folder must be before it counts as left behind: a restore that
+// stopped with the process (a crash, a restart, the memory limit) skips its deferred clean-up.
+const bmgrLeftoverAge = 12 * time.Hour
+
+// bmgrRestoreLeftovers deletes the staging folders (".wpgo-restore-<group>-*", unpacked copies of an
+// archive's files) that a stopped restore left beside or in the media, plugins and themes folders, and returns
+// the folders of previous files (".wpgo-restore-old-*") that it left too. Those may be the only copy of the
+// site's previous plugins or themes, so they are not deleted: the Backup Manager screen names them. Nothing
+// is touched while this process runs a backup or restore, or for a folder younger than bmgrLeftoverAge
+// (another instance's restore).
+func (s *Server) bmgrRestoreLeftovers() (old []string) {
+	s.bmgr.mu.Lock()
+	busy := s.bmgr.busy
+	s.bmgr.mu.Unlock()
+	if busy {
+		return nil
+	}
+	seen := map[string]bool{}
+	for _, root := range s.bmgrFileRoots() {
+		if root == "" {
+			continue
+		}
+		if r, err := filepath.EvalSymlinks(root); err == nil {
+			root = r
+		}
+		for _, dir := range []string{filepath.Dir(root), root} { // root: a mount is staged inside
+			if seen[dir] {
+				continue
+			}
+			seen[dir] = true
+			ents, _ := os.ReadDir(dir)
+			for _, e := range ents {
+				if !bmgrIsStaging(e) {
+					continue
+				}
+				if fi, err := e.Info(); err != nil || time.Since(fi.ModTime()) < bmgrLeftoverAge {
+					continue
+				}
+				p := filepath.Join(dir, e.Name())
+				if strings.HasPrefix(e.Name(), bmgrStagePrefix+"old-") {
+					old = append(old, p)
+					continue
+				}
+				_ = os.RemoveAll(p)
+			}
+		}
+	}
+	return old
 }

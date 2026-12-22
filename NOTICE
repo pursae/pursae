@@ -250,8 +250,8 @@ Mona Sans 2.000
 5. Pursae Web Builder (web/web-builder, builder/)
 -------------------------------------------------
 web/web-builder/ is built by builder/scripts/build.mjs from builder/host (Pursae, GPLv2 or later)
-and builder/upstream, a git submodule of https://github.com/pursae/Builder pinned in
-builder/UPSTREAM_SHA, patched with builder/patches/*.patch (Pursae). The bundled npm packages —
+and builder/editor (Pursae, GPLv2 or later; taken from https://github.com/pursae/Builder at the
+commit in builder/UPSTREAM_SHA). The bundled npm packages —
 React and ReactDOM 19.3.1 and scheduler 0.28.0 (MIT, Meta Platforms, Inc. and affiliates),
 Motion / Framer Motion 14.9.0 with motion-dom and motion-utils (MIT, Motion B.V. and Framer B.V.),
 lucide-react 1.66.0 (ISC, Lucide Icons and Contributors; includes Feather icons, MIT), tslib

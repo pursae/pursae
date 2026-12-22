@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"html/template"
+	"log"
 	"strconv"
 	"strings"
 	"time"
@@ -54,6 +55,7 @@ type gsubItem struct {
 	Total       float64 `json:"total"` // recurring line total excluding tax
 	Tax         float64 `json:"tax"`
 	TaxClass    string  `json:"tax_class"`
+	Display     []any   `json:"display,omitempty"` // the options shown on the line (Product Add-Ons _display)
 }
 
 // gooSubscription is a WC_Subscription.
@@ -313,10 +315,17 @@ func (s *Server) gsubUpdateStatus(ctx context.Context, sub *gooSubscription, to,
 			sub.End = &now
 		}
 	case "pending-cancel":
-		// The subscription stays usable until the end of the prepaid period.
+		// The subscription stays usable until the end of the prepaid period. Its own end date is kept
+		// for a reactivation (WCS restores the next payment and removes the cancellation's end date).
+		sub.Meta["_pre_cancel_end"] = ""
+		if sub.End != nil {
+			sub.Meta["_pre_cancel_end"] = sub.End.Format(time.RFC3339Nano)
+		}
+		delete(sub.Meta, "_cancelled_period_end")
 		if sub.NextPayment != nil && sub.NextPayment.After(now) {
 			end := *sub.NextPayment
 			sub.End = &end
+			sub.Meta["_cancelled_period_end"] = end.Format(time.RFC3339Nano)
 		} else {
 			sub.End = &now
 		}
@@ -329,6 +338,29 @@ func (s *Server) gsubUpdateStatus(ctx context.Context, sub *gooSubscription, to,
 			// Reactivated after a suspension: the next payment is one period from now.
 			np := gxaAddPeriod(now, sub.Period, sub.Interval)
 			sub.NextPayment = &np
+			sub.Meta["_renewal_day"] = float64(np.Local().Day())
+		}
+		if from == "pending-cancel" {
+			// Cancellation withdrawn: the prepaid period's end is the next payment again and the
+			// subscription's own end date (if any) comes back.
+			if pre, ok := sub.Meta["_pre_cancel_end"].(string); ok {
+				sub.End = nil
+				if t, err := time.Parse(time.RFC3339Nano, pre); err == nil {
+					sub.End = &t
+				}
+			}
+			delete(sub.Meta, "_pre_cancel_end")
+			if sub.NextPayment == nil {
+				if end := gxaStr(sub.Meta, "_cancelled_period_end"); end != "" {
+					if t, err := time.Parse(time.RFC3339Nano, end); err == nil && t.After(now) {
+						sub.NextPayment = &t
+					}
+				}
+			}
+			delete(sub.Meta, "_cancelled_period_end")
+			if sub.End != nil && sub.NextPayment != nil && !sub.NextPayment.Before(*sub.End) {
+				sub.NextPayment = nil
+			}
 		}
 	}
 	sub.Status = to
@@ -529,7 +561,11 @@ func init() {
 			}
 			return
 		}
-		sc := gsubScheduleOf(it.Product())
+		sc := gsubCartSchedule(it)
+		// The recurring price is the line's price so far: product add-ons, pricing rules and member
+		// prices included, so renewals charge the same options as the first period.
+		unit := it.Price
+		it.subRecurring = &unit
 		frac, _ := s.gooSubsFirstPayment(it.Product(), sc, time.Now())
 		it.Price = gooRound(it.Price*frac, s.gooDecimals()) + sc.SignUpFee
 	})
@@ -588,16 +624,8 @@ func init() {
 			if i >= len(lines) || !s.gsubIsSubscription(ctx, it.Product()) {
 				continue
 			}
-			sc := gsubScheduleOf(it.Product())
-			unit := s.gooDisplayPrice(ctx, it.Product())
-			line := gooRound(unit*float64(it.Quantity), s.gooDecimals())
-			tax := 0.0
-			if it.Subtotal > 0 {
-				tax = gooRound(it.LineSubtotalTax*line/it.Subtotal, s.gooDecimals())
-			}
-			if s.gooPricesIncludeTax() && tax > 0 {
-				line = gooRound(line-tax, s.gooDecimals())
-			}
+			sc := gsubCartSchedule(it)
+			unit, line, tax := s.gsubRecurringLine(ctx, cart, it)
 			m := lines[i].Meta
 			m["_subscription_recurring_amount"] = unit
 			m["_subscription_recurring_line_total"] = line
@@ -830,6 +858,45 @@ func gsubPanelSave(s *Server, c *gin.Context, p *gooProduct) {
 
 // Cart ---------------------------------------------------------------------------------------------------
 
+// gsubCartSchedule is a cart line's billing schedule. A resubscription to a cancelled or expired
+// subscription has no sign-up fee and no free trial (WCS_Cart_Resubscribe): both were had already.
+func gsubCartSchedule(it *gooCartItem) gsubSchedule {
+	sc := gsubScheduleOf(it.Product())
+	if it.Data["subscription_resubscribe"] != nil {
+		sc.SignUpFee, sc.TrialLength = 0, 0
+	}
+	return sc
+}
+
+// gsubRecurringLine is a subscription cart line's recurring unit price (entered terms) and its line
+// total excluding tax and tax. The tax is worked out on the recurring amount with the line's tax class
+// and the cart's tax location (WCS calculates recurring carts on their own), not scaled from the first
+// payment, which is zero during a free trial.
+func (s *Server) gsubRecurringLine(ctx context.Context, cart *gooCart, it *gooCartItem) (unit, line, tax float64) {
+	dp := s.gooDecimals()
+	unit = s.gooDisplayPrice(ctx, it.Product())
+	if it.subRecurring != nil {
+		unit = *it.subRecurring
+	}
+	amount := gooRound(unit*float64(it.Quantity), dp)
+	if !it.Taxable || !s.gooTaxEnabled() {
+		return unit, amount, 0
+	}
+	rates := s.gooFindRates(ctx, it.TaxClass, cart.TaxLocation, false)
+	if s.gooPricesIncludeTax() {
+		if base := s.gooFindRates(ctx, it.TaxClass, s.gooBaseLocation(), false); !gooSameRates(base, rates) {
+			// Prices entered with the store's tax, charged at the customer's rate.
+			ex := amount - gooSumTaxes(gooCalcTax(amount, base, true))
+			tax = gooRound(gooSumTaxes(gooCalcTax(ex, rates, false)), dp)
+			return unit, gooRound(ex, dp), tax
+		}
+		tax = gooRound(gooSumTaxes(gooCalcTax(amount, rates, true)), dp)
+		return unit, gooRound(amount-tax, dp), tax
+	}
+	tax = gooRound(gooSumTaxes(gooCalcTax(amount, rates, false)), dp)
+	return unit, amount, tax
+}
+
 // gsubRecurringTotals is the "Recurring totals" rows under the cart / order review totals.
 func (s *Server) gsubRecurringTotals(c *gin.Context, cart *gooCart) template.HTML {
 	if cart == nil {
@@ -843,17 +910,10 @@ func (s *Server) gsubRecurringTotals(c *gin.Context, cart *gooCart) template.HTM
 			continue
 		}
 		n++
-		sc := gsubScheduleOf(it.Product())
-		unit := s.gooDisplayPrice(ctx, it.Product())
-		line := unit * float64(it.Quantity)
-		tax := 0.0
-		if it.Subtotal > 0 && it.LineSubtotalTax > 0 {
-			tax = gooRound(it.LineSubtotalTax*line/it.Subtotal, s.gooDecimals())
-		}
-		total := line
-		if !s.gooPricesIncludeTax() {
-			total += tax
-		}
+		sc := gsubCartSchedule(it)
+		unit, net, tax := s.gsubRecurringLine(ctx, cart, it)
+		line := gooRound(unit*float64(it.Quantity), s.gooDecimals())
+		total := net + tax
 		_, start := s.gooSubsFirstPayment(it.Product(), sc, time.Now())
 		if gooSubsSwitchData(it) != nil {
 			if q, err := s.gooSubsSwitchQuote(ctx, it, unit); err == nil && q.Next != nil {
@@ -902,6 +962,19 @@ func (s *Server) gsubDropPendingRenewal(ctx context.Context, sub *gooSubscriptio
 	_ = s.gsubSave(ctx, sub)
 }
 
+// gsubEarlyRenewalOnce reports whether this change to a paid status is the one that adds the early
+// renewal's period. An order becomes paid more than once (processing then completed, or back from on
+// hold), but it paid for one period.
+func (s *Server) gsubEarlyRenewalOnce(ctx context.Context, o *gooOrder, from string) bool {
+	first, err := s.gooClaimOrderFlag(ctx, o, "_subscription_renewal_applied", true)
+	if err != nil {
+		log.Printf("goocommerce: subscriptions: early renewal order %d: %q", o.ID, err.Error()) //nolint:gosec // G706: an order id and a quoted error text
+		return false
+	}
+	// Orders paid before the flag existed added their period when they became paid.
+	return first && !containsStr(gooPaidStatuses, from)
+}
+
 func (s *Server) gsubOrderStatusChanged(ctx context.Context, o *gooOrder, from, to string) {
 	if subID := gxaInt64(o.Meta, "_subscription_renewal"); subID > 0 {
 		sub, err := s.gsubGet(ctx, subID)
@@ -910,6 +983,13 @@ func (s *Server) gsubOrderStatusChanged(ctx context.Context, o *gooOrder, from, 
 		}
 		switch to {
 		case "processing", "completed":
+			if containsStr(gooPaidStatuses, from) {
+				// Processing → completed is the store shipping a renewal that was already paid for: the
+				// payment was applied then (an early renewal's date moved, the subscription reactivated).
+				// Doing it again would give a free period or reopen a subscription the customer has
+				// suspended since.
+				return
+			}
 			sub.LastOrderID = o.ID
 			// The suspension allowance is per billing period: a paid renewal starts a new one.
 			delete(sub.Meta, "_suspension_count")
@@ -917,11 +997,9 @@ func (s *Server) gsubOrderStatusChanged(ctx context.Context, o *gooOrder, from, 
 			if gxaInt64(sub.Meta, "_pending_renewal") == o.ID {
 				delete(sub.Meta, "_pending_renewal")
 			}
-			if o.Meta["_subscription_renewal_early"] == true && sub.NextPayment != nil {
-				np := gxaAddPeriod(*sub.NextPayment, sub.Period, sub.Interval)
-				if sub.End == nil || np.Before(*sub.End) {
-					sub.NextPayment = &np
-				}
+			if o.Meta["_subscription_renewal_early"] == true && sub.NextPayment != nil && s.gsubEarlyRenewalOnce(ctx, o, from) {
+				// The paid period was the last one: nothing is due any more (the scheduled path does the same).
+				sub.NextPayment = gsubNextAfter(sub, *sub.NextPayment, time.Now())
 			}
 			if sub.Status == "on-hold" || sub.Status == "pending" {
 				_ = s.gsubUpdateStatus(ctx, sub, "active", fmt.Sprintf("Payment received for renewal order #%d.", o.ID), "")
@@ -1007,6 +1085,15 @@ func (s *Server) gsubCreateFromOrder(ctx context.Context, o *gooOrder) []*gooSub
 				sub.SyncDay = syncDay
 			}
 			sub.NextPayment = &first
+			// The day of month later renewals keep (gsubStep): the start, the trial end or the synced day.
+			switch {
+			case synced:
+				sub.Meta["_renewal_day"] = float64(first.Local().Day())
+			case sub.TrialEnd != nil:
+				sub.Meta["_renewal_day"] = float64(sub.TrialEnd.Local().Day())
+			default:
+				sub.Meta["_renewal_day"] = float64(now.Local().Day())
+			}
 			if length > 0 {
 				end := gxaAddPeriod(now, period, length)
 				if sub.TrialEnd != nil {
@@ -1026,7 +1113,7 @@ func (s *Server) gsubCreateFromOrder(ctx context.Context, o *gooOrder) []*gooSub
 		}
 		sub.Items = append(sub.Items, gsubItem{ProductID: it.ProductID, VariationID: it.VariationID, Name: it.Name, Qty: it.Qty(),
 			Price: gxaFloat(it.Meta, "_subscription_recurring_amount"), Total: gxaFloat(it.Meta, "_subscription_recurring_line_total"),
-			Tax: gxaFloat(it.Meta, "_subscription_recurring_line_tax"), TaxClass: it.TaxClass})
+			Tax: gxaFloat(it.Meta, "_subscription_recurring_line_tax"), TaxClass: it.TaxClass, Display: gsubAnyList(it.Meta["_display"])})
 	}
 	// Recurring shipping follows the parent order's shipping lines (on the first subscription).
 	var out []*gooSubscription
@@ -1076,6 +1163,9 @@ func (s *Server) gsubCreateRenewal(ctx context.Context, sub *gooSubscription, ea
 		o.Items = append(o.Items, &gooOrderItem{Type: "line_item", Name: it.Name, ProductID: it.ProductID, VariationID: it.VariationID,
 			Quantity: float64(it.Qty), TaxClass: it.TaxClass, Subtotal: it.Total, SubtotalTax: it.Tax, Total: it.Total, TotalTax: it.Tax,
 			Meta: map[string]any{"_subscription_renewal": float64(sub.ID)}})
+		if len(it.Display) > 0 {
+			o.Items[len(o.Items)-1].Meta["_display"] = it.Display
+		}
 	}
 	for _, sl := range gxaNoteList(sub.Meta["_shipping_lines"]) {
 		o.Items = append(o.Items, &gooOrderItem{Type: "shipping", Name: gxaStr(sl, "name"), Total: gxaFloat(sl, "total"), TotalTax: gxaFloat(sl, "tax"),
@@ -1178,6 +1268,9 @@ func (s *Server) gsubScheduler(ctx context.Context) {
 	})
 	// Due renewals.
 	s.gsubEach(ctx, gsubQuery{Due: true}, func(sub *gooSubscription) {
+		if ctx.Err() != nil {
+			return // the job ran out of time: the next run picks the rest up
+		}
 		if oid := gxaInt64(sub.Meta, "_pending_renewal"); oid != 0 {
 			// An unpaid early renewal does not hold back the regular renewal: it is cancelled and the
 			// due renewal order is created instead.
@@ -1207,7 +1300,11 @@ func (s *Server) gsubScheduler(ctx context.Context) {
 				return
 			}
 		}
-		_, _ = s.gsubRunRenewal(ctx, fresh)
+		// Each renewal finishes on its own clock: the job's deadline must not cut a renewal off between
+		// creating its order and recording the charge.
+		rctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), gsubRenewalTimeout)
+		_, _ = s.gsubRunRenewal(rctx, fresh)
+		cancel()
 	})
 	// Unpaid renewals past the grace period put their subscription on hold.
 	grace := s.gooExtInt(gsubKey, "renewal_grace_days")
@@ -1227,6 +1324,18 @@ func (s *Server) gsubScheduler(ctx context.Context) {
 		if !containsStr([]string{"pending", "failed"}, o.Status) {
 			return
 		}
+		if o.Status == "pending" && o.Meta["_subscription_renewal_early"] != true && o.CreatedVia == "subscription" &&
+			now.Sub(o.DateCreated) >= gsubRetryAfter && ctx.Err() == nil && !s.gsubManualRenewal(sub) {
+			// An automatic renewal whose order was created but whose charge never finished (the process
+			// restarted, or the job ran out of time): charge it again instead of waiting for the customer,
+			// who is never asked to pay it. Stripe's per-order idempotency key makes a charge that did go
+			// through return the same payment.
+			rctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), gsubRenewalTimeout)
+			_ = s.gooAddOrderNote(rctx, o, "Retrying the renewal payment that did not finish.", false, "")
+			_, _ = s.gsubChargeAutomatic(rctx, sub, o)
+			cancel()
+			return
+		}
 		if o.Meta["_subscription_renewal_early"] == true {
 			// An abandoned "Renew now" order: the current period is still paid for, so after the grace
 			// period (at least a day, the customer may still be paying) the order is cancelled and the
@@ -1242,42 +1351,53 @@ func (s *Server) gsubScheduler(ctx context.Context) {
 	})
 }
 
+// gsubRenewalTimeout bounds one renewal (order and charge); gsubRetryAfter is how old an automatic
+// renewal order left pending must be before the hourly job charges it again (longer than any run).
+var (
+	gsubRenewalTimeout = 2 * time.Minute
+	gsubRetryAfter     = 15 * time.Minute
+)
+
 // gsubRunRenewal is one scheduled renewal: it moves the next payment date on, creates the renewal
 // order and either charges the stored payment method or invoices the customer. It returns the
 // renewal order.
 func (s *Server) gsubRunRenewal(ctx context.Context, sub *gooSubscription) (*gooOrder, error) {
-	base := time.Now()
+	now := time.Now()
+	base := now
 	if sub.NextPayment != nil {
 		base = *sub.NextPayment
 	}
-	np := gxaAddPeriod(base, sub.Period, sub.Interval)
-	if sub.End != nil && !np.Before(*sub.End) {
-		sub.NextPayment = nil
-	} else {
-		sub.NextPayment = &np
-	}
+	// One renewal for the period that is due; periods missed while the site or the module was down
+	// (or before a migrated subscription was created) are skipped, not charged one per hour.
+	sub.NextPayment = gsubNextAfter(sub, base, now)
 	o, err := s.gsubCreateRenewal(ctx, sub, false)
 	if err != nil {
 		return nil, err
 	}
 	if !s.gsubManualRenewal(sub) {
-		txn, err := s.gsubChargeRenewal(ctx, sub, o)
-		if errors.Is(err, errGooPaymentPending) {
-			o.TransactionID = txn
-			_ = s.gooSetStatusFrom(ctx, o, gooNeedsPaymentStatuses, "on-hold", "Renewal payment is processing: "+gooEsc(err.Error()), "")
-			return o, nil
-		}
-		if err == nil {
-			err = s.gooPaymentComplete(ctx, o, txn)
-		}
-		if err != nil {
-			_ = s.gooSetStatus(ctx, o, "failed", "Renewal payment failed: "+err.Error(), "")
-			return o, err
-		}
-		return o, nil
+		return s.gsubChargeAutomatic(ctx, sub, o)
 	}
 	_ = s.gooAddOrderNote(ctx, o, "Awaiting payment of the renewal order by the customer.", false, "")
 	_ = s.gooTriggerEmail(ctx, "customer_renewal_invoice", o, map[string]any{"subscription": sub})
+	return o, nil
+}
+
+// gsubChargeAutomatic charges a renewal order with the subscription's stored payment method and records
+// the outcome on the order.
+func (s *Server) gsubChargeAutomatic(ctx context.Context, sub *gooSubscription, o *gooOrder) (*gooOrder, error) {
+	txn, err := s.gsubChargeRenewal(ctx, sub, o)
+	if errors.Is(err, errGooPaymentPending) {
+		o.TransactionID = txn
+		_ = s.gooSetStatusFrom(ctx, o, gooNeedsPaymentStatuses, "on-hold", "Renewal payment is processing: "+gooEsc(err.Error()), "")
+		return o, nil
+	}
+	if err == nil {
+		err = s.gooPaymentComplete(ctx, o, txn)
+	}
+	if err != nil {
+		_ = s.gooSetStatus(ctx, o, "failed", "Renewal payment failed: "+err.Error(), "")
+		return o, err
+	}
 	return o, nil
 }
 
@@ -1403,10 +1523,23 @@ func gsubFrontRoute(s *Server, c *gin.Context, path string) bool {
 		s.gooAddNotice(c, "success", "Your subscription has been reactivated.")
 	case "cancelled":
 		target := "cancelled"
-		if s.gooExtBool(gsubKey, "cancel_at_period_end") && sub.Status == "active" && sub.NextPayment != nil {
+		// An unpaid renewal order means the current period was not paid for: the subscription ends now
+		// instead of running to the end of a period nobody paid, and the order is no longer payable
+		// (an unpaid early renewal is withdrawn too: the cancelled subscription has no later period).
+		var unpaid *gooOrder
+		if oid := gxaInt64(sub.Meta, "_pending_renewal"); oid != 0 {
+			if o, err := s.gooGetOrder(ctx, oid); err == nil && containsStr(gooNeedsPaymentStatuses, o.Status) {
+				unpaid = o
+			}
+		}
+		regularUnpaid := unpaid != nil && unpaid.Meta["_subscription_renewal_early"] != true
+		if s.gooExtBool(gsubKey, "cancel_at_period_end") && sub.Status == "active" && sub.NextPayment != nil && !regularUnpaid {
 			target = "pending-cancel"
 		}
 		_ = s.gsubUpdateStatus(ctx, sub, target, "Subscription cancelled by the subscriber from their account page.", "customer")
+		if unpaid != nil {
+			_ = s.gooSetStatus(ctx, unpaid, "cancelled", "Subscription cancelled by the subscriber.", "")
+		}
 		s.gooAddNotice(c, "success", "Your subscription has been cancelled.")
 	}
 	s.gooSaveSession(c)
@@ -1690,18 +1823,21 @@ func (s *Server) gsubAdminEdit(c *gin.Context) {
 			return
 		}
 		editErr := s.gsubAdminApplyEdits(c, sub, by)
-		if np := c.PostForm("next_payment"); np != "" {
+		// The form sends the dates back as shown: only a changed date is checked and applied (an on-hold
+		// subscription whose payment date has passed can still be edited).
+		if np := c.PostForm("next_payment"); np != "" && np != s.gxaInputDate(sub.NextPayment, true) {
 			t := s.gxaParseTime(np)
 			if t == nil || t.Before(time.Now()) {
 				gxaAdminRedirect(c, "subscriptions", params, "The next payment date must be in the future.", true)
 				return
 			}
 			sub.NextPayment = t
+			sub.Meta["_renewal_day"] = float64(t.Local().Day())
 		}
-		if ed := c.PostForm("end"); ed != "" {
-			sub.End = s.gxaParseTime(ed)
-		} else if c.PostForm("end_never") != "" {
+		if c.PostForm("end_never") != "" {
 			sub.End = nil
+		} else if ed := c.PostForm("end"); ed != "" && ed != s.gxaInputDate(sub.End, true) {
+			sub.End = s.gxaParseTime(ed)
 		}
 		if sub.End != nil && sub.NextPayment != nil && !sub.NextPayment.Before(*sub.End) {
 			gxaAdminRedirect(c, "subscriptions", params, "The end date must be after the next payment date.", true)

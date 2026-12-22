@@ -1,6 +1,7 @@
 package web
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -16,8 +17,9 @@ import (
 )
 
 // TestWebBuilderDistIsCurrent catches a stale committed web-builder dist: BUILD.json must name
-// the pinned upstream SHA (builder/UPSTREAM_SHA), exactly the patches in builder/patches with
-// their current sha256, and the contract versions; manifest.json must point at embedded files.
+// the source commit (builder/UPSTREAM_SHA), the current hash of the editor sources
+// (builder/editor/src + builder/host) and the contract versions; manifest.json must point at
+// embedded files.
 // Fix a failure with `make builder` and commit web/web-builder.
 func TestWebBuilderDistIsCurrent(t *testing.T) {
 	raw, err := fs.ReadFile(embedded, "web-builder/BUILD.json")
@@ -41,31 +43,8 @@ func TestWebBuilderDistIsCurrent(t *testing.T) {
 		t.Errorf("BUILD.json upstreamSha = %s, builder/UPSTREAM_SHA = %s: dist is stale, run make builder", info.UpstreamSHA, want)
 	}
 
-	patches, err := filepath.Glob(filepath.Join("..", "builder", "patches", "*.patch"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	sort.Strings(patches)
-	wantPatches := map[string]string{}
-	for _, p := range patches {
-		b, err := os.ReadFile(p)
-		if err != nil {
-			t.Fatal(err)
-		}
-		sum := sha256.Sum256(b)
-		wantPatches[filepath.Base(p)] = hex.EncodeToString(sum[:])
-	}
-	for name, sum := range wantPatches {
-		if got, ok := info.Patches[name]; !ok {
-			t.Errorf("patch %s is not in BUILD.json: dist is stale, run make builder", name)
-		} else if got != sum {
-			t.Errorf("patch %s changed since the dist was built (BUILD.json %s, file %s): run make builder", name, got, sum)
-		}
-	}
-	for name := range info.Patches {
-		if _, ok := wantPatches[name]; !ok {
-			t.Errorf("BUILD.json lists patch %s, which is not in builder/patches: run make builder", name)
-		}
+	if got, want := info.SourceSHA256, builderSourceHash(t); got != want {
+		t.Errorf("BUILD.json sourceSha256 = %s, builder/editor/src + builder/host hash to %s: dist is stale, run make builder", got, want)
 	}
 
 	if info.APIVersion != webbuilder.APIVersion {
@@ -104,4 +83,37 @@ func TestWebBuilderDistIsCurrent(t *testing.T) {
 	if m.Site.CSS != "" {
 		mustEmbed("site", m.Site.CSS)
 	}
+}
+
+// builderSourceHash mirrors sourceHash in builder/scripts/build.mjs: for every file under
+// builder/editor/src and builder/host, sorted by its path relative to builder/,
+// "<path>\n<sha256 of the content, CRLF read as LF>\n", hashed with sha256.
+func builderSourceHash(t *testing.T) string {
+	t.Helper()
+	root := filepath.Join("..", "builder")
+	var files []string
+	for _, dir := range []string{filepath.Join("editor", "src"), "host"} {
+		err := filepath.WalkDir(filepath.Join(root, dir), func(p string, d fs.DirEntry, err error) error {
+			if err != nil || !d.Type().IsRegular() {
+				return err
+			}
+			rel, err := filepath.Rel(root, p)
+			files = append(files, filepath.ToSlash(rel))
+			return err
+		})
+		if err != nil {
+			t.Fatalf("builder sources: %v", err)
+		}
+	}
+	sort.Strings(files)
+	h := sha256.New()
+	for _, f := range files {
+		b, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(f)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		sum := sha256.Sum256(bytes.ReplaceAll(b, []byte("\r\n"), []byte("\n")))
+		h.Write([]byte(f + "\n" + hex.EncodeToString(sum[:]) + "\n"))
+	}
+	return hex.EncodeToString(h.Sum(nil))
 }

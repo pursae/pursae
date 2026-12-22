@@ -386,10 +386,42 @@ func renderPostTemplateBlock(ctx context.Context, b *blocks.Block, _ string) str
 		if o, _ := a["orderBy"].(string); o != "" {
 			q.OrderBy = o
 		}
+		// build_query_vars_from_query_block(): one tax_query clause per taxonomy, AND-joined (a post
+		// must be in one of the chosen terms of every taxonomy). The newer shape nests them under
+		// include / exclude.
 		if tq, ok := a["taxQuery"].(map[string]any); ok {
-			for _, ids := range tq {
-				q.TermIDs = append(q.TermIDs, qInts(ids)...)
+			addClauses := func(m map[string]any, exclude bool) {
+				for _, ids := range m {
+					if list := qInts(ids); len(list) > 0 {
+						q.TermClauses = append(q.TermClauses, store.TermClause{IDs: list, Exclude: exclude})
+					}
+				}
 			}
+			inc, hasInc := tq["include"].(map[string]any)
+			exc, hasExc := tq["exclude"].(map[string]any)
+			if hasInc || hasExc {
+				addClauses(inc, false)
+				addClauses(exc, true)
+			} else {
+				addClauses(tq, false)
+			}
+		}
+		if parents := qInts(a["parents"]); len(parents) > 0 {
+			q.ParentIDs = parents
+		}
+		if fs, ok := a["format"].([]any); ok {
+			for _, f := range fs {
+				if v, _ := f.(string); v != "" {
+					q.Formats = append(q.Formats, v)
+				}
+			}
+		}
+		// offset skips the first posts of the query on every page: ($per * ($page - 1)) + offset.
+		offset := 0
+		if n, ok := a["offset"].(float64); ok && n > 0 {
+			offset = int(n)
+			o := offset + per*(max(st.page, 1)-1)
+			q.Offset = &o
 		}
 		if ids := qInts([]any{a["author"]}); len(ids) == 1 && ids[0] > 0 {
 			q.AuthorID = ids[0]
@@ -407,6 +439,7 @@ func renderPostTemplateBlock(ctx context.Context, b *blocks.Block, _ string) str
 		}
 		var total int
 		posts, total, err = rc.s.store.QueryPosts(ctx, q)
+		total = max(total-offset, 0) // the skipped posts are not paged through
 		st.total = total
 		st.totalPages = (total + per - 1) / per
 		if mp := attrIntMap(a, "pages"); mp > 0 && st.totalPages > mp {

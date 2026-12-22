@@ -37,7 +37,7 @@ import { t } from './i18n'
 import { itemTitle, type RestClient } from './rest'
 import { typeLabel, type DialogMode, type SaveResult } from './template'
 import type { TemplateType } from './contract'
-import { coverage, mapNodes, matchPlace, nodeLabel, overlap, placeRules, placesFor, summary, type Coverage, type Node, type Place } from './where'
+import { coverage, mapNodes, matchPlace, nodeLabel, overlap, placeRules, placesFor, summary, takeOverRules, type Coverage, type Node, type Place } from './where'
 
 export interface ConditionsDialogProps {
   rest: RestClient
@@ -178,8 +178,15 @@ export function ConditionsDialog({ rest, site, type, mode, conditions, priority,
   // The server found these conflicts; the map shows where they overlap as far as where.ts can tell.
   const others = (conflicts ?? []).map((c) => ({ c, where: overlap(cov, coverage(c.conditions)) }))
   const nodes = mapNodes(hasStore, cov, ...others.map((x) => coverage(x.c.conditions)))
+  // The priority only breaks a tie between rules of the same specificity: the other template's more
+  // specific rules (where ours reaches too) are added to ours first, so ours wins there.
   const showFirst = () => {
     const top = Math.max(...(conflicts ?? []).map((c) => c.priority))
+    const extra = [...new Set((conflicts ?? []).flatMap((c) => takeOverRules(rules, c.conditions)))]
+    if (extra.length) {
+      setPending(null)
+      setRows((rs) => [...rs, ...extra.map((r) => parseRule(r)).filter((x): x is ConditionRow => !!x)].slice(0, CONDITION_LIMITS.maxConditions))
+    }
     setPrio(String(clampPriority(top + 1)))
   }
 

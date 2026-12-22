@@ -243,8 +243,9 @@ func (s *Server) gooFloat(v string) float64 {
 	return 0
 }
 
-// gooPaidList are the statuses the reports count as sales (WooCommerce's report statuses).
-var gooPaidList = []string{"processing", "completed", "on-hold"}
+// gooPaidList are the statuses the reports count as sales (WooCommerce's report statuses). A refunded
+// order stays a sale: its refund records take it back to zero, so its refund is not subtracted twice.
+var gooPaidList = []string{"processing", "completed", "on-hold", "refunded"}
 
 // Home ------------------------------------------------------------------------------------------------------
 
@@ -340,24 +341,42 @@ func (s *Server) gooCouponCount(ctx context.Context) int {
 }
 
 // gooTotals are the sales figures of the paid orders created in [from, to).
+//
+// Tax is the tax of the items and fees (total_tax holds the shipping tax too, which is ShippingTax);
+// RefundTax and RefundShipping are the tax and shipping the refunds of the range gave back, so net
+// sales take only the refunded goods off and the taxes report the tax that is still owed.
 type gooTotalsRow struct {
 	Gross, Net, Tax, Shipping, ShippingTax, Discount, Refunds float64
+	RefundTax, RefundShipping                                 float64
 	Orders, Items, RefundedItems                              int
 }
 
+// Taxes is the tax collected: items, fees and shipping, less the tax refunded.
+func (t gooTotalsRow) Taxes() float64 { return t.Tax + t.ShippingTax - t.RefundTax }
+
+// net is the sales less taxes, shipping and the refunded goods (WooCommerce Analytics' net sales).
+func (t *gooTotalsRow) net() {
+	t.Net = t.Gross - t.Tax - t.ShippingTax - t.Shipping - (t.Refunds - t.RefundTax - t.RefundShipping)
+}
+
+// gooRefundTaxShippingSQL is the tax and the shipping the refunds r gave back.
+const gooRefundTaxShippingSQL = `coalesce(sum(-r.total_tax),0)::float8,
+	coalesce(sum((SELECT coalesce(sum(-si.total),0) FROM goo_order_items si WHERE si.order_id = r.id AND si.type = 'shipping')),0)::float8`
+
 func (s *Server) gooTotals(ctx context.Context, from, to time.Time) gooTotalsRow {
 	var t gooTotalsRow
-	_ = s.store.Pool.QueryRow(ctx, `SELECT count(*), coalesce(sum(total),0)::float8, coalesce(sum(total_tax),0)::float8, coalesce(sum(shipping_total),0)::float8,
+	_ = s.store.Pool.QueryRow(ctx, `SELECT count(*), coalesce(sum(total),0)::float8, coalesce(sum(total_tax - shipping_tax),0)::float8, coalesce(sum(shipping_total),0)::float8,
 		coalesce(sum(shipping_tax),0)::float8, coalesce(sum(discount_total),0)::float8,
 		coalesce((SELECT sum(i.quantity) FROM goo_order_items i JOIN goo_orders o2 ON o2.id = i.order_id WHERE i.type = 'line_item' AND o2.type = 'shop_order'
 			AND o2.status = ANY($1) AND o2.date_created >= $2 AND o2.date_created < $3),0)::int
 		FROM goo_orders WHERE type = 'shop_order' AND status = ANY($1) AND date_created >= $2 AND date_created < $3`, gooPaidList, from, to).
 		Scan(&t.Orders, &t.Gross, &t.Tax, &t.Shipping, &t.ShippingTax, &t.Discount, &t.Items)
 	_ = s.store.Pool.QueryRow(ctx, `SELECT coalesce(sum(-r.total),0)::float8, coalesce((SELECT sum(-i.quantity) FROM goo_order_items i JOIN goo_orders r2 ON r2.id = i.order_id
-			WHERE r2.type = 'shop_order_refund' AND i.type = 'line_item' AND r2.date_created >= $2 AND r2.date_created < $3),0)::int
+			WHERE r2.type = 'shop_order_refund' AND i.type = 'line_item' AND r2.date_created >= $2 AND r2.date_created < $3),0)::int, `+gooRefundTaxShippingSQL+`
 		FROM goo_orders r JOIN goo_orders o ON o.id = r.parent_id
-		WHERE r.type = 'shop_order_refund' AND o.status = ANY($1 || '{refunded}'::text[]) AND r.date_created >= $2 AND r.date_created < $3`, gooPaidList, from, to).Scan(&t.Refunds, &t.RefundedItems)
-	t.Net = t.Gross - t.Tax - t.Shipping - t.ShippingTax - t.Refunds
+		WHERE r.type = 'shop_order_refund' AND o.status = ANY($1) AND r.date_created >= $2 AND r.date_created < $3`, gooPaidList, from, to).
+		Scan(&t.Refunds, &t.RefundedItems, &t.RefundTax, &t.RefundShipping)
+	t.net()
 	return t
 }
 

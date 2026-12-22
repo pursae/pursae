@@ -247,12 +247,13 @@ func (s *Server) postsList(c *gin.Context) {
 	default:
 		q.Statuses = []string{status}
 	}
-	if !u.Can("read_private_"+typ+"s", nil) && status == "all" {
+	// Without edit_others_posts the list shows what the user may read (published posts, their own of any status):
+	// other users' drafts, pending and trashed posts and their post passwords stay hidden. Their own private
+	// posts stay in "All", as perm=readable in WordPress, so the list matches the count.
+	othersVisible := u.Can("edit_others_"+typ+"s", nil)
+	if othersVisible && !u.Can("read_private_"+typ+"s", nil) && (status == "all" || status == "") {
 		q.Statuses = []string{"publish", "future", "draft", "pending"}
 	}
-	// Without edit_others_posts the list shows what the user may read (published posts, their own of any status):
-	// other users' drafts, pending and trashed posts and their post passwords stay hidden.
-	othersVisible := u.Can("edit_others_"+typ+"s", nil)
 	if !othersVisible {
 		q.ReadableBy, q.ReadablePrivate = u.ID, u.Can("read_private_"+typ+"s", nil)
 	}

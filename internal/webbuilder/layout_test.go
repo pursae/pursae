@@ -20,7 +20,9 @@ func TestSplitLayout(t *testing.T) {
 		{"slot only", root + LayoutSlotMarkup + `</div>`, "", "", true},
 		{"no slot", root + `<nav>N</nav></div>`, "", "", false},
 		{"two slots", root + LayoutSlotMarkup + `<nav>N</nav>` + LayoutSlotMarkup + `</div>`, "", "", false},
-		{"nested slot", root + `<section><p>x</p>` + LayoutSlotMarkup + `</section></div>`, "", "", false},
+		{"code header ending in a script", root + `<header>H</header><script>a()</script>` + LayoutSlotMarkup + `<footer>F</footer></div>`,
+			root + `<header>H</header><script>a()</script></div>`, root + `<footer>F</footer></div>`, true},
+		{"code header ending in a comment", root + `<style>a{}</style><!-- end -->` + LayoutSlotMarkup + `</div>`, root + `<style>a{}</style><!-- end --></div>`, "", true},
 		{"not a div", `<section>` + LayoutSlotMarkup + `</section>`, "", "", false},
 	} {
 		head, foot, ok := SplitLayout(tc.in)

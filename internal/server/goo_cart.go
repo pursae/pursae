@@ -46,6 +46,10 @@ type gooCartItem struct {
 	LineTaxes         map[int64]float64
 	TaxClass          string
 	Taxable           bool
+
+	// subRecurring is a subscription line's recurring unit price in entered terms (the price after the
+	// add-on and pricing hooks, before the first-payment share and sign-up fee); set by Subscriptions.
+	subRecurring *float64
 }
 
 // Product is the cart item's product (the variation for variable products).
@@ -604,6 +608,38 @@ func (cart *gooCart) billingEmail() string {
 	return strings.TrimSpace(cart.sess.Data.Customer.Billing["email"])
 }
 
+// discountRoom is the cart contents excluding tax that the negative fees added so far (other than the
+// ones whose id starts with a skipped prefix: the caller's own, gift card payments) leave to discount.
+func (cart *gooCart) discountRoom(skip ...string) float64 {
+	room := cart.CartContentsTotal
+	for _, f := range cart.Fees {
+		if f.Amount >= 0 {
+			continue
+		}
+		own := false
+		for _, p := range skip {
+			own = own || strings.HasPrefix(f.ID, p)
+		}
+		if !own {
+			room += f.Amount
+		}
+	}
+	return max(room, 0)
+}
+
+// discountGross is the factor from an amount excluding tax to one including it for fixed discounts
+// added as negative fees: 1 unless prices are entered or shown with tax, then (contents + tax) /
+// contents. A negative fee is stored excluding tax and reduces the taxes in proportion, so a "60 off"
+// shown with tax is a fee of 60 / factor (WooCommerce takes a fixed cart discount off the price the
+// customer sees).
+func (cart *gooCart) discountGross() float64 {
+	s := cart.s
+	if cart.CartContentsTotal <= 0 || !s.gooTaxEnabled() || (!s.gooPricesIncludeTax() && s.gooOptString("tax_display_cart") != "incl") {
+		return 1
+	}
+	return (cart.CartContentsTotal + cart.CartContentsTax) / cart.CartContentsTotal
+}
+
 // displayedSubtotal is get_displayed_subtotal(): the subtotal including tax when the cart shows prices so.
 func (cart *gooCart) displayedSubtotal() float64 {
 	if cart.s.gooOptString("tax_display_cart") == "incl" {
@@ -679,10 +715,15 @@ func (cart *gooCart) taxLocation() gooLocation {
 	case "billing":
 		addr = cu.Billing
 	default:
+		// The shipping address counts only where the order is shipped to it: a cart that needs no
+		// shipping, or a store that ships to the billing address only, is taxed at the billing address
+		// (WC_Checkout copies the billing address over the skipped shipping fieldset). Otherwise a
+		// customer could post any country as a "shipping" address and choose the tax.
 		addr = cu.Billing
-		if cu.ShipToDifferent && cu.Shipping["country"] != "" {
+		ships := s.gooOptString("ship_to_destination") != "billing_only" && cart.NeedsShipping()
+		if ships && cu.ShipToDifferent && cu.Shipping["country"] != "" {
 			addr = cu.Shipping
-		} else if addr["country"] == "" && cu.Shipping["country"] != "" {
+		} else if ships && addr["country"] == "" && cu.Shipping["country"] != "" {
 			addr = cu.Shipping
 		}
 	}
@@ -837,6 +878,9 @@ func (cart *gooCart) Calculate() {
 	// 4. Fees.
 	cart.Fees = nil
 	for _, h := range gooCartFeesHooks {
+		h(s, ctx, cart)
+	}
+	for _, h := range gooCartPaymentFeesHooks {
 		h(s, ctx, cart)
 	}
 	cart.FeeTotal, cart.FeeTax = 0, 0

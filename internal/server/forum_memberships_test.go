@@ -6,6 +6,9 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+
+	"wpgo/internal/caps"
+	"wpgo/internal/store"
 )
 
 // A forum topic a Memberships plan restricts is kept from non-members on the forum page and the
@@ -76,6 +79,21 @@ func TestForumMembershipsRestrictedTopic(t *testing.T) {
 		if tp.ID == secret.ID {
 			t.Error("recent topics list the restricted topic to a visitor")
 		}
+	}
+	similar := func(c *http.Client) string {
+		resp, err := c.Get(base + "/wp-json/forum/v1/topics/similar?q=strategy+talk")
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		b, _ := io.ReadAll(resp.Body)
+		return string(b)
+	}
+	if b := similar(http.DefaultClient); strings.Contains(b, "Members strategy") || !strings.Contains(b, "Open talk") {
+		t.Errorf("similar topics for a visitor: %s", b)
+	}
+	if list, err := srv.forumSimilarTopics(ctx, &store.User{ID: 1, Caps: caps.Grants{capForumModerate: true}}, "strategy", nil, 0, 5); err != nil || len(list) != 1 {
+		t.Errorf("control: similar topics for a moderator: %v %v", list, err)
 	}
 	hits, _, err := srv.forumActivity(ctx, nil, "VFMSECRETREPLY", 0, 1, 20)
 	if err != nil {

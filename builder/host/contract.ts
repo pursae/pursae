@@ -5,7 +5,7 @@
  * internal/webbuilder/contract.go. A change to one is a change to all three, in one commit.
  *
  * The document model (DocState, Section, PageSettings, SavedComponent, …) is imported from the
- * pinned upstream (`@` = builder/upstream/src), so the editor and the contract cannot drift; the
+ * editor sources (`@` = builder/editor/src), so the editor and the contract cannot drift; the
  * Go mirror was copied from upstream src/builder/types.ts at UPSTREAM_TYPES_SHA.
  *
  * Erasable syntax only (no enums / namespaces), so the file also runs under type stripping.
@@ -584,8 +584,10 @@ export interface Manifest {
 }
 
 export interface BuildInfo {
+  /** The pursae/Builder commit builder/editor/src was vendored from (builder/UPSTREAM_SHA). */
   upstreamSha: string
-  patches: Record<string, string>
+  /** sha256 of builder/editor/src and builder/host (scripts/build.mjs sourceHash). */
+  sourceSha256: string
   apiVersion: number
   rendererVersion: number
 }

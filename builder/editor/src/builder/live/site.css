@@ -1,0 +1,62 @@
+/*
+ * Stylesheet of published pages (one per builder release, served as a hashed immutable file).
+ * Utilities come from a scan of the files that draw sections only (no editor chrome); classes the
+ * renderer builds at run time are listed with @source inline. The build appends the width-range classes
+ * of the designs that switch on a JS width check (useNarrow breakpoints, see renderStatic).
+ */
+@import './page.css';
+@import 'tailwindcss' source(none);
+
+@source '../sections.tsx';
+@source '../Decor.tsx';
+@source '../CustomSection.tsx';
+@source '../EIcon.tsx';
+@source '../RichText.tsx';
+@source '../variants/*.tsx';
+@source './ui.tsx';
+@source './renderStatic.tsx';
+@source '../dynamic/widgets.tsx';
+@source '../dynamic/loop.tsx';
+@source '../dynamic/menu.tsx';
+@source '../dynamic/shop.tsx';
+
+/* Per-device hiding (hideOnClass in sections.tsx). */
+@source inline('@max-[640px]:hidden! @min-[640px]:@max-[1024px]:hidden! @min-[1024px]:hidden!');
+
+/* Pursae Commerce markup inside Web Builder widgets (dynamic/shop.tsx): the store's own stylesheet
+ * also loads; this layer only makes buttons, grids and the cart badge follow the page design. */
+@layer components {
+  .wb-shop a.button,
+  .wb-shop button.button,
+  .wb-shop .button.alt {
+    background: var(--btn-bg);
+    color: var(--btn-fg);
+    border-radius: var(--r-btn);
+  }
+  .wb-shop ul.products {
+    display: grid;
+    grid-template-columns: repeat(var(--wb-cols, 4), minmax(0, 1fr));
+    gap: 1.5rem;
+    margin: 0;
+    padding: 0;
+  }
+  .wb-shop ul.products::before,
+  .wb-shop ul.products::after {
+    content: none;
+  }
+  .wb-shop ul.products li.product {
+    width: auto !important;
+    margin: 0 !important;
+    float: none !important;
+  }
+  .wb-shop .columns-1 { --wb-cols: 1; }
+  .wb-shop .columns-2 { --wb-cols: 2; }
+  .wb-shop .columns-3 { --wb-cols: 3; }
+  .wb-shop .columns-5 { --wb-cols: 5; }
+  .wb-shop .columns-6 { --wb-cols: 6; }
+  @media (max-width: 640px) {
+    .wb-shop ul.products { --wb-cols: 2; }
+  }
+  .wb-shop ul.products.columns-1 { --wb-cols: 1; }
+  .wb-cart-count-n { font: inherit; }
+}

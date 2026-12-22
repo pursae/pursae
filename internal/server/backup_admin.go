@@ -330,6 +330,10 @@ func (s *Server) bmgrScreen(c *gin.Context) {
 	if e := c.Query("bmgr-error"); e != "" {
 		notices = append(notices, notice{Type: "error", Message: template.HTML(template.HTMLEscapeString(e))})
 	}
+	if old := s.bmgrRestoreLeftovers(); len(old) > 0 {
+		notices = append(notices, notice{Type: "warning", Message: template.HTML("<strong>A restore was interrupted.</strong> The files it had moved aside are still in " +
+			template.HTMLEscapeString(strings.Join(old, ", ")) + ". If the site's plugins, themes or media look wrong, copy what you need back from there (or restore the safety snapshot), then delete the folder.")})
+	}
 
 	ctx := c.Request.Context()
 	switch tab {
@@ -479,7 +483,7 @@ func (s *Server) bmgrRestoreView(file string, m *bmgrManifest) *bmgrRestoreView 
 		OldURL: strings.TrimRight(m.SiteURL, "/"), NewURL: strings.TrimRight(bmgrSiteURL(s), "/")}
 	v.SameURL = v.OldURL == v.NewURL || v.OldURL == ""
 	if m.UserMode == "roles" || m.UserMode == "ids" {
-		v.UserNote = strconv.Itoa(m.Users) + " selected users are in this backup."
+		v.UserNote = strconv.Itoa(m.Users) + " selected users are in this backup: restoring Users & roles adds or replaces these accounts, and this site's other accounts and roles stay."
 	}
 	labels := map[string]string{}
 	for _, c := range bmgrCategories {
