@@ -257,3 +257,61 @@ func TestValidPagePart(t *testing.T) {
 		}
 	}
 }
+
+func TestValidateFieldAndPluginWidgets(t *testing.T) {
+	check := func(d DynSettings) []ValidationError {
+		v := &validator{}
+		v.dyn(&d, "/dyn")
+		return v.errs
+	}
+	ok := DynSettings{Field: "price", As: "button", Suffix: "EUR", Plugin: "ui-demo/badge", Settings: map[string]any{"a": "x", "b": 1.5, "c": true}}
+	if errs := check(ok); len(errs) != 0 {
+		t.Fatalf("valid settings refused: %+v", errs)
+	}
+	many := map[string]any{}
+	for i := 0; i <= MaxPluginWidgetSets; i++ {
+		many[strings.Repeat("k", i+1)] = "v"
+	}
+	for name, d := range map[string]DynSettings{
+		"field":  {Field: `a"b`},
+		"as":     {As: "script"},
+		"suffix": {Suffix: strings.Repeat("x", MaxDynAffixRunes+1)},
+		"plugin": {Plugin: "../x"},
+		"nested": {Settings: map[string]any{"a": map[string]any{"b": 1.0}}},
+		"many":   {Settings: many},
+		"large":  {Settings: map[string]any{"a": strings.Repeat("x", MaxPluginWidgetSetsLen)}},
+	} {
+		if len(check(d)) == 0 {
+			t.Errorf("%s: invalid settings accepted", name)
+		}
+	}
+}
+
+func TestContentWidgets(t *testing.T) {
+	n, huge := 4.5, 1e13
+	check := func(d DynSettings) []ValidationError {
+		v := &validator{}
+		v.dyn(&d, "/dyn")
+		return v.errs
+	}
+	if errs := check(DynSettings{Text: "a", Value: &n, Networks: []string{"x", "email"}, Rows: []DynRow{{Title: "A", Href: "/a/", Image: "https://x.test/a.jpg"}}}); len(errs) != 0 {
+		t.Fatalf("valid settings refused: %+v", errs)
+	}
+	for name, d := range map[string]DynSettings{
+		"text":    {Text: strings.Repeat("x", MaxDynTextRunes+1)},
+		"href":    {Rows: []DynRow{{Href: "javascript:alert(1)"}}},
+		"image":   {Rows: []DynRow{{Image: "javascript:alert(1)"}}},
+		"rows":    {Rows: make([]DynRow, MaxDynRows+1)},
+		"value":   {Value: &huge},
+		"network": {Networks: []string{"myspace"}},
+	} {
+		if len(check(d)) == 0 {
+			t.Errorf("%s: invalid settings accepted", name)
+		}
+	}
+	f := &fallback{}
+	f.contentWidget(DynDataTable, &DynSettings{Table: "Plan | <b>x</b>\nOne | 1"})
+	if out := f.b.String(); !strings.Contains(out, "<th>Plan</th>") || !strings.Contains(out, "<td>1</td>") {
+		t.Errorf("table fallback: %s", out)
+	}
+}

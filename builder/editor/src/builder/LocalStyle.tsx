@@ -6,6 +6,7 @@ import { useSyncExternalStore } from 'react'
 import { nativeLocalCSS, sectionClassCSS, type State } from './localStyles'
 import { docClasses } from './host'
 import { useB } from './store'
+import { useDesignTokens } from './designTokens'
 import type { Section } from './types'
 
 type Forced = { sectionId: string; el: string; st: State } | null
@@ -32,13 +33,15 @@ function useForced(sectionId: string): { id: string; st: State } | null {
 
 export function LocalStyle({ s }: { s: Section }) {
   const force = useForced(s.id)
-  return <style>{nativeLocalCSS(s, 'data-el', { force })}</style>
+  const bps = useDesignTokens().breakpoints
+  return <style>{nativeLocalCSS(s, 'data-el', { force, bps })}</style>
 }
 
 /** The section's global classes on the canvas (patch 0049), before its own local styles. */
 export function ClassStyle({ s }: { s: Section }) {
   const b = useB()
   const force = useForced(s.id)
-  const css = sectionClassCSS(s, docClasses(b.doc), 'data-el', { force })
+  const bps = useDesignTokens().breakpoints
+  const css = sectionClassCSS(s, docClasses(b.doc), 'data-el', { force, bps })
   return css ? <style data-wb-classes="">{css}</style> : null
 }

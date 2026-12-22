@@ -1,0 +1,4 @@
+/* Loaded only on pages that show the Gopher Badge widget. */
+.ui-demo-badge { display: inline-block; padding: 0.35em 0.9em; border-radius: 999px; font-weight: 600; }
+.ui-demo-badge--solid { background: #0b7285; color: #fff; }
+.ui-demo-badge--outline { border: 2px solid #0b7285; color: #0b7285; }

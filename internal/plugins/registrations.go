@@ -71,7 +71,7 @@ var (
 	// only, so blocks and widgets refuse it (checkNoImage).
 	fieldTypes = map[string]bool{"text": true, "textarea": true, "number": true, "checkbox": true, "select": true,
 		"radio": true, "email": true, "url": true, "password": true, "color": true, "date": true, "image": true}
-	assetWhere = map[string]bool{"front": true, "admin": true, "both": true}
+	assetWhere = map[string]bool{"front": true, "admin": true, "both": true, "widget": true}
 )
 
 func (p *Plugin) registerShortcode(tag, callback string) error {
@@ -424,6 +424,57 @@ func (rt *Runtime) EnqueuedAssets(where, kind string) []PluginAsset {
 		}
 	}
 	return out
+}
+
+// WidgetAssets returns the assets of one kind enqueued with where "widget" that a Web Builder widget
+// (type <plugin slug>/<id>) names, with their dependencies first.
+func (rt *Runtime) WidgetAssets(typ, kind string) []PluginAsset {
+	slug, id, _ := strings.Cut(typ, "/")
+	for _, p := range rt.enabledPlugins() {
+		if p.Slug() != slug {
+			continue
+		}
+		for _, w := range p.BuilderWidgets() {
+			if w.ID != id {
+				continue
+			}
+			need := map[string]bool{}
+			names := w.Styles
+			if kind == "script" {
+				names = w.Scripts
+			}
+			byHandle := map[string]Asset{}
+			for _, a := range p.Assets() {
+				if a.Kind == kind && a.Where == "widget" {
+					byHandle[a.Handle] = a
+				}
+			}
+			var add func(h string)
+			add = func(h string) {
+				if a, ok := byHandle[h]; ok && !need[h] {
+					need[h] = true
+					for _, d := range a.Deps {
+						add(d)
+					}
+				}
+			}
+			for _, h := range names {
+				add(h)
+			}
+			var mine []Asset
+			for _, a := range p.Assets() {
+				if a.Kind == kind && a.Where == "widget" && need[a.Handle] {
+					mine = append(mine, a)
+				}
+			}
+			var out []PluginAsset
+			for _, a := range sortByDeps(mine) {
+				out = append(out, PluginAsset{Plugin: slug, Version: p.Version(), Asset: a})
+			}
+			return out
+		}
+	}
+	return nil
 }
 
 // sortByDeps orders assets so that dependencies (handles of the same plugin

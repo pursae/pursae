@@ -39,6 +39,11 @@ type gontactWebhookJobPayload struct {
 	Secret string `json:"secret,omitempty"`
 	Body   string `json:"body"`
 	Form   int64  `json:"form"`
+	// Event and Agent: a Web Builder form's delivery (webbuilder_forms_webhook.go); "" = Contact Form.
+	Event string `json:"event,omitempty"`
+	Agent string `json:"agent,omitempty"`
+	// Provider: a contact for a mailing list instead of a webhook (webbuilder_forms_lists.go).
+	Provider string `json:"provider,omitempty"`
 	// What the personal data exporter and eraser match the delivery on, like the entry's columns:
 	// the e-mail fields of the posted data (gfSubmission.emailFields) and the signed-in visitor.
 	EmailFields []string `json:"email_fields"`
@@ -97,6 +102,9 @@ func (s *Server) gontactWebhookRun(ctx context.Context, p map[string]any) error 
 	if err := json.Unmarshal(raw, &job); err != nil {
 		return nil // a payload that cannot be read never will be
 	}
+	if job.Provider != "" {
+		return s.wbFormListRun(ctx, job)
+	}
 	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
 	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, job.URL, bytes.NewReader([]byte(job.Body)))
@@ -104,8 +112,8 @@ func (s *Server) gontactWebhookRun(ctx context.Context, p map[string]any) error 
 		return nil
 	}
 	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("User-Agent", "Pursae-ContactForm/"+gontactVersion+" Webhook")
-	req.Header.Set("X-Pursae-Event", "submission.mail_sent")
+	req.Header.Set("User-Agent", defaultStr(job.Agent, "Pursae-ContactForm/"+gontactVersion+" Webhook"))
+	req.Header.Set("X-Pursae-Event", defaultStr(job.Event, "submission.mail_sent"))
 	req.Header.Set("X-Pursae-Form-ID", fmt.Sprint(job.Form))
 	if job.Secret != "" {
 		req.Header.Set("X-Pursae-Signature", gontactWebhookSign([]byte(job.Body), job.Secret))

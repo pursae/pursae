@@ -12,6 +12,7 @@ import { t } from './i18n'
 import { MAX_CLASSES_PER_ELEMENT, declOK, localValue, newClassId, overrides, trimCss, variantOf, type Device as LDevice, type LocalStyles, type State as LState } from './localStyles'
 import { docClasses, hostClassesEditable } from './host'
 import { setForced } from './LocalStyle'
+import { tokenRef, tokensFor, useDesignTokens } from './designTokens'
 import { useB } from './store'
 import { Panel, inputCls } from './StudioPanel'
 import type { Device, Section } from './types'
@@ -34,6 +35,7 @@ const PROPS = [
 export function LocalStylesPanel({ s, el }: { s: Section; el: string }) {
   const b = useB()
   const bp = toLocal(b.device)
+  const { breakpoints } = useDesignTokens()
   const [st, setSt] = useState<LState>('')
   // What the rows edit: the element's own styles, or one of the site's classes (patch 0049).
   const [cid, setCid] = useState<string | null>(null)
@@ -113,9 +115,11 @@ export function LocalStylesPanel({ s, el }: { s: Section; el: string }) {
         <p className="text-[11px] leading-relaxed text-ink-500">
           {editing
             ? t('Raw CSS for this class on {device}, {state}. It changes every element that has the class, on every page, once this page is published.', { device: DEVICE_LABEL[bp](), state: STATE_LABEL[st]() })
-            : t('Raw CSS for this element on {device}, {state}. Tablet applies at 1023 px and below, mobile at 639 px and below; what is not set comes from the wider device.', {
+            : t('Raw CSS for this element on {device}, {state}. Tablet applies at {tablet} px and below, mobile at {mobile} px and below; what is not set comes from the wider device.', {
                 device: DEVICE_LABEL[bp](),
                 state: STATE_LABEL[st](),
+                tablet: breakpoints.tablet,
+                mobile: breakpoints.mobile,
               })}
         </p>
         {Object.keys(own).length > 0 && (
@@ -289,8 +293,10 @@ function DeclRow({ prop, value, onChange, onRemove }: { prop: string; value: str
       <span className="w-[104px] shrink-0 truncate font-mono text-[11.5px] text-ink-300" title={prop}>
         {prop}
       </span>
+      <TokenList id={`lsp-tok-${prop}`} prop={prop} />
       <input
         value={draft}
+        list={`lsp-tok-${prop}`}
         onChange={(e) => setDraft(e.target.value)}
         onBlur={commit}
         onKeyDown={(e) => {
@@ -304,6 +310,18 @@ function DeclRow({ prop, value, onChange, onRemove }: { prop: string; value: str
         <X size={12} />
       </button>
     </div>
+  )
+}
+
+/** The design tokens a property can read, offered while typing its value. */
+function TokenList({ id, prop }: { id: string; prop: string }) {
+  const { vars } = useDesignTokens()
+  return (
+    <datalist id={id}>
+      {tokensFor(prop, vars).map((v) => (
+        <option key={v.name} value={tokenRef(v)} label={`${v.name} · ${v.value}`} />
+      ))}
+    </datalist>
   )
 }
 
@@ -334,8 +352,10 @@ function AddRow({ onAdd, taken }: { onAdd: (prop: string, value: string) => void
           <option key={x} value={x} />
         ))}
       </datalist>
+      <TokenList id="lsp-tok-new" prop={p} />
       <input
         value={value}
+        list="lsp-tok-new"
         onChange={(e) => setValue(e.target.value)}
         placeholder={t('value')}
         className={cn(inputCls, 'min-w-0 flex-1 font-mono', value && !ok && p && 'border-red-400/70')}

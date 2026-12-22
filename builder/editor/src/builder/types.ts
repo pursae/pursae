@@ -96,6 +96,8 @@ export interface Item {
   sub?: Section
   /** Layout cells holding a dynamic widget (Theme Builder): its settings. */
   dyn?: DynSettings
+  /** Cells of a container shown as tabs (content.view 'tabs', patch 0058): the tab's name, ≤ 60 characters. */
+  label?: string
 }
 
 /** Elementor-style container settings for Flexbox / Grid sections. */
@@ -124,6 +126,15 @@ export interface ContainerBox {
   zIndex: number
 }
 
+/** Conditional visibility (Go: webbuilder.ShowIf). `field` with a custom field name; the other sources only know set / empty. */
+export interface ShowIf {
+  what: 'field' | 'image' | 'terms' | 'archive'
+  field?: string
+  op: 'set' | 'empty' | 'is' | 'not' | 'has' | 'gt' | 'lt'
+  /** ≤ 200 characters */
+  value?: string
+}
+
 export interface SectionStyle {
   palette: PaletteId
   align: 'left' | 'center'
@@ -135,6 +146,8 @@ export interface SectionStyle {
   bodySize?: number
   bg?: string
   hideOn: Device[]
+  /** Shown only when the page's post (in a post list: the card's post) passes a check (patch 0058). */
+  showIf?: ShowIf
   cssId?: string
   /** Custom CSS; the word `selector` targets this section. */
   css?: string
@@ -295,15 +308,27 @@ export interface KindDef {
 }
 
 /* ---------- Theme Builder: dynamic widgets (contract §11.4; same shapes as builder/host/contract.ts) ---------- */
+/** One entry of a content widget (DynSettings.rows). */
+export interface DynRow {
+  title?: string
+  text?: string
+  image?: string
+  href?: string
+}
+
 /** Layout cell types that show site or post data (list: DYN_WIDGETS in dynamic/model.ts). */
 export type DynWidget =
   | 'site-logo' | 'site-title' | 'site-tagline' | 'nav-menu' | 'search-form' | 'copyright'
-  | 'post-title' | 'post-content' | 'post-excerpt' | 'post-image' | 'post-meta' | 'post-terms' | 'post-date' | 'post-author' | 'author-box' | 'post-nav' | 'post-comments'
+  | 'post-title' | 'post-content' | 'post-excerpt' | 'post-image' | 'post-meta' | 'post-terms' | 'post-date' | 'post-author' | 'author-box' | 'post-nav' | 'post-comments' | 'custom-field'
   | 'archive-title' | 'archive-desc' | 'search-query' | 'pagination'
-  | 'language-switcher'
-  | 'shop-products' | 'shop-categories' | 'shop-add-to-cart' | 'shop-cart' | 'shop-mini-cart' | 'shop-notices' | 'shop-cart-page' | 'shop-checkout-page'
+  | 'breadcrumbs' | 'language-switcher' | 'plugin-widget'
+  | 'dual-heading' | 'dual-button' | 'team' | 'counter' | 'circle-progress' | 'star-rating' | 'social-share' | 'before-after' | 'toc' | 'flip-box' | 'data-table' | 'icon-box' | 'toggle' | 'logo-carousel' | 'content-carousel'
+  | 'shop-products' | 'shop-categories' | 'shop-add-to-cart' | 'shop-cart' | 'shop-mini-cart' | 'shop-notices' | 'shop-cart-page' | 'shop-checkout-page' | 'shop-account' | 'shop-account-page' | 'shop-wishlist'
   | 'product-title' | 'product-images' | 'product-price' | 'product-add-to-cart' | 'product-rating' | 'product-stock' | 'product-meta' | 'product-short-desc' | 'product-content' | 'product-tabs' | 'product-related' | 'product-upsells' | 'product-sale-badge'
-  | 'shop-archive-products' | 'shop-archive-title' | 'shop-archive-desc' | 'shop-breadcrumb'
+  | 'shop-archive-products' | 'shop-archive-title' | 'shop-archive-desc' | 'shop-breadcrumb' | 'shop-filters'
+
+export type ShopCardPart = 'image' | 'badge' | 'category' | 'title' | 'rating' | 'price' | 'stock' | 'excerpt' | 'button' | 'extras'
+export type ShopFilter = 'active' | 'search' | 'categories' | 'price' | 'attributes' | 'rating' | 'stock'
 
 export interface DynSettings {
   tag?: 'h1' | 'h2' | 'h3' | 'h4' | 'h5' | 'h6' | 'p' | 'div' | 'span'
@@ -328,6 +353,38 @@ export interface DynSettings {
   button?: string
   /** ≤ 200 characters */
   empty?: string
+  /** custom-field: the field name, /^[A-Za-z0-9_-]{1,64}$/ */
+  field?: string
+  /** custom-field (default text) */
+  as?: 'text' | 'html' | 'image' | 'link' | 'button'
+  /** custom-field: text after the value, ≤ 60 characters */
+  suffix?: string
+  /** plugin-widget: <plugin slug>/<widget id> */
+  plugin?: string
+  /** plugin-widget: control id → value */
+  settings?: Record<string, string | number | boolean>
+  /** Content widgets (patch 0053): the main text, ≤ 300 characters */
+  text?: string
+  /** the highlighted part of the text, or the unit after a number, ≤ 300 */
+  accent?: string
+  /** a line under the text, ≤ 1000 */
+  sub?: string
+  /** people, buttons, photos or faces, ≤ 50 */
+  rows?: DynRow[]
+  /** counter, circle progress, star rating */
+  value?: number
+  /** circle progress, star rating: the full value; toc: the deepest heading level (2–4) */
+  max?: number
+  /** social-share */
+  networks?: string[]
+  /** icon-box: an icon name (icons.ts) or an image URL */
+  icon?: string
+  /** icon-box */
+  hover?: 'none' | 'lift' | 'border' | 'fill'
+  /** carousels: seconds per step, 0 = off, ≤ 60 */
+  autoplay?: number
+  /** data-table: a line per row, cells separated by |; the first line is the heading, ≤ 20000 */
+  table?: string
   /** language-switcher: a select; shop-cart: the mini cart in a disclosure panel */
   dropdown?: boolean
   /** language-switcher */
@@ -360,10 +417,20 @@ export interface DynSettings {
   showTotal?: boolean
   /** product-images: false = the featured image only */
   gallery?: boolean
+  /** shop-products, shop-archive-products: the card's parts in order; empty = the store's card (patch 0055) */
+  card?: ShopCardPart[]
+  /** the same widgets (default grid) */
+  view?: 'grid' | 'list' | 'carousel'
+  /** shop-filters, in order; empty = all */
+  filters?: ShopFilter[]
+  /** shop-wishlist: the list itself instead of a link */
+  list?: boolean
 }
 
 /** Section.content keys of a 'loop' section (all strings); card = items[0].sub, grid = section.grid. */
 export interface LoopContent {
+  /** how the cards are laid out, default grid (patch 0058) */
+  view?: 'grid' | 'list' | 'carousel' | 'timeline'
   source?: 'main' | 'query' | 'related'
   postType?: string
   /** '1'…'24' */
@@ -403,6 +470,8 @@ export interface Payload {
   content?: Record<string, string>
   /** When dropped into a layout cell, the cell becomes this type. */
   cell?: CellType
+  /** Settings of that dynamic cell instead of the widget's defaults (a plugin's widget, patch 0052). */
+  dyn?: DynSettings
   /** A saved component: inserted as a fresh copy. */
   section?: Section
   /** A library design of `kind` the new section starts with (patch 0030). */

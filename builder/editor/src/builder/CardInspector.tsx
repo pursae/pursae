@@ -4,6 +4,7 @@ import { Box4Control, Swatches, hex, useSwatches } from './ContainerInspector'
 import { iconLook } from './icons'
 import { toPlain } from './rich'
 import { deleteSelection, duplicateSelection } from './selectionActions'
+import { colorRef } from './designTokens'
 import { useB } from './store'
 import { ColorInput, Ctl, Panel, Select, Slider } from './StudioPanel'
 import type { Box4, ContainerBox, ElStyle, Section } from './types'
@@ -82,7 +83,7 @@ export function CardStyleTab({ s, el }: { s: Section; el: string }) {
           <Toggle label={t('Show card')} on={!es.hide} onChange={(v) => set({ hide: v ? undefined : true })} />
         </Ctl>
         <Ctl label={t('Background')}>
-          <ColorInput value={hex(es.bg ?? cur.bg ?? g.bg, '#ffffff')} onChange={(v) => set({ bg: v }, 'cbg')} onReset={es.bg ? () => set({ bg: undefined }) : undefined} />
+          <ColorInput value={colorRef(es.bg) ?? hex(es.bg ?? cur.bg ?? g.bg, '#ffffff')} onChange={(v) => set({ bg: v }, 'cbg')} onReset={es.bg ? () => set({ bg: undefined }) : undefined} />
         </Ctl>
         <Swatches colors={swatches} value={es.bg} onPick={(c) => set({ bg: c })} />
         <Ctl label={t('Corner radius')}>
@@ -122,7 +123,7 @@ export function CardStyleTab({ s, el }: { s: Section; el: string }) {
               <Slider value={border.w} min={1} max={12} onChange={(v) => setBorder({ w: v }, 'cbw')} />
             </Ctl>
             <Ctl label={t('Color')}>
-              <ColorInput value={borderColor} onChange={(v) => setBorder({ color: v }, 'cbc')} />
+              <ColorInput fixed value={borderColor} onChange={(v) => setBorder({ color: v }, 'cbc')} />
             </Ctl>
           </>
         )}

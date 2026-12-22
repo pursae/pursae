@@ -474,7 +474,7 @@ export class Autosaver {
  * ==================================================================================== */
 
 /** Upstream storage keys that are per user (prefs on the server); every other key is per post. */
-export const USER_KEYS = new Set(['recent-fonts', 'layout-width', 'canvas-view'])
+export const USER_KEYS = new Set(['recent-fonts', 'layout-width', 'canvas-view', 'library-favorites', 'library-recent'])
 /** Saved components live in the site library (web-builder/v2/library). */
 export const SAVED_KEY = 'saved'
 /** Upstream's localStorage prefix; prefs keys on the server keep it (contract §3.2). */
@@ -880,6 +880,11 @@ export function createCmsHost(boot: Boot, deps: CmsHostDeps = {}): CmsHost {
     locale: boot.locale || 'en_US',
     dynamic: dyn.get,
     onDynamic: (cb) => dyn.subscribe(cb),
+    pluginWidgets: Array.isArray(boot.pluginWidgets) ? boot.pluginWidgets : [],
+    renderPluginWidget: async (type, settings, signal) => {
+      const r = await rest.request<{ rendered?: string }>('POST', routes.pluginWidgetRender(), { json: { type, settings }, signal })
+      return typeof r.data?.rendered === 'string' ? r.data.rendered : ''
+    },
     template: () => templateBoot,
     themeParts: !template && !!boot.site?.themeParts,
     partChoices: template ? undefined : boot.site?.partChoices,

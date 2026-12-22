@@ -16,6 +16,9 @@ screen and are not ticked by default. A **stylesheet** in the admin (`wpgo.Admin
 (`/wp-admin/options-general?page=<slug>`) only; with `admin:scripts` it is printed on every admin
 screen. A refused enqueue is logged and the asset is not printed.
 
+`wpgo.Widget` loads the asset only on pages that show a Web Builder widget naming its handle (see
+[Web Builder widgets](admin-ui.md#web-builder-widgets)).
+
 ## Rules
 
 | | |

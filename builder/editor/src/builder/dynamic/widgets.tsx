@@ -10,6 +10,8 @@ import { t } from '../i18n'
 import { DYN_DEFS, burgerWidth, isShopWidget } from './model'
 import { dropdownTemplates } from './menu'
 import { LanguageSwitcher, ShopWidget } from './shop'
+import { CustomField, PluginWidget } from './field'
+import { ContentWidget } from './content'
 import { When, attr, html, txt, useDyn, type DynMode } from './ctx'
 import { DATE_FORMAT_RE, cleanHtml, formatDate, paginationHtml, postNavHtml, termsHtml, trimWords } from './format'
 import type { DynMenuItem } from './types'
@@ -49,6 +51,7 @@ function baseStyle(w: DynWidget, title: CSSProperties, body: CSSProperties): { s
     case 'search-query':
     case 'product-title':
     case 'shop-archive-title':
+    case 'dual-heading':
       return { style: title, kind: 'heading' }
     case 'product-price':
       return { style: { fontSize: 20, fontWeight: 600 }, kind: 'text' }
@@ -216,6 +219,10 @@ function Widget({ w, d, m, editing, itemId }: { w: DynWidget; d: DynSettings; m:
           ))}
         </div>
       )
+    case 'custom-field':
+      return <CustomField m={m} d={d} editing={editing} />
+    case 'plugin-widget':
+      return <PluginWidget m={m} d={d} itemId={itemId} editing={editing} />
     case 'archive-title':
       return mk(tagOf(d, 'h1'), txt(m, 'archive.title', m.ctx.view.archiveTitle))
     case 'archive-desc':
@@ -226,11 +233,44 @@ function Widget({ w, d, m, editing, itemId }: { w: DynWidget; d: DynSettings; m:
       )
     case 'search-query':
       return mk(tagOf(d, 'h1'), {}, d.prefix ? `${d.prefix} ` : '', <span key="q" {...txt(m, 'search.query', m.ctx.view.search)} />)
+    case 'dual-heading':
+    case 'dual-button':
+    case 'team':
+    case 'counter':
+    case 'circle-progress':
+    case 'star-rating':
+    case 'social-share':
+    case 'before-after':
+    case 'toc':
+    case 'flip-box':
+    case 'data-table':
+    case 'icon-box':
+    case 'toggle':
+    case 'logo-carousel':
+    case 'content-carousel':
+      return <ContentWidget w={w} d={d} m={m} id={itemId} />
+    case 'breadcrumbs': {
+      const sep = sepOf(d, '/')
+      if (m.ph) return <nav aria-label="Breadcrumb" className={CRUMBS} data-wb-slot="site.breadcrumbs" data-wb-sep={sep} />
+      const here = post?.title || m.ctx.view.archiveTitle || m.ctx.site.title
+      return (
+        <nav aria-label="Breadcrumb" className={CRUMBS}>
+          <ol>
+            <li>
+              <a>{m.ctx.site.title}</a>
+              <span aria-hidden>{sep}</span>
+            </li>
+            <li>{here}</li>
+          </ol>
+        </nav>
+      )
+    }
     case 'pagination':
       return <nav aria-label="Pagination" className={PAGINATION} {...html(m, 'loop.pagination', paginationHtml(m.ctx.pagination))} />
   }
 }
 
+const CRUMBS = 'text-[14px] text-(--muted) [&_ol]:flex [&_ol]:flex-wrap [&_ol]:gap-x-2 [&_li]:flex [&_li]:gap-x-2 [&_a]:hover:underline [&_[aria-current]]:text-(--fg)'
 const clampWords = (v: number | undefined) => Math.min(100, Math.max(5, Math.round(v ?? 30)))
 const taxOf = (d: DynSettings) => (d.tax && /^[a-z0-9_-]{1,32}$/.test(d.tax) ? d.tax : 'category')
 const sepOf = (d: DynSettings, fallback: string) => [...(d.sep ?? fallback)].slice(0, 8).join('')

@@ -44,7 +44,7 @@ func TestWBFormValuesRepeated(t *testing.T) {
 	c, _ := gin.CreateTestContext(w)
 	c.Request = httptest.NewRequest(http.MethodPost, "/", strings.NewReader(body))
 	c.Request.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	got, ok := wbFormValues(c)
+	got, _, ok := wbFormValues(c, false)
 	if !ok {
 		t.Fatalf("refused: %s", w.Body.String())
 	}

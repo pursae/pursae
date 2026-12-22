@@ -21,6 +21,13 @@ type FormField struct {
 	Required bool     `json:"required"`
 	Max      int      `json:"max"` // characters
 	Options  []string `json:"options,omitempty"`
+
+	// Custom forms only (form_fields.go).
+	If       *FormCondition `json:"if,omitempty"`
+	MinValue *float64       `json:"minValue,omitempty"`
+	MaxValue *float64       `json:"maxValue,omitempty"`
+	Accept   []string       `json:"accept,omitempty"` // file: extensions
+	Error    string         `json:"error,omitempty"`  // the field's own message
 }
 
 // FormSchema is the form of one section.
@@ -36,6 +43,8 @@ type FormSchema struct {
 	Success  string `json:"success,omitempty"`  // message after a sent form
 	Failure  string `json:"failure,omitempty"`  // message when the form could not be sent
 	Redirect string `json:"redirect,omitempty"` // URL or path to open after a sent form
+	List     string `json:"list,omitempty"`     // mailing list provider (FormProviders)
+	Product  string `json:"product,omitempty"`  // product id paid for after sending
 }
 
 // Section content keys that tune a form without changing its fields.
@@ -162,14 +171,21 @@ func FindForm(d *DocState, sectionID string) (FormSchema, bool) {
 func schemaOf(s *Section) FormSchema {
 	variant := s.Content["variant"]
 	names, ok := formVariants[variant]
-	if !ok {
+	if !ok && variant != FormVariantCustom {
 		variant = "default"
 		names = formVariants[variant]
 	}
 	fs := FormSchema{SectionID: s.ID, Variant: variant, Title: ToPlain(s.Content["title"]),
 		To: strings.TrimSpace(s.Content[FormKeyTo]), Cc: strings.TrimSpace(s.Content[FormKeyCc]),
 		Success: strings.TrimSpace(ToPlain(s.Content[FormKeySuccess])), Failure: strings.TrimSpace(ToPlain(s.Content[FormKeyFailure])),
-		Redirect: strings.TrimSpace(s.Content[FormKeyRedirect])}
+		Redirect: strings.TrimSpace(s.Content[FormKeyRedirect]), Product: strings.TrimSpace(s.Content[FormKeyProduct])}
+	if l := s.Content[FormKeyList]; slices.Contains(FormProviders, l) {
+		fs.List = l
+	}
+	if variant == FormVariantCustom {
+		fs.Fields = parseFormFields(s.Content[FormKeyFields])
+		return fs
+	}
 	for _, n := range names {
 		f := fieldDefaults[n]
 		if n == "choice" && choiceLabels[variant] != "" {
@@ -203,6 +219,13 @@ func (fs FormSchema) Validate(values map[string]string) (clean map[string]string
 		if f.Input != "" {
 			in = f.Input
 		}
+		if f.Type == "file" || !f.Shown(clean) { // files: the server checks the uploads
+			continue
+		}
+		multi, sep := false, ", "
+		if fs.Variant == FormVariantCustom && f.Type == "checkbox" { // kept one per line: an option may hold a comma
+			multi, sep = true, "\n"
+		}
 		raw := values[in]
 		choice := f.Type == "select" || f.Type == "radio" || f.Type == "checkbox"
 		var parts []string
@@ -226,20 +249,26 @@ func (fs FormSchema) Validate(values map[string]string) (clean map[string]string
 			}
 			kept = append(kept, p)
 		}
-		v := strings.Join(kept, ", ")
+		v := strings.Join(kept, sep)
 		switch {
 		case v == "":
 			if f.Required {
 				errs[f.Name] = FormRequired
 			}
 			continue
-		case utf8.RuneCountInString(v) > f.Max:
+		case utf8.RuneCountInString(v) > f.Max && !multi:
 			errs[f.Name] = FormTooLong
 			continue
 		}
 		if bad {
 			errs[f.Name] = FormInvalid
 			continue
+		}
+		if fs.Variant == FormVariantCustom {
+			if r := f.checkValue(v); r != "" {
+				errs[f.Name] = r
+				continue
+			}
 		}
 		if f.Type == "email" {
 			a, err := mail.ParseAddress(v)

@@ -12,14 +12,14 @@ export type DocAction =
   | { type: 'content'; id: string; key: string; value: string; label: string }
   | { type: 'rename'; id: string; name: string }
   | { type: 'style'; id: string; patch: Partial<SectionStyle>; label?: string; key?: string }
-  | { type: 'cell'; id: string; itemId: string; cell: CellType }
+  | { type: 'cell'; id: string; itemId: string; cell: CellType; dyn?: DynSettings }
   | { type: 'nest'; id: string; itemId: string; section: Section }
   | { type: 'structure'; id: string; structure: string }
   | { type: 'box'; id: string; patch: Partial<ContainerBox>; key?: string }
   | { type: 'cellBox'; id: string; itemId: string; patch: Partial<CellBox>; key?: string }
   | { type: 'gridSize'; id: string; cols: number; rows: number }
   /** Containers take any number of children (patch 0026): a new cell, optionally holding `cell`, after `after` (else last). */
-  | { type: 'appendCell'; id: string; cell?: CellType; after?: string }
+  | { type: 'appendCell'; id: string; cell?: CellType; after?: string; dyn?: DynSettings }
   | { type: 'elStyle'; id: string; el: string; patch: Partial<ElStyle> | null; key?: string }
   | { type: 'addItem'; id: string; item?: Item }
   | { type: 'removeItem'; id: string; itemId: string }
@@ -140,7 +140,7 @@ function apply(doc: DocState, a: DocAction): { doc: DocState; label: string; key
         return apply(doc, { type: 'nest', id: a.id, itemId: a.itemId, section: createLayout('flex', '50-50', { nested: true, palette: loc.s.style.palette }) })
       }
       return {
-        doc: mapSection(doc, a.id, (s) => ({ ...s, items: s.items.map((i) => (i.id === a.itemId ? { ...emptyCell(i), title: a.cell, text: CELL_DEFAULTS[a.cell], ...(isDynWidget(a.cell) ? { dyn: dynDefaults(a.cell) } : {}) } : i)) })),
+        doc: mapSection(doc, a.id, (s) => ({ ...s, items: s.items.map((i) => (i.id === a.itemId ? { ...emptyCell(i), title: a.cell, text: CELL_DEFAULTS[a.cell], ...(isDynWidget(a.cell) ? { dyn: a.dyn ?? dynDefaults(a.cell) } : {}) } : i)) })),
         label: a.cell ? t('Element added to cell') : t('Cell emptied'),
         structural: !!findSection(doc, a.id)?.items.find((i) => i.id === a.itemId)?.sub,
       }
@@ -191,7 +191,7 @@ function apply(doc: DocState, a: DocAction): { doc: DocState; label: string; key
     case 'appendCell': {
       const sec = findSection(doc, a.id)
       if (!sec || sec.kind !== 'layout' || sec.items.length >= MAX_CELLS) return null
-      const cell: Item = { id: uid('c'), title: a.cell ?? '', text: a.cell ? CELL_DEFAULTS[a.cell] : '', ...(a.cell && isDynWidget(a.cell) ? { dyn: dynDefaults(a.cell) } : {}) }
+      const cell: Item = { id: uid('c'), title: a.cell ?? '', text: a.cell ? CELL_DEFAULTS[a.cell] : '', ...(a.cell && isDynWidget(a.cell) ? { dyn: a.dyn ?? dynDefaults(a.cell) } : {}) }
       return {
         doc: mapSection(doc, a.id, (x) => {
           const i = a.after ? x.items.findIndex((it) => it.id === a.after) : -1
@@ -308,7 +308,7 @@ function apply(doc: DocState, a: DocAction): { doc: DocState; label: string; key
     case 'itemPatch':
       return {
         doc: mapSection(doc, a.id, (s) => ({ ...s, items: s.items.map((i) => (i.id === a.itemId ? { ...i, ...a.patch } : i)) })),
-        label: t('Link changed'),
+        label: 'label' in a.patch ? t('Tab name changed') : t('Link changed'),
       }
     case 'dyn':
       return {
@@ -524,6 +524,9 @@ export interface BuilderExtras {
   pasteStyle: (id: string, el: string) => void
   saved: SavedComponent[]
   saveComponent: (id: string, name: string) => void
+  /** Pages saved as reusable templates, and saving the open one (patch 0057). */
+  savedPages: SavedComponent[]
+  savePage: (name: string) => boolean
   removeSaved: (id: string) => void
   menu: MenuState | null
   setMenu: (m: MenuState | null) => void

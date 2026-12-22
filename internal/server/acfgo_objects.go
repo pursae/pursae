@@ -69,6 +69,7 @@ type acfgoTaxonomyDef struct {
 	Public, Hierarchical bool
 	ShowUI, ShowInREST   bool
 	RestBase             string
+	Slug                 string // rewrite slug of the term archives; "" = no pretty permalinks
 }
 
 func (d *acfgoTaxonomyDef) label(name string) string {
@@ -263,6 +264,15 @@ func acfgoTaxonomyFrom(d map[string]any) *acfgoTaxonomyDef {
 	}
 	if tx.RestBase == "" {
 		tx.RestBase = tx.Name
+	}
+	tx.Slug = tx.Name
+	if rw, ok := d["rewrite"].(map[string]any); ok {
+		if v := strings.Trim(acfgoStr(rw["slug"]), "/ "); v != "" {
+			tx.Slug = v
+		}
+		if acfgoStr(rw["permalink_rewrite"]) == "no_permalink" {
+			tx.Slug = ""
+		}
 	}
 	if tx.Labels["name"] == "" {
 		tx.Labels["name"] = acfgoStr(d["title"])

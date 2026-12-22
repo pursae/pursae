@@ -50,7 +50,9 @@ const (
 	// wbThemeMetaRev: the builder rev a theme page had when its import finished; a later rev means
 	// the owner published their own changes, which a new import of the theme keeps.
 	wbThemeMetaRev = "_wb_theme_rev"
-	wbThemeFormat  = "web-builder-theme"
+	// wbThemeMetaVersion is the theme version a part was last imported from (GET themes: "update").
+	wbThemeMetaVersion = "_wb_theme_version"
+	wbThemeFormat      = "web-builder-theme"
 
 	wbThemeModeReplace = "replace" // the theme's templates go live, the ones they replace are disabled
 	wbThemeModeKeep    = "keep"    // the theme's templates are saved as drafts, nothing changes on the site
@@ -182,6 +184,7 @@ func (s *Server) wbThemeLibrary(ctx context.Context) ([]libraryTheme, error) {
 func (s *Server) wbRegisterThemeREST(reg func(pattern string, methods map[string]restHandler, handshake bool)) {
 	const th = `/web-builder/v2/themes/(?P<slug>[a-z0-9]+(?:[_-][a-z0-9]+)*)`
 	reg(`/web-builder/v2/themes`, map[string]restHandler{http.MethodGet: s.wbRESTThemes}, true)
+	reg(th+`/preview`, map[string]restHandler{http.MethodGet: s.wbRESTThemePreview}, true)
 	reg(th+`/import`, map[string]restHandler{http.MethodPost: s.wbRESTThemeImport}, true)
 	reg(th+`/finish`, map[string]restHandler{http.MethodPost: s.wbRESTThemeFinish}, true)
 }
@@ -215,7 +218,12 @@ type wbThemeCard struct {
 	Images      int               `json:"images"`
 	Store       bool              `json:"store"`
 	Imported    bool              `json:"imported"`
-	Error       string            `json:"error,omitempty"`
+	// ImportedVersion is the version the site has ("" when unknown); Update: the library's is newer.
+	ImportedVersion string `json:"importedVersion,omitempty"`
+	Update          bool   `json:"update,omitempty"`
+	// Requires is the Pursae version the theme asks for when this site is older ("" = it fits).
+	Requires string `json:"requires,omitempty"`
+	Error    string `json:"error,omitempty"`
 }
 
 type wbThemeCardPart struct {
@@ -270,6 +278,13 @@ func (s *Server) wbRESTThemes(c *gin.Context, r *restRequest) {
 		}
 		n, _ := s.wbThemeOwned(c, m.Slug)
 		card.Imported = n > 0
+		if card.Imported {
+			card.ImportedVersion = s.wbThemeImportedVersion(c, m.Slug)
+			card.Update = card.ImportedVersion != "" && versionLess(card.ImportedVersion, m.Version)
+		}
+		if m.RequiresCore != "" && semverLess(Version, m.RequiresCore) {
+			card.Requires = m.RequiresCore
+		}
 		resp.Themes = append(resp.Themes, card)
 	}
 	all, terr := s.store.WebBuilder().Templates(c, store.WBTemplateFilter{Statuses: []string{webbuilder.StatusPublish}})
@@ -380,6 +395,49 @@ func (s *Server) wbThemeOwnedPost(ctx context.Context, typ, slug, key string, dr
 type wbThemeImportRequest struct {
 	Mode  string `json:"mode"`
 	Pages *bool  `json:"pages"`
+	// Parts names what to import by key; absent = every template, and every page unless Pages is false.
+	Parts *wbThemeChoice `json:"parts"`
+}
+
+type wbThemeChoice struct {
+	Templates []string `json:"templates"`
+	Pages     []string `json:"pages"`
+}
+
+// choose keeps the parts of the pack the request names; an error for a key the theme does not have
+// or an empty choice.
+func (p *wbThemePack) choose(parts *wbThemeChoice) (*wbThemePack, error) {
+	if parts == nil {
+		return p, nil
+	}
+	out := &wbThemePack{Format: p.Format, Version: p.Version}
+	found := 0
+	for _, t := range p.Templates {
+		if slices.Contains(parts.Templates, t.Key) {
+			out.Templates = append(out.Templates, t)
+			found++
+		}
+	}
+	for _, pg := range p.Pages {
+		if slices.Contains(parts.Pages, pg.Key) {
+			out.Pages = append(out.Pages, pg)
+			found++
+		}
+	}
+	if found == 0 {
+		return nil, errors.New("choose at least one template or page")
+	}
+	uniq := func(keys []string) int {
+		m := map[string]bool{}
+		for _, k := range keys {
+			m[k] = true
+		}
+		return len(m)
+	}
+	if found != uniq(parts.Templates)+uniq(parts.Pages) {
+		return nil, errors.New("the theme does not have one of the chosen parts")
+	}
+	return out, nil
 }
 
 type wbThemeImported struct {
@@ -490,7 +548,7 @@ func wbThemeTokens(doc json.RawMessage, urls map[string]string) json.RawMessage 
 	return json.RawMessage(s)
 }
 
-// wbRESTThemeImport is POST themes/{slug}/import {mode, pages}.
+// wbRESTThemeImport is POST themes/{slug}/import {mode, pages, parts}.
 func (s *Server) wbRESTThemeImport(c *gin.Context, r *restRequest) {
 	raw, ok := wbBody(c, r, 4<<10)
 	if !ok {
@@ -508,12 +566,24 @@ func (s *Server) wbRESTThemeImport(c *gin.Context, r *restRequest) {
 		return
 	}
 	withPages := body.Pages == nil || *body.Pages
+	if body.Parts != nil {
+		withPages = len(body.Parts.Pages) > 0
+	}
 	u := wbThemeUser(c, withPages)
 	if u == nil {
 		return
 	}
 	lt, pack, fsys := s.wbThemeFind(c, r.Params["slug"])
 	if lt == nil {
+		return
+	}
+	pack, err := pack.choose(body.Parts)
+	if err != nil {
+		restErr(c, http.StatusUnprocessableEntity, "wb_theme_invalid", "The theme cannot be imported: "+err.Error()+".")
+		return
+	}
+	if v := lt.Manifest.RequiresCore; v != "" && semverLess(Version, v) {
+		restErr(c, http.StatusConflict, "wb_theme_requires", "This theme needs Pursae "+v+" or newer.")
 		return
 	}
 	slug := lt.Manifest.Slug
@@ -564,8 +634,8 @@ func (s *Server) wbRESTThemeImport(c *gin.Context, r *restRequest) {
 		return d.Rev, ""
 	}
 	mark := func(id int64, key string) error {
-		_, err := s.store.Pool.Exec(c, `UPDATE posts SET meta = meta || jsonb_build_object($2::text, $3::text, $4::text, $5::text, $6::text, '1') WHERE id = $1`,
-			id, wbThemeMetaSlug, slug, wbThemeMetaKey, key, webbuilder.PostMarkerMeta)
+		_, err := s.store.Pool.Exec(c, `UPDATE posts SET meta = meta || jsonb_build_object($2::text, $3::text, $4::text, $5::text, $6::text, '1', $7::text, $8::text) WHERE id = $1`,
+			id, wbThemeMetaSlug, slug, wbThemeMetaKey, key, webbuilder.PostMarkerMeta, wbThemeMetaVersion, lt.Manifest.Version)
 		return err
 	}
 

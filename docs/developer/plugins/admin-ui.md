@@ -105,17 +105,38 @@ wpgo.RegisterBlock(wpgo.Block{
 ## Web Builder widgets
 
 ```go
-wpgo.RegisterBuilderWidget(wpgo.BuilderWidget{ID: "badge", Title: "Gopher Badge", Controls: fields, Render: badge})
+wpgo.RegisterBuilderWidget(wpgo.BuilderWidget{ID: "badge", Title: "Gopher Badge", Category: "Gopher", Version: "1.0.0",
+	Icon: "awards", Controls: fields, Render: badge})
 ```
 
-The widget type is `<plugin slug>/<ID>` (`ID`: lowercase letters, digits and `-`). The core
-exposes the registered widgets to the builder through
-`GET /wp-json/web-builder/v2/plugin-widgets` (type, title, description, icon and the `controls`
-schema) and renders one with `POST /wp-json/web-builder/v2/plugin-widgets/render`
-(`{"type", "settings"}` → `{"rendered"}`); both need `edit_posts`. `settings` holds the declared
-controls only, with defaults. **The builder's widget panel does not list plugin widgets yet**:
-the editor side (a builder patch and a contract slot for published pages) is pending, so today
-these endpoints are what the widget is reachable through.
+The widget type is `<plugin slug>/<ID>` (`ID`: lowercase letters, digits and `-`). While the plugin is
+active, the editor lists the widget in its Widgets panel under `Category` (**Plugins** when empty) and draws
+its settings from `Controls`: text, textarea, number, checkbox, select, radio, email, url, color and date
+(not image). Defaults are filled in when the widget is added.
+
+- **In the editor** the widget shows the HTML of `Render`, drawn again when a setting changes.
+- **On published pages** the page stores only which widget it is and its settings. `Render` runs when the page
+  is built for a visitor (Pursae Cache then keeps the page), and its output is sanitized like a shortcode's.
+- **When the plugin is off** the widget prints nothing and the page stays valid; its settings are kept, so it
+  returns with the plugin.
+- `settings` holds the declared controls only, with defaults. Renaming a control's `ID` loses its stored value:
+  keep the old one, or accept both. `Version` (1 to 32 letters, digits, `.`, `+` or `-`) is shown in the
+  widget's settings; it does not migrate anything.
+- **Styles and scripts**: enqueue a package asset with `Where: wpgo.Widget` and name its handle in the widget's `Styles`
+  or `Scripts`. It loads only on pages that show the widget, once, just before it:
+
+  ```go
+  wpgo.EnqueueStyle(wpgo.Style{Handle: "badge", Src: "badge.css", Where: wpgo.Widget})
+  // in the BuilderWidget: Styles: []string{"badge"}
+  ```
+
+  The permissions are those of a front-end asset (`content:filter`, plus `content:html` for a script). The editor's
+  canvas uses the stylesheet only when the plugin may style the admin (`admin:settings` or `admin:scripts`); scripts
+  never run in the editor.
+
+`GET /wp-json/web-builder/v2/plugin-widgets` lists the widgets and
+`POST /wp-json/web-builder/v2/plugin-widgets/render` renders one (`{"type", "settings"}` → `{"rendered"}`);
+both need `edit_posts`.
 
 ## Testing
 

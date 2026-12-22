@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useState, type ReactNode } from 'react'
+import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { cssIdOf } from './cssId'
 import { AnimatePresence, motion } from 'motion/react'
 import {
@@ -11,6 +11,7 @@ import {
   Bookmark,
   Info,
   LayoutGrid,
+  Link2,
   Monitor,
   Paintbrush,
   Pencil,
@@ -34,18 +35,21 @@ import { LinkField } from './LinkField'
 import { RichField, richKind } from './RichText'
 import { isRich } from './rich'
 import { parentSelection, restoreEl, toggleHideSelection } from './selectionActions'
-import { hostTemplate } from './host'
+import type { PluginWidgetInfo } from './dynamic/types'
+import { getHost, hostTemplate } from './host'
 import { useDynamic } from './dynamic/ctx'
 import { CardContentTab } from './CardInspector'
+import { FormPanels } from './variants/FormBuilder'
 import { DesignRow, LibraryButton } from './variants/VariantControls'
 import { useB } from './store'
 import { SlotNote } from './BasicPanel'
 import type { CellType, CornerId, Device, Payload, Section, Selection } from './types'
 import { Toggle, cn, ease, spring } from './ui'
 import { intlLocale, t } from './i18n'
-import { DynSectionPanel } from './dynamic/inspector'
-import { cellTypeOptions, isDynWidget } from './dynamic/model'
+import { DynSectionPanel, ShowIfPanel } from './dynamic/inspector'
+import { cellTypeOptions, isDynWidget, pluginWidgetEntries, showsAnywhere } from './dynamic/model'
 import { elementsSeam } from './elementsSeam'
+import { pickerHex, tokenRef, useDesignTokens } from './designTokens'
 import { followStyle, sameStyle, styleOf, useSiteStyleSeam } from './siteStyleHost'
 
 export function StudioPanel() {
@@ -137,6 +141,11 @@ function Widgets() {
   const [q, setQ] = useState('')
   const [closed, setClosed] = useState<string[]>([])
   const drag = useDragAdd()
+  const plugins = useMemo(() => {
+    const by = new Map<string, PluginWidgetInfo[]>()
+    for (const p of getHost().pluginWidgets ?? []) by.set(p.category ?? '', [...(by.get(p.category ?? '') ?? []), p])
+    return [...by].sort(([a], [z]) => a.localeCompare(z)).map(([title, list]) => ({ title, items: pluginWidgetEntries(list) }))
+  }, [])
   const query = q.trim().toLocaleLowerCase(intlLocale())
   return (
     <div className="pb-6">
@@ -146,10 +155,10 @@ function Widgets() {
           <input id="widget-search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('Search widgets…')} className="w-full bg-transparent text-[12px] text-ink-100 outline-none placeholder:text-ink-500" />
         </label>
       </div>
-      {WIDGET_GROUPS.filter((g) => {
+      {WIDGET_GROUPS.flatMap((g) => (g.dynamic === 'plugin' ? plugins.map((p) => ({ ...g, title: p.title || g.title, items: p.items as typeof g.items })) : [g])).filter((g) => {
         // Shop and Product widgets need Pursae Commerce (a product widget can show a chosen product on any page);
         // Product archive widgets, like Post / Archive / Search, a template's view.
-        if (!g.dynamic || g.dynamic === 'site') return true
+        if (!g.dynamic || showsAnywhere(g.dynamic)) return true
         if (g.dynamic === 'shop' || g.dynamic === 'product') return shop
         if (g.dynamic === 'shop-archive') return shop && template
         return template
@@ -262,8 +271,9 @@ export function Panel({ title, children, open: initial = true }: { title: string
       </button>
       <AnimatePresence initial={false}>
         {open && (
-          <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.22, ease }} className="overflow-hidden">
-            <div className="space-y-3 px-4 pb-4">{children}</div>
+          // The body clips while it opens; pt-1 keeps the selection ring of a first row inside it.
+          <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.22, ease }} className="-mt-1 overflow-hidden">
+            <div className="space-y-3 px-4 pb-4 pt-1">{children}</div>
           </motion.div>
         )}
       </AnimatePresence>
@@ -317,7 +327,10 @@ export function Select<T extends string | number>({ value, options, onChange, w 
   )
 }
 
-export function ColorInput({ value, onChange, onReset }: { value: string; onChange: (v: string) => void; onReset?: () => void }) {
+/** `fixed`: the value must be a plain colour (it is computed with), so no design token is offered. */
+export function ColorInput({ value, onChange, onReset, fixed }: { value: string; onChange: (v: string) => void; onReset?: () => void; fixed?: boolean }) {
+  const colors = useDesignTokens().vars.filter((v) => v.group === 'color')
+  const linked = colors.find((v) => tokenRef(v) === value)
   return (
     <div className="flex items-center gap-1.5">
       {onReset && (
@@ -326,9 +339,33 @@ export function ColorInput({ value, onChange, onReset }: { value: string; onChan
         </button>
       )}
       <label className="relative size-7 cursor-pointer overflow-hidden rounded-[5px] ring-1 ring-inset ring-white/15" style={{ background: value }}>
-        <input type="color" value={value} onChange={(e) => onChange(e.target.value)} className="absolute inset-0 cursor-pointer opacity-0" />
+        <input type="color" value={pickerHex(value, colors)} onChange={(e) => onChange(e.target.value)} className="absolute inset-0 cursor-pointer opacity-0" />
       </label>
-      <input value={value.toUpperCase()} onChange={(e) => /^#[0-9a-f]{6}$/i.test(e.target.value) && onChange(e.target.value)} className={cn(inputCls, 'w-[84px] font-mono text-[11px]')} />
+      <input
+        value={linked ? linked.name.replace('color-', '') : value.toUpperCase()}
+        readOnly={!!linked}
+        title={linked ? t('Linked to the site color {name}', { name: linked.name.replace('color-', '') }) : undefined}
+        onChange={(e) => /^#[0-9a-f]{6}$/i.test(e.target.value) && onChange(e.target.value)}
+        className={cn(inputCls, 'w-[84px] font-mono text-[11px]', linked && 'text-accent-soft')}
+      />
+      {!fixed && colors.length > 0 && (
+        <label className={cn('relative grid size-6 shrink-0 place-items-center rounded focus-within:ring-2 focus-within:ring-accent/60', linked ? 'text-accent-soft' : 'text-ink-500 hover:text-ink-200')} title={t('Site colors')}>
+          <Link2 size={12} />
+          <select
+            aria-label={t('Site colors')}
+            value={linked ? value : ''}
+            onChange={(e) => onChange(e.target.value || pickerHex(value, colors))}
+            className="absolute inset-0 cursor-pointer appearance-none opacity-0"
+          >
+            <option value="">{t('Own color')}</option>
+            {colors.map((v) => (
+              <option key={v.name} value={tokenRef(v)}>
+                {v.name.replace('color-', '')} · {v.value}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
     </div>
   )
 }
@@ -554,6 +591,7 @@ function ContentTab({ s, el }: { s: Section; el?: string }) {
         ))}
       </Panel>
       <DynSectionPanel s={s} />
+      <FormPanels s={s} />
       {s.kind === 'layout' && (
         <>
           <Panel title={t('Structure')}>
@@ -717,6 +755,7 @@ export function AdvancedTab({ s }: { s: Section }) {
         ))}
         <p className="text-[11px] leading-relaxed text-ink-500">{t('Use the device buttons at the top to preview.')}</p>
       </Panel>
+      <ShowIfPanel s={s} />
       <SectionMotionPanel s={s} />
       <Panel title={t('Custom CSS')} open={!!s.style.css}>
         <textarea
@@ -753,7 +792,7 @@ function Globals() {
       <SiteStylePanel />
       <Panel title={t('Colors')}>
         <Ctl label={t('Brand')}>
-          <ColorInput value={site.brand} onChange={(v) => set({ brand: v }, 'brand')} />
+          <ColorInput fixed value={site.brand} onChange={(v) => set({ brand: v }, 'brand')} />
         </Ctl>
         <div className="flex gap-1.5">
           {BRANDS.map((c) => (

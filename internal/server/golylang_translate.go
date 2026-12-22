@@ -142,7 +142,8 @@ type pllDictEntry struct{ HTML, Plain string }
 func pllWBSkipKey(k string) bool {
 	switch k {
 	case "html", "icon", "variant", "visual", "video", webbuilder.ContentMenu, webbuilder.ContentLogoSource,
-		webbuilder.FormKeyTo, webbuilder.FormKeyCc, webbuilder.FormKeyRedirect:
+		webbuilder.FormKeyTo, webbuilder.FormKeyCc, webbuilder.FormKeyRedirect,
+		webbuilder.FormKeyList, webbuilder.FormKeyProduct:
 		return true
 	}
 	if k == "href" || strings.HasSuffix(k, "Href") || strings.HasSuffix(k, "Image") {
@@ -290,6 +291,10 @@ func pllWBTranslateSection(sec map[string]any, dict map[string]pllDictEntry, lat
 			if !ok || pllWBSkipKey(k) || !hasLetter(sv) {
 				continue
 			}
+			if k == webbuilder.FormKeyFields {
+				content[k] = pllWBFormFields(sv, dict)
+				continue
+			}
 			if nv, hit := pllWBValue(sv, dict); hit {
 				content[k] = nv
 			} else if k == webbuilder.FormKeySuccess || k == webbuilder.FormKeyFailure {
@@ -325,6 +330,29 @@ func pllWBTranslateSection(sec map[string]any, dict map[string]pllDictEntry, lat
 }
 
 // pllWBValue translates one document value with dict; hit is false when nothing of it was shown.
+// pllWBFormFields translates the texts around a custom form's fields. Options stay as they are: the
+// snapshot posts their values, and conditions compare with them.
+func pllWBFormFields(raw string, dict map[string]pllDictEntry) string {
+	var list []map[string]any
+	if json.Unmarshal([]byte(raw), &list) != nil {
+		return raw
+	}
+	for _, f := range list {
+		for _, k := range []string{"label", "ph", "help", "error"} {
+			if v, _ := f[k].(string); v != "" {
+				if nv, hit := pllWBValue(v, dict); hit {
+					f[k] = nv
+				}
+			}
+		}
+	}
+	out, err := json.Marshal(list)
+	if err != nil {
+		return raw
+	}
+	return string(out)
+}
+
 func pllWBValue(v string, dict map[string]pllDictEntry) (string, bool) {
 	if !webbuilder.IsRich(v) {
 		e, ok := dict[pllUnitKey(v)]

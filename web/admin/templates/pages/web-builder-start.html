@@ -56,7 +56,21 @@
 .wbs-selfbar{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin:0 0 16px}
 .wbs-selfbar .wbs-back{margin:0}
 .wbs-selfbar p{margin:0;font-size:13px;color:#50575e}
-@media (max-width:782px){.wbs-choices{grid-template-columns:1fr}.wbs h1.wbs-title{font-size:22px}}
+.wbs-choices.three{grid-template-columns:repeat(3,1fr);max-width:none}
+.wbs-choice.setup .wbs-icon{background:#fcf9e8;color:#996800}
+.wbs-progress{display:flex;flex-wrap:wrap;gap:8px 20px;margin:0 0 16px;padding:0;list-style:none;font-size:13px;color:#646970}
+.wbs-progress li{margin:0}.wbs-progress [aria-current]{font-weight:600;color:#1d2327}
+.wbs-field{margin:0 0 18px}.wbs-field>label,.wbs-field>b,.wbs-set legend{display:block;font-weight:600;margin:0 0 6px;padding:0;font-size:14px}
+.wbs-field .regular-text{width:100%;max-width:420px}
+.wbs-field input[type=color]{width:64px;height:36px;padding:2px;border:1px solid #8c8f94;border-radius:0;background:#fff}
+.wbs-logo{display:block;max-width:220px;max-height:80px;margin:0 0 8px}
+.wbs-set{border:0;margin:0 0 18px;padding:0}.wbs-set label{display:inline-block;margin:0 20px 6px 0}
+.wbs-style{margin:0 0 18px;padding:16px;border:1px solid #dcdcde;background:#f6f7f7}
+.wbs-parts{margin:0;padding:0;list-style:none}.wbs-parts li{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0;padding:10px 0;border-top:1px solid #f0f0f1}
+.wbs-parts li:first-child{border-top:0}.wbs-parts .is-ready{color:#008a20}.wbs-parts .is-open{color:#646970}
+.wbs-learn{display:grid;grid-template-columns:1fr 1fr;gap:12px 24px;margin:0}.wbs-learn dt{font-weight:600}.wbs-learn dd{margin:4px 0 0;color:#50575e}
+@media (max-width:960px){.wbs-choices.three{grid-template-columns:1fr}}
+@media (max-width:782px){.wbs-learn{grid-template-columns:1fr}.wbs-choices{grid-template-columns:1fr}.wbs h1.wbs-title{font-size:22px}}
 </style>
 <div class="wrap wbs{{if eq .Step "self"}} wbs-wide{{end}}">
 <hr class="wp-header-end">
@@ -67,13 +81,19 @@
 <h1 class="wbs-title">Hi! Let&#8217;s build your website.</h1>
 <p class="wbs-lead">How would you like to start? You can change everything later, and nothing goes live until you are happy with it.</p>
 </div>
-<div class="wbs-choices">
+<div class="wbs-choices{{if .CanAI}} three{{end}}">
 {{if .CanAI}}<a class="wbs-choice ai" href="{{.AIURL}}">
 <span class="wbs-icon"><span class="dashicons dashicons-format-chat" aria-hidden="true"></span></span>
 <b>Build it with AI</b>
 <span class="d">Tell an AI assistant such as Claude or ChatGPT what your site is about. It builds the pages for you, and you fine-tune them in the editor.</span>
 <span class="go">Connect my AI &rarr;</span>
 </a>{{end}}
+<a class="wbs-choice setup" href="{{.SetupURL}}">
+<span class="wbs-icon"><span class="dashicons dashicons-list-view" aria-hidden="true"></span></span>
+<b>Set it up step by step</b>
+<span class="d">Name, logo, colour and fonts first, then a design, then your header, footer and pages. Your existing content stays as it is.</span>
+<span class="go">Start the setup &rarr;</span>
+</a>
 <a class="wbs-choice self" href="{{.SelfURL}}">
 <span class="wbs-icon"><span class="dashicons dashicons-art" aria-hidden="true"></span></span>
 <b>I&#8217;ll design it myself</b>
@@ -136,11 +156,66 @@
 {{end}}
 {{end}}
 
-{{if eq .Step "self"}}
-<div class="wbs-selfbar">
+{{if eq .Step "setup"}}
 <a class="wbs-back" href="{{.ChooseURL}}">&larr; Back</a>
+{{template "wbs-progress" "setup"}}
+{{with .Setup}}
+<form method="post" action="{{$.Data.SetupURL}}" enctype="multipart/form-data" class="wbs-card">
+<input type="hidden" name="_wpnonce" value="{{$.Data.Nonce}}"><input type="hidden" name="do" value="setup">
+<h2>Name and style</h2>
+<p>Only what you change here is saved. You can change it again later in the editor, under Site settings.</p>
+{{if .Error}}<div class="notice notice-error inline" role="alert"><p>{{.Error}}</p></div>{{end}}
+<div class="wbs-field"><label for="wbs-name">Name of your website</label><input type="text" id="wbs-name" name="blogname" class="regular-text" value="{{.Name}}" required></div>
+<div class="wbs-field"><label for="wbs-tagline">What is it about, in a few words?</label><input type="text" id="wbs-tagline" name="blogdescription" class="regular-text" value="{{.Tagline}}"></div>
+{{if .CanLogo}}<div class="wbs-field"><label for="wbs-logo">Logo</label>{{if .LogoURL}}<img class="wbs-logo" src="{{.LogoURL}}" alt="Your current logo">{{end}}<input type="file" id="wbs-logo" name="logo" accept="image/*"></div>{{end}}
+<div class="wbs-style">
+<p><label><input type="checkbox" name="set_style" value="1"{{if .HasStyle}} checked{{end}}> <b>Set the style of my site</b></label></p>
+<p>New pages and templates start with this colour, these fonts and corners. Ready-made designs bring their own style.</p>
+<div class="wbs-field"><label for="wbs-brand">Main colour</label><input type="color" id="wbs-brand" name="brand" value="{{.Brand}}"></div>
+<fieldset class="wbs-set"><legend>Fonts</legend>
+<label><input type="radio" name="font_pair" value="modern"{{if eq .FontPair "modern"}} checked{{end}}> Modern</label>
+<label><input type="radio" name="font_pair" value="elegant"{{if eq .FontPair "elegant"}} checked{{end}}> Elegant</label>
+<label><input type="radio" name="font_pair" value="plain"{{if eq .FontPair "plain"}} checked{{end}}> Plain</label></fieldset>
+<fieldset class="wbs-set"><legend>Corners of buttons and cards</legend>
+<label><input type="radio" name="corners" value="sharp"{{if eq .Corners "sharp"}} checked{{end}}> Sharp</label>
+<label><input type="radio" name="corners" value="soft"{{if eq .Corners "soft"}} checked{{end}}> Soft</label>
+<label><input type="radio" name="corners" value="round"{{if eq .Corners "round"}} checked{{end}}> Round</label></fieldset>
+</div>
+<button type="submit" class="button button-primary button-hero">Save and choose a design</button>
+<a class="button button-hero" href="{{$.Data.SelfURL}}&amp;setup=1">Skip this step</a>
+</form>
+{{end}}
+{{end}}
+
+{{if eq .Step "finish"}}
+<a class="wbs-back" href="{{.SelfURL}}&amp;setup=1">&larr; Back</a>
+{{template "wbs-progress" "finish"}}
+<div class="wbs-card">
+<h2>Header, footer and pages</h2>
+<p>These are the parts of your site. Open a ready one to change it, or create a missing one. A new part starts as a draft: visitors see it after you publish it.</p>
+<ul class="wbs-parts">{{range .Setup.Parts}}
+<li><span><b>{{.Label}}</b> <span class="{{if eq .Status "ready"}}is-ready{{else}}is-open{{end}}">{{if eq .Status "ready"}}Ready{{else if eq .Status "draft"}}Draft{{else}}Not made yet{{end}}</span></span>
+{{if .Edit}}<a class="button" href="{{.Edit}}">Edit</a>{{else}}<a class="button" href="{{.Create}}">Create</a>{{end}}</li>{{end}}
+</ul>
+</div>
+<div class="wbs-card">
+<h2>Good to know</h2>
+<dl class="wbs-learn">
+<div><dt>Theme Builder</dt><dd>A template is a design used in many places: one header for every page, one layout for every blog post. You choose where each one shows. <a href="{{.BuilderURL}}">Open the Theme Builder</a></dd></div>
+<div><dt>Dynamic content</dt><dd>In a template, the title, picture and text come from the post or product being viewed. Choose the source next to a text in the editor.</dd></div>
+<div><dt>Ready-made pages</dt><dd>In the editor, open Design library › Ready-made pages for About, Services, Prices, Contact and more. <a href="/wp-admin/post-new?post_type=page">Add a page</a></dd></div>
+<div><dt>Widgets</dt><dd>Add single pieces such as forms, maps, sliders and tabs from the list on the side of the editor.</dd></div>
+</dl>
+</div>
+<p><a class="button button-primary button-hero" href="{{.EditorURL}}">Open in the editor</a></p>
+{{end}}
+
+{{if eq .Step "self"}}
+{{if .InSetup}}{{template "wbs-progress" "self"}}{{end}}
+<div class="wbs-selfbar">
+<a class="wbs-back" href="{{if .InSetup}}{{.SetupURL}}{{else}}{{.ChooseURL}}{{end}}">&larr; Back</a>
 <p>Pick a design you like and import it. Then open it in the editor and make it yours.</p>
-<a class="button button-primary" href="{{.EditorURL}}">Open in the editor</a>
+{{if .InSetup}}<a class="button button-primary" href="{{.FinishURL}}">Next: header, footer and pages</a>{{else}}<a class="button button-primary" href="{{.EditorURL}}">Open in the editor</a>{{end}}
 </div>
 <noscript><div class="notice notice-error inline"><p>The design gallery needs JavaScript.</p></div></noscript>
 <iframe class="wbs-frame" title="Ready-made designs" src="{{.FrameURL}}"></iframe>
@@ -149,3 +224,9 @@
 {{if brandStockLogo}}<script {{cspNonce}} src="/wp-admin/assets/js/login-mascot.js?ver={{version}}" defer></script>{{end}}
 <script {{cspNonce}} src="/wp-admin/assets/js/web-builder-start.js?ver={{version}}" defer></script>
 {{end}}{{template "admin-footer" .}}{{end}}
+
+{{define "wbs-progress"}}<ol class="wbs-progress" aria-label="Setup steps">
+<li{{if eq . "setup"}} aria-current="step"{{end}}>1. Name and style</li>
+<li{{if eq . "self"}} aria-current="step"{{end}}>2. Design</li>
+<li{{if eq . "finish"}} aria-current="step"{{end}}>3. Header, footer and pages</li>
+</ol>{{end}}

@@ -53,6 +53,7 @@ type SlotArgs struct {
 	Sep    string // data-wb-sep, ≤ MaxDynSepRunes runes; "" = the resolver's default
 	Words  int    // data-wb-words, MinDynWords…MaxDynWords; 0 = not set
 	Field  string // data-wb-field, FieldPattern: a custom field name; "" = none
+	Match  string // data-wb-match, "<op>[:<value>]" with an op of MatchOps; "" = none
 	Item   string // data-wb-item, IDPattern: the cell whose stored DynSettings apply; "" = none
 	Raw    bool   // data-wb-raw: the value as stored (code bindings, AttrRaw)
 	Meta   bool   // data-wb-meta: a custom field may fall back to the post's own meta (code bindings, AttrMeta)
@@ -570,6 +571,30 @@ func (c *compiler) roleSeg(n *html.Node, role segRole) seg {
 }
 
 // slotArgs reads and validates the data-wb-format|size|tax|sep|words|item settings of n.
+// MatchValue reports whether a custom field's text passes a data-wb-match check. Text compares
+// without case and outer spaces; gt and lt compare numbers and fail on anything else.
+func MatchValue(match, value string, has bool) bool {
+	op, want, _ := strings.Cut(match, ":")
+	value, want = strings.ToLower(strings.TrimSpace(value)), strings.ToLower(strings.TrimSpace(want))
+	switch op {
+	case "set":
+		return has
+	case "empty":
+		return !has
+	case "is":
+		return value == want
+	case "not":
+		return value != want
+	case "has":
+		return want != "" && strings.Contains(value, want)
+	case "gt", "lt":
+		a, err1 := strconv.ParseFloat(value, 64)
+		b, err2 := strconv.ParseFloat(want, 64)
+		return err1 == nil && err2 == nil && (op == "gt" && a > b || op == "lt" && a < b)
+	}
+	return false
+}
+
 func slotArgs(n *html.Node) SlotArgs {
 	a := SlotArgs{Tag: strings.ToLower(n.Data)}
 	if v, ok := getAttr(n, AttrFormat); ok && dynFormatRE.MatchString(v) {
@@ -586,6 +611,11 @@ func slotArgs(n *html.Node) SlotArgs {
 	}
 	if v, ok := getAttr(n, AttrField); ok && fieldRE.MatchString(v) {
 		a.Field = v
+	}
+	if v, ok := getAttr(n, AttrMatch); ok && utf8.RuneCountInString(v) <= MaxMatchRunes+8 {
+		if op, _, _ := strings.Cut(v, ":"); enums["matchOp"][op] {
+			a.Match = v
+		}
 	}
 	if v, ok := getAttr(n, AttrItem); ok && idPatternRE.MatchString(v) {
 		a.Item = v

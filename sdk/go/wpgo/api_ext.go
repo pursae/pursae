@@ -539,6 +539,9 @@ const (
 	Front = "front"
 	Admin = "admin"
 	Both  = "both"
+	// Widget loads the asset only on pages that show a Web Builder widget naming its handle
+	// (BuilderWidget.Styles and Scripts).
+	Widget = "widget"
 )
 
 // Style describes a stylesheet from the package's assets/ directory.

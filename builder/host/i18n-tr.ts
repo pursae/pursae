@@ -152,7 +152,6 @@ const tr: Record<string, string> = {
   "Back": "Geri", // i18n-ignore
   "Browse theme library": "Tema kütüphanesine göz at", // i18n-ignore
   "Creating the templates…": "Şablonlar oluşturuluyor…", // i18n-ignore
-  "Demo pages: {list}": "Demo sayfaları: {list}", // i18n-ignore
   "Disabled (you can enable them again): {list}": "Devre dışı bırakıldı (yeniden etkinleştirebilirsiniz): {list}", // i18n-ignore
   "Finishing…": "Tamamlanıyor…", // i18n-ignore
   "Import as drafts": "Taslak olarak içe aktar", // i18n-ignore
@@ -171,7 +170,6 @@ const tr: Record<string, string> = {
   "Replace them": "Onların yerine geç", // i18n-ignore
   "Saved as drafts": "Taslak olarak kaydedildi", // i18n-ignore
   "Shop pages (products, cart, checkout) keep using Pursae Commerce; the theme only designs the header, footer and the pages around them.": "Mağaza sayfaları (ürünler, sepet, ödeme) Pursae Commerce'i kullanmaya devam eder; tema yalnızca üst bilgiyi, alt bilgiyi ve çevresindeki sayfaları tasarlar.", // i18n-ignore
-  "Templates: {list}": "Şablonlar: {list}", // i18n-ignore
   "The import stopped.": "İçe aktarma durdu.", // i18n-ignore
   "The library has no themes for Pursae Web Builder yet.": "Kütüphanede henüz Pursae Web Builder için tema yok.", // i18n-ignore
   "The theme could not be imported.": "Tema içe aktarılamadı.", // i18n-ignore
@@ -183,7 +181,6 @@ const tr: Record<string, string> = {
   "View the site": "Siteyi görüntüle", // i18n-ignore
   "What you get": "Neler geliyor", // i18n-ignore
   "Your site already has templates": "Sitenizde zaten şablonlar var", // i18n-ignore
-  "Your site has no templates yet, so nothing is replaced. Your posts, pages and settings stay as they are.": "Sitenizde henüz şablon yok, bu yüzden hiçbir şey değiştirilmez. Yazılarınız, sayfalarınız ve ayarlarınız olduğu gibi kalır.", // i18n-ignore
   "the theme’s templates are saved as drafts; nothing changes on your site until you publish them.": "temanın şablonları taslak olarak kaydedilir; siz yayınlayana kadar sitenizde hiçbir şey değişmez.", // i18n-ignore
   "the theme’s templates go live; yours are disabled (not deleted) and stay in the Theme Builder.": "temanın şablonları yayına girer; sizinkiler devre dışı kalır (silinmez) ve Tema Oluşturucu'da durur.", // i18n-ignore
   "{name} is live": "{name} yayında", // i18n-ignore
@@ -698,6 +695,72 @@ const tr: Record<string, string> = {
   "“{title}” can also show on: {where}.": "“{title}” da şurada görünebilir: {where}.", // i18n-ignore
   "“{title}” can show on some of the same views.": "“{title}” da aynı görünümlerin bazılarında görünebilir.", // i18n-ignore
   "Shows on:": "Görünür:", // i18n-ignore
+  "Window": "Pencere", // i18n-ignore
+  "Panel from the left": "Soldan açılan panel", // i18n-ignore
+  "Panel from the right": "Sağdan açılan panel", // i18n-ignore
+  "Full screen": "Tam ekran", // i18n-ignore
+  "Notification in the corner": "Köşede bildirim", // i18n-ignore
+  "None": "Yok", // i18n-ignore
+  "Fade": "Belirme", // i18n-ignore
+  "Slide": "Kayma", // i18n-ignore
+  "Zoom": "Yakınlaşma", // i18n-ignore
+  "Animation": "Animasyon", // i18n-ignore
+  "Hide the close button": "Kapatma düğmesini gizle", // i18n-ignore
+  "Light mode": "Açık mod", // i18n-ignore
+  "Dark mode": "Koyu mod", // i18n-ignore
+  "All headings": "Tüm başlıklar", // i18n-ignore
+  "All paragraphs": "Tüm paragraflar", // i18n-ignore
+  "Links in text": "Metin içi bağlantılar", // i18n-ignore
+  "All buttons": "Tüm düğmeler", // i18n-ignore
+  "Text sizes": "Metin boyutları", // i18n-ignore
+  "Spacing scale": "Boşluk ölçeği", // i18n-ignore
+  "Widths": "Genişlikler", // i18n-ignore
+  "Shadows": "Gölgeler", // i18n-ignore
+  "Size factor": "Boyut çarpanı", // i18n-ignore
+  "Letter case": "Harf biçimi", // i18n-ignore
+  "Underline": "Alt çizgi", // i18n-ignore
+  "Text size": "Metin boyutu", // i18n-ignore
+  "Narrow": "Dar", // i18n-ignore
+  "Wide": "Geniş", // i18n-ignore
+  "Not set": "Ayarlanmadı", // i18n-ignore
+  "Color palette": "Renk paleti", // i18n-ignore
+  "Value of {name}": "{name} değeri", // i18n-ignore
+  "Remove {name}": "{name} rengini kaldır", // i18n-ignore
+  "New color name": "Yeni renk adı", // i18n-ignore
+  "Breakpoints": "Kırılım noktaları", // i18n-ignore
+  "Tablet up to (px)": "Tablet üst sınırı (px)", // i18n-ignore
+  "Mobile up to (px)": "Mobil üst sınırı (px)", // i18n-ignore
+  "Tablet 768 to 1439, mobile 390 to 767. They apply to device styles and to parts hidden on a device; the ready-made layouts keep their own.": "Tablet 768-1439, mobil 390-767. Cihaza özel stillere ve cihazda gizlenen parçalara uygulanır; hazır yerleşimler kendi noktalarını korur.", // i18n-ignore
+  "Content": "İçerik", // i18n-ignore
+  "All": "Tümü", // i18n-ignore
+  "Favorites": "Favoriler", // i18n-ignore
+  "Recently used": "Son kullanılanlar", // i18n-ignore
+  "Search themes": "Temalarda ara", // i18n-ignore
+  "Category": "Kategori", // i18n-ignore
+  "All categories": "Tüm kategoriler", // i18n-ignore
+  "Page to preview": "Önizlenecek sayfa", // i18n-ignore
+  "Preview device": "Önizleme cihazı", // i18n-ignore
+  "Choose what to import": "Ne aktarılacağını seç", // i18n-ignore
+  "Lists of posts and menus fill in with your own content after the import.": "Yazı listeleri ve menüler aktarımdan sonra kendi içeriğinizle dolar.", // i18n-ignore
+  "Loading the preview…": "Önizleme yükleniyor…", // i18n-ignore
+  "The preview could not be loaded.": "Önizleme yüklenemedi.", // i18n-ignore
+  "Choose none": "Hiçbirini seçme", // i18n-ignore
+  "Choose all": "Tümünü seç", // i18n-ignore
+  "Preview {name}": "{name} temasını önizle", // i18n-ignore
+  "Favorite: {name}": "Favori: {name}", // i18n-ignore
+  "Remove from favorites": "Favorilerden çıkar", // i18n-ignore
+  "Add to favorites": "Favorilere ekle", // i18n-ignore
+  "Update available: {v}": "Güncelleme var: {v}", // i18n-ignore
+  "Click the star on a theme to keep it here.": "Bir temayı burada tutmak için yıldızına tıklayın.", // i18n-ignore
+  "No theme matches.": "Eşleşen tema yok.", // i18n-ignore
+  "Show all themes": "Tüm temaları göster", // i18n-ignore
+  "Version {v}": "Sürüm {v}", // i18n-ignore
+  "You have version {v}": "Sizdeki sürüm {v}", // i18n-ignore
+  "Templates": "Şablonlar", // i18n-ignore
+  "Demo pages": "Örnek sayfalar", // i18n-ignore
+  "You imported this theme before. With “Replace”, importing a part again puts the theme’s design over your changes to that part. Leave out the parts you want to keep.": "Bu temayı daha önce aktardınız. “Değiştir” ile bir parçayı yeniden aktarmak, o parçadaki değişikliklerinizin üzerine temanın tasarımını yazar. Korumak istediğiniz parçaları seçmeyin.", // i18n-ignore
+  "This theme needs Pursae {v} or newer. Update Pursae first.": "Bu tema Pursae {v} veya daha yenisini gerektirir. Önce Pursae'yi güncelleyin.", // i18n-ignore
+  "None of your published templates is replaced. Your posts, pages and settings stay as they are.": "Yayındaki şablonlarınızın hiçbiri değiştirilmez. Yazılarınız, sayfalarınız ve ayarlarınız olduğu gibi kalır.", // i18n-ignore
 }
 
 export default tr

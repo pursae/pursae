@@ -411,6 +411,8 @@ type Item struct {
 	Sub    *Section    `json:"sub,omitempty"`
 	// Dyn holds the settings of a dynamic layout cell (Title is one of DynWidgets); §11.4.
 	Dyn *DynSettings `json:"dyn,omitempty"`
+	// Label is the tab name of a container cell whose parent shows its cells as tabs (≤ MaxDynAffixRunes).
+	Label string `json:"label,omitempty"`
 }
 
 type ContainerBox struct {
@@ -449,11 +451,30 @@ type SectionStyle struct {
 	BodySize      *float64        `json:"bodySize,omitempty"`
 	Bg            string          `json:"bg,omitempty"`
 	HideOn        []string        `json:"hideOn"` // Device: desktop | tablet | mobile
+	ShowIf        *ShowIf         `json:"showIf,omitempty"`
 	CSSID         string          `json:"cssId,omitempty"`
 	CSS           string          `json:"css,omitempty"`  // privileged (unfiltered_html)
 	Anim          string          `json:"anim,omitempty"` // legacy: none | fade | up | zoom | left
 	Motion        *MotionSettings `json:"motion,omitempty"`
 }
+
+// ShowIf shows a section or container only when the page's post (in a post list: the card's post)
+// passes a check. The snapshot carries it as data-wb-if (dynamic.go).
+type ShowIf struct {
+	What  string `json:"what"`            // ShowIfWhats
+	Field string `json:"field,omitempty"` // what "field": the custom field (FieldPattern)
+	Op    string `json:"op"`              // MatchOps; set and empty for every other what
+	Value string `json:"value,omitempty"` // ≤ MaxMatchRunes
+}
+
+var (
+	ShowIfWhats = []string{"field", "image", "terms", "archive"}
+	// MatchOps are the checks of data-wb-match ("<op>" or "<op>:<value>").
+	MatchOps = []string{"set", "empty", "is", "not", "has", "gt", "lt"}
+)
+
+// MaxMatchRunes caps the value of a check.
+const MaxMatchRunes = 200
 
 // GridSettings is upstream Partial<GridSettings>: every field optional.
 type GridSettings struct {
@@ -889,6 +910,23 @@ type Boot struct {
 	// CanRunScripts: the user has unfiltered_html, so the editor may run a design's scripts (Live
 	// edit, Preview) and the user may trust a kit.
 	CanRunScripts bool `json:"canRunScripts"`
+	// PluginWidgets are the Web Builder widgets of the active plugins (the widget panel lists them).
+	PluginWidgets []PluginWidget `json:"pluginWidgets"`
+}
+
+// PluginWidget is a plugin's Web Builder widget as the editor sees it (GET plugin-widgets).
+type PluginWidget struct {
+	Type        string `json:"type"` // <plugin slug>/<id>
+	Plugin      string `json:"plugin"`
+	Title       string `json:"title"`
+	Description string `json:"description"`
+	Icon        string `json:"icon"`     // a dashicon name without the prefix
+	Category    string `json:"category"` // panel heading, "" = the general plugin group
+	Version     string `json:"version"`
+	Controls    any    `json:"controls"` // the control schema (plugins.SettingsField list)
+	// Styles are the URLs of the widget's own stylesheets, for the canvas (only of plugins that may
+	// style the admin).
+	Styles []string `json:"styles,omitempty"`
 }
 
 // CodeParts are the header and footer templates around a page, as the editor draws them.
@@ -1006,13 +1044,13 @@ var ElementAttrs = map[string][]string{
 	"img":      {"src", "srcset", "sizes", "alt", "width", "height", "loading", "decoding", "fetchpriority"},
 	"source":   {"srcset", "sizes", "type", "media"},
 	"video":    {"src", "poster", "controls", "autoplay", "muted", "loop", "playsinline", "preload", "width", "height"},
-	"input":    {"type", "name", "placeholder", "required", "autocomplete", "value", "maxlength", "checked", "disabled", "readonly"},
+	"input":    {"type", "name", "placeholder", "required", "autocomplete", "value", "maxlength", "checked", "disabled", "readonly", "min", "max", "step", "accept"},
 	"textarea": {"name", "rows", "placeholder", "required", "maxlength"},
 	"select":   {"name", "required"},
 	"option":   {"value", "selected"},
 	"label":    {"for"},
 	"button":   {"type", "disabled"},
-	"form":     {"method", "action", "novalidate"},
+	"form":     {"method", "action", "novalidate", "enctype"},
 	"details":  {"open"},
 	"time":     {"datetime"},
 	"td":       {"colspan", "rowspan"},
@@ -1033,7 +1071,7 @@ var SVGAttrs = []string{
 }
 
 // InputTypes are the allowed <input type> values.
-var InputTypes = []string{"text", "email", "tel", "date", "hidden", "checkbox", "radio", "submit"}
+var InputTypes = []string{"text", "email", "tel", "date", "hidden", "checkbox", "radio", "submit", "number", "url", "file"}
 
 // URLSchemes are allowed in href; src/srcset/poster allow only http, https, relative and
 // data:image/* (DataImageTypes, at most MaxDataURIBytes). svg href/xlink:href, clip-path and
@@ -1403,6 +1441,8 @@ const (
 	DynAuthorBox    DynWidget = "author-box"
 	DynPostNav      DynWidget = "post-nav"
 	DynPostComments DynWidget = "post-comments"
+	// DynCustomField shows a Pursae Custom Fields value of the post (DynSettings.Field, As).
+	DynCustomField  DynWidget = "custom-field"
 	DynArchiveTitle DynWidget = "archive-title"
 	DynArchiveDesc  DynWidget = "archive-desc"
 	DynSearchQuery  DynWidget = "search-query"
@@ -1410,6 +1450,30 @@ const (
 	// DynLanguageSwitcher is the Pursae Multi Language switcher (site group; empty while the
 	// plugin is off). Its settings come from the stored doc through data-wb-item.
 	DynLanguageSwitcher DynWidget = "language-switcher"
+	// DynPluginWidget is a widget a plugin registered (register_builder_widget): DynSettings.Plugin
+	// names it and Settings holds its controls. The server reads both from the stored doc through
+	// data-wb-item and renders it for every request; empty while the plugin is off.
+	DynPluginWidget DynWidget = "plugin-widget"
+
+	// Content widgets: static markup from DynSettings, no placeholders.
+	DynDualHeading    DynWidget = "dual-heading"
+	DynDualButton     DynWidget = "dual-button"
+	DynTeam           DynWidget = "team"
+	DynCounter        DynWidget = "counter"
+	DynCircleProgress DynWidget = "circle-progress"
+	DynStarRating     DynWidget = "star-rating"
+	DynSocialShare    DynWidget = "social-share"
+	DynBeforeAfter    DynWidget = "before-after"
+	DynTOC            DynWidget = "toc"
+	DynFlipBox        DynWidget = "flip-box"
+	DynDataTable      DynWidget = "data-table"
+	DynIconBox        DynWidget = "icon-box"
+	DynToggle         DynWidget = "toggle"
+	DynLogoCarousel   DynWidget = "logo-carousel"
+	DynCarousel       DynWidget = "content-carousel"
+
+	// DynBreadcrumbs is the trail to the page being viewed, built for every request.
+	DynBreadcrumbs DynWidget = "breadcrumbs"
 
 	// Pursae Commerce widgets (§11.12): empty while Pursae Commerce is off. Their settings come
 	// from the stored doc through data-wb-item, never from the snapshot.
@@ -1421,6 +1485,9 @@ const (
 	DynShopNotices      DynWidget = "shop-notices"
 	DynShopCartPage     DynWidget = "shop-cart-page"
 	DynShopCheckoutPage DynWidget = "shop-checkout-page"
+	DynShopAccount      DynWidget = "shop-account"
+	DynShopAccountPage  DynWidget = "shop-account-page"
+	DynShopWishlist     DynWidget = "shop-wishlist"
 
 	DynProductTitle     DynWidget = "product-title"
 	DynProductImages    DynWidget = "product-images"
@@ -1440,18 +1507,20 @@ const (
 	DynShopArchiveTitle    DynWidget = "shop-archive-title"
 	DynShopArchiveDesc     DynWidget = "shop-archive-desc"
 	DynShopBreadcrumb      DynWidget = "shop-breadcrumb"
+	DynShopFilters         DynWidget = "shop-filters"
 )
 
-var DynWidgets = []DynWidget{DynSiteLogo, DynSiteTitle, DynSiteTagline, DynNavMenu, DynSearchForm, DynCopyright, DynPostTitle, DynPostContent, DynPostExcerpt, DynPostImage, DynPostMeta, DynPostTerms, DynPostDate, DynPostAuthor, DynAuthorBox, DynPostNav, DynPostComments, DynArchiveTitle, DynArchiveDesc, DynSearchQuery, DynPagination,
-	DynLanguageSwitcher,
-	DynShopProducts, DynShopCategories, DynShopAddToCart, DynShopCart, DynShopMiniCart, DynShopNotices, DynShopCartPage, DynShopCheckoutPage,
+var DynWidgets = []DynWidget{DynSiteLogo, DynSiteTitle, DynSiteTagline, DynNavMenu, DynSearchForm, DynCopyright, DynPostTitle, DynPostContent, DynPostExcerpt, DynPostImage, DynPostMeta, DynPostTerms, DynPostDate, DynPostAuthor, DynAuthorBox, DynPostNav, DynPostComments, DynCustomField, DynArchiveTitle, DynArchiveDesc, DynSearchQuery, DynPagination,
+	DynBreadcrumbs, DynLanguageSwitcher, DynPluginWidget,
+	DynDualHeading, DynDualButton, DynTeam, DynCounter, DynCircleProgress, DynStarRating, DynSocialShare, DynBeforeAfter, DynTOC, DynFlipBox, DynDataTable, DynIconBox, DynToggle, DynLogoCarousel, DynCarousel,
+	DynShopProducts, DynShopCategories, DynShopAddToCart, DynShopCart, DynShopMiniCart, DynShopNotices, DynShopCartPage, DynShopCheckoutPage, DynShopAccount, DynShopAccountPage, DynShopWishlist,
 	DynProductTitle, DynProductImages, DynProductPrice, DynProductAddToCart, DynProductRating, DynProductStock, DynProductMeta, DynProductShortDesc, DynProductContent, DynProductTabs, DynProductRelated, DynProductUpsells, DynProductSaleBadge,
-	DynShopArchiveProducts, DynShopArchiveTitle, DynShopArchiveDesc, DynShopBreadcrumb}
+	DynShopArchiveProducts, DynShopArchiveTitle, DynShopArchiveDesc, DynShopBreadcrumb, DynShopFilters}
 
 // ShopWidgets are the Pursae Commerce widgets (§11.12).
-var ShopWidgets = []DynWidget{DynShopProducts, DynShopCategories, DynShopAddToCart, DynShopCart, DynShopMiniCart, DynShopNotices, DynShopCartPage, DynShopCheckoutPage,
+var ShopWidgets = []DynWidget{DynShopProducts, DynShopCategories, DynShopAddToCart, DynShopCart, DynShopMiniCart, DynShopNotices, DynShopCartPage, DynShopCheckoutPage, DynShopAccount, DynShopAccountPage, DynShopWishlist,
 	DynProductTitle, DynProductImages, DynProductPrice, DynProductAddToCart, DynProductRating, DynProductStock, DynProductMeta, DynProductShortDesc, DynProductContent, DynProductTabs, DynProductRelated, DynProductUpsells, DynProductSaleBadge,
-	DynShopArchiveProducts, DynShopArchiveTitle, DynShopArchiveDesc, DynShopBreadcrumb}
+	DynShopArchiveProducts, DynShopArchiveTitle, DynShopArchiveDesc, DynShopBreadcrumb, DynShopFilters}
 
 // StaticCellTypes are the upstream CellType values ("" is a plain text cell); a layout cell's
 // Title is one of these or one of DynWidgets.
@@ -1477,6 +1546,28 @@ type DynSettings struct {
 	Button      string   `json:"button,omitempty"`      // search-form button label, "" = icon only
 	Empty       string   `json:"empty,omitempty"`       // text when the value is empty, ≤ MaxDynEmptyRunes
 
+	// custom-field
+	Field  string `json:"field,omitempty"`  // the field name (data-wb-field)
+	As     string `json:"as,omitempty"`     // DynFieldAs, default text
+	Suffix string `json:"suffix,omitempty"` // text after the value, ≤ MaxDynAffixRunes
+
+	// plugin-widget
+	Plugin   string         `json:"plugin,omitempty"`   // widget type <plugin slug>/<id>, PluginWidgetPattern
+	Settings map[string]any `json:"settings,omitempty"` // control id → string, number or boolean
+
+	// Content widgets: static markup, printed into the snapshot by the editor.
+	Text     string   `json:"text,omitempty"`     // ≤ MaxDynTextRunes
+	Accent   string   `json:"accent,omitempty"`   // highlighted text or a unit, ≤ MaxDynTextRunes
+	Sub      string   `json:"sub,omitempty"`      // ≤ MaxDynSubRunes
+	Rows     []DynRow `json:"rows,omitempty"`     // ≤ MaxDynRows
+	Value    *float64 `json:"value,omitempty"`    // counter, circle progress, star rating
+	Max      *float64 `json:"max,omitempty"`      // the full value; toc: the deepest heading level
+	Networks []string `json:"networks,omitempty"` // ShareNetworks
+	Icon     string   `json:"icon,omitempty"`     // icon-box: an icon name or image URL
+	Hover    string   `json:"hover,omitempty"`    // icon-box: DynHovers
+	Autoplay *float64 `json:"autoplay,omitempty"` // carousels: seconds per step, 0 = off, ≤ MaxDynAutoplay
+	Table    string   `json:"table,omitempty"`    // a line per row, cells separated by |; ≤ MaxDynTableRunes
+
 	// language-switcher
 	Dropdown    *bool `json:"dropdown,omitempty"`    // language-switcher: a select; shop-cart: the mini cart in a disclosure panel
 	Flags       *bool `json:"flags,omitempty"`       // language-switcher: show flags
@@ -1499,12 +1590,23 @@ type DynSettings struct {
 	Parent    string   `json:"parent,omitempty"`    // shop-categories: "" every level, "0" top level, or a category id
 	ShowTotal *bool    `json:"showTotal,omitempty"` // shop-cart: the subtotal after the count
 	Gallery   *bool    `json:"gallery,omitempty"`   // product-images: false = the featured image only
+	Card      []string `json:"card,omitempty"`      // shop-products, shop-archive-products: ShopCardParts in order; empty = the store's card
+	View      string   `json:"view,omitempty"`      // the same widgets: ShopViews, default grid
+	Filters   []string `json:"filters,omitempty"`   // shop-filters: ShopFilters in order; empty = all
+	List      *bool    `json:"list,omitempty"`      // shop-wishlist: the list itself instead of a link
 }
+
+// MaxDynAutoplay is the slowest carousel step in seconds.
+const MaxDynAutoplay = 60
 
 // Pursae Commerce widget settings.
 var (
 	ShopSources  = []string{"recent", "featured", "sale", "best-selling", "top-rated", "ids"}
 	ShopOrderBys = []string{"date", "title", "price", "price-desc", "popularity", "rating", "rand", "menu_order"}
+	// ShopCardParts are the parts of a product card; ShopFilters the boxes of a shop-filters widget.
+	ShopCardParts = []string{"image", "badge", "category", "title", "rating", "price", "stock", "excerpt", "button", "extras"}
+	ShopViews     = []string{"grid", "list", "carousel"}
+	ShopFilters   = []string{"active", "search", "categories", "price", "attributes", "rating", "stock"}
 )
 
 const (
@@ -1515,10 +1617,15 @@ const (
 )
 
 var (
+	DynHovers      = []string{"none", "lift", "border", "fill"}
 	DynTags        = []string{"h1", "h2", "h3", "h4", "h5", "h6", "p", "div", "span"}
 	DynImageSizes  = []string{"thumbnail", "medium", "large", "full"}
 	DynMetaFields  = []string{"date", "modified", "author", "comments", "terms"}
 	DynMenuLayouts = []string{"row", "column", "burger"}
+	// DynFieldAs: how a custom-field widget prints the value.
+	// ShareNetworks: the networks of a social-share widget.
+	ShareNetworks = []string{"facebook", "x", "linkedin", "whatsapp", "telegram", "pinterest", "reddit", "email"}
+	DynFieldAs    = []string{"text", "html", "image", "link", "button"}
 )
 
 const (
@@ -1529,6 +1636,17 @@ const (
 	MaxDynWords      = 100
 	MinDynRatio      = 0.2
 	MaxDynRatio      = 5
+	MaxDynAffixRunes = 60
+	MaxDynTextRunes  = 300
+	MaxDynSubRunes   = 1000
+	MaxDynTableRunes = 20000
+	MaxDynRows       = 50
+	MaxDynValue      = 1e12 // absolute value of Value and Max
+
+	// PluginWidgetPattern is a plugin widget type: <plugin slug>/<widget id>.
+	PluginWidgetPattern    = `^[a-z0-9][a-z0-9-]{0,63}/[a-z0-9][a-z0-9-]{0,63}$`
+	MaxPluginWidgetSets    = 100      // settings of one plugin widget
+	MaxPluginWidgetSetsLen = 32 << 10 // bytes of their JSON
 )
 
 // Loop section (Section.Kind == KindLoop): the query is Section.Content, the card design is
@@ -1544,6 +1662,7 @@ const (
 	LoopAuthor     = "author"     // "<user id>" | ""
 	LoopExclude    = "exclude"    // "current" | "" (leave out the singular post being viewed)
 	LoopOffset     = "offset"     // "0"…"50"
+	LoopView       = "view"       // LoopViews, default grid; the design of the list, not part of the query
 	LoopPagination = "pagination" // LoopPaginations; only for source main
 	LoopEmpty      = "empty"      // text when the loop has no posts, ≤ MaxDynEmptyRunes
 	// LoopParent: query loops of code bindings only: the children of that entry ("<id>" | "").
@@ -1569,6 +1688,7 @@ var (
 	LoopSources     = []string{LoopSourceMain, LoopSourceQuery, LoopSourceRelated}
 	LoopOrderBys    = []string{"date", "modified", "title", "menu_order", "comment_count", "rand"}
 	LoopOrders      = []string{"desc", "asc"}
+	LoopViews       = []string{"grid", "list", "carousel", "timeline"}
 	LoopPaginations = []string{"numbers", "prev-next", "none"}
 )
 
@@ -1620,6 +1740,7 @@ const (
 	AttrSep    = "data-wb-sep"    // DynSettings.Sep
 	AttrWords  = "data-wb-words"  // DynSettings.Words
 	AttrField  = "data-wb-field"  // post.field / post.field-url: the Pursae Custom Fields field name (FieldPattern)
+	AttrMatch  = "data-wb-match"  // post.match: the check of the field, "<op>:<value>" (MatchOps)
 	AttrSearch = "data-wb-search" // on the search <form method="get" action="<home>/"> with <input type="search" name="s">
 	// AttrItem is the Item.id of the cell a slot element belongs to (IDPattern). Commerce and
 	// language-switcher slots read that cell's DynSettings from the STORED doc by this id; an id
@@ -1643,7 +1764,9 @@ const (
 
 	// SlotPostField prints a Pursae Custom Fields value of the post (data-wb-field = the field
 	// name) as escaped text; SlotPostFieldURL sets href/src from a link, URL or image field.
-	SlotPostField    SlotName = "post.field"
+	SlotPostField SlotName = "post.field"
+	// SlotPostMatch is "1" when the field of data-wb-field passes data-wb-match (conditional visibility).
+	SlotPostMatch    SlotName = "post.match"
 	SlotPostFieldURL SlotName = "post.field-url"
 
 	SlotMenuLabel SlotName = "menu.label"
@@ -1685,7 +1808,9 @@ const (
 	SlotSearchCount        SlotName = "search.count"
 	SlotLoopPagination     SlotName = "loop.pagination"
 
-	SlotSiteLanguages SlotName = "site.languages" // Pursae Multi Language switcher (html)
+	SlotSiteBreadcrumbs SlotName = "site.breadcrumbs" // the trail to the page being viewed (html)
+	SlotSiteLanguages   SlotName = "site.languages"   // Pursae Multi Language switcher (html)
+	SlotPluginWidget    SlotName = "plugin.widget"    // a plugin's Web Builder widget (html)
 
 	// Pursae Commerce (§11.12).
 	SlotShopArchiveTitle SlotName = "shop.archive-title"
@@ -1702,6 +1827,10 @@ const (
 	SlotShopMiniCart     SlotName = "shop.mini-cart"
 	SlotShopCartPage     SlotName = "shop.cart-page"
 	SlotShopCheckoutPage SlotName = "shop.checkout-page"
+	SlotShopAccount      SlotName = "shop.account"
+	SlotShopAccountPage  SlotName = "shop.account-page"
+	SlotShopWishlist     SlotName = "shop.wishlist"
+	SlotShopFilters      SlotName = "shop.filters"
 
 	SlotProductTitle           SlotName = "product.title"
 	SlotProductOnSale          SlotName = "product.on-sale"
@@ -1740,6 +1869,7 @@ const (
 var Slots = map[SlotName]SlotMode{
 	SlotSiteTitle: SlotText, SlotSiteTagline: SlotText, SlotSiteURL: SlotAttr, SlotSiteLogo: SlotAttr, SlotSiteYear: SlotText,
 	SlotMenuLabel: SlotText, SlotMenuURL: SlotAttr, SlotMenuLink: SlotAttr,
+	SlotPostMatch: SlotText, SlotSiteBreadcrumbs: SlotHTML,
 	SlotPostField: SlotText, SlotPostFieldURL: SlotAttr, SlotPostFieldHTML: SlotHTML,
 	SlotPostTitleText: SlotText, SlotPostTermNames: SlotText, SlotPostFieldAttrs: SlotAttr,
 	SlotPostTitle: SlotHTML, SlotPostURL: SlotAttr, SlotPostContent: SlotHTML, SlotPostExcerpt: SlotHTML,
@@ -1749,11 +1879,13 @@ var Slots = map[SlotName]SlotMode{
 	SlotArchiveTitle: SlotHTML, SlotArchiveDescription: SlotHTML, SlotSearchQuery: SlotText, SlotSearchCount: SlotText,
 	SlotLoopPagination: SlotHTML,
 	SlotSiteLanguages:  SlotHTML,
+	SlotPluginWidget:   SlotHTML,
 
 	SlotShopArchiveTitle: SlotText, SlotShopCartURL: SlotAttr, SlotShopCheckoutURL: SlotAttr,
 	SlotShopProducts: SlotHTML, SlotShopCategories: SlotHTML, SlotShopArchive: SlotHTML, SlotShopArchiveDesc: SlotHTML,
 	SlotShopBreadcrumb: SlotHTML, SlotShopNotices: SlotHTML, SlotShopCartCount: SlotHTML, SlotShopCartSubtotal: SlotHTML,
 	SlotShopMiniCart: SlotHTML, SlotShopCartPage: SlotHTML, SlotShopCheckoutPage: SlotHTML,
+	SlotShopAccount: SlotHTML, SlotShopAccountPage: SlotHTML, SlotShopWishlist: SlotHTML, SlotShopFilters: SlotHTML,
 	SlotProductTitle: SlotText, SlotProductOnSale: SlotText, SlotProductSKU: SlotText, SlotProductURL: SlotAttr, SlotProductImage: SlotAttr,
 	SlotProductGallery: SlotHTML, SlotProductPrice: SlotHTML, SlotProductRating: SlotHTML, SlotProductShortDesc: SlotHTML,
 	SlotProductDescription: SlotHTML, SlotProductAddToCart: SlotHTML, SlotProductAddToCartButton: SlotHTML, SlotProductMeta: SlotHTML,
@@ -1805,6 +1937,26 @@ type DynPost struct {
 	Terms         map[string][]DynTerm `json:"terms"` // taxonomy → terms, in term order
 	CommentsCount int                  `json:"commentsCount"`
 	CommentsURL   string               `json:"commentsUrl"`
+	// Fields are the post's Pursae Custom Fields a custom-field widget can show, in group order.
+	Fields []DynField `json:"fields,omitempty"`
+}
+
+// DynRow is one entry of a content widget: a person, a button, a photo or a face of a flip box.
+type DynRow struct {
+	Title string `json:"title,omitempty"` // ≤ MaxDynTextRunes
+	Text  string `json:"text,omitempty"`  // ≤ MaxDynSubRunes
+	Image string `json:"image,omitempty"` // ImageURLOK
+	Href  string `json:"href,omitempty"`  // SafeHref
+}
+
+// DynField is one custom field of a DynPost.
+type DynField struct {
+	Name  string `json:"name"`
+	Label string `json:"label"`
+	Type  string `json:"type"` // the field type (text, image, url …)
+	Text  string `json:"text"` // plain text value, "" when unset
+	URL   string `json:"url"`  // URL of a url, link, image or file field
+	HTML  string `json:"html"` // sanitized markup of a text value
 }
 
 // DynMenuItem is one menu item; Children is always empty in v1 (top level only).
@@ -2002,6 +2154,8 @@ type SiteBoot struct {
 	// user may change them (edit_theme_options, PUT web-builder/v2/classes).
 	Classes         LocalStyles `json:"classes,omitempty"`
 	ClassesEditable bool        `json:"classesEditable,omitempty"`
+	// Tokens: the design tokens for the canvas and the fields (server: wbTokensBoot).
+	Tokens any `json:"tokens,omitempty"`
 }
 
 // PartChoice is one published header or footer template in the page settings' picker.

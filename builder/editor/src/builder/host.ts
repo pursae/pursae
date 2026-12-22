@@ -12,7 +12,7 @@
 import type { ReactNode } from 'react'
 import type { LocalStyles } from './localStyles'
 import type { DocState, PageSettings, PartChoice } from './types'
-import type { DynContext, TemplateBoot } from './dynamic/types'
+import type { DynContext, PluginWidgetInfo, TemplateBoot } from './dynamic/types'
 
 /* ---------- Local persistence (used by the standalone host) ---------- */
 export const STORE_KEY = 'pursae-builder:v2'
@@ -158,6 +158,10 @@ export interface BuilderHost {
   dynamic?(): DynContext
   /** Calls `cb` whenever dynamic() changes (e.g. "Preview as"); returns the unsubscribe function. */
   onDynamic?(cb: (ctx: DynContext) => void): () => void
+  /** Web Builder widgets of the site's plugins (patch 0052); must not change while the editor is open. */
+  pluginWidgets?: PluginWidgetInfo[]
+  /** The HTML a visitor gets for a plugin widget with these settings (rejects when it cannot be drawn). */
+  renderPluginWidget?(type: string, settings: Record<string, unknown>, signal?: AbortSignal): Promise<string>
   /**
    * Theme Builder template mode (contract §11.7): the template being edited, null / absent for an
    * ordinary page. Read once when the editor starts; must not change afterwards. In template mode

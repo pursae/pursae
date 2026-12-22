@@ -19,6 +19,9 @@
 @source '../dynamic/loop.tsx';
 @source '../dynamic/menu.tsx';
 @source '../dynamic/shop.tsx';
+@source '../dynamic/field.tsx';
+@source '../dynamic/content.tsx';
+@source '../dynamic/strip.tsx';
 
 /* Per-device hiding (hideOnClass in sections.tsx). */
 @source inline('@max-[640px]:hidden! @min-[640px]:@max-[1024px]:hidden! @min-[1024px]:hidden!');

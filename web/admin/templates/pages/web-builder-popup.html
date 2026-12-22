@@ -31,6 +31,22 @@
 <tr><th scope="row"><label for="wb-popup-days">Days</label></th><td><input name="days" type="number" min="1" max="365" id="wb-popup-days" value="{{.S.Days}}" class="small-text" /></td></tr>
 <tr><th scope="row"><label for="wb-popup-version">Version</label></th><td><input name="version" type="number" min="0" id="wb-popup-version" value="{{.S.Version}}" class="small-text" />
 <p class="description">Raise it to show a popup again to visitors who already saw or closed it.</p></td></tr>
+<tr><th scope="row"><label for="wb-popup-layout">Layout</label></th><td>
+<select name="layout" id="wb-popup-layout">
+<option value="modal"{{if eq .S.Layout "modal"}} selected{{end}}>Window</option>
+<option value="slide-left"{{if eq .S.Layout "slide-left"}} selected{{end}}>Panel from the left</option>
+<option value="slide-right"{{if eq .S.Layout "slide-right"}} selected{{end}}>Panel from the right</option>
+<option value="fullscreen"{{if eq .S.Layout "fullscreen"}} selected{{end}}>Full screen</option>
+<option value="notification"{{if eq .S.Layout "notification"}} selected{{end}}>Notification in the corner</option>
+</select>
+<p class="description">A notification does not cover the page, and visitors can keep using it.</p></td></tr>
+<tr><th scope="row"><label for="wb-popup-animation">Animation</label></th><td>
+<select name="animation" id="wb-popup-animation">
+<option value="none"{{if eq .S.Animation "none"}} selected{{end}}>None</option>
+<option value="fade"{{if eq .S.Animation "fade"}} selected{{end}}>Fade</option>
+<option value="slide"{{if eq .S.Animation "slide"}} selected{{end}}>Slide</option>
+<option value="zoom"{{if eq .S.Animation "zoom"}} selected{{end}}>Zoom</option>
+</select></td></tr>
 <tr><th scope="row"><label for="wb-popup-position">Position</label></th><td>
 <select name="position" id="wb-popup-position">
 <option value="center"{{if eq .S.Position "center"}} selected{{end}}>Center</option>
@@ -39,7 +55,8 @@
 </select></td></tr>
 <tr><th scope="row"><label for="wb-popup-width">Width (px)</label></th><td><input name="width" type="number" min="200" max="1600" id="wb-popup-width" value="{{.S.Width}}" class="small-text" /></td></tr>
 <tr><th scope="row">Closing</th><td><label for="wb-popup-overlay"><input name="overlay" type="checkbox" id="wb-popup-overlay" value="1"{{if .S.Overlay}} checked{{end}} /> Clicking outside the popup closes it</label>
-<p class="description">The close button and the Esc key always work.</p></td></tr>
+<br /><label for="wb-popup-hide-close"><input name="hide_close" type="checkbox" id="wb-popup-hide-close" value="1"{{if .S.HideClose}} checked{{end}} /> Hide the close button</label>
+<p class="description">The Esc key always works. The close button stays when clicking outside does not close the popup.</p></td></tr>
 <tr><th scope="row">Cookie banner</th><td><label for="wb-popup-consent"><input name="after_consent" type="checkbox" id="wb-popup-consent" value="1"{{if .S.AfterConsent}} checked{{end}} /> Wait until the visitor has answered the Pursae Cookie banner</label>
 <p class="description">{{if .CookieOn}}Pursae Cookie is on: the popup stays hidden until a choice is made.{{else}}Takes effect while Pursae Cookie is on.{{end}}</p></td></tr>
 </table>

@@ -732,7 +732,40 @@ func (s *Server) wbDynPost(ctx context.Context, u *store.User, pv *postView, lb 
 	for _, t := range pv.Tags {
 		dp.Terms["post_tag"] = append(dp.Terms["post_tag"], webbuilder.DynTerm{Name: t.Name, URL: t.URL})
 	}
+	if _, hidden := s.gmemListingExcerpt(ctx, u, p.ID); !hidden {
+		dp.Fields = s.wbDynFields(ctx, u, p)
+	}
 	return dp
+}
+
+// maxDynFields caps the custom fields of one sample post.
+const maxDynFields = 100
+
+// wbDynFields are the post's Pursae Custom Fields with the values a custom-field widget prints
+// (nil while the plugin is off or for a password-protected post, like wbSlotEnv.fieldValue).
+func (s *Server) wbDynFields(ctx context.Context, u *store.User, p *store.Post) []webbuilder.DynField {
+	if !s.acfgoOn() || p.Password != "" {
+		return nil
+	}
+	o := s.acfgoObject(ctx, p, nil)
+	if o == nil || o.Kind == "block" {
+		return nil
+	}
+	e := &wbSlotEnv{s: s, ctx: ctx, u: u}
+	var out []webbuilder.DynField
+	for _, f := range s.acfgoObjectFields(ctx, o) {
+		name := acfgoStr(f["name"])
+		if strings.HasPrefix(name, "_") || len(out) >= maxDynFields {
+			continue
+		}
+		d := webbuilder.DynField{Name: name, Label: acfgoStr(f["label"]), Type: acfgoStr(f["type"]), URL: e.fieldURL(p, name, false)}
+		d.Text, _ = e.fieldText(p, name, false)
+		if v, ok := e.fieldValue(p, name, false).(string); ok {
+			d.HTML = wbUGC().Sanitize(v)
+		}
+		out = append(out, d)
+	}
+	return out
 }
 
 // wbSiteBoot is Boot.Site: the site, the active theme's menus (from the boot's DynContext),

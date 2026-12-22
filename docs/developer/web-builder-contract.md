@@ -176,10 +176,11 @@ Request bodies of document routes are capped at **4 MiB** (`413 wb_too_large`, `
 | GET | `/outdated?after=&limit=` | `manage_options` | pages published by an older renderer → `{renderer, total, items[{id,title,type,status,renderer}]}` (id ascending, keyset) |
 | GET | `/navigator` | `edit_posts` or `edit_theme_options` | — → NavigatorResponse: templates (`edit_theme_options` only, ≤200) and per enabled post type the ≤100 newest-modified posts the user may edit; trash excluded. The editor's page switcher |
 | GET | `/themes` | `edit_theme_options` | — → `{themes, existing, source}` (theme library, [guide](web-builder-theme-library.md)) |
-| POST | `/themes/{slug}/import` | `edit_theme_options` (+ `edit_pages`, `publish_pages`) | `{mode, pages}` → drafts with docs `{templates, pages, media}` |
+| GET | `/themes/{slug}/preview` | `edit_theme_options` | — → `{parts: [{key, type, label, doc}]}`; nothing is written |
+| POST | `/themes/{slug}/import` | `edit_theme_options` (+ `edit_pages`, `publish_pages`) | `{mode, pages, parts?: {templates, pages}}` (keys; absent = everything) → drafts with docs `{templates, pages, media}` |
 | POST | `/themes/{slug}/finish` | `edit_theme_options` | `{mode, templates, pages}` → `{disabled, menus, pages}` |
 | GET | `/site-settings` | `edit_theme_options` | — → SiteSettings (§3.6) |
-| PUT | `/site-settings` | `edit_theme_options` | partial SiteSettingsRequest → SiteSettings; `tokens: {colors:{primary,secondary,accent,text,background}, fonts:{heading,body}}` sets the design tokens (CSS variables `--wb-color-*`, `--wb-font-*`) |
+| PUT | `/site-settings` | `edit_theme_options` | partial SiteSettingsRequest → SiteSettings; `tokens: {colors:{primary,secondary,accent,text,background}, fonts:{heading,body}, palette, values, breakpoints}` sets the design tokens (§11.17) |
 | GET | `/preview-context?object=` | `edit_posts` (+ `read_post` for `post:<id>`) | — → DynContext (§11.6) |
 | PUT | `/kits/{slug}/trust` | `unfiltered_html` (Application Password: `themes` scope) | `{trust: bool, code?: [sha256 hex] (≤ 512)}` → `{trust, scriptTrust, scriptCode}`: the calling user always runs, or is asked again about, a design kit's scripts in the editor (§3.x *Script trust*) |
 | POST | `/documents/{id}/live-frame` | `edit_post` + `unfiltered_html` | the editor's code sections and stylesheets (≤ 8 MiB) → `{url, path}`: the Live canvas frame, served at the page's path (from the post's permalink, never the request) with `?wb-live-frame=<token>` (§3.x *Live frame*) |
@@ -335,7 +336,8 @@ password inputs) under its own input name, mapped to a field name above by the b
 `aria-required="true"` or the binding's `required` list, a select's value one of its options; values
 are stored and mailed under the field names with the inputs' labels.
 
-Body is `application/x-www-form-urlencoded` or `multipart/form-data` (no files), at most 64 KiB.
+Body is `application/x-www-form-urlencoded` or `multipart/form-data` at most 64 KiB; only a form with
+a `file` field takes files, 8 MiB more in all.
 Per-IP rate limit → **429** `wb_rate_limited` with `Retry-After`. Invalid → **422**
 `wb_form_invalid`, `data.fields: {field: "required"|"invalid"|"too_long"}` (a code form's fields by the design's input names). Mail goes through the
 core mailer to the form's recipients: its own `formTo` / `formCc` section content keys, else Settings ›
@@ -1357,8 +1359,9 @@ existing elements with `data-wb-*` attributes, so the sanitizer allowlist of §8
 | `data-wb-menu-loc="<location>"` | a link list | repeats its `data-wb-loop-item` (`<a data-wb-slot="menu.url"><span data-wb-slot="menu.label">`) per menu item, depth first (three levels; a sub-item's link has class `wb-menu-d<level>`, a parent's `has-children`) |
 | `data-wb-loop-part="1/2"` \| `"2/2"` | a `data-wb-menu-loc` list | first / second half of the items (split-logo navs) |
 | `data-wb-format`, `data-wb-size`, `data-wb-tax`, `data-wb-sep`, `data-wb-words`, `data-wb-field` | a slot element | `Item.dyn` values; the server re-validates them (§11.4 rules) |
+| `data-wb-match` | a `post.match` element | the check of the field `data-wb-field`: `set`, `empty`, or `is:`, `not:`, `has:`, `gt:`, `lt:` with a value (≤ 200 characters) |
 | `data-wb-search` | `<form method="get" action="<home>/">` | search form; one `<input type="search" name="s">` |
-| `data-wb-item="<item id>"` | a slot element of a Commerce or language-switcher widget | the cell whose `Item.dyn` the server reads from the **stored** doc (§11.12); an id the doc does not have gets the widget defaults |
+| `data-wb-item="<item id>"` | a slot element of a Commerce, plugin or language-switcher widget | the cell whose `Item.dyn` the server reads from the **stored** doc (§11.12); an id the doc does not have gets the widget defaults |
 | `data-wb-text="<text slot>"` | any element (code bindings) | only the element's first direct text that is not blank takes the slot's value (escaped), its white space and other children stay |
 | `data-wb-menu-tree` | a `data-wb-menu-loc` list (code bindings) | top-level items only; the list may hold several `data-wb-loop-item` templates: an item takes the one whose value lists `k:<menu item id>`, else `parent` when it has sub-items, else `default`, else the first; `menu-<id>` as the location names a menu by id |
 | `data-wb-menu-sub` | an element inside such a template | repeats its own `data-wb-loop-item` templates per sub-item of the item (one level below a menu) |
@@ -1389,11 +1392,14 @@ Slots:
 |------|------|-------|
 | `site.title`, `site.tagline` | text | `blogname`, `blogdescription` |
 | `site.url` | attr | `href` = the home page in the request language (`links.Front()`: `/fr/` with Pursae Multi Language) |
+| `site.breadcrumbs` | html | `<ol class="wb-crumbs">` from the home page to the page being viewed (Pursae SEO's trail, or the store's); empty on the front page |
 | `site.languages` | html | the Pursae Multi Language switcher (§11.12); empty while it is off |
+| `plugin.widget` | html | the widget a plugin registered, rendered per request from the stored cell (`data-wb-item`); empty while the plugin is off |
 | `site.logo` | attr | `img` attributes of `custom_logo` (`attachmentImage`) |
 | `site.year` | text | current year in the site time zone |
 | `menu.label` | text | menu item label |
 | `post.field` | text | Pursae Custom Fields value of the post named by `data-wb-field` (`[A-Za-z0-9_-]{1,64}`), a field some field group defines; with `data-wb-meta` (code bindings) also the post meta string of a site import's field name (`design_<n>`, `list<n>_<k>`, …) |
+| `post.match` | text | `1` when the custom field passes `data-wb-match`; used with `data-wb-if` for `SectionStyle.showIf` |
 | `post.field-url` | attr | `href` (`src` on `<img>`) from a URL, link or image field named by `data-wb-field` |
 | `menu.url` | attr | `href`; the current item also gets `aria-current="page"` and class `is-current` |
 | `menu.link` | attr | `href` and `target` only (a code section's menu: the design's active-link rule marks the current item) |
@@ -1620,6 +1626,7 @@ product), `shop-archive` (templates only).
 
 | Widget | Group | Slots | Settings (`Item.dyn`) |
 |--------|-------|-------|-----------------------|
+| `plugin-widget` | plugin | `plugin.widget` | `plugin` (`<slug>/<id>`), `settings` (control id → text, number or boolean; ≤ 100 keys, 32 KB) |
 | `language-switcher` | site | `site.languages` | `dropdown`, `flags`, `names` (default true), `hideCurrent` |
 | `shop-products` | shop | `shop.products` (`[products]`) | `source` (`recent featured sale best-selling top-rated ids`), `columns` 1…6 (4), `limit` 1…24 (8), `orderBy` (`date title price price-desc popularity rating rand menu_order`), `order`, `cats`, `tags`, `ids`, `paginate` |
 | `shop-categories` | shop | `shop.categories` (`[product_categories]`) | `columns`, `limit`, `hideEmpty` (true), `parent` (`""` all, `"0"` top level, or an id), `cats` |
@@ -1660,6 +1667,55 @@ store's strings).
   priceHtml, onSale, inStock, stockHtml, rating, ratingCount, shortHtml, contentHtml, image,
   gallery, categories: number[], addToCartText}`; `shortHtml`, `contentHtml` and `gallery` only
   for the preview product.
+
+### 11.15 Custom field and content widgets
+
+Patches `0052` and `0053`; additive, so neither version number changed.
+
+- `custom-field` (group `post`): `field`, `as` (`text html image link button`), `tag`, `prefix`, `suffix`
+  (≤ 60), `button`, `ratio`, `empty`. Prints `post.field`, `post.field-html` or `post.field-url`; every element
+  with `data-wb-if` / `data-wb-if-not` carries its own `data-wb-field`.
+- Content widgets (group `content`): `dual-heading dual-button team counter circle-progress star-rating
+  social-share before-after toc flip-box data-table`. Settings: `text`, `accent` (≤ 300), `sub` (≤ 1000), `rows`
+  (≤ 50 of `{title, text, image, href}`), `value`, `max`, `networks`, `table` (≤ 20000). They have no slots.
+  `data-wb-count`, `data-wb-compare`, `data-wb-toc` and `data-wb-share` turn on the `media` feature.
+
+### 11.14 Custom form
+
+Patch `0054`; additive. The form design `custom` draws the fields of the content key `formFields`, a JSON list
+(≤ 40, ≤ 64 KiB) of `{id, type, label, ph?, help?, required?, options?, half?, min?, max?, accept?, error?, if?}`.
+
+- `id`: `^[a-z0-9_]{1,34}$`, unique. The input is named `id` when that is a standard name (§3.5), else `field_<id>`.
+- `type`: `text email tel url number date textarea select radio checkbox consent optin file`. `checkbox` sends one
+  value per ticked option, stored one per line; `consent` and `optin` send `yes`.
+- `if`: `{field, op: is|not|filled, value?}` on an earlier field. Published as
+  `data-wb-when="<input name>|<op>|<value>"`; the runtime hides and disables the field, and the server skips it.
+- `error` replaces the general message of a 422 answer. `data.fields` can also say `too_large` (files).
+- `formList` (`mailchimp brevo mailerlite hubspot`) and `formProduct` (a product ID) work in every form section.
+
+### 11.16 Store cards, filters and account
+
+Patch `0055`; additive.
+
+- `shop-products` and `shop-archive-products` take `card` (`image badge category title rating price stock excerpt
+  button extras`, in order; empty = the store's card) and `view` (`grid list carousel`, published as the class
+  `wb-view-<view>`). An archive with a `card` runs the archive query a second time.
+- `shop-filters` (group `shop-archive`, slot `shop.filters`): `filters` (`active search categories price attributes
+  rating stock`, in order; empty = all).
+- `shop-account` (`shop.account`): `dropdown`. A guest gets a link only, so the page stays cacheable.
+- `shop-account-page` (`shop.account-page`): rendered on the My account store view only.
+- `shop-wishlist` (`shop.wishlist`): `list`. Empty while the Wishlist extension is off.
+
+### 11.17 Design tokens in the editor
+
+Patch `0056`; additive.
+
+- `tokens` of `site-settings` takes `palette {slug: colour}`, `values {key: value}` (`wbTokenSpecs`, mirrored by
+  `TOKEN_VALUES`) and `breakpoints {tablet, mobile}`. A group that is sent replaces the stored one, a missing group stays.
+- `Boot.site.tokens` and `tokens_view` of `site-settings`: `{css, vars [{group, name, value}], breakpoints}`, what the
+  canvas and the fields use.
+- Snapshots keep the default breakpoints (`@container (max-width:1023px)`, `639px`) and the `hideOnClass` classes; the
+  server moves them to the site's breakpoints when it prints the page.
 
 ### 11.13 Site layout
 

@@ -33,6 +33,20 @@ export interface DynPost {
   terms: Record<string, { name: string; url: string }[]>
   commentsCount: number
   commentsUrl: string
+  /** Custom fields a custom-field widget can show; absent without any. */
+  fields?: DynField[]
+}
+
+/** One custom field of a DynPost (Pursae Custom Fields). */
+export interface DynField {
+  name: string
+  label: string
+  type: string
+  /** plain text value, '' when unset */
+  text: string
+  url: string
+  /** sanitized markup of a text value */
+  html: string
 }
 
 export interface DynMenuItem {
@@ -149,4 +163,35 @@ export interface TemplateBoot {
    * when the editor opens, whatever doc was loaded. Absent: treated as live.
    */
   live?: boolean
+}
+
+/* ---------- Plugin widgets (patch 0052; same shapes as builder/host/contract.ts PluginWidget) ---------- */
+
+export interface PluginControl {
+  id: string
+  label: string
+  /** text | textarea | number | checkbox | select | radio | email | url | password | color | date */
+  type: string
+  description?: string
+  placeholder?: string
+  default?: unknown
+  options?: { value: string; label: string }[]
+  min?: number
+  max?: number
+  rows?: number
+}
+
+export interface PluginWidgetInfo {
+  /** <plugin slug>/<id> */
+  type: string
+  plugin: string
+  title: string
+  description: string
+  icon: string
+  /** panel heading, '' = the general plugin group */
+  category?: string
+  version?: string
+  controls: PluginControl[]
+  /** the widget's own stylesheets, for the canvas */
+  styles?: string[]
 }

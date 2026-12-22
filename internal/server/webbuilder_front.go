@@ -132,7 +132,7 @@ func (s *Server) wbFrontDecide(c *gin.Context, q *siteQuery, p *store.Post) *wbF
 }
 
 // wbStorePageDoc: the Cart or Checkout page (q.Post is the real page there) keeps its builder doc
-// when the doc shows the matching store widget (shop-cart-page / shop-checkout-page), so the page
+// when the doc shows the matching store widget (shop-cart-page / shop-checkout-page / shop-account-page), so the page
 // can be designed around the cart or the checkout form without losing it.
 func (s *Server) wbStorePageDoc(c *gin.Context, q *siteQuery, p *store.Post) bool {
 	var slot webbuilder.SlotName
@@ -141,6 +141,8 @@ func (s *Server) wbStorePageDoc(c *gin.Context, q *siteQuery, p *store.Post) boo
 		slot = webbuilder.SlotShopCartPage
 	case webbuilder.StoreKindCheckout:
 		slot = webbuilder.SlotShopCheckoutPage
+	case webbuilder.StoreKindAccount:
+		slot = webbuilder.SlotShopAccountPage
 	default:
 		return false
 	}
@@ -307,6 +309,9 @@ func (s *Server) wbCanvas(c *gin.Context, v *siteView, fp *wbFrontPage, body str
 		// Library fonts its local styles name (Style panel): only those.
 		sb.WriteString(s.wbFontLinks(c, wbLocalFontNeeds(d.Fonts, codeHead[i:])))
 	}
+	if len(fp.popups) == 0 { // wbPopupAssets prints them otherwise
+		sb.WriteString(wbTokenCSS(s.wbSiteTokens()))
+	}
 	sb.WriteString(s.wbClassesStyle(body)) // before the page's own CSS: an element's own styles win
 	sb.WriteString(s.wbPageCSS(c, v.Q.Post, d))
 	sb.WriteString(codeHead)
@@ -411,7 +416,7 @@ func (s *Server) wbPageCSS(c *gin.Context, p *store.Post, d *store.WebBuilderDoc
 // prints one per part, "wb-css-<postID>"). public is asked only for CSS above the inline limit:
 // a file is written only for a published post without a password.
 func (s *Server) wbPartCSS(c *gin.Context, d *store.WebBuilderDoc, elemID string, public func() bool) string {
-	css := strings.TrimSpace(d.CSS)
+	css := wbBreakpointCSS(strings.TrimSpace(d.CSS), s.wbSiteTokens().Breakpoints)
 	if css == "" || strings.Contains(strings.ToLower(css), "</style") { // the sanitizer refuses </style; never trust it blindly
 		return ""
 	}

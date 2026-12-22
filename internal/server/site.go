@@ -459,6 +459,10 @@ func (s *Server) resolvePretty(c *gin.Context, q *siteQuery, path string) (*site
 	if sq, ok := s.resolveTypePath(c, q, path); ok {
 		return sq, nil
 	}
+	if t := s.resolveTaxPath(ctx, path); t != nil {
+		q.Kind, q.Term = "taxonomy", t
+		return q, nil
+	}
 
 	if m, ok := links.NewMatcher(lb.Structure).Match(path); ok {
 		var p *store.Post
@@ -562,6 +566,46 @@ func siteTypeBase(typ string) (string, string) {
 		return "", ""
 	}
 	return siteCPTSlugs(pt)
+}
+
+// siteTaxBase is links.Builder.TaxBase: the rewrite slug of a routed custom taxonomy.
+func siteTaxBase(tax string) string {
+	tx := siteTaxonomy(tax)
+	if tx == nil {
+		return ""
+	}
+	return strings.Trim(tx.Slug, "/")
+}
+
+// resolveTaxPath matches "<taxonomy slug>/<term>" (with ancestors for a hierarchical taxonomy) of the
+// public custom taxonomies. A published page at the same address keeps it.
+func (s *Server) resolveTaxPath(ctx context.Context, path string) *store.Term {
+	acfgoRegistry.RLock()
+	names := make([]string, 0, len(acfgoRegistry.taxes))
+	for n := range acfgoRegistry.taxes {
+		names = append(names, n)
+	}
+	acfgoRegistry.RUnlock()
+	sort.Strings(names)
+	for _, n := range names {
+		base := siteTaxBase(n)
+		if base == "" || !strings.HasPrefix(path, base+"/") {
+			continue
+		}
+		parts := strings.Split(strings.Trim(strings.TrimPrefix(path, base+"/"), "/"), "/")
+		if tx := siteTaxonomy(n); len(parts) > 1 && !tx.Hierarchical {
+			continue
+		}
+		t, err := s.store.TermBySlug(ctx, n, parts[len(parts)-1])
+		if err != nil {
+			continue
+		}
+		if pg, err := s.store.PageByPath(ctx, path); err == nil && (pg.Status == "publish" || pg.Status == "private") {
+			return nil
+		}
+		return t
+	}
+	return nil
 }
 
 // siteTypeHierarchical is links.Builder.TypeHierarchical.

@@ -830,10 +830,14 @@ func (s *Server) pluginStyleTags(where, screen string) template.HTML {
 			}
 		}
 		id := a.Plugin + "-" + a.Asset.Handle
-		fmt.Fprintf(&sb, "<link rel='stylesheet' id='%s-css' href='%s' media='%s' />\n",
-			html.EscapeString(id), html.EscapeString(pluginAssetURL(a.Plugin, a.Asset.Src, a.Version)), html.EscapeString(a.Asset.Media))
+		sb.WriteString(pluginStyleTag(a, id))
 	}
 	return template.HTML(sb.String())
+}
+
+func pluginStyleTag(a plugins.PluginAsset, id string) string {
+	return fmt.Sprintf("<link rel='stylesheet' id='%s-css' href='%s' media='%s' />\n",
+		html.EscapeString(id), html.EscapeString(pluginAssetURL(a.Plugin, a.Asset.Src, a.Version)), html.EscapeString(a.Asset.Media))
 }
 
 // pluginScriptTags returns <script> tags for the scripts plugins enqueued for where, in the head

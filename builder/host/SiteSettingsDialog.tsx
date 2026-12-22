@@ -3,10 +3,10 @@
  * homepage (latest posts or a static page) and additional CSS, the settings the Customizer manages
  * while the builder is off. Also the "Site settings" row of the builder menu (BuilderHost.menuExtra).
  */
-import { useEffect, useRef, useSyncExternalStore } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { Check, ImagePlus, LoaderCircle, Settings2, X } from 'lucide-react'
 import { t } from './i18n'
-import { TOKEN_COLORS, TOKEN_FONTS, type SiteImage, type SiteSettingsController, type TokenColor, type TokenFont } from './site-settings'
+import { DEFAULT_BP, TOKEN_COLORS, TOKEN_FONTS, TOKEN_VALUES, paletteSlug, type DesignTokens, type SiteImage, type SiteSettingsController, type TokenColor, type TokenFont, type TokenGroup } from './site-settings'
 
 const COLOR_LABEL = (): Record<TokenColor, string> => ({ primary: t('Primary'), secondary: t('Secondary'), accent: t('Accent'), text: t('Text'), background: t('Background') })
 const FONT_LABEL = (): Record<TokenFont, string> => ({ heading: t('Headings'), body: t('Body text') })
@@ -35,6 +35,150 @@ export function SiteSettingsMenuRow({ controller, close }: { controller: SiteSet
       <Settings2 size={14} className="text-ink-300" />
       {t('Site settings')}
     </button>
+  )
+}
+
+const GROUP_LABEL = (): Record<TokenGroup, string> => ({
+  heading: t('All headings'),
+  paragraph: t('All paragraphs'),
+  link: t('Links in text'),
+  button: t('All buttons'),
+  text: t('Text sizes'),
+  space: t('Spacing scale'),
+  size: t('Widths'),
+  radius: t('Corner radius'),
+  shadow: t('Shadows'),
+})
+const VALUE_LABEL = (): Record<string, string> => ({
+  'h-color': t('Color'),
+  'h-scale': t('Size factor'),
+  'h-weight': t('Weight'),
+  'h-leading': t('Line height'),
+  'h-tracking': t('Letter spacing'),
+  'h-transform': t('Letter case'),
+  'p-size': t('Size'),
+  'p-leading': t('Line height'),
+  'a-color': t('Color'),
+  'a-decoration': t('Underline'),
+  'btn-radius': t('Corner radius'),
+  'btn-weight': t('Weight'),
+  'btn-size': t('Text size'),
+  'btn-transform': t('Letter case'),
+  narrow: t('Narrow'),
+  content: t('Content'),
+  wide: t('Wide'),
+})
+const EXAMPLE: Record<string, string> = { text: '18px', space: '24px', size: '1160px', radius: '12px', shadow: '0 8px 24px rgba(0,0,0,.12)', 'h-color': '#121418', 'h-scale': '1.1', 'h-leading': '1.1', 'h-tracking': '-0.02em', 'p-size': '17px', 'p-leading': '1.6', 'a-color': 'var(--wb-color-primary)', 'btn-radius': '999px', 'btn-size': '15px' }
+const CHOICES: Record<string, string[]> = {
+  weight: ['300', '400', '500', '600', '700', '800', '900'],
+  transform: ['none', 'uppercase', 'lowercase', 'capitalize'],
+  decoration: ['none', 'underline'],
+}
+
+/** The site's own colours, the global text, link and button styles, the scales and the breakpoints. */
+function TokenGroups({ tokens, edit }: { tokens: DesignTokens; edit: (t: DesignTokens) => void }) {
+  const [name, setName] = useState('')
+  const palette = tokens.palette ?? {}
+  const values = tokens.values ?? {}
+  const bp = tokens.breakpoints ?? DEFAULT_BP
+  const slug = paletteSlug(name)
+  const free = !!slug && !(slug in palette) && !(TOKEN_COLORS as readonly string[]).includes(slug) && Object.keys(palette).length < 24
+  const setColor = (k: string, v: string | null) => {
+    const next = { ...palette }
+    if (v === null) delete next[k]
+    else next[k] = v
+    edit({ ...tokens, palette: next })
+  }
+  const add = () => {
+    if (!free) return
+    setColor(slug, '#4058e3')
+    setName('')
+  }
+  const field = (key: string) => {
+    const [group, rest] = [key.split('-')[0], key.slice(key.indexOf('-') + 1)]
+    const set = (v: string) => edit({ ...tokens, values: { ...values, [key]: v } })
+    const id = `wb-tokval-${key}`
+    return (
+      <div key={key}>
+        <label className={LABEL} htmlFor={id}>
+          {VALUE_LABEL()[key] ?? VALUE_LABEL()[rest] ?? rest.toUpperCase()}
+        </label>
+        {CHOICES[rest] ? (
+          <select id={id} className={FIELD} value={values[key] ?? ''} onChange={(e) => set(e.target.value)}>
+            <option value="">{t('Not set')}</option>
+            {CHOICES[rest].map((o) => (
+              <option key={o} value={o}>
+                {o}
+              </option>
+            ))}
+          </select>
+        ) : (
+          <input id={id} className={FIELD} value={values[key] ?? ''} placeholder={EXAMPLE[key] ?? EXAMPLE[group]} spellCheck={false} onChange={(e) => set(e.target.value)} />
+        )}
+      </div>
+    )
+  }
+  return (
+    <div className="space-y-2" data-wb-token-groups="">
+      <Fold title={t('Color palette')} count={Object.keys(palette).length}>
+        {Object.keys(palette)
+          .sort()
+          .map((k) => (
+            <div key={k} className="flex items-center gap-2">
+              <input type="color" aria-label={k} className="h-9 w-10 shrink-0 cursor-pointer rounded-lg border border-white/12 bg-ink-900" value={HEX6.test(palette[k]) ? palette[k] : '#000000'} onChange={(e) => setColor(k, e.target.value)} />
+              <span className="min-w-0 flex-1 truncate text-[13px] text-ink-100">{k}</span>
+              <input aria-label={t('Value of {name}', { name: k })} className={FIELD + ' !w-32'} value={palette[k]} spellCheck={false} onChange={(e) => setColor(k, e.target.value)} />
+              <button type="button" aria-label={t('Remove {name}', { name: k })} className="grid size-8 shrink-0 place-items-center rounded-lg text-ink-400 hover:bg-white/5 hover:text-ink-100" onClick={() => setColor(k, null)}>
+                <X size={14} />
+              </button>
+            </div>
+          ))}
+        <div className="flex gap-2">
+          <input aria-label={t('New color name')} className={FIELD} value={name} placeholder={t('New color name')} maxLength={40} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), add())} />
+          <button type="button" className={SECONDARY} disabled={!free} onClick={add}>
+            {t('Add')}
+          </button>
+        </div>
+      </Fold>
+      {(['heading', 'paragraph', 'link', 'button', 'text', 'space', 'size', 'radius', 'shadow'] as TokenGroup[]).map((g) => (
+        <Fold key={g} title={GROUP_LABEL()[g]} count={TOKEN_VALUES[g].filter((k) => values[k]).length}>
+          <div className={g === 'shadow' ? 'grid gap-3' : 'grid grid-cols-2 gap-3 sm:grid-cols-3'}>{TOKEN_VALUES[g].map(field)}</div>
+        </Fold>
+      ))}
+      <Fold title={t('Breakpoints')} count={bp.tablet !== DEFAULT_BP.tablet || bp.mobile !== DEFAULT_BP.mobile ? 1 : 0}>
+        <div className="grid grid-cols-2 gap-3">
+          {(['tablet', 'mobile'] as const).map((d) => (
+            <div key={d}>
+              <label className={LABEL} htmlFor={`wb-bp-${d}`}>
+                {d === 'tablet' ? t('Tablet up to (px)') : t('Mobile up to (px)')}
+              </label>
+              <input
+                id={`wb-bp-${d}`}
+                type="number"
+                min={d === 'tablet' ? 768 : 390}
+                max={d === 'tablet' ? 1439 : 767}
+                className={FIELD}
+                value={bp[d] || ''}
+                onChange={(e) => edit({ ...tokens, breakpoints: { ...bp, [d]: Math.round(Number(e.target.value)) || 0 } })}
+              />
+            </div>
+          ))}
+        </div>
+        <p className={HINT}>{t('Tablet 768 to 1439, mobile 390 to 767. They apply to device styles and to parts hidden on a device; the ready-made layouts keep their own.')}</p>
+      </Fold>
+    </div>
+  )
+}
+
+function Fold({ title, count, children }: { title: string; count: number; children: ReactNode }) {
+  return (
+    <details className="rounded-lg border border-white/10">
+      <summary className="flex cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-[13px] font-semibold text-ink-100 outline-none focus-visible:ring-2 focus-visible:ring-accent/60">
+        {title}
+        {count > 0 && <span className="rounded-full bg-accent/20 px-1.5 text-[11px] text-ink-200">{count}</span>}
+      </summary>
+      <div className="space-y-3 border-t border-white/10 p-3">{children}</div>
+    </details>
   )
 }
 
@@ -193,6 +337,7 @@ function Form({ c }: { c: SiteSettingsController }) {
             </div>
           ))}
         </div>
+        {draft.tokens.values && <TokenGroups tokens={draft.tokens} edit={(tokens) => c.edit({ tokens })} />}
         <p className={HINT}>{t('Use them in any color, font or CSS field as var(--wb-color-primary) or var(--wb-font-heading); changing a value here updates every page.')}</p>
       </section>
 

@@ -35,7 +35,7 @@ import (
 // Version is shown in the admin footer and the generator meta tag, sent to Pursae Manager and compared
 // with its core releases. It is a variable so release builds set it:
 // go build -ldflags "-X wpgo/internal/server.Version=0.2.0" ./cmd/wpgo
-var Version = "0.8.8"
+var Version = "0.8.9"
 
 type Server struct {
 	cfg      config.Config
@@ -862,6 +862,7 @@ func (s *Server) links(ctx context.Context) *links.Builder {
 		b.FrontPageID = int64(s.settings.Int("page_on_front"))
 	}
 	b.TypeBase = siteTypeBase                        // public Pursae Custom Fields post types (site.go)
+	b.TaxBase = siteTaxBase                          // public Pursae Custom Fields taxonomies
 	b.LinkFilter = s.golylangLinkFilter(ctx, b.Home) // Golylang: URLs carry their language
 	return b
 }

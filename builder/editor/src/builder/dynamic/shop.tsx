@@ -1,11 +1,12 @@
-import { createElement, useMemo, type CSSProperties, type ReactNode } from 'react'
-import { Image as ImageIcon, Minus, Plus, ShoppingCart, Star } from 'lucide-react'
-import type { DynSettings, DynWidget } from '../types'
+import { Fragment, createElement, useMemo, type CSSProperties, type ReactNode } from 'react'
+import { CircleUserRound, Heart, Image as ImageIcon, Minus, Plus, ShoppingCart, Star } from 'lucide-react'
+import type { DynSettings, DynWidget, ShopCardPart } from '../types'
 import { cn } from '../ui'
 import { liveHref } from '../live/ctx'
 import { LiveMenu } from '../live/ui'
 import { t } from '../i18n'
 import type { DynMode } from './ctx'
+import { SHOP_FILTER_IDS, SHOP_FILTER_LABELS } from './shop-options'
 import { cleanHtml } from './format'
 import type { DynLanguage, DynProduct, DynShop } from './types'
 
@@ -64,7 +65,7 @@ function productsOf(shop: DynShop | null | undefined, d: DynSettings): DynProduc
 
 const Price = ({ html, className }: { html: string; className?: string }) => {
   const safe = useMemo(() => cleanHtml(html), [html])
-  return <span className={cn('wb-price [&_del]:mr-1.5 [&_del]:opacity-60 [&_ins]:no-underline', className)} dangerouslySetInnerHTML={{ __html: safe }} />
+  return <span className={cn('wb-price [&_del]:mr-1.5 [&_del]:opacity-60 [&_ins]:no-underline [&_.screen-reader-text]:sr-only', className)} dangerouslySetInnerHTML={{ __html: safe }} />
 }
 
 function Pic({ p, className, style }: { p: DynProduct | null; className?: string; style?: CSSProperties }) {
@@ -84,6 +85,34 @@ function Button({ children }: { children: ReactNode }) {
   )
 }
 
+/** A product with the widget's own card parts (patch 0055), in their order. */
+function PartsCard({ p, parts, shop }: { p: DynProduct; parts: ShopCardPart[]; shop: DynShop }) {
+  const badge = parts.includes('badge') && p.onSale
+  const cat = shop.categories.find((c) => p.categories.includes(c.id))
+  const one: Record<ShopCardPart, ReactNode> = {
+    image: (
+      <div className="relative w-full">
+        <Pic p={p} className="aspect-square" style={{ borderRadius: 'var(--r-card)' }} />
+        {badge && <SaleBadge className="absolute left-2 top-2" />}
+      </div>
+    ),
+    badge: badge && !parts.includes('image') ? <SaleBadge /> : null,
+    category: cat ? <span className="text-[13px]" style={MUTED}>{cat.name}</span> : null,
+    title: <p className="w-full truncate text-[15px] font-semibold">{p.title}</p>,
+    rating: p.ratingCount > 0 ? <Stars value={p.rating} /> : null,
+    price: <Price html={p.priceHtml} className="text-[14.5px]" />,
+    stock: <span className="text-[13px]" style={MUTED}>{p.inStock ? t('In stock') : t('Out of stock')}</span>,
+    excerpt: <span aria-hidden className="h-2 w-4/5 rounded-full" style={{ background: 'color-mix(in srgb, var(--fg) 8%, transparent)' }} />,
+    button: <Button>{p.addToCartText || t('Add to cart')}</Button>,
+    extras: <Heart size={16} aria-hidden style={MUTED} />,
+  }
+  return (
+    <div className="flex min-w-0 flex-col items-start gap-2">
+      {parts.map((k) => one[k] && <Fragment key={k}>{one[k]}</Fragment>)}
+    </div>
+  )
+}
+
 function Card({ p }: { p: DynProduct }) {
   return (
     <div className="flex min-w-0 flex-col gap-2.5">
@@ -100,12 +129,32 @@ function Card({ p }: { p: DynProduct }) {
   )
 }
 
-function Grid({ items, cols }: { items: DynProduct[]; cols: number }) {
+function Grid({ items, cols, d, shop }: { items: DynProduct[]; cols: number; d?: DynSettings; shop?: DynShop | null }) {
+  const parts = d?.card?.length && shop ? d.card : null
+  const card = (p: DynProduct) => (parts ? <PartsCard key={p.id} p={p} parts={parts} shop={shop!} /> : <Card key={p.id} p={p} />)
+  if (d?.view === 'list')
+    return (
+      <div className="grid gap-6">
+        {items.map((p) => (
+          <div key={p.id} className="max-w-[420px]">
+            {card(p)}
+          </div>
+        ))}
+      </div>
+    )
+  if (d?.view === 'carousel')
+    return (
+      <div className="flex gap-6 overflow-x-auto">
+        {items.map((p) => (
+          <div key={p.id} className="w-[23%] min-w-[200px] shrink-0">
+            {card(p)}
+          </div>
+        ))}
+      </div>
+    )
   return (
     <div className="grid gap-6" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
-      {items.map((p) => (
-        <Card key={p.id} p={p} />
-      ))}
+      {items.map(card)}
     </div>
   )
 }
@@ -155,6 +204,8 @@ function NoProduct({ editing }: { editing: boolean }) {
   )
 }
 
+const viewClass = (d: DynSettings) => (d.view === 'list' || d.view === 'carousel' ? `wb-view-${d.view}` : '')
+
 /** A shop or product widget. `itemId` is the cell id the server reads the settings by. */
 export function ShopWidget({ w, d, m, editing, itemId }: { w: DynWidget; d: DynSettings; m: DynMode; editing: boolean; itemId: string }) {
   const shop = m.ctx.shop ?? null
@@ -170,9 +221,9 @@ export function ShopWidget({ w, d, m, editing, itemId }: { w: DynWidget; d: DynS
   const product = productOf(shop, d)
   switch (w) {
     case 'shop-products': {
-      if (m.ph) return <div className={cn(SHOP, 'wb-products')} {...ph('shop.products')} />
+      if (m.ph) return <div className={cn(SHOP, 'wb-products', viewClass(d))} {...ph('shop.products')} />
       const items = productsOf(shop, d)
-      return items.length ? <Grid items={items} cols={clamp(d.columns, 1, 6, 4)} /> : <p style={MUTED}>{t('No products were found matching your selection.')}</p>
+      return items.length ? <Grid items={items} cols={clamp(d.columns, 1, 6, 4)} d={d} shop={shop} /> : <p style={MUTED}>{t('No products were found matching your selection.')}</p>
     }
     case 'shop-categories': {
       if (m.ph) return <div className={cn(SHOP, 'wb-categories')} {...ph('shop.categories')} />
@@ -209,6 +260,46 @@ export function ShopWidget({ w, d, m, editing, itemId }: { w: DynWidget; d: DynS
         <div className="flex flex-wrap items-center gap-3">
           {d.showPrice && <Price html={product.priceHtml} className="text-[16px] font-semibold" />}
           <Button>{product.addToCartText || t('Add to cart')}</Button>
+        </div>
+      )
+    case 'shop-account': {
+      const body = m.ph ? <div className={cn(SHOP, 'wb-account')} {...ph('shop.account')} /> : <p className="text-[14px]" style={MUTED}>{t('Log in, or the account menu of a signed-in customer.')}</p>
+      if (d.dropdown === false || !m.live) return d.dropdown === false ? body : <CircleUserRound size={22} aria-hidden />
+      return (
+        <LiveMenu
+          label={t('Account')}
+          className="wb-account-menu relative inline-block"
+          summaryClass="inline-flex items-center"
+          panelClass="absolute right-0 top-full z-50 mt-2 w-[260px] max-w-[90vw] p-5 shadow-[0_30px_40px_-30px_rgba(0,0,0,.35)]"
+          panelStyle={{ background: 'var(--bg)', color: 'var(--fg)', borderRadius: 'min(var(--r-card), 14px)' }}
+          icon={<CircleUserRound size={22} aria-hidden />}
+        >
+          {body}
+        </LiveMenu>
+      )
+    }
+    case 'shop-account-page':
+      if (m.ph) return <div className={cn(SHOP, 'wb-account-page')} {...ph('shop.account-page')} />
+      return <StandIn title={t('My account')} hint={t('The sign-in form or the customer’s account shows here on the My account page.')} lines={4} />
+    case 'shop-wishlist':
+      if (m.ph) return <div className={cn(SHOP, 'wb-wishlist')} {...ph('shop.wishlist')} />
+      if (d.list) return <StandIn title={t('Wishlist')} hint={t('The visitor’s saved products show here.')} />
+      return (
+        <span className="inline-flex items-center gap-2 text-[14px]">
+          <Heart size={20} aria-hidden /> {t('Wishlist')}
+        </span>
+      )
+    case 'shop-filters':
+      if (m.ph) return <div className={cn(SHOP, 'wb-filters')} {...ph('shop.filters')} />
+      return (
+        <div className="grid gap-5">
+          {(d.filters?.length ? d.filters : SHOP_FILTER_IDS).map((f) => (
+            <div key={f}>
+              <p className="text-[14.5px] font-semibold">{SHOP_FILTER_LABELS[f]}</p>
+              <span aria-hidden className="mt-2.5 block h-2 w-3/4 rounded-full" style={{ background: 'color-mix(in srgb, var(--fg) 8%, transparent)' }} />
+              <span aria-hidden className="mt-2 block h-2 w-1/2 rounded-full" style={{ background: 'color-mix(in srgb, var(--fg) 8%, transparent)' }} />
+            </div>
+          ))}
         </div>
       )
     case 'shop-cart':
@@ -335,8 +426,8 @@ export function ShopWidget({ w, d, m, editing, itemId }: { w: DynWidget; d: DynS
       if (!product || (!product.onSale && !editing)) return null
       return <SaleBadge />
     case 'shop-archive-products':
-      if (m.ph) return <div className={cn(SHOP, 'wb-archive-products')} {...ph('shop.archive')} />
-      return <Grid items={(shop?.products ?? []).slice(0, 8)} cols={4} />
+      if (m.ph) return <div className={cn(SHOP, 'wb-archive-products', viewClass(d))} {...ph('shop.archive')} />
+      return <Grid items={(shop?.products ?? []).slice(0, 8)} cols={4} d={d} shop={shop} />
     case 'shop-archive-title': {
       const tag = tagOf(d, 'h1')
       if (m.ph) return createElement(tag, { className: 'woocommerce-products-header__title page-title', ...ph('shop.archive-title') })

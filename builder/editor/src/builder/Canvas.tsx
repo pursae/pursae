@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type DragEvent, type MouseEvent as ReactMouseEvent, type ReactNode, type PointerEvent as RPointerEvent } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
-import { ArrowDown, ArrowUp, Copy, Eye, EyeOff, GripHorizontal, LayoutGrid, LayoutTemplate, Pencil, Plus, Trash2, X } from 'lucide-react'
+import { ArrowDown, ArrowUp, Copy, Eye, EyeOff, Files, GripHorizontal, LayoutGrid, LayoutTemplate, Pencil, Plus, Trash2, X } from 'lucide-react'
 import { CORNERS, KINDS, isPinned, isSlot, createLayout, getBox, paletteVars } from './data'
 import { LayoutPicker } from './LayoutPicker'
 import { siteFontVars, useDocFonts } from './fonts'
@@ -551,6 +551,7 @@ function EmptyPage({ index }: { index: number }) {
   const choices = [
     { key: 'ready', icon: LayoutTemplate, title: t('Add a ready-made section'), text: t('A heading with a picture, features, prices, contact… Pick one and change its words.'), run: readyMade, primary: true },
     { key: 'design', icon: LayoutGrid, title: t('Choose a design'), text: t('Headers, heroes, footers and whole page parts with a preview.'), run: () => openLibrary({ mode: 'add', index }) },
+    ...(hostTemplate() ? [] : [{ key: 'page', icon: Files, title: t('Start from a ready-made page'), text: t('About, services, prices, contact, FAQ… A whole page to change to your own.'), run: () => openLibrary({ mode: 'add', index, view: 'pages' }) }]),
     { key: 'empty', icon: Plus, title: t('Start with an empty box'), text: t('Build the section yourself: put headings, text, pictures and buttons in it.'), run: () => b.setPicker({ index, step: 'type' }) },
   ]
   return (
@@ -574,7 +575,7 @@ function EmptyPage({ index }: { index: number }) {
           <h2 className="text-[26px] font-semibold tracking-[-0.01em] text-[#16171a]">{active ? t('Drop here') : t('This page is empty')}</h2>
           <p className="mx-auto mt-2 max-w-[520px] text-[15px] leading-relaxed text-[#50575e]">{t('Start with a ready-made section and change its words and pictures, or build your own.')}</p>
         </div>
-        <div className="grid w-full gap-3 @2xl:grid-cols-3">
+        <div className={cn('grid w-full gap-3', choices.length > 3 ? '@2xl:grid-cols-2 @5xl:grid-cols-4' : '@2xl:grid-cols-3')}>
           {choices.map((c) => (
             <button
               key={c.key}

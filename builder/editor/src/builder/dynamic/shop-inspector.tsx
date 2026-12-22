@@ -5,7 +5,9 @@ import { Toggle, cn } from '../ui'
 import { Ctl, Panel, Select, Slider, inputCls } from '../StudioPanel'
 import { t } from '../i18n'
 import { useDynamic } from './ctx'
+import { ArrowDown, ArrowUp } from 'lucide-react'
 import { DYN_DEFS, isDynWidget } from './model'
+import { SHOP_CARD_DEFAULT, SHOP_CARD_LABELS, SHOP_FILTER_IDS, SHOP_FILTER_LABELS } from './shop-options'
 
 /* Inspector of the Pursae Commerce widgets and the language switcher (contract §11.12). */
 
@@ -35,6 +37,37 @@ function IdList({ value, onChange, placeholder }: { value: string; onChange: (v:
       onKeyDown={(e) => e.key === 'Enter' && commit()}
       className={cn(inputCls, 'w-[150px]')}
     />
+  )
+}
+
+/** Checkboxes of an ordered list: the chosen ones first, each movable. */
+function OrderedPicks<K extends string>({ labels, value, onChange }: { labels: Record<K, string>; value: K[]; onChange: (v: K[]) => void }) {
+  const all = Object.keys(labels) as K[]
+  const swap = (i: number, j: number) => onChange(value.map((x, k) => (k === i ? value[j] : k === j ? value[i] : x)))
+  return (
+    <div className="space-y-0.5">
+      {[...value, ...all.filter((k) => !value.includes(k))].map((k) => {
+        const i = value.indexOf(k)
+        return (
+          <div key={k} className="flex h-7 items-center gap-1 text-[12px] text-ink-200">
+            <label className="flex min-w-0 flex-1 items-center gap-2">
+              <input type="checkbox" checked={i >= 0} onChange={() => onChange(i >= 0 ? value.filter((x) => x !== k) : [...value, k])} className="accent-[var(--color-accent)]" />
+              <span className="truncate">{labels[k]}</span>
+            </label>
+            {i >= 0 && (
+              <>
+                <button type="button" aria-label={t('Move up')} disabled={!i} onClick={() => swap(i - 1, i)} className="grid size-6 place-items-center rounded text-ink-500 hover:text-ink-200 disabled:opacity-30">
+                  <ArrowUp size={12} />
+                </button>
+                <button type="button" aria-label={t('Move down')} disabled={i === value.length - 1} onClick={() => swap(i, i + 1)} className="grid size-6 place-items-center rounded text-ink-500 hover:text-ink-200 disabled:opacity-30">
+                  <ArrowDown size={12} />
+                </button>
+              </>
+            )}
+          </div>
+        )
+      })}
+    </div>
   )
 }
 
@@ -173,6 +206,45 @@ export function ShopCellPanel({ s, item }: { s: Section; item: Item }) {
         <Ctl label={t('Tag IDs')}>
           <IdList value={d.tags ?? ''} onChange={(v) => set({ tags: v || undefined })} />
         </Ctl>
+      )}
+      {(w === 'shop-products' || w === 'shop-archive-products') && (
+        <>
+          <Ctl label={t('View')}>
+            <Select
+              value={d.view ?? 'grid'}
+              onChange={(v) => set({ view: v === 'grid' ? undefined : v })}
+              options={[
+                { value: 'grid', label: t('Grid') },
+                { value: 'list', label: t('List') },
+                { value: 'carousel', label: t('Carousel') },
+              ]}
+            />
+          </Ctl>
+          <Ctl label={t('Design the card')}>
+            <Toggle on={!!d.card?.length} onChange={(v) => set({ card: v ? [...SHOP_CARD_DEFAULT] : undefined })} />
+          </Ctl>
+          {!!d.card?.length && <OrderedPicks labels={SHOP_CARD_LABELS} value={d.card} onChange={(v) => v.length && set({ card: v })} />}
+        </>
+      )}
+      {w === 'shop-filters' && (
+        <>
+          <OrderedPicks labels={SHOP_FILTER_LABELS} value={d.filters?.length ? d.filters : SHOP_FILTER_IDS} onChange={(v) => v.length && set({ filters: v })} />
+          <Hint>{t('The filters work on the shop and on product categories. A filter with nothing to choose is hidden.')}</Hint>
+        </>
+      )}
+      {w === 'shop-account' && (
+        <Ctl label={t('Open from an icon')}>
+          <Toggle on={d.dropdown !== false} onChange={(v) => set({ dropdown: v })} />
+        </Ctl>
+      )}
+      {w === 'shop-account-page' && <Hint>{t('Shows the account on the My account page only. Design the My account page around it.')}</Hint>}
+      {w === 'shop-wishlist' && (
+        <>
+          <Ctl label={t('Show the whole list')}>
+            <Toggle on={!!d.list} onChange={(v) => set({ list: v })} />
+          </Ctl>
+          <Hint>{t('Needs the Wishlist extension of Pursae Commerce.')}</Hint>
+        </>
       )}
       {PRODUCT_WIDGETS.has(w) && (
         <>

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore } from 'react'
+import { isSavedPage, packPage } from './variants/pages'
 import { AnimatePresence, MotionConfig, motion } from 'motion/react'
 import { ChevronLeft, ChevronRight, X } from 'lucide-react'
 import { BasicPanel } from './BasicPanel'
@@ -203,7 +204,7 @@ export default function Builder() {
       if (p.items && !p.section) section = { ...section, items: p.items.map((it, i) => ({ ...section.items[i % Math.max(1, section.items.length)], ...it, id: uid('i') })) }
       if (p.variant && !p.section) section = applyVariant(section, p.variant)
       // A dynamic widget added to the page: a one-cell container holding it.
-      if (isDynWidget(p.cell) && section.kind === 'layout' && section.items[0]) section = { ...section, items: [{ ...section.items[0], title: p.cell, text: '', dyn: dynDefaults(p.cell) }, ...section.items.slice(1)] }
+      if (isDynWidget(p.cell) && section.kind === 'layout' && section.items[0]) section = { ...section, items: [{ ...section.items[0], title: p.cell, text: '', dyn: p.dyn ?? dynDefaults(p.cell) }, ...section.items.slice(1)] }
       dispatch({ type: 'insert', section, index: at })
       setFlags((f) => ({ ...f, section: true }))
       setInsertAt(null)
@@ -332,6 +333,18 @@ export default function Builder() {
     },
     [doc, notify],
   )
+  const savePage = useCallback(
+    (name: string) => {
+      const section = packPage(doc, name)
+      if (!section) return false
+      setSaved((list) => [{ id: `${Date.now()}`, name, section }, ...list])
+      notify(t('Saved to your page templates as “{v}”', { v: name }))
+      return true
+    },
+    [doc, notify],
+  )
+  const savedSections = useMemo(() => saved.filter((c) => !isSavedPage(c)), [saved])
+  const savedPages = useMemo(() => saved.filter(isSavedPage), [saved])
   const removeSaved = useCallback((id: string) => setSaved((l) => l.filter((x) => x.id !== id)), [])
   const scrollTo = useCallback((id: string) => setScrollReq({ id, n: Date.now() }), [])
   const resetPage = useCallback(() => {
@@ -508,8 +521,10 @@ export default function Builder() {
       styleClipboard,
       copyStyle,
       pasteStyle,
-      saved,
+      saved: savedSections,
       saveComponent,
+      savedPages,
+      savePage,
       removeSaved,
       menu,
       setMenu,
@@ -526,7 +541,7 @@ export default function Builder() {
       setMilestone,
       resetPage,
     }),
-    [doc, history, mode, setMode, device, preview, selection, select, picks, pick, pickAll, runOnPicks, view, setView, hoverSection, activeField, focusReq, scrollReq, basicView, studioTab, picker, boxHint, insertAt, dragging, drop, add, remove, notify, structureOpen, publishState, publishedRev, pageJson, publishedPageJson, hostPending, publish, clipboard, copySection, pasteSection, styleClipboard, copyStyle, pasteStyle, saved, saveComponent, removeSaved, menu, paletteOpen, dialog, page, saveState, pageStatus, scrollTo, milestones, setMilestone, resetPage],
+    [doc, history, mode, setMode, device, preview, selection, select, picks, pick, pickAll, runOnPicks, view, setView, hoverSection, activeField, focusReq, scrollReq, basicView, studioTab, picker, boxHint, insertAt, dragging, drop, add, remove, notify, structureOpen, publishState, publishedRev, pageJson, publishedPageJson, hostPending, publish, clipboard, copySection, pasteSection, styleClipboard, copyStyle, pasteStyle, savedSections, saveComponent, savedPages, savePage, removeSaved, menu, paletteOpen, dialog, page, saveState, pageStatus, scrollTo, milestones, setMilestone, resetPage],
   )
 
   const panelOpen = !preview && !collapsed

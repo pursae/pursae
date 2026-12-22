@@ -69,6 +69,7 @@ export const routes = {
   /** Pursae SEO's own route (plugin namespace seogo/v1, not web-builder/v2). */
   seoMeta: (id: number) => `seogo/v1/meta/${id}`,
   previewContext: () => 'web-builder/v2/preview-context',
+  pluginWidgetRender: () => 'web-builder/v2/plugin-widgets/render',
   /** PUT {trust: boolean} → KitTrustResponse: the user always runs (or no longer) the kit's scripts. */
   kitTrust: (slug: string) => `web-builder/v2/kits/${encodeURIComponent(slug)}/trust`,
   media: () => 'wp/v2/media',
@@ -421,6 +422,39 @@ export interface Boot {
   scriptCode?: Record<string, string[]>
   /** The user has unfiltered_html: the editor may run a design's scripts, and the user may trust a kit. */
   canRunScripts?: boolean
+  /** Web Builder widgets of the active plugins (the widget panel lists them); absent from an older server. */
+  pluginWidgets?: PluginWidget[]
+}
+
+/** A control of a plugin widget (the plugin's SettingsField). */
+export interface PluginWidgetControl {
+  id: string
+  label: string
+  type: string
+  description?: string
+  placeholder?: string
+  default?: unknown
+  options?: { value: string; label: string }[]
+  min?: number
+  max?: number
+  rows?: number
+}
+
+/** A Web Builder widget a plugin registered (GET plugin-widgets). */
+export interface PluginWidget {
+  /** <plugin slug>/<id> */
+  type: string
+  plugin: string
+  title: string
+  description: string
+  /** a dashicon name without the prefix */
+  icon: string
+  /** panel heading, '' = the general plugin group */
+  category?: string
+  version?: string
+  controls: PluginWidgetControl[]
+  /** the widget's own stylesheets, for the canvas */
+  styles?: string[]
 }
 
 /** PUT routes.kitTrust(slug) answer. */
@@ -703,20 +737,32 @@ export type PageLayout = 'site' | 'canvas'
 
 export const DYN_WIDGETS = [
   'site-logo', 'site-title', 'site-tagline', 'nav-menu', 'search-form', 'copyright',
-  'post-title', 'post-content', 'post-excerpt', 'post-image', 'post-meta', 'post-terms', 'post-date', 'post-author', 'author-box', 'post-nav', 'post-comments',
+  'post-title', 'post-content', 'post-excerpt', 'post-image', 'post-meta', 'post-terms', 'post-date', 'post-author', 'author-box', 'post-nav', 'post-comments', 'custom-field',
   'archive-title', 'archive-desc', 'search-query', 'pagination',
-  'language-switcher',
-  'shop-products', 'shop-categories', 'shop-add-to-cart', 'shop-cart', 'shop-mini-cart', 'shop-notices', 'shop-cart-page', 'shop-checkout-page',
+  'breadcrumbs', 'language-switcher', 'plugin-widget',
+  'dual-heading', 'dual-button', 'team', 'counter', 'circle-progress', 'star-rating', 'social-share', 'before-after', 'toc', 'flip-box', 'data-table', 'icon-box', 'toggle', 'logo-carousel', 'content-carousel',
+  'shop-products', 'shop-categories', 'shop-add-to-cart', 'shop-cart', 'shop-mini-cart', 'shop-notices', 'shop-cart-page', 'shop-checkout-page', 'shop-account', 'shop-account-page', 'shop-wishlist',
   'product-title', 'product-images', 'product-price', 'product-add-to-cart', 'product-rating', 'product-stock', 'product-meta', 'product-short-desc', 'product-content', 'product-tabs', 'product-related', 'product-upsells', 'product-sale-badge',
-  'shop-archive-products', 'shop-archive-title', 'shop-archive-desc', 'shop-breadcrumb',
+  'shop-archive-products', 'shop-archive-title', 'shop-archive-desc', 'shop-breadcrumb', 'shop-filters',
 ] as const
 export type DynWidget = (typeof DYN_WIDGETS)[number]
 
+/** One entry of a content widget (DynSettings.rows). */
+export interface DynRow {
+  title?: string
+  text?: string
+  image?: string
+  href?: string
+}
+
+/** Networks of a social-share widget. */
+export const SHARE_NETWORKS = ['facebook', 'x', 'linkedin', 'whatsapp', 'telegram', 'pinterest', 'reddit', 'email'] as const
+
 /** Pursae Commerce widgets (contract §11.12); their settings are read from the stored doc via data-wb-item. */
 export const SHOP_WIDGETS = [
-  'shop-products', 'shop-categories', 'shop-add-to-cart', 'shop-cart', 'shop-mini-cart', 'shop-notices', 'shop-cart-page', 'shop-checkout-page',
+  'shop-products', 'shop-categories', 'shop-add-to-cart', 'shop-cart', 'shop-mini-cart', 'shop-notices', 'shop-cart-page', 'shop-checkout-page', 'shop-account', 'shop-account-page', 'shop-wishlist',
   'product-title', 'product-images', 'product-price', 'product-add-to-cart', 'product-rating', 'product-stock', 'product-meta', 'product-short-desc', 'product-content', 'product-tabs', 'product-related', 'product-upsells', 'product-sale-badge',
-  'shop-archive-products', 'shop-archive-title', 'shop-archive-desc', 'shop-breadcrumb',
+  'shop-archive-products', 'shop-archive-title', 'shop-archive-desc', 'shop-breadcrumb', 'shop-filters',
 ] as const satisfies readonly DynWidget[]
 export type CellType = '' | 'heading' | 'text' | 'button' | 'image' | 'layout' | DynWidget
 
@@ -743,6 +789,38 @@ export interface DynSettings {
   button?: string
   /** ≤ 200 characters */
   empty?: string
+  /** custom-field: the field name, /^[A-Za-z0-9_-]{1,64}$/ */
+  field?: string
+  /** custom-field (default text) */
+  as?: 'text' | 'html' | 'image' | 'link' | 'button'
+  /** custom-field: text after the value, ≤ 60 characters */
+  suffix?: string
+  /** plugin-widget: <plugin slug>/<widget id> */
+  plugin?: string
+  /** plugin-widget: control id → value */
+  settings?: Record<string, string | number | boolean>
+  /** Content widgets (patch 0053): the main text, ≤ 300 characters */
+  text?: string
+  /** the highlighted part of the text, or the unit after a number, ≤ 300 */
+  accent?: string
+  /** a line under the text, ≤ 1000 */
+  sub?: string
+  /** people, buttons, photos or faces, ≤ 50 */
+  rows?: DynRow[]
+  /** counter, circle progress, star rating */
+  value?: number
+  /** circle progress, star rating: the full value; toc: the deepest heading level (2–4) */
+  max?: number
+  /** social-share */
+  networks?: string[]
+  /** icon-box: an icon name or an image URL */
+  icon?: string
+  /** icon-box */
+  hover?: 'none' | 'lift' | 'border' | 'fill'
+  /** carousels: seconds per step, 0 = off, ≤ 60 */
+  autoplay?: number
+  /** data-table: a line per row, cells separated by |; the first line is the heading, ≤ 20000 */
+  table?: string
   /** language-switcher: a select; shop-cart: the mini cart in a disclosure panel */
   dropdown?: boolean
   /** language-switcher */
@@ -775,10 +853,21 @@ export interface DynSettings {
   showTotal?: boolean
   /** product-images: false = the featured image only */
   gallery?: boolean
+  /** shop-products, shop-archive-products: the card's parts in order; empty = the store's card */
+  card?: (typeof SHOP_CARD_PARTS)[number][]
+  /** the same widgets (default grid) */
+  view?: (typeof SHOP_VIEWS)[number]
+  /** shop-filters, in order; empty = all */
+  filters?: (typeof SHOP_FILTERS)[number][]
+  /** shop-wishlist: the list itself instead of a link */
+  list?: boolean
 }
 
 export const SHOP_SOURCES = ['recent', 'featured', 'sale', 'best-selling', 'top-rated', 'ids'] as const
 export const SHOP_ORDER_BYS = ['date', 'title', 'price', 'price-desc', 'popularity', 'rating', 'rand', 'menu_order'] as const
+export const SHOP_CARD_PARTS = ['image', 'badge', 'category', 'title', 'rating', 'price', 'stock', 'excerpt', 'button', 'extras'] as const
+export const SHOP_VIEWS = ['grid', 'list', 'carousel'] as const
+export const SHOP_FILTERS = ['active', 'search', 'categories', 'price', 'attributes', 'rating', 'stock'] as const
 export const SHOP_LIMITS = { maxColumns: 6, maxLimit: 24, maxIds: 24 } as const
 export const SHOP_IDS_PATTERN = /^[1-9][0-9]{0,18}(,[1-9][0-9]{0,18}){0,23}$/
 
@@ -787,6 +876,8 @@ export const DYN_FORMAT_PATTERN = /^[A-Za-z ,.:/-]{1,32}$/
 
 /** Section.content keys of a 'loop' section (all strings); card = items[0].sub, grid = section.grid. */
 export interface LoopContent {
+  /** how the cards are laid out, default grid */
+  view?: 'grid' | 'list' | 'carousel' | 'timeline'
   source?: 'main' | 'query' | 'related'
   postType?: string
   /** '1'…'24' */
@@ -828,6 +919,7 @@ export const DYN_ATTR = {
   sep: 'data-wb-sep',
   words: 'data-wb-words',
   field: 'data-wb-field',
+  match: 'data-wb-match',
   search: 'data-wb-search',
   item: 'data-wb-item',
 } as const
@@ -845,6 +937,8 @@ export const SLOTS = {
   'menu.label': 'text',
   'menu.url': 'attr',
   'menu.link': 'attr',
+  'post.match': 'text',
+  'site.breadcrumbs': 'html',
   'post.field': 'text',
   'post.field-url': 'attr',
   'post.field-html': 'html',
@@ -873,6 +967,7 @@ export const SLOTS = {
   'search.count': 'text',
   'loop.pagination': 'html',
   'site.languages': 'html',
+  'plugin.widget': 'html',
   'shop.archive-title': 'text',
   'shop.cart-url': 'attr',
   'shop.checkout-url': 'attr',
@@ -887,6 +982,10 @@ export const SLOTS = {
   'shop.mini-cart': 'html',
   'shop.cart-page': 'html',
   'shop.checkout-page': 'html',
+  'shop.account': 'html',
+  'shop.account-page': 'html',
+  'shop.wishlist': 'html',
+  'shop.filters': 'html',
   'product.title': 'text',
   'product.on-sale': 'text',
   'product.sku': 'text',
@@ -937,6 +1036,20 @@ export interface DynPost {
   terms: Record<string, { name: string; url: string }[]>
   commentsCount: number
   commentsUrl: string
+  /** Custom fields a custom-field widget can show; absent without any. */
+  fields?: DynField[]
+}
+
+/** One custom field of a DynPost (Pursae Custom Fields). */
+export interface DynField {
+  name: string
+  label: string
+  type: string
+  /** plain text value, '' when unset */
+  text: string
+  url: string
+  /** sanitized markup of a text value */
+  html: string
 }
 
 export interface DynMenuItem {
@@ -1063,6 +1176,8 @@ export interface TaxonomyInfo {
 export type PopupTrigger = 'load' | 'scroll' | 'exit' | 'click'
 export type PopupFrequency = 'always' | 'session' | 'once' | 'days'
 export type PopupPosition = 'center' | 'top' | 'bottom'
+export type PopupLayout = 'modal' | 'slide-left' | 'slide-right' | 'fullscreen' | 'notification'
+export type PopupAnimation = 'none' | 'fade' | 'slide' | 'zoom'
 export interface PopupSettings {
   trigger: PopupTrigger
   /** seconds, 0…POPUP_LIMITS.maxDelay */
@@ -1081,6 +1196,10 @@ export interface PopupSettings {
   width: number
   overlay: boolean
   afterConsent: boolean
+  layout: PopupLayout
+  animation: PopupAnimation
+  /** no × button; ignored unless a click on the backdrop closes the popup */
+  hideClose: boolean
 }
 export const POPUP_LIMITS = { maxDelay: 300, maxDays: 365, minWidth: 200, maxWidth: 1600 } as const
 export const POPUP_SELECTOR_PATTERN = /^[#.][A-Za-z_][A-Za-z0-9_-]{0,63}$/
@@ -1117,6 +1236,8 @@ export interface SiteBoot {
   classes?: Record<string, { label?: string; v: { bp: string; st: string; p: Record<string, string> }[] }>
   /** The user may change the global classes (edit_theme_options). */
   classesEditable?: boolean
+  /** The design tokens: the canvas's CSS, the variables fields offer, the breakpoints (also site-settings `tokens_view`). */
+  tokens?: { css: string; vars: { group: string; name: string; value: string }[]; breakpoints: { tablet: number; mobile: number } }
   postTypes: PostTypeInfo[]
   taxonomies: TaxonomyInfo[]
   /** The site's roles, for the audience rules (user/role/<slug>). */

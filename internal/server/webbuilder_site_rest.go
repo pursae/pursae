@@ -35,6 +35,7 @@ type wbSiteSettings struct {
 	PageForPosts    int64        `json:"page_for_posts"`
 	CustomCSS       string       `json:"custom_css"`
 	Tokens          wbTokens     `json:"tokens"`
+	TokensView      wbTokensBoot `json:"tokens_view"`
 	// SiteStyle: the site style designs can follow (webbuilder_site_style.go), null while none was
 	// saved. StyleOutdated: designs that follow it and still show an older style (Regenerate pages).
 	SiteStyle     *webbuilder.SiteSettings `json:"site_style"`
@@ -65,6 +66,7 @@ func (s *Server) wbSiteSettingsView(c *gin.Context, u *store.User) wbSiteSetting
 		PageForPosts:    int64(s.settings.Int("page_for_posts")),
 		CustomCSS:       modString(mods, "custom_css", ""),
 		Tokens:          s.wbSiteTokens(),
+		TokensView:      wbTokensView(s.wbSiteTokens()),
 		SiteStyle:       s.wbSiteStyle(),
 		StyleOutdated:   s.wbSiteStyleFollowers(c),
 		Pages:           []wbSitePage{},
@@ -95,7 +97,7 @@ func (s *Server) wbRESTSiteSettings(c *gin.Context, _ *restRequest) {
 
 // wbRESTSiteSettingsSave is PUT site-settings: a partial object of blogname, blogdescription,
 // site_icon (attachment id, 0 removes), custom_logo, show_on_front, page_on_front, page_for_posts and
-// custom_css, plus tokens ({colors, fonts}: the design tokens, webbuilder_tokens.go) and site_style (the
+// custom_css, plus tokens ({colors, fonts, palette, values, breakpoints}: the design tokens, webbuilder_tokens.go) and site_style (the
 // site style designs follow, null removes it: webbuilder_site_style.go). It answers with the new state.
 func (s *Server) wbRESTSiteSettingsSave(c *gin.Context, r *restRequest) {
 	u := wbUser(c, "edit_theme_options")
@@ -114,9 +116,16 @@ func (s *Server) wbRESTSiteSettingsSave(c *gin.Context, r *restRequest) {
 	values := map[string]string{}
 	var tokens *wbTokens
 	if tv, ok := in["tokens"]; ok {
-		var t wbTokens
+		t := s.wbSiteTokens() // a group the client does not send stays
+		var sent map[string]json.RawMessage
+		_ = json.Unmarshal(tv, &sent)
+		for group, m := range map[string]*map[string]string{"colors": &t.Colors, "fonts": &t.Fonts, "palette": &t.Palette, "values": &t.Values} {
+			if _, ok := sent[group]; ok {
+				*m = nil // a sent group replaces the stored one
+			}
+		}
 		if err := json.Unmarshal(tv, &t); err != nil {
-			restErr(c, http.StatusBadRequest, "rest_invalid_param", "tokens must be an object of colors and fonts.", map[string]any{"key": "tokens"})
+			restErr(c, http.StatusBadRequest, "rest_invalid_param", "tokens must be an object of colors, fonts, palette, values and breakpoints.", map[string]any{"key": "tokens"})
 			return
 		}
 		tokens = &t

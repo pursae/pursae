@@ -7,6 +7,7 @@
  * State lives in SiteSettingsController (SiteSettingsDialog.tsx draws it); the "Site settings" row of
  * the builder menu (BuilderHost.menuExtra, patch 0014) only calls open().
  */
+import type { DesignTokensView } from '@/builder/designTokens'
 import type { MediaAsset } from '@/builder/host'
 import { t } from './i18n'
 import type { RestClient } from './rest'
@@ -31,17 +32,56 @@ export interface SitePage {
 export interface DesignTokens {
   colors: Partial<Record<TokenColor, string>>
   fonts: Partial<Record<TokenFont, string>>
+  /** The site's own colours, --wb-color-<slug>. */
+  palette?: Record<string, string>
+  /** Scales and global text, link and button styles (TOKEN_VALUES), --wb-<key>. */
+  values?: Record<string, string>
+  /** The widest tablet and mobile (px) of device styles. */
+  breakpoints?: { tablet: number; mobile: number }
 }
 export const TOKEN_COLORS = ['primary', 'secondary', 'accent', 'text', 'background'] as const
 export const TOKEN_FONTS = ['heading', 'body'] as const
+/** The names of DesignTokens.values, by group (Go: wbTokenSpecs). */
+export const TOKEN_VALUES = {
+  text: ['text-sm', 'text-md', 'text-lg', 'text-xl', 'text-2xl'],
+  space: ['space-xs', 'space-sm', 'space-md', 'space-lg', 'space-xl'],
+  size: ['size-narrow', 'size-content', 'size-wide'],
+  radius: ['radius-sm', 'radius-md', 'radius-lg'],
+  shadow: ['shadow-sm', 'shadow-md', 'shadow-lg'],
+  heading: ['h-color', 'h-scale', 'h-weight', 'h-leading', 'h-tracking', 'h-transform'],
+  paragraph: ['p-size', 'p-leading'],
+  link: ['a-color', 'a-decoration'],
+  button: ['btn-radius', 'btn-weight', 'btn-size', 'btn-transform'],
+} as const
+export type TokenGroup = keyof typeof TOKEN_VALUES
+export const DEFAULT_BP = { tablet: 1023, mobile: 639 }
+
+/** A colour's name as a CSS name: "Brand Blue" → "brand-blue"; "" when nothing usable is left. */
+export const paletteSlug = (name: string) =>
+  name
+    .toLowerCase()
+    .replace(/ı/g, 'i')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^[^a-z]+|-+$/g, '')
+    .slice(0, 32)
 export type TokenColor = (typeof TOKEN_COLORS)[number]
 export type TokenFont = (typeof TOKEN_FONTS)[number]
 
-const tokensOf = (x?: DesignTokens | null): DesignTokens => ({ colors: { ...(x?.colors ?? {}) }, fonts: { ...(x?.fonts ?? {}) } })
+const tokensOf = (x?: DesignTokens | null): DesignTokens => ({
+  colors: { ...(x?.colors ?? {}) },
+  fonts: { ...(x?.fonts ?? {}) },
+  // Absent on an older server, which would refuse nothing but keep nothing either.
+  ...(x?.palette ? { palette: { ...x.palette } } : {}),
+  ...(x?.values ? { values: { ...x.values } } : {}),
+  ...(x?.breakpoints ? { breakpoints: { ...x.breakpoints } } : {}),
+})
 const tokensKey = (x?: DesignTokens | null) => {
   const n = tokensOf(x)
   const pick = (o: Record<string, string | undefined>, keys: readonly string[]) => keys.map((k) => (o[k] ?? '').trim())
-  return JSON.stringify([pick(n.colors, TOKEN_COLORS), pick(n.fonts, TOKEN_FONTS)])
+  const all = (o: Record<string, string> = {}) => Object.keys(o).sort().map((k) => [k, o[k].trim()]).filter(([, v]) => v)
+  return JSON.stringify([pick(n.colors, TOKEN_COLORS), pick(n.fonts, TOKEN_FONTS), all(n.palette), all(n.values), n.breakpoints?.tablet, n.breakpoints?.mobile])
 }
 
 /** GET site-settings. */
@@ -59,6 +99,8 @@ export interface SiteSettings {
   can_upload: boolean
   /** Absent on an older server. */
   tokens?: DesignTokens
+  /** What the canvas and the fields use of the stored tokens. */
+  tokens_view?: DesignTokensView
   /** The site style designs follow (site-style.ts); null while none was saved. Absent on an older server. */
   site_style?: Record<string, unknown> | null
   /** Designs that follow the site style and still show an older one. */
@@ -96,6 +138,8 @@ export interface SiteSettingsDeps {
   rest: RestClient
   /** Opens the media library (host.media.pick); absent = no library button. */
   pickImage?: () => Promise<MediaAsset | null>
+  /** The saved tokens, for the canvas. */
+  onTokens?: (v: DesignTokensView) => void
 }
 
 const draftOf = (d: SiteSettings): SiteDraft => ({
@@ -212,6 +256,7 @@ export class SiteSettingsController {
     this.set({ saving: true, error: '', saved: false })
     try {
       const r = await this.d.rest.request<SiteSettings>('PUT', siteSettingsRoute(), { json: body })
+      if (r.data.tokens_view) this.d.onTokens?.(r.data.tokens_view)
       const next = draftOf(r.data)
       const latest = this.state.draft
       if (latest) {

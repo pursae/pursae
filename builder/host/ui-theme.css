@@ -1,0 +1,120 @@
+/*
+ * Light mode of the editor interface (ui-theme.ts sets data-wb-ui on <html>). The interface draws with
+ * the theme tokens, so light mode swaps the tokens: the ink scale is reversed and `white`, which the
+ * interface uses for text, lines and hover tints, becomes a dark ink.
+ */
+html[data-wb-ui='light'] {
+  color-scheme: light;
+  --color-ink-950: #e6e8ec;
+  --color-ink-900: #ffffff;
+  --color-ink-850: #f5f6f8;
+  --color-ink-800: #eef0f3;
+  --color-ink-750: #e6e8ec;
+  --color-ink-700: #d9dce2;
+  --color-ink-600: #a3a8b3;
+  --color-ink-500: #676c77;
+  --color-ink-400: #565b66;
+  --color-ink-300: #444852;
+  --color-ink-200: #2d3038;
+  --color-ink-100: #191b20;
+  --color-white: #14161a;
+  --color-accent-soft: #3554d1;
+  --color-red-200: #991b1b;
+  --color-red-300: #b91c1c;
+  --color-amber-100: #78350f;
+  --color-amber-200: #854d0e;
+  --color-amber-300: #92400e;
+  --color-emerald-300: #047857;
+  --color-sky-300: #0369a1;
+  --color-violet-300: #6d28d9;
+}
+html[data-wb-ui='light'] body {
+  background: var(--color-ink-950);
+  color: var(--color-ink-100);
+}
+
+/* Parts that keep the original colours: the page itself, white cards, and the dark toolbars and code
+   fields drawn with fixed colours. */
+html[data-wb-ui='light']
+  :is(
+    .cv,
+    .bg-white,
+    .bg-\[\#1d2327\],
+    .bg-\[\#101216\],
+    .bg-\[\#111214\],
+    .bg-black\/75,
+    .bg-black\/80,
+    :has(> [data-wb-code-gutter])
+  ) {
+  color-scheme: dark;
+  --color-ink-950: #0c0d0f;
+  --color-ink-900: #131417;
+  --color-ink-850: #17181c;
+  --color-ink-800: #1c1d22;
+  --color-ink-750: #22242a;
+  --color-ink-700: #2a2c33;
+  --color-ink-600: #393c45;
+  --color-ink-500: #5b5f6a;
+  --color-ink-400: #8a8f9a;
+  --color-ink-300: #b1b5be;
+  --color-ink-200: #d7d9de;
+  --color-ink-100: #eef0f3;
+  --color-white: #fff;
+  --color-accent-soft: #93abff;
+  --color-red-200: oklch(88.5% 0.062 18.334);
+  --color-red-300: oklch(80.8% 0.114 19.571);
+  --color-amber-100: oklch(96.2% 0.059 95.617);
+  --color-amber-200: oklch(92.4% 0.12 95.746);
+  --color-amber-300: oklch(87.9% 0.169 91.605);
+  --color-emerald-300: oklch(84.5% 0.143 164.978);
+  --color-sky-300: oklch(82.8% 0.111 230.318);
+  --color-violet-300: oklch(81.1% 0.111 293.571);
+}
+html[data-wb-ui='light'] :is(.cv, .bg-white) {
+  color-scheme: light;
+}
+html[data-wb-ui='light'] :has(> [data-wb-code-gutter]) {
+  background: #14161a;
+}
+
+/* White text on a filled button stays white. */
+html[data-wb-ui='light']
+  :is(.bg-accent, .bg-red-500\/90, .bg-\[\#3d63f5\], .bg-\[\#3d55d8\], .bg-\[\#2271b1\], .bg-gradient-to-r) {
+  --color-white: #fff;
+}
+
+/* Badges: dark text on the light accent. */
+html[data-wb-ui='light'] .bg-accent-soft {
+  --color-accent-soft: #93abff;
+}
+
+/* Surfaces with a fixed dark colour: menus, popovers and text fields. */
+html[data-wb-ui='light']
+  :is(.bg-\[\#202227\], .bg-\[\#1e2025\], .bg-\[\#1e2025\]\/95, .bg-\[\#1e2025\]\/98) {
+  background-color: #fff;
+}
+html[data-wb-ui='light'] :is(.bg-\[\#1b1c20\], .bg-\[\#1b1c20\]\/95):not(.cv *) {
+  background-color: #fff;
+}
+/* The tour's current dot: the only white shape drawn straight on a panel. */
+html[data-wb-ui='light'] .size-1\.5.bg-white {
+  background-color: #3554d1;
+}
+html[data-wb-ui='light'] .bg-\[\#0f1012\] {
+  background-color: var(--color-ink-850);
+}
+html[data-wb-ui='light'] :is(.bg-black\/30, .bg-black\/40):not(.fixed, .cv *, :has(> [data-wb-code-gutter])) {
+  background-color: rgb(0 0 0 / 0.06);
+}
+html[data-wb-ui='light'] .scroll-thin {
+  scrollbar-color: #c3c7cf transparent;
+}
+html[data-wb-ui='light'] .rng {
+  background: linear-gradient(to right, var(--color-accent) var(--p, 50%), #d3d6dd var(--p, 50%));
+}
+html[data-wb-ui='light'] .stripes {
+  background-image: repeating-linear-gradient(-45deg, rgb(0 0 0 / 0.04) 0 8px, transparent 8px 16px);
+}
+html[data-wb-ui='light'] .dots-bg {
+  background-image: radial-gradient(rgb(0 0 0 / 0.1) 1px, transparent 1px);
+}
