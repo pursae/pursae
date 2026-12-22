@@ -33,10 +33,10 @@ export const LIVE_ANIM = { spin: 'wb-spin', float: 'wb-float', pulse: 'wb-pulse'
  * A real form on the published page: posts to this section's form endpoint (plain POST without JavaScript,
  * fetch with the runtime), with the honeypot and timing fields and a live status line.
  */
-export function LiveForm({ label, className, style, children }: { label?: string; className?: string; style?: CSSProperties; children: ReactNode }) {
+export function LiveForm({ label, files, className, style, children }: { label?: string; /** Has a file field. */ files?: boolean; className?: string; style?: CSSProperties; children: ReactNode }) {
   const live = useLive()!
   return (
-    <form data-wb-form="" method="post" action={live.formAction(live.sectionId)} aria-label={label} className={className} style={style}>
+    <form data-wb-form="" method="post" encType={files ? 'multipart/form-data' : undefined} action={live.formAction(live.sectionId)} aria-label={label} className={className} style={style}>
       {children}
       <div aria-hidden="true" className="sr-only">
         <input type="text" name="wb_hp" tabIndex={-1} autoComplete="off" />

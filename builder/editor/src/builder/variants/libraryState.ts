@@ -2,7 +2,7 @@ import { useSyncExternalStore } from 'react'
 import type { SectionKind } from '../types'
 
 /** Design library dialog: add a new section (optionally at `index`) or change the design of `sectionId`. */
-export type LibraryState = { mode: 'add'; kind?: SectionKind; index?: number } | { mode: 'change'; sectionId: string; kind: SectionKind }
+export type LibraryState = { mode: 'add'; kind?: SectionKind; index?: number; view?: 'pages' } | { mode: 'change'; sectionId: string; kind: SectionKind }
 
 let state: LibraryState | null = null
 const subs = new Set<() => void>()

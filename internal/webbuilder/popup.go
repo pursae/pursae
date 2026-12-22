@@ -35,6 +35,23 @@ const (
 	PopupPosBottom = "bottom"
 )
 
+// Popup layouts. Every layout but the notification is a modal dialog (backdrop, focus kept inside).
+const (
+	PopupLayoutModal        = "modal"        // a box placed by Position
+	PopupLayoutSlideLeft    = "slide-left"   // a full-height panel on the left
+	PopupLayoutSlideRight   = "slide-right"  // a full-height panel on the right
+	PopupLayoutFullscreen   = "fullscreen"   // covers the window
+	PopupLayoutNotification = "notification" // a small box in a corner; the page stays usable
+)
+
+// Popup entrance animations (none of them runs for visitors who prefer reduced motion).
+const (
+	PopupAnimFade  = "fade"
+	PopupAnimSlide = "slide"
+	PopupAnimZoom  = "zoom"
+	PopupAnimNone  = "none"
+)
+
 // PopupSettings are the behaviour of a popup template (post meta MetaPopup, JSON).
 type PopupSettings struct {
 	Trigger   string `json:"trigger"`
@@ -51,6 +68,19 @@ type PopupSettings struct {
 	// AfterConsent holds the popup back until the visitor has answered the Pursae Cookie banner
 	// (no effect while Pursae Cookie is off).
 	AfterConsent bool `json:"afterConsent"`
+	// Layout and Animation; settings stored before they existed read as modal and none.
+	Layout    string `json:"layout"`
+	Animation string `json:"animation"`
+	// HideClose leaves out the × button; it is ignored for a popup that nothing else visible closes
+	// (ShowsClose).
+	HideClose bool `json:"hideClose"`
+}
+
+// ShowsClose reports whether the popup has its × button: always unless it was hidden and a click on
+// the backdrop closes the popup instead.
+func (s PopupSettings) ShowsClose() bool {
+	backdrop := s.Layout != PopupLayoutNotification && s.Layout != PopupLayoutFullscreen
+	return !s.HideClose || !s.Overlay || !backdrop
 }
 
 const (
@@ -66,12 +96,16 @@ var (
 	popupTriggers   = []string{PopupTriggerLoad, PopupTriggerScroll, PopupTriggerExit, PopupTriggerClick}
 	popupFreqs      = []string{PopupFreqAlways, PopupFreqSession, PopupFreqOnce, PopupFreqDays}
 	popupPositions  = []string{PopupPosCenter, PopupPosTop, PopupPosBottom}
+	// PopupLayouts and PopupAnimations are the values of Layout and Animation.
+	PopupLayouts    = []string{PopupLayoutModal, PopupLayoutSlideLeft, PopupLayoutSlideRight, PopupLayoutFullscreen, PopupLayoutNotification}
+	PopupAnimations = []string{PopupAnimFade, PopupAnimSlide, PopupAnimZoom, PopupAnimNone}
 )
 
 // DefaultPopupSettings: opens 2 seconds after load, once per session, centred.
 func DefaultPopupSettings() PopupSettings {
 	return PopupSettings{Trigger: PopupTriggerLoad, Delay: 2, Scroll: 50, Frequency: PopupFreqSession, Days: 7, Version: 1,
-		Position: PopupPosCenter, Width: 640, Overlay: true, AfterConsent: true}
+		Position: PopupPosCenter, Width: 640, Overlay: true, AfterConsent: true,
+		Layout: PopupLayoutModal, Animation: PopupAnimNone}
 }
 
 func inList(v string, list []string) bool {
@@ -92,6 +126,10 @@ func ValidatePopup(s PopupSettings) string {
 		return "The frequency must be always, session, once or days."
 	case !inList(s.Position, popupPositions):
 		return "The position must be center, top or bottom."
+	case !inList(s.Layout, PopupLayouts):
+		return "The layout must be modal, slide-left, slide-right, fullscreen or notification."
+	case !inList(s.Animation, PopupAnimations):
+		return "The animation must be fade, slide, zoom or none."
 	case s.Delay < 0 || s.Delay > PopupMaxDelay:
 		return "The delay must be between 0 and 300 seconds."
 	case s.Scroll < 1 || s.Scroll > 100:

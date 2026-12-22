@@ -7,10 +7,10 @@
  * Get Started) the WordPress admin look — square white boxes with #c3c4c7 edges on the admin grey,
  * growing with the document so the admin page scrolls, not the frame.
  */
-import { createContext, useContext, useEffect, useRef, useSyncExternalStore } from 'react'
-import { ArrowLeft, Check, Layers, LoaderCircle, Plus, X } from 'lucide-react'
+import { createContext, useContext, useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { ArrowLeft, Check, Eye, Layers, LoaderCircle, Monitor, Plus, Search, Smartphone, Star, Tablet, X } from 'lucide-react'
 import { t } from './i18n'
-import type { ThemeCard, ThemeLibraryController } from './theme-library'
+import { filterThemes, type ThemeCard, type ThemeLibraryController, type ThemePart } from './theme-library'
 import { tl } from './theme-library-tr'
 
 /** The library frame's "Start from a blank design" card (server boot, texts already translated). */
@@ -42,6 +42,10 @@ const DARK = {
   track: 'rounded-full bg-white/10',
   fill: 'rounded-full bg-accent',
   spin: 'text-accent-soft',
+  field: 'h-9 rounded-lg border border-white/10 bg-white/5 px-3 text-[13px] text-ink-100 outline-none placeholder:text-ink-500 focus:border-accent',
+  chip: 'h-8 rounded-full px-3 text-[12px] font-medium outline-none focus-visible:ring-2 focus-visible:ring-accent/70',
+  chipOn: 'bg-accent text-white',
+  chipOff: 'bg-white/5 text-ink-300 hover:bg-white/10',
 }
 type Skin = typeof DARK
 
@@ -67,6 +71,10 @@ const ADMIN: Skin = {
   track: 'rounded-none bg-[#dcdcde]',
   fill: 'rounded-none bg-[#2271b1]',
   spin: 'text-[#2271b1]',
+  field: 'h-8 rounded-none border border-[#8c8f94] bg-white px-2 text-[13px] text-[#2c3338] outline-none focus:border-[#2271b1] focus:shadow-[0_0_0_1px_#2271b1]',
+  chip: 'h-8 rounded-none border px-3 text-[13px] outline-none focus-visible:shadow-[0_0_0_1px_#2271b1]',
+  chipOn: 'border-[#2271b1] bg-[#2271b1] text-white',
+  chipOff: 'border-[#c3c4c7] bg-white text-[#1d2327] hover:border-[#2271b1]',
 }
 const SkinContext = createContext<Skin>(DARK)
 const useSkin = () => useContext(SkinContext)
@@ -107,24 +115,167 @@ function BlankCard({ blank }: { blank: BlankStart }) {
   )
 }
 
+function Filters({ c, themes }: { c: ThemeLibraryController; themes: ThemeCard[] }) {
+  const s = useSyncExternalStore(c.subscribe, c.getState, c.getState)
+  const k = useSkin()
+  const categories = [...new Set(themes.map((x) => x.category).filter((x): x is string => !!x))].sort((a, b) => a.localeCompare(b))
+  const views = [
+    ['all', t('All')],
+    ['favorites', t('Favorites')],
+    ['recent', t('Recently used')],
+  ] as const
+  return (
+    <div className="flex flex-wrap items-center gap-2 px-5 pt-4" role="search">
+      <label className="relative">
+        <span className="sr-only">{t('Search themes')}</span>
+        <Search size={14} className={'pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 ' + k.faint} />
+        <input type="search" value={s.query} onChange={(e) => c.filter({ query: e.target.value })} placeholder={t('Search themes')} className={k.field + ' w-56'} style={{ paddingLeft: 30 }} />
+      </label>
+      {categories.length > 1 && (
+        <select value={s.category} onChange={(e) => c.filter({ category: e.target.value })} aria-label={t('Category')} className={k.field}>
+          <option value="">{t('All categories')}</option>
+          {categories.map((x) => (
+            <option key={x} value={x}>
+              {x}
+            </option>
+          ))}
+        </select>
+      )}
+      <div className="flex gap-1.5" role="group" aria-label={t('Show')}>
+        {views.map(([id, label]) => (
+          <button key={id} type="button" aria-pressed={s.view === id} onClick={() => c.filter({ view: id })} className={k.chip + ' ' + (s.view === id ? k.chipOn : k.chipOff)}>
+            {label}
+          </button>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+const WIDTHS = { desktop: 1280, tablet: 820, mobile: 400 } as const
+
+function Preview({ c, card }: { c: ThemeLibraryController; card: ThemeCard }) {
+  const s = useSyncExternalStore(c.subscribe, c.getState, c.getState)
+  const k = useSkin()
+  const box = useRef<HTMLDivElement>(null)
+  const [w, setW] = useState(0)
+  useEffect(() => {
+    if (!box.current) return
+    const ro = new ResizeObserver(([e]) => setW(Math.floor(e.contentRect.width)))
+    ro.observe(box.current)
+    return () => ro.disconnect()
+  }, [])
+  const width = WIDTHS[s.device]
+  const zoom = w ? Math.min(1, w / width) : 0
+  const devices = [
+    ['desktop', Monitor, t('Desktop')],
+    ['tablet', Tablet, t('Tablet')],
+    ['mobile', Smartphone, t('Mobile')],
+  ] as const
+  return (
+    <div className="space-y-4 p-5">
+      <div className="flex flex-wrap items-center gap-2">
+        <button type="button" className={k.secondary} onClick={c.back}>
+          <ArrowLeft size={14} /> {t('Back')}
+        </button>
+        {s.parts && (
+          <select value={s.part} onChange={(e) => void c.showPart(e.target.value)} aria-label={t('Page to preview')} className={k.field}>
+            {s.parts.map((p) => (
+              <option key={p.type + p.key} value={p.key}>
+                {p.label}
+              </option>
+            ))}
+          </select>
+        )}
+        <div className="flex gap-1.5" role="group" aria-label={t('Preview device')}>
+          {devices.map(([id, I, label]) => (
+            <button key={id} type="button" aria-pressed={s.device === id} title={label} aria-label={label} onClick={() => c.setDevice(id)} className={k.chip + ' inline-flex items-center ' + (s.device === id ? k.chipOn : k.chipOff)}>
+              <I size={14} />
+            </button>
+          ))}
+        </div>
+        <button type="button" className={k.primary + ' ml-auto'} onClick={() => c.select(card)}>
+          {t('Choose what to import')}
+        </button>
+      </div>
+      <p className={'text-[12px] ' + k.faint}>{t('Lists of posts and menus fill in with your own content after the import.')}</p>
+      <div ref={box}>
+        {s.message ? (
+          <p role="alert" className={'p-8 text-center text-[13px] ' + k.error}>
+            {s.message}
+          </p>
+        ) : s.html ? (
+          <div className="mx-auto overflow-hidden bg-white" style={{ width: Math.floor(width * zoom) }} aria-hidden inert>
+            <style>{s.html.css}</style>
+            {/* Drawn by the editor's own renderer from a document the server validated without raw HTML. */}
+            <div className="cv @container" style={{ width, zoom }} dangerouslySetInnerHTML={{ __html: s.html.html }} />
+          </div>
+        ) : (
+          <p role="status" className={'p-8 text-center text-[13px] ' + k.muted}>
+            {t('Loading the preview…')}
+          </p>
+        )}
+      </div>
+    </div>
+  )
+}
+
+function Parts({ c, title, prefix, parts, skip }: { c: ThemeLibraryController; title: string; prefix: 't:' | 'p:'; parts: ThemePart[]; skip: ReadonlySet<string> }) {
+  const all = parts.every((p) => !skip.has(prefix + p.key))
+  return (
+    <fieldset className="m-0 border-0 p-0">
+      <legend className="mb-1 p-0 font-semibold">
+        {title}{' '}
+        <button type="button" className="ml-2 font-normal underline" onClick={() => parts.forEach((p) => c.togglePart(prefix + p.key, !all))}>
+          {all ? t('Choose none') : t('Choose all')}
+        </button>
+      </legend>
+      <div className="grid gap-x-4 gap-y-1 sm:grid-cols-2">
+        {parts.map((p) => (
+          <label key={p.key} className="flex items-center gap-2">
+            <input type="checkbox" checked={!skip.has(prefix + p.key)} onChange={(e) => c.togglePart(prefix + p.key, e.target.checked)} /> {p.label}
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  )
+}
+
 function Gallery({ c, blank }: { c: ThemeLibraryController; blank?: BlankStart }) {
   const s = useSyncExternalStore(c.subscribe, c.getState, c.getState)
   const k = useSkin()
   if (s.loading && !s.data) return <p className={'p-8 text-center text-[13px] ' + k.muted}>{t('Loading themes…')}</p>
-  const themes = s.data?.themes ?? []
-  const failed = s.error && !themes.length ? <p role="alert" className={'p-8 text-center text-[13px] ' + k.muted}>{s.error}</p> : null
-  if (!themes.length && !blank) return failed ?? <p className={'p-8 text-center text-[13px] ' + k.muted}>{t('The library has no themes for Pursae Web Builder yet.')}</p>
+  const every = s.data?.themes ?? []
+  const themes = filterThemes(every, s)
+  const filtered = !!s.query.trim() || !!s.category || s.view !== 'all'
+  const failed = s.error && !every.length ? <p role="alert" className={'p-8 text-center text-[13px] ' + k.muted}>{s.error}</p> : null
+  if (!every.length && !blank) return failed ?? <p className={'p-8 text-center text-[13px] ' + k.muted}>{t('The library has no themes for Pursae Web Builder yet.')}</p>
   return (
     <>
-      <ul className={k.grid}>
-        {blank && <BlankCard blank={blank} />}
+      {every.length > 1 && <Filters c={c} themes={every} />}
+      <ul className={k.grid + ' pt-4'}>
+        {blank && !filtered && <BlankCard blank={blank} />}
         {themes.map((card) => (
           <li key={card.slug} className={k.card}>
-            <Shot card={card} className="aspect-[4/3] w-full" />
+            <div className="group/shot relative">
+              <button type="button" className="block w-full cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-accent" disabled={!!card.error} onClick={() => void c.preview(card)} aria-label={t('Preview {name}', { name: card.name })}>
+                <Shot card={card} className="aspect-[4/3] w-full" />
+              </button>
+              <button
+                type="button"
+                aria-pressed={s.favorites.includes(card.slug)}
+                aria-label={t('Favorite: {name}', { name: card.name })}
+                title={s.favorites.includes(card.slug) ? t('Remove from favorites') : t('Add to favorites')}
+                onClick={() => c.toggleFavorite(card.slug)}
+                className="absolute right-2 top-2 grid size-8 place-items-center rounded-full bg-black/55 text-white hover:bg-black/80"
+              >
+                <Star size={15} className={s.favorites.includes(card.slug) ? 'fill-amber-300 text-amber-300' : undefined} />
+              </button>
+            </div>
             <div className="flex flex-1 flex-col gap-1.5 p-3.5">
               <div className="flex items-center gap-2">
                 <h3 className={'text-[14px] font-semibold ' + k.title}>{card.name}</h3>
-                {card.imported && <span className={k.badge}>{t('Imported')}</span>}
+                {card.imported && <span className={k.badge}>{card.update ? t('Update available: {v}', { v: card.version }) : t('Imported')}</span>}
               </div>
               <p className={'line-clamp-3 text-[12px] leading-snug ' + k.muted} title={card.description}>
                 {card.style || card.description}
@@ -133,14 +284,27 @@ function Gallery({ c, blank }: { c: ThemeLibraryController; blank?: BlankStart }
               {card.error ? (
                 <p className={'text-[11.5px] ' + k.error}>{card.error}</p>
               ) : (
-                <button type="button" className={k.primary + ' mt-auto'} onClick={() => c.select(card)} aria-label={t('Import {name}', { name: card.name })}>
-                  {t('Import')}
-                </button>
+                <div className="mt-auto flex gap-2">
+                  <button type="button" className={k.secondary + ' flex-1'} onClick={() => void c.preview(card)}>
+                    <Eye size={14} /> {t('Preview')}
+                  </button>
+                  <button type="button" className={k.primary + ' flex-1'} onClick={() => c.select(card)} aria-label={t('Import {name}', { name: card.name })}>
+                    {t('Import')}
+                  </button>
+                </div>
               )}
             </div>
           </li>
         ))}
       </ul>
+      {filtered && !themes.length && every.length > 0 && (
+        <p role="status" className={'p-8 text-center text-[13px] ' + k.muted}>
+          {s.view === 'favorites' && !s.query && !s.category ? t('Click the star on a theme to keep it here.') : t('No theme matches.')}{' '}
+          <button type="button" className="underline" onClick={() => c.filter({ query: '', category: '', view: 'all' })}>
+            {t('Show all themes')}
+          </button>
+        </p>
+      )}
       {failed}
     </>
   )
@@ -150,6 +314,8 @@ function Confirm({ c, card }: { c: ThemeLibraryController; card: ThemeCard }) {
   const s = useSyncExternalStore(c.subscribe, c.getState, c.getState)
   const conflicts = c.conflicts(card)
   const k = useSkin()
+  const chosen = c.chosen(card)
+  const nothing = !chosen.templates.length && !chosen.pages.length
   return (
     <div className="grid gap-5 p-5 md:grid-cols-[260px_1fr]">
       <Shot card={card} className={'aspect-[4/3] w-full ' + k.shotBox} />
@@ -157,22 +323,34 @@ function Confirm({ c, card }: { c: ThemeLibraryController; card: ThemeCard }) {
         <div>
           <h3 className={'text-[16px] font-semibold ' + k.title}>{card.name}</h3>
           <p className={'mt-1 leading-snug ' + k.muted}>{card.description}</p>
+          <p className={'mt-1 text-[12px] ' + k.faint}>
+            {t('Version {v}', { v: card.version })}
+            {card.imported && card.importedVersion ? ' · ' + t('You have version {v}', { v: card.importedVersion }) : ''}
+          </p>
         </div>
         <div>
           <p className={'mb-1 text-[11.5px] font-semibold uppercase tracking-wide ' + k.faint}>{t('What you get')}</p>
-          <ul className="list-disc space-y-0.5 pl-5">
-            <li>{t('Templates: {list}', { list: card.templates.map((p) => p.label).join(', ') })}</li>
-            {card.pages.length > 0 && (
-              <li>
-                <label className="inline-flex items-center gap-2">
-                  <input type="checkbox" checked={s.pages} onChange={(e) => c.setPages(e.target.checked)} /> {t('Demo pages: {list}', { list: card.pages.map((p) => p.label).join(', ') })}
-                </label>
-              </li>
+          <div className="space-y-3">
+            <Parts c={c} title={t('Templates')} prefix="t:" parts={card.templates} skip={s.skip} />
+            {card.pages.length > 0 && <Parts c={c} title={t('Demo pages')} prefix="p:" parts={card.pages} skip={s.skip} />}
+            {card.menus > 0 && s.mode === 'replace' && (
+              <label className="flex items-center gap-2">
+                <input type="checkbox" checked={s.menus} onChange={(e) => c.setMenus(e.target.checked)} /> {t('The theme’s menus, in the Primary and Footer menu locations')}
+              </label>
             )}
-            {card.menus > 0 && <li>{t('The theme’s menus, in the Primary and Footer menu locations')}</li>}
-            {card.images > 0 && <li>{t('{n} demo images, added to your Media Library', { n: card.images })}</li>}
-          </ul>
+            {card.images > 0 && <p className={k.muted}>{t('{n} demo images, added to your Media Library', { n: card.images })}</p>}
+          </div>
         </div>
+        {card.imported && (
+          <p role="note" className={'px-3 py-2 text-[12.5px] ' + k.note}>
+            {t('You imported this theme before. With “Replace”, importing a part again puts the theme’s design over your changes to that part. Leave out the parts you want to keep.')}
+          </p>
+        )}
+        {card.requires && (
+          <p role="alert" className={'px-3 py-2 text-[12.5px] ' + k.note}>
+            {t('This theme needs Pursae {v} or newer. Update Pursae first.', { v: card.requires })}
+          </p>
+        )}
         {conflicts.length > 0 ? (
           <fieldset className={'space-y-2 p-3 ' + k.warnBox}>
             <legend className={'px-1 text-[12.5px] font-semibold ' + k.warnTitle}>{t('Your site already has templates')}</legend>
@@ -193,7 +371,7 @@ function Confirm({ c, card }: { c: ThemeLibraryController; card: ThemeCard }) {
             </label>
           </fieldset>
         ) : (
-          <p className={k.muted}>{t('Your site has no templates yet, so nothing is replaced. Your posts, pages and settings stay as they are.')}</p>
+          <p className={k.muted}>{t('None of your published templates is replaced. Your posts, pages and settings stay as they are.')}</p>
         )}
         {card.store && s.data?.storeOn === false ? (
           <p role="note" className={'px-3 py-2 text-[12.5px] ' + k.note}>
@@ -206,7 +384,7 @@ function Confirm({ c, card }: { c: ThemeLibraryController; card: ThemeCard }) {
           <button type="button" className={k.secondary} onClick={c.back}>
             <ArrowLeft size={14} /> {t('Back')}
           </button>
-          <button type="button" className={k.primary} onClick={c.run}>
+          <button type="button" className={k.primary} disabled={nothing || !!card.requires} onClick={c.run}>
             {s.mode === 'keep' && conflicts.length > 0 ? t('Import as drafts') : t('Import theme')}
           </button>
         </div>
@@ -305,6 +483,7 @@ export function ThemeLibraryDialog({ controller: c, page = false, blank }: { con
   const phases = (
     <>
       {s.phase === 'list' && <Gallery c={c} blank={page ? blank : undefined} />}
+      {s.phase === 'preview' && s.selected && <Preview c={c} card={s.selected} />}
       {s.phase === 'confirm' && s.selected && <Confirm c={c} card={s.selected} />}
       {s.phase === 'working' && <Working c={c} />}
       {s.phase === 'done' && <Done c={c} page={page} />}

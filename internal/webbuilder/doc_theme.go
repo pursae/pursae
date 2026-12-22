@@ -1,9 +1,12 @@
 package webbuilder
 
 import (
+	"encoding/json"
 	"fmt"
+	"maps"
 	"math"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode/utf8"
@@ -35,12 +38,15 @@ var shopWidgetSet = func() map[string]bool {
 func IsShopWidget(cell string) bool { return shopWidgetSet[cell] }
 
 // IsItemWidget reports whether the server reads a cell's settings from the stored doc through
-// data-wb-item (Commerce widgets and the language switcher).
+// data-wb-item (Commerce widgets, plugin widgets and the language switcher).
 func IsItemWidget(cell string) bool {
-	return shopWidgetSet[cell] || cell == string(DynLanguageSwitcher)
+	return shopWidgetSet[cell] || cell == string(DynLanguageSwitcher) || cell == string(DynPluginWidget)
 }
 
-var shopIDsRE = regexp.MustCompile(ShopIDsPattern)
+var (
+	shopIDsRE      = regexp.MustCompile(ShopIDsPattern)
+	pluginWidgetRE = regexp.MustCompile(PluginWidgetPattern)
+)
 
 // ParseShopIDs parses a ShopIDsPattern list (nil when empty or invalid; at most max ids).
 func ParseShopIDs(s string, max int) []int64 {
@@ -281,6 +287,7 @@ func (v *validator) loop(s *Section, path string) {
 		}
 	}
 	v.enum(cp(LoopPagination), "loopPaging", c[LoopPagination])
+	v.enum(cp(LoopView), "loopView", c[LoopView])
 	if utf8.RuneCountInString(c[LoopEmpty]) > MaxDynEmptyRunes {
 		v.add(cp(LoopEmpty), VErrTooLong, fmt.Sprintf("longer than %d characters", MaxDynEmptyRunes))
 	}
@@ -296,6 +303,74 @@ func (v *validator) binding(s *Section, path string) {
 	}
 	if l := s.Content[ContentLogoSource]; l != "" && l != LogoSourceSite {
 		v.add(ptr(path, "content", ContentLogoSource), VErrEnum, fmt.Sprintf("unknown value %q", trunc(l, 40)))
+	}
+}
+
+// contentWidget validates the settings of the content widgets (static text, photos and numbers).
+func (v *validator) contentWidget(d *DynSettings, path string) {
+	long := func(p, val string, limit int) {
+		if utf8.RuneCountInString(val) > limit {
+			v.add(p, VErrTooLong, fmt.Sprintf("longer than %d characters", limit))
+		}
+	}
+	long(ptr(path, "text"), d.Text, MaxDynTextRunes)
+	long(ptr(path, "accent"), d.Accent, MaxDynTextRunes)
+	long(ptr(path, "sub"), d.Sub, MaxDynSubRunes)
+	long(ptr(path, "table"), d.Table, MaxDynTableRunes)
+	v.icon(ptr(path, "icon"), d.Icon)
+	v.enum(ptr(path, "hover"), "dynHover", d.Hover)
+	if a := d.Autoplay; a != nil && (math.IsNaN(*a) || *a < 0 || *a > MaxDynAutoplay) {
+		v.add(ptr(path, "autoplay"), VErrEnum, fmt.Sprintf("autoplay must be 0…%d", MaxDynAutoplay))
+	}
+	if len(d.Rows) > MaxDynRows {
+		v.add(ptr(path, "rows"), VErrTooMany, fmt.Sprintf("more than %d entries", MaxDynRows))
+		return
+	}
+	for i, r := range d.Rows {
+		p := ptr(ptr(path, "rows"), strconv.Itoa(i))
+		long(ptr(p, "title"), r.Title, MaxDynTextRunes)
+		long(ptr(p, "text"), r.Text, MaxDynSubRunes)
+		v.image(ptr(p, "image"), r.Image)
+		if r.Href != "" {
+			if _, ok := SafeHref(r.Href); !ok {
+				v.add(ptr(p, "href"), VErrURL, "link must be http(s), mailto, tel, an #anchor or a relative path")
+			}
+		}
+	}
+	for name, n := range map[string]*float64{"value": d.Value, "max": d.Max} {
+		if n != nil && (math.IsNaN(*n) || math.Abs(*n) > MaxDynValue) {
+			v.add(ptr(path, name), VErrEnum, "number out of range")
+		}
+	}
+	if len(d.Networks) > len(ShareNetworks) {
+		v.add(ptr(path, "networks"), VErrTooMany, "too many networks")
+		return
+	}
+	for i, n := range d.Networks {
+		v.enum(ptr(ptr(path, "networks"), strconv.Itoa(i)), "dynNetwork", n)
+	}
+}
+
+// pluginSettings validates the settings of a plugin widget: flat values only. The plugin's schema
+// is applied when it renders (undeclared keys are dropped), so a page stays valid without it.
+func (v *validator) pluginSettings(set map[string]any, path string) {
+	if len(set) == 0 {
+		return
+	}
+	if len(set) > MaxPluginWidgetSets {
+		v.add(path, VErrTooMany, fmt.Sprintf("more than %d settings", MaxPluginWidgetSets))
+		return
+	}
+	if raw, err := json.Marshal(set); err != nil || len(raw) > MaxPluginWidgetSetsLen {
+		v.add(path, VErrTooLong, fmt.Sprintf("settings are larger than %d bytes", MaxPluginWidgetSetsLen))
+		return
+	}
+	for _, k := range slices.Sorted(maps.Keys(set)) {
+		switch set[k].(type) {
+		case nil, string, bool, float64:
+		default:
+			v.add(ptr(path, trunc(k, 40)), VErrEnum, "a setting is a text, a number or a boolean")
+		}
 	}
 }
 
@@ -337,8 +412,34 @@ func (v *validator) dyn(d *DynSettings, path string) {
 	if utf8.RuneCountInString(d.Empty) > MaxDynEmptyRunes {
 		v.add(ptr(path, "empty"), VErrTooLong, fmt.Sprintf("longer than %d characters", MaxDynEmptyRunes))
 	}
+	if d.Field != "" && !fieldRE.MatchString(d.Field) {
+		v.add(ptr(path, "field"), VErrEnum, "bad field name")
+	}
+	v.enum(ptr(path, "as"), "dynFieldAs", d.As)
+	if utf8.RuneCountInString(d.Suffix) > MaxDynAffixRunes {
+		v.add(ptr(path, "suffix"), VErrTooLong, fmt.Sprintf("longer than %d characters", MaxDynAffixRunes))
+	}
+	if d.Plugin != "" && !pluginWidgetRE.MatchString(d.Plugin) {
+		v.add(ptr(path, "plugin"), VErrEnum, "bad plugin widget type")
+	}
+	v.pluginSettings(d.Settings, ptr(path, "settings"))
+	v.contentWidget(d, path)
 	v.enum(ptr(path, "source"), "shopSource", d.Source)
 	v.enum(ptr(path, "orderBy"), "shopOrderBy", d.OrderBy)
+	v.enum(ptr(path, "view"), "shopView", d.View)
+	for _, l := range []struct {
+		key, enum string
+		vals      []string
+		max       int
+	}{{"card", "shopCard", d.Card, len(ShopCardParts)}, {"filters", "shopFilter", d.Filters, len(ShopFilters)}} {
+		if len(l.vals) > l.max {
+			v.add(ptr(path, l.key), VErrTooMany, fmt.Sprintf("more than %d entries", l.max))
+			continue
+		}
+		for i, x := range l.vals {
+			v.enum(ptr(ptr(path, l.key), strconv.Itoa(i)), l.enum, x)
+		}
+	}
 	v.enum(ptr(path, "order"), "loopOrder", d.Order)
 	num := func(key string, f *float64, lo, hi float64) {
 		if f != nil && *f != 0 && (math.IsNaN(*f) || *f < lo || *f > hi || *f != math.Trunc(*f)) {

@@ -32,6 +32,10 @@ func (s *Server) wbLibraryPage(c *gin.Context) bool {
 		s.wbTBDeny(c)
 		return true
 	}
+	if c.Query("media") != "" {
+		s.wbThemePreviewMedia(c)
+		return true
+	}
 	if c.Query("frame") == "1" {
 		s.wbLibraryFrame(c)
 		return true

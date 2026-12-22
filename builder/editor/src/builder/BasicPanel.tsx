@@ -45,6 +45,7 @@ import { allPicks } from './picks'
 import { entranceLabel, getMotion, motionPatch, replayMotion } from './motion'
 import { FontPresetGrid } from './TypographyControls'
 import { DesignPicker, LibraryButton } from './variants/VariantControls'
+import { FormPanels } from './variants/FormBuilder'
 import type { CellType, CornerId, DocState, Payload, Section, SectionKind } from './types'
 import { Segmented, Toggle, cn, ease, spring } from './ui'
 import { t } from './i18n'
@@ -620,6 +621,8 @@ function SectionFields({ s }: { s: Section }) {
           </Group>
         ))
       })()}
+
+      <FormPanels s={s} />
 
       {def.items && (
         <Group title={def.items.label}>

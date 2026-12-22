@@ -3,6 +3,7 @@ import { paletteVars } from '../data'
 import { SectionBackground } from '../Decor'
 import { customFonts, docFontNeeds, getFont } from '../fonts'
 import { getElMotion, getMotion, hasEntrance, motionData } from '../motion'
+import { showIfAttrs } from '../dynamic/showIf'
 import { RENDERERS, containerFrameStyle, framePad, hideOnClass } from '../sections'
 import { BuilderCtx, initHistory, type BuilderApi } from '../store'
 import { hasTint, isSvgSrc, preloadSvgs } from '../svgTint'
@@ -125,6 +126,8 @@ function stubApi(doc: DocState): BuilderApi {
     pasteStyle: noop,
     saved: [],
     saveComponent: noop,
+    savedPages: [],
+    savePage: () => false,
     removeSaved: noop,
     menu: null,
     setMenu: noop,
@@ -153,6 +156,7 @@ function LiveSection({ s, brand, id, className }: { s: Section; brand: string; i
   const m = getMotion(s)
   const fx: Attrs = {
     ...(m.sticky ? { 'data-wb-sticky': '' } : {}),
+    ...showIfAttrs(s.style.showIf),
     ...(m.hover !== 'none' ? { 'data-wb-hover': m.hover, 'data-wb-hover-on': m.hoverTarget } : {}),
   }
   return (
@@ -309,7 +313,7 @@ const FEATURES: [Feature, RegExp][] = [
   ['dismiss', / data-wb-dismiss=/],
   ['embed', / data-wb-embed=/],
   ['form', / data-wb-form=/],
-  ['media', / data-wb-(?:map|lightbox|carousel)=/],
+  ['media', / data-wb-(?:map|lightbox|carousel|count|compare|toc|share)=/],
   ['menu', / data-wb-menu=/],
   ['motion', / data-wb-(?:motion|parallax|scroll-fade|scroll-scale)=/],
   ['tabs', / data-wb-tabs=/],

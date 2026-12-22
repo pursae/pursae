@@ -35,6 +35,9 @@ type Builder struct {
 	// TypeHierarchical reports whether a custom post type is hierarchical: only those entries carry
 	// their ancestors' slugs in the permalink (get_post_permalink()). nil: none is.
 	TypeHierarchical func(typ string) bool
+	// TaxBase, when set, gives the rewrite slug of a public custom taxonomy; "" means its archives
+	// have no pretty permalinks (/?taxonomy=…&term=…).
+	TaxBase func(tax string) string
 
 	// FrontPageID is page_on_front when show_on_front is "page" (0 otherwise): that page's
 	// permalink is the home URL, like _get_page_link().
@@ -292,6 +295,11 @@ func (b *Builder) termLink(t *store.Term) string {
 			return b.HomeURL("/?post_format=" + strings.TrimPrefix(t.Slug, "post-format-"))
 		}
 		return b.HomeURL(b.trailing("/type/" + strings.TrimPrefix(t.Slug, "post-format-")))
+	}
+	if b.Pretty() && b.TaxBase != nil {
+		if base := b.TaxBase(t.Taxonomy); base != "" {
+			return b.HomeURL(b.trailing("/" + escPath(base) + "/" + escPath(t.Slug)))
+		}
 	}
 	return b.HomeURL("/?taxonomy=" + url.QueryEscape(t.Taxonomy) + "&term=" + url.QueryEscape(t.Slug))
 }

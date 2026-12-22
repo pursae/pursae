@@ -2273,7 +2273,7 @@ const tr: Record<string, string> = {
   'Clear these values': 'Bu değerleri temizle',
   'property': 'özellik',
   'value': 'değer',
-  'Raw CSS for this element on {device}, {state}. Tablet applies at 1023 px and below, mobile at 639 px and below; what is not set comes from the wider device.': 'Bu öğe için ham CSS ({device}, {state}). Tablet 1023 px ve altında, mobil 639 px ve altında geçerli; verilmeyen değer daha geniş cihazdan gelir.',
+  'Raw CSS for this element on {device}, {state}. Tablet applies at {tablet} px and below, mobile at {mobile} px and below; what is not set comes from the wider device.': 'Bu öğe için ham CSS ({device}, {state}). Tablet {tablet} px ve altında, mobil {mobile} px ve altında geçerli; verilmeyen değer daha geniş cihazdan gelir.',
   // Ready-made sections in a container cell (patch 0045)
   'Ready-made section in this cell: {v}': 'Bu hücreye hazır bölüm: {v}',
   '{v} added to cell': '{v} hücreye eklendi',
@@ -2298,6 +2298,292 @@ const tr: Record<string, string> = {
   'Select the layers in between': 'Aradaki katmanları seç',
   'First screen ends here · {v} px': 'İlk ekran burada biter · {v} px',
   'This kind of link cannot be published. Use a web address (https://…), an e-mail address or a phone number.': 'Bu tür bir bağlantı yayınlanamaz. Bir web adresi (https://…), e-posta adresi ya da telefon numarası kullanın.',
+  // Custom field and plugin widgets (patch 0052)
+  'Version {v}': 'Sürüm {v}',
+  'Custom field': 'Özel alan',
+  'Plugin widget': "Eklenti widget'ı",
+  'Plugins': 'Eklentiler',
+  'Choose a custom field': 'Bir özel alan seçin',
+  '{name} is empty here': '{name} burada boş',
+  'Choose a plugin widget': "Bir eklenti widget'ı seçin",
+  'The plugin of this widget is not active: {type}': "Bu widget'ın eklentisi etkin değil: {type}",
+  '{name} could not be drawn': '{name} çizilemedi',
+  'Field': 'Alan',
+  'Choose…': 'Seçin…',
+  'Field name': 'Alan adı',
+  'Use letters, digits, - and _ only.': 'Yalnızca harf, rakam, - ve _ kullanın.',
+  'Show as': 'Gösterim',
+  'Formatted text': 'Biçimli metin',
+  'Text after': 'Sonraki metin',
+  'Alternative text': 'Alternatif metin',
+  'The value': 'Değerin kendisi',
+  'An empty field shows this text, or nothing when it is blank.': 'Alan boşsa bu metin görünür; burası da boşsa hiçbir şey görünmez.',
+  'Widget': 'Widget',
+  'This widget comes from a plugin; it shows nothing while the plugin is off.': 'Bu widget bir eklentiden gelir; eklenti kapalıyken hiçbir şey göstermez.',
+  // Content widgets (patch 0053)
+  'Dual heading': 'Çift renkli başlık',
+  'Dual button': 'İkili düğme',
+  'Team': 'Ekip',
+  'Counter': 'Sayaç',
+  'Circle progress': 'Daire ilerleme',
+  'Star rating': 'Yıldız puan',
+  'Social share': 'Sosyal paylaşım',
+  'Before / after': 'Önce / sonra',
+  'Table of contents': 'İçindekiler',
+  'Flip box': 'Çevrilen kutu',
+  'Data table': 'Veri tablosu',
+  'Content widgets': "İçerik widget'ları",
+  'Design that': 'Sizin için',
+  'works for you': 'çalışan tasarım',
+  'A short line that supports the heading.': 'Başlığı destekleyen kısa bir satır.',
+  'Team member {n}': 'Ekip üyesi {n}',
+  'Role': 'Görev',
+  'Completed': 'Tamamlandı',
+  'Based on customer reviews': 'Müşteri yorumlarına göre',
+  'On this page': 'Bu sayfada',
+  'Front side': 'Ön yüz',
+  'Back side': 'Arka yüz',
+  'Hover or focus to turn the card.': 'Kartı çevirmek için üzerine gelin.',
+  'More details go here.': 'Ayrıntılar buraya gelir.',
+  'Plan | Users | Support': 'Plan | Kullanıcı | Destek',
+  'Starter | 1 | Email': 'Başlangıç | 1 | E-posta',
+  'Team | 10 | Priority': 'Ekip | 10 | Öncelikli',
+  'The headings of the page are listed here on the site.': 'Sayfanın başlıkları sitede burada listelenir.',
+  'Image URL': 'Görsel adresi',
+  'Width / height': 'En / boy',
+  'Highlighted text': 'Vurgulu metin',
+  'Subtitle': 'Alt başlık',
+  'Button {n}': 'Düğme {n}',
+  'Thousands separator': 'Binlik ayırıcı',
+  'Value': 'Değer',
+  'Highest value': 'En yüksek değer',
+  'Deepest heading': 'En alt başlık düzeyi',
+  'One line per row, cells separated by |. The first line is the heading.': 'Her satır bir tablo satırıdır, hücreler | ile ayrılır. İlk satır başlıktır.',
+  "Options, one per line": "Seçenekler, her satıra bir tane", // i18n-ignore
+  "Always": "Her zaman", // i18n-ignore
+  "Depends on: {v}": "Şuna bağlı: {v}", // i18n-ignore
+  "When its value": "Değeri", // i18n-ignore
+  "is filled in": "doldurulmuşsa", // i18n-ignore
+  "is": "şuysa", // i18n-ignore
+  "is not": "şu değilse", // i18n-ignore
+  "Allowed file types": "İzin verilen dosya türleri", // i18n-ignore
+  "Smallest value": "En küçük değer", // i18n-ignore
+  "Largest value": "En büyük değer", // i18n-ignore
+  "Hint inside the field": "Alanın içindeki ipucu", // i18n-ignore
+  "Help text": "Yardım metni", // i18n-ignore
+  "Required": "Zorunlu", // i18n-ignore
+  "Half width": "Yarım genişlik", // i18n-ignore
+  "Error message": "Hata mesajı", // i18n-ignore
+  "The general message": "Genel mesaj", // i18n-ignore
+  "Form fields changed": "Form alanları değişti", // i18n-ignore
+  "Form fields ({count})": "Form alanları ({count})", // i18n-ignore
+  "Without an email field you cannot reply to the visitor from the notification.": "E-posta alanı olmadan ziyaretçiye bildirimden yanıt veremezsin.", // i18n-ignore
+  "Files are attached to the notification email and not kept on the site. At most 8 MB per message.": "Dosyalar bildirim e-postasına eklenir, sitede saklanmaz. Mesaj başına en fazla 8 MB.", // i18n-ignore
+  "Add field": "Alan ekle", // i18n-ignore
+  "After sending": "Gönderdikten sonra", // i18n-ignore
+  "Empty fields follow Settings › Web Builder.": "Boş alanlar Ayarlar › Web Builder değerlerini kullanır.", // i18n-ignore
+  "Send to": "Alıcı", // i18n-ignore
+  "Copy to": "Kopya", // i18n-ignore
+  "Success message": "Başarı mesajı", // i18n-ignore
+  "Failure message": "Hata mesajı", // i18n-ignore
+  "Page to open": "Açılacak sayfa", // i18n-ignore
+  "Product to pay for (ID)": "Ödenecek ürün (ID)", // i18n-ignore
+  "With Pursae Commerce on, the visitor continues to the checkout with this product in the cart.": "Pursae Commerce açıkken ziyaretçi, sepetinde bu ürünle ödeme sayfasına geçer.", // i18n-ignore
+  "Mailing list": "E-posta listesi", // i18n-ignore
+  "Do not add": "Ekleme", // i18n-ignore
+  "The API key is set in Settings › Web Builder. If the form has a newsletter sign-up box, only visitors who tick it are added.": "API anahtarı Ayarlar › Web Builder ekranından girilir. Formda bülten kutusu varsa yalnız onu işaretleyenler eklenir.", // i18n-ignore
+  "Web address": "Web adresi", // i18n-ignore
+  "Long text": "Uzun metin", // i18n-ignore
+  "Drop-down list": "Açılır liste", // i18n-ignore
+  "One choice": "Tek seçim", // i18n-ignore
+  "Several choices": "Çoklu seçim", // i18n-ignore
+  "Consent box": "Onay kutusu", // i18n-ignore
+  "Newsletter sign-up box": "Bülten kutusu", // i18n-ignore
+  "File upload": "Dosya yükleme", // i18n-ignore
+  "Option {v}": "Seçenek {v}", // i18n-ignore
+  "I agree that my details are used to answer me.": "Bilgilerimin bana yanıt vermek için kullanılmasını kabul ediyorum.", // i18n-ignore
+  "Send me news and offers by email.": "Haberleri ve fırsatları e-postayla gönderin.", // i18n-ignore
+  "Form fields": "Form alanları", // i18n-ignore
+  "Custom form": "Özel form", // i18n-ignore
+  "Choose the fields yourself: text, lists, choices, dates, files and consent, side by side or only when needed.": "Alanları kendin seç: metin, liste, seçim, tarih, dosya ve onay; yan yana ya da yalnız gerektiğinde.", // i18n-ignore
+  "Account menu": "Hesap menüsü", // i18n-ignore
+  "My account": "Hesabım", // i18n-ignore
+  "Wishlist": "Favoriler", // i18n-ignore
+  "Product filters": "Ürün filtreleri", // i18n-ignore
+  "Log in, or the account menu of a signed-in customer.": "Giriş bağlantısı ya da giriş yapmış müşterinin hesap menüsü.", // i18n-ignore
+  "Account": "Hesap", // i18n-ignore
+  "The sign-in form or the customer’s account shows here on the My account page.": "Hesabım sayfasında giriş formu ya da müşterinin hesabı burada görünür.", // i18n-ignore
+  "The visitor’s saved products show here.": "Ziyaretçinin kaydettiği ürünler burada görünür.", // i18n-ignore
+  "Category": "Kategori", // i18n-ignore
+  "Wishlist, compare and quick view": "Favori, karşılaştırma ve hızlı bakış", // i18n-ignore
+  "Active filters": "Etkin filtreler", // i18n-ignore
+  "Availability": "Stok durumu", // i18n-ignore
+  "View": "Görünüm", // i18n-ignore
+  "Carousel": "Kaydırmalı", // i18n-ignore
+  "Design the card": "Kartı tasarla", // i18n-ignore
+  "The filters work on the shop and on product categories. A filter with nothing to choose is hidden.": "Filtreler mağazada ve ürün kategorilerinde çalışır. Seçeneği olmayan filtre gizlenir.", // i18n-ignore
+  "Open from an icon": "Simgeyle açılsın", // i18n-ignore
+  "Shows the account on the My account page only. Design the My account page around it.": "Hesabı yalnız Hesabım sayfasında gösterir. Hesabım sayfasını bunun etrafında tasarla.", // i18n-ignore
+  "Show the whole list": "Listenin tamamını göster", // i18n-ignore
+  "Needs the Wishlist extension of Pursae Commerce.": "Pursae Commerce'in Favoriler eklentisi gerekir.", // i18n-ignore
+  "Site colors": "Site renkleri", // i18n-ignore
+  "Own color": "Kendi rengi", // i18n-ignore
+  "Linked to the site color {name}": "{name} site rengine bağlı", // i18n-ignore
+  // Ready-made pages and the library's lists (patch 0057)
+  "The people": "İşin arkasındaki", // i18n-ignore
+  "behind the work.": "insanlar.", // i18n-ignore
+  "Who we are, how we started and what we care about.": "Kimiz, nasıl başladık ve neye önem veriyoruz.", // i18n-ignore
+  "Our values": "Değerlerimiz", // i18n-ignore
+  "What we stand for": "Neye inanıyoruz", // i18n-ignore
+  "How we got here": "Bugüne nasıl geldik", // i18n-ignore
+  "What we can": "Sizin için", // i18n-ignore
+  "do for you.": "neler yapabiliriz.", // i18n-ignore
+  "Our services": "Hizmetlerimiz", // i18n-ignore
+  "Meet the people": "Birlikte çalışacağınız", // i18n-ignore
+  "you will work with.": "insanlarla tanışın.", // i18n-ignore
+  "How we work": "Nasıl çalışıyoruz", // i18n-ignore
+  "Small team, close contact.": "Küçük ekip, yakın iletişim.", // i18n-ignore
+  "Want to join us?": "Bize katılmak ister misiniz?", // i18n-ignore
+  "See open positions": "Açık pozisyonları görün", // i18n-ignore
+  "Talk to us": "Bize ulaşın", // i18n-ignore
+  "Before you write": "Yazmadan önce", // i18n-ignore
+  "Careers": "Kariyer", // i18n-ignore
+  "Do the best work": "Mesleğinizin en iyi işini", // i18n-ignore
+  "of your career.": "burada yapın.", // i18n-ignore
+  "Benefits": "Yan haklar", // i18n-ignore
+  "Why people stay": "İnsanlar neden kalıyor", // i18n-ignore
+  "Open positions": "Açık pozisyonlar", // i18n-ignore
+  "Find your place": "Yerinizi bulun", // i18n-ignore
+  "Send your application": "Başvurunuzu gönderin", // i18n-ignore
+  "Pricing": "Fiyatlar", // i18n-ignore
+  "Simple prices,": "Basit fiyatlar,", // i18n-ignore
+  "no surprises.": "sürpriz yok.", // i18n-ignore
+  "Questions about prices": "Fiyatlarla ilgili sorular", // i18n-ignore
+  "Landing page": "Açılış sayfası", // i18n-ignore
+  "Product landing page": "Ürün tanıtım sayfası", // i18n-ignore
+  "The product": "İşinizi kolaylaştıran", // i18n-ignore
+  "that makes it easy.": "ürün.", // i18n-ignore
+  "See it in action": "Çalışırken görün", // i18n-ignore
+  "Two minutes tell more than two pages.": "İki dakika, iki sayfadan fazlasını anlatır.", // i18n-ignore
+  "Order yours today": "Bugün sipariş verin", // i18n-ignore
+  "Buy now": "Hemen al", // i18n-ignore
+  "App landing page": "Uygulama tanıtım sayfası", // i18n-ignore
+  "Get the app": "Uygulamayı indirin", // i18n-ignore
+  "Download": "İndir", // i18n-ignore
+  "One day,": "Bir gün,", // i18n-ignore
+  "many ideas.": "pek çok fikir.", // i18n-ignore
+  "Register": "Kayıt ol", // i18n-ignore
+  "Program": "Program", // i18n-ignore
+  "The day at a glance": "Günün akışı", // i18n-ignore
+  "Save your seat": "Yerinizi ayırtın", // i18n-ignore
+  "Newsletter sign-up": "Bülten kaydı", // i18n-ignore
+  "One good e-mail": "Haftada bir", // i18n-ignore
+  "a week.": "iyi e-posta.", // i18n-ignore
+  "Selected": "Seçilmiş", // i18n-ignore
+  "work.": "işler.", // i18n-ignore
+  "Recent projects": "Son projeler", // i18n-ignore
+  "Case study": "Vaka çalışması", // i18n-ignore
+  "How a small change": "Küçük bir değişiklik", // i18n-ignore
+  "made a big difference.": "nasıl büyük fark yarattı.", // i18n-ignore
+  "The challenge": "Sorun", // i18n-ignore
+  "What had to change": "Neyin değişmesi gerekiyordu", // i18n-ignore
+  "The solution": "Çözüm", // i18n-ignore
+  "What we did": "Ne yaptık", // i18n-ignore
+  "The result": "Sonuç", // i18n-ignore
+  "Numbers after six months": "Altı ay sonraki rakamlar", // i18n-ignore
+  "Testimonials": "Müşteri yorumları", // i18n-ignore
+  "What our customers": "Müşterilerimiz", // i18n-ignore
+  "say about us.": "ne diyor.", // i18n-ignore
+  "In numbers": "Rakamlarla", // i18n-ignore
+  "Help": "Yardım", // i18n-ignore
+  "How can we help?": "Nasıl yardımcı olabiliriz?", // i18n-ignore
+  "More answers": "Daha fazla yanıt", // i18n-ignore
+  "Didn’t find the answer?": "Yanıtı bulamadınız mı?", // i18n-ignore
+  "Support": "Destek", // i18n-ignore
+  "We are here": "Yardım için", // i18n-ignore
+  "to help.": "buradayız.", // i18n-ignore
+  "Choose a topic": "Bir konu seçin", // i18n-ignore
+  "Open a request": "Talep oluşturun", // i18n-ignore
+  "Choose a time that suits you": "Size uygun zamanı seçin", // i18n-ignore
+  "What happens next": "Sonra ne olur", // i18n-ignore
+  "Coming soon": "Çok yakında", // i18n-ignore
+  "Something new": "Yeni bir şey", // i18n-ignore
+  "is on its way.": "yolda.", // i18n-ignore
+  "We are putting on the finishing touches. Leave your e-mail and be the first to know.": "Son rötuşları yapıyoruz. E-postanızı bırakın, ilk siz öğrenin.", // i18n-ignore
+  "Tell me when it opens": "Açılınca haber verin", // i18n-ignore
+  "Maintenance": "Bakım", // i18n-ignore
+  "We will be": "Birazdan", // i18n-ignore
+  "right back.": "döneceğiz.", // i18n-ignore
+  "We are updating the site. Please come back in a little while.": "Siteyi güncelliyoruz. Lütfen kısa bir süre sonra tekrar gelin.", // i18n-ignore
+  "Login and registration": "Giriş ve kayıt", // i18n-ignore
+  "Welcome back": "Tekrar hoş geldiniz", // i18n-ignore
+  "Sign in to see your orders, bookings and saved items.": "Siparişlerinizi, randevularınızı ve kaydettiklerinizi görmek için giriş yapın.", // i18n-ignore
+  "Create an account": "Hesap oluştur", // i18n-ignore
+  "Why become a member?": "Neden üye olmalısınız?", // i18n-ignore
+  "Sales and marketing": "Satış ve pazarlama", // i18n-ignore
+  "Work and references": "İşler ve referanslar", // i18n-ignore
+  "Help and contact": "Yardım ve iletişim", // i18n-ignore
+  "Special pages": "Özel sayfalar", // i18n-ignore
+  "Saved to your page templates as “{v}”": "Sayfa şablonlarınıza “{v}” adıyla kaydedildi", // i18n-ignore
+  "Large preview": "Büyük önizleme", // i18n-ignore
+  "Large preview: {name}": "Büyük önizleme: {name}", // i18n-ignore
+  "Remove from favorites": "Favorilerden çıkar", // i18n-ignore
+  "Add to favorites": "Favorilere ekle", // i18n-ignore
+  "Favorite: {name}": "Favori: {name}", // i18n-ignore
+  "Your header and footer stay. You can undo this.": "Üst ve alt bilginiz kalır. Geri alabilirsiniz.", // i18n-ignore
+  "Use this page": "Bu sayfayı kullan", // i18n-ignore
+  "Replace the page content": "Sayfa içeriğini değiştir", // i18n-ignore
+  "Add below the content": "İçeriğin altına ekle", // i18n-ignore
+  "Preview the page: {name}": "Sayfayı önizle: {name}", // i18n-ignore
+  "Delete the page template: {name}": "Sayfa şablonunu sil: {name}", // i18n-ignore
+  "Your page templates": "Sayfa şablonlarınız", // i18n-ignore
+  "My page": "Sayfam", // i18n-ignore
+  "Save this page as a template": "Bu sayfayı şablon olarak kaydet", // i18n-ignore
+  "Page template: {name}": "Sayfa şablonu: {name}", // i18n-ignore
+  "Ready-made pages": "Hazır sayfalar", // i18n-ignore
+  "Favorites": "Favoriler", // i18n-ignore
+  "Page type": "Sayfa türü", // i18n-ignore
+  "Whole pages in your site’s colors and fonts. Click one to see it large, then add it.": "Sitenizin renkleri ve yazı tipleriyle bütün sayfalar. Büyük görmek için tıklayın, sonra ekleyin.", // i18n-ignore
+  "Click the star on a design to keep it here.": "Bir tasarımı burada tutmak için yıldızına tıklayın.", // i18n-ignore
+  "The designs you use appear here.": "Kullandığınız tasarımlar burada görünür.", // i18n-ignore
+  "Start from a ready-made page": "Hazır bir sayfayla başla", // i18n-ignore
+  "About, services, prices, contact, FAQ… A whole page to change to your own.": "Hakkımızda, hizmetler, fiyatlar, iletişim, SSS… Kendinize göre değiştireceğiniz bütün bir sayfa.", // i18n-ignore
+  "Breadcrumbs": "Sayfa yolu", // i18n-ignore
+  "Icon box": "İkon kutusu", // i18n-ignore
+  "Toggle": "Açılır kutular", // i18n-ignore
+  "Logo carousel": "Logo kaydırıcı", // i18n-ignore
+  "Content carousel": "İçerik kaydırıcı", // i18n-ignore
+  "Say in a sentence what this is about.": "Bunun ne olduğunu bir cümleyle anlatın.", // i18n-ignore
+  "Question {n}": "Soru {n}", // i18n-ignore
+  "The answer opens and closes on its own.": "Yanıt tek başına açılıp kapanır.", // i18n-ignore
+  "Logo {n}": "Logo {n}", // i18n-ignore
+  "Slide {n}": "Slayt {n}", // i18n-ignore
+  "A short text about this slide.": "Bu slayt hakkında kısa bir metin.", // i18n-ignore
+  "Tab {n}": "Sekme {n}", // i18n-ignore
+  "Tab name": "Sekme adı", // i18n-ignore
+  "Tab name changed": "Sekme adı değişti", // i18n-ignore
+  "Show the cells as tabs": "Hücreleri sekme olarak göster", // i18n-ignore
+  "Each cell is a tab: select the cell to name it, and put a container in it for more than one element.": "Her hücre bir sekmedir: adlandırmak için hücreyi seçin, birden çok öğe için içine kapsayıcı koyun.", // i18n-ignore
+  "The way from the home page to the page being viewed. The home page itself shows none.": "Ana sayfadan görüntülenen sayfaya giden yol. Ana sayfada görünmez.", // i18n-ignore
+  "The first widget of the card, usually the picture, stands left of the others.": "Kartın ilk öğesi (genellikle resim) diğerlerinin solunda durur.", // i18n-ignore
+  "Show only when": "Yalnızca şu durumda göster", // i18n-ignore
+  "Check": "Neye bakılsın", // i18n-ignore
+  "Always show": "Her zaman göster", // i18n-ignore
+  "Condition": "Koşul", // i18n-ignore
+  "Has a value": "Değeri var", // i18n-ignore
+  "Is empty": "Boş", // i18n-ignore
+  "Is equal to": "Eşittir", // i18n-ignore
+  "Is not equal to": "Eşit değildir", // i18n-ignore
+  "Contains": "İçerir", // i18n-ignore
+  "Is greater than": "Büyüktür", // i18n-ignore
+  "Is less than": "Küçüktür", // i18n-ignore
+  "Checked on the site for the post being viewed, or for each post of a list. The editor always shows it.": "Sitede, görüntülenen yazı veya listedeki her yazı için kontrol edilir. Editörde her zaman görünür.", // i18n-ignore
+  "Name or image URL": "İkon adı veya resim adresi", // i18n-ignore
+  "On hover": "Üzerine gelince", // i18n-ignore
+  "Lift": "Yükselt", // i18n-ignore
+  "Fill with color": "Renkle doldur", // i18n-ignore
+  "Visible at once": "Aynı anda görünen", // i18n-ignore
+  "Moves every (seconds)": "Geçiş süresi (saniye)", // i18n-ignore
 }
 
 export default tr

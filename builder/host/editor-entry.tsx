@@ -17,6 +17,7 @@
  */
 import './locale'
 import '@/index.css'
+import './ui-theme.css'
 
 const flags = window as { __WEB_BUILDER_LIBRARY__?: unknown; __WEB_BUILDER_REGENERATE__?: unknown }
 void (flags.__WEB_BUILDER_LIBRARY__ ? import('./library-main') : flags.__WEB_BUILDER_REGENERATE__ ? import('./regenerate-main') : import('./editor-main'))

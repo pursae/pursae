@@ -247,7 +247,7 @@ type Asset struct {
 	Kind     string   `json:"kind"`   // style or script
 	Handle   string   `json:"handle"` // unique per plugin
 	Src      string   `json:"src"`    // path inside the package's assets/ directory
-	Where    string   `json:"where"`  // front, admin or both
+	Where    string   `json:"where"`  // front, admin, both, or widget: only on pages with a Web Builder widget that names it
 	Deps     []string `json:"deps,omitempty"`
 	Media    string   `json:"media,omitempty"`     // style only
 	InFooter bool     `json:"in_footer,omitempty"` // script only

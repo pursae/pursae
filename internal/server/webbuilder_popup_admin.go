@@ -91,6 +91,7 @@ func wbPopupFromForm(c *gin.Context) (webbuilder.PopupSettings, string) {
 		Delay: num("delay", d.Delay), Scroll: num("scroll", d.Scroll), Days: num("days", d.Days),
 		Version: num("version", d.Version), Width: num("width", d.Width), Selector: strings.TrimSpace(c.Query("selector")),
 		Overlay: c.Query("overlay") != "", AfterConsent: c.Query("after_consent") != "",
+		Layout: defaultStr(c.Query("layout"), d.Layout), Animation: defaultStr(c.Query("animation"), d.Animation), HideClose: c.Query("hide_close") != "",
 	}
 	return in, webbuilder.ValidatePopup(in)
 }

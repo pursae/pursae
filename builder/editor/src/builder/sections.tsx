@@ -20,6 +20,7 @@ import { getMotion, motionData, useSectionMotion } from './motion'
 import { LIVE_ANIM, LiveForm, LiveMenu } from './live/ui'
 import { t } from './i18n'
 import { isBlockWidget, isDynWidget } from './dynamic/model'
+import { showIfAttrs } from './dynamic/showIf'
 import { DynWidgetView } from './dynamic/widgets'
 import { LoopSection } from './dynamic/loop'
 import { boundEl, useBound, withBinding } from './dynamic/menu'
@@ -243,10 +244,11 @@ function useType(s: Section) {
   const fp = { ...FONT_PAIRS[doc.site.fontPair], display: 'var(--f-head)', weight: sf.headingWeight, italicAccent: sf.italicAccent }
   const title = (max = s.style.titleSize, min = 30): CSSProperties => ({
     fontFamily: fp.display,
-    fontWeight: s.style.titleWeight ?? fp.weight,
-    letterSpacing: `${s.style.letterSpacing ?? fp.tracking}em`,
-    lineHeight: fp.lh,
-    fontSize: `clamp(${Math.min(min, max)}px, ${(max / 12).toFixed(2)}cqi, ${max}px)`,
+    // --wb-h-*: the site's global heading style (design tokens); the section's own choices win.
+    fontWeight: s.style.titleWeight ?? `var(--wb-h-weight, ${fp.weight})`,
+    letterSpacing: s.style.letterSpacing !== undefined ? `${s.style.letterSpacing}em` : `var(--wb-h-tracking, ${fp.tracking}em)`,
+    lineHeight: `var(--wb-h-leading, ${fp.lh})`,
+    fontSize: `calc(clamp(${Math.min(min, max)}px, ${(max / 12).toFixed(2)}cqi, ${max}px) * var(--wb-h-scale, 1))`,
     color: s.style.titleColor || undefined,
   })
   const body: CSSProperties = { color: 'var(--muted)', fontSize: s.style.bodySize ? `${s.style.bodySize}px` : undefined }
@@ -957,7 +959,7 @@ function Cell({ s, item, tall, dashed }: { s: Section; item: Item; tall: boolean
   // A widget dropped on a filled cell becomes a new child right after it (patch 0026, Elementor-style).
   const appends = !!type && !!drag?.cell
   const set = (cell: CellType) => {
-    b.dispatch({ type: 'cell', id: s.id, itemId: item.id, cell })
+    b.dispatch({ type: 'cell', id: s.id, itemId: item.id, cell, dyn: drag?.cell === cell ? drag.dyn : undefined })
     setMenu(null)
     if (cell) window.setTimeout(() => b.select({ sectionId: s.id, el }, { focus: true }), 30)
   }
@@ -1023,7 +1025,7 @@ function Cell({ s, item, tall, dashed }: { s: Section; item: Item; tall: boolean
         e.preventDefault()
         e.stopPropagation()
         if (drag.cell && appends) {
-          b.dispatch({ type: 'appendCell', id: s.id, cell: drag.cell, after: item.id })
+          b.dispatch({ type: 'appendCell', id: s.id, cell: drag.cell, after: item.id, dyn: drag.dyn })
         } else if (drag.cell) set(drag.cell)
         else {
           const t = drag.content?.type === 'grid' ? 'grid' : 'flex'
@@ -1275,6 +1277,66 @@ function AddCell({ s, grid }: { s: Section; grid: boolean }) {
   )
 }
 
+/** Is `id` this section or a container inside it? */
+const holds = (s: Section | undefined, id: string): boolean => !!s && (s.id === id || s.items.some((i) => holds(i.sub, id)))
+
+export const tabLabel = (it: Item, i: number) => it.label?.trim() || t('Tab {n}', { n: i + 1 })
+
+/**
+ * A container whose cells are tabs (content.view 'tabs', patch 0058). A cell can hold a container, so a
+ * tab holds anything, other tabs included. Without scripts every panel shows, one under the other.
+ */
+function TabCells({ s, inner, pad }: { s: Section; inner: CSSProperties; pad: ReactNode }) {
+  const b = useB()
+  const live = useLive()
+  const uid = useId()
+  const bx = getBox(s)
+  const [cur, setCur] = useState(0)
+  const sel = b.selection
+  const wanted = sel ? s.items.findIndex((i) => (sel.sectionId === s.id && sel.el === `items.${i.id}.text`) || holds(i.sub, sel.sectionId)) : -1
+  useEffect(() => {
+    if (wanted >= 0) setCur(wanted)
+  }, [wanted, sel])
+  const active = Math.min(cur, Math.max(0, s.items.length - 1))
+  return (
+    <div style={inner}>
+      {pad}
+      <div {...(live ? { 'data-wb-tabs': s.id } : {})}>
+        <div role="tablist" className="mb-6 flex gap-1 overflow-x-auto [scrollbar-width:none]" style={{ borderBottom: '1px solid var(--line)' }}>
+          {s.items.map((it, i) => (
+            <button
+              key={it.id}
+              type="button"
+              role="tab"
+              id={`${uid}t${i}`}
+              aria-controls={`${uid}p${i}`}
+              aria-selected={i === active}
+              {...(live ? { 'data-wb-tab': it.id } : {})}
+              onClick={(e) => {
+                if (live) return
+                if (!b.preview) e.stopPropagation()
+                setCur(i)
+                if (!b.preview) b.select({ sectionId: s.id, el: `items.${it.id}.text` })
+              }}
+              className="min-h-11 shrink-0 cursor-pointer whitespace-nowrap border-b-2 border-transparent px-4 text-[15.5px] font-medium text-(--muted) aria-selected:border-(--brand) aria-selected:text-(--fg)"
+            >
+              {tabLabel(it, i)}
+            </button>
+          ))}
+        </div>
+        {s.items.map((it, i) => (
+          <div key={it.id} role="tabpanel" id={`${uid}p${i}`} aria-labelledby={`${uid}t${i}`} hidden={!live && i !== active} className="grid grid-cols-1" {...(live ? { 'data-wb-panel': it.id, ...(i ? { 'data-wb-inactive': '' } : {}) } : {})}>
+            <CellBoxView s={s} item={it} index={i} row grid tall={false} />
+          </div>
+        ))}
+      </div>
+      <div style={{ marginTop: bx.gapY }}>
+        <AddCell s={s} grid />
+      </div>
+    </div>
+  )
+}
+
 function Layout({ s }: { s: Section }) {
   const b = useB()
   const bx = getBox(s)
@@ -1294,6 +1356,8 @@ function Layout({ s }: { s: Section }) {
     width: '100%',
     position: 'relative',
   }
+
+  if (s.content.view === 'tabs') return <TabCells s={s} inner={inner} pad={pad} />
 
   if (grid) {
     return (
@@ -1391,6 +1455,7 @@ export function NestedLayout({ parent, sub, fill }: { parent: Section; sub: Sect
         id={live ? sub.style.cssId || sub.id : sub.style.cssId || undefined}
         className={cn('nf', widget && '@container', !b.preview && hiddenHere && 'opacity-40', live && hideOnClass(sub.style.hideOn))}
         data-section={sub.id}
+        {...(live ? showIfAttrs(sub.style.showIf) : {})}
         data-selected={selected || undefined}
         data-hint={(b.hoverSection === sub.id && !selected) || undefined}
         style={{

@@ -21,6 +21,8 @@ export interface ExtraField {
   multiline?: boolean
   group?: string
   hint?: string
+  /** No plain field in the panels: a panel of its own edits it (patch 0054). */
+  hidden?: boolean
 }
 
 export interface Variant {

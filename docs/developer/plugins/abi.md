@@ -89,7 +89,7 @@ The import returns `0` if no response could be delivered.
 | `transient_get` | `{"key":"…"}` | `{"found":bool,"value":…}` | `storage` |
 | `transient_set` | `{"key":"…","value":…,"ttl":60}` | – | `storage`; `ttl` seconds, 0 = no expiry |
 | `transient_delete` | `{"key":"…"}` | – | `storage` |
-| `enqueue_style` | `{"handle","src":"style.css","deps":[…],"where":"front\|admin\|both","media"}` | – | `content:filter`; `src` must be a package asset |
+| `enqueue_style` | `{"handle","src":"style.css","deps":[…],"where":"front\|admin\|both\|widget","media"}` | – | `content:filter`; `src` must be a package asset |
 | `enqueue_script` | `{"handle","src":"app.js","deps":[…],"where","in_footer":bool}` | – | `content:filter` |
 | `translate` | `{"text":"…","context":"…"}` | `{"text":"…"}` | none; text ≤10000 bytes, context ≤200 |
 | `register_admin_page` | `{"slug","page_title","menu_title","capability","parent","icon","callback"}` | `{"page":"<slug>[.<sub>]"}` | `admin:pages` |

@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { motion } from 'motion/react'
-import { Check, LayoutTemplate, Monitor, Palette, Search, Smartphone, Store, SwatchBook, X } from 'lucide-react'
+import { Check, Files, History, LayoutTemplate, Palette, Search, Star, Store, SwatchBook, X, type LucideIcon } from 'lucide-react'
 import { KINDS, isPinned, locate } from '../data'
 import { useB } from '../store'
 import type { Section, SectionKind } from '../types'
@@ -10,26 +10,22 @@ import { LIBRARY, SECTORS, STYLE_TAGS, applyVariant, sectorLabel, tagLabel, tagL
 import { closeLibrary, type LibraryState } from './libraryState'
 import { PreviewCtx, Thumb } from './Preview'
 import { frameOf, samplePage } from './samples'
+import { hostTemplate } from '../host'
+import { CardTools, DEVICE_WIDTH, DeviceSwitch, LargePreview, PageActions, PageGrid, SavedPages, pickOf, useWidth, type LibDevice, type PagePick } from './LibraryPages'
+import { designKey, markUsed, toggleFavorite, useLibraryLists } from './libraryLists'
+import { PAGE_CATS, PAGE_TEMPLATES, pageDoc, type PageCat } from './pages'
+import { cloneSection } from '../data'
 import { starterName } from '../dynamic/starters'
 import { intlLocale, t } from '../i18n'
 
 const norm = (t: string) => t.toLocaleLowerCase(intlLocale()).normalize('NFD').replace(/[\u0300-\u036f]/g, '')
 
-type LibCat = SectionKind | 'themes'
+type LibCat = SectionKind | 'themes' | 'pages' | 'favorites' | 'recent'
+const ALL_CATS: LibCat[] = ['themes', 'pages', 'favorites', 'recent']
+/** Templates that hold one part of a page: whole pages do not fit in them. */
+const PART_TYPES = ['header', 'footer', 'popup', 'loop-item']
 
-/** Width of an element, kept up to date. */
-function useWidth<T extends HTMLElement>() {
-  const ref = useRef<T>(null)
-  const [w, setW] = useState(0)
-  useEffect(() => {
-    const node = ref.current
-    if (!node) return
-    const ro = new ResizeObserver(([e]) => setW(Math.floor(e.contentRect.width)))
-    ro.observe(node)
-    return () => ro.disconnect()
-  }, [])
-  return { ref, w }
-}
+type Large = { page: PagePick } | { kind: SectionKind; v: Variant }
 
 export default function DesignLibrary({ state }: { state: LibraryState }) {
   const b = useB()
@@ -37,11 +33,17 @@ export default function DesignLibrary({ state }: { state: LibraryState }) {
   // The section being changed may sit in a container cell (patch 0046): new sections then go after its top-level section.
   const changingLoc = state.mode === 'change' ? locate(sections, state.sectionId) : undefined
   const changing = changingLoc?.s
-  const [cat, setCat] = useState<LibCat>(state.kind ?? 'themes')
+  const [cat, setCat] = useState<LibCat>(state.kind ?? state.view ?? 'themes')
   const [q, setQ] = useState('')
   const [tag, setTag] = useState<StyleTag | null>(null)
   const [sector, setSector] = useState<Sector | null>(null)
-  const [mobile, setMobile] = useState(false)
+  const [device, setDevice] = useState<LibDevice>('desktop')
+  const [pageCat, setPageCat] = useState<PageCat | null>(null)
+  const [large, setLarge] = useState<Large | null>(null)
+  const backRef = useRef(false)
+  backRef.current = !!large
+  const { favorites, recent } = useLibraryLists()
+  const withPages = state.mode === 'add' && !PART_TYPES.includes(hostTemplate()?.type ?? '')
   const search = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
@@ -50,7 +52,8 @@ export default function DesignLibrary({ state }: { state: LibraryState }) {
       if (e.key !== 'Escape') return
       e.stopPropagation()
       e.preventDefault()
-      closeLibrary()
+      if (backRef.current) setLarge(null)
+      else closeLibrary()
     }
     window.addEventListener('keydown', key, true)
     return () => window.removeEventListener('keydown', key, true)
@@ -64,7 +67,16 @@ export default function DesignLibrary({ state }: { state: LibraryState }) {
   }
   const insertAt = state.mode === 'add' ? state.index : changingLoc ? sections.indexOf(changingLoc.root) + 1 : undefined
 
+  const usePage = (p: PagePick, mode: 'add' | 'replace') => {
+    b.dispatch({ type: 'replace', doc: pageDoc(b.doc, p.sections.map((s) => cloneSection(s)), mode), label: t('Page template: {name}', { name: p.name }) })
+    b.notify(t('Page template: {name}', { name: p.name }), { label: t('Undo'), run: () => b.dispatch({ type: 'undo' }) })
+    b.select(null)
+    if (p.key) markUsed(p.key)
+    closeLibrary()
+  }
+
   const apply = (kind: SectionKind, v: Variant) => {
+    markUsed(designKey(kind, v.id))
     const target = targetOf(kind)
     if (target) {
       const next = variantDoc(b.doc, target.id, v.id)
@@ -82,23 +94,30 @@ export default function DesignLibrary({ state }: { state: LibraryState }) {
   }
 
   const nq = norm(q.trim())
-  const themes = cat === 'themes'
+  const all = ALL_CATS.includes(cat)
+  const pagesView = !nq && cat === 'pages'
+  const list = cat === 'favorites' ? favorites : cat === 'recent' ? recent : null
+  const themes = cat === 'themes' || !!list
   const inSector = (v: Variant) => !sector || !!v.sectors?.includes(sector)
   const sectorText = (v: Variant) => (v.sectors ?? []).map((x) => `${x} ${sectorLabel(x)}`).join(' ')
-  const match = (k: SectionKind, v: Variant) => (!tag || v.tags.includes(tag)) && inSector(v) && (!nq || norm(`${v.name} ${v.blurb} ${v.tags.join(' ')} ${tagList(v, ' ')} ${sectorText(v)} ${v.id} ${KINDS[k].name}`).includes(nq))
-  const groups = (nq || themes ? LIBRARY : LIBRARY.filter((k) => k.kind === cat)).map((k) => ({ k, vs: k.variants.filter((v) => match(k.kind, v)) })).filter((g) => g.vs.length || (!nq && !themes))
-  const pool = nq || themes ? LIBRARY.flatMap((k) => k.variants) : kindVariants(cat)?.variants ?? []
+  const match = (k: SectionKind, v: Variant) => (!tag || v.tags.includes(tag)) && inSector(v) && (nq || !list || list.includes(designKey(k, v.id))) && (!nq || norm(`${v.name} ${v.blurb} ${v.tags.join(' ')} ${tagList(v, ' ')} ${sectorText(v)} ${v.id} ${KINDS[k].name}`).includes(nq))
+  const groups = pagesView ? [] : (nq || themes ? LIBRARY : LIBRARY.filter((k) => k.kind === cat)).map((k) => ({ k, vs: k.variants.filter((v) => match(k.kind, v)) })).filter((g) => g.vs.length || (!nq && !themes))
+  const pool = nq || all ? LIBRARY.flatMap((k) => k.variants) : kindVariants(cat as SectionKind)?.variants ?? []
   const counts = Object.fromEntries(STYLE_TAGS.map((t) => [t, pool.filter((v) => v.tags.includes(t) && inSector(v)).length]))
   const sectorCounts = Object.fromEntries(SECTORS.map((x) => [x, pool.filter((v) => v.sectors?.includes(x) && (!tag || v.tags.includes(tag))).length]))
 
-  const target = themes ? undefined : targetOf(cat)
-  const context = themes ? null : changing && cat === changing.kind
+  const pages = !withPages || tag || sector ? [] : PAGE_TEMPLATES.filter((p) => (nq ? norm(`${p.name} ${p.id}`).includes(nq) : list ? list.includes(`page:${p.id}`) : pagesView && (!pageCat || p.cat === pageCat)))
+  const savedPages = withPages && pagesView && !pageCat ? b.savedPages : []
+
+  const kindCat = all ? undefined : (cat as SectionKind)
+  const target = kindCat && targetOf(kindCat)
+  const context = !kindCat ? null : changing && kindCat === changing.kind
     ? t('You are changing the design of the “{name}” section · your texts and images are kept', { name: starterName(changing.name) })
     : target
-      ? t('Applies to the {name} section on the page · content is kept', { name: KINDS[cat].name })
+      ? t('Applies to the {name} section on the page · content is kept', { name: KINDS[kindCat].name })
       : insertAt !== undefined && sections[insertAt - 1]
-        ? t('The design you pick is added as a new {kind} section below “{after}”', { kind: KINDS[cat].name.toLocaleLowerCase(intlLocale()), after: sections[insertAt - 1].name })
-        : t('The design you pick is added to the page as a new {kind} section', { kind: KINDS[cat].name.toLocaleLowerCase(intlLocale()) })
+        ? t('The design you pick is added as a new {kind} section below “{after}”', { kind: KINDS[kindCat].name.toLocaleLowerCase(intlLocale()), after: sections[insertAt - 1].name })
+        : t('The design you pick is added to the page as a new {kind} section', { kind: KINDS[kindCat].name.toLocaleLowerCase(intlLocale()) })
 
   return createPortal(
     <motion.div
@@ -125,19 +144,37 @@ export default function DesignLibrary({ state }: { state: LibraryState }) {
             <p className="mt-1 text-[12px] leading-snug text-ink-500">{variantCount()} {t('ready-made designs · they follow the site\'s color, font and corner settings')}</p>
           </div>
           <nav aria-label={t('Categories')} className="scroll-thin flex-1 space-y-px overflow-y-auto px-2 pb-3">
-            <button
-              type="button"
-              aria-current={(!nq && themes) || undefined}
-              onClick={() => {
-                setCat('themes')
-                setQ('')
-              }}
-              className={cn('flex h-9 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-[13px] outline-none transition-colors focus-visible:ring-2 focus-visible:ring-accent', !nq && themes ? 'bg-white/[0.08] font-medium text-white' : 'text-ink-300 hover:bg-white/[0.04] hover:text-ink-100')}
-            >
-              <SwatchBook size={15} strokeWidth={1.8} className={!nq && themes ? 'text-accent-soft' : 'text-ink-500'} />
-              <span className="flex-1 truncate">{t('Themes')}</span>
-              <span className="text-[11px] tabular-nums text-ink-500">{variantCount()}</span>
-            </button>
+            {(
+              [
+                ['themes', SwatchBook, t('Themes'), variantCount()],
+                ...(withPages ? [['pages', Files, t('Ready-made pages'), PAGE_TEMPLATES.length + b.savedPages.length] as const] : []),
+                ['favorites', Star, t('Favorites'), favorites.length],
+                ['recent', History, t('Recently used'), recent.length],
+              ] as [LibCat, LucideIcon, string, number][]
+            ).map(([id, I, label, n]) => {
+              const on = !nq && cat === id
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  aria-current={on || undefined}
+                  onClick={() => {
+                    setCat(id)
+                    setQ('')
+                    setLarge(null)
+                    if (id !== 'themes') {
+                      setTag(null)
+                      setSector(null)
+                    }
+                  }}
+                  className={cn('flex h-9 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-[13px] outline-none transition-colors focus-visible:ring-2 focus-visible:ring-accent', on ? 'bg-white/[0.08] font-medium text-white' : 'text-ink-300 hover:bg-white/[0.04] hover:text-ink-100')}
+                >
+                  <I size={15} strokeWidth={1.8} className={on ? 'text-accent-soft' : 'text-ink-500'} />
+                  <span className="flex-1 truncate">{label}</span>
+                  <span className="text-[11px] tabular-nums text-ink-500">{n}</span>
+                </button>
+              )
+            })}
             <div className="mx-2.5 my-2 h-px bg-white/[0.07]" />
             {LIBRARY.map((k) => {
               const I = KINDS[k.kind].icon
@@ -150,6 +187,7 @@ export default function DesignLibrary({ state }: { state: LibraryState }) {
                   onClick={() => {
                     setCat(k.kind)
                     setQ('')
+                    setLarge(null)
                   }}
                   className={cn('flex h-9 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-[13px] outline-none transition-colors focus-visible:ring-2 focus-visible:ring-accent', on ? 'bg-white/[0.08] font-medium text-white' : 'text-ink-300 hover:bg-white/[0.04] hover:text-ink-100')}
                 >
@@ -165,6 +203,28 @@ export default function DesignLibrary({ state }: { state: LibraryState }) {
         </aside>
 
         <main className="flex min-w-0 flex-1 flex-col">
+          {large && (
+            <PreviewCtx>
+              {'page' in large ? (
+                <LargePreview title={large.page.name} note={large.page.note} sections={large.page.sections} device={device} onDevice={setDevice} onBack={() => setLarge(null)} actions={<PageActions onUse={(mode) => usePage(large.page, mode)} />} />
+              ) : (
+                <LargePreview
+                  title={`${KINDS[large.kind].name} · ${large.v.name}`}
+                  note={large.v.blurb}
+                  sections={samplePage(large.kind, large.v.id, b.doc)}
+                  device={device}
+                  onDevice={setDevice}
+                  onBack={() => setLarge(null)}
+                  actions={
+                    <button type="button" onClick={() => apply(large.kind, large.v)} className="h-9 rounded-lg bg-accent px-4 text-[13px] font-semibold text-white hover:brightness-110">
+                      {targetOf(large.kind) ? t('Apply') : t('Add')}
+                    </button>
+                  }
+                />
+              )}
+            </PreviewCtx>
+          )}
+          <div className={cn('flex min-h-0 flex-1 flex-col', large && 'hidden')}>
           <header className="shrink-0 border-b border-white/[0.07] px-5 pb-3 pt-4">
             <div className="flex items-center gap-3">
               <label className="flex h-9 min-w-0 flex-1 items-center gap-2 rounded-lg bg-white/[0.05] px-3 ring-1 ring-white/[0.06] focus-within:ring-accent/70">
@@ -183,20 +243,20 @@ export default function DesignLibrary({ state }: { state: LibraryState }) {
                   </button>
                 )}
               </label>
-              <div role="group" aria-label={t('Preview device')} className="flex h-9 shrink-0 items-center rounded-lg bg-white/[0.05] p-0.5 ring-1 ring-white/[0.06]">
-                {[
-                  { on: false, I: Monitor, l: t('Desktop') },
-                  { on: true, I: Smartphone, l: t('Mobile') },
-                ].map(({ on, I, l }) => (
-                  <button key={l} type="button" aria-pressed={mobile === on} title={t('{l} preview', { l })} onClick={() => setMobile(on)} className={cn('flex h-8 items-center gap-1.5 rounded-md px-2.5 text-[12px] font-medium transition-colors', mobile === on ? 'bg-white/[0.1] text-white' : 'text-ink-400 hover:text-ink-100')}>
-                    <I size={14} /> <span className="hidden lg:inline">{l}</span>
-                  </button>
-                ))}
-              </div>
+              <DeviceSwitch value={device} onChange={setDevice} />
               <button type="button" aria-label={t('Close')} title={t('Close · Esc')} onClick={closeLibrary} className="grid size-9 shrink-0 place-items-center rounded-lg text-ink-400 transition-colors hover:bg-white/[0.07] hover:text-white">
                 <X size={17} />
               </button>
             </div>
+            {pagesView ? (
+              <div className="mt-3 flex flex-wrap items-center gap-1.5" role="group" aria-label={t('Page type')}>
+                <Chip on={!pageCat} onClick={() => setPageCat(null)} label={t('All')} n={PAGE_TEMPLATES.length} />
+                {PAGE_CATS.map((x) => (
+                  <Chip key={x.id} on={pageCat === x.id} onClick={() => setPageCat(pageCat === x.id ? null : x.id)} label={x.name} n={PAGE_TEMPLATES.filter((p) => p.cat === x.id).length} />
+                ))}
+              </div>
+            ) : (
+              <>
             <div className="mt-3 flex flex-wrap items-center gap-1.5" role="group" aria-label={t('Sector filter')}>
               <span className="mr-1 flex items-center gap-1.5 text-[11.5px] font-semibold uppercase tracking-[.08em] text-ink-500">
                 <Store size={13} aria-hidden /> {t('Sector')}
@@ -215,26 +275,34 @@ export default function DesignLibrary({ state }: { state: LibraryState }) {
                 <Chip key={t} on={tag === t} disabled={!counts[t]} onClick={() => setTag(tag === t ? null : t)} label={tagLabel(t)} n={counts[t]} />
               ))}
             </div>
-            {!nq && themes && <p className="mt-3 text-[12px] text-ink-400">{t('Ready-made themes, grouped by section. Click to add; in an existing section, texts, buttons and images are kept.')}</p>}
-            {!nq && !themes && <p className="mt-3 text-[12px] text-ink-400">{context}</p>}
+              </>
+            )}
+            {pagesView && <p className="mt-3 text-[12px] text-ink-400">{t('Whole pages in your site’s colors and fonts. Click one to see it large, then add it.')}</p>}
+            {!nq && cat === 'themes' && <p className="mt-3 text-[12px] text-ink-400">{t('Ready-made themes, grouped by section. Click to add; in an existing section, texts, buttons and images are kept.')}</p>}
+            {!nq && context && <p className="mt-3 text-[12px] text-ink-400">{context}</p>}
           </header>
 
           <div className="scroll-thin min-h-0 flex-1 overflow-y-auto px-5 pb-8 pt-5">
             <PreviewCtx>
+              {pagesView && withPages && !pageCat && <SavedPages saved={savedPages} device={device} onOpen={(page) => setLarge({ page })} />}
+              {pages.length > 0 && (
+                <section className="mb-8" aria-label={t('Ready-made pages')}>
+                  <GroupTitle n={pages.length}>{t('Ready-made pages')}</GroupTitle>
+                  <PageGrid picks={pages.map(pickOf)} device={device} favorites={favorites} onOpen={(page) => setLarge({ page })} />
+                </section>
+              )}
               {groups.map(({ k, vs }) => (
                 <section key={k.kind} className="mb-8 last:mb-0" aria-label={KINDS[k.kind].name}>
                   {(nq || themes) && (
-                    <h3 className="mb-3 flex items-center gap-2 text-[12px] font-semibold uppercase tracking-[.08em] text-ink-400">
-                      {KINDS[k.kind].name} <span className="font-normal normal-case tracking-normal text-ink-500">· {vs.length}</span>
-                    </h3>
+                    <GroupTitle n={vs.length}>{KINDS[k.kind].name}</GroupTitle>
                   )}
-                  <Grid kind={k.kind} variants={vs} mobile={mobile} target={targetOf(k.kind)} onPick={(v) => apply(k.kind, v)} />
+                  <Grid kind={k.kind} variants={vs} device={device} favorites={favorites} target={targetOf(k.kind)} onPick={(v) => apply(k.kind, v)} onPreview={(v) => setLarge({ kind: k.kind, v })} />
                 </section>
               ))}
-              {!groups.some((g) => g.vs.length) && (
+              {!pagesView && !pages.length && !groups.some((g) => g.vs.length) && (
                 <div className="grid place-items-center py-24 text-center text-[13px] text-ink-400">
                   <Search size={22} className="mb-3 text-ink-600" />
-                  {t('No design matches this filter.')}
+                  {!nq && cat === 'favorites' ? t('Click the star on a design to keep it here.') : !nq && cat === 'recent' ? t('The designs you use appear here.') : t('No design matches this filter.')}
                   <button type="button" onClick={() => { setQ(''); setTag(null); setSector(null) }} className="mt-3 rounded-full bg-white/[0.07] px-3 py-1.5 text-[12px] font-medium text-ink-100 hover:bg-white/[0.12]">
                     {t('Clear filters')}
                   </button>
@@ -242,10 +310,19 @@ export default function DesignLibrary({ state }: { state: LibraryState }) {
               )}
             </PreviewCtx>
           </div>
+          </div>
         </main>
       </motion.div>
     </motion.div>,
     document.body,
+  )
+}
+
+function GroupTitle({ n, children }: { n: number; children: ReactNode }) {
+  return (
+    <h3 className="mb-3 flex items-center gap-2 text-[12px] font-semibold uppercase tracking-[.08em] text-ink-400">
+      {children} <span className="font-normal normal-case tracking-normal text-ink-500">· {n}</span>
+    </h3>
   )
 }
 
@@ -264,10 +341,11 @@ function Chip({ on, label, n, disabled, onClick }: { on: boolean; label: string;
   )
 }
 
-function Grid({ kind, variants, mobile, target, onPick }: { kind: SectionKind; variants: Variant[]; mobile: boolean; target?: Section; onPick: (v: Variant) => void }) {
+function Grid({ kind, variants, device, favorites, target, onPick, onPreview }: { kind: SectionKind; variants: Variant[]; device: LibDevice; favorites: string[]; target?: Section; onPick: (v: Variant) => void; onPreview: (v: Variant) => void }) {
   const b = useB()
   const { ref, w } = useWidth<HTMLDivElement>()
-  const f = frameOf(kind, mobile)
+  const mobile = device === 'mobile'
+  const f = { ...frameOf(kind, mobile), width: DEVICE_WIDTH[device] }
   const min = mobile ? 176 : kind === 'nav' || kind === 'banner' ? 420 : 300
   const gap = 20
   const cols = Math.max(1, Math.floor((w + gap) / (min + gap)))
@@ -281,7 +359,8 @@ function Grid({ kind, variants, mobile, target, onPick }: { kind: SectionKind; v
         variants.map((v) => {
           const on = v.id === current
           return (
-            <div key={v.id} className="min-w-0">
+            <div key={v.id} className="group/card relative min-w-0">
+              <CardTools name={v.name} favorite={favorites.includes(designKey(kind, v.id))} onFavorite={() => toggleFavorite(designKey(kind, v.id))} onPreview={() => onPreview(v)} />
               <button
                 type="button"
                 onClick={() => onPick(v)}

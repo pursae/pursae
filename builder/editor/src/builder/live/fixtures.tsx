@@ -106,6 +106,27 @@ function widgetsDoc(): DocState {
     cell('post-terms', { tax: 'post_tag', sep: ' · ', prefix: 'Tags:', empty: 'Untagged' }),
     cell('post-author', { link: false, prefix: 'By' }),
     cell('archive-desc', { empty: 'No description.' }),
+    cell('custom-field', { field: 'price', as: 'text', tag: 'h3', prefix: 'From', suffix: 'EUR', empty: 'Ask us' }),
+    cell('custom-field', { field: 'photo', as: 'image', ratio: 1.5 }),
+    cell('custom-field', { field: 'site', as: 'button', button: 'Visit' }),
+    cell('custom-field', { field: 'body', as: 'html' }),
+    cell('dual-heading', { text: 'Design that', accent: 'works', sub: 'A short line.', tag: 'h2' }),
+    cell('dual-button', { rows: [{ title: 'Start', href: '/start/' }, { title: 'More', href: '#more' }] }),
+    cell('team', { rows: [{ title: 'Ada', text: 'Engineer', href: '/ada/' }, { title: 'Grace', text: 'Researcher' }] }),
+    cell('counter', { value: 1234567, sep: ',', accent: '+', text: 'Visitors' }),
+    cell('circle-progress', { value: 75, max: 100, accent: '%', text: 'Done' }),
+    cell('star-rating', { value: 4.5, max: 5, text: 'Reviews' }),
+    cell('social-share', { text: 'Share', networks: ['facebook', 'x', 'linkedin', 'whatsapp', 'telegram', 'pinterest', 'reddit', 'email'] }),
+    cell('before-after', { rows: [{ title: 'Before' }, { title: 'After' }], ratio: 1.5 }),
+    cell('toc', { text: 'On this page', max: 3 }),
+    cell('flip-box', { rows: [{ title: 'Front', text: 'Turn me' }, { title: 'Back', text: 'Details', href: '/more/' }] }),
+    cell('data-table', { text: 'Plans', table: 'Plan | Users\nStarter | 1\nTeam | 10' }),
+    cell('icon-box', { icon: 'star', hover: 'fill', rows: [{ title: 'Box', text: 'Text', href: '/box/' }] }),
+    cell('toggle', { rows: [{ title: 'Question', text: 'Answer' }] }),
+    cell('logo-carousel', { columns: 4, autoplay: 4, rows: [{ title: 'One' }, { title: 'Two', href: '/two/' }] }),
+    cell('content-carousel', { columns: 3, rows: [{ title: 'Slide', text: 'Text', href: '/s/' }] }),
+    cell('breadcrumbs', { sep: '›' }),
+    cell('plugin-widget', { plugin: 'ui-demo/badge', settings: { text: 'Hi', loud: true } }),
     cell('nav-menu', { location: 'footer', menuLayout: 'column' }),
     cell('nav-menu', { location: 'primary', menuLayout: 'burger' }),
     cell('nav-menu', { location: 'primary', menuLayout: 'row', burgerAt: 1024 }),
@@ -131,7 +152,7 @@ function loopsDoc(): DocState {
   const loop = (content: Record<string, string>) => createSection('loop', content)
   const custom = loop({ source: 'query', perPage: '4', orderBy: 'title', order: 'asc', terms: 'category:3', exclude: 'current', empty: 'Nothing here yet.' })
   custom.grid = { cols: 4, colsT: 2, colsM: 1, gapX: 16, gapY: 24 }
-  return { site, sections: [loop({ source: 'main', pagination: 'numbers', empty: 'No posts.' }), loop({ source: 'main', pagination: 'prev-next' }), custom, loop({ source: 'related', perPage: '3', pagination: 'none' })] }
+  return { site, sections: [loop({ source: 'main', pagination: 'numbers', empty: 'No posts.' }), loop({ source: 'main', pagination: 'prev-next', view: 'list' }), loop({ source: 'query', view: 'carousel' }), loop({ source: 'query', view: 'timeline' }), custom, loop({ source: 'related', perPage: '3', pagination: 'none' })] }
 }
 
 /** Local styles on builder sections (patch 0043): devices and states on a hero and a features section (a valid doc). */

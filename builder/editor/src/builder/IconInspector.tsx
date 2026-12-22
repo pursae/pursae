@@ -5,6 +5,7 @@ import { fieldLabel, getValue, palette } from './data'
 import { hex, Swatches, useSwatches } from './ContainerInspector'
 import { ICON_KEYS, ICON_SET, ICON_STYLE_KEYS, iconLook, isIconUrl } from './icons'
 import { getHost } from './host'
+import { colorRef } from './designTokens'
 import { useB } from './store'
 import { ColorInput, Ctl, Panel, Slider, inputCls } from './StudioPanel'
 import { cleanSvgCode, prettySvg, svgSrc, useSvgMarkup } from './svgTint'
@@ -212,7 +213,7 @@ export function IconStyleTab({ s, el }: { s: Section; el: string }) {
   const p = palette(s.style.palette, b.doc.site.brand)
   const swatches = useSwatches(s)
   const set = (patch: Partial<ElStyle>, key?: string) => b.dispatch({ type: 'elStyle', id: s.id, el, patch, key })
-  const toHex = (c: string) => hex(c === 'var(--accent)' ? p.accent : c === 'currentColor' ? p.muted : c, hex(b.doc.site.brand, '#4058e3'))
+  const toHex = (c: string) => colorRef(c) ?? hex(c === 'var(--accent)' ? p.accent : c === 'currentColor' ? p.muted : c, hex(b.doc.site.brand, '#4058e3'))
   const siblings = siblingsOf(s, el).filter((x) => x !== el)
   const custom = Object.keys(es).length > 0
 

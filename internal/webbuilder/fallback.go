@@ -3,6 +3,7 @@ package webbuilder
 import (
 	"html"
 	"regexp"
+	"strconv"
 	"strings"
 )
 
@@ -388,6 +389,9 @@ func (f *fallback) layout(s *Section, depth int) {
 			f.w("[goocommerce_checkout]\n")
 			continue
 		}
+		if it.Dyn != nil && f.contentWidget(DynWidget(it.Title), it.Dyn) {
+			continue
+		}
 		if IsDynWidget(it.Title) {
 			continue // dynamic cells are filled per request
 		}
@@ -405,6 +409,57 @@ func (f *fallback) layout(s *Section, depth int) {
 			f.para(text)
 		}
 	}
+}
+
+// contentWidget writes the text of a content widget (false for any other widget).
+func (f *fallback) contentWidget(w DynWidget, d *DynSettings) bool {
+	switch w {
+	case DynDualHeading:
+		f.heading(2, strings.TrimSpace(d.Text+" "+d.Accent))
+		f.para(d.Sub)
+	case DynDualButton, DynTeam, DynFlipBox, DynBeforeAfter, DynIconBox, DynToggle, DynLogoCarousel, DynCarousel:
+		for _, r := range d.Rows {
+			if w == DynDualButton {
+				if r.Title != "" {
+					f.w("<p>", linkHTML(r.Title, r.Href), "</p>\n")
+				}
+				continue
+			}
+			f.img(r.Image, r.Title)
+			f.heading(3, r.Title)
+			f.para(r.Text)
+		}
+	case DynCounter, DynCircleProgress, DynStarRating:
+		if d.Value != nil {
+			f.para(strings.TrimSpace(strconv.FormatFloat(*d.Value, 'f', -1, 64) + d.Accent + " " + d.Text))
+		}
+	case DynDataTable:
+		f.table(d.Table)
+	case DynSocialShare, DynTOC:
+	default:
+		return false
+	}
+	return true
+}
+
+// table writes the rows of a data table (cells separated by |; the first line is the heading).
+func (f *fallback) table(src string) {
+	if strings.TrimSpace(src) == "" {
+		return
+	}
+	f.w("<table>\n")
+	for i, line := range strings.Split(strings.TrimSpace(src), "\n") {
+		tag := "td"
+		if i == 0 {
+			tag = "th"
+		}
+		f.w("<tr>")
+		for _, c := range strings.Split(line, "|") {
+			f.w("<", tag, ">", inline(strings.TrimSpace(c)), "</", tag, ">")
+		}
+		f.w("</tr>\n")
+	}
+	f.w("</table>\n")
 }
 
 // custom sections: a tree of nodes (item.parent), rendered depth-first in item order.

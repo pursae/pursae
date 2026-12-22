@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
 import { Repeat } from 'lucide-react'
 import { getGrid } from '../data'
 import { NestedLayout, secPad } from '../sections'
@@ -12,6 +12,7 @@ import { paginationHtml } from './format'
 import { loopQuery } from './model'
 import type { DynPost } from './types'
 import { PAGINATION } from './widgets'
+import { Strip, stripStyle } from './strip'
 
 /*
  * The 'loop' section (contract §11.4): a grid of post cards. The card design is items[0].sub (a
@@ -21,6 +22,11 @@ import { PAGINATION } from './widgets'
  */
 
 const MUTED = { color: 'var(--muted)' }
+
+const CARD = 'flex min-w-0 flex-col'
+/** List: from tablet width up, the first widget of a grid card (the picture) stands left of the others. */
+const LIST_ITEM = '@3xl:[&>.nf>div>div>.grid]:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]! @3xl:[&>.nf>div>div>.grid]:gap-x-8! @3xl:[&>.nf>div>div>.grid>.cell]:col-start-2 @3xl:[&>.nf>div>div>.grid>.cell:first-child]:col-start-1 @3xl:[&>.nf>div>div>.grid>.cell:first-child]:row-[1/span_var(--rows)]'
+const TIME_ITEM = "relative before:absolute before:-left-10 before:top-2 before:size-4 before:rounded-full before:border-4 before:border-(--bg) before:bg-(--brand) before:content-['']"
 
 /** Sample posts of a loop: the view's posts, a custom query shaped like the real one. */
 function samplePosts(m: DynMode, s: Section): DynPost[] {
@@ -38,9 +44,19 @@ export function LoopSection({ s }: { s: Section }) {
   const g = getGrid(s)
   const card = s.items[0]?.sub
   const pages = q.source === 'main' && q.pagination !== 'none'
+  const view = q.view
+  const itemCls = view === 'list' ? `${CARD} ${LIST_ITEM}` : view === 'timeline' ? `${CARD} ${TIME_ITEM}` : CARD
+  const itemStyle = view === 'list' ? ({ '--rows': String(Math.max(1, (card?.items.length ?? 2) - 1)) } as CSSProperties) : undefined
+  /** The list element around the cards, in the chosen layout. */
+  const wrap = (attrs: Record<string, unknown>, cards: ReactNode): ReactNode => {
+    if (view === 'carousel') return <Strip id={s.id} live={!!m.live} track={{ ...attrs, style: stripStyle({ m: g.colsM, t: g.colsT, d: g.cols }, g.gapX) }}>{cards}</Strip>
+    if (view === 'timeline') return <div {...attrs} className="ml-2 flex flex-col border-l-2 border-(--line) pl-8" style={{ rowGap: Math.max(24, g.gapY) }}>{cards}</div>
+    if (view === 'list') return <div {...attrs} className="grid grid-cols-1" style={{ rowGap: Math.max(24, g.gapY) }}>{cards}</div>
+    return <div {...attrs} className={GRID_CLS} style={gridStyle(g)}>{cards}</div>
+  }
   const drawCard = (key: string | number, inert?: boolean): ReactNode =>
     card ? (
-      <div key={key} className={cn('flex min-w-0 flex-col', inert && 'pointer-events-none')} aria-hidden={inert || undefined}>
+      <div key={key} className={cn(itemCls, inert && 'pointer-events-none')} style={itemStyle} aria-hidden={inert || undefined}>
         <NestedLayout parent={s} sub={card} fill={false} />
       </div>
     ) : null
@@ -49,16 +65,19 @@ export function LoopSection({ s }: { s: Section }) {
     return (
       <div style={secPad(s)}>
         <W>
-          <div data-wb-loop={s.id} className={GRID_CLS} style={gridStyle(g)}>
-            <div data-wb-loop-item="" className="flex min-w-0 flex-col">
-              {card && <NestedLayout parent={s} sub={card} fill={false} />}
-            </div>
-            {q.empty && (
-              <p data-wb-loop-empty="" className="col-span-full text-[16px]" style={MUTED}>
-                {q.empty}
-              </p>
-            )}
-          </div>
+          {wrap(
+            { 'data-wb-loop': s.id },
+            <>
+              <div data-wb-loop-item="" className={itemCls} style={itemStyle}>
+                {card && <NestedLayout parent={s} sub={card} fill={false} />}
+              </div>
+              {q.empty && (
+                <p data-wb-loop-empty="" className="col-span-full text-[16px]" style={MUTED}>
+                  {q.empty}
+                </p>
+              )}
+            </>,
+          )}
           {pages && <nav aria-label="Pagination" data-wb-slot="loop.pagination" className={cn(PAGINATION, 'mt-12 justify-center')} />}
         </W>
       </div>
@@ -70,13 +89,14 @@ export function LoopSection({ s }: { s: Section }) {
     <div style={secPad(s)}>
       <W>
         {posts.length > 0 ? (
-          <div className={GRID_CLS} style={gridStyle(g)}>
-            {posts.map((p, i) => (
+          wrap(
+            {},
+            posts.map((p, i) => (
               <LoopPostCtx.Provider key={p.id} value={p}>
                 {drawCard(p.id, !m.live && i > 0)}
               </LoopPostCtx.Provider>
-            ))}
-          </div>
+            )),
+          )
         ) : q.empty ? (
           <p className="text-[16px]" style={MUTED}>
             {q.empty}

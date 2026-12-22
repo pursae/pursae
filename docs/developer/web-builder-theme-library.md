@@ -46,12 +46,33 @@ them.
 
 Needs `edit_theme_options`, plus `edit_pages` and `publish_pages` for the demo pages.
 
+### Finding and previewing a theme
+
+The gallery has a search field, a category filter, **Favorites** (the star on a card) and **Recently used**; both
+lists are kept per user (`pursae-builder:theme-favorites`, `pursae-builder:theme-recent` in `web-builder/v2/prefs`).
+
+**Preview** draws every template and demo page of the theme at desktop, tablet or phone width before anything is
+imported. `GET themes/{slug}/preview` answers the theme's documents, checked without raw HTML; the browser draws them
+with the editor's renderer, inside the theme's site layout. The demo images come from
+`/wp-admin/themes?page=web-builder-library&media={slug}/{id}`, which serves only images the theme's demo lists. Menus
+and post lists are empty in the preview.
+
+### Choosing parts, updates and requirements
+
+Each template and demo page has a checkbox, and so do the menus. A template that is left out is neither imported nor
+replaced on the site.
+
+Imported parts remember the theme version (`_wb_theme_version`). When the library has a newer one the card says
+**Update available**; importing the parts again with **Replace** puts the new design over the old one, including your
+own changes to those parts, and the dialog says so. A theme whose `requires_core` is newer than this Pursae cannot be
+imported (409 `wb_theme_requires`).
+
 ## How an import runs
 
 The front-end snapshot of a design is drawn by the editor in the browser (contract §4), so an import is a short
 conversation:
 
-1. `POST /web-builder/v2/themes/{slug}/import` `{mode: "replace" | "keep", pages: bool}`: the server imports the
+1. `POST /web-builder/v2/themes/{slug}/import` `{mode: "replace" | "keep", pages: bool, parts?: {templates: [key], pages: [key]}}` (without `parts`: everything): the server imports the
    demo images and creates (or updates) the templates and pages as **drafts** with their docs. It answers
    `{mode, templates: [{id, key, type, title, rev}], pages: […], kept: […], media}`. A failure trashes what
    the call created. Importing the theme again leaves a demo page the owner edited since the last import

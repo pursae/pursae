@@ -33,6 +33,7 @@ import { hasTint, isSvgSrc, normColor, svgPalette, useSvgMarkup } from './svgTin
 import { StructureChooser } from './LayoutPicker'
 import { RichField } from './RichText'
 import { getHost } from './host'
+import { colorRef } from './designTokens'
 import { useB } from './store'
 import type { BgSettings, Box4, CellType, ContainerBox, DecorId, ElStyle, GridSettings, Section, ShapeId } from './types'
 import { DecorShape } from './Decor'
@@ -200,6 +201,10 @@ export function ContainerLayoutTab({ s }: { s: Section }) {
             ]}
           />
         </Ctl>
+        <Ctl label={t('Show the cells as tabs')}>
+          <Toggle label={t('Show the cells as tabs')} on={s.content.view === 'tabs'} onChange={(on) => b.dispatch({ type: 'content', id: s.id, key: 'view', value: on ? 'tabs' : '', label: t('Layout type changed') })} />
+        </Ctl>
+        {s.content.view === 'tabs' && <p className="text-[11px] leading-relaxed text-ink-500">{t('Each cell is a tab: select the cell to name it, and put a container in it for more than one element.')}</p>}
         <Ctl label={t('Content width')}>
           <Select
             value={bx.contentWidth}
@@ -427,6 +432,11 @@ export function CellLayoutTab({ s, el }: { s: Section; el: string }) {
   return (
     <>
       <Panel title={t('Cell {v}', { v: index + 1 })}>
+        {s.content.view === 'tabs' && (
+          <Ctl label={t('Tab name')}>
+            <input aria-label={t('Tab name')} value={item.label ?? ''} maxLength={60} placeholder={t('Tab {n}', { n: index + 1 })} onChange={(e) => b.dispatch({ type: 'itemPatch', id: s.id, itemId: item.id, patch: { label: e.target.value } })} className={cn(inputCls, 'w-[150px]')} />
+          </Ctl>
+        )}
         <Ctl label={t('Content type')}>
           <Select value={type} w={120} onChange={(v) => b.dispatch({ type: 'cell', id: s.id, itemId: item.id, cell: v })} options={cellTypeOptions(type, CELL_TYPES.filter((o) => o.value !== 'layout' || canNest || type === 'layout'))} />
         </Ctl>
@@ -649,7 +659,7 @@ function GridIconColor({ s, value, onChange }: { s: Section; value?: string; onC
   return (
     <>
       <Ctl label={t('Icon color')}>
-        <ColorInput value={hex(value, hex(palette(s.style.palette, b.doc.site.brand).accent, '#4058e3'))} onChange={(v) => onChange(v, 'ic')} onReset={value ? () => onChange(undefined) : undefined} />
+        <ColorInput value={colorRef(value) ?? hex(value, hex(palette(s.style.palette, b.doc.site.brand).accent, '#4058e3'))} onChange={(v) => onChange(v, 'ic')} onReset={value ? () => onChange(undefined) : undefined} />
       </Ctl>
       <Swatches colors={swatches} value={value} onPick={(c) => onChange(c)} />
     </>
@@ -677,7 +687,7 @@ function IconColorPanel({ s, el }: { s: Section; el: string }) {
       ) : (
         <>
           <Ctl label={t('Single color')}>
-            <ColorInput value={hex(es.iconColor, colors[0] ?? '#000000')} onChange={(v) => set({ iconColor: v }, 'ic')} onReset={es.iconColor ? () => set({ iconColor: undefined }) : undefined} />
+            <ColorInput fixed value={hex(es.iconColor, colors[0] ?? '#000000')} onChange={(v) => set({ iconColor: v }, 'ic')} onReset={es.iconColor ? () => set({ iconColor: undefined }) : undefined} />
           </Ctl>
           <Swatches colors={swatches} value={es.iconColor} onPick={(c) => set({ iconColor: c })} />
           {colors.length > 1 && (
@@ -689,7 +699,7 @@ function IconColorPanel({ s, el }: { s: Section; el: string }) {
                       <span className="size-3.5 rounded-full ring-1 ring-inset ring-white/20" style={{ background: c }} title={t('Original {c}', { c: c.toUpperCase() })} />
                       {t('Color')} {i + 1}
                     </span>
-                    <ColorInput value={hex(map[c] ?? es.iconColor, c)} onChange={(v) => setOne(c, v)} onReset={map[c] ? () => setOne(c) : undefined} />
+                    <ColorInput fixed value={hex(map[c] ?? es.iconColor, c)} onChange={(v) => setOne(c, v)} onReset={map[c] ? () => setOne(c) : undefined} />
                   </div>
                 ))}
               </div>

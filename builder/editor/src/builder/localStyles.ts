@@ -121,6 +121,11 @@ export interface CssOptions {
    * otherwise. Among local rules the cascade is unchanged (all important: specificity, then order).
    */
   important?: boolean
+  /**
+   * Editor only: the site's breakpoints on the canvas. The snapshot always holds the default ones,
+   * which the server moves to the site's (webbuilder_tokens.go wbBreakpointCSS).
+   */
+  bps?: Breakpoints
 }
 
 const IMPORTANT_RE = /!\s*important$/i
@@ -163,9 +168,9 @@ export const elSel = (sectionId: string, attr: 'data-el' | 'data-wb-el') => (key
  * A builder section's local styles (Go: NativeLocalCSS): element keys, default breakpoints,
  * @container queries. Code sections print nothing here (their host does).
  */
-export function nativeLocalCSS(s: Pick<Section, 'id' | 'kind' | 'local'>, attr: 'data-el' | 'data-wb-el', opts: Pick<CssOptions, 'force'> = {}): string {
+export function nativeLocalCSS(s: Pick<Section, 'id' | 'kind' | 'local'>, attr: 'data-el' | 'data-wb-el', opts: Pick<CssOptions, 'force' | 'bps'> = {}): string {
   if (s.kind === 'code' || !s.local) return ''
-  return localCSS(s.local, null, elSel(s.id, attr), { ...opts, ids: NATIVE_KEY_RE, at: 'container', important: true })
+  return localCSS(s.local, opts.bps, elSel(s.id, attr), { ...opts, ids: NATIVE_KEY_RE, at: 'container', important: true })
 }
 
 /** The element keys of a builder section that nativeLocalCSS prints a rule for. */
@@ -280,7 +285,7 @@ export function clsIds(ids: string[] | undefined): string[] {
  * its classes in id order (the order the server's stylesheet prints them, so the later id wins
  * there too). Printed before the section's own local styles, which win over a class's value.
  */
-export function sectionClassCSS(s: Pick<Section, 'id' | 'kind' | 'cls'>, classes: LocalStyles | undefined, attr: 'data-el' | 'data-wb-el', opts: Pick<CssOptions, 'force'> = {}): string {
+export function sectionClassCSS(s: Pick<Section, 'id' | 'kind' | 'cls'>, classes: LocalStyles | undefined, attr: 'data-el' | 'data-wb-el', opts: Pick<CssOptions, 'force' | 'bps'> = {}): string {
   if (s.kind === 'code' || !s.cls || !classes) return ''
   const merged: LocalStyles = {}
   for (const [k, ids] of Object.entries(s.cls)) {
@@ -288,7 +293,7 @@ export function sectionClassCSS(s: Pick<Section, 'id' | 'kind' | 'cls'>, classes
     const v = clsIds(ids).flatMap((id) => classes[id]?.v ?? [])
     if (v.length) merged[k] = { v }
   }
-  return localCSS(merged, null, elSel(s.id, attr), { ...opts, ids: NATIVE_KEY_RE, at: 'container', important: true })
+  return localCSS(merged, opts.bps, elSel(s.id, attr), { ...opts, ids: NATIVE_KEY_RE, at: 'container', important: true })
 }
 
 /** A new class id not in `taken`. */

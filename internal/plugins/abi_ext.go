@@ -423,7 +423,7 @@ func hostEnqueue(p *Plugin, req []byte, kind string) (any, error) {
 		a.Where = "front"
 	}
 	if !assetWhere[a.Where] {
-		return nil, invalid(`where must be "front", "admin" or "both"`)
+		return nil, invalid(`where must be "front", "admin", "both" or "widget"`)
 	}
 	if kind == "style" && (a.Where == "admin" || a.Where == "both") && !p.perms.Has(PermAdminSettings) && !p.perms.Has(PermAdminScripts) {
 		// A stylesheet in the admin can restyle consent screens and read attribute values
@@ -439,7 +439,7 @@ func hostEnqueue(p *Plugin, req []byte, kind string) (any, error) {
 			return nil, &CallError{Code: CodePermissionDenied,
 				Message: fmt.Sprintf("plugin %s lacks the %q permission required for admin scripts", p.Slug(), PermAdminScripts)}
 		}
-		if (a.Where == "front" || a.Where == "both") && !p.perms.Has(PermContentHTML) {
+		if (a.Where == "front" || a.Where == "both" || a.Where == "widget") && !p.perms.Has(PermContentHTML) {
 			return nil, &CallError{Code: CodePermissionDenied,
 				Message: fmt.Sprintf("plugin %s lacks the %q permission required for front-end scripts", p.Slug(), PermContentHTML)}
 		}

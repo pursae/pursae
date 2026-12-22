@@ -274,6 +274,8 @@ type wbBoot struct {
 	// ScriptCode: the inline code hashes approved with each trusted kit (webbuilder_trust.go).
 	ScriptCode    map[string][]string `json:"scriptCode"`
 	CanRunScripts bool                `json:"canRunScripts"`
+	// PluginWidgets: the Web Builder widgets of the active plugins (plugins_ui.go).
+	PluginWidgets []webbuilder.PluginWidget `json:"pluginWidgets"`
 }
 
 // wbDocument is webbuilder.DocumentResponse with raw doc / page JSON (GET documents/{id} answers it
@@ -607,6 +609,7 @@ func (s *Server) wbBootFor(c *gin.Context, p *store.Post, u *store.User, doc *wb
 	dyn := s.wbDynamicFor(c, p, tpl)
 	trust, trustCode := s.wbKitTrustBoot(c, u, wbUnfiltered(c, u))
 	return &wbBoot{
+		PluginWidgets:   s.pluginWidgetList(),
 		APIVersion:      webbuilder.APIVersion,
 		RendererVersion: webbuilder.RendererVersion,
 		Document:        doc,

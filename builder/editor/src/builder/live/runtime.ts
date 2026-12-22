@@ -46,9 +46,11 @@ function accordions() {
 /* ---------- tabs ---------- */
 function tabs() {
   for (const box of $$('[data-wb-tabs]')) {
-    const list = $$('[data-wb-tab]', box)
+    // Only its own tabs: a panel may hold another tab box (patch 0058).
+    const own = (e: HTMLElement) => e.closest('[data-wb-tabs]') === box
+    const list = $$('[data-wb-tab]', box).filter(own)
     if (!list.length) continue
-    const panels = $$('[data-wb-panel]', box)
+    const panels = $$('[data-wb-panel]', box).filter(own)
     const pick = (t: HTMLElement, focus?: boolean) => {
       for (const o of list) {
         const on = o === t
@@ -131,6 +133,23 @@ function forms() {
       }
       first?.focus()
     }
+    // Fields shown only while another one matches (patch 0054): "<name>|<op>|<value>", in form order.
+    const cond = [...f.querySelectorAll<HTMLElement>('[data-wb-when]')]
+    const sync = () => {
+      for (const box of cond) {
+        const [name, op, ...v] = box.dataset.wbWhen!.split('|')
+        const got = new FormData(f).getAll(name)
+        const hit = op === 'filled' ? got.some(Boolean) : got.includes(v.join('|')) === (op === 'is')
+        box.hidden = !hit
+        for (const el of box.querySelectorAll<HTMLInputElement>('input,select,textarea')) el.disabled = !hit
+      }
+    }
+    if (cond.length) {
+      f.addEventListener('input', sync)
+      f.addEventListener('reset', () => setTimeout(sync))
+      sync()
+    }
+    const files = !!f.querySelector('[type=file]')
     f.addEventListener('submit', async (e) => {
       e.preventDefault()
       if (f.dataset.wbState === 'sending') return
@@ -139,7 +158,7 @@ function forms() {
       say('sending', '')
       mark()
       try {
-        const r = await fetch(f.action, { method: 'POST', body: new URLSearchParams(new FormData(f) as unknown as Record<string, string>), headers: { Accept: 'application/json' }, credentials: 'same-origin' })
+        const r = await fetch(f.action, { method: 'POST', body: files ? new FormData(f) : new URLSearchParams(new FormData(f) as unknown as Record<string, string>), headers: { Accept: 'application/json' }, credentials: 'same-origin' })
         const j = (await r.json().catch(() => ({}))) as { ok?: boolean; message?: string; data?: { fields?: Record<string, unknown> } }
         const ok = r.ok && j.ok !== false
         say(ok ? 'sent' : 'error', j.message || (ok ? 'Thank you, your message was sent.' : 'Sorry, the message could not be sent.'))
@@ -306,16 +325,19 @@ function carousel() {
     dots.forEach((d, k) => d.setAttribute('aria-label', `${L.slide} ${k + 1} / ${n}`))
     const rtl = getComputedStyle(track).direction === 'rtl' ? -1 : 1
     let cur = 0
+    // Several cards may fit side by side (patch 0058): a step is one card, the last stop shows the last ones.
+    const step = () => (n > 1 && Math.abs(slides[1].offsetLeft - slides[0].offsetLeft)) || track.clientWidth
+    const last = () => Math.max(0, n - Math.max(1, Math.round(track.clientWidth / (step() || 1))))
     const mark = (i: number) => {
       cur = i
       dots.forEach((d, k) => (k === i ? d.setAttribute('aria-current', 'true') : d.removeAttribute('aria-current')))
       if (prev) prev.disabled = i === 0
-      if (next) next.disabled = i === n - 1
+      if (next) next.disabled = i >= last()
     }
     const go = (i: number) => {
-      i = Math.max(0, Math.min(n - 1, i))
+      i = Math.max(0, Math.min(last(), i))
       mark(i)
-      const left = rtl * i * track.clientWidth
+      const left = rtl * i * step()
       const behavior: ScrollBehavior = reducedMotion() ? 'auto' : 'smooth'
       if (typeof track.scrollTo === 'function') track.scrollTo({ left, behavior })
       else track.scrollLeft = left
@@ -326,9 +348,9 @@ function carousel() {
       () => {
         cancelAnimationFrame(raf)
         raf = requestAnimationFrame(() => {
-          const w = track.clientWidth
+          const w = step()
           if (w > 0) {
-            const i = Math.max(0, Math.min(n - 1, Math.round(Math.abs(track.scrollLeft) / w)))
+            const i = Math.max(0, Math.min(last(), Math.round(Math.abs(track.scrollLeft) / w)))
             if (i !== cur) mark(i)
           }
         })
@@ -345,7 +367,7 @@ function carousel() {
       e.preventDefault()
       go(cur + (e.key === 'ArrowRight' ? rtl : -rtl))
     })
-    if (ui && n > 1) ui.hidden = false
+    if (ui && last() > 0) ui.hidden = false
     track.setAttribute('aria-live', 'polite')
     mark(0)
     // Autoplay: off unless the section asks for it; a person's choice (the pause button) wins.
@@ -357,7 +379,7 @@ function carousel() {
     const sync = () => {
       clearInterval(timer)
       timer = 0
-      if (!stopped && !held) timer = window.setInterval(() => go(cur === n - 1 ? 0 : cur + 1), Math.max(2, sec) * 1000)
+      if (!stopped && !held) timer = window.setInterval(() => go(cur >= last() ? 0 : cur + 1), Math.max(2, sec) * 1000)
       track.setAttribute('aria-live', timer ? 'off' : 'polite')
       pauseBtn.setAttribute('aria-label', stopped ? L.play : L.pause)
       pauseBtn.textContent = stopped ? '\u25B6' : '\u275A\u275A'
@@ -438,8 +460,116 @@ function motion() {
   targets.forEach(reveal)
 }
 
+/* ---------- content widgets (patch 0053): counter, before / after, table of contents, share links ---------- */
+function counters() {
+  const els = $$('[data-wb-count]')
+  if (!els.length || reducedMotion() || !('IntersectionObserver' in window)) return
+  const run = (el: HTMLElement) => {
+    const end = Number(el.dataset.wbCount)
+    const final = el.textContent ?? ''
+    if (!Number.isFinite(end) || !end) return
+    const sep = el.dataset.wbCountSep ?? ','
+    let t0 = 0
+    const step = (now: number) => {
+      t0 ||= now
+      const p = Math.min(1, (now - t0) / 1400)
+      el.textContent = p < 1 ? String(Math.round(end * (1 - (1 - p) ** 3))).replace(/\B(?=(\d{3})+$)/g, sep) : final
+      if (p < 1) requestAnimationFrame(step)
+    }
+    requestAnimationFrame(step)
+  }
+  const io = new IntersectionObserver((list) => {
+    for (const e of list)
+      if (e.isIntersecting) {
+        io.unobserve(e.target)
+        run(e.target as HTMLElement)
+      }
+  }, { threshold: 0.4 })
+  for (const el of els) io.observe(el)
+}
+
+function compares() {
+  for (const box of $$('[data-wb-compare]')) {
+    const top = box.querySelector<HTMLElement>('[data-wb-compare-top]')
+    const handle = box.querySelector<HTMLElement>('[data-wb-compare-handle]')
+    if (!top || !handle) continue
+    let at = 50
+    const set = (v: number) => {
+      at = Math.min(100, Math.max(0, v))
+      top.style.clipPath = `inset(0 ${100 - at}% 0 0)`
+      handle.style.left = `${at}%`
+      handle.setAttribute('aria-valuenow', String(Math.round(at)))
+    }
+    const move = (e: PointerEvent) => {
+      const r = box.getBoundingClientRect()
+      if (r.width) set(((e.clientX - r.left) / r.width) * 100)
+    }
+    box.addEventListener('pointerdown', (e) => {
+      if (e.button) return
+      box.setPointerCapture?.(e.pointerId)
+      move(e)
+      box.addEventListener('pointermove', move)
+    })
+    for (const n of ['pointerup', 'pointercancel'] as const) box.addEventListener(n, () => box.removeEventListener('pointermove', move))
+    handle.addEventListener('keydown', (e) => {
+      const to = { ArrowLeft: at - 5, ArrowDown: at - 5, ArrowRight: at + 5, ArrowUp: at + 5, Home: 0, End: 100 }[e.key]
+      if (to == null) return
+      e.preventDefault()
+      set(to)
+    })
+  }
+}
+
+function toc() {
+  for (const nav of $$('[data-wb-toc]')) {
+    const list = nav.querySelector('ol')
+    const max = Math.min(4, Math.max(2, Number(nav.dataset.wbToc) || 3))
+    const heads = $$(['h2', 'h3', 'h4'].slice(0, max - 1).join(), nav.closest('[data-wb-root]') ?? document).filter((h) => h.textContent?.trim() && !h.closest('nav,header,footer,[hidden]'))
+    if (!list || heads.length < 2) continue
+    heads.forEach((h, i) => {
+      if (!h.id) {
+        let id = `wb-h-${i + 1}`
+        while (document.getElementById(id)) id += '-'
+        h.id = id
+      }
+      const li = document.createElement('li')
+      const a = document.createElement('a')
+      li.style.paddingInlineStart = `${(Number(h.tagName[1]) - 2) * 16}px`
+      a.href = `#${encodeURIComponent(h.id)}`
+      a.textContent = h.textContent!.trim()
+      li.append(a)
+      list.append(li)
+    })
+    nav.hidden = false
+  }
+}
+
+function share() {
+  const u = encodeURIComponent(document.querySelector<HTMLLinkElement>('link[rel=canonical]')?.href || location.href.split('#')[0])
+  const n = encodeURIComponent(document.title)
+  const to: Record<string, string> = {
+    facebook: `https://www.facebook.com/sharer/sharer.php?u=${u}`,
+    x: `https://x.com/intent/post?url=${u}&text=${n}`,
+    linkedin: `https://www.linkedin.com/sharing/share-offsite/?url=${u}`,
+    whatsapp: `https://wa.me/?text=${n}%20${u}`,
+    telegram: `https://t.me/share/url?url=${u}&text=${n}`,
+    pinterest: `https://www.pinterest.com/pin/create/button/?url=${u}&description=${n}`,
+    reddit: `https://www.reddit.com/submit?url=${u}&title=${n}`,
+    email: `mailto:?subject=${n}&body=${u}`,
+  }
+  for (const a of $$<HTMLAnchorElement>('a[data-wb-share]')) {
+    const k = a.dataset.wbShare ?? ''
+    if (!to[k]) continue
+    a.href = to[k]
+    if (k !== 'email') {
+      a.target = '_blank'
+      a.rel = 'noopener noreferrer'
+    }
+  }
+}
+
 function init() {
-  for (const f of [menus, accordions, tabs, dismiss, forms, embeds, maps, lightbox, carousel, motion])
+  for (const f of [menus, accordions, tabs, dismiss, forms, embeds, maps, lightbox, carousel, motion, counters, compares, toc, share])
     try {
       f()
     } catch (e) {

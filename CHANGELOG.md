@@ -10,6 +10,59 @@ under a new `## [x.y.z] - YYYY-MM-DD` heading, which `tools/release.sh` publishe
 
 ## [Unreleased]
 
+## [0.8.9] - 2026-12-22
+
+### Added
+
+- **Web Builder: eleven content widgets.** Dual-colour heading, dual button, team, counter, circle progress, star
+  rating, social share, before / after photo, table of contents, flip box and data table, on any page.
+- **Web Builder: custom field widget.** Shows a Pursae Custom Fields value as text, formatted text, an image, a
+  link or a button, with text before, after, or for an empty field.
+- **Web Builder: plugin widgets in the editor.** Widgets registered with `wpgo.RegisterBuilderWidget` are listed
+  in the Widgets panel, edited there and rendered on published pages. They can set a category and a version.
+- **Popups: layouts and animations.** A popup can be a window, a panel from the left or right, full screen or a
+  notification that leaves the page usable, with a fade, slide or zoom. Existing popups look as before.
+- **Web Builder: light mode.** The builder menu switches the editor's interface between dark and light. The page
+  keeps its own colours, and the browser remembers the choice.
+- **Web Builder: more design tokens.** Site settings has your own color palette, scales for text sizes, spacing,
+  widths, corner radius and shadows, and global styles for headings, paragraphs, links and buttons. Color fields
+  link to a site color; style fields suggest the matching tokens; the editor's canvas shows them.
+- **Web Builder: site colors on blank-canvas pages.** A page without the theme's header and footer did not get the
+  design tokens; it does now.
+- **Web Builder: custom breakpoints.** Choose where tablet and mobile styles and device visibility begin. Published
+  pages follow without publishing again.
+- **Web Builder: product cards.** Product lists can choose the parts of their card and their order, and show as a
+  grid, a list or a carousel.
+- **Web Builder: product filters, account and wishlist widgets.** The filters include availability, which also
+  works on the shop as `?stock_status=`.
+- **Web Builder: custom forms.** A form design whose fields you choose: 13 field types, half-width fields,
+  conditions, own error messages and file uploads that are attached to the notification email.
+- **Web Builder forms: mailing lists and checkout.** A form can add its sender to Mailchimp, Brevo, MailerLite or
+  HubSpot, and can continue to the checkout with a Pursae Commerce product.
+- **Web Builder forms: webhooks.** Settings › Web Builder sends each submitted form as JSON to up to 10
+  addresses, optionally signed.
+- **Web Builder: ready-made pages.** The design library has twenty whole pages (About, Services, Pricing, Contact,
+  FAQ, Careers, Coming soon and more), favorites, recently used designs, a tablet preview and a large preview.
+- **Web Builder: save a page as a template.** Your own pages can be saved in the design library and used on any page.
+- **Theme library: search, previews and parts.** Search and filter themes, mark favorites, preview every template and
+  page on desktop, tablet and phone before importing, and choose which parts to import. A card says when a newer
+  version of an imported theme is available.
+- **Web Builder: optional setup steps.** Get Started can take you through the site's name, logo and style, a design,
+  and the parts that are still missing. Existing content is not changed.
+- **Web Builder: tabs with any content.** A container can show its cells as named tabs, and tabs can hold tabs.
+- **Web Builder: show only when.** A section or container can depend on a custom field, the featured image, the
+  categories or the archive description of the post being viewed.
+- **Web Builder: more widgets and post list layouts.** Icon box with hover effects, toggle, logo carousel, content
+  carousel and breadcrumbs; post lists as a list, carousel or timeline.
+- **Custom taxonomy archives.** Terms of public Pursae Custom Fields taxonomies have addresses such as `/genre/jazz/`
+  and use the Archive template. The old `?taxonomy=…&term=…` addresses keep working.
+- **Plugins: assets of a Web Builder widget.** With `wpgo.Widget` a stylesheet or script loads only on pages that show
+  the widget.
+
+### Fixed
+
+- **Web Builder: Studio panels no longer cut off their first row.** The top edge of the Typography cards was hidden.
+
 ## [0.8.8] - 2026-12-22
 
 ### Changed

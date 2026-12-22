@@ -10,6 +10,7 @@ import { useLive } from '../live/ctx'
 import { LiveForm, fieldName } from '../live/ui'
 import { t } from '../i18n'
 import { mapAttr, osmLink, parseMapAt } from '../mapAt'
+import { acceptAttr, defaultFormFields, inputName, parseFormFields, type FormFieldDef } from './form-fields'
 
 /* ---------- Shared bits ---------- */
 const SOLID = 'linear-gradient(var(--card), var(--card)), var(--bg)'
@@ -123,10 +124,10 @@ function Note({ s, className, style }: { s: Section; className?: string; style?:
   return <E s={s} el="note" kind="text" as="p" hint="p" className={cn('block text-[12.5px] leading-snug', className)} style={{ color: 'var(--muted)', ...style }} />
 }
 
-function Form({ children, className, style, label }: { children: ReactNode; className?: string; style?: CSSProperties; label?: string }) {
+function Form({ children, className, style, label, files }: { files?: boolean; children: ReactNode; className?: string; style?: CSSProperties; label?: string }) {
   if (useLive())
     return (
-      <LiveForm label={label ?? 'Contact form'} className={className} style={style}>
+      <LiveForm label={label ?? 'Contact form'} files={files} className={className} style={style}>
         {children}
       </LiveForm>
     )
@@ -804,9 +805,112 @@ function FormContactCards({ s }: { s: Section }) {
   )
 }
 
+/** One field of the custom form. A condition is data-wb-when="<input name>|<op>|<value>" (runtime). */
+function CustomField({ f, all }: { f: FormFieldDef; all: FormFieldDef[] }) {
+  const id = useId()
+  const { preview } = useB()
+  const live = useLive()
+  const name = live ? inputName(f.id) : undefined
+  const off = !preview
+  const helpId = f.help ? `${id}h` : undefined
+  const req = f.required ? true : undefined
+  const mark = f.required && <span aria-hidden style={{ color: 'var(--accent)' }}> *</span>
+  const src = f.if && all.find((x) => x.id === f.if!.field)
+  const when = live && src ? `${inputName(src.id)}|${f.if!.op}|${f.if!.value ?? ''}` : undefined
+  const common = { id, name, disabled: off, 'aria-required': req, 'aria-describedby': helpId } as const
+  const tick = (type: 'radio' | 'checkbox', value: string, label: ReactNode, key?: string) => (
+    <label key={key} className="flex cursor-pointer items-start gap-2.5 text-[15px] leading-snug">
+      <input type={type} name={name} value={value} disabled={off} className="mt-[3px] size-4 shrink-0" style={{ accentColor: 'var(--accent)' }} />
+      <span>{label}</span>
+    </label>
+  )
+  let body: ReactNode
+  if (f.type === 'consent' || f.type === 'optin') body = tick('checkbox', 'yes', <>{f.label}{mark}</>)
+  else if (f.type === 'radio' || f.type === 'checkbox')
+    body = (
+      <fieldset aria-describedby={helpId}>
+        <legend className={LABEL}>{f.label}{mark}</legend>
+        <div className="grid gap-2">{(f.options ?? []).map((o) => tick(f.type as 'radio' | 'checkbox', o, o, o))}</div>
+      </fieldset>
+    )
+  else {
+    let ctl: ReactNode
+    if (f.type === 'textarea') ctl = <textarea {...common} rows={5} placeholder={f.ph} className={cn(BOX, 'h-auto resize-none py-3')} style={AREA_ST} />
+    else if (f.type === 'select')
+      ctl = (
+        <div className="relative">
+          <select {...common} className={cn(BOX, 'appearance-none pr-10')} style={BOX_ST}>
+            <option value="">{f.ph || '–'}</option>
+            {(f.options ?? []).map((o) => (
+              <option key={o} value={o}>
+                {o}
+              </option>
+            ))}
+          </select>
+          <ChevronDown aria-hidden size={16} className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2" style={{ color: 'var(--muted)' }} />
+        </div>
+      )
+    else if (f.type === 'file') ctl = <input {...common} type="file" accept={acceptAttr(f.accept)} className={cn(CTL, 'border px-4 py-2.5')} style={BOX_ST} />
+    else
+      ctl = (
+        <input
+          {...common}
+          type={f.type}
+          placeholder={f.ph}
+          autoComplete={f.type === 'email' ? 'email' : f.type === 'tel' ? 'tel' : f.id === 'name' ? 'name' : undefined}
+          {...(f.type === 'number' ? { min: f.min, max: f.max, step: 'any' } : {})}
+          className={BOX}
+          style={BOX_ST}
+        />
+      )
+    body = (
+      <>
+        <label htmlFor={id} className={LABEL}>{f.label}{mark}</label>
+        {ctl}
+      </>
+    )
+  }
+  return (
+    <div className={f.half ? '' : '@md:col-span-2'} data-wb-when={when}>
+      {body}
+      {f.help && (
+        <p id={helpId} className="mt-1.5 text-[12.5px] leading-snug" style={{ color: 'var(--muted)' }}>
+          {f.help}
+        </p>
+      )}
+    </div>
+  )
+}
+
+/** The form whose fields are chosen in the panel (FormBuilder.tsx). */
+function FormCustom({ s }: { s: Section }) {
+  const fields = parseFormFields(s.content.formFields)
+  return (
+    <div style={secPad(s)}>
+      <W>
+        <div className="mx-auto max-w-[640px] text-center">
+          <Eyebrow s={s} />
+          <Title s={s} className="mt-4" />
+          <Body s={s} className="mx-auto mt-5 max-w-[540px]" />
+        </div>
+        <Form files={fields.some((f) => f.type === 'file')} className="mx-auto mt-12 grid max-w-[720px] gap-5 p-6 @md:grid-cols-2 @md:p-9" style={{ background: SOLID, borderRadius: 'var(--r-card)', border: '1px solid var(--line)' }}>
+          {fields.map((f) => (
+            <CustomField key={f.id} f={f} all={fields} />
+          ))}
+          <div className="@md:col-span-2">
+            <Submit s={s} className="w-full" />
+            <Note s={s} className="mt-3 text-center" />
+          </div>
+        </Form>
+      </W>
+    </div>
+  )
+}
+
 export const FORM: KindVariants = {
   kind: 'form',
   fields: [
+    { key: 'formFields', label: t('Form fields'), el: 'text', def: defaultFormFields(), hidden: true },
     { key: 'nameLabel', label: t('Name field label'), el: 'text', def: t('Your name'), group: t('Form labels') },
     { key: 'emailLabel', label: t('Email field label'), el: 'text', def: t('Email'), group: t('Form labels') },
     { key: 'messageLabel', label: t('Message field label'), el: 'text', def: t('Your message'), group: t('Form labels') },
@@ -847,6 +951,7 @@ export const FORM: KindVariants = {
   ],
   variants: [
     { id: 'default', name: t('Two-column form'), tags: ['Modern'], blurb: t('Heading on the left, form on the right.') },
+    { id: 'custom', name: t('Custom form'), tags: ['Modern'], blurb: t('Choose the fields yourself: text, lists, choices, dates, files and consent, side by side or only when needed.'), C: FormCustom, extras: ['formFields', 'note'] },
     { id: 'card-center', name: t('Centered card'), tags: ['Modern', 'SaaS'], blurb: t('A glowing form card under a centered heading.'), C: FormCard, extras: ['nameLabel', 'emailLabel', 'messageLabel', 'note'] },
     { id: 'contact-list', name: t('With contact details'), tags: ['Corporate'], blurb: t('Address, phone and hours on the left; a form card on the right.'), C: FormContact, extras: ['nameLabel', 'emailLabel', 'messageLabel', 'address', 'phone', 'email', 'hours'] },
     { id: 'dark', name: t('Dark panel'), tags: ['Dark', 'SaaS'], blurb: t('A form with line fields in a dark card with a grid pattern.'), C: FormDark, style: { palette: 'dark' }, extras: ['nameLabel', 'emailLabel', 'messageLabel', 'hours', 'note'] },

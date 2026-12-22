@@ -93,7 +93,7 @@ for (const kv of LIBRARY) {
     }
   }
   for (const x of kv.fields) {
-    if (def.fields.some((f) => f.key === x.key)) continue
+    if (x.hidden || def.fields.some((f) => f.key === x.key)) continue
     def.fields.push({ key: x.key, label: x.label, el: x.el, multiline: x.multiline, group: x.group ?? t('Design'), hint: x.hint, showIf: (s) => !!currentVariant(s)?.extras?.includes(x.key) })
   }
 }

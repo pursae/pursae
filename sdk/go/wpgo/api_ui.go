@@ -188,7 +188,11 @@ type BuilderWidget struct {
 	Title       string
 	Description string
 	Icon        string
+	Category    string // heading in the widget panel; "" lists it under Plugins
+	Version     string // for example "1.2.0"
 	Controls    []SettingsField
+	Styles      []string // handles of styles enqueued with Where: Widget
+	Scripts     []string // handles of scripts enqueued with Where: Widget
 	Render      RenderFunc
 }
 
@@ -197,7 +201,7 @@ func RegisterBuilderWidget(w BuilderWidget) {
 	name := renderCallback("builder_widget", w.ID, w.Render)
 	queueRegistration(func() {
 		if _, err := hostCall("register_builder_widget", map[string]any{"id": w.ID, "title": w.Title, "description": w.Description,
-			"icon": w.Icon, "controls": w.Controls, "callback": name}); err != nil {
+			"icon": w.Icon, "category": w.Category, "version": w.Version, "controls": w.Controls, "styles": w.Styles, "scripts": w.Scripts, "callback": name}); err != nil {
 			Log("error", "register_builder_widget "+w.ID+": "+err.Error())
 		}
 	})

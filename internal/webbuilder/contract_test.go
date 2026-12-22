@@ -189,6 +189,9 @@ func TestTSThemeBuilderInSync(t *testing.T) {
 	eqList("RESERVED_SINGULAR_WORDS", tsList(t, ts, "RESERVED_SINGULAR_WORDS"), ReservedSingularWords)
 	eqList("RESERVED_ARCHIVE_WORDS", tsList(t, ts, "RESERVED_ARCHIVE_WORDS"), ReservedArchiveWords)
 	eqList("SHOP_SOURCES", tsList(t, ts, "SHOP_SOURCES"), ShopSources)
+	eqList("SHOP_CARD_PARTS", tsList(t, ts, "SHOP_CARD_PARTS"), ShopCardParts)
+	eqList("SHOP_VIEWS", tsList(t, ts, "SHOP_VIEWS"), ShopViews)
+	eqList("SHOP_FILTERS", tsList(t, ts, "SHOP_FILTERS"), ShopFilters)
 	eqList("SHOP_ORDER_BYS", tsList(t, ts, "SHOP_ORDER_BYS"), ShopOrderBys)
 	var shop []string
 	for _, v := range ShopWidgets {
@@ -241,7 +244,7 @@ func TestTSThemeBuilderInSync(t *testing.T) {
 	}
 
 	attrs := tsObject(t, ts, "DYN_ATTR")
-	for _, a := range []string{AttrSlot, AttrIf, AttrIfNot, AttrLoop, AttrLoopItem, AttrLoopEmpty, AttrMenuLoc, AttrLoopPart, AttrFormat, AttrSize, AttrTax, AttrSep, AttrWords, AttrField, AttrSearch, AttrItem} {
+	for _, a := range []string{AttrSlot, AttrIf, AttrIfNot, AttrLoop, AttrLoopItem, AttrLoopEmpty, AttrMenuLoc, AttrLoopPart, AttrFormat, AttrSize, AttrTax, AttrSep, AttrWords, AttrField, AttrSearch, AttrItem, AttrMatch} {
 		found := false
 		for _, v := range attrs {
 			found = found || v == a
@@ -250,8 +253,8 @@ func TestTSThemeBuilderInSync(t *testing.T) {
 			t.Errorf("DYN_ATTR lacks %s", a)
 		}
 	}
-	if len(attrs) != 16 {
-		t.Errorf("DYN_ATTR has %d entries, want 16", len(attrs))
+	if len(attrs) != 17 {
+		t.Errorf("DYN_ATTR has %d entries, want 17", len(attrs))
 	}
 
 	// Regular expressions: the TS literal equals the Go pattern once "\/" is unescaped.
@@ -373,7 +376,7 @@ func TestTemplateTypesComplete(t *testing.T) {
 // runtime's menu feature detection (" data-wb-menu=").
 func TestDynAttrNames(t *testing.T) {
 	keep := regexp.MustCompile(`^data-wb-[a-z0-9-]{1,40}$`)
-	for _, a := range []string{AttrSlot, AttrIf, AttrIfNot, AttrLoop, AttrLoopItem, AttrLoopEmpty, AttrMenuLoc, AttrLoopPart, AttrFormat, AttrSize, AttrTax, AttrSep, AttrWords, AttrField, AttrSearch, AttrItem} {
+	for _, a := range []string{AttrSlot, AttrIf, AttrIfNot, AttrLoop, AttrLoopItem, AttrLoopEmpty, AttrMenuLoc, AttrLoopPart, AttrFormat, AttrSize, AttrTax, AttrSep, AttrWords, AttrField, AttrSearch, AttrItem, AttrMatch} {
 		if !keep.MatchString(a) {
 			t.Errorf("%s would be dropped by the sanitizer", a)
 		}
@@ -382,7 +385,7 @@ func TestDynAttrNames(t *testing.T) {
 		}
 	}
 	for name := range Slots {
-		if !regexp.MustCompile(`^(site|menu|post|archive|search|loop|shop|product)\.[a-z-]{1,20}$`).MatchString(string(name)) {
+		if !regexp.MustCompile(`^(site|menu|post|archive|search|loop|shop|product|plugin)\.[a-z-]{1,20}$`).MatchString(string(name)) {
 			t.Errorf("bad slot name %q", name)
 		}
 	}
