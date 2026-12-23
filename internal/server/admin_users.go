@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"html/template"
 	"net/http"
@@ -283,9 +284,7 @@ func (s *Server) userDeleteConfirm(c *gin.Context) {
 		}
 		d.Targets = append(d.Targets, target)
 		ids[id] = true
-		var n int
-		_ = s.store.Pool.QueryRow(c, `SELECT count(*) FROM posts WHERE author_id = $1`, id).Scan(&n)
-		d.HasPosts = d.HasPosts || n > 0
+		d.HasPosts = d.HasPosts || s.userHasPosts(c, id)
 	}
 	if len(d.Targets) == 0 {
 		c.Redirect(http.StatusFound, "/wp-admin/users")
@@ -298,6 +297,15 @@ func (s *Server) userDeleteConfirm(c *gin.Context) {
 		}
 	}
 	s.adminPage(c, "users", "Delete Users", "users-php", "admin/user-delete", d)
+}
+
+// userHasPosts reports whether deleting the user raises the question of what happens to their content.
+func (s *Server) userHasPosts(ctx context.Context, id int64) bool {
+	var has bool
+	if err := s.store.Pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM posts WHERE author_id = $1)`, id).Scan(&has); err != nil {
+		return true // ask when it cannot be told
+	}
+	return has
 }
 
 func (s *Server) userDelete(c *gin.Context) {
@@ -325,29 +333,45 @@ func (s *Server) userDelete(c *gin.Context) {
 	var reassign int64
 	if opt == "reassign" {
 		reassign, _ = strconv.ParseInt(reassignRaw, 10, 64)
+		if !s.reassignTarget(c, 0, reassign) {
+			// "Attribute all content to" without a user must not turn into "Delete all content".
+			c.String(http.StatusBadRequest, "Invalid user ID for reassignment.")
+			return
+		}
 	}
+	var targets []*store.User
 	for _, id := range selectedUserIDs(c) {
-		if id == u.ID || id == reassign {
-			c.String(http.StatusForbidden, "Sorry, you are not allowed to delete this user.")
-			return
+		x, err := s.store.UserByID(c, id)
+		if errors.Is(err, store.ErrNotFound) {
+			continue // already gone
 		}
-		if x, err := s.store.UserByID(c, id); err == nil && !s.actorMayManageUser(c, u, x) {
-			c.String(http.StatusForbidden, "Sorry, you are not allowed to delete this user.")
-			return
-		}
-		if x, err := s.store.UserByID(c, id); err == nil && s.removingLastAdmin(c, x, nil) {
-			c.String(http.StatusForbidden, "Sorry, you are not allowed to delete the last administrator.")
-			return
-		}
-		victim := strconv.FormatInt(id, 10)
-		if x, err := s.store.UserByID(c, id); err == nil {
-			victim = x.Login
-		}
-		if err := s.store.DeleteUser(c, id, reassign); err != nil {
+		if err != nil {
 			c.String(http.StatusInternalServerError, internalError(c, err))
 			return
 		}
-		s.asAudit(c, asEvent{Event: "user_deleted", Severity: "warning", Object: victim, Message: "User " + victim + " deleted."})
+		if id == reassign || !s.actorMayManageUser(c, u, x) {
+			c.String(http.StatusForbidden, "Sorry, you are not allowed to delete this user.")
+			return
+		}
+		if msg := s.userDeleteProblem(c, u, x); msg != "" {
+			c.String(http.StatusForbidden, msg)
+			return
+		}
+		if opt != "delete" && opt != "reassign" && s.userHasPosts(c, id) {
+			// The confirmation screen asks about the content when there is any: no answer is not "delete it".
+			c.String(http.StatusBadRequest, "Please select an option.")
+			return
+		}
+		targets = append(targets, x)
+	}
+	for _, x := range targets {
+		if err := s.deleteAccount(c, u, x, reassign); errors.Is(err, store.ErrLastAdministrator) {
+			c.String(http.StatusForbidden, "Sorry, you are not allowed to delete the last administrator.")
+			return
+		} else if err != nil {
+			c.String(http.StatusInternalServerError, internalError(c, err))
+			return
+		}
 	}
 	s.purgeAll(c)
 	c.Redirect(http.StatusFound, "/wp-admin/users?update=del")

@@ -416,8 +416,9 @@ var mcpTools = func() []*mcpTool {
 		"first_name": str("First name."), "last_name": str("Last name."), "roles": strList("Roles, e.g. editor."), "description": str("Biography.")}
 	add(&mcpTool{Name: "create_user", Desc: "Create a user.", Method: http.MethodPost, Path: "/wp/v2/users", Props: userFields, Required: []string{"username", "email", "password"}})
 	add(&mcpTool{Name: "update_user", Desc: "Update a user (only the fields given change).", Method: http.MethodPost, Path: "/wp/v2/users/{id}", Props: withID(userFields), Required: []string{"id"}})
-	add(&mcpTool{Name: "delete_user", Desc: "Delete a user permanently (force=true); reassign gives their content to another user ID.", Method: http.MethodDelete, Path: "/wp/v2/users/{id}",
-		Props: map[string]any{"id": num("User ID."), "force": flag("Must be true."), "reassign": num("User ID that receives the content.")}, Required: []string{"id", "force"}})
+	add(&mcpTool{Name: "delete_user", Desc: "Delete a user permanently (force=true; there is no trash). reassign decides about their posts, pages and media: give the ID of the user who takes them over, or false to delete the posts and pages for good. Ask the person you work for which one they want. Your own account and the last administrator cannot be deleted.", Method: http.MethodDelete, Path: "/wp/v2/users/{id}",
+		Props: map[string]any{"id": num("User ID."), "force": flag("Must be true."), "reassign": map[string]any{"type": []string{"integer", "boolean"},
+			"description": "User ID that receives the content, or false to delete the user's posts and pages permanently."}}, Required: []string{"id", "force", "reassign"}})
 
 	prodFields := map[string]any{"name": str("Product name."), "type": str("simple, variable, grouped or external."), "status": str("publish, draft, pending or private."),
 		"regular_price": str("Regular price, e.g. 19.90."), "sale_price": str("Sale price."), "description": str("Long description (HTML)."), "short_description": str("Short description."),

@@ -125,7 +125,9 @@ reviews, coupons, shipping), imported with the rest of the demo. The package for
 
 Both follow WooCommerce's JSON shapes, query parameters, error codes and headers, so clients written
 for WooCommerce work unchanged. A `wc/v3` batch request with `delete` items needs the resource's
-delete capability as well as the write one (0.6.3+).
+delete capability as well as the write one (0.6.3+). `DELETE customers/{id}` never deletes an administrator, and
+deleting an account that can write posts (an author, an editor) needs `reassign`: a user ID, or `false` to delete
+the posts too, as in `wp/v2/users`. Customers and subscribers need neither.
 
 ## Extension points
 

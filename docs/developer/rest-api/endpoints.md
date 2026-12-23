@@ -61,8 +61,8 @@ language, of the same type, that the user may edit; an entry for the saved objec
 | Route | Methods | Notes |
 |-------|---------|-------|
 | `/users` | GET, POST | `GET`: public profiles (`who=authors`), or all users with `list_users`; `capabilities`, `offset`. Without `list_users`, `search` matches only the id, login, slug and display name. `POST` creates a user (`create_users`; `username`, `email`, `password`); without `roles` the site's default role is given only if the caller may give that role (0.6.3+) |
-| `/users/{id}` | GET, POST, DELETE | `POST` updates; `DELETE` needs `?force=true` (users cannot be trashed) and `delete_users`, and `reassign` moves the user's content to another user |
-| `/users/me` | GET, POST, DELETE | the current user; `context=edit` for the full record (and `meta.persisted_preferences`, which only that context returns) |
+| `/users/{id}` | GET, POST, DELETE | `POST` updates; `DELETE` needs `delete_users`, `?force=true` (users cannot be trashed) and, as in WordPress, `reassign`: the ID of the user who takes over the posts, pages and media, or `false` to delete the posts and pages for good. Without it the answer is a 400 `rest_missing_callback_param` and nothing is deleted. Your own account and the last administrator are a 403 `rest_user_cannot_delete` |
+| `/users/me` | GET, POST, DELETE | the current user; `context=edit` for the full record (and `meta.persisted_preferences`, which only that context returns). `DELETE` is always refused: nobody deletes the account they are signed in with |
 | `/comments` | GET, POST | `post`, `parent`, `parent_exclude`, `include`, `exclude`, `author`, `author_exclude`, `author_email`, `type`, `status`, `offset`; anonymous comments honour the Discussion settings |
 | `/comments/{id}` | GET, POST, DELETE | |
 | `/users/{user_id}/application-passwords` | GET, POST, DELETE | `{user_id}` is an ID or `me`. List, create (`name`, `app_id`, `scopes` or `full_access`; the password is returned once) or revoke all. Also managed on the profile page |

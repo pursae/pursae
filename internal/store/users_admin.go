@@ -3,7 +3,9 @@ package store
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -246,6 +248,34 @@ func (s *Store) UserPostCounts(ctx context.Context, ids []int64) (map[int64]int,
 	return out, rows.Err()
 }
 
+// ErrLastAdministrator refuses a change that would leave the site without an administrator.
+var ErrLastAdministrator = errors.New("the last administrator cannot be deleted or lose the administrator role")
+
+// keepAdministrator returns ErrLastAdministrator when userID is the site's only administrator. DeleteUser
+// and SetUserRoles run it inside their own transaction, below every screen, command and API, so a new way
+// to remove or demote a user cannot leave the rule out. The role row is locked before counting: two
+// administrators removed at the same moment would otherwise each count the other one.
+func keepAdministrator(ctx context.Context, tx pgx.Tx, userID int64) error {
+	var is bool
+	if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM user_roles ur JOIN roles r ON r.id = ur.role_id
+		WHERE r.slug = 'administrator' AND ur.user_id = $1)`, userID).Scan(&is); err != nil || !is {
+		return err
+	}
+	var role int64
+	if err := tx.QueryRow(ctx, `SELECT id FROM roles WHERE slug = 'administrator' FOR UPDATE`).Scan(&role); err != nil {
+		return err
+	}
+	var others bool
+	if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM user_roles ur JOIN roles r ON r.id = ur.role_id
+		WHERE r.slug = 'administrator' AND ur.user_id <> $1)`, userID).Scan(&others); err != nil {
+		return err
+	}
+	if !others {
+		return ErrLastAdministrator
+	}
+	return nil
+}
+
 // SetUserRoles replaces a user's roles: one primary role plus extra roles (the multi-role union).
 func (s *Store) SetUserRoles(ctx context.Context, userID int64, primary string, extra []string) error {
 	return pgx.BeginFunc(ctx, s.Pool, func(tx pgx.Tx) error {
@@ -255,6 +285,11 @@ func (s *Store) SetUserRoles(ctx context.Context, userID int64, primary string, 
 
 // SetUserRolesTx is SetUserRoles inside the caller's transaction.
 func SetUserRolesTx(ctx context.Context, tx pgx.Tx, userID int64, primary string, extra []string) error {
+	if primary != "administrator" && (primary == "" || !slices.Contains(extra, "administrator")) {
+		if err := keepAdministrator(ctx, tx, userID); err != nil {
+			return err
+		}
+	}
 	if _, err := tx.Exec(ctx, `DELETE FROM user_roles WHERE user_id = $1`, userID); err != nil {
 		return err
 	}
@@ -312,9 +347,25 @@ func (s *Store) SetUserCapExceptions(ctx context.Context, userID int64, exc map[
 	})
 }
 
-// DeleteUser is wp_delete_user(): content is reassigned to another user or deleted.
+// DeleteUser is wp_delete_user(): content is reassigned to another user or deleted. The last administrator
+// is refused with ErrLastAdministrator.
 func (s *Store) DeleteUser(ctx context.Context, id, reassignTo int64) error {
+	return s.deleteUser(ctx, id, reassignTo, true)
+}
+
+// DiscardUser is DeleteUser without the last-administrator rule. It exists for one caller: an install that
+// fails halfway takes the administrator it has just created back.
+func (s *Store) DiscardUser(ctx context.Context, id int64) error {
+	return s.deleteUser(ctx, id, 0, false)
+}
+
+func (s *Store) deleteUser(ctx context.Context, id, reassignTo int64, keepAdmin bool) error {
 	return pgx.BeginFunc(ctx, s.Pool, func(tx pgx.Tx) error {
+		if keepAdmin {
+			if err := keepAdministrator(ctx, tx, id); err != nil {
+				return err
+			}
+		}
 		if reassignTo > 0 {
 			if _, err := tx.Exec(ctx, `UPDATE posts SET author_id = $2 WHERE author_id = $1`, id, reassignTo); err != nil {
 				return err

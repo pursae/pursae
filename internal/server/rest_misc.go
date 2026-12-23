@@ -1330,8 +1330,9 @@ func (api *restAPI) deleteUser(c *gin.Context, r *restRequest) {
 	api.removeUser(c, r, u)
 }
 
-// removeUser is delete_item(): force=true is required (users cannot be trashed); reassign moves the
-// user's content to another user, otherwise it is deleted (wp_delete_user()).
+// removeUser is delete_item(): force=true is required (users cannot be trashed), and so is reassign, which
+// says where the user's content goes: another user's ID, or false to delete it with the user. One's own
+// account and the last administrator are refused, as on the Users screen.
 func (api *restAPI) removeUser(c *gin.Context, r *restRequest, u *store.User) {
 	s := api.s
 	cur := restCurrent(c)
@@ -1339,27 +1340,29 @@ func (api *restAPI) removeUser(c *gin.Context, r *restRequest, u *store.User) {
 		userForbidden(c, "rest_user_cannot_delete", "Sorry, you are not allowed to delete this user.")
 		return
 	}
+	if msg := s.userDeleteProblem(c, cur, u); msg != "" {
+		restErr(c, http.StatusForbidden, "rest_user_cannot_delete", msg)
+		return
+	}
 	if force, _ := r.Bool(c, "force"); !force {
 		restErr(c, http.StatusNotImplemented, "rest_trash_not_supported", "Users do not support trashing. Set 'force=true' to delete.")
 		return
 	}
-	var reassign int64
-	if v, ok := r.get(c, "reassign"); ok && v != "" && v != nil {
-		id, valid := r.Int(c, "reassign")
-		if !valid || id == u.ID {
-			restErr(c, http.StatusBadRequest, "rest_user_invalid_reassign", "Invalid user ID for reassignment.")
-			return
-		}
-		if id != 0 {
-			if _, err := s.store.UserByID(c, id); err != nil {
-				restErr(c, http.StatusBadRequest, "rest_user_invalid_reassign", "Invalid user ID for reassignment.")
-				return
-			}
-		}
-		reassign = id
+	v, _ := r.get(c, "reassign")
+	reassign, given, ok := userReassign(v)
+	if !given {
+		restErr(c, http.StatusBadRequest, "rest_missing_callback_param", "Missing parameter(s): reassign", map[string]any{"params": []string{"reassign"}})
+		return
+	}
+	if !ok || (reassign != 0 && !s.reassignTarget(c, u.ID, reassign)) {
+		restErr(c, http.StatusBadRequest, "rest_user_invalid_reassign", "Invalid user ID for reassignment.")
+		return
 	}
 	prev := s.restUser(c, u, "edit")
-	if err := s.store.DeleteUser(c, u.ID, reassign); err != nil {
+	if err := s.deleteAccount(c, cur, u, reassign); errors.Is(err, store.ErrLastAdministrator) {
+		restErr(c, http.StatusForbidden, "rest_user_cannot_delete", "Sorry, you are not allowed to delete the last administrator.")
+		return
+	} else if err != nil {
 		restErr(c, http.StatusInternalServerError, "rest_cannot_delete", "The user cannot be deleted.")
 		return
 	}

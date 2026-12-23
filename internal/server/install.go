@@ -271,7 +271,7 @@ func (s *Server) install(ctx context.Context, v installView) (err error) {
 	defer func() {
 		if err != nil {
 			cctx := context.WithoutCancel(ctx)
-			if derr := s.store.DeleteUser(cctx, userID, 0); derr != nil {
+			if derr := s.store.DiscardUser(cctx, userID); derr != nil {
 				slog.Error("install: could not undo the half-finished install", "err", derr)
 			}
 		}

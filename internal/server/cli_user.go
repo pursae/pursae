@@ -702,11 +702,10 @@ func cliUserDelete(c *cli.Ctx, e *cliEnv) error {
 		to = reassign.ID
 	}
 	for _, u := range users {
-		// Checked again: deleting the previous users may have made this one the last administrator.
-		if s.removingLastAdmin(ctx, u, nil) {
+		// The store checks again: deleting the previous users may have made this one the last administrator.
+		if err := s.store.DeleteUser(ctx, u.ID, to); errors.Is(err, store.ErrLastAdministrator) {
 			return cli.Errorf("%s is the last administrator and cannot be deleted", u.Login)
-		}
-		if err := s.store.DeleteUser(ctx, u.ID, to); err != nil {
+		} else if err != nil {
 			return err
 		}
 		cliUserAudit(c, e, s, asEvent{Event: "user_deleted", Severity: "warning", Object: u.Login, Message: "User " + u.Login + " deleted."})
