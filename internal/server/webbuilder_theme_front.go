@@ -80,7 +80,7 @@ func (s *Server) wbThemeParts(c *gin.Context, v *siteView) *wbThemeParts {
 	// The singular post's own builder doc.
 	if main == nil && q.Post != nil && (v.Template == "page" || v.Template == "single") {
 		if fp := s.wbFrontFor(c, q, q.Post); fp != nil {
-			main = &wbPart{loc: webbuilder.LocationMain, id: q.Post.ID, doc: fp.doc, draftNewer: fp.preview && fp.draftNewer}
+			main = &wbPart{loc: webbuilder.LocationMain, id: q.Post.ID, doc: fp.doc, draftNewer: fp.preview && (fp.draftNewer || fp.doc.Draft)}
 			own = wbDocPageOf(fp.doc)
 			out.canvas = own.canvas
 		}
@@ -198,7 +198,7 @@ func (s *Server) wbThemeParts(c *gin.Context, v *siteView) *wbThemeParts {
 				h = template.HTML(s.wbArchiveNotices(c, string(h)))
 			}
 			if p.draftNewer {
-				h = template.HTML(wbDraftNotice(s, c)) + h
+				h = template.HTML(wbDraftNotice(s, c, p.doc)) + h
 			}
 			out.view.Main, out.view.MainCode = h, p.codePage
 			out.view.HasMain = wbHasMainLandmark(p.filled.html)

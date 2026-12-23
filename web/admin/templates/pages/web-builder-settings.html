@@ -87,26 +87,33 @@
 {{else}}<p id="web-builder-outdated-none">All built pages use the current renderer (version {{.RendererVersion}}).</p>
 {{end}}
 
-<h2 class="title">Form submissions</h2>
-{{if .Submissions}}<form method="post" action="/wp-admin/options" id="web-builder-submissions">
+<h2 class="title" id="web-builder-submissions">Form submissions</h2>
+{{if or .SubmissionSpam .SubmissionSpamView}}<ul class="subsubsub" style="float:none;">
+<li><a href="/wp-admin/options-general?page=web-builder#web-builder-submissions"{{if not .SubmissionSpamView}} class="current" aria-current="page"{{end}}>Messages <span class="count">({{.SubmissionTotal}})</span></a> |</li>
+<li><a href="/wp-admin/options-general?page=web-builder&amp;submissions=spam#web-builder-submissions"{{if .SubmissionSpamView}} class="current" aria-current="page"{{end}}>Suspicious <span class="count">({{.SubmissionSpam}})</span></a></li>
+</ul>{{end}}
+{{if .SubmissionSpamView}}<p>These looked like spam and were not sent by e-mail; the visitor saw the usual thank-you. A real message among them? Select it and choose “Not spam”. Files sent with them are not kept. They are deleted after 30 days.</p>{{end}}
+{{if .Submissions}}<form method="post" action="/wp-admin/options">
 <input type="hidden" name="option_page" value="{{.OptionPage}}" /><input type="hidden" name="action" value="update" />
 <input type="hidden" name="_wpnonce" value="{{.Nonce}}" />
+{{if .SubmissionSpamView}}<input type="hidden" name="submissions" value="spam" />{{end}}
 <table class="wp-list-table widefat fixed striped">
-<thead><tr><td class="manage-column column-cb check-column"></td><th scope="col">Date</th><th scope="col">Form</th><th scope="col">Message</th><th scope="col">Email</th></tr></thead>
+<thead><tr><td class="manage-column column-cb check-column"></td><th scope="col">Date</th><th scope="col">Form</th><th scope="col">Message</th><th scope="col">{{if .SubmissionSpamView}}Why{{else}}Email{{end}}</th></tr></thead>
 <tbody>
 {{range .Submissions}}<tr>
-<th scope="row" class="check-column"><input type="checkbox" name="submission[]" value="{{.ID}}" /></th>
-<td>{{.Date}}</td>
-<td><a href="{{.PageURL}}">{{.Form}}</a></td>
-<td>{{range .Fields}}<strong>{{.Name}}:</strong> {{.Value}}<br />{{end}}</td>
-<td>{{if .Mailed}}Sent{{else}}Not sent{{end}}</td>
+<th scope="row" class="check-column"><input type="checkbox" name="submission[]" value="{{.ID}}" aria-label="Select" /></th>
+<td translate="no">{{.Date}}</td>
+<td><a href="{{.PageURL}}" translate="no">{{.Form}}</a></td>
+<td translate="no">{{range .Fields}}<strong>{{.Name}}:</strong> {{.Value}}<br />{{end}}</td>
+<td>{{if .Spam}}{{.Spam}}{{else if .Mailed}}Sent{{else}}Not sent{{end}}</td>
 </tr>
 {{end}}</tbody></table>
-{{if .SubmissionMore}}<p class="description">Showing the newest {{len .Submissions}} of {{.SubmissionTotal}} submissions.</p>{{end}}
-<p class="submit"><button type="submit" name="wb_submissions" value="delete" class="button">Delete selected</button>
-<button type="submit" name="wb_submissions" value="delete-all" class="button button-link-delete">Delete all</button></p>
+{{if .SubmissionMore}}<p class="description">Showing the newest {{len .Submissions}} of {{if .SubmissionSpamView}}{{.SubmissionSpam}}{{else}}{{.SubmissionTotal}}{{end}} submissions.</p>{{end}}
+<p class="submit">{{if .SubmissionSpamView}}<button type="submit" name="wb_submissions" value="not-spam" class="button button-primary">Not spam</button>
+{{end}}<button type="submit" name="wb_submissions" value="delete" class="button">Delete selected</button>
+<button type="submit" name="wb_submissions" value="delete-all" class="button button-link-delete" data-confirm="Delete every submission in this list? This cannot be undone.">Delete all</button></p>
 </form>
-{{else}}<p id="web-builder-submissions-none">No form has been submitted yet.</p>
+{{else}}<p id="web-builder-submissions-none">{{if .SubmissionSpamView}}Nothing here looks like spam.{{else}}No form has been submitted yet.{{end}}</p>
 {{end}}
 </div>
 {{end}}{{template "admin-footer" .}}{{end}}

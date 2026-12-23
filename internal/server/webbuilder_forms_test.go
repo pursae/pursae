@@ -3,11 +3,13 @@ package server
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"net/url"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 	"testing"
@@ -26,22 +28,22 @@ import (
 func TestWebBuilderFormSpam(t *testing.T) {
 	cases := []struct {
 		v    map[string]string
-		spam bool
+		spam string
 	}{
-		{map[string]string{}, false},                               // no JS: no timing
-		{map[string]string{"wb_t": ""}, false},                     // empty timing
-		{map[string]string{"wb_t": "   "}, false},                  // blank timing
-		{map[string]string{"wb_t": "2500"}, false},                 // human
-		{map[string]string{"wb_t": "2000"}, false},                 // the boundary
-		{map[string]string{"wb_t": "1999"}, true},                  // too fast
-		{map[string]string{"wb_t": "abc"}, true},                   // tampered
-		{map[string]string{"wb_t": "-5"}, true},                    // tampered
-		{map[string]string{"wb_hp": "x", "wb_t": "9000"}, true},    // honeypot
-		{map[string]string{"wb_hp": "   ", "wb_t": "9000"}, false}, // whitespace honeypot, human timing
+		{map[string]string{}, ""},                                         // no JS: no timing
+		{map[string]string{"wb_t": ""}, ""},                               // empty timing
+		{map[string]string{"wb_t": "   "}, ""},                            // blank timing
+		{map[string]string{"wb_t": "2500"}, ""},                           // human
+		{map[string]string{"wb_t": "2000"}, ""},                           // the boundary
+		{map[string]string{"wb_t": "1999"}, wbSpamFast},                   // too fast
+		{map[string]string{"wb_t": "abc"}, wbSpamFast},                    // tampered
+		{map[string]string{"wb_t": "-5"}, wbSpamFast},                     // tampered
+		{map[string]string{"wb_hp": "x", "wb_t": "9000"}, wbSpamHoneypot}, // honeypot
+		{map[string]string{"wb_hp": "   ", "wb_t": "9000"}, ""},           // whitespace honeypot, human timing
 	}
 	for i, tc := range cases {
 		if got := wbFormSpam(tc.v); got != tc.spam {
-			t.Errorf("case %d %v: spam=%v, want %v", i, tc.v, got, tc.spam)
+			t.Errorf("case %d %v: spam=%q, want %q", i, tc.v, got, tc.spam)
 		}
 	}
 }
@@ -384,6 +386,107 @@ func TestWebBuilderFormSpamSilent(t *testing.T) {
 	}
 	if n := len(mailJobs(t, w.srv)); n != 0 {
 		t.Fatalf("spam was mailed: %d", n)
+	}
+	// Nothing is lost: the owner finds them under Suspicious, with the reason.
+	ctx := context.Background()
+	wb := w.srv.store.WebBuilder()
+	rows, err := wb.Submissions(ctx, true, 10, 0)
+	if err != nil || len(rows) != 3 {
+		t.Fatalf("suspicious: %d %v", len(rows), err)
+	}
+	seen := map[string]int64{}
+	for _, r := range rows {
+		seen[r.Spam] = r.ID
+	}
+	if seen[wbSpamHoneypot] == 0 || seen[wbSpamFast] == 0 || seen[wbSpamWords] == 0 {
+		t.Fatalf("reasons: %v", seen)
+	}
+	if msgs, spam, _ := wb.CountSubmissions(ctx); msgs != 0 || spam != 3 {
+		t.Fatalf("counts: %d %d", msgs, spam)
+	}
+	_, body, _ := get(t, w.user, w.base+wbSettingsURL)
+	if !strings.Contains(body, "Suspicious <span class=\"count\">(3)</span>") || strings.Contains(body, "ada@example.test") {
+		t.Fatal("the messages list shows spam, or does not lead to it")
+	}
+	_, body, _ = get(t, w.user, w.base+wbSettingsURL+"&submissions=spam")
+	for _, want := range []string{"ada@example.test", "Sent within two seconds of opening the page.", "A field people cannot see was filled in.", "Disallowed Comment Keys.", `value="not-spam"`} {
+		if !strings.Contains(body, want) {
+			t.Errorf("the suspicious list lacks %q", want)
+		}
+	}
+	// "Not spam" sends the message on; doing it twice does not send it again.
+	nonce := regexp.MustCompile(`name="_wpnonce" value="([^"]+)"`).FindStringSubmatch(body)
+	form := url.Values{"option_page": {"plugin:web-builder"}, "action": {"update"}, "_wpnonce": {nonce[1]},
+		"submissions": {"spam"}, "wb_submissions": {"not-spam"}, "submission[]": {itoa64(seen[wbSpamFast])}}
+	for range 2 {
+		if code, _, hdr := post(t, w.user, w.base+"/wp-admin/options", form); code != http.StatusFound || !strings.Contains(hdr, "submissions-not-spam=1") {
+			t.Fatalf("not spam: %d %s", code, hdr)
+		}
+	}
+	jobs := mailJobs(t, w.srv)
+	if len(jobs) != 1 || jobs[0]["ReplyTo"] != "ada@example.test" {
+		t.Fatalf("mails after not spam: %v", jobs)
+	}
+	rows, _ = wb.Submissions(ctx, false, 10, 0)
+	if len(rows) != 1 || !rows[0].Mailed || rows[0].ID != seen[wbSpamFast] {
+		t.Fatalf("messages after not spam: %+v", rows)
+	}
+	// Delete all empties the list it was asked on.
+	form.Set("wb_submissions", "delete-all")
+	post(t, w.user, w.base+"/wp-admin/options", form)
+	if msgs, spam, _ := wb.CountSubmissions(ctx); msgs != 1 || spam != 0 {
+		t.Fatalf("after delete all: %d %d", msgs, spam)
+	}
+}
+
+// The visitor's mistakes come before the spam check: an empty form is never thanked, however fast it was
+// sent. With submissions not kept, a fast message is mailed with a mark and a robot's is dropped.
+func TestWebBuilderFormFastVisitor(t *testing.T) {
+	w := wbformStart(t)
+	ctx := context.Background()
+	code, out, _ := w.submit(t, nil, w.page.ID, wbfContact, url.Values{"wb_t": {"150"}}, true)
+	if code != http.StatusUnprocessableEntity {
+		t.Fatalf("an empty form sent fast: %d %v", code, out)
+	}
+	if err := w.srv.settings.Set(ctx, map[string]any{wbFormStoreOption: false}); err != nil {
+		t.Fatal(err)
+	}
+	v := wbfValid()
+	v.Set("wb_t", "900")
+	w.submit(t, nil, w.page.ID, wbfContact, v, true)
+	v = wbfValid()
+	v.Set("wb_hp", "x")
+	w.submit(t, nil, w.page.ID, wbfContact, v, true)
+	jobs := mailJobs(t, w.srv)
+	if len(jobs) != 1 || !strings.HasPrefix(fmt.Sprint(jobs[0]["Subject"]), "(suspicious) ") {
+		t.Fatalf("mails with nothing kept: %v", jobs)
+	}
+	if msgs, spam, _ := w.srv.store.WebBuilder().CountSubmissions(ctx); msgs != 0 || spam != 0 {
+		t.Fatalf("kept: %d %d", msgs, spam)
+	}
+}
+
+// Old spam and spam beyond the limit go when new spam comes; messages stay.
+func TestWebBuilderFormSpamPrune(t *testing.T) {
+	w := wbformStart(t)
+	ctx := context.Background()
+	wb := w.srv.store.WebBuilder()
+	add := func(spam string) int64 {
+		x := &store.WebBuilderSubmission{PostID: w.page.ID, SectionID: wbfContact, Fields: map[string]string{"a": "b"}, Spam: spam}
+		if err := wb.AddSubmission(ctx, x); err != nil {
+			t.Fatal(err)
+		}
+		return x.ID
+	}
+	msg, old, fresh := add(""), add(wbSpamWords), add(wbSpamWords)
+	if _, err := w.srv.store.Pool.Exec(ctx, `UPDATE web_builder_form_submissions SET created_at = $1 WHERE id = ANY($2)`,
+		time.Now().UTC().AddDate(0, 0, -31), []int64{msg, old}); err != nil {
+		t.Fatal(err)
+	}
+	last := add(wbSpamFast)
+	rows, _ := wb.SubmissionsByID(ctx, []int64{msg, old, fresh, last})
+	if len(rows) != 3 || rows[0].ID != msg || rows[1].ID != fresh || rows[2].ID != last {
+		t.Fatalf("kept: %+v", rows)
 	}
 }
 

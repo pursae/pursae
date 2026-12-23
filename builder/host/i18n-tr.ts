@@ -762,6 +762,7 @@ const tr: Record<string, string> = {
   "Demo pages": "Örnek sayfalar", // i18n-ignore
   "You imported this theme before. With “Replace”, importing a part again puts the theme’s design over your changes to that part. Leave out the parts you want to keep.": "Bu temayı daha önce aktardınız. “Değiştir” ile bir parçayı yeniden aktarmak, o parçadaki değişikliklerinizin üzerine temanın tasarımını yazar. Korumak istediğiniz parçaları seçmeyin.", // i18n-ignore
   "This theme needs Pursae {v} or newer. Update Pursae first.": "Bu tema Pursae {v} veya daha yenisini gerektirir. Önce Pursae'yi güncelleyin.", // i18n-ignore
+  "“{value}” is not a color. Use #2271b1, rgb(34, 113, 177) or a CSS color name.": "“{value}” bir renk değil. #2271b1, rgb(34, 113, 177) gibi bir değer ya da İngilizce bir CSS renk adı yazın.", // i18n-ignore
   "None of your published templates is replaced. Your posts, pages and settings stay as they are.": "Yayındaki şablonlarınızın hiçbiri değiştirilmez. Yazılarınız, sayfalarınız ve ayarlarınız olduğu gibi kalır.", // i18n-ignore
 }
 

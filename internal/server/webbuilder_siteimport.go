@@ -352,11 +352,18 @@ func mcpWBImportSite(s *Server, c *gin.Context, args map[string]any) (any, error
 	// The design's original site: its URLs are this site's paths, its endpoints never called.
 	opts.OldHosts, opts.KeepOldLinks = wbSiteOldOptions(args, list)
 	opts.SiteURL = home
+	opts.BindForms = argBool(args, "bind_forms")
 	res, err := webbuilder.ConvertSite(list, opts)
 	if err != nil {
 		return finishReport(mcpErrf("the site could not be read: %v", err))
 	}
 	warnings = append(warnings, res.Warnings...)
+	if w := wbDeadFormsWarning(res.DeadForms, opts.BindForms); w != "" {
+		warnings = append(warnings, w)
+	}
+	if res.BoundForms > 0 {
+		out["bound_forms"] = res.BoundForms
+	}
 	warnings = append(warnings, wbSiteOldWarnings(res, opts.OldHosts, opts.KeepOldLinks, k.Origins)...)
 	// Binding to content (webbuilder_sitebind.go): the header's navigation as a menu, folders of
 	// pages as content under single templates, lists of those pages as loops.

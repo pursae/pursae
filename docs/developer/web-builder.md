@@ -101,8 +101,12 @@ Archive template, and match its display conditions. A published page at the same
 5. Every publish is also a core revision, and the server keeps the builder document of each one
    (REST `revisions`). **Revisions** in the editor's menu lists them; restoring one writes it as
    your draft to review and publish.
-6. **Preview** (`?preview=true`) shows the last published snapshot; when your draft is newer a notice
-   says so.
+6. **Sample photos** of ready-made sections come from Unsplash. Publishing downloads the ones a page uses
+   once into `uploads/web-builder/photos/` and the page shows those copies, so visitors never load
+   anything from Unsplash. If Unsplash cannot be reached the page is published all the same and the hourly
+   job `wb_photos` tries again; the same job brings the photos of pages published by older versions.
+7. **Preview** (`?preview=true`) shows your own draft, drawn on the server, with a line on top that says
+   so; without a newer draft it shows the last published snapshot.
 
 **Imported designs (code pages).** A page imported 1:1 as code sections opens in the element editor,
 whose canvas is the published page: in **Live** mode the design's own scripts run (three.js / WebGL
@@ -218,8 +222,10 @@ colours (`primary`, `secondary`, `accent`, `text`, `background`) and two fonts (
 custom properties on `:root` (`--wb-color-primary`, `--wb-font-heading`, …) in one
 `<style id="wb-tokens">` of every page with builder parts. Published snapshots are static, so a snapshot
 or a part's CSS that reads `var(--wb-color-primary)` follows a change at once, without publishing the
-pages again. Values are validated (hex, `rgb()/hsl()` functions, colour keywords; plain font-family
-lists); anything else is dropped.
+pages again. Values are validated (hex, `rgb()/hsl()` functions, CSS colour names; plain font-family
+lists). A value that is none is refused with the name of its field: the REST route answers **400**
+`rest_invalid_param` and stores nothing of the request, the settings screen keeps the old value of that
+field and saves the others, and the editor says so before it sends anything.
 
 The editor's **Site settings** adds more groups to the same tokens (`palette`, `values`, `breakpoints`):
 
@@ -304,6 +310,13 @@ width, carry help text and its own error message, and be shown only while an ear
 checks every value against the stored page, so a hidden field is never required or kept. Files (8 MB per message
 in all) are checked by name and content and attached to the notification email; the submissions list keeps their
 names only. The allowed types and the size limit are printed under a file field.
+
+A message that looks like spam (sent within two seconds of opening the page, a filled hidden field, or a word from
+Settings › Discussion › Disallowed Comment Keys) is answered like any other, but it goes to Settings › Web Builder › Form submissions ›
+**Suspicious** with the reason, and no email, webhook or mailing list gets it. **Not spam** moves it to the
+messages and sends what was held back; attached files are not kept. Suspicious messages are deleted after 30
+days. A message with missing or wrong fields always gets its errors, however fast it was sent. With storing
+switched off, a message that was only fast is mailed with "(suspicious)" in the subject.
 
 When the server refuses a message, the published page writes under each field what is wrong with it (the field's own
 error message, else a text for the reason in the page's language) and ties the text to the field with

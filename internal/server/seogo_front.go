@@ -1218,7 +1218,7 @@ func (s *Server) seogoAddressTaken(ctx context.Context, id int64, slug, src stri
 
 // seogo404 logs a 404 and applies the "redirect all 404s" fallback; true means it answered.
 func (s *Server) seogo404(c *gin.Context) bool {
-	if !s.seogoOn() {
+	if !s.seogoOn() || wbLinkProbe(c.Request) {
 		return false
 	}
 	o := s.seogoOpts()
@@ -1241,7 +1241,7 @@ func (s *Server) seogo404(c *gin.Context) bool {
 // missingURI is the address the 404 monitor counts for a request; false while the monitor is off or the
 // address is on its ignore list.
 func (o *seogoOptions) missingURI(r *http.Request) (string, bool) {
-	if !o.Modules["monitor"] {
+	if !o.Modules["monitor"] || wbLinkProbe(r) {
 		return "", false
 	}
 	uri := r.URL.RequestURI()

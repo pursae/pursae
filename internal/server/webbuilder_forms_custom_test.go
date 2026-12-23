@@ -83,7 +83,7 @@ func TestWebBuilderCustomForm(t *testing.T) {
 	if len(files) != 1 || files[0].(map[string]any)["Name"] != "my-cv.txt" || !strings.Contains(body, "Topics: A, B") || !strings.Contains(body, "Your CV: my-cv.txt") {
 		t.Fatalf("mail: %v", m)
 	}
-	rows, err := w.srv.store.WebBuilder().Submissions(ctx, 10, 0)
+	rows, err := w.srv.store.WebBuilder().Submissions(ctx, false, 10, 0)
 	if err != nil || len(rows) != 1 || rows[0].Fields["field_cv"] != "my-cv.txt" {
 		t.Fatalf("stored: %+v %v", rows, err)
 	}

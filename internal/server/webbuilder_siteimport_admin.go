@@ -377,6 +377,7 @@ type wbWizView struct {
 	Replace         bool
 	Menus           bool            // make a menu of the header's navigation
 	OldLinks        bool            // links to the design's original site become this site's
+	BindForms       bool            // forms that lead nowhere are bound to Pursae
 	Collections     map[string]bool // folders ticked as collections
 	Nonce           string          // the step's form nonce
 	DiscardNonce    string
@@ -622,12 +623,15 @@ type wbWizAnalysis struct {
 	Origins      []string
 	Handlers     []string
 	Warnings     []string
-	Breakpoints  []webbuilder.Breakpoint
-	HasScripts   bool
-	HasFront     bool
-	AssetFiles   int
-	Creates      int
-	Updates      int
+	// Forms that lead nowhere on this site ("contact.html: /send").
+	DeadForms     []string
+	DeadFormCount int
+	Breakpoints   []webbuilder.Breakpoint
+	HasScripts    bool
+	HasFront      bool
+	AssetFiles    int
+	Creates       int
+	Updates       int
 	// Binding to content (webbuilder.BindSite): the header menu's items, the folders that can be
 	// collections, and what was not bound.
 	Menu      string
@@ -866,7 +870,7 @@ func (s *Server) wbWizAnalyze(c *gin.Context, m *wbWizMeta, kit string, split bo
 	if len(res.OldURLs) > 0 || len(res.OldForms) > 0 {
 		a.OldHosts, a.OldURLs, a.OldURLCount, a.OldForms, a.OldScripts = opts.OldHosts, wbFirst(res.OldURLs, 40), len(res.OldURLs), res.OldForms, res.OldInScripts
 	}
-	a.Trackers = res.Trackers
+	a.Trackers, a.DeadForms, a.DeadFormCount = res.Trackers, wbFirst(res.DeadForms, 40), len(res.DeadForms)
 	for _, w := range res.Warnings {
 		if strings.Contains(w, "inline event handler") {
 			a.Handlers = append(a.Handlers, w)
@@ -1026,7 +1030,7 @@ func (s *Server) wbWizAnalysisPage(c *gin.Context, m *wbWizMeta, extra []notice)
 	if q := strings.TrimSpace(c.Query("kit")); wbKitSlugRE.MatchString(q) {
 		kit = q
 	}
-	v := &wbWizView{Step: "analysis", ID: m.ID, Slug: kit, Kit: kit, Name: kit, Split: true, Front: true, Menus: true, OldLinks: true, Collections: map[string]bool{}}
+	v := &wbWizView{Step: "analysis", ID: m.ID, Slug: kit, Kit: kit, Name: kit, Split: true, Front: true, Menus: true, OldLinks: true, BindForms: true, Collections: map[string]bool{}}
 	if k := s.wbKitList()[kit]; k != nil && k.Name != "" {
 		v.Name = k.Name
 	}
@@ -1036,6 +1040,7 @@ func (s *Server) wbWizAnalysisPage(c *gin.Context, m *wbWizMeta, extra []notice)
 		v.Split, v.Front, v.Draft, v.Replace = c.PostForm("templates") == "1", c.PostForm("front") == "1", c.PostForm("status") == "draft", c.PostForm("replace") == "1"
 		v.Menus = c.PostForm("menus") == "1"
 		v.OldLinks = c.PostForm("old_links") == "rewrite"
+		v.BindForms = c.PostForm("bind_forms") == "1"
 		for _, f := range c.PostFormArray("collection") {
 			v.Collections[f] = true
 		}
@@ -1178,6 +1183,9 @@ func (s *Server) wbWizImport(c *gin.Context, m *wbWizMeta) {
 	}
 	args := map[string]any{"kit": kit, "pages": items, "status": status, "site_name": name, "templates": split, "front_page": wantFront,
 		"menus": c.PostForm("menus") == "1", "collections": collections}
+	if c.PostForm("bind_forms") == "1" {
+		args["bind_forms"] = true
+	}
 	if c.PostForm("old_links") != "rewrite" {
 		args["old_links"] = "keep"
 	}

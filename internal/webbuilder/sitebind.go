@@ -1581,6 +1581,11 @@ func planGroup(res *SiteImport, folder string, members []int) (*SiteGroup, strin
 				sb[id] = b
 			}
 		}
+		for id, b := range ParseCodeBinds(cr.Sections[j].Binds) { // the forms bound on conversion
+			if ids[id] != nil && sb[id] == nil {
+				sb[id] = b
+			}
+		}
 		grp.Sections = append(grp.Sections, CodePart{Name: cr.Sections[j].Name, HTML: part, Wrap: cr.Sections[j].Wrap, Binds: sb.String(), Tail: cr.Sections[j].Tail})
 	}
 	// The check: every page, rendered from the template with its own content, is the design.

@@ -1020,6 +1020,12 @@ look of its role's current item when that role marks links on the page they link
 
 ### Forms
 
+A form that sends to an address this site does not have (`/send`, `contact.php`, no action at all) loses what
+visitors write. Every import names those forms: the wizard under "Forms that lead nowhere", with **Connect the
+forms to Pursae** ticked, the MCP tools in `warnings`. `bind_forms: true` (`web_builder_import_html`,
+`web_builder_import_site`) binds them to the endpoint below and keeps their markup. A form without named
+fields is named but cannot be bound (`internal/webbuilder/deadforms.go`).
+
 A bound `<form>` gets `action` = `/wp-json/web-builder/v2/forms/{post}/{section}-w{data-wbc}`,
 `method="post"`, `data-wb-form` (so it gets the nonce, the captcha widget and the redirect of builder
 forms, contract §3.5) and `data-wb-code-form`, plus the hidden `wb_t` and honeypot `wb_hp` inputs. Its

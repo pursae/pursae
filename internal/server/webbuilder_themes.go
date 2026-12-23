@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"net/http"
 	"net/url"
 	"path"
@@ -723,6 +724,8 @@ type wbThemeFinishResponse struct {
 	Disabled []string `json:"disabled"` // titles of the templates the import replaced
 	Menus    int      `json:"menus"`
 	Pages    []string `json:"pages"` // links of the published demo pages, by key
+	// Broken: the links of what was imported that lead to "page not found" (webbuilder_deadlinks.go).
+	Broken []wbDeadLinks `json:"broken"`
 }
 
 // wbRESTThemeFinish is POST themes/{slug}/finish: the second half of an import.
@@ -743,7 +746,7 @@ func (s *Server) wbRESTThemeFinish(c *gin.Context, r *restRequest) {
 		return
 	}
 	slug := lt.Manifest.Slug
-	resp := wbThemeFinishResponse{Disabled: []string{}, Pages: []string{}}
+	resp := wbThemeFinishResponse{Disabled: []string{}, Pages: []string{}, Broken: []wbDeadLinks{}}
 	// Only what this import made counts: the ids must be the theme's own.
 	own := func(ids []int64, typ string) map[string]int64 {
 		out := map[string]int64{}
@@ -830,6 +833,13 @@ func (s *Server) wbRESTThemeFinish(c *gin.Context, r *restRequest) {
 	if body.Mode != wbThemeModeKeep {
 		s.wbReadyParts(c) // a theme without a header or footer still gets one (webbuilder_ready_parts.go)
 	}
+	var made []int64
+	for _, id := range append(slices.Clone(body.Templates), body.Pages...) {
+		if slices.Contains(slices.Collect(maps.Values(tpls)), id) || slices.Contains(slices.Collect(maps.Values(pages)), id) {
+			made = append(made, id)
+		}
+	}
+	resp.Broken = append(resp.Broken, s.wbDeadLinks(c, made)...)
 	c.Header("Cache-Control", "no-store")
 	c.JSON(http.StatusOK, resp)
 }

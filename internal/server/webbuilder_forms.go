@@ -168,10 +168,7 @@ func (s *Server) wbRESTForm(c *gin.Context, r *restRequest) {
 		restErr(c, http.StatusForbidden, webbuilder.ErrInvalidNonce, "The form token is missing or has expired.")
 		return
 	}
-	if wbFormSpam(values) || s.wbFormDisallowed(values, clientIP(c), c.Request.UserAgent()) {
-		finish(wbFormSent, nil) // spam looks like a success and is not mailed
-		return
-	}
+	// The visitor's mistakes first: a form that lacks something is never answered with a thank-you.
 	clean, errs := schema.Validate(values)
 	files := wbFormFiles(schema, upload, clean, errs)
 	if len(errs) > 0 {
@@ -184,11 +181,19 @@ func (s *Server) wbRESTForm(c *gin.Context, r *restRequest) {
 	}
 	ctx := c.Request.Context()
 	link := s.wbFormPageURL(c, p)
+	spam := wbFormSpam(values)
+	if spam == "" && s.wbFormDisallowed(values, clientIP(c), c.Request.UserAgent()) {
+		spam = wbSpamWords
+	}
+	if spam != "" && !s.wbFormStoreOn() && spam != wbSpamFast {
+		finish(wbFormSent, nil) // spam looks like a success; with nothing kept there is no place to show it
+		return
+	}
 	// Keep the message first: a mail that cannot be queued must not lose it.
 	var stored *store.WebBuilderSubmission
 	if s.wbFormStoreOn() {
 		stored = &store.WebBuilderSubmission{PostID: p.ID, SectionID: schema.SectionID, FormTitle: wbFormTitleOf(p, schema),
-			PageURL: link, Fields: clean, IP: clientIP(c), EmailFields: wbFormEmailFields(schema)}
+			PageURL: link, Fields: clean, IP: clientIP(c), EmailFields: wbFormEmailFields(schema), Spam: spam}
 		if u := currentUser(c); u != nil {
 			stored.UserID = u.ID
 		}
@@ -204,7 +209,15 @@ func (s *Server) wbRESTForm(c *gin.Context, r *restRequest) {
 	if u := currentUser(c); u != nil {
 		userID = u.ID
 	}
-	mailErr := s.wbFormMail(ctx, p, link, schema, clean, clientIP(c), files...)
+	if spam != "" && stored != nil {
+		finish(wbFormSent, nil) // kept under Suspicious on Settings › Web Builder, not mailed
+		return
+	}
+	if spam != "" && spam != wbSpamFast { // it could not be kept
+		finish(wbFormSent, nil)
+		return
+	}
+	mailErr := s.wbFormMail(ctx, p, link, schema, clean, clientIP(c), spam, files...)
 	if mailErr == nil || stored != nil { // accepted; otherwise the visitor is asked to send it again
 		s.wbFormWebhooks(ctx, p, link, schema, clean, subID, userID)
 		s.wbFormListQueue(ctx, p.ID, schema, clean, userID)
@@ -351,19 +364,27 @@ func wbFormBodyErr(c *gin.Context, err error, limit int64) (map[string]string, *
 	return nil, nil, false
 }
 
-// wbFormSpam: a filled honeypot, or a timing the runtime measured below webbuilder.FormMinMillis.
-// A missing timing (a plain post without JavaScript) is not spam by itself.
-func wbFormSpam(values map[string]string) bool {
+// Why a submission looks like spam (web_builder_form_submissions.spam).
+const (
+	wbSpamHoneypot = "honeypot" // the hidden field was filled
+	wbSpamFast     = "fast"     // sent sooner than webbuilder.FormMinMillis after the page opened
+	wbSpamWords    = "words"    // a disallowed word (Settings › Discussion)
+)
+
+// wbFormSpam: a filled honeypot, or a timing the runtime measured below webbuilder.FormMinMillis; "" for
+// neither. A missing timing (a plain post without JavaScript) is not spam by itself. A fast one may be a
+// person whose browser filled the form in, so it is mailed when submissions are not kept.
+func wbFormSpam(values map[string]string) string {
 	if strings.TrimSpace(values[webbuilder.FormHoneypot]) != "" {
-		return true
+		return wbSpamHoneypot
 	}
 	if t := strings.TrimSpace(values[webbuilder.FormTiming]); t != "" {
 		ms, err := strconv.ParseInt(t, 10, 64)
 		if err != nil || ms < webbuilder.FormMinMillis {
-			return true
+			return wbSpamFast
 		}
 	}
-	return false
+	return ""
 }
 
 // wbFormSignMsg is the signed-token message for an anonymous form post.
@@ -582,8 +603,8 @@ func (s *Server) wbFormMessage(ctx context.Context, custom, option, def string) 
 }
 
 // wbFormMail queues the message to the form's recipients (the wp_mail job of the core mailer). link
-// is the page the form was sent from (wbFormPageURL). The mail text is in the site language.
-func (s *Server) wbFormMail(ctx context.Context, p *store.Post, link string, schema webbuilder.FormSchema, clean map[string]string, ip string, files ...mail.Attachment) error {
+// is the page the form was sent from (wbFormPageURL). A spam reason marks the subject. The mail text is in the site language.
+func (s *Server) wbFormMail(ctx context.Context, p *store.Post, link string, schema webbuilder.FormSchema, clean map[string]string, ip, spam string, files ...mail.Attachment) error {
 	to, cc := s.wbFormRecipients(ctx, p, schema)
 	if len(to) == 0 {
 		return errors.New("no recipient")
@@ -626,6 +647,9 @@ func (s *Server) wbFormMail(ctx context.Context, p *store.Post, link string, sch
 	subject := title
 	if blog != "" {
 		subject = "[" + blog + "] " + title
+	}
+	if spam != "" {
+		subject = t("(suspicious)") + " " + subject
 	}
 	msg := mail.Message{To: to, Cc: cc, Subject: subject, Body: b.String(), ReplyTo: clean["email"], Attachments: files}
 	s.mailOnConfiguredHome(ctx, &msg)

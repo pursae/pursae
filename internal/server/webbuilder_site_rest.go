@@ -2,6 +2,7 @@ package server
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
@@ -126,6 +127,14 @@ func (s *Server) wbRESTSiteSettingsSave(c *gin.Context, r *restRequest) {
 		}
 		if err := json.Unmarshal(tv, &t); err != nil {
 			restErr(c, http.StatusBadRequest, "rest_invalid_param", "tokens must be an object of colors, fonts, palette, values and breakpoints.", map[string]any{"key": "tokens"})
+			return
+		}
+		if field, v, color := wbTokenError(t); field != "" {
+			msg := "“%s” is not a value %s can hold."
+			if color {
+				msg = "“%s” is not a color (%s). Use #2271b1, rgb(34, 113, 177) or a CSS color name."
+			}
+			restErr(c, http.StatusBadRequest, "rest_invalid_param", fmt.Sprintf(msg, wbClip(v, 40), field), map[string]any{"key": "tokens", "field": field})
 			return
 		}
 		tokens = &t

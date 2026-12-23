@@ -52,4 +52,20 @@ describe('theme library', () => {
     expect(request.mock.calls.filter((x) => x[1].endsWith('/import'))).toHaveLength(before)
     expect(n).toBeGreaterThan(0)
   })
+
+  it('lists the links that lead nowhere, and copes with a server that does not send them', async () => {
+    const broken = [{ title: 'Home', edit: '/wp-admin/x', links: ['/services/'] }]
+    let sent: unknown = broken
+    const request = vi.fn(async (_method: string, path: string, _opts?: unknown) => ({
+      data: path.endsWith('/import') ? { mode: 'replace', templates: [], pages: [], media: 0 } : path.endsWith('/finish') ? { disabled: [], menus: 0, pages: [], broken: sent } : {},
+    }))
+    const c = new ThemeLibraryController({ rest: { request } as unknown as RestClient, boot: { links: { site: 'https://x.test' }, rendererVersion: 1, rest: { root: '' } }, loadRenderer: (async () => ({})) as never })
+    c.select(card('law', 'Business'))
+    await c.run()
+    expect(c.getState().result?.broken).toEqual(broken)
+    sent = undefined
+    c.select(card('law', 'Business'))
+    await c.run()
+    expect(c.getState().result?.broken).toEqual([])
+  })
 })

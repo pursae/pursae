@@ -44,9 +44,10 @@ import (
 // (site_view.go) returns the snapshot as the main post's content, renderSite (site.go) prints the
 // canvas instead of the theme template.
 //
-// A preview (?preview=true by a user who may edit the post) shows the last published snapshot:
-// snapshots are rendered in the browser, a draft has none (§3.1). When the previewing user has an
-// unpublished autosave newer than it, a notice says so.
+// A preview (?preview=true by a user who may edit the post) shows the user's own autosave when it is newer
+// than the published snapshot, or when there is none yet: the server draws it (wbDraftDoc), nothing is
+// stored, and a notice says what the page shows. When it cannot be drawn the preview falls back to the
+// published snapshot, or to a line with the way to the editor.
 
 // wbFrontOn is the plugin switch (the same option as webbuilder_plugin.go's wbOn).
 func (s *Server) wbFrontOn() bool { return s.settings.Bool(webbuilder.PluginOption) }
@@ -58,7 +59,7 @@ const ctxWBFront = "wb.front"
 type wbFrontPage struct {
 	doc        *store.WebBuilderDoc
 	preview    bool // ?preview=true by a user who may edit the post
-	draftNewer bool // the previewing user has an autosave newer than the published doc
+	draftNewer bool // the previewing user has an autosave newer than the published doc, which could not be drawn
 	body       string
 	bodyDone   bool
 	popups     []*wbPopup // the request's popups, printed by the canvas (wbRenderPage)
@@ -115,18 +116,31 @@ func (s *Server) wbFrontDecide(c *gin.Context, q *siteQuery, p *store.Post) *wbF
 	if err != nil {
 		if !errors.Is(err, store.ErrNotFound) {
 			log.Printf("web builder: front doc %d: %v", p.ID, err)
+			return nil
 		}
+		doc = nil
+	}
+	if doc != nil && doc.Detached {
 		return nil
 	}
-	if doc.Detached || strings.TrimSpace(doc.HTML) == "" {
-		return nil
-	}
-	fp := &wbFrontPage{doc: doc}
-	if u := currentUser(c); q != nil && q.Preview && u != nil && u.Can("edit_post", p) {
-		fp.preview = true
-		if d, err := wb.Draft(ctx, p.ID, u.ID); err == nil && d.UpdatedAt.After(doc.UpdatedAt) {
-			fp.draftNewer = true
+	drawn := doc != nil && strings.TrimSpace(doc.HTML) != ""
+	u := currentUser(c)
+	if q == nil || !q.Preview || u == nil || !u.Can("edit_post", p) {
+		if !drawn {
+			return nil
 		}
+		return &wbFrontPage{doc: doc}
+	}
+	fp := &wbFrontPage{doc: doc, preview: true}
+	if d, err := wb.Draft(ctx, p.ID, u.ID); err == nil && (!drawn || d.UpdatedAt.After(doc.UpdatedAt)) {
+		if x := s.wbDraftDoc(c, p, u, d, doc); x != nil {
+			fp.doc = x
+			return fp
+		}
+		fp.draftNewer = true
+	}
+	if !drawn {
+		return nil // theContent says where the draft can be seen (wbDraftHint)
 	}
 	return fp
 }
@@ -166,7 +180,7 @@ func (s *Server) wbContent(ctx context.Context, c *gin.Context, p *store.Post, s
 	}
 	fp := s.wbFrontFor(c, rc.q, p)
 	if fp == nil {
-		return "", false
+		return s.wbDraftHint(c, rc.q, p)
 	}
 	if s.wbTemplatePreviewing(c) {
 		// A main template forced by ?wb_template_preview wins over the page's own doc (wbThemeParts)
@@ -326,8 +340,8 @@ func (s *Server) wbCanvas(c *gin.Context, v *siteView, fp *wbFrontPage, body str
 	}
 	sb.WriteString(">\n")
 	sb.WriteString(string(v.BodyOpen))
-	if fp.preview && fp.draftNewer {
-		sb.WriteString(wbDraftNotice(s, c))
+	if fp.preview && (fp.draftNewer || fp.doc.Draft) {
+		sb.WriteString(wbDraftNotice(s, c, fp.doc))
 	}
 	// The main landmark: the snapshot is one div.wb-page of sections, and wb.css only uses
 	// descendant selectors under .wb-page, so a wrapper changes no styling. A snapshot that brings
@@ -353,10 +367,15 @@ func (s *Server) wbCanvas(c *gin.Context, v *siteView, fp *wbFrontPage, body str
 	return sb.String()
 }
 
-// wbDraftNotice tells a previewing editor that the preview shows the published snapshot.
-func wbDraftNotice(s *Server, c *gin.Context) string {
+// wbDraftNotice tells a previewing editor what the preview shows: their unpublished changes (d is an
+// autosave) or, when those could not be drawn, the published snapshot.
+func wbDraftNotice(s *Server, c *gin.Context, d *store.WebBuilderDoc) string {
+	msg := "This preview shows the last published version of the page. Publish your changes in Pursae Web Builder to see them here."
+	if d.Draft {
+		msg = "Preview of your saved changes. Visitors do not see them until you publish."
+	}
 	return `<div class="wb-preview-notice" role="status" style="position:relative;z-index:99998;margin:0;padding:10px 16px;background:#fcf9e8;border-bottom:1px solid #dba617;color:#1d2327;font:14px/1.5 -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif">` +
-		html.EscapeString(s.__(c, "This preview shows the last published version of the page. Publish your changes in Pursae Web Builder to see them here.")) +
+		html.EscapeString(s.__(c, msg)) +
 		"</div>\n"
 }
 
@@ -422,6 +441,9 @@ func (s *Server) wbPartCSS(c *gin.Context, d *store.WebBuilderDoc, elemID string
 		return ""
 	}
 	inline := "<style id=\"" + html.EscapeString(elemID) + "\">\n" + css + "\n</style>\n"
+	if d.Draft { // somebody's unpublished changes: no public file, and the published one stays
+		return inline
+	}
 	if len(css) <= webbuilder.InlineCSSMax || s.cfg.UploadsDir == "" {
 		return inline
 	}

@@ -63,7 +63,7 @@ func mcpWBImportCode(s *Server, c *gin.Context, args map[string]any) (any, error
 	if err != nil {
 		return nil, err
 	}
-	opts := webbuilder.CodeImportOptions{Split: argBool(args, "templates"), LinkMap: map[string]string{}}
+	opts := webbuilder.CodeImportOptions{Split: argBool(args, "templates"), LinkMap: map[string]string{}, BindForms: argBool(args, "bind_forms")}
 	kit := argStr(args, "kit")
 	if kit != "" {
 		k := s.wbKitList()[kit]
@@ -108,6 +108,9 @@ func mcpWBImportCode(s *Server, c *gin.Context, args map[string]any) (any, error
 	if len(res.Unmapped) > 0 {
 		warnings = append(warnings, fmt.Sprintf("%d link(s) point at the design's other HTML files; map them to site URLs with link_map: %s",
 			len(res.Unmapped), strings.Join(wbFirst(res.Unmapped, 12), ", ")))
+	}
+	if w := wbDeadFormsWarning(res.DeadForms, opts.BindForms); w != "" {
+		warnings = append(warnings, w)
 	}
 	if w := s.wbCodeScriptsWarning(res); w != "" {
 		warnings = append(warnings, w)
@@ -363,6 +366,16 @@ func mcpWBKitUpload(s *Server, c *gin.Context, args map[string]any) (any, error)
 		out["note"] = "Staged; send more files, then call again with commit: true (no files) to publish them together."
 	}
 	return out, nil
+}
+
+// wbDeadFormsWarning names the design's forms that lead nowhere on this site; "" without any, or once they
+// are bound to Pursae.
+func wbDeadFormsWarning(forms []string, bound bool) string {
+	if len(forms) == 0 || bound {
+		return ""
+	}
+	return fmt.Sprintf("%d form(s) send to an address this site does not have, so messages would be lost: %s. Bind them to Pursae: import again with bind_forms, or select each form in the editor (Advanced › Content binding › Form). Leave a form alone when the design's own script sends it",
+		len(forms), strings.Join(wbFirst(forms, 12), ", "))
 }
 
 // wbCodeScriptsWarning: a design's scripts get the response's CSP nonce only while the site trusts

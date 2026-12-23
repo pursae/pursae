@@ -110,7 +110,7 @@ func TestWebBuilderFormStoredRecipientsMessages(t *testing.T) {
 		t.Fatalf("external redirect kept: %v", out)
 	}
 
-	rows, err := w.srv.store.WebBuilder().Submissions(ctx, 10, 0)
+	rows, err := w.srv.store.WebBuilder().Submissions(ctx, false, 10, 0)
 	if err != nil || len(rows) != 4 {
 		t.Fatalf("stored submissions: %d %v", len(rows), err)
 	}
@@ -129,7 +129,7 @@ func TestWebBuilderFormStoredWhenMailFails(t *testing.T) {
 	if code != http.StatusOK || out["ok"] != true {
 		t.Fatalf("stored but not mailed: %d %v", code, out)
 	}
-	rows, _ := w.srv.store.WebBuilder().Submissions(ctx, 10, 0)
+	rows, _ := w.srv.store.WebBuilder().Submissions(ctx, false, 10, 0)
 	if len(rows) != 1 || rows[0].Mailed || len(mailJobs(t, w.srv)) != 0 {
 		t.Fatalf("rows=%+v mails=%d", rows, len(mailJobs(t, w.srv)))
 	}
@@ -257,18 +257,18 @@ func TestWebBuilderFormSubmissionsScreen(t *testing.T) {
 		}
 	}
 	nonce := regexp.MustCompile(`name="_wpnonce" value="([^"]+)"`).FindStringSubmatch(body)
-	rows, _ := w.srv.store.WebBuilder().Submissions(ctx, 10, 0)
+	rows, _ := w.srv.store.WebBuilder().Submissions(ctx, false, 10, 0)
 	form := url.Values{"option_page": {"plugin:web-builder"}, "action": {"update"}, "_wpnonce": {nonce[1]},
 		"wb_submissions": {"delete"}, "submission[]": {strconvI(rows[0].ID)}}
 	if code, _, _ := post(t, w.user, w.base+"/wp-admin/options", form); code != http.StatusFound {
 		t.Fatalf("delete: %d", code)
 	}
-	if n, _ := w.srv.store.WebBuilder().CountSubmissions(ctx); n != 1 {
+	if n, _, _ := w.srv.store.WebBuilder().CountSubmissions(ctx); n != 1 {
 		t.Fatalf("after delete: %d", n)
 	}
 	form.Set("wb_submissions", "delete-all")
 	post(t, w.user, w.base+"/wp-admin/options", form)
-	if n, _ := w.srv.store.WebBuilder().CountSubmissions(ctx); n != 0 {
+	if n, _, _ := w.srv.store.WebBuilder().CountSubmissions(ctx); n != 0 {
 		t.Fatalf("after delete all: %d", n)
 	}
 	form.Set("_wpnonce", "bad")

@@ -805,6 +805,8 @@ func (s *Server) wbRESTPublish(c *gin.Context, r *restRequest) {
 	fonts, _ := json.Marshal(needs)
 	s.wbLocalizeFonts(needs) // before the transaction: the page's fonts must exist locally for visitors
 	content := webbuilder.FallbackHTML(&res.Doc)
+	s.wbLocalizePhotos(c, snap.html+content, wbPhotosWait) // likewise its sample photos
+	content = s.wbLocalPhotos(content, s.links(c).HomeURL("/"))
 
 	tx, err := s.store.Pool.Begin(c)
 	if err != nil {

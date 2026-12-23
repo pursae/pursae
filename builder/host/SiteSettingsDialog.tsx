@@ -6,7 +6,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { Check, ImagePlus, LoaderCircle, Settings2, X } from 'lucide-react'
 import { t } from './i18n'
-import { DEFAULT_BP, TOKEN_COLORS, TOKEN_FONTS, TOKEN_VALUES, paletteSlug, type DesignTokens, type SiteImage, type SiteSettingsController, type TokenColor, type TokenFont, type TokenGroup } from './site-settings'
+import { DEFAULT_BP, TOKEN_COLORS, TOKEN_FONTS, TOKEN_VALUES, isTokenColor, paletteSlug, type DesignTokens, type SiteImage, type SiteSettingsController, type TokenColor, type TokenFont, type TokenGroup } from './site-settings'
 
 const COLOR_LABEL = (): Record<TokenColor, string> => ({ primary: t('Primary'), secondary: t('Secondary'), accent: t('Accent'), text: t('Text'), background: t('Background') })
 const FONT_LABEL = (): Record<TokenFont, string> => ({ heading: t('Headings'), body: t('Body text') })
@@ -15,7 +15,7 @@ const HEX6 = /^#[0-9a-fA-F]{6}$/
 const BTN = 'inline-flex h-9 items-center justify-center gap-1.5 rounded-lg px-4 text-[13px] font-semibold outline-none transition focus-visible:ring-2 focus-visible:ring-accent/70 disabled:opacity-50'
 const PRIMARY = BTN + ' bg-accent text-white hover:brightness-110'
 const SECONDARY = BTN + ' border border-white/15 text-ink-100 hover:bg-white/5'
-const FIELD = 'h-9 w-full rounded-lg border border-white/12 bg-ink-900 px-3 text-[13px] text-ink-100 outline-none placeholder:text-ink-500 focus:border-accent focus-visible:ring-2 focus-visible:ring-accent/40'
+const FIELD = 'h-9 w-full rounded-lg border border-white/12 bg-ink-900 px-3 text-[13px] text-ink-100 outline-none placeholder:text-ink-500 focus:border-accent focus-visible:ring-2 focus-visible:ring-accent/40 aria-invalid:border-red-400'
 const LABEL = 'mb-1.5 block text-[12px] font-semibold text-ink-200'
 const HINT = 'mt-1 text-[11.5px] leading-snug text-ink-500'
 const SECTION = 'space-y-4 border-b border-white/10 px-5 py-5 last:border-b-0'
@@ -127,7 +127,7 @@ function TokenGroups({ tokens, edit }: { tokens: DesignTokens; edit: (t: DesignT
             <div key={k} className="flex items-center gap-2">
               <input type="color" aria-label={k} className="h-9 w-10 shrink-0 cursor-pointer rounded-lg border border-white/12 bg-ink-900" value={HEX6.test(palette[k]) ? palette[k] : '#000000'} onChange={(e) => setColor(k, e.target.value)} />
               <span className="min-w-0 flex-1 truncate text-[13px] text-ink-100">{k}</span>
-              <input aria-label={t('Value of {name}', { name: k })} className={FIELD + ' !w-32'} value={palette[k]} spellCheck={false} onChange={(e) => setColor(k, e.target.value)} />
+              <input aria-label={t('Value of {name}', { name: k })} className={FIELD + ' !w-32'} value={palette[k]} spellCheck={false} aria-invalid={(!!palette[k].trim() && !isTokenColor(palette[k])) || undefined} onChange={(e) => setColor(k, e.target.value)} />
               <button type="button" aria-label={t('Remove {name}', { name: k })} className="grid size-8 shrink-0 place-items-center rounded-lg text-ink-400 hover:bg-white/5 hover:text-ink-100" onClick={() => setColor(k, null)}>
                 <X size={14} />
               </button>
@@ -316,7 +316,7 @@ function Form({ c }: { c: SiteSettingsController }) {
                 </label>
                 <div className="flex gap-2">
                   <input type="color" aria-label={COLOR_LABEL()[k]} className="h-9 w-10 shrink-0 cursor-pointer rounded-lg border border-white/12 bg-ink-900" value={HEX6.test(v) ? v : '#000000'} onChange={(e) => setColor(e.target.value)} />
-                  <input id={`wb-token-${k}`} className={FIELD} value={v} placeholder="#2271b1" spellCheck={false} onChange={(e) => setColor(e.target.value)} />
+                  <input id={`wb-token-${k}`} className={FIELD} value={v} placeholder="#2271b1" spellCheck={false} aria-invalid={(!!v.trim() && !isTokenColor(v)) || undefined} onChange={(e) => setColor(e.target.value)} />
                 </div>
               </div>
             )
@@ -397,7 +397,7 @@ export function SiteSettingsDialog({ controller: c }: { controller: SiteSettings
           <Form c={c} />
         </div>
         <footer className="flex shrink-0 items-center gap-3 border-t border-white/10 px-5 py-3">
-          <p role={s.error ? 'alert' : 'status'} className={'min-w-0 flex-1 truncate text-[12.5px] ' + (s.error ? 'text-red-300' : 'text-emerald-300')}>
+          <p role={s.error ? 'alert' : 'status'} className={'min-w-0 flex-1 text-[12.5px] ' + (s.error ? '' : 'truncate ') + (s.error ? 'text-red-300' : 'text-emerald-300')}>
             {s.data && s.error ? s.error : s.saved ? t('Saved. The changes are live.') : ''}
           </p>
           <button type="button" className={SECONDARY} onClick={c.close} disabled={s.saving}>

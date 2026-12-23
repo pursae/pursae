@@ -3,11 +3,11 @@ package server
 import (
 	"context"
 	"encoding/json"
+	"log/slog"
 	"net/http"
 	"sort"
 	"strconv"
 	"strings"
-	"time"
 
 	"github.com/gin-gonic/gin"
 
@@ -15,8 +15,8 @@ import (
 	"wpgo/internal/webbuilder"
 )
 
-// Stored form submissions on Settings › Web Builder: the newest wbFormListPer rows with a delete
-// action (selected rows, or all of them).
+// Stored form submissions on Settings › Web Builder: the newest wbFormListPer messages, or what looked like
+// spam (?submissions=spam), with a delete action (selected rows, or all of the list) and "Not spam".
 
 // wbSubmissionRow is one row of the submissions table.
 type wbSubmissionRow struct {
@@ -27,18 +27,22 @@ type wbSubmissionRow struct {
 	Fields  []wbSubmissionField
 	Mailed  bool
 	IP      string
+	Spam    string // why it looks like spam
 }
 
 type wbSubmissionField struct{ Name, Value string }
 
 func (s *Server) wbLoadSubmissions(c *gin.Context, d *wbSettingsData) {
 	wb := s.store.WebBuilder()
-	n, err := wb.CountSubmissions(c)
+	n, spam, err := wb.CountSubmissions(c)
 	if err != nil {
 		return
 	}
-	d.SubmissionTotal = n
-	list, err := wb.Submissions(c, wbFormListPer, 0)
+	d.SubmissionTotal, d.SubmissionSpam, d.SubmissionSpamView = n, spam, c.Query("submissions") == "spam"
+	if d.SubmissionSpamView {
+		n = spam
+	}
+	list, err := wb.Submissions(c, d.SubmissionSpamView, wbFormListPer, 0)
 	if err != nil {
 		return
 	}
@@ -51,6 +55,8 @@ func (s *Server) wbLoadSubmissions(c *gin.Context, d *wbSettingsData) {
 			docs[x.PostID] = labels
 		}
 		row := wbSubmissionRowOf(x)
+		row.Date = s.siteDate(c, x.CreatedAt.In(s.loc()), defaultStr(s.settings.String("date_format"), "F j, Y")+" "+defaultStr(s.settings.String("time_format"), "g:i a"))
+		row.Spam = wbSpamReasons[x.Spam]
 		for i, f := range row.Fields {
 			if l := labels[x.SectionID+"/field_"+f.Name]; l != "" {
 				row.Fields[i].Name = l
@@ -58,6 +64,57 @@ func (s *Server) wbLoadSubmissions(c *gin.Context, d *wbSettingsData) {
 		}
 		d.Submissions = append(d.Submissions, row)
 	}
+}
+
+// wbSpamReasons are the reasons of the Suspicious list.
+var wbSpamReasons = map[string]string{
+	wbSpamHoneypot: "A field people cannot see was filled in.",
+	wbSpamFast:     "Sent within two seconds of opening the page.",
+	wbSpamWords:    "Contains a word from Settings › Discussion › Disallowed Comment Keys.",
+}
+
+// wbNotSpam makes messages of submissions taken for spam and does what the form would have done: the mail,
+// the webhooks and the mailing list. A form that is no longer on its page only changes lists.
+func (s *Server) wbNotSpam(ctx context.Context, ids []int64) (int, error) {
+	list, err := s.store.WebBuilder().SubmissionsByID(ctx, ids)
+	if err != nil {
+		return 0, err
+	}
+	done := 0
+	for _, x := range list {
+		ok, err := s.store.WebBuilder().SetSubmissionNotSpam(ctx, x.ID)
+		if err != nil {
+			return done, err
+		}
+		if !ok {
+			continue
+		}
+		done++
+		p, err := s.store.GetPost(ctx, x.PostID)
+		if err != nil {
+			continue
+		}
+		d, err := s.store.WebBuilder().Doc(ctx, x.PostID)
+		if err != nil {
+			continue
+		}
+		var doc webbuilder.DocState
+		if json.Unmarshal(d.Doc, &doc) != nil {
+			continue
+		}
+		schema, found := webbuilder.FindForm(&doc, x.SectionID)
+		if !found {
+			continue
+		}
+		if err := s.wbFormMail(ctx, p, x.PageURL, schema, x.Fields, x.IP, ""); err != nil {
+			slog.Error("web builder form: mail", "post", p.ID, "section", x.SectionID, "err", err)
+		} else if err := s.store.WebBuilder().SetSubmissionMailed(ctx, x.ID, true); err != nil {
+			return done, err
+		}
+		s.wbFormWebhooks(ctx, p, x.PageURL, schema, x.Fields, x.ID, x.UserID)
+		s.wbFormListQueue(ctx, p.ID, schema, x.Fields, x.UserID)
+	}
+	return done, nil
 }
 
 // wbFormLabels are the labels of the custom forms' own fields on a page, as it is now.
@@ -82,7 +139,7 @@ func (s *Server) wbFormLabels(ctx context.Context, postID int64) map[string]stri
 }
 
 func wbSubmissionRowOf(x store.WebBuilderSubmission) wbSubmissionRow {
-	row := wbSubmissionRow{ID: x.ID, Date: x.CreatedAt.Format(time.DateTime), Form: x.FormTitle, PageURL: x.PageURL, Mailed: x.Mailed, IP: x.IP}
+	row := wbSubmissionRow{ID: x.ID, Form: x.FormTitle, PageURL: x.PageURL, Mailed: x.Mailed, IP: x.IP}
 	add := func(label, key string) {
 		if v := x.Fields[key]; v != "" {
 			row.Fields = append(row.Fields, wbSubmissionField{Name: label, Value: v})
@@ -107,20 +164,25 @@ func wbSubmissionRowOf(x store.WebBuilderSubmission) wbSubmissionRow {
 	return row
 }
 
-// wbSubmissionsAction deletes the selected submissions (wb_submissions=delete) or all (=delete-all).
+// wbSubmissionsAction deletes the selected submissions (wb_submissions=delete) or the whole list
+// (=delete-all; submissions=spam names the list), or makes messages of the selected ones (=not-spam).
 func (s *Server) wbSubmissionsAction(c *gin.Context) {
 	var err error
+	spam, msg := c.PostForm("submissions") == "spam", "submissions-deleted"
+	var ids []int64
+	for _, v := range c.PostFormArray("submission[]") {
+		if id, e := strconv.ParseInt(strings.TrimSpace(v), 10, 64); e == nil && id > 0 {
+			ids = append(ids, id)
+		}
+	}
 	switch c.PostForm("wb_submissions") {
 	case "delete":
-		var ids []int64
-		for _, v := range c.PostFormArray("submission[]") {
-			if id, e := strconv.ParseInt(strings.TrimSpace(v), 10, 64); e == nil && id > 0 {
-				ids = append(ids, id)
-			}
-		}
 		_, err = s.store.WebBuilder().DeleteSubmissions(c, ids)
 	case "delete-all":
-		_, err = s.store.WebBuilder().DeleteAllSubmissions(c)
+		_, err = s.store.WebBuilder().DeleteAllSubmissions(c, spam)
+	case "not-spam":
+		_, err = s.wbNotSpam(c, ids)
+		msg = "submissions-not-spam"
 	default:
 		c.String(http.StatusBadRequest, "Unknown action.")
 		return
@@ -129,5 +191,9 @@ func (s *Server) wbSubmissionsAction(c *gin.Context) {
 		c.String(http.StatusInternalServerError, internalError(c, err))
 		return
 	}
-	c.Redirect(http.StatusFound, wbSettingsURL+"&submissions-deleted=1")
+	dest := wbSettingsURL + "&" + msg + "=1"
+	if spam {
+		dest += "&submissions=spam"
+	}
+	c.Redirect(http.StatusFound, dest+"#web-builder-submissions")
 }

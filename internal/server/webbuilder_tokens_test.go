@@ -3,6 +3,7 @@ package server
 import (
 	"encoding/json"
 	"net/http"
+	"net/url"
 	"os"
 	"regexp"
 	"slices"
@@ -44,6 +45,7 @@ func TestWBTokenValues(t *testing.T) {
 		{"num", "1.15", true}, {"num", "1;x", false}, {"weight", "700", true}, {"weight", "750", false},
 		{"shadow", "0 8px 24px rgba(0,0,0,.12)", true}, {"shadow", "none", true}, {"shadow", "0 0 url(//x)", false}, {"shadow", "0 0 0 red}body{", false}, {"shadow", "0 0 rgba(0", false},
 		{"color", "#fff", true}, {"color", "var(--wb-color-brand)", true}, {"color", "var(--x)", false}, {"color", "red;}", false},
+		{"color", "Tomato", true}, {"color", "transparent", true}, {"color", "currentColor", true}, {"color", "kirmizimsi", false}, {"color", "inherit", false},
 		{"transform", "uppercase", true}, {"transform", "full-width", false}, {"decoration", "underline", true}, {"decoration", "blink", false},
 	} {
 		if _, ok := wbTokenValue(tc.kind, tc.v); ok != tc.ok {
@@ -56,6 +58,34 @@ func TestWBTokenValues(t *testing.T) {
 	}
 	if css := wbTokenRules(wbSanitizeTokens(wbTokens{})); css != "" {
 		t.Errorf("rules without a token: %s", css)
+	}
+}
+
+// Settings › Web Builder keeps the stored colour when the new one is none, saves the rest and says which.
+func TestWBTokenSettingsScreen(t *testing.T) {
+	srv, base, admin := wbrStart(t)
+	_, body, _ := get(t, admin.c, base+wbSettingsURL)
+	nonce := regexp.MustCompile(`name="_wpnonce" value="([^"]+)"`).FindStringSubmatch(body)
+	save := func(primary, accent string) string {
+		t.Helper()
+		code, _, loc := post(t, admin.c, base+"/wp-admin/options", url.Values{"option_page": {"plugin:web-builder"}, "action": {"update"}, "_wpnonce": {nonce[1]},
+			"wb_token_color_primary": {primary}, "wb_token_color_accent": {accent}})
+		if code != http.StatusFound {
+			t.Fatalf("save: %d", code)
+		}
+		_, page, _ := get(t, admin.c, base+loc)
+		return page
+	}
+	if page := save("#112233", "tomato"); !strings.Contains(page, "Settings saved.") {
+		t.Error("a valid save is not confirmed")
+	}
+	page := save("kirmizimsi", "teal")
+	if strings.Contains(page, "<strong>Settings saved.</strong>") || !strings.Contains(page, "Settings saved, except: Primary color") {
+		i := strings.Index(page, "Settings saved")
+		t.Errorf("the screen does not say that the colour was refused: %.300s", page[max(i, 0):])
+	}
+	if c := srv.wbSiteTokens().Colors; c["primary"] != "#112233" || c["accent"] != "teal" {
+		t.Errorf("stored %v", c)
 	}
 }
 

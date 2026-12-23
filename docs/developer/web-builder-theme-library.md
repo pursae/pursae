@@ -83,7 +83,9 @@ conversation:
 3. `POST /web-builder/v2/themes/{slug}/finish` `{mode, templates: [ids], pages: [ids]}`: only posts of this
    theme that are published count. In *replace* mode the other published templates of the same types are set
    to draft; the demo menus are created and assigned; the template index and Pursae Cache are purged
-   (`wbTemplatesChanged`).
+   (`wbTemplatesChanged`). `broken: [{title, edit, links}]` lists the imported pages and templates whose
+   buttons and links lead to an address of this site that answers "page not found" (at most 80 addresses are
+   tried), and the finished screen shows them with a link to the editor.
 
 Until step 3 the old templates stay live, so a stopped import changes nothing visible; running it again resumes.
 Pursae MCP's `web_builder_import_theme_kit {slug, mode}` runs the same three steps without a browser: step 2

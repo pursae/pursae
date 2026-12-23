@@ -427,6 +427,22 @@ function Done({ c, page }: { c: ThemeLibraryController; page: boolean }) {
         {r.media > 0 && <li>{t('{n} images added to the Media Library', { n: r.media })}</li>}
         {r.disabled.length > 0 && <li>{t('Disabled (you can enable them again): {list}', { list: r.disabled.join(', ') })}</li>}
       </ul>
+      {r.broken.length > 0 && (
+        <div role="status" className={'space-y-1.5 rounded-lg border border-amber-500/40 px-4 py-3 ' + k.body}>
+          <p className="font-semibold">{tl('Some buttons and links lead to pages this site does not have:')}</p>
+          <ul className="list-disc space-y-0.5 pl-5">
+            {r.broken.map((b) => (
+              <li key={b.edit}>
+                {b.title}: {b.links.join(', ')}{' '}
+                <a className="underline" href={b.edit} target="_blank" rel="noopener noreferrer">
+                  {tl('Change the links')}
+                </a>
+              </li>
+            ))}
+          </ul>
+          <p className={'text-[12px] ' + k.faint}>{tl('Import the theme’s missing pages too, make pages at these addresses, or change the links.')}</p>
+        </div>
+      )}
       <div className="flex flex-wrap justify-end gap-2">
         <button type="button" className={k.secondary} onClick={c.back}>
           {t('Back to the library')}
