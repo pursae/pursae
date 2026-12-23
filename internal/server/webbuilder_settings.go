@@ -112,11 +112,21 @@ func (s *Server) wbEnabledType(typ string) bool {
 // switch back. Deactivation moves a site still on Hello Pursae back to that theme (the default theme
 // when it is gone); a site whose theme the user changed in between keeps it.
 func (s *Server) wbSetActive(ctx context.Context, on bool) error {
+	return s.wbSwitchActive(ctx, on, false)
+}
+
+// wbSwitchActive is wbSetActive; with keepTheme an activation leaves the site's theme alone (the owner
+// said so on the Plugins screen, webbuilder_ask.go).
+func (s *Server) wbSwitchActive(ctx context.Context, on, keepTheme bool) error {
 	was := s.wbOn()
 	if err := s.settings.Set(ctx, map[string]any{webbuilder.PluginOption: on}); err != nil {
 		return err
 	}
-	if on && !was {
+	if on && !was && keepTheme {
+		if err := s.settings.Set(ctx, map[string]any{wbHelloOfferedOption: true}); err != nil { // asked and answered
+			log.Printf("web builder: %v", err)
+		}
+	} else if on && !was {
 		s.wbSwitchToHello(ctx)
 	} else if !on && was {
 		s.wbSwitchBack(ctx)
@@ -271,6 +281,7 @@ func (s *Server) wbThemeNoticeAction(c *gin.Context) {
 			return
 		}
 		s.wbSwitchToHello(ctx)
+		s.wbReadyParts(c) // the header and footer an activation that kept the theme left out
 	default:
 		c.String(http.StatusBadRequest, "Unknown action.")
 		return

@@ -12,8 +12,12 @@ import (
 // sitemaps and the theme (plugin off or page detached) show. Per visible section: headings (h1
 // for the first hero title, h2 for section titles, h3 for items), paragraphs, lists, images with
 // alt, links and buttons as <a>, quotes as <blockquote>, FAQ as h3 + p, nav and footer links as
-// <ul>. Forms, html sections, decor and motion are omitted, and so is everything the Theme
+// <ul>. A form leaves the comment FallbackForm, for which the theme prints a line while the plugin is
+// off (wbFormNote in internal/server). Html sections, decor and motion are omitted, and so is everything the Theme
 // Builder fills per request: loop sections, dynamic cells, menu-bound links and the site logo.
+
+// FallbackForm stands for a form in the fallback HTML.
+const FallbackForm = "<!-- web-builder-form -->"
 
 // FallbackHTML renders the fallback HTML of a doc.
 func FallbackHTML(d *DocState) string {
@@ -164,7 +168,7 @@ func (f *fallback) img(src, alt string) {
 	if src == "" || !ImageURLOK(src, false) {
 		return
 	}
-	f.w(`<img src="`, esc(src), `" alt="`, esc(ToPlain(alt)), `" loading="lazy">`, "\n")
+	f.w(`<img src="`, esc(src), `" alt="`, esc(ToPlain(alt)), `" loading="lazy" style="max-width:100%;height:auto">`, "\n")
 }
 
 func (f *fallback) image(s *Section, key, alt string) {
@@ -221,7 +225,11 @@ func (f *fallback) intro(s *Section, level int) {
 }
 
 func (f *fallback) section(s *Section, depth int, wrap bool) {
-	if depth > MaxDepth+1 || !visible(s) || s.Kind == KindHTML || s.Kind == KindForm || s.Kind == KindSlot {
+	if depth <= MaxDepth+1 && visible(s) && s.Kind == KindForm {
+		f.w(FallbackForm, "\n")
+		return
+	}
+	if depth > MaxDepth+1 || !visible(s) || s.Kind == KindHTML || s.Kind == KindSlot {
 		return
 	}
 	if s.Kind == KindCode {

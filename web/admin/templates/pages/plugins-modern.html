@@ -11,6 +11,15 @@
 {{template "notices" $}}
 {{if .RuntimeErr}}<div class="notice notice-error"><p>The WebAssembly plugin runtime could not start: {{.RuntimeErr}}</p></div>{{end}}
 
+{{with .Builder}}
+<section class="pm-tray pm-consent" id="web-builder-ask" aria-labelledby="pm-ask-title">
+	<header class="pm-tray__head"><h2 id="pm-ask-title">{{if .On}}Turn Pursae Web Builder off?{{else}}Turn Pursae Web Builder on?{{end}}</h2></header>
+	<div class="pm-tray__panel"><div class="pm-consent__ask">
+		{{template "web-builder-ask" .}}
+		<div class="pm-consent__foot"><a class="pm-btn" href="{{.CancelURL}}">Cancel</a>{{if .KeepURL}}<a class="pm-btn" href="{{.KeepURL}}">Turn it on, keep my theme</a>{{end}}<a class="pm-btn pm-btn--primary" href="{{.YesURL}}">{{if .On}}Turn it off{{else}}Turn it on and switch the theme{{end}}</a></div>
+	</div></div>
+</section>
+{{end}}
 {{with .Consent}}
 <section class="pm-tray pm-consent" aria-labelledby="pm-consent-title">
 	<header class="pm-tray__head">{{with .Art}}<span class="pm-pa-sm">{{.}}</span>{{else}}<span class="pm-tile pm-tile--sm" aria-hidden="true"><span>{{.Initial}}</span></span>{{end}}<h2 id="pm-consent-title">Activate &#8220;{{.Name}}&#8221;?</h2></header>

@@ -262,6 +262,7 @@ func (e *cliEnv) cliServer(ctx context.Context, st *store.Store, set *settings.S
 		auth:     auth.NewManager(st.Pool, secret),
 		web:      overlayFS{base: web.FS(e.cfg.WebDir), dir: themeOverrideDir(e.cfg.UploadsDir)},
 	}
+	s.newEngine = s.cliEngine
 	if e.cfg.ThemeLibraryDir != "" {
 		s.themeLibrary = os.DirFS(e.cfg.ThemeLibraryDir)
 	}
@@ -283,6 +284,24 @@ func (e *cliEnv) cliServer(ctx context.Context, st *store.Store, set *settings.S
 	}
 	gocdnOffloadInline = true
 	return s
+}
+
+// cliEngine gives a command-line Server the site's own routes and templates, for the commands that go
+// through the REST API in this process, such as the header and footer the activation of Pursae Web
+// Builder publishes.
+func (s *Server) cliEngine() error {
+	if s.lang == nil {
+		s.initLanguages()
+	}
+	if s.tmpl == nil {
+		tmpl, err := newTemplates(s)
+		if err != nil {
+			return err
+		}
+		s.tmpl = tmpl
+	}
+	s.engine = s.routes()
+	return nil
 }
 
 // Purge tells running servers to drop pages: cache.Purge{All: true}, {Tags: …} or {URL: …}. It is

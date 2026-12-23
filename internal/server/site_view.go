@@ -14,6 +14,7 @@ import (
 	"wpgo/internal/blocks"
 	"wpgo/internal/links"
 	"wpgo/internal/store"
+	"wpgo/internal/webbuilder"
 	"wpgo/internal/wp"
 )
 
@@ -484,6 +485,9 @@ func (s *Server) theContent(ctx context.Context, c *gin.Context, p *store.Post, 
 		content = blocks.Render(ctx, content)
 	} else {
 		content = wp.Autop(wp.Texturize(content))
+	}
+	if singular && !s.wbOn() {
+		content = strings.ReplaceAll(content, webbuilder.FallbackForm, wbFormNote) // a page built while the plugin was on
 	}
 	content = s.doShortcodes(ctx, content)      // plugin shortcodes (do_shortcode at priority 11)
 	content = s.gontactShortcodes(ctx, content) // Gontact Form's [contact-form-7]

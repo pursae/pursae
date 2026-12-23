@@ -772,6 +772,7 @@ type pluginsData struct {
 	Status           string
 	Search           string // "Search installed plugins"
 	Consent          *pluginRow
+	Builder          *wbAsk // the question before Pursae Web Builder is turned on or off (webbuilder_ask.go)
 	ConsentNonce     string
 	RuntimeErr       string
 	BulkNonce        string
@@ -791,6 +792,9 @@ func (s *Server) installedPlugins(c *gin.Context) []pluginRow {
 		rows[i].ActivateURL, rows[i].DeactivateURL = n("activate", rows[i].Slug), n("deactivate", rows[i].Slug)
 		if !rows[i].Native {
 			rows[i].DeleteURL = n("delete", rows[i].Slug)
+		}
+		if rows[i].Slug == webbuilder.PluginSlug {
+			s.wbAskLinks(c, &rows[i])
 		}
 		if rows[i].Active {
 			if g, ok := s.setupGuideForRow(c.Request.Context(), rows[i]); ok {
@@ -851,7 +855,7 @@ func (s *Server) nativePluginRows() []pluginRow {
 			Description: "Full-page cache with tag-based purging, a crawler and page optimizations. Works behind nginx, OpenLiteSpeed, Apache or on its own.",
 			Author:      "Pursae", SettingsURL: "/wp-admin/admin?page=wpgo-cache"},
 		{Slug: webbuilder.PluginSlug, Name: "Pursae Web Builder", Version: builtinPluginVersion, Like: "Elementor Builder", Native: true, Active: s.wbOn(),
-			Description: "Build pages visually from ready-made sections, then publish them as fast, static HTML. Design the site&#8217;s header, footer and templates for posts, pages, archives, search results and 404 pages under Appearance &rsaquo; Theme Builder, shown by the bundled Hello Pursae theme. Choose which post types it edits under Settings &rsaquo; Web Builder.",
+			Description: "Build pages visually from ready-made sections, then publish them as fast, static HTML. Design the site&#8217;s header, footer and templates for posts, pages, archives, search results and 404 pages under Web Builder &rsaquo; Theme Builder (Advanced). Turning it on switches the site to the bundled Hello Pursae theme, unless you choose to keep yours; turning it off brings your theme back. Choose which post types it edits under Settings &rsaquo; Web Builder.",
 			Author:      "Pursae"},
 		{Slug: msSlug, Name: "Pursae SMTP", Version: builtinPluginVersion, Like: "WP Mail SMTP", Native: true, Active: s.mailSMTPOn(),
 			Description: "Make email delivery easy for Pursae. Connect with SMTP, SendLayer, Brevo, Mailgun, SendGrid, Amazon SES, Gmail, Outlook and more, with an email log, reports, failure alerts, backup connection and smart routing. A native clone of WP Mail SMTP.",
@@ -1029,6 +1033,9 @@ func (s *Server) pluginsScreen(c *gin.Context) {
 		}
 	}
 	d.AddLabel = addPluginLabel(nativeOff)
+	if pluginSlugFromURL(c.Query("confirm")) == webbuilder.PluginSlug {
+		d.Builder = s.wbAskFor(c)
+	}
 	// Activating a Wasm plugin first shows the permissions it asks for.
 	if c.Query("action") == "activate" {
 		slug := pluginSlugFromURL(c.Query("plugin"))
@@ -1215,11 +1222,12 @@ func (s *Server) pluginAction(c *gin.Context, action, slug string) {
 		s.hgPluginAction(c, action)
 		return
 	case webbuilder.PluginSlug: // Pursae Web Builder: a plain switch (webbuilder_settings.go)
-		if err := s.wbSetActive(c, action == "activate"); err != nil {
+		keep := action == "activate" && c.Query("theme") == "keep" // the choice of webbuilder_ask.go
+		if err := s.wbSwitchActive(c, action == "activate", keep); err != nil {
 			fail(err)
 			return
 		}
-		if action == "activate" {
+		if action == "activate" && !keep {
 			s.wbReadyParts(c) // a live header, footer and Main menu (webbuilder_ready_parts.go)
 		}
 		c.Redirect(http.StatusFound, "/wp-admin/plugins?"+action+"=true")

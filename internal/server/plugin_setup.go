@@ -73,7 +73,7 @@ func nativeSetupGuides() map[string]setupGuide {
 		}},
 		webbuilder.PluginSlug: {Intro: "Build your first visual page and the site's header and footer.", Steps: []setupGuideStep{
 			{"Choose what the Web Builder edits", "Under Settings › Web Builder, tick the post types (pages, posts, products…) that open in the visual builder.", wbSettingsURL},
-			{"Design the header and footer", "Under Appearance › Theme Builder, create a header and a footer from ready-made sections and set where they are shown.", "/wp-admin/themes?page=web-builder-templates"},
+			{"Design the header and footer", "Under Web Builder › Theme Builder (Advanced), create a header and a footer from ready-made sections and set where they are shown.", "/wp-admin/themes?page=web-builder-templates"},
 			{"Build your first page", "Add a new page and open it in the Web Builder. Drop in sections, edit the texts and images, then publish: the page is saved as fast, static HTML.", "/wp-admin/post-new?post_type=page"},
 			{"Import an existing HTML site (optional)", "Have a ready HTML template? Upload it on the import screen and its pages become editable Web Builder pages.", "/wp-admin/web-builder-import"},
 		}},

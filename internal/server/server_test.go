@@ -474,6 +474,9 @@ func pursaeOffered(t *testing.T, c *http.Client, base, slug string) bool {
 func togglePlugin(t *testing.T, c *http.Client, base, action string) string {
 	t.Helper()
 	_, body, _ := get(t, c, base+pluginToggleScreen(action))
+	if ask := wbAskURL + "web-builder"; strings.Contains(body, `href="`+ask+`"`) { // the question first; its main answer
+		_, body, _ = get(t, c, base+ask)
+	}
 	m := regexp.MustCompile(`href="(/wp-admin/plugins\?action=` + action + `&amp;plugin=web-builder[^"]*)"`).FindStringSubmatch(body)
 	if m == nil {
 		t.Fatalf("no %s link for Pursae Web Builder on the Plugins screen", action)

@@ -80,6 +80,7 @@ func (s *Server) applyRemotePurge(payload string) {
 			slog.Warn("media index: reload after a remote purge", "err", err)
 		}
 		cancel()
+		s.wbTemplateState().gen.Add(1) // a template changed there, or from the command line, shows here at once
 	}
 	if c := s.currentCache(); c != nil {
 		c.Apply(m.Purge)

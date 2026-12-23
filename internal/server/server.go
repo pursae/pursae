@@ -67,6 +67,7 @@ type Server struct {
 	// onPostSaved runs after any post or comment change (cache purge, plugin hooks).
 	onPostSaved func(ctx context.Context, p *store.Post)
 	onPurgeAll  func(ctx context.Context)
+	newEngine   func() error // builds engine on demand (a command-line Server, cli.go); nil on a running server
 
 	cfSeen  cfTraffic // requests of the last minute, by how they arrived (wpgocache_cloudflare.go)
 	cfStats cfStatsCache
@@ -320,6 +321,10 @@ func (s *Server) routes() *gin.Engine {
 		}
 		if rel := strings.TrimPrefix(path.Clean(c.Request.URL.Path), "/wp-content/uploads/"); strings.HasPrefix(rel, wbKitsDir+"/") {
 			wbKitFilePolicy(c.Writer.Header(), rel) // a design kit's scripts may start Web Workers (webbuilder_kits.go)
+			c.Header("Cache-Control", s.uploadCacheControl(c))
+			if s.wbServeScopedKit(c, rel) { // a design's CSS for its header on other pages (webbuilder_designscope.go)
+				return
+			}
 		}
 		c.Header("Cache-Control", s.uploadCacheControl(c))
 		uploads.ServeHTTP(c.Writer, c.Request)
@@ -605,6 +610,10 @@ func (s *Server) loadUser() gin.HandlerFunc {
 					c.Set(ctxSession, sess)
 				}
 			}
+		}
+		if cli, ok := c.Request.Context().Value(inProcessUser{}).(*store.User); ok && u == nil { // a command (mcpDispatch)
+			u = cli
+			c.Set(ctxUser, u)
 		}
 		if u == nil && !s.anonBoundBody(c) {
 			return

@@ -2,10 +2,12 @@ package server
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
 	"io/fs"
+	"log/slog"
 	"maps"
 	"mime/multipart"
 	"net"
@@ -773,6 +775,10 @@ func mcpTruncate(text string, max int) (string, bool) {
 	return text[:cut] + "\n…(truncated; ask for fewer items with per_page / _fields)", true
 }
 
+// inProcessUser is the context key of the user a command-line request runs as (mcpDispatch, loadUser).
+// Only this process can set it: a request from the network brings no context values.
+type inProcessUser struct{}
+
 // mcpDispatch runs a REST request in-process with the caller's credentials.
 func (s *Server) mcpDispatch(c *gin.Context, method, route string, body []byte, contentType string) (int, []byte) {
 	req := httptest.NewRequest(method, "/wp-json"+route, bytes.NewReader(body)).WithContext(c.Request.Context())
@@ -792,9 +798,20 @@ func (s *Server) mcpDispatch(c *gin.Context, method, route string, body []byte, 
 	if strings.HasPrefix(route, "/web-builder/v2") {
 		req.Header.Set(webbuilder.APIHeader, strconv.Itoa(webbuilder.APIVersion)) // the editor handshake: the tool speaks the current contract
 	}
+	if u := currentUser(c); u != nil && len(c.Request.Cookies()) == 0 && c.GetHeader("Authorization") == "" {
+		req = req.WithContext(context.WithValue(req.Context(), inProcessUser{}, u)) // a CLI command: signed in without a session
+	}
 	req.Host = c.Request.Host
 	req.RemoteAddr = c.Request.RemoteAddr
 	rec := httptest.NewRecorder()
+	if s.engine == nil && s.newEngine != nil { // a command-line Server builds its routes when it first needs them
+		if err := s.newEngine(); err != nil {
+			slog.Error("command line: routes", "err", err)
+		}
+	}
+	if s.engine == nil {
+		return http.StatusInternalServerError, []byte(`{"code":"internal_error","message":"The request could not be handled."}`)
+	}
 	s.engine.ServeHTTP(rec, req)
 	// The in-process response never passed the outer nonce swap (csp_nonce.go): the placeholder must not
 	// reach the MCP client.

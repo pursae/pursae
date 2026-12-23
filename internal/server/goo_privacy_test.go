@@ -280,7 +280,7 @@ func TestGooikeCookieTexts(t *testing.T) {
 	for _, want := range []string{"<td>Bu site</td><td>Sizi buraya getiren kampanyayı ya da siteyi hatırlar", "<td>6 ay</td>", "<td>Oturum / 14 gün</td>",
 		"<td>This site</td><td>My own words.</td><td>1 year</td>"} {
 		if !strings.Contains(page, want) {
-			t.Errorf("the page has no %q", want)
+			t.Errorf("the page has no %q\n%v", want, regexp.MustCompile(`<tr><td><code>.*?</tr>`).FindAllString(page, -1))
 		}
 	}
 	if saved := srv.gooikeLoad(); !strings.HasPrefix(saved.Cookies[0].Purpose, "Stores your cookie consent") {

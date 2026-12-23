@@ -96,6 +96,9 @@ func (s *Server) wbCodeParts(c *gin.Context, tp *wbThemeParts, header, main, foo
 		tp.view.BodyAttrs = template.HTMLAttr(out.bodyAttrs)
 	}
 	tp.bodyClass = out.bodyClass
+	if tp.forumMain == "" { // a forum page made of the design's own markup keeps the design's CSS
+		s.wbScopeParts(tp, header, main, footer, in.hi, in.fi, out.shell)
+	}
 }
 
 // wbCodePartsIn is what wbCodeParts works from: the filled header, main and footer, the requested
@@ -113,6 +116,7 @@ type wbCodePartsOut struct {
 	lang                 string
 	htmlAttrs, bodyAttrs string // with their leading space, "" for none
 	bodyClass            string
+	shell                bool // the header opens wrappers that the footer (or the page) closes
 }
 
 // wbCodePartsOf is wbCodeParts' work, a function of its inputs only.
@@ -165,6 +169,7 @@ func wbCodePartsOf(in wbCodePartsIn) *wbCodePartsOut {
 		}
 		if h, m, f, ok := webbuilder.ShareShellDeep(out.header, out.main, out.footer, chain, k, kh, kf); ok {
 			out.header, out.main, out.footer = h, m, f
+			out.shell = true
 			k = 0 // shared
 		}
 	}
@@ -192,6 +197,7 @@ func wbCodePartsOf(in wbCodePartsIn) *wbCodePartsOut {
 				out.footer = f
 			}
 			out.main = m
+			out.shell = true
 		}
 	}
 	var langs, htmlAttrs, bodyAttrs []string

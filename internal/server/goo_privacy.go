@@ -100,7 +100,7 @@ func (s *Server) gooDropAttribution(c *gin.Context) {
 }
 
 func (s *Server) gooExpireAttribution(c *gin.Context) {
-	http.SetCookie(c.Writer, &http.Cookie{Name: gooAttrCookie, Path: "/", MaxAge: -1, HttpOnly: true, SameSite: http.SameSiteLaxMode, Secure: s.requestHTTPS(c.Request)})
+	http.SetCookie(c.Writer, &http.Cookie{Name: gooAttrCookie, Path: "/", MaxAge: -1, HttpOnly: true, SameSite: http.SameSiteLaxMode, Secure: s.requestHTTPS(c.Request)}) //nolint:gosec // G124: deletes the cookie; Secure on https requests
 }
 
 // gooApplyAttribution copies the remembered source to the order meta (_wc_order_attribution_*).

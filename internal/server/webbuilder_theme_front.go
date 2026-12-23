@@ -45,6 +45,7 @@ type wbPart struct {
 	filled   wbFilled
 	codeHead string // head markup of its code sections (lifted out of filled.html)
 	codePage bool   // made of code sections only
+	scoped   bool   // its design's CSS reaches only its own markup (webbuilder_designscope.go)
 	// draftNewer: a preview of the page by a user whose autosave is newer than the published doc.
 	draftNewer bool
 	// layout: a region of a site layout (loc says which): its snapshot is cut at the slot.
@@ -332,6 +333,16 @@ func (s *Server) wbRenderTheme(c *gin.Context, v *siteView, status int) bool {
 	v.Data[wbThemePartsKey] = tp.view
 	v.BodyClass = strings.TrimSpace(v.BodyClass + " wb-site " + tp.bodyClass)
 
+	foreign := len(popups) > 0
+	for _, p := range tp.parts {
+		foreign = foreign || p.loc != webbuilder.LocationMain && (!p.codePage || p.scoped)
+	}
+	for _, p := range tp.parts {
+		if foreign && p.loc == webbuilder.LocationMain && p.codePage && p.codeHead != "" {
+			p.codeHead, p.scoped = s.wbScopePage(p.codeHead), true
+		}
+	}
+
 	var fonts []webbuilder.FontNeed
 	feats := map[string]bool{}
 	var css strings.Builder
@@ -450,9 +461,14 @@ func (s *Server) wbRenderTheme(c *gin.Context, v *siteView, status int) bool {
 		head.WriteString(wbRegionCSS)
 	}
 	head.WriteString(css.String())
-	codeHead := webbuilder.MergeHeads(heads...)
-	head.WriteString(codeHead)
-	head.WriteString(s.wbKitOverrideStyles(codeHead))
+	head.WriteString(webbuilder.MergeHeads(heads...))
+	var own []string // the scoped parts brought their kit's changes themselves (wbScopeDesign, wbScopePage)
+	for _, p := range tp.parts {
+		if !p.scoped {
+			own = append(own, p.codeHead)
+		}
+	}
+	head.WriteString(s.wbKitOverrideStyles(strings.Join(own, "\n")))
 	v.Head = template.HTML(head.String())
 	if storeAssets {
 		v.Footer += template.HTML(s.gooStoreScripts(c, v.Q))

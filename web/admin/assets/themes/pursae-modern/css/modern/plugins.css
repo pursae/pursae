@@ -288,6 +288,8 @@ body.admin-theme-pursae-modern .pm-plugins .pm-build__link:hover { text-decorati
 body.admin-theme-pursae-modern .pm-plugins .pm-build__link .pm-chev { color: var(--pm-h-muted); }
 
 /* Consent */
+body.admin-theme-pursae-modern .pm-plugins .pm-consent__ask { padding: 14px 16px; }
+body.admin-theme-pursae-modern .pm-plugins .pm-consent__ask p { margin: 0 0 12px; max-width: 72ch; }
 body.admin-theme-pursae-modern .pm-plugins .pm-consent form { margin: 0; padding: 14px 16px; }
 body.admin-theme-pursae-modern .pm-plugins .pm-consent__lead { margin: 0 0 12px; color: var(--pm-h-ink-2); font-size: 13px; line-height: 19px; }
 body.admin-theme-pursae-modern .pm-plugins .pm-consent__perms { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 0; border: 0; }

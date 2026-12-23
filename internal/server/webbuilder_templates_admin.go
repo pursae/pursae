@@ -984,6 +984,7 @@ func (s *Server) wbTemplateActivateHello(c *gin.Context) {
 		return
 	}
 	s.wbSwitchToHello(c.Request.Context())
+	s.wbReadyParts(c) // the header and footer an activation that kept the theme left out
 	c.Redirect(http.StatusFound, wbThemeBuilderURL()+"&hello=1")
 }
 

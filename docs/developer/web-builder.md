@@ -99,8 +99,8 @@ Archive template, and match its display conditions. A published page at the same
    Review** instead. If someone else published in the meantime the editor shows a conflict instead
    of overwriting it.
 5. Every publish is also a core revision, and the server keeps the builder document of each one
-   (REST `revisions`; restoring one writes it as your draft to review and publish). The editor
-   has no revisions panel yet.
+   (REST `revisions`). **Revisions** in the editor's menu lists them; restoring one writes it as
+   your draft to review and publish.
 6. **Preview** (`?preview=true`) shows the last published snapshot; when your draft is newer a notice
    says so.
 
@@ -186,7 +186,7 @@ the server generates from the document into `posts.content`.
 
 ### Popups
 
-A template of type `popup` (Appearance › Theme Builder › Add New › Popup) is a modal dialog. Its display
+A template of type `popup` (Web Builder › Theme Builder (Advanced) › Add New › Popup) is a modal dialog. Its display
 conditions pick the pages exactly like any template, but several popups can match one page (up to five
 are printed, best match first). **Popup Settings** in the template's row actions (also
 `GET/PUT web-builder/v2/templates/{id}/popup`) set:
