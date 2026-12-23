@@ -255,9 +255,13 @@ func (s *Server) asNoteLoginIP(c *gin.Context, u *store.User) {
 		return
 	}
 	site := s.settings.String("blogname")
-	body := fmt.Sprintf("The administrator account %q just logged in to %s from an IP address it has not used before.\n\nIP address: %s\nBrowser: %s\nTime: %s\n\nIf this was not expected, change the account's password, log out its other sessions (Users › Profile) and review Pursae Security › Activity Log:\n%s\n",
-		u.Login, site, ip, c.Request.UserAgent(), time.Now().UTC().Format(time.RFC1123), s.links(c).HomeURL("/wp-admin/admin?page=adminsecgo-log"))
-	s.sendMail(c, mail.Message{To: []string{s.asAlertTo(st)}, Subject: "[" + site + "] Administrator login from a new IP address", Body: body})
+	to := s.asAlertTo(st)
+	t := s.mailTextTo(c, to)
+	body := t.F("The administrator account %1$s just logged in to %2$s from an IP address it has not used before.", strconv.Quote(u.Login), site) + "\n\n" +
+		t.F("IP address: %s", ip) + "\n" + t.F("Browser: %s", c.Request.UserAgent()) + "\n" + t.F("Time: %s", time.Now().UTC().Format(time.RFC1123)) + "\n\n" +
+		t.T("If this was not expected, change the account's password, log out its other sessions (Users › Profile) and review Pursae Security › Activity Log:") + "\n" +
+		s.links(c).HomeURL("/wp-admin/admin?page=adminsecgo-log") + "\n"
+	s.sendMail(c, mail.Message{To: []string{to}, Subject: t.F("[%s] Administrator login from a new IP address", site), Body: body})
 }
 
 func (s *Server) asLockoutAlert(c *gin.Context, kind, value string, until time.Time, failures int) {
@@ -274,13 +278,14 @@ func (s *Server) asLockoutAlert(c *gin.Context, kind, value string, until time.T
 		return
 	}
 	site := s.settings.String("blogname")
-	what := "The IP address " + value
+	to := s.asAlertTo(st)
+	t := s.mailTextTo(c, to)
+	body := t.F("The IP address %1$s was locked out of %2$s after %3$s failed login attempts.", value, site, strconv.Itoa(failures))
 	if kind == "user" {
-		what = "The username " + strconv.Quote(value)
+		body = t.F("The username %1$s was locked out of %2$s after %3$s failed login attempts.", strconv.Quote(value), site, strconv.Itoa(failures))
 	}
-	body := fmt.Sprintf("%s was locked out of %s after %d failed login attempts.\n\nLocked until: %s\nLast attempt from: %s\n\nLockouts: %s\n",
-		what, site, failures, until.UTC().Format(time.RFC1123), clientIP(c), s.links(c).HomeURL("/wp-admin/admin?page=adminsecgo-lockouts"))
-	s.sendMail(c, mail.Message{To: []string{s.asAlertTo(st)}, Subject: "[" + site + "] Login lockout", Body: body})
+	body += "\n\n" + s.asLockoutMailEnd(c, t, until)
+	s.sendMail(c, mail.Message{To: []string{to}, Subject: t.F("[%s] Login lockout", site), Body: body})
 }
 
 // --- daily housekeeping ----------------------------------------------------------------------
@@ -327,4 +332,10 @@ func asLockoutAlertSlot(now time.Time) bool {
 	}
 	asAlertTimes = append(asAlertTimes, now)
 	return true
+}
+
+// asLockoutMailEnd are the last lines of a lockout mail: until when, from where, and the screen to open.
+func (s *Server) asLockoutMailEnd(c *gin.Context, t mailText, until time.Time) string {
+	return t.F("Locked until: %s", until.UTC().Format(time.RFC1123)) + "\n" + t.F("Last attempt from: %s", clientIP(c)) + "\n\n" +
+		t.F("Lockouts: %s", s.links(c).HomeURL("/wp-admin/admin?page=adminsecgo-lockouts")) + "\n"
 }

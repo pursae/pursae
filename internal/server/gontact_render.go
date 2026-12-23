@@ -52,7 +52,7 @@ func (s *Server) gontactShortcode(ctx context.Context, attrs map[string]string) 
 		return `[contact-form-7 404 "Not Found"]`
 	}
 	rc := renderFrom(ctx)
-	r := &gfRender{s: s, f: f, ctx: ctx, atts: attrs}
+	r := &gfRender{s: s, f: s.gontactForPage(ctx, f), ctx: ctx, atts: attrs}
 	if rc != nil {
 		r.c, r.user, r.postID = rc.c, rc.user, rc.postID
 	}
@@ -604,6 +604,9 @@ func (r *gfRender) selectHTML(t *gfTag) string {
 		values, labels = values[1:], labels[1:]
 	} else if hasBlank {
 		blankLabel = "—Please choose an option—"
+		if r.s != nil && r.ctx != nil {
+			blankLabel = r.s.frontT(r.ctx, blankLabel)
+		}
 	}
 	selected := r.defaultValues(t, multiple, false)
 	if h, ok := r.hangover(t.Name); ok {
@@ -882,6 +885,11 @@ func (s *Server) gontactAssetTags(c *gin.Context) string {
 		root = s.links(c).HomeURL("/wp-json/")
 	}
 	cfg := map[string]any{"api": map[string]any{"root": root, "namespace": gontactNamespace}}
+	if c != nil {
+		if l := s.pllCurrent(c.Request.Context()); l != nil {
+			cfg["lang"] = l.Slug // the messages of a submission come in the page's language
+		}
+	}
 	if s.settings.Bool("wpgo_cache_enabled") {
 		cfg["cached"] = 1
 	}

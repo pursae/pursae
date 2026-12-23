@@ -33,7 +33,8 @@ Legend: ✅ implemented · ◐ implemented with a Pursae specific difference · 
 | **2FA = authenticator app (TOTP)** | RFC 6238 / RFC 4226: HMAC-SHA1, 6 digits, 30-second steps, 160-bit random secret, ±1 step drift, **replay protection** (the last accepted step is stored; an equal or older step is refused, updated atomically) | ✅ |
 | QR code generated server-side in pure Go | `adminsec_qr.go`: ISO 18004 byte mode, level M, versions 1–40, Reed–Solomon, all 8 masks with penalty scoring; rendered as inline SVG. Checked with the browser's `BarcodeDetector` | ✅ |
 | Manual key | Shown in groups of four next to the QR code (`otpauth://totp/Issuer:login?secret=…&issuer=…`) | ✅ |
-| 2FA requires MFA | *Set up the app* is disabled until e-mailed codes are on; the server refuses `totp_start` without MFA; MFA cannot be switched off while the app is on; a 2FA role requirement is only met with both | ✅ |
+| 2FA requires MFA | While e-mail works, *Set up the app* is disabled until e-mailed codes are on; the server refuses `totp_start` without MFA; MFA cannot be switched off while the app is on; a 2FA role requirement is only met with both | ✅ |
+| 2FA without e-mail | On a site that cannot send e-mail the app can be set up on its own: after the password, ten backup codes are shown and one of them has to be typed in (it stays unused) before the app's key exists. From then on a backup code is the only other way in; the account page says so and warns when fewer than 3 are left | ✅ |
 | Secrets at rest | TOTP secret AES-256-GCM sealed with a key derived from the server secret (`asg:v1:`); e-mailed codes and backup codes stored only as HMAC-SHA256 hashes | ✅ |
 
 ## 3. Login

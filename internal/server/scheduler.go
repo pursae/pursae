@@ -158,7 +158,7 @@ func (s *Server) jobHandlers() map[string]jobHandler {
 			m := s.mailer()
 			err := m.Send(context.WithValue(ctx, mailJobRunKey{}, run), msg)
 			if err == nil && m.Transport == nil && !m.Configured() {
-				run.notSent = true // no SMTP: the message went to an .eml file only
+				run.notSent, run.fileOnly = true, true // no SMTP: the message went to an .eml file only
 			}
 			s.gontactJobFinished(context.WithoutCancel(ctx), p, run, err)
 			return err
@@ -227,6 +227,7 @@ type mailJobRun struct {
 	payload  map[string]any
 	requeued bool
 	notSent  bool
+	fileOnly bool // notSent because no mailer is set up
 }
 
 type mailJobRunKey struct{}

@@ -16,7 +16,6 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/jackc/pgx/v5"
 
-	"wpgo/internal/i18n"
 	"wpgo/internal/mail"
 	"wpgo/internal/store"
 )
@@ -656,25 +655,26 @@ func (s *Server) forumNotifyReply(ctx context.Context, replyID int64) {
 	if site == "" {
 		site = "Pursae"
 	}
-	cat := s.gooFrontCatalog(ctx)
-	tf := func(format string, args ...string) string { return i18n.Sprintf(cat.T(format), args...) }
-	who := cat.T("Someone")
-	if r.Author != nil {
-		who = r.Author.DisplayName
-	}
-	link := s.forumReplyAnchor(ctx, t, r, nil)
 	excerpt := forumExcerpt(r.Content, 60)
 	for _, x := range subs {
 		// A subscriber who may no longer read the topic (Memberships plan lapsed or added later)
 		// gets no email: the excerpt and link belong to the restricted content.
-		if su, err := s.store.UserByID(ctx, x.id); err != nil || !s.forumTopicReadable(ctx, su, t, true) {
+		su, err := s.store.UserByID(ctx, x.id)
+		if err != nil || !s.forumTopicReadable(ctx, su, t, true) {
 			continue
 		}
-		body := tf("Hi %s,", x.name) + "\n\n" +
-			tf("%1$s replied to “%2$s”:", who, t.Title) + "\n\n" + excerpt + "\n\n" +
-			link + "\n\n" +
-			cat.T("You get this email because you follow this topic. Stop following it:") + "\n" + s.forumUnsubLink(ctx, t.ID, x.id) + "\n"
-		s.sendMail(ctx, mail.Message{Kind: "forum_reply", To: []string{x.email}, Subject: tf("[%1$s] New reply to “%2$s”", site, t.Title), Body: body})
+		// The text and the links are in the language of the member who reads the mail, not in that of the
+		// visitor who replied.
+		tx, mctx := s.mailTextFor(su), s.memberCtx(ctx, su)
+		who := tx.T("Someone")
+		if r.Author != nil {
+			who = r.Author.DisplayName
+		}
+		body := tx.F("Hi %s,", x.name) + "\n\n" +
+			tx.F("%1$s replied to “%2$s”:", who, t.Title) + "\n\n" + excerpt + "\n\n" +
+			s.forumReplyAnchor(mctx, t, r, nil) + "\n\n" +
+			tx.T("You get this email because you follow this topic. Stop following it:") + "\n" + s.forumUnsubLink(mctx, t.ID, x.id) + "\n"
+		s.sendMail(ctx, mail.Message{Kind: "forum_reply", To: []string{x.email}, Subject: tx.F("[%1$s] New reply to “%2$s”", site, t.Title), Body: body})
 	}
 }
 

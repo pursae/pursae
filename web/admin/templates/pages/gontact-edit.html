@@ -6,6 +6,9 @@
 <hr class="wp-header-end">
 {{template "notices" $}}
 {{if .WarningCount}}<div class="notice notice-warning inline"><p>{{if eq .WarningCount 1}}1 configuration error detected in this tab panel.{{else}}{{.WarningCount}} configuration errors detected.{{end}} Check the tabs marked with <span class="icon-in-circle" aria-hidden="true">!</span>.</p></div>{{end}}
+{{if and .New .Languages}}<form method="get" action="/wp-admin/admin" class="wpcf7-language"><input type="hidden" name="page" value="wpcf7-new" />
+<p><label for="wpcf7-new-locale">Language of the form</label> <select name="locale" id="wpcf7-new-locale">{{range .Languages}}<option value="{{.Locale}}"{{if .Selected}} selected{{end}} translate="no">{{.Name}}</option>{{end}}</select>
+<input type="submit" class="button" value="Use this language" /> <span class="description">Fills in the labels, messages and e-mails in this language. Changes you already made below are lost.</span></p></form>{{end}}
 <form method="post" action="{{.Action}}" id="wpcf7-admin-form-element">
 <input type="hidden" name="post_ID" value="{{if .New}}-1{{else}}{{.Form.ID}}{{end}}" />
 <input type="hidden" name="wpcf7-locale" value="{{.Form.Locale}}" />
@@ -40,7 +43,7 @@
 		<div class="submitbox" id="submitpost">
 			<div id="minor-publishing-actions">
 				<div class="hidden"><input type="submit" class="button-primary" name="wpcf7-save" value="Save" /></div>
-				{{if not .New}}<input type="submit" name="wpcf7-copy" class="copy button" value="Duplicate" />{{end}}
+				{{if not .New}}<input type="submit" name="wpcf7-copy" class="copy button" value="Duplicate" />{{if .Languages}} <label class="screen-reader-text" for="wpcf7-copy-locale">Language of the copy</label><select name="wpcf7-copy-locale" id="wpcf7-copy-locale">{{range .Languages}}<option value="{{.Locale}}"{{if .Selected}} selected{{end}} translate="no">{{.Name}}</option>{{end}}</select>{{end}}{{end}}
 			</div>
 			<div id="misc-publishing-actions">
 				<div class="misc-pub-section"><span class="dashicons dashicons-yes-alt" aria-hidden="true"></span> {{if .WarningCount}}{{.WarningCount}} configuration error(s){{else}}No configuration errors detected.{{end}}</div>

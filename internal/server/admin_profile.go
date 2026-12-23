@@ -471,10 +471,11 @@ func (s *Server) sendEmailChangeConfirmation(c *gin.Context, u *store.User, newE
 	body := "Howdy ###USERNAME###,\n\nYou recently requested to have the email address on your account changed.\n\n" +
 		"If this is correct, please click on the following link to change it:\n###ADMIN_URL###\n\n" +
 		"You can safely ignore and delete this email if you do not want to\ntake this action.\n\n" +
-		"This email has been sent to ###EMAIL###\n\nRegards,\nAll at ###SITENAME###\n###SITEURL###\n"
-	body = strings.NewReplacer("###USERNAME###", u.Login, "###ADMIN_URL###", s.configuredLinks(c).HomeURL("/wp-admin/profile?newuseremail="+hash),
-		"###EMAIL###", newEmail, "###SITENAME###", site, "###SITEURL###", s.links(c).HomeURL("/")).Replace(body)
-	s.sendMail(c, mail.Message{Kind: "user_email_change", To: []string{newEmail}, Subject: "[" + site + "] Email Change Request", Body: body})
+		"This email has been sent to ###EMAIL###\n\nRegards,\nAll at ###SITENAME###\n###SITEURL###"
+	t := s.mailTextFor(u)
+	body = t.Fill(body, "###USERNAME###", u.Login, "###ADMIN_URL###", s.configuredLinks(c).HomeURL("/wp-admin/profile?newuseremail="+hash),
+		"###EMAIL###", newEmail, "###SITENAME###", site, "###SITEURL###", s.links(c).HomeURL("/")) + "\n"
+	s.sendMail(c, mail.Message{Kind: "user_email_change", To: []string{newEmail}, Subject: t.F("[%s] Email Change Request", site), Body: body})
 }
 
 // avatarPicker wires the profile picture field to the media modal (wp.media), the same frame used for

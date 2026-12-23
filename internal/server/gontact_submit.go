@@ -711,7 +711,7 @@ func (s *Server) gontactFeedback(c *gin.Context, r *restRequest) {
 		restErr(c, http.StatusUnsupportedMediaType, "wpcf7_unsupported_media_type", "The request payload format is not supported.")
 		return
 	}
-	f := s.gontactRESTForm(c, r)
+	f := s.gontactForPage(c.Request.Context(), s.gontactRESTForm(c, r))
 	if f == nil {
 		return
 	}
@@ -761,7 +761,7 @@ func (s *Server) gontactFallbackPost(c *gin.Context) bool {
 	}
 	u := currentUser(c)
 	nonceOK := u == nil || s.checkNonceValue(c, c.PostForm("_wpnonce"), "wp_rest")
-	c.Set("gontact.posted", s.gontactSubmit(c, f, u, nonceOK))
+	c.Set("gontact.posted", s.gontactSubmit(c, s.gontactForPage(c.Request.Context(), f), u, nonceOK))
 	c.Header("Cache-Control", "no-cache, must-revalidate, max-age=0, no-store, private")
 	return true
 }
@@ -840,7 +840,7 @@ func (s *Server) gontactSchema(f *gfForm) map[string]any {
 }
 
 func (s *Server) gontactSchemaREST(c *gin.Context, r *restRequest) {
-	if f := s.gontactRESTForm(c, r); f != nil {
+	if f := s.gontactForPage(c.Request.Context(), s.gontactRESTForm(c, r)); f != nil {
 		restJSON(c, http.StatusOK, s.gontactSchema(f))
 	}
 }

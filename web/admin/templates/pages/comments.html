@@ -232,3 +232,26 @@
 </div>
 </form>
 {{end}}{{template "admin-footer" .}}{{end}}
+
+{{define "admin/comment-confirm"}}{{template "admin-header" .}}{{with .Data}}
+<div class="wrap">
+<h1>Moderate Comment</h1>
+{{template "notices" $}}
+{{if eq .Current "approved"}}<div class="notice notice-info"><p>This comment is currently approved.</p></div>{{else if eq .Current "spam"}}<div class="notice notice-info"><p>This comment is currently marked as spam.</p></div>{{else if eq .Current "trash"}}<div class="notice notice-info"><p>This comment is currently in the Trash.</p></div>{{end}}
+<div id="message" class="notice notice-warning"><p><strong>Caution:</strong> <span>{{.Lead}}</span></p></div>
+<table class="form-table comment-ays" role="presentation">
+<tr><th scope="row">Author</th><td translate="no">{{.C.AuthorName}}</td></tr>
+{{if .C.AuthorEmail}}<tr><th scope="row">Email</th><td translate="no">{{.C.AuthorEmail}}</td></tr>{{end}}
+{{if .C.AuthorURL}}<tr><th scope="row">URL</th><td translate="no">{{.C.AuthorURL}}</td></tr>{{end}}
+<tr><th scope="row">In response to</th><td>{{if .PostURL}}<a href="{{.PostURL}}" translate="no">{{.PostTitle}}</a>{{else}}<span translate="no">{{.PostTitle}}</span>{{end}}</td></tr>
+<tr><th scope="row">Submitted on</th><td>{{.Date}}</td></tr>
+<tr><th scope="row">Comment</th><td class="comment-content" style="white-space:pre-wrap" translate="no">{{.C.Content}}</td></tr>
+</table>
+<form action="/wp-admin/comment" method="get" class="comment-ays-submit">
+<p><input type="submit" class="button button-primary" value="{{.Button}}" /> <a class="button-cancel" href="/wp-admin/edit-comments">Cancel</a></p>
+<input type="hidden" name="_wpnonce" value="{{.Nonce}}" />
+<input type="hidden" name="action" value="{{.Action}}" />
+<input type="hidden" name="c" value="{{.C.ID}}" />
+</form>
+</div>
+{{end}}{{template "admin-footer" .}}{{end}}

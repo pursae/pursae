@@ -259,14 +259,11 @@ func (s *Server) gontactFromEmail() string {
 
 // gontactDefaultForm is a new form filled with CF7's default templates, in the site language
 // (form labels, messages and both e-mails; CF7 translates them with __() and stores the locale).
-func (s *Server) gontactDefaultForm() *gfForm {
-	loc := s.siteLocale()
-	t := func(v string) string { return v }
-	if s.lang != nil && loc != "" && loc != "en_US" {
-		if cat := s.lang.Catalog(loc); !cat.Empty() {
-			t = cat.T
-		}
-	}
+func (s *Server) gontactDefaultForm() *gfForm { return s.gontactDefaultFormIn(s.siteLocale()) }
+
+// gontactDefaultFormIn is gontactDefaultForm in the language loc.
+func (s *Server) gontactDefaultFormIn(loc string) *gfForm {
+	t := s.gontactTr(loc)
 	if loc == "" {
 		loc = "en_US"
 	}
@@ -463,7 +460,16 @@ func (s *Server) gontactMenu(menu []*menuTop, u *store.User, screen string) []*m
 		subs = append(subs, struct{ slug, title string }{"admin?page=wpcf7-new", "Add Contact Form"})
 	}
 	if u.Can("publish_pages", nil) {
-		subs = append(subs, struct{ slug, title string }{"admin?page=" + gontactEntriesPage, "Entries"})
+		title := "Entries"
+		if n := s.gontactUnread(u); n > 0 {
+			num := strconv.Itoa(n)
+			if n > gontactUnreadMax {
+				num = strconv.Itoa(gontactUnreadMax) + "+"
+			}
+			bubble := ` <span class="awaiting-mod count-` + strconv.Itoa(n) + `"><span class="pending-count">` + num + `</span></span>`
+			title, top.Title = title+bubble, top.Title+template.HTML(bubble)
+		}
+		subs = append(subs, struct{ slug, title string }{"admin?page=" + gontactEntriesPage, title})
 	}
 	if u.Can("manage_options", nil) {
 		subs = append(subs, struct{ slug, title string }{"admin?page=wpcf7-integration", "Integration"})

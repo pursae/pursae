@@ -122,9 +122,10 @@ func (s *Server) maintSubscribe(w http.ResponseWriter, r *http.Request) {
 	}
 	sendConfirm := func() {
 		site := s.settings.String("blogname")
-		s.sendMail(ctx, wpmail.Message{To: []string{email}, Subject: "[" + site + "] Please confirm your subscription",
-			Body: "Please confirm that you want to hear from " + site + " when it opens:\n\n" + s.maintSubURL(ctx, "mtnc_confirm", email) +
-				"\n\nIf you did not ask for this, ignore this message and nothing will be sent to you.\n"})
+		t := s.mailTextTo(ctx, email)
+		s.sendMail(ctx, wpmail.Message{To: []string{email}, Subject: t.F("[%s] Please confirm your subscription", site),
+			Body: t.F("Please confirm that you want to hear from %s when it opens:", site) + "\n\n" + s.maintSubURL(ctx, "mtnc_confirm", email) +
+				"\n\n" + t.T("If you did not ask for this, ignore this message and nothing will be sent to you.") + "\n"})
 	}
 	if tag.RowsAffected() == 1 {
 		if st.DoubleOptIn { // the address counts, and the admin hears of it, once its owner clicks the link
@@ -171,8 +172,9 @@ func (s *Server) maintTellAdmin(ctx context.Context, st maintSettings, email str
 	}
 	if to := s.settings.String("admin_email"); to != "" {
 		site := s.settings.String("blogname")
-		s.sendMail(ctx, wpmail.Message{To: []string{to}, Subject: "[" + site + "] New subscriber",
-			Body: "A visitor subscribed on the maintenance page of " + site + ":\n\n" + email + "\n\nAll subscribers: " +
+		t := s.mailTextTo(ctx, to)
+		s.sendMail(ctx, wpmail.Message{To: []string{to}, Subject: t.F("[%s] New subscriber", site),
+			Body: t.F("A visitor subscribed on the maintenance page of %s:", site) + "\n\n" + email + "\n\n" + t.T("All subscribers:") + " " +
 				s.links(ctx).HomeURL("/wp-admin/admin?page=maintenance&tab=subscribers") + "\n"})
 	}
 }
@@ -271,7 +273,7 @@ func (s *Server) maintNotifySubscribers(ctx context.Context, subject, body strin
 		unsub := s.maintSubURL(ctx, "mtnc_unsubscribe", e)
 		s.sendMail(ctx, wpmail.Message{To: []string{e}, Subject: subject,
 			Kind: "maintenance_open",
-			Body: body + "\n\n--\nYou get this because you asked to be told when the site opens. Unsubscribe: " + unsub + "\n"})
+			Body: body + "\n\n--\n" + s.mailTextTo(ctx, e).F("You get this because you asked to be told when the site opens. Unsubscribe: %s", unsub) + "\n"})
 		sent++
 	}
 	return sent, nil

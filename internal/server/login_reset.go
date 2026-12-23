@@ -5,7 +5,6 @@ import (
 	"crypto/sha256"
 	"crypto/subtle"
 	"encoding/hex"
-	"fmt"
 	"html/template"
 	"log/slog"
 	"net/http"
@@ -130,12 +129,13 @@ func (s *Server) sendResetLinkVia(c *gin.Context, u *store.User, via string) {
 		}
 	}
 	site := s.settings.String("blogname")
-	body := fmt.Sprintf("Someone has requested a password reset for the following account:\n\nSite Name: %s\n\nUsername: %s\n\nIf this was a mistake, ignore this email and nothing will happen.\n\nTo reset your password, visit the following address:\n\n%s\n\n",
-		site, u.Login, link)
+	t := s.mailTextFor(u)
+	body := t.T("Someone has requested a password reset for the following account:") + "\n\n" + t.F("Site Name: %s", site) + "\n\n" + t.F("Username: %s", u.Login) + "\n\n" +
+		t.T("If this was a mistake, ignore this email and nothing will happen.") + "\n\n" + t.T("To reset your password, visit the following address:") + "\n\n" + link + "\n\n"
 	if currentUser(c) == nil {
-		body += fmt.Sprintf("This password reset request originated from the IP address %s.\n", clientIP(c))
+		body += t.F("This password reset request originated from the IP address %s.", clientIP(c)) + "\n"
 	}
-	s.sendMail(c, mail.Message{Kind: "password_reset", To: []string{u.Email}, Subject: "[" + site + "] Password Reset", Body: body})
+	s.sendMail(c, mail.Message{Kind: "password_reset", To: []string{u.Email}, Subject: t.F("[%s] Password Reset", site), Body: body})
 }
 
 // wpRegisterPerHour is how many accounts wp-login.php?action=register creates per client network an hour.
@@ -300,8 +300,10 @@ func (s *Server) applyPasswordReset(c *gin.Context, u *store.User, key, p1, p2 s
 		slog.Error("login: session revocation after password reset failed", "user_id", u.ID, "err", err)
 	}
 	site := s.settings.String("blogname")
-	s.sendMail(c, mail.Message{Kind: "password_changed", To: []string{s.settings.String("admin_email")}, Subject: "[" + site + "] Password Changed",
-		Body: fmt.Sprintf("Password changed for user: %s\n", u.Login)})
+	admin := s.settings.String("admin_email")
+	t := s.mailTextTo(c, admin)
+	s.sendMail(c, mail.Message{Kind: "password_changed", To: []string{admin}, Subject: t.F("[%s] Password Changed", site),
+		Body: t.F("Password changed for user: %s", u.Login) + "\n"})
 	return "", false
 }
 
@@ -313,16 +315,28 @@ func (s *Server) notifyComment(c *gin.Context, cm *store.Comment) {
 	}
 	site := s.settings.String("blogname")
 	link := s.links(c).Permalink(p)
-	text := fmt.Sprintf("Author: %s (IP address: %s)\nEmail: %s\nURL: %s\nComment:\n%s\n", cm.AuthorName, cm.AuthorIP, cm.AuthorEmail, cm.AuthorURL, cm.Content)
-	admin := s.links(c).HomeURL("/wp-admin/edit-comments?comment_status=")
+	text := func(t mailText) string {
+		return t.F("Author: %1$s (IP address: %2$s)", cm.AuthorName, cm.AuthorIP) + "\n" + t.F("Email: %s", cm.AuthorEmail) + "\n" + t.F("URL: %s", cm.AuthorURL) + "\n" +
+			t.F("Comment: %s", "\n"+cm.Content) + "\n"
+	}
+	// The links open a page that shows the comment and asks before anything changes.
+	act := func(action string) string {
+		return s.links(c).HomeURL("/wp-admin/comment?action=" + action + "&c=" + itoa64(cm.ID))
+	}
 	switch cm.Status {
 	case "pending":
 		if !s.settings.Bool("moderation_notify") || !s.notifyMailAllowed("comment", cm.AuthorIP) {
 			return
 		}
-		body := fmt.Sprintf("A new comment on the post \"%s\" is waiting for your approval\n%s\n\n%s\nApprove it: %s\nTrash it: %s\nSpam it: %s\n\nCurrently 1 comment is waiting for approval. Please visit the moderation panel:\n%s\n",
-			p.Title, link, text, admin+"pending", admin+"pending", admin+"pending", admin+"moderated")
-		s.sendMail(c, mail.Message{Kind: "comment_moderation", To: []string{s.settings.String("admin_email")}, Subject: fmt.Sprintf("[%s] Please moderate: \"%s\"", site, p.Title), Body: body})
+		to := s.settings.String("admin_email")
+		t := s.mailTextTo(c, to)
+		waiting := 1
+		_ = s.store.Pool.QueryRow(c, `SELECT count(*) FROM comments WHERE status = 'pending'`).Scan(&waiting)
+		body := t.F(`A new comment on the post "%s" is waiting for your approval`, p.Title) + "\n" + link + "\n\n" + text(t) + "\n" +
+			t.F("Approve it: %s", act("approve")) + "\n" + t.F("Trash it: %s", act("trash")) + "\n" + t.F("Spam it: %s", act("spam")) + "\n\n" +
+			t.N("Currently %s comment is waiting for approval. Please visit the moderation panel:", "Currently %s comments are waiting for approval. Please visit the moderation panel:", max(waiting, 1)) +
+			"\n" + s.links(c).HomeURL("/wp-admin/edit-comments?comment_status=moderated") + "\n"
+		s.sendMail(c, mail.Message{Kind: "comment_moderation", To: []string{to}, Subject: t.F(`[%1$s] Please moderate: "%2$s"`, site, p.Title), Body: body})
 	case "approved":
 		if !s.settings.Bool("comments_notify") || cm.UserID == p.AuthorID || !s.notifyMailAllowed("comment", cm.AuthorIP) {
 			return
@@ -331,8 +345,10 @@ func (s *Server) notifyComment(c *gin.Context, cm *store.Comment) {
 		if err != nil || author.Email == "" {
 			return
 		}
-		body := fmt.Sprintf("New comment on your post \"%s\"\n%s\nYou can see all comments on this post here:\n%s#comments\n\nPermalink: %s#comment-%d\n", p.Title, text, link, link, cm.ID)
-		s.sendMail(c, mail.Message{Kind: "comment_published", To: []string{author.Email}, Subject: fmt.Sprintf("[%s] Comment: \"%s\"", site, p.Title), Body: body, ReplyTo: cm.AuthorEmail})
+		t := s.mailTextFor(author)
+		body := t.F(`New comment on your post "%s"`, p.Title) + "\n" + text(t) + "\n" + t.T("You can see all comments on this post here:") + "\n" + link + "#comments\n\n" +
+			t.F("Permalink: %s", link+"#comment-"+itoa64(cm.ID)) + "\n"
+		s.sendMail(c, mail.Message{Kind: "comment_published", To: []string{author.Email}, Subject: t.F(`[%1$s] Comment: "%2$s"`, site, p.Title), Body: body, ReplyTo: cm.AuthorEmail})
 	}
 }
 
@@ -340,12 +356,15 @@ func (s *Server) notifyComment(c *gin.Context, cm *store.Comment) {
 // with a link to set a password.
 func (s *Server) notifyNewUser(c *gin.Context, u *store.User, sendUser bool) {
 	site := s.settings.String("blogname")
-	s.sendMail(c, mail.Message{Kind: "new_user_admin", To: []string{s.settings.String("admin_email")}, Subject: "[" + site + "] New User Registration",
-		Body: fmt.Sprintf("New user registration on your site %s:\n\nUsername: %s\n\nEmail: %s\n", site, u.Login, u.Email)})
+	admin := s.settings.String("admin_email")
+	t := s.mailTextTo(c, admin)
+	s.sendMail(c, mail.Message{Kind: "new_user_admin", To: []string{admin}, Subject: t.F("[%s] New User Registration", site),
+		Body: t.F("New user registration on your site %s:", site) + "\n\n" + t.F("Username: %s", u.Login) + "\n\n" + t.F("Email: %s", u.Email) + "\n"})
 	if sendUser {
 		link := s.resetLink(c, u)
-		body := fmt.Sprintf("Username: %s\n\nTo set your password, visit the following address:\n\n%s\n\n%s\n", u.Login, link, s.configuredLinks(c).HomeURL(s.loginPath()))
-		s.sendMail(c, mail.Message{Kind: "new_user_user", To: []string{u.Email}, Subject: "[" + site + "] Login Details", Body: body})
+		t := s.mailTextFor(u)
+		body := t.F("Username: %s", u.Login) + "\n\n" + t.T("To set your password, visit the following address:") + "\n\n" + link + "\n\n" + s.configuredLinks(c).HomeURL(s.loginPath()) + "\n"
+		s.sendMail(c, mail.Message{Kind: "new_user_user", To: []string{u.Email}, Subject: t.F("[%s] Login Details", site), Body: body})
 	}
 }
 

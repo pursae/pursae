@@ -12,6 +12,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/url"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -185,7 +186,7 @@ func (s *Server) gontactJobFinished(ctx context.Context, p map[string]any, run *
 		}
 		if run.notSent {
 			if id, _ := p["gontact_entry"].(float64); id > 0 {
-				s.gontactEntryMailStatus(ctx, int64(id), "skipped")
+				s.gontactEntryMailStatus(ctx, int64(id), map[bool]string{true: gontactMailFile, false: "skipped"}[run.fileOnly])
 			}
 			return
 		}
@@ -224,6 +225,47 @@ func (s *Server) gontactEntriesCleanup(ctx context.Context) error {
 	}
 	_, err := s.store.Pool.Exec(ctx, `DELETE FROM gontact_entries WHERE created_at < now() - make_interval(days => $1)`, days)
 	return err
+}
+
+// gontactMailFile is the mail status of an entry whose mail reached nobody because no mailer is set up.
+const gontactMailFile = "file"
+
+// gontactMailLabels are the mail statuses as the Entries screen names them.
+var gontactMailLabels = map[string]string{"sent": "Sent", "failed": "Failed", "queued": "Queued", "skipped": "Not sent (switched off)",
+	gontactMailCapped: "Held back (e-mail limit)", gontactMailFile: "Not sent: e-mail is not set up"}
+
+// gontactMailNotice warns on the Contact screens that form messages reach nobody by e-mail.
+func (s *Server) gontactMailNotice(c *gin.Context) []notice {
+	if ready, _ := s.asMailReady(); ready {
+		return nil
+	}
+	msg := `<strong>Form messages do not reach you by e-mail.</strong> <span>E-mail is not set up on this site. The messages are kept under <a href="` + gontactAdminURL(gontactEntriesPage, nil) + `">Entries</a>.</span>`
+	if s.mailSMTPOn() && s.msLoad().General.DoNotSend {
+		msg = `<strong>Form messages do not reach you by e-mail.</strong> <span>“Do Not Send” is switched on in Pursae SMTP. The messages are kept under <a href="` + gontactAdminURL(gontactEntriesPage, nil) + `">Entries</a>.</span>`
+	}
+	if u := currentUser(c); u != nil && u.Can("manage_options", nil) {
+		msg += ` <a class="button button-small" href="` + template.HTMLEscapeString(s.asMailFixURL()) + `">Set up e-mail</a>`
+	}
+	return []notice{{Type: "warning", Message: template.HTML(msg)}}
+}
+
+// gontactSeenMeta is the user meta with the newest entry the user saw on the Entries screen.
+const (
+	gontactSeenMeta  = "gontact_entries_seen"
+	gontactUnreadMax = 99
+)
+
+// gontactUnread counts the entries that came in since the user last opened the Entries screen (at most
+// gontactUnreadMax+1); before the first visit, those of the last week.
+func (s *Server) gontactUnread(u *store.User) int {
+	var n int
+	ctx := context.Background()
+	if _, ok := u.Meta[gontactSeenMeta]; ok {
+		_ = s.store.Pool.QueryRow(ctx, `SELECT count(*) FROM (SELECT 1 FROM gontact_entries WHERE id > $1 LIMIT $2) x`, forumMetaInt64(u.Meta, gontactSeenMeta), gontactUnreadMax+1).Scan(&n)
+	} else {
+		_ = s.store.Pool.QueryRow(ctx, `SELECT count(*) FROM (SELECT 1 FROM gontact_entries WHERE created_at > now() - interval '7 days' LIMIT $1) x`, gontactUnreadMax+1).Scan(&n)
+	}
+	return n
 }
 
 // gontactMailCapped is the mail status of an entry whose mail the flood limit (notifyMailAllowed) held back.
@@ -268,7 +310,13 @@ type gfEntryFormOpt struct {
 
 type gfEntryDetail struct {
 	Form, Date, IP, UserAgent, PageURL, MailStatus string
-	Fields                                         [][2]string
+	Fields                                         []gfEntryField
+}
+
+// gfEntryField is a field of an entry; File: an uploaded file, of which only the name is kept.
+type gfEntryField struct {
+	Name, Value string
+	File        bool
 }
 
 func (s *Server) gontactEntriesScreen(c *gin.Context) {
@@ -305,8 +353,13 @@ func (s *Server) gontactEntriesScreen(c *gin.Context) {
 			c.String(http.StatusNotFound, "This entry does not exist.")
 			return
 		}
-		s.adminPage(c, "admin?page="+gontactEntriesPage, "Entry", "contact_page_wpcf7-entries", "admin/gontact-entries", d)
+		s.adminPage(c, "admin?page="+gontactEntriesPage, "Entry", "contact_page_wpcf7-entries", "admin/gontact-entries", d, s.gontactMailNotice(c)...)
 		return
+	}
+	var newest int64 // opening the list marks everything as seen: the menu's bubble starts over
+	_ = s.store.Pool.QueryRow(c, `SELECT coalesce(max(id), 0) FROM gontact_entries`).Scan(&newest)
+	if _, ok := u.Meta[gontactSeenMeta]; !ok || forumMetaInt64(u.Meta, gontactSeenMeta) != newest {
+		_ = s.setUserMeta(c, u, gontactSeenMeta, newest)
 	}
 	page, _ := strconv.Atoi(c.DefaultQuery("paged", "1"))
 	// Capped so (page-1)*perPage cannot overflow into a negative OFFSET.
@@ -315,18 +368,20 @@ func (s *Server) gontactEntriesScreen(c *gin.Context) {
 	_ = s.store.Pool.QueryRow(c, `SELECT count(*) FROM gontact_entries `+where, args...).Scan(&d.Total)
 	base := url.URL{Path: "/wp-admin/admin", RawQuery: url.Values{"page": {gontactEntriesPage}, "form": {c.Query("form")}, "mail_status": {mailFilter}, "s": {search}}.Encode()}
 	d.Pagination = newPagination(d.Total, perPage, page, base)
-	q := fmt.Sprintf(`SELECT id, form_title, posted, ip, mail_status, created_at FROM gontact_entries %s ORDER BY created_at DESC, id DESC LIMIT %d OFFSET %d`, where, perPage, (page-1)*perPage)
+	tagsOf := s.gontactEntryTags(c)
+	q := fmt.Sprintf(`SELECT id, form_id, form_title, posted, ip, mail_status, created_at FROM gontact_entries %s ORDER BY created_at DESC, id DESC LIMIT %d OFFSET %d`, where, perPage, (page-1)*perPage)
 	if rows, err := s.store.Pool.Query(c, q, args...); err == nil {
 		for rows.Next() {
 			var r gfEntryRow
 			var raw []byte
 			var at time.Time
-			if rows.Scan(&r.ID, &r.Form, &raw, &r.IP, &r.MailStatus, &at) != nil {
+			var fid int64
+			if rows.Scan(&r.ID, &fid, &r.Form, &raw, &r.IP, &r.MailStatus, &at) != nil {
 				continue
 			}
 			var m map[string]string
 			_ = json.Unmarshal(raw, &m)
-			r.Summary = gontactEntrySummary(m)
+			r.Summary, r.MailStatus = gontactEntrySummary(m, tagsOf(fid)), defaultStr(gontactMailLabels[r.MailStatus], r.MailStatus)
 			r.Date = at.In(s.loc()).Format("2006/01/02") + " at " + at.In(s.loc()).Format("3:04 pm")
 			r.ISODate = at.Format("2006-01-02T15:04:05Z07:00")
 			r.ViewURL = gontactAdminURL(gontactEntriesPage, url.Values{"entry": {itoa64(r.ID)}})
@@ -338,7 +393,7 @@ func (s *Server) gontactEntriesScreen(c *gin.Context) {
 	for _, f := range forms {
 		d.Forms = append(d.Forms, gfEntryFormOpt{ID: f.ID, Title: f.Title, Selected: f.ID == formID})
 	}
-	var notes []notice
+	notes := s.gontactMailNotice(c)
 	switch c.Query("message") {
 	case "deleted":
 		notes = append(notes, notice{Type: "success", Message: "Entries deleted.", Dismissible: true})
@@ -358,7 +413,7 @@ func gontactEntryWhere(formID int64, mailStatus, search string) (string, []any) 
 		args = append(args, formID)
 		conds = append(conds, "form_id = $"+strconv.Itoa(len(args)))
 	}
-	if mailStatus == "queued" || mailStatus == "sent" || mailStatus == "failed" || mailStatus == "skipped" || mailStatus == gontactMailCapped {
+	if mailStatus == "queued" || mailStatus == "sent" || mailStatus == "failed" || mailStatus == "skipped" || mailStatus == gontactMailCapped || mailStatus == gontactMailFile {
 		args = append(args, mailStatus)
 		conds = append(conds, "mail_status = $"+strconv.Itoa(len(args)))
 	}
@@ -382,9 +437,63 @@ func gfSortedKeys(m map[string]string) []string {
 	return keys
 }
 
-func gontactEntrySummary(m map[string]string) string {
-	var parts []string
+// gontactEntryTags returns the fields of a form by its id, read once per form ("" for a deleted form).
+func (s *Server) gontactEntryTags(ctx context.Context) func(int64) []*gfTag {
+	known := map[int64][]*gfTag{}
+	return func(id int64) []*gfTag {
+		tags, ok := known[id]
+		if !ok {
+			if f, err := s.gontactForm(ctx, id); err == nil {
+				_, tags = gfScan(f.Form, nil)
+			}
+			known[id] = tags
+		}
+		return tags
+	}
+}
+
+// gfEntryKeys are the fields of an entry in the order of the form; fields the form no longer has follow
+// in alphabetical order.
+func gfEntryKeys(m map[string]string, tags []*gfTag) []string {
+	var out []string
+	for _, t := range tags {
+		if _, ok := m[t.Name]; ok && t.Name != "" && !slices.Contains(out, t.Name) {
+			out = append(out, t.Name)
+		}
+	}
 	for _, k := range gfSortedKeys(m) {
+		if !slices.Contains(out, k) {
+			out = append(out, k)
+		}
+	}
+	return out
+}
+
+// gontactEntrySummary is the line of an entry in the list: who wrote (name and e-mail address) and the
+// message first, then the other fields in the form's order.
+func gontactEntrySummary(m map[string]string, tags []*gfTag) string {
+	first := func(ok func(*gfTag) bool) string {
+		for _, t := range tags {
+			if m[t.Name] != "" && ok(t) {
+				return t.Name
+			}
+		}
+		return ""
+	}
+	keys := []string{
+		first(func(t *gfTag) bool {
+			return t.BaseType == "text" && (strings.Contains(strings.ToLower(t.Name), "name") || slices.Contains(t.Options, "autocomplete:name"))
+		}),
+		first(func(t *gfTag) bool { return t.BaseType == "email" }),
+		first(func(t *gfTag) bool { return t.BaseType == "textarea" }),
+	}
+	for _, k := range gfEntryKeys(m, tags) {
+		if !slices.Contains(keys, k) {
+			keys = append(keys, k)
+		}
+	}
+	var parts []string
+	for _, k := range keys {
 		if m[k] != "" {
 			parts = append(parts, k+": "+truncate(m[k], 60))
 		}
@@ -399,16 +508,19 @@ func (s *Server) gontactEntryDetail(c *gin.Context, id int64) *gfEntryDetail {
 	var raw []byte
 	var at time.Time
 	d := &gfEntryDetail{}
-	err := s.store.Pool.QueryRow(c, `SELECT form_title, posted, ip, user_agent, page_url, mail_status, created_at FROM gontact_entries WHERE id = $1`, id).
-		Scan(&d.Form, &raw, &d.IP, &d.UserAgent, &d.PageURL, &d.MailStatus, &at)
+	var fid int64
+	err := s.store.Pool.QueryRow(c, `SELECT form_id, form_title, posted, ip, user_agent, page_url, mail_status, created_at FROM gontact_entries WHERE id = $1`, id).
+		Scan(&fid, &d.Form, &raw, &d.IP, &d.UserAgent, &d.PageURL, &d.MailStatus, &at)
 	if err != nil {
 		return nil
 	}
 	d.Date = at.In(s.loc()).Format("2006/01/02 3:04 pm")
 	var m map[string]string
 	_ = json.Unmarshal(raw, &m)
-	for _, k := range gfSortedKeys(m) {
-		d.Fields = append(d.Fields, [2]string{k, m[k]})
+	d.MailStatus = defaultStr(gontactMailLabels[d.MailStatus], d.MailStatus)
+	tags := s.gontactEntryTags(c)(fid)
+	for _, k := range gfEntryKeys(m, tags) {
+		d.Fields = append(d.Fields, gfEntryField{Name: k, Value: m[k], File: m[k] != "" && slices.ContainsFunc(tags, func(t *gfTag) bool { return t.Name == k && t.BaseType == "file" })})
 	}
 	return d
 }

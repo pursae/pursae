@@ -284,13 +284,15 @@ func (s *Server) gooWeeklySummary(ctx context.Context, now time.Time) error {
 	}
 	cur := gooCurrencySymbol(s.gooCurrency())
 	var b strings.Builder
-	fmt.Fprintf(&b, "Store summary for %s - %s\n\n", from.Format("2006-01-02"), thisMon.AddDate(0, 0, -1).Format("2006-01-02"))
-	fmt.Fprintf(&b, "Orders: %d (%s vs the week before)\n", t.Orders, pct(float64(t.Orders), float64(prev.Orders)))
-	fmt.Fprintf(&b, "Items sold: %d\n", t.Items-t.RefundedItems)
-	fmt.Fprintf(&b, "Total sales: %s%s\n", cur, s.gooDec(t.Gross-t.Refunds))
-	fmt.Fprintf(&b, "Net sales: %s%s (%s)\n", cur, s.gooDec(t.Net), pct(t.Net, prev.Net))
-	fmt.Fprintf(&b, "Refunds: %s%s\n", cur, s.gooDec(t.Refunds))
-	fmt.Fprintf(&b, "Average order value: %s%s\n", cur, s.gooDec(gooAnalyticsAOV(t.Net, t.Orders)))
-	s.sendMail(ctx, mail.Message{To: rcpt, Subject: fmt.Sprintf("[%s] Weekly store summary", s.settings.String("blogname")), Body: b.String()})
+	tx := s.mailTextTo(ctx, rcpt[0])
+	line := func(s string) { b.WriteString(s + "\n") }
+	line(tx.F("Store summary for %1$s - %2$s", from.Format("2006-01-02"), thisMon.AddDate(0, 0, -1).Format("2006-01-02")) + "\n")
+	line(tx.F("Orders: %1$s (%2$s vs the week before)", strconv.Itoa(t.Orders), pct(float64(t.Orders), float64(prev.Orders))))
+	line(tx.F("Items sold: %s", strconv.Itoa(t.Items-t.RefundedItems)))
+	line(tx.F("Total sales: %s", cur+s.gooDec(t.Gross-t.Refunds)))
+	line(tx.F("Net sales: %1$s (%2$s)", cur+s.gooDec(t.Net), pct(t.Net, prev.Net)))
+	line(tx.F("Refunds: %s", cur+s.gooDec(t.Refunds)))
+	line(tx.F("Average order value: %s", cur+s.gooDec(gooAnalyticsAOV(t.Net, t.Orders))))
+	s.sendMail(ctx, mail.Message{To: rcpt, Subject: tx.F("[%s] Weekly store summary", s.settings.String("blogname")), Body: b.String()})
 	return s.gooSetOpts(ctx, map[string]any{"weekly_summary_last": key})
 }

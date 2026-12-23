@@ -637,6 +637,13 @@ func (s *Server) applyCommentAction(ctx context.Context, id int64, action string
 	return err
 }
 
+// commentConfirmData is the "are you sure" screen of comment?action=approve|trash|spam|delete.
+type commentConfirmData struct {
+	C                                          *store.Comment
+	Action, Lead, Button, Current, Nonce, Date string
+	PostTitle, PostURL                         string
+}
+
 type commentEditData struct {
 	C         *store.Comment
 	Nonce     string
@@ -716,6 +723,26 @@ func (s *Server) commentScreen(c *gin.Context) {
 		}
 		s.purgeTags("post:"+itoa64(cm.PostID), "feed", "widgets")
 		c.Redirect(http.StatusFound, "/wp-admin/edit-comments?updated=1")
+	case "approve", "trash", "spam", "delete": // the links of the moderation e-mail: nothing changes before a click
+		d := commentConfirmData{C: cm, Action: action + "comment", Current: cm.Status}
+		nonce := "delete-comment_"
+		switch action {
+		case "approve":
+			d.Lead, d.Button, nonce = "You are about to approve the following comment:", "Approve Comment", "approve-comment_"
+		case "trash":
+			d.Lead, d.Button = "You are about to move the following comment to the Trash:", "Move to Trash"
+		case "spam":
+			d.Lead, d.Button = "You are about to mark the following comment as spam:", "Mark as Spam"
+		default:
+			d.Lead, d.Button = "You are about to delete the following comment:", "Permanently Delete Comment"
+		}
+		d.Nonce = s.nonce(c, nonce+itoa64(id))
+		if p, err := s.store.GetPost(c, cm.PostID); err == nil {
+			d.PostTitle, d.PostURL = defaultStr(p.Title, "(no title)"), s.links(c).Permalink(p)
+		}
+		t := cm.CreatedAt.In(s.loc())
+		d.Date = wp.FormatDate(t, s.settings.String("date_format")) + " " + wp.FormatDate(t, s.settings.String("time_format"))
+		s.adminPage(c, "edit-comments", "Moderate Comment", "comment-php", "admin/comment-confirm", d)
 	default: // editcomment
 		d := commentEditData{C: cm, Nonce: s.nonce(c, "update-comment_"+itoa64(id)),
 			DeleteURL: "/wp-admin/comment?c=" + itoa64(id) + "&action=trashcomment&_wpnonce=" + s.nonce(c, "delete-comment_"+itoa64(id))}

@@ -140,6 +140,21 @@ func (s *Server) asNewBackupCodes(ctx context.Context, f *asFactors) ([]string, 
 	return codes, s.asSaveFactors(ctx, f)
 }
 
+// hasBackupCode reports whether code is an unused backup code, without spending it.
+func (f *asFactors) hasBackupCode(s *Server, code string) bool {
+	code = strings.ToLower(normalizeCode(code))
+	if len(code) != 10 {
+		return false
+	}
+	h := s.asHash("backup", code)
+	for _, b := range f.Backup {
+		if b.U == 0 && hmac.Equal([]byte(b.H), []byte(h)) {
+			return true
+		}
+	}
+	return false
+}
+
 // asUseBackupCode spends a backup code; the update is conditional so a code works only once.
 func (s *Server) asUseBackupCode(ctx context.Context, f *asFactors, code string) bool {
 	code = strings.ToLower(normalizeCode(code))
@@ -598,10 +613,11 @@ func (s *Server) asUserNetLockoutAlert(c *gin.Context, b asBucket, until time.Ti
 		return
 	}
 	site := s.settings.String("blogname")
-	body := fmt.Sprintf("The network %s was locked out of the username %s on %s after %d failed login attempts. "+
-		"Sign-ins to that account from other networks are not affected.\n\nLocked until: %s\nLast attempt from: %s\n\nLockouts: %s\n",
-		b.net, strconv.Quote(b.login), site, failures, until.UTC().Format(time.RFC1123), clientIP(c), s.links(c).HomeURL("/wp-admin/admin?page=adminsecgo-lockouts"))
-	s.sendMail(c, mail.Message{To: []string{s.asAlertTo(st)}, Subject: "[" + site + "] Login lockout", Body: body})
+	to := s.asAlertTo(st)
+	t := s.mailTextTo(c, to)
+	body := t.F("The network %1$s was locked out of the username %2$s on %3$s after %4$s failed login attempts. Sign-ins to that account from other networks are not affected.",
+		b.net, strconv.Quote(b.login), site, strconv.Itoa(failures)) + "\n\n" + s.asLockoutMailEnd(c, t, until)
+	s.sendMail(c, mail.Message{To: []string{to}, Subject: t.F("[%s] Login lockout", site), Body: body})
 }
 
 func max1(v int) int {
@@ -759,13 +775,13 @@ func (s *Server) asSendCode(c *gin.Context, ch *asChallenge, u *store.User, addr
 	ch.CodeExpires, ch.CodeSentAt = &exp, &now
 	ch.Sends++
 	site := s.settings.String("blogname")
-	what := "log in to"
-	subject := "[" + site + "] Your login code"
+	t := s.mailTextFor(u)
+	subject, lead := t.F("[%s] Your login code", site), t.F("Your code to log in to %s is:", site)
 	if ch.Purpose == "setup_email" {
-		what, subject = "confirm this e-mail address for two-step login on", "["+site+"] Confirm your e-mail for login codes"
+		subject, lead = t.F("[%s] Confirm your e-mail for login codes", site), t.F("Your code to confirm this e-mail address for two-step login on %s is:", site)
 	}
-	body := fmt.Sprintf("Howdy %s,\n\nYour code to %s %s is:\n\n    %s\n\nThe code expires in 10 minutes and can be used once.\n\nRequested from IP address %s.\nIf this wasn't you, change your password: someone may know it.\n",
-		u.DisplayName, what, site, code, clientIP(c))
+	body := t.F("Howdy %s,", u.DisplayName) + "\n\n" + lead + "\n\n    " + code + "\n\n" + t.T("The code expires in 10 minutes and can be used once.") + "\n\n" +
+		t.F("Requested from IP address %s.", clientIP(c)) + "\n" + t.T("If this wasn't you, change your password: someone may know it.") + "\n"
 	s.sendMail(c, mail.Message{To: []string{addr}, Subject: subject, Body: body})
 	return nil
 }

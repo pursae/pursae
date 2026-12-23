@@ -336,10 +336,11 @@ func (s *Server) sendNewAdminEmail(c *gin.Context, email string) {
 	body := "Howdy ###USERNAME###,\n\nSomeone with administrator capabilities recently requested to have the\nadministration email address changed on this site:\n###SITEURL###\n\n" +
 		"To confirm this change, please click on the following link:\n###ADMIN_URL###\n\n" +
 		"You can safely ignore and delete this email if you do not want to\ntake this action.\n\n" +
-		"This email has been sent to ###EMAIL###\n\nRegards,\nAll at ###SITENAME###\n###SITEURL###\n"
-	body = strings.NewReplacer("###USERNAME###", currentUser(c).Login, "###ADMIN_URL###", s.configuredLinks(c).HomeURL("/wp-admin/options?adminhash="+hash),
-		"###EMAIL###", email, "###SITENAME###", site, "###SITEURL###", s.links(c).HomeURL("/")).Replace(body)
-	s.sendMail(c, mail.Message{Kind: "admin_email_change", To: []string{email}, Subject: "[" + site + "] New Admin Email Address", Body: body})
+		"This email has been sent to ###EMAIL###\n\nRegards,\nAll at ###SITENAME###\n###SITEURL###"
+	t := s.mailTextFor(currentUser(c)) // the person who asked for the change reads it
+	body = t.Fill(body, "###USERNAME###", currentUser(c).Login, "###ADMIN_URL###", s.configuredLinks(c).HomeURL("/wp-admin/options?adminhash="+hash),
+		"###EMAIL###", email, "###SITENAME###", site, "###SITEURL###", s.links(c).HomeURL("/")) + "\n"
+	s.sendMail(c, mail.Message{Kind: "admin_email_change", To: []string{email}, Subject: t.F("[%s] New Admin Email Address", site), Body: body})
 }
 
 // optionsConfirm is options.php's GET side: ?adminhash= confirms the pending admin e-mail, ?dismiss=new_admin_email cancels it.

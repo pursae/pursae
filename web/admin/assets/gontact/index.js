@@ -51,6 +51,9 @@
 	function apiFetch( path, options ) {
 		var root = wpcf7.api.root, ns = ( wpcf7.api.namespace || 'contact-form-7/v1' ).replace( /^\/|\/$/g, '' );
 		path = ns + '/' + path.replace( /^\//, '' );
+		if ( wpcf7.lang ) { // the answer comes in the page's language
+			path += ( path.indexOf( '?' ) >= 0 ? '&' : '?' ) + 'lang=' + encodeURIComponent( wpcf7.lang );
+		}
 		if ( root.indexOf( '?' ) >= 0 ) {
 			path = path.replace( '?', '&' );
 		}
