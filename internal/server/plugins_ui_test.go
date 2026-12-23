@@ -78,7 +78,7 @@ func TestPluginFieldValues(t *testing.T) {
 
 func TestDashboardLayoutExtra(t *testing.T) {
 	u := &store.User{Meta: map[string]any{"meta-box-order_dashboard": map[string]any{"side": "plugin_x_w,dashboard_primary"}}}
-	n, s, _, _ := dashboardLayout(u, false, "plugin_x_w", "plugin_x_v")
+	n, s, _, _ := dashboardLayout(u, false, true, "plugin_x_w", "plugin_x_v")
 	if len(s) == 0 || s[0] != "plugin_x_w" || n[len(n)-1] != "plugin_x_v" {
 		t.Fatalf("normal %v side %v", n, s)
 	}

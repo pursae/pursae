@@ -85,7 +85,7 @@ func (s *Server) restCommentOf(c *gin.Context, cm *store.Comment, p *store.Post,
 		"id": cm.ID, "post": cm.PostID, "parent": cm.ParentID, "author": cm.UserID, "author_name": cm.AuthorName,
 		"author_url": cm.AuthorURL, "date": cm.CreatedAt.In(loc).Format("2006-01-02T15:04:05"), "date_gmt": gmt(cm.CreatedAt),
 		"content": content, "link": link, "status": restCommentStatus(cm.Status), "type": cm.Type,
-		"author_avatar_urls": map[string]string{"24": s.avatarFor(c.Request.Context(), cm.AuthorEmail, 24), "48": s.avatarFor(c.Request.Context(), cm.AuthorEmail, 48), "96": s.avatarFor(c.Request.Context(), cm.AuthorEmail, 96)},
+		"author_avatar_urls": s.restAvatarURLs(c, cm.AuthorEmail),
 		"meta":               []any{},
 		"_links":             restLinks(self, home+"/wp-json/wp/v2/comments", extra),
 	}
@@ -126,7 +126,7 @@ func forbidden(c *gin.Context, code, msg string) {
 func (api *restAPI) postReadableWithPassword(c *gin.Context, p *store.Post, password string) bool {
 	u := restCurrent(c)
 	if p.Password != "" {
-		if password != "" && password == p.Password {
+		if password != "" && api.s.restPostPassword(c, p, password) {
 			return p.Status == "publish" || (u != nil && u.Can("read_post", p))
 		}
 		return u != nil && u.Can("edit_post", p)
@@ -245,7 +245,11 @@ func (api *restAPI) listComments(c *gin.Context, r *restRequest) {
 	s.prefetchAvatars(c.Request.Context(), emails)
 	out := []map[string]any{}
 	for _, cm := range list {
-		out = append(out, s.restCommentOf(c, cm, posts[cm.PostID], ctxName))
+		item := s.restCommentOf(c, cm, posts[cm.PostID], ctxName)
+		if restWantsEmbed(c) {
+			api.embedComment(c, cm, posts[cm.PostID], item)
+		}
+		out = append(out, item)
 	}
 	paginate(c, total, per, page)
 	restJSON(c, http.StatusOK, out)
@@ -294,7 +298,11 @@ func (api *restAPI) getComment(c *gin.Context, r *restRequest) {
 		forbidden(c, "rest_forbidden_context", "Sorry, you are not allowed to edit this comment.")
 		return
 	}
-	restJSON(c, http.StatusOK, api.s.restComment(c, cm, ctxName))
+	item := api.s.restCommentOf(c, cm, p, ctxName)
+	if restWantsEmbed(c) {
+		api.embedComment(c, cm, p, item)
+	}
+	restJSON(c, http.StatusOK, item)
 }
 
 // createComment is create_item(). Anonymous comments require the rest_allow_anonymous_comments filter in

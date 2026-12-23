@@ -19,6 +19,7 @@ import (
 
 type activityItem struct {
 	Title, EditURL, When, ISO string
+	ViewURL                   string        // the post itself, for users who may not edit it
 	Excerpt                   template.HTML // wp.TrimWords output: already escaped
 }
 
@@ -26,6 +27,7 @@ type dashboardComment struct {
 	ID                                int64
 	Author, AuthorURL, Avatar, Status string
 	PostTitle, PostEditURL, Link      string
+	PostURL                           string
 	Excerpt                           template.HTML // wp.TrimWords output: already escaped
 }
 
@@ -46,6 +48,7 @@ type dashboardData struct {
 	Plugin                            map[string]template.HTML // Wasm plugin widgets by id (plugins_ui.go)
 	News                              *dashboardNews           // Pursae News box: the latest release the Hub announced
 	Home                              *modernHome              // the Pursae Modern dashboard (admin_dashboard_modern.go)
+	Can                               map[string]bool          // which screens the boxes may link to
 }
 
 // healthSummary is what the Site Health Status widget shows: the counts of the Site Health tests
@@ -116,10 +119,11 @@ func (s *Server) dashboard(c *gin.Context) {
 	}
 	ctx := c.Request.Context()
 	d := dashboardData{QuickDraftNonce: s.nonce(c, "add-post"), ClosedNonce: s.nonce(c, "closedpostboxes"), OrderNonce: s.nonce(c, "meta-box-order"), Discouraged: !s.settings.Bool("blog_public"), ThemeName: s.activeTheme().Name}
-	if u.Can("manage_options", nil) {
+	d.Can = map[string]bool{"edit_pages": u.Can("edit_pages", nil), "themes": u.Can("switch_themes", nil) || u.Can("edit_theme_options", nil),
+		"manage_options": u.Can("manage_options", nil), "update_core": u.Can("update_core", nil), "moderate": u.Can("moderate_comments", nil)}
+	d.Health.Class = "loading" // nothing to show without the screen
+	if d.Can["manage_options"] {
 		d.Health = s.siteHealthSummary(ctx)
-	} else {
-		d.Health = healthSummary{Class: "loading", Label: "No information yet\u2026"}
 	}
 	d.MailSMTP = s.mailSMTPDashboardWidget(c)
 	d.ShowWelcome = true
@@ -144,13 +148,13 @@ func (s *Server) dashboard(c *gin.Context) {
 		tf := s.settings.String("time_format")
 		switch {
 		case y == ty && m == tm && dd == td:
-			return "Today, " + wp.FormatDate(t, tf)
+			return s.__(c, "Today") + ", " + s.adminDate(c, t, tf)
 		case now.AddDate(0, 0, 1).Format("2006-01-02") == t.Format("2006-01-02"):
-			return "Tomorrow, " + wp.FormatDate(t, tf)
+			return s.__(c, "Tomorrow") + ", " + s.adminDate(c, t, tf)
 		case y == ty:
-			return wp.FormatDate(t, "M jS") + " " + wp.FormatDate(t, tf)
+			return s.adminDate(c, t, "M jS") + " " + s.adminDate(c, t, tf)
 		}
-		return wp.FormatDate(t, "M jS Y") + " " + wp.FormatDate(t, tf)
+		return s.adminDate(c, t, "M jS Y") + " " + s.adminDate(c, t, tf)
 	}
 	title := func(p *store.Post) string {
 		if strings.TrimSpace(p.Title) == "" {
@@ -171,7 +175,11 @@ func (s *Server) dashboard(c *gin.Context) {
 	}
 	published, _, _ := s.store.QueryPosts(ctx, store.PostQuery{Types: []string{"post"}, Statuses: []string{"publish"}, PerPage: 5})
 	for _, p := range published {
-		d.Published = append(d.Published, activityItem{Title: title(p), EditURL: links.EditLink(p.ID), When: when(p.Date())})
+		it := activityItem{Title: title(p), ViewURL: s.links(ctx).Permalink(p), When: when(p.Date())}
+		if u.Can("edit_post", p) {
+			it.EditURL = links.EditLink(p.ID)
+		}
+		d.Published = append(d.Published, it)
 	}
 	drafts, _, _ := s.store.QueryPosts(ctx, store.PostQuery{Types: []string{"post"}, Statuses: []string{"draft"}, AuthorID: u.ID, OrderBy: "modified", PerPage: 3})
 	for _, p := range drafts {
@@ -205,9 +213,13 @@ func (s *Server) dashboard(c *gin.Context) {
 		if author == "" {
 			author = "Anonymous"
 		}
+		edit := "" // whoever may edit the post may edit its comments
+		if u.Can("edit_post", p) {
+			edit = links.EditLink(p.ID)
+		}
 		d.RecentComments = append(d.RecentComments, dashboardComment{
 			ID: cm.ID, Author: author, AuthorURL: cm.AuthorURL, Avatar: s.avatarURL(c, cm.AuthorEmail, 50), Status: status,
-			PostTitle: title(p), PostEditURL: links.EditLink(p.ID), Link: lb.Permalink(p) + "#comment-" + itoa64(cm.ID),
+			PostTitle: title(p), PostEditURL: edit, PostURL: lb.Permalink(p), Link: lb.Permalink(p) + "#comment-" + itoa64(cm.ID),
 			Excerpt: template.HTML(wp.TrimWords(cm.Content, 20, "&hellip;")),
 		})
 	}
@@ -216,7 +228,7 @@ func (s *Server) dashboard(c *gin.Context) {
 	d.Closed = userMetaSet(u, "closedpostboxes_dashboard")
 	var pluginIDs []string
 	pluginIDs, d.Plugin = s.pluginDashboardWidgets(c, u, d.Closed) // Wasm plugins (plugins_ui.go)
-	d.Normal, d.Side, d.Col3, d.Col4 = dashboardLayout(u, d.MailSMTP != "", pluginIDs...)
+	d.Normal, d.Side, d.Col3, d.Col4 = dashboardLayout(u, d.MailSMTP != "", d.Can["manage_options"], pluginIDs...)
 	page := "admin/dashboard"
 	if adminThemeFor(u).Modern() {
 		d.Home = s.modernHome(ctx, u, &d, postCounts["draft"])
@@ -249,6 +261,7 @@ func (s *Server) quickDraft(c *gin.Context) {
 			content = wp.KsesPost(content)
 		}
 		p := &store.Post{Type: "post", AuthorID: u.ID, Status: "draft", Title: title, Content: content}
+		p.CommentStatus, p.PingStatus = s.newPostDiscussion(p.Type)
 		if err := s.store.InsertPost(c, p); err != nil {
 			c.String(http.StatusInternalServerError, "Could not save draft.")
 			return
@@ -297,14 +310,15 @@ var dashboardDefaultSide = []string{"dashboard_quick_press", "dashboard_primary"
 // dashboardLayout applies the user's saved meta-box-order_dashboard (postbox.js drag and move up/down):
 // saved ids keep their saved column and position, unknown or missing widgets fall back to their
 // default column, so a widget added later still shows up.
+// The Site Health box is for those who may open the screen (view_site_health_checks in WordPress).
 // extra are more widgets (Wasm plugins'), placed in the normal column by default.
-func dashboardLayout(u *store.User, mail bool, extra ...string) (normal, side, col3, col4 []string) {
+func dashboardLayout(u *store.User, mail, health bool, extra ...string) (normal, side, col3, col4 []string) {
 	avail := map[string]bool{}
 	for _, id := range extra {
 		avail[id] = true
 	}
 	for _, id := range append(append([]string{}, dashboardDefaultNormal...), dashboardDefaultSide...) {
-		avail[id] = id != "wp_mail_smtp_reports_widget_lite" || mail
+		avail[id] = (id != "wp_mail_smtp_reports_widget_lite" || mail) && (id != "dashboard_site_health" || health)
 	}
 	placed := map[string]bool{}
 	cols := map[string]*[]string{"normal": &normal, "side": &side, "column3": &col3, "column4": &col4}
@@ -379,6 +393,7 @@ type dashboardNews struct {
 	Released, ReleasedISO, Ago string
 	Digest                     *notesDigest
 	Newer                      bool // newer than the running version
+	Behind                     bool // older than the running version: the Hub does not list this release yet
 	Fresh                      bool // released in the last two weeks: the "New" badge
 	CanUpdate                  bool // Newer and the user may update core: the "Update now" button
 }
@@ -407,6 +422,11 @@ func (s *Server) dashboardNewsCached(c *gin.Context) *dashboardNews {
 	}
 	n.Digest = releaseNotesDigest(idx.Core.Notes, notesDigestItems)
 	n.Newer = versionLess(Version, idx.Core.Latest)
+	n.Behind = versionLess(idx.Core.Latest, Version) // the Hub has not heard of this release yet
+	n.Fresh = n.Fresh && !n.Behind
+	if !n.External && !currentUser(c).Can("update_core", nil) {
+		n.NotesURL = ""
+	}
 	n.CanUpdate = n.Newer && currentUser(c).Can("update_core", nil)
 	return n
 }

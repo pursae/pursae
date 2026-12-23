@@ -66,7 +66,8 @@ var DefaultBypassCookies = []string{"wp-postpass", "comment_author", "comment_au
 // /post?utm_source=x is served from the same entry as /post. A trailing "*" matches a
 // prefix.
 var DefaultDropQueryStrings = []string{
-	"utm_*", "fbclid", "gclid", "dclid", "msclkid", "mc_cid", "mc_eid", "_ga", "_gl", "ref", "yclid", "igshid",
+	"utm_*", "fbclid", "gclid", "gbraid", "wbraid", "dclid", "msclkid", "mc_cid", "mc_eid", "_ga", "_gl", "ref", "yclid", "igshid",
+	"ttclid", "srsltid", "epik",
 }
 
 // DefaultCacheQueryStrings are query parameters that are part of the cache key: the

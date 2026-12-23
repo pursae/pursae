@@ -409,6 +409,7 @@ type msResult struct {
 	MessageID, From, Envelope string
 	TrackID                   string // tracking id of the logged message, "" when not tracked
 	Conn                      *msConn
+	FileOnly                  bool // no mailer is set up: the message was only saved as an .eml file
 	Err                       error
 }
 
@@ -651,8 +652,9 @@ func (s *Server) msSendVia(ctx context.Context, o *msOptions, conn *msConn, base
 	case "", "mail":
 		res.Err = core.Send(ctx, msg)
 		if res.Err == nil && !core.Configured() {
+			res.FileOnly = true
 			if run := mailJobRunFrom(ctx); run != nil {
-				run.notSent = true // no SMTP: the message went to an .eml file only
+				run.notSent, run.fileOnly = true, true // no SMTP: the message went to an .eml file only
 			}
 		}
 		return res

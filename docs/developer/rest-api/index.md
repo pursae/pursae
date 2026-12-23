@@ -18,7 +18,11 @@ curl -s 'https://blog.example.com/wp-json/wp/v2/posts?per_page=2&_fields=id,titl
 
 - JSON in and out; `Content-Type: application/json` bodies, or form bodies and query parameters.
 - Collections paginate with `page`, `per_page` and return `X-WP-Total` and `X-WP-TotalPages`
-  headers plus `Link: rel="next"/"prev"`.
+  headers plus `Link: rel="next"/"prev"` with absolute addresses. For posts, pages and media a page after the
+  last one is a 400 `rest_post_invalid_page_number`, as in WordPress; the other collections answer `[]`.
+- A password-protected post shows its content with `?password=…` on the single route
+  (`/wp/v2/posts/{id}`). A wrong password is a 403 `rest_post_incorrect_password`; after 20 of them in ten
+  minutes an address is refused.
 - `_fields=id,title.rendered` trims responses, `_embed` inlines linked resources, `_envelope`
   wraps the body with status and headers.
 - Method overrides: `X-HTTP-Method-Override` on a POST, or `?_method=DELETE`. `PUT`/`PATCH`
@@ -46,10 +50,16 @@ cookie + nonce and Application Passwords — is on [authentication](authenticati
 ## Differences from WordPress
 
 - No `wp-site-health/v1` or `wp/v2/plugins` yet.
+- Visitors cannot list or read user accounts (401) unless the server runs with `PURSAE_EXPOSE_USERS=1`
+  ([authentication](authentication.md)).
 - `wp/v2/block-types` lists only the blocks registered on the server; the editor ships the rest
   client-side. Pattern directory and block directory searches return empty lists. Templates,
   template parts, global styles and `view-config` work like WordPress 7.1 for the Site Editor of a
   block theme (Appearance › Editor); with [Pursae Web Builder](../web-builder-site-editor.md) active
   the Theme Builder designs the site instead.
+- `content.rendered` runs shortcodes (WordPress' own, those of Pursae's plugins and of installed
+  plugins) and embeds, as in WordPress. The shortcodes of a visitor's own cart, checkout, account and
+  order tracking stay as written: a REST request has no store session to fill them from.
+  `excerpt.rendered` leaves every shortcode out.
 - The index advertises `application-passwords` authentication; create and revoke them under
   Users › Profile › Application Passwords ([authentication](authentication.md)).

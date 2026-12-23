@@ -64,6 +64,9 @@ func (s *Server) modernHome(ctx context.Context, u *store.User, d *dashboardData
 		{Label: "Pages", URL: "/wp-admin/edit?post_type=page", Icon: "dashicons-admin-page", Value: d.Pages, Unit: "published"},
 		{Label: "Comments", URL: "/wp-admin/edit-comments", Icon: "dashicons-admin-comments", Value: d.Comments, Unit: "approved", Note: homePlural(d.Pending, "%s waiting for approval", "%s waiting for approval")},
 	}
+	if !d.Can["edit_pages"] {
+		h.Overview[1].URL = ""
+	}
 	if d.Pending > 0 {
 		h.Overview[2].Dot = "warn"
 	} else {
@@ -85,10 +88,10 @@ func (s *Server) modernHome(ctx context.Context, u *store.User, d *dashboardData
 	if d.Health.Critical > 0 {
 		h.Attention = append(h.Attention, homeIssue{Title: homePlural(d.Health.Critical, "%s critical Site Health issue", "%s critical Site Health issues"), Detail: "Site Health found problems that need fixing.", URL: "/wp-admin/site-health", Action: "Review", Level: "down"})
 	}
-	if d.Pending > 0 {
+	if d.Pending > 0 && d.Can["moderate"] {
 		h.Attention = append(h.Attention, homeIssue{Title: homePlural(d.Pending, "%s comment is waiting for approval", "%s comments are waiting for approval"), Detail: "Approve, reply to or remove them.", URL: "/wp-admin/edit-comments?comment_status=moderated", Action: "Moderate", Level: "warn"})
 	}
-	if d.Discouraged {
+	if d.Discouraged && d.Can["manage_options"] {
 		h.Attention = append(h.Attention, homeIssue{Title: "Search engines are asked not to index this site", Detail: "Settings › Reading › Search engine visibility.", URL: "/wp-admin/options-reading", Action: "Open", Level: "warn"})
 	}
 	if d.Health.Recommended > 0 {

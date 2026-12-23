@@ -17,6 +17,7 @@ import (
 	"path"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -33,6 +34,8 @@ type bmgrTableInfo struct {
 	Category string   `json:"category"`
 	Rows     int64    `json:"rows"`
 	Columns  []string `json:"columns"`
+	// Items counts the products, forms or templates among the rows of a part's posts (bmgrManifest.Content).
+	Items int `json:"items,omitempty"`
 }
 
 // bmgrFilesInfo describes one files group in an archive.
@@ -57,6 +60,9 @@ type bmgrManifest struct {
 	Users      int             `json:"users,omitempty"`
 	Tables     []bmgrTableInfo `json:"tables"`
 	Files      []bmgrFilesInfo `json:"files"`
+	// Content lists the posts and terms of the parts that were backed up without the content part
+	// (content/<category>/<name>.jsonl, backup_content.go).
+	Content []bmgrTableInfo `json:"content,omitempty"`
 	// Checksums holds the SHA-256 (hex) of every archive entry but the manifest, so a damaged or
 	// half-copied archive is caught before a restore starts. Older archives have none.
 	Checksums map[string]string `json:"checksums,omitempty"`
@@ -163,6 +169,26 @@ func (s *Server) bmgrLog(j *bmgrJob, format string, a ...any) {
 			j.Log = j.Log[len(j.Log)-300:]
 		}
 	})
+}
+
+// bmgrWarn logs something the job could not do as asked; the job then ends "with warnings".
+func (s *Server) bmgrWarn(j *bmgrJob, format string, a ...any) {
+	s.bmgrUpdate(j, func(j *bmgrJob) { j.Warnings++ })
+	s.bmgrLog(j, bmgrWarnMark+format, a...)
+}
+
+// bmgrWarnMark starts a log line that is a warning.
+const bmgrWarnMark = "WARNING: "
+
+// warnings are the job's warnings, for the callers that do not show the log.
+func (j *bmgrJob) warnings() []string {
+	out := []string{}
+	for _, l := range j.Log {
+		if _, w, ok := strings.Cut(l, "  "+bmgrWarnMark); ok {
+			out = append(out, w)
+		}
+	}
+	return out
 }
 
 func (s *Server) bmgrProgress(j *bmgrJob, phase string, pct int) {
@@ -386,12 +412,19 @@ func (s *Server) bmgrRunBackup(ctx context.Context, j *bmgrJob, sel bmgrSelectio
 		if err != nil {
 			return "", fmt.Errorf("exporting %s: %w", t, err)
 		}
-		cols := make([]string, 0, len(sc.Columns[t]))
-		for _, c := range sc.Columns[t] {
-			cols = append(cols, c.Name)
-		}
-		m.Tables = append(m.Tables, bmgrTableInfo{Name: t, Category: bmgrCategoryOf(t), Rows: n, Columns: cols})
+		m.Tables = append(m.Tables, bmgrTableInfo{Name: t, Category: bmgrCategoryOf(t), Rows: n, Columns: sc.columnNames(t)})
 		s.bmgrLog(j, "%s: %d rows", t, n)
+	}
+	for i := range bmgrCategories {
+		c := &bmgrCategories[i]
+		if set["posts"] || !c.hasContent() || !contains(sel.Categories, c.Key) {
+			continue
+		}
+		infos, err := s.bmgrExportContent(ctx, tx, j, sc, c, zw, sums)
+		if err != nil {
+			return "", err
+		}
+		m.Content = append(m.Content, infos...)
 	}
 	_ = tx.Rollback(ctx)
 
@@ -482,6 +515,16 @@ func (s *Server) bmgrRunBackup(ctx context.Context, j *bmgrJob, sel bmgrSelectio
 		}
 		m.Files = append(m.Files, info)
 		s.bmgrLog(j, "%s files: %d (%s)", g, info.Count, bmgrHuman(info.Bytes))
+		if g == "uploads" {
+			switch missing, all, err := s.missingMedia(ctx); {
+			case err != nil:
+				return "", err
+			case all > 0 && missing == all:
+				s.bmgrWarn(j, "none of the %d files of the media library is in %s: this backup has NO media files. Was it made with the server's PURSAE_UPLOADS_DIR?", all, root)
+			case missing > 0:
+				s.bmgrLog(j, "note: %d of the %d files of the media library are not in %s, so they are not in the backup either", missing, all, root)
+			}
+		}
 	}
 
 	if m.Skipped > 0 {
@@ -603,6 +646,10 @@ func bmgrManifestOf(zr *zip.Reader) (*bmgrManifest, error) {
 		for i := range m.Tables {
 			m.Tables[i].Category = bmgrCategoryOf(m.Tables[i].Name)
 		}
+		m.Content = slices.DeleteFunc(m.Content, func(t bmgrTableInfo) bool {
+			c := bmgrCategoryByKey(t.Category)
+			return c == nil || !c.hasContent() || !contains(bmgrContentTables, t.Name)
+		})
 		return &m, nil
 	}
 	return nil, errors.New("manifest.json is missing: this is not a Pursae backup")
@@ -663,8 +710,12 @@ type bmgrPlan struct {
 	Groups []string
 	Notes  []string
 	// Lost are the chosen tables with rows that this site has no table for: their rows are not
-	// restored, and the job ends with a warning instead of a plain note.
+	// restored, and the job ends with a warning instead of a plain note. The same goes for a part
+	// whose posts the archive does not have.
 	Lost []string
+	// Merge are the chosen parts whose posts and terms are restored next to the site's other content
+	// (backup_content.go).
+	Merge []*bmgrCategory
 }
 
 // bmgrEnsureRuntimeTables creates the tables a feature makes for itself (convertRuntimeTables: the
@@ -728,6 +779,16 @@ func (s *Server) bmgrMakePlan(ctx context.Context, m *bmgrManifest, cats []strin
 			plan.Notes = append(plan.Notes, t+" is not in the backup and is emptied: it depends on a table you selected")
 		}
 	}
+	for i := range bmgrCategories {
+		c := &bmgrCategories[i]
+		switch {
+		case !chosen[c.Key] || plan.Tables["posts"]:
+		case m.contentMerge(c, nil) != nil:
+			plan.Merge = append(plan.Merge, c)
+		case m.lacksPosts(c):
+			plan.Lost = append(plan.Lost, c.Label+": "+c.NoPosts)
+		}
+	}
 	have := map[string]bool{}
 	for _, f := range m.Files {
 		have[f.Group] = true
@@ -777,15 +838,14 @@ func (s *Server) bmgrRunRestore(ctx context.Context, j *bmgrJob, req bmgrRestore
 	if err != nil {
 		return err
 	}
-	if len(plan.Tables) == 0 && len(plan.Groups) == 0 {
+	if len(plan.Tables) == 0 && len(plan.Groups) == 0 && len(plan.Merge) == 0 {
 		return errors.New("nothing to restore: select at least one part")
 	}
 	for _, n := range plan.Notes {
 		s.bmgrLog(j, "note: %s", n)
 	}
 	for _, n := range plan.Lost {
-		s.bmgrUpdate(j, func(j *bmgrJob) { j.Warnings++ })
-		s.bmgrLog(j, "WARNING: %s", n)
+		s.bmgrWarn(j, "%s", n)
 	}
 
 	s.bmgrProgress(j, "Verifying the archive", 1)
@@ -827,9 +887,13 @@ func (s *Server) bmgrRunRestore(ctx context.Context, j *bmgrJob, req bmgrRestore
 		cols[t.Name] = t.Columns
 	}
 	oldURL, newURL := "", ""
-	if req.RewriteURL {
+	newSite := !s.settings.Installed()
+	if newSite && s.cfg.SiteURLFromRequest {
+		// Nobody has said what the address of this server is: the site keeps its own.
+		s.bmgrLog(j, "PURSAE_SITE_URL is not set: the site keeps its address %s", m.SiteURL)
+	} else if req.RewriteURL {
 		oldURL, newURL = strings.TrimRight(m.SiteURL, "/"), strings.TrimRight(bmgrSiteURL(s), "/")
-		if oldURL != "" && oldURL != newURL {
+		if oldURL != "" && newURL != "" && oldURL != newURL {
 			s.bmgrLog(j, "rewriting %s to %s", oldURL, newURL)
 		}
 	}
@@ -887,7 +951,7 @@ func (s *Server) bmgrRunRestore(ctx context.Context, j *bmgrJob, req bmgrRestore
 
 	// Database: one transaction, all or nothing; the files are swapped in right before it commits.
 	var swap *bmgrSwap
-	if len(plan.Tables) == 0 {
+	if len(plan.Tables) == 0 && len(plan.Merge) == 0 {
 		if swap, err = s.bmgrSwapIn(ctx, j, plan.Groups, staged, roots); err != nil {
 			return fmt.Errorf("nothing was restored: %w", err)
 		}
@@ -907,19 +971,35 @@ func (s *Server) bmgrRunRestore(ctx context.Context, j *bmgrJob, req bmgrRestore
 			return err
 		}
 		var open []io.Closer
+		openEntry := func(name string) (io.Reader, error) {
+			f := byName[name]
+			if f == nil {
+				return nil, nil
+			}
+			rc, err := f.Open()
+			if err != nil {
+				return nil, err
+			}
+			open = append(open, rc)
+			return rc, nil
+		}
+		var merge []*bmgrContentMerge
+		for _, c := range plan.Merge {
+			merge = append(merge, m.contentMerge(c, openEntry))
+		}
+		dropped := int64(0)
 		err = bmgrRestoreDB(ctx, tx, sc, bmgrRestoreOpts{
-			Tables: plan.Tables, Columns: cols, OldURL: oldURL, NewURL: newURL, Me: req.Me,
+			Tables: plan.Tables, Columns: cols, OldURL: oldURL, NewURL: newURL, Me: req.Me, NewSite: newSite,
 			UsersOnly: m.UserMode == "roles" || m.UserMode == "ids",
-			Open: func(t string) (io.Reader, error) {
-				f := byName["database/"+t+".jsonl"]
-				if f == nil {
-					return nil, nil
+			Merge:     merge,
+			Open:      func(t string) (io.Reader, error) { return openEntry("database/" + t + ".jsonl") },
+			Repaired: func(fk bmgrFK, n int64) {
+				if fk.Rule != 'c' {
+					s.bmgrLog(j, "note: %d rows of %s lost their link (%s): the %s they point at are not on this site", n, fk.Child, fk.Col, fk.Parent)
+					return
 				}
-				rc, err := f.Open()
-				if err == nil {
-					open = append(open, rc)
-				}
-				return rc, err
+				dropped += n
+				s.bmgrWarn(j, "%d rows of %s were not restored: the %s they belong to (%s) are neither in the restored parts nor on this site", n, fk.Child, fk.Parent, fk.Col)
 			},
 			Progress:  func(i, n int, t string) { s.bmgrProgress(j, "Database: "+t, 5+i*55/max(n, 1)) },
 			LogWriter: func(msg string) { s.bmgrLog(j, "%s", msg) },
@@ -953,7 +1033,13 @@ func (s *Server) bmgrRunRestore(ctx context.Context, j *bmgrJob, req bmgrRestore
 		}
 		conn.Release()
 		s.bmgrLog(j, "database restored: %d tables", len(plan.Tables))
-		if plan.Tables["posts"] || plan.Tables["search_stem_state"] {
+		for _, c := range plan.Merge {
+			s.bmgrLog(j, "the posts and terms of %s were restored next to this site's other content", c.Label)
+		}
+		if dropped > 0 {
+			s.bmgrUpdate(j, func(j *bmgrJob) { j.Dropped = dropped })
+		}
+		if plan.Tables["posts"] || plan.Tables["search_stem_state"] || len(plan.Merge) > 0 {
 			if err := bmgrRebuildSearchStem(ctx, s.store.Pool); err != nil {
 				s.bmgrUpdate(j, func(j *bmgrJob) { j.Warnings++ })
 				s.bmgrLog(j, "WARNING: rebuilding the search index: %v (it is rebuilt when the site language changes)", err)
@@ -968,6 +1054,13 @@ func (s *Server) bmgrRunRestore(ctx context.Context, j *bmgrJob, req bmgrRestore
 		}
 		if err := s.settings.Load(ctx); err != nil {
 			slog.Warn("backup: reloading settings", "err", err)
+		}
+		if newSite {
+			if s.settings.Installed() {
+				_ = s.bmgrSyncSchedule(ctx, false)
+			} else {
+				s.bmgrWarn(j, "there is no site on this server yet and the restored parts lack the settings: finish with the installer or `pursae core install`")
+			}
 		}
 		s.sealStoredSecrets(ctx) // an archive from an older version may hold plain secrets
 		s.purgeAll(ctx)

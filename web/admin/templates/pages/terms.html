@@ -1,6 +1,6 @@
 {{define "admin/terms"}}{{template "admin-header" .}}{{with .Data}}
 <div class="wrap nosubsub">
-<h1 class="wp-heading-inline">{{.Labels.Name}}</h1>
+<h1 class="wp-heading-inline"{{if .Labels.Own}} translate="no"{{end}}>{{.Labels.Name}}</h1>
 {{if .Search}}<span class="subtitle">Search results for: <strong>{{.Search}}</strong></span>{{end}}
 <hr class="wp-header-end">
 {{template "notices" $}}
@@ -38,7 +38,7 @@
 	<label for="parent">{{.Labels.ParentLabel}}</label>
 	<select name="parent" id="parent" class="postform" aria-describedby="parent-description">
 		<option value="-1">None</option>
-		{{range .All}}<option class="level-{{.Depth}}" value="{{.ID}}">{{repeat "&nbsp;&nbsp;&nbsp;" .Depth | safe}}{{.Name}}</option>{{end}}
+		{{range .All}}<option class="level-{{.Depth}}" value="{{.ID}}" translate="no">{{repeat "&nbsp;&nbsp;&nbsp;" .Depth | safe}}{{.Name}}</option>{{end}}
 	</select>
 	<p id="parent-description">{{if eq .Labels.Tax "category"}}Categories, unlike tags, can have a hierarchy. You might have a Jazz category, and under that have children categories for Bebop and Big Band. Totally optional.{{else}}Assign a parent term to create a hierarchy. The term Jazz, for example, would be the parent of Bebop and Big Band.{{end}}</p>
 </div>{{end}}
@@ -101,9 +101,9 @@
 {{end}}{{template "admin-footer" .}}{{end}}
 
 {{define "terms-row"}}{{$d := .D}}{{with .R}}<tr id="tag-{{.ID}}" class="level-{{.Depth}}">
-		<th scope="row" class="check-column">{{if not .IsDefault}}<input type="checkbox" name="delete_tags[]" value="{{.ID}}" id="cb-select-{{.ID}}" /><label for="cb-select-{{.ID}}"><span class="screen-reader-text">Select {{.Name}}</span></label>{{end}}</th>
+		<th scope="row" class="check-column">{{if not .IsDefault}}<input type="checkbox" name="delete_tags[]" value="{{.ID}}" id="cb-select-{{.ID}}" /><label for="cb-select-{{.ID}}"><span class="screen-reader-text">Select <span translate="no">{{.Name}}</span></span></label>{{end}}</th>
 		<td class="name column-name has-row-actions column-primary" data-colname="Name"><strong>{{.Indent}}<a translate="no" class="row-title" href="{{.EditURL}}" aria-label="&#8220;{{.Name}}&#8221; (Edit)">{{.Name}}</a></strong><br />
-			<div class="hidden" id="inline_{{.ID}}"><div class="name">{{.Name}}</div><div class="slug">{{.Slug}}</div><div class="parent">{{.ParentID}}</div></div>
+			<div class="hidden" id="inline_{{.ID}}"><div class="name" translate="no">{{.Name}}</div><div class="slug">{{.Slug}}</div><div class="parent">{{.ParentID}}</div></div>
 			<div class="row-actions"><span class="edit"><a href="{{.EditURL}}" aria-label="Edit &#8220;{{.Name}}&#8221;">Edit</a> | </span><span class="inline hide-if-no-js"><button type="button" class="button-link editinline" aria-label="Quick edit &#8220;{{.Name}}&#8221; inline" aria-expanded="false">Quick&nbsp;Edit</button> | </span>{{if not .IsDefault}}<span class="delete"><a href="{{.DeleteURL}}" class="delete-tag aria-button-if-js" aria-label="Delete &#8220;{{.Name}}&#8221;" role="button">Delete</a>{{if .ViewURL}} | {{end}}</span>{{end}}{{if .ViewURL}}<span class="view"><a href="{{.ViewURL}}" aria-label="View &#8220;{{.Name}}&#8221; archive">View</a></span>{{end}}</div>
 			<button type="button" class="toggle-row"><span class="screen-reader-text">Show more details</span></button></td>
 		<td class="description column-description{{if index $d.Hidden "description"}} hidden{{end}}" data-colname="Description">{{if .Description}}<p>{{.Description}}</p>{{else}}<span aria-hidden="true">&#8212;</span><span class="screen-reader-text">No description</span>{{end}}</td>

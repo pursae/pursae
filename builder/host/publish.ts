@@ -95,13 +95,14 @@ export function buildPublishRequest(input: { doc: DocState; page: PageSettings }
 const byteLength = (s: string) => new TextEncoder().encode(s).length
 
 /** What the server removed, in plain language (keys: contract Stripped). */
-export function strippedText(k: Stripped | string): string {
+export function strippedText(k: Stripped | string, removed?: string[]): string {
   switch (k) {
     case 'html-sections':
       return tn("Your account can't publish custom code, so code sections were removed. An administrator can publish them for you.")
     case 'custom-css':
       return tn("Your account can't publish custom code, so your custom styles were removed. An administrator can publish them for you.")
     case 'markup':
+      if (removed?.length) return tn('For safety, this was taken out of the published page: {names}. Check the page.', { names: removed.join(', ') })
       return tn('Some content was tidied up for safety. Check the published page.')
     case 'css':
       return tn('Some styles were removed for safety. If something looks broken, ask your administrator.')
@@ -152,6 +153,45 @@ async function confirmReattach(ctx: PublishContext): Promise<void> {
   ctx.session.reattach = true
 }
 
+/**
+ * Buttons and links that go nowhere, by their text, in the order they appear. A dynamic one gets its
+ * address on the server (data-wb-*), an empty one is a named anchor.
+ */
+export function linksWithoutAddress(html: string): string[] {
+  const out = new Set<string>()
+  for (const m of html.matchAll(/<a(?=[\s>])([^>]*)>([\s\S]*?)<\/a>/g)) {
+    // A new widget's "#" is a link to nowhere too.
+    if (/\s(?:href(?!="#")|data-wb-(?!el\b)[\w-]+)(?:=|\s|$)/.test(m[1])) continue
+    const text = m[2]
+      .replace(/<[^>]*>/g, '')
+      .replace(/&(amp|lt|gt|quot|nbsp|#x27|#39);/g, (_, e: string) => ({ amp: '&', lt: '<', gt: '>', quot: '"', nbsp: ' ' })[e] ?? "'")
+      .replace(/\s+/g, ' ')
+      .trim()
+    if (text) out.add(text.length > 40 ? `${text.slice(0, 39)}…` : text)
+  }
+  return [...out]
+}
+
+/** Names the buttons that have no link before they go live; asks again only when the list changes. */
+async function confirmLinks(ctx: PublishContext, html: string): Promise<void> {
+  const names = linksWithoutAddress(html)
+  const key = names.join('\n')
+  if (!names.length || key === ctx.session.noLinks) return
+  const shown = names.slice(0, 5).map((n) => `“${n}”`).join(', ') + (names.length > 5 ? ' …' : '')
+  const choice = await ctx.ui.ask({
+    key: 'no-links',
+    tone: 'warning',
+    title: tn('Some buttons have no link'),
+    message: tn('Nothing happens when a visitor clicks these: {names}. Select a button and choose where it goes, or publish the page as it is.', { names: shown }),
+    actions: [
+      { id: 'back', label: tn('Go back and add links'), primary: true },
+      { id: 'publish', label: tn('Publish anyway') },
+    ],
+  })
+  if (choice !== 'publish') throw new PublishCancelled()
+  ctx.session.noLinks = key
+}
+
 export async function publishDocument(ctx: PublishContext, input: { doc: DocState; page: PageSettings }): Promise<PublishOutcome> {
   const { boot, rest, ui, session } = ctx
   if (session.stopped) {
@@ -173,6 +213,7 @@ export async function publishDocument(ctx: PublishContext, input: { doc: DocStat
     ui.showReload(tn('This editor is out of date. Reload it to publish; your changes are kept as a draft.'))
     throw new Error(tn('The editor is out of date. Reload it to publish.'))
   }
+  await confirmLinks(ctx, render.html)
 
   const scheduleAt = ctx.scheduleAt?.() ?? ''
   const status = publishStatus(boot, scheduleAt)
@@ -190,7 +231,7 @@ export async function publishDocument(ctx: PublishContext, input: { doc: DocStat
       const permalink = (isTemplate && ctx.previewUrl?.()) || out.permalink
       const stripped = Array.isArray(out.stripped) ? out.stripped : []
       if (stripped.length) {
-        ui.notify({ tone: 'warning', title: message, message: [...new Set(stripped.map(strippedText))].join(' ') })
+        ui.notify({ tone: 'warning', title: message, message: [...new Set(stripped.map((k) => strippedText(k, out.removed)))].join(' ') })
       }
       if (permalink) {
         ui.notify({ tone: 'success', message: `${message}.`, actions: [{ id: 'view', label: isTemplate ? t('Preview on the site') : tn('View page'), href: permalink, external: true }], timeout: 8000 })

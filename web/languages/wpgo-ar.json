@@ -3802,6 +3802,7 @@
  "Closed": "مغلق",
  "Closed: members cannot start new topics here": "مغلق: لا يمكن للأعضاء بدء مواضيع جديدة هنا",
  "Confirm your email": "أكّد بريدك الإلكتروني",
+ "[%s] Confirm your email": "[%s] أكّد بريدك الإلكتروني",
  "Confirmed the email address.": "تم تأكيد عنوان البريد الإلكتروني.",
  "Connect Google": "ربط Google",
  "Connect your Google account to log in with one click.": "اربط حسابك في Google لتسجيل الدخول بنقرة واحدة.",

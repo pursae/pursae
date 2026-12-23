@@ -61,6 +61,7 @@ var forumMessages = map[string]string{
 	"unsolved":      "The solution mark is removed.",
 	"subscribed":    "You will get an email when someone replies.",
 	"unsubscribed":  "You no longer follow this topic.",
+	"digest_off":    "You no longer get the weekly digest.",
 	"reported":      "Thanks. A moderator will look at it.",
 	"draft_saved":   "Your draft is saved.",
 	"draft_deleted": "Your draft is deleted.",

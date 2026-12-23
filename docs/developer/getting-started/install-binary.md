@@ -1,13 +1,14 @@
 ---
 title: Install the binary
-description: Install a prebuilt Pursae release (or build one from source) and run it as a systemd service against your own PostgreSQL.
+description: Install a prebuilt Pursae release (or build one from source) and run it as a systemd service with SQLite or your own PostgreSQL.
 weight: 30
 section: getting-started
 ---
 
-Pursae is one static binary with the admin, the editors and the bundled themes embedded. You need
-a **PostgreSQL 16 or 17** database that the configured user can create tables in (CI tests both;
-the compose file uses 17). Releases are built for Linux (amd64, arm64), macOS (Apple silicon,
+Pursae is one static binary with the admin, the editors and the bundled themes embedded. The
+site's database is either a **SQLite** file, which needs no server and is the first choice of the setup screen, or a
+**PostgreSQL 16 or 17** database that the configured user can create tables in (CI tests both; the
+compose file uses 17). Releases are built for Linux (amd64, arm64), macOS (Apple silicon,
 Intel) and Windows (amd64, arm64).
 
 ## Install a release
@@ -38,7 +39,7 @@ echo "$(grep " pursae-linux-$ARCH\$" SHA256SUMS | cut -d" " -f1)  pursae-linux-$
 ./pursae-linux-$ARCH/pursae version
 ```
 
-(On macOS: `shasum -a 256 --check` in place of `sha256sum --check`.) Run steps 1 and 2 in the same
+(On macOS: `shasum -a 256 --check` in place of `sha256sum --check`, and see [macOS](#macos) below.) Run steps 1 and 2 in the same
 shell: step 2 installs from this directory.
 
 ### 2. User and directories
@@ -140,6 +141,19 @@ service in place; migrations run on start. If the new version does not start, th
 the previous binary back. To update by hand, verify the new release as in step 1, then
 `sudo install -o pursae -g pursae -m 0755 pursae-linux-$ARCH/pursae /opt/pursae/bin/pursae` and
 `sudo systemctl restart pursae`. See [upgrading](upgrading.md).
+
+### macOS
+
+The macOS binaries are not signed with an Apple Developer ID yet. Downloaded with `curl` as above they run as they
+are. An archive downloaded with a browser carries macOS' quarantine mark, and Gatekeeper then refuses the
+binary ("cannot be opened because Apple cannot check it…"). Check the download against `SHA256SUMS` first, then
+allow this one file:
+
+```bash
+xattr -d com.apple.quarantine pursae-darwin-arm64/pursae
+```
+
+or open System Settings › Privacy & Security after the refusal and click **Open Anyway**.
 
 ### Uninstall
 

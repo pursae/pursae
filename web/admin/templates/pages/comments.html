@@ -1,6 +1,6 @@
 {{define "admin/comments-list"}}{{template "admin-header" .}}{{with .Data}}
 <div class="wrap">
-<h1 class="wp-heading-inline">{{if .PostTitle}}Comments on &#8220;{{.PostTitle}}&#8221;{{else}}Comments{{end}}</h1>
+<h1 class="wp-heading-inline">{{if .PostTitle}}Comments on &#8220;<span translate="no">{{.PostTitle}}</span>&#8221;{{else}}Comments{{end}}</h1>
 {{if .Search}}<span class="subtitle">Search results for: <strong>{{.Search}}</strong></span>{{end}}
 <hr class="wp-header-end">
 {{template "notices" $}}
@@ -53,14 +53,14 @@
 	<br class="clear" />
 </div>
 </form>
-{{if .Rows}}{{if .CanModerate}}{{template "comment-reply" .}}{{end}}{{end}}
+{{if .Rows}}{{template "comment-undo" .}}{{if .CanModerate}}{{template "comment-reply" .}}{{end}}{{end}}
 <div id="ajax-response"></div>
 </div>
 {{end}}{{template "admin-footer" .}}{{end}}
 
 {{define "comment-row"}}{{$d := .D}}{{with .R}}<tr id="comment-{{.ID}}" class="{{.Class}}">
 	<th scope="row" class="check-column">{{if .CanEdit}}<input id="cb-select-{{.ID}}" type="checkbox" name="delete_comments[]" value="{{.ID}}" /><label for="cb-select-{{.ID}}"><span class="screen-reader-text">Select comment</span></label>{{end}}</th>
-	<td class="author column-author{{if index $d.Hidden "author"}} hidden{{end}}" data-colname="Author"><strong>{{.Avatar}} {{.AuthorName}}</strong><br />
+	<td class="author column-author{{if index $d.Hidden "author"}} hidden{{end}}" data-colname="Author"><strong translate="no">{{.Avatar}} {{.AuthorName}}</strong><br />
 		{{if .AuthorHost}}<a href="{{.AuthorURL}}">{{.AuthorHost}}</a><br />{{end}}
 		{{if .AuthorEmail}}<a href="mailto:{{.AuthorEmail}}">{{.AuthorEmail}}</a><br />{{end}}
 		{{if .AuthorIP}}<a href="/wp-admin/edit-comments?s={{.AuthorIP}}&amp;mode=detail">{{.AuthorIP}}</a>{{end}}</td>
@@ -70,16 +70,25 @@
 		{{if .CanEdit}}<div id="inline-{{.ID}}" class="hidden">
 			<textarea class="comment" rows="1" cols="1">{{.RawContent}}</textarea>
 			<div class="author-email">{{.AuthorEmail}}</div>
-			<div class="author">{{.AuthorName}}</div>
+			<div class="author" translate="no">{{.AuthorName}}</div>
 			<div class="author-url">{{.AuthorURL}}</div>
 			<div class="comment_status">{{.StatusFlag}}</div>
 		</div>{{end}}
 		{{.Actions}}
 		<button type="button" class="toggle-row"><span class="screen-reader-text">Show more details</span></button>
 	</td>
-	<td class="response column-response{{if index $d.Hidden "response"}} hidden{{end}}" data-colname="In response to"><div class="response-links"><a href="{{.PostEditURL}}" class="comments-edit-item-link">{{.PostTitle}}</a><a href="{{.PostURL}}" class="comments-view-item-link">View Post</a><span class="post-com-count-wrapper post-com-count-{{.PostID}}"><a href="/wp-admin/edit-comments?p={{.PostID}}&amp;comment_status=approved" class="post-com-count post-com-count-approved"><span class="comment-count-approved" aria-hidden="true">{{.PostCount}}</span><span class="screen-reader-text">{{.PostCount}} approved comments</span></a></span></div></td>
+	<td class="response column-response{{if index $d.Hidden "response"}} hidden{{end}}" data-colname="In response to"><div class="response-links"><a href="{{.PostEditURL}}" class="comments-edit-item-link" translate="no">{{.PostTitle}}</a><a href="{{.PostURL}}" class="comments-view-item-link">View Post</a><span class="post-com-count-wrapper post-com-count-{{.PostID}}"><a href="/wp-admin/edit-comments?p={{.PostID}}&amp;comment_status=approved" class="post-com-count post-com-count-approved"><span class="comment-count-approved" aria-hidden="true">{{.PostCount}}</span><span class="screen-reader-text">{{.PostCount}} approved comments</span></a></span></div></td>
 	<td class="date column-date{{if index $d.Hidden "date"}} hidden{{end}}" data-colname="Submitted on"><div class="submitted-on">{{if .Permalink}}<a href="{{.Permalink}}">{{.Date}}</a>{{else}}{{.Date}}{{end}}</div></td>
 </tr>{{end}}{{end}}
+
+{{/* wp_comment_trashnotice(): what edit-comments.js puts in the place of a trashed or spammed comment. */}}
+{{define "comment-undo"}}<div class="hidden" id="trash-undo-holder">
+	<div class="trash-undo-inside"><span>Comment by <strong translate="no"></strong> moved to the Trash.</span> <span class="undo untrash"><a href="#">Undo</a></span></div>
+</div>
+<div class="hidden" id="spam-undo-holder">
+	<div class="spam-undo-inside"><span>Comment by <strong translate="no"></strong> marked as spam.</span> <span class="undo unspam"><a href="#">Undo</a></span></div>
+</div>
+{{end}}
 
 {{/* wp_comment_reply(): the hidden reply / quick edit row admin-comments.js moves under a comment. */}}
 {{define "comment-reply"}}<form method="get">
@@ -206,7 +215,7 @@
 				</div>
 				<div class="misc-pub-section curtime misc-pub-curtime"><span id="timestamp">{{safe .DateLabel}}</span>
 					<div style="margin-top:6px"><input type="date" name="comment_date" value="{{.DateInput}}" /> <input type="time" name="comment_time" value="{{.TimeInput}}" /></div></div>
-				<div class="misc-pub-section misc-pub-response-to">In response to: <b><a href="{{.PostURL}}">{{.PostTitle}}</a></b></div>
+				<div class="misc-pub-section misc-pub-response-to">In response to: <b><a href="{{.PostURL}}" translate="no">{{.PostTitle}}</a></b></div>
 			</div>
 			<div class="clear"></div>
 		</div>
@@ -222,4 +231,27 @@
 </div>
 </div>
 </form>
+{{end}}{{template "admin-footer" .}}{{end}}
+
+{{define "admin/comment-confirm"}}{{template "admin-header" .}}{{with .Data}}
+<div class="wrap">
+<h1>Moderate Comment</h1>
+{{template "notices" $}}
+{{if eq .Current "approved"}}<div class="notice notice-info"><p>This comment is currently approved.</p></div>{{else if eq .Current "spam"}}<div class="notice notice-info"><p>This comment is currently marked as spam.</p></div>{{else if eq .Current "trash"}}<div class="notice notice-info"><p>This comment is currently in the Trash.</p></div>{{end}}
+<div id="message" class="notice notice-warning"><p><strong>Caution:</strong> <span>{{.Lead}}</span></p></div>
+<table class="form-table comment-ays" role="presentation">
+<tr><th scope="row">Author</th><td translate="no">{{.C.AuthorName}}</td></tr>
+{{if .C.AuthorEmail}}<tr><th scope="row">Email</th><td translate="no">{{.C.AuthorEmail}}</td></tr>{{end}}
+{{if .C.AuthorURL}}<tr><th scope="row">URL</th><td translate="no">{{.C.AuthorURL}}</td></tr>{{end}}
+<tr><th scope="row">In response to</th><td>{{if .PostURL}}<a href="{{.PostURL}}" translate="no">{{.PostTitle}}</a>{{else}}<span translate="no">{{.PostTitle}}</span>{{end}}</td></tr>
+<tr><th scope="row">Submitted on</th><td>{{.Date}}</td></tr>
+<tr><th scope="row">Comment</th><td class="comment-content" style="white-space:pre-wrap" translate="no">{{.C.Content}}</td></tr>
+</table>
+<form action="/wp-admin/comment" method="get" class="comment-ays-submit">
+<p><input type="submit" class="button button-primary" value="{{.Button}}" /> <a class="button-cancel" href="/wp-admin/edit-comments">Cancel</a></p>
+<input type="hidden" name="_wpnonce" value="{{.Nonce}}" />
+<input type="hidden" name="action" value="{{.Action}}" />
+<input type="hidden" name="c" value="{{.C.ID}}" />
+</form>
+</div>
 {{end}}{{template "admin-footer" .}}{{end}}

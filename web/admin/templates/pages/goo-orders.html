@@ -35,7 +35,7 @@
 <table class="wp-list-table widefat fixed striped table-view-list orders wc-orders-list-table wc-orders-list-table-shop_order">
 <thead><tr>
 <td id="cb" class="manage-column column-cb check-column"><input id="cb-select-all-1" type="checkbox"><label for="cb-select-all-1"><span class="screen-reader-text">Select All</span></label></td>
-<th scope="col" id="order_number" class="manage-column column-order_number column-primary">Order</th>
+<th scope="col" id="order_number" class="manage-column column-order_number column-primary" data-l10n="woocommerce">Order</th>
 <th scope="col" id="order_date" class="manage-column column-order_date">Date</th>
 <th scope="col" id="order_status" class="manage-column column-order_status">Status</th>
 <th scope="col" id="billing_address" class="manage-column column-billing_address">Billing</th>
@@ -47,18 +47,18 @@
 {{range .Rows}}
 <tr id="order-{{.ID}}" class="order-{{.ID}} type-shop_order status-{{.Status}}">
 <th scope="row" class="check-column"><input id="cb-select-{{.ID}}" type="checkbox" name="id[]" value="{{.ID}}"><label for="cb-select-{{.ID}}"><span class="screen-reader-text">Select order #{{.Number}}</span></label></th>
-<td class="order_number column-order_number has-row-actions column-primary" data-colname="Order">
+<td class="order_number column-order_number has-row-actions column-primary" data-colname="Order" data-l10n="woocommerce">
 <a href="#" class="order-preview" data-order-id="{{.ID}}" title="Preview">Preview</a>
-<a href="{{.EditURL}}" class="order-view"><strong>#{{.Number}} {{.Name}}</strong></a>
+<a href="{{.EditURL}}" class="order-view"><strong translate="no">#{{.Number}} {{.Name}}</strong></a>
 <div class="row-actions">{{if .Trashed}}<span class="untrash"><a href="/wp-admin/goocommerce?page=orders&amp;action=untrash&amp;id={{.ID}}&amp;_wpnonce={{$.Data.Nonce}}">Restore</a> | </span><span class="delete"><a class="submitdelete" href="/wp-admin/goocommerce?page=orders&amp;action=delete&amp;id={{.ID}}&amp;_wpnonce={{$.Data.Nonce}}">Delete permanently</a></span>{{else}}<span class="edit"><a href="{{.EditURL}}">Edit</a> | </span><span class="trash"><a class="submitdelete" href="/wp-admin/goocommerce?page=orders&amp;action=trash&amp;id={{.ID}}&amp;_wpnonce={{$.Data.Nonce}}">Trash</a></span>{{end}}</div>
 <button type="button" class="toggle-row"><span class="screen-reader-text">Show more details</span></button>
 <template id="goo-order-preview-{{.ID}}">{{template "goo-store-order-preview" .}}</template>
 </td>
 <td class="order_date column-order_date" data-colname="Date"><time datetime="{{.DateISO}}" title="{{.DateFull}}">{{.Date}}</time></td>
 <td class="order_status column-order_status" data-colname="Status">{{template "goo-store-status-mark" .}}</td>
-<td class="billing_address column-billing_address" data-colname="Billing">{{if .Billing}}{{.Billing}}{{else}}&ndash;{{end}}{{if .Via}}<span class="description">via {{.Via}}</span>{{end}}</td>
-<td class="shipping_address column-shipping_address" data-colname="Ship to">{{if .ShipTo}}{{.ShipTo}}{{if .ShipVia}}<span class="description">via {{.ShipVia}}</span>{{end}}{{else}}&ndash;{{end}}</td>
-<td class="order_total column-order_total" data-colname="Total"><span class="tips">{{.Total}}</span>{{if .Via}}<span class="description">via {{.Via}}</span>{{end}}</td>
+<td class="billing_address column-billing_address" data-colname="Billing">{{if .Billing}}<span translate="no">{{.Billing}}</span>{{else}}&ndash;{{end}}{{if .ViaText}}<span class="description" translate="no">{{.ViaText}}</span>{{end}}</td>
+<td class="shipping_address column-shipping_address" data-colname="Ship to">{{if .ShipTo}}<span translate="no">{{.ShipTo}}</span>{{if .ShipViaText}}<span class="description" translate="no">{{.ShipViaText}}</span>{{end}}{{else}}&ndash;{{end}}</td>
+<td class="order_total column-order_total" data-colname="Total"><span class="tips">{{.Total}}</span>{{if .ViaText}}<span class="description" translate="no">{{.ViaText}}</span>{{end}}</td>
 <td class="wc_actions column-wc_actions" data-colname="Actions"><p>{{$row := .}}{{range .Actions}}<a class="button wc-action-button wc-action-button-{{.URL}} {{.URL}}" href="/wp-admin/goocommerce?page=orders&amp;action=mark_status&amp;status={{.URL}}&amp;id={{$row.ID}}&amp;_wpnonce={{$.Data.Nonce}}" aria-label="{{.Label}}">{{.Label}}</a>{{end}}</p></td>
 </tr>
 {{else}}
@@ -67,7 +67,7 @@
 </tbody>
 <tfoot><tr>
 <td class="manage-column column-cb check-column"><input id="cb-select-all-2" type="checkbox"><label for="cb-select-all-2"><span class="screen-reader-text">Select All</span></label></td>
-<th scope="col" class="manage-column column-order_number column-primary">Order</th>
+<th scope="col" class="manage-column column-order_number column-primary" data-l10n="woocommerce">Order</th>
 <th scope="col" class="manage-column column-order_date">Date</th>
 <th scope="col" class="manage-column column-order_status">Status</th>
 <th scope="col" class="manage-column column-billing_address">Billing</th>
@@ -96,15 +96,15 @@
 
 {{define "goo-store-order-preview"}}<h1>Order #{{.Number}}</h1>{{template "goo-store-status-mark" .}}
 <div class="wc-order-preview-addresses">
-<div class="wc-order-preview-address"><h2>Billing details</h2>{{if .Billing}}{{.Billing}}{{else}}N/A{{end}}
-{{if .Email}}<strong>Email</strong><a href="mailto:{{.Email}}">{{.Email}}</a>{{end}}
-{{if .Phone}}<strong>Phone</strong><a href="tel:{{.Phone}}">{{.Phone}}</a>{{end}}
+<div class="wc-order-preview-address"><h2>Billing details</h2>{{if .Billing}}<span translate="no">{{.Billing}}</span>{{else}}N/A{{end}}
+{{if .Email}}<strong>Email</strong><a href="mailto:{{.Email}}" translate="no">{{.Email}}</a>{{end}}
+{{if .Phone}}<strong>Phone</strong><a href="tel:{{.Phone}}" translate="no">{{.Phone}}</a>{{end}}
 {{if .Via}}<strong>Payment via</strong>{{.Via}}{{end}}</div>
-{{if .ShipTo}}<div class="wc-order-preview-address"><h2>Shipping details</h2>{{.ShipTo}}{{if .ShipVia}}<strong>Shipping method</strong>{{.ShipVia}}{{end}}</div>{{end}}
-{{if .Note}}<div class="wc-order-preview-note"><strong>Note</strong>{{.Note}}</div>{{end}}
+{{if .ShipTo}}<div class="wc-order-preview-address"><h2>Shipping details</h2><span translate="no">{{.ShipTo}}</span>{{if .ShipVia}}<strong>Shipping method</strong><span translate="no">{{.ShipVia}}</span>{{end}}</div>{{end}}
+{{if .Note}}<div class="wc-order-preview-note"><strong>Note</strong><span translate="no">{{.Note}}</span></div>{{end}}
 </div>
 <div class="wc-order-preview-table-wrapper"><table cellspacing="0" class="wc-order-preview-table">
 <thead><tr><th class="wc-order-preview-table__column--product">Product</th><th class="wc-order-preview-table__column--quantity">Quantity</th><th class="wc-order-preview-table__column--tax">Tax</th><th class="wc-order-preview-table__column--total">Total</th></tr></thead>
-<tbody>{{range .Items}}<tr class="wc-order-preview-table__item"><td class="wc-order-preview-table__column--product">{{.Name}}{{if .Meta}}<div class="wc-order-item-meta">{{.Meta}}</div>{{end}}</td><td class="wc-order-preview-table__column--quantity">{{.Qty}}</td><td class="wc-order-preview-table__column--tax">{{.Tax}}</td><td class="wc-order-preview-table__column--total">{{.Total}}</td></tr>{{end}}</tbody>
+<tbody>{{range .Items}}<tr class="wc-order-preview-table__item"><td class="wc-order-preview-table__column--product"><span translate="no">{{.Name}}</span>{{if .Meta}}<div class="wc-order-item-meta" translate="no">{{.Meta}}</div>{{end}}</td><td class="wc-order-preview-table__column--quantity">{{.Qty}}</td><td class="wc-order-preview-table__column--tax">{{.Tax}}</td><td class="wc-order-preview-table__column--total">{{.Total}}</td></tr>{{end}}</tbody>
 </table></div>
 <footer><div class="inner"><a class="button button-primary button-large" aria-label="Edit this order" href="{{.EditURL}}">Edit</a></div></footer>{{end}}

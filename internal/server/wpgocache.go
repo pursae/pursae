@@ -163,7 +163,7 @@ func (s *Server) configureCache() {
 		}
 	}
 	c := cache.New(s.cacheConfig(), cache.Options{LoginCookie: auth.CookieName, Logger: slog.Default(),
-		OnPurge: s.onCachePurge, TrustForwarded: s.protoTrusted, CSPMode: s.cspCacheState}) // the other instances purge too (wpgocache_sync.go)
+		OnPurge: s.onCachePurge, TrustForwarded: s.protoTrusted, CSPMode: s.cspCacheState, OnNotFound: s.seogoCached404}) // the other instances purge too (wpgocache_sync.go)
 	s.dropCacheOfOtherCore(c)
 	s.cache.Store(&pageCache{c: c, h: c.Middleware(s.appHandler())})
 	s.cfSyncRule() // the Cloudflare rule lists the same exclusions (wpgocache_cloudflare.go)
@@ -425,6 +425,7 @@ type cacheScreen struct {
 	Server     string
 	ServerOpts []choice
 	TopTags    []tagCount
+	Version    string
 	ProxyWarn  string
 	CF         *cfScreenData
 }
@@ -508,6 +509,7 @@ func (s *Server) pluginAdmin(c *gin.Context) {
 			}
 		}
 	}
+	d.Version = builtinPluginVersion
 	for _, o := range [][2]string{{"auto", "Auto-detect (LiteSpeed headers only when LiteSpeed is in front)"}, {"litespeed", "LiteSpeed / OpenLiteSpeed"},
 		{"nginx", "nginx (fastcgi/proxy cache)"}, {"generic", "Generic CDN or proxy (Cache-Control, Surrogate-Key)"}, {"none", "None: cache inside Pursae only"}} {
 		d.ServerOpts = append(d.ServerOpts, choice{Value: o[0], Label: o[1], Checked: o[0] == d.Server})

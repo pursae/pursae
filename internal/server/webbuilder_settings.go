@@ -11,6 +11,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"wpgo/internal/i18n"
 	"wpgo/internal/webbuilder"
 )
 
@@ -112,11 +113,21 @@ func (s *Server) wbEnabledType(typ string) bool {
 // switch back. Deactivation moves a site still on Hello Pursae back to that theme (the default theme
 // when it is gone); a site whose theme the user changed in between keeps it.
 func (s *Server) wbSetActive(ctx context.Context, on bool) error {
+	return s.wbSwitchActive(ctx, on, false)
+}
+
+// wbSwitchActive is wbSetActive; with keepTheme an activation leaves the site's theme alone (the owner
+// said so on the Plugins screen, webbuilder_ask.go).
+func (s *Server) wbSwitchActive(ctx context.Context, on, keepTheme bool) error {
 	was := s.wbOn()
 	if err := s.settings.Set(ctx, map[string]any{webbuilder.PluginOption: on}); err != nil {
 		return err
 	}
-	if on && !was {
+	if on && !was && keepTheme {
+		if err := s.settings.Set(ctx, map[string]any{wbHelloOfferedOption: true}); err != nil { // asked and answered
+			log.Printf("web builder: %v", err)
+		}
+	} else if on && !was {
 		s.wbSwitchToHello(ctx)
 	} else if !on && was {
 		s.wbSwitchBack(ctx)
@@ -271,6 +282,7 @@ func (s *Server) wbThemeNoticeAction(c *gin.Context) {
 			return
 		}
 		s.wbSwitchToHello(ctx)
+		s.wbReadyParts(c) // the header and footer an activation that kept the theme left out
 	default:
 		c.String(http.StatusBadRequest, "Unknown action.")
 		return
@@ -380,28 +392,31 @@ func (s *Server) wbOutdatedPages(ctx context.Context) ([]wbOutdatedPage, int, er
 
 // wbSettingsData is the template data of Settings › Web Builder.
 type wbSettingsData struct {
-	Nonce           string
-	OptionPage      string
-	Types           []wbTypeChoice
-	Outdated        []wbOutdatedPage
-	OutdatedTotal   int
-	OutdatedMore    bool
-	OutdatedErr     bool
-	RendererVersion int
-	RevisionsKeep   int
-	FormTo, FormCc  string
-	FormSuccess     string
-	FormError       string
-	FormRedirect    string
-	FormStore       bool
-	FormWebhooks    string
-	FormSecretSet   bool // the secret itself is never printed
-	FormLists       []wbFormListRow
-	RegenerateURL   string
-	TokenFields     []wbTokenField
-	Submissions     []wbSubmissionRow
-	SubmissionTotal int
-	SubmissionMore  bool
+	Nonce              string
+	OptionPage         string
+	Types              []wbTypeChoice
+	Outdated           []wbOutdatedPage
+	OutdatedTotal      int
+	OutdatedMore       bool
+	OutdatedErr        bool
+	RendererVersion    int
+	RevisionsKeep      int
+	FormTo, FormCc     string
+	FormSuccess        string
+	FormError          string
+	FormRedirect       string
+	FormStore          bool
+	FormWebhooks       string
+	FormSecretSet      bool // the secret itself is never printed
+	FormLists          []wbFormListRow
+	RegenerateURL      string
+	TokenFields        []wbTokenField
+	Brand              string // the site style's brand colour, what Primary is while it is empty
+	Submissions        []wbSubmissionRow
+	SubmissionTotal    int
+	SubmissionMore     bool
+	SubmissionSpam     int  // how many look like spam
+	SubmissionSpamView bool // the list shows those
 }
 
 // wbFormListRow is one mailing list provider on the screen.
@@ -442,6 +457,9 @@ func (s *Server) wbSettingsScreen(c *gin.Context) {
 	}
 	d.RegenerateURL = wbSettingsURL + "&regenerate-frame=1"
 	d.TokenFields = s.wbTokenFields()
+	if st := s.wbSiteStyle(); st != nil {
+		d.Brand = st.Brand
+	}
 	s.wbLoadSubmissions(c, &d)
 	var err error
 	if d.Outdated, d.OutdatedTotal, err = s.wbOutdatedPages(ctx); err != nil {
@@ -452,8 +470,22 @@ func (s *Server) wbSettingsScreen(c *gin.Context) {
 	if c.Query("submissions-deleted") != "" {
 		notices = append(notices, notice{Type: "success", Message: "<strong>Submissions deleted.</strong>", Dismissible: true})
 	}
-	if c.Query("settings-updated") == "true" {
-		notices = append(notices, notice{Type: "success", Message: "<strong>Settings saved.</strong>", Dismissible: true})
+	if c.Query("submissions-not-spam") != "" {
+		notices = append(notices, notice{Type: "success", Message: "<strong>Moved to the messages and passed on as if they had just arrived.</strong>", Dismissible: true})
+	}
+	if c.Query("tokens-invalid") != "" {
+		var bad []string
+		sent := strings.Split(c.Query("tokens-invalid"), ",")
+		for _, f := range d.TokenFields {
+			if slices.Contains(sent, strings.TrimPrefix(f.CSSVar, "--wb-")) {
+				bad = append(bad, s.__(c, f.Label))
+			}
+		}
+		if len(bad) > 0 {
+			notices = append(notices, notice{Type: "warning", Dismissible: true, Message: template.HTML(template.HTMLEscapeString(
+				i18n.Sprintf(s.__(c, "Settings saved, except: %s"), strings.Join(bad, ", ")) + ". " +
+					s.__(c, "A color is written as #2271b1, rgb(34, 113, 177) or a CSS color name; a font as its name.")))})
+		}
 	}
 	s.adminPage(c, "options-general?page="+wbSettingsPage, "Web Builder Settings", "settings_page_"+wbSettingsPage,
 		"admin/web-builder-settings", d, notices...)
@@ -518,16 +550,32 @@ func (s *Server) wbSettingsSave(c *gin.Context) {
 		return
 	}
 	tok := s.wbSiteTokens() // the screen has the base colours and fonts only; the editor's dialog has the rest
+	// A value that is no colour or font: the stored one stays and the screen says so.
+	var bad []string
 	for _, k := range wbTokenColors {
-		tok.Colors[k] = c.PostForm("wb_token_color_" + k)
+		v := strings.TrimSpace(c.PostForm("wb_token_color_" + k))
+		if _, ok := wbTokenColor(v); !ok && v != "" {
+			bad = append(bad, "color-"+k)
+			continue
+		}
+		tok.Colors[k] = v
 	}
 	for _, k := range wbTokenFonts {
-		tok.Fonts[k] = c.PostForm("wb_token_font_" + k)
+		v := strings.TrimSpace(c.PostForm("wb_token_font_" + k))
+		if _, ok := wbTokenFont(v); !ok && v != "" {
+			bad = append(bad, "font-"+k)
+			continue
+		}
+		tok.Fonts[k] = v
 	}
 	if err := s.wbSetTokens(ctx, tok); err != nil {
 		c.String(http.StatusInternalServerError, internalError(c, err))
 		return
 	}
 	s.purgeAll(ctx) // the toolbar's "Edit with Pursae Web Builder" and built pages follow the types
-	c.Redirect(http.StatusFound, wbSettingsURL+"&settings-updated=true")
+	dest := wbSettingsURL + "&settings-updated=true"
+	if len(bad) > 0 {
+		dest = wbSettingsURL + "&tokens-invalid=" + strings.Join(bad, ",")
+	}
+	c.Redirect(http.StatusFound, dest)
 }

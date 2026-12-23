@@ -44,17 +44,29 @@ func (s *Server) wpHead(c *gin.Context, q *siteQuery, lb *links.Builder, adminBa
 	} else {
 		sb.WriteString("<meta name='robots' content='noindex, nofollow' />\n")
 	}
-	fmt.Fprintf(&sb, "<link rel=\"alternate\" type=\"application/rss+xml\" title=\"%s &raquo; Feed\" href=\"%s\" />\n", site, html.EscapeString(lb.FeedLink("")))
+	fmt.Fprintf(&sb, "<link rel=\"alternate\" type=\"application/rss+xml\" title=\"%s\" href=\"%s\" />\n", s.frontEf(c, "%1$s %2$s Feed", site, "&raquo;"), html.EscapeString(lb.FeedLink("")))
 	if !s.commentsOff() { // no comment feeds while comments are off site-wide
-		fmt.Fprintf(&sb, "<link rel=\"alternate\" type=\"application/rss+xml\" title=\"%s &raquo; Comments Feed\" href=\"%s\" />\n", site, html.EscapeString(lb.FeedLink("comments_rss2")))
+		fmt.Fprintf(&sb, "<link rel=\"alternate\" type=\"application/rss+xml\" title=\"%s\" href=\"%s\" />\n", s.frontEf(c, "%1$s %2$s Comments Feed", site, "&raquo;"), html.EscapeString(lb.FeedLink("comments_rss2")))
 	}
 	if (q.Kind == "single" || q.Kind == "page") && q.Post != nil && !s.commentsOff() && (s.commentsOpen(q.Post) || q.Post.PingStatus == "open" || q.Post.CommentCount > 0) {
-		fmt.Fprintf(&sb, "<link rel=\"alternate\" type=\"application/rss+xml\" title=\"%s &raquo; %s Comments Feed\" href=\"%s\" />\n",
-			site, html.EscapeString(q.Post.Title), html.EscapeString(lb.PostCommentsFeed(q.Post)))
+		fmt.Fprintf(&sb, "<link rel=\"alternate\" type=\"application/rss+xml\" title=\"%s\" href=\"%s\" />\n",
+			s.frontEf(c, "%1$s %2$s %3$s Comments Feed", site, "&raquo;", html.EscapeString(q.Post.Title)), html.EscapeString(lb.PostCommentsFeed(q.Post)))
 	}
 	if q.Term != nil {
-		fmt.Fprintf(&sb, "<link rel=\"alternate\" type=\"application/rss+xml\" title=\"%s &raquo; %s %s Feed\" href=\"%s\" />\n",
-			site, html.EscapeString(q.Term.Name), map[string]string{"category": "Category", "post_tag": "Tag"}[q.Term.Taxonomy],
+		format, args := "%1$s %2$s %3$s %4$s Feed", []string{site, "&raquo;", html.EscapeString(q.Term.Name)}
+		switch q.Term.Taxonomy {
+		case "category":
+			format = "%1$s %2$s %3$s Category Feed"
+		case "post_tag":
+			format = "%1$s %2$s %3$s Tag Feed"
+		default:
+			label := ""
+			if d := siteTaxonomy(q.Term.Taxonomy); d != nil {
+				label = d.label("singular_name")
+			}
+			args = append(args, html.EscapeString(label))
+		}
+		fmt.Fprintf(&sb, "<link rel=\"alternate\" type=\"application/rss+xml\" title=\"%s\" href=\"%s\" />\n", s.frontEf(c, format, args...),
 			html.EscapeString(strings.TrimSuffix(lb.TermLink(q.Term), "/")+"/feed/"))
 	}
 	if adminBar {
@@ -204,7 +216,8 @@ func (s *Server) webFileMemoable(name string) bool {
 	return base == web.FS("") // the embed.FS value; comparing it with another type is false, not a panic
 }
 
-// frontAdminBar is the toolbar shown on the site to logged-in users (wp_admin_bar_render()).
+// frontAdminBar is the toolbar shown on the site to logged-in users (wp_admin_bar_render()), in the
+// language the user has in the admin.
 func (s *Server) frontAdminBar(c *gin.Context, q *siteQuery, lb *links.Builder, u *store.User) template.HTML {
 	esc := html.EscapeString
 	site := esc(s.settings.String("blogname"))
@@ -222,7 +235,7 @@ func (s *Server) frontAdminBar(c *gin.Context, q *siteQuery, lb *links.Builder, 
 		initial = `<span class="pm-site-initial" aria-hidden="true">` + esc(siteInitial(s.settings.String("blogname"))) + `</span>`
 	}
 	sb.WriteString(`<li role='group' id='wp-admin-bar-wp-logo'><a class='ab-item' role="menuitem" href='/wp-admin/about'><span class="ab-icon" aria-hidden="true"></span>` + brand + `<span class="screen-reader-text">About Pursae</span></a></li>`)
-	fmt.Fprintf(&sb, `<li role='group' id='wp-admin-bar-site-name' class="menupop"><a class='ab-item' role="menuitem" aria-expanded="false" href='/wp-admin/'>%s%s</a><div class="ab-sub-wrapper"><ul role='menu' id='wp-admin-bar-site-name-default' class="ab-submenu">`, initial, site)
+	fmt.Fprintf(&sb, `<li role='group' id='wp-admin-bar-site-name' class="menupop"><a class='ab-item' role="menuitem" aria-expanded="false" href='/wp-admin/'>%s<span translate="no">%s</span></a><div class="ab-sub-wrapper"><ul role='menu' id='wp-admin-bar-site-name-default' class="ab-submenu">`, initial, site)
 	if u.Can("read", nil) {
 		sb.WriteString(`<li role='group' id='wp-admin-bar-dashboard'><a class='ab-item' role="menuitem" href='/wp-admin/'>Dashboard</a></li>`)
 	}
@@ -252,7 +265,7 @@ func (s *Server) frontAdminBar(c *gin.Context, q *siteQuery, lb *links.Builder, 
 	if u.Can("moderate_comments", nil) {
 		var pending int
 		_ = s.store.Pool.QueryRow(c, `SELECT count(*) FROM comments WHERE status='pending'`).Scan(&pending)
-		fmt.Fprintf(&sb, `<li role='group' id='wp-admin-bar-comments'><a class='ab-item' role="menuitem" href='/wp-admin/edit-comments'><span class="ab-icon" aria-hidden="true"></span><span class="ab-label awaiting-mod pending-count count-%d" aria-hidden="true">%d</span><span class="screen-reader-text comments-in-moderation-text">%d Comments in moderation</span></a></li>`, pending, pending, pending)
+		fmt.Fprintf(&sb, `<li role='group' id='wp-admin-bar-comments'><a class='ab-item' role="menuitem" href='/wp-admin/edit-comments'><span class="ab-icon" aria-hidden="true"></span><span class="ab-label awaiting-mod pending-count count-%d" aria-hidden="true">%d</span><span class="screen-reader-text comments-in-moderation-text">%s</span></a></li>`, pending, pending, moderationText(pending))
 	}
 	if u.Can("edit_posts", nil) {
 		sb.WriteString(`<li role='group' id='wp-admin-bar-new-content' class="menupop"><a class='ab-item' role="menuitem" aria-expanded="false" href='/wp-admin/post-new'><span class="ab-icon" aria-hidden="true"></span><span class="ab-label">New</span></a><div class="ab-sub-wrapper"><ul role='menu' id='wp-admin-bar-new-content-default' class="ab-submenu"><li role='group' id='wp-admin-bar-new-post'><a class='ab-item' role="menuitem" href='/wp-admin/post-new'>Post</a></li>`)
@@ -282,8 +295,8 @@ func (s *Server) frontAdminBar(c *gin.Context, q *siteQuery, lb *links.Builder, 
 	sb.WriteString(s.pllVisualAdminBarNode(c, u)) // Pursae Multi Language: Translate Page (golylang_visual.go)
 	sb.WriteString(`</ul><ul role='menu' id='wp-admin-bar-top-secondary' class="ab-top-secondary ab-top-menu">`)
 	sAction, sHidden := searchFormAction(lb) // the language home (Golylang)
-	sb.WriteString(`<li role='group' id='wp-admin-bar-search' class="admin-bar-search"><div class="ab-item ab-empty-item" tabindex="-1" role="menuitem"><form action="` + esc(sAction) + `" method="get" id="adminbarsearch"><input class="adminbar-input" name="s" id="adminbar-search" type="text" value="` + esc(q.Search) + `" maxlength="150" /><label for="adminbar-search" class="screen-reader-text">Search</label><input type="submit" class="adminbar-button" value="Search" />` + string(sHidden) + `</form></div></li>`)
-	fmt.Fprintf(&sb, `<li role='group' id='wp-admin-bar-my-account' class="menupop with-avatar"><a class='ab-item' role="menuitem" aria-expanded="false" href='/wp-admin/profile'>Howdy, <span class="display-name">%s</span><img alt='' src='%s' srcset='%s 2x' class='avatar avatar-26 photo' height='26' width='26' decoding='async'/></a><div class="ab-sub-wrapper"><ul role='menu' id='wp-admin-bar-user-actions' class="ab-submenu"><li role='group' id='wp-admin-bar-user-info'><a class='ab-item' tabindex="-1" role="menuitem" href='/wp-admin/profile'><img alt='' src='%s' srcset='%s 2x' class='avatar avatar-64 photo' height='64' width='64' decoding='async'/><span class='display-name'>%s</span><span class='display-name edit-profile'>Edit Profile</span></a></li><li role='group' id='wp-admin-bar-logout'><a class='ab-item' role="menuitem" href='%s?action=logout&amp;_wpnonce=%s'>Log Out</a></li></ul></div></li>`,
+	sb.WriteString(`<li role='group' id='wp-admin-bar-search' class="admin-bar-search"><div class="ab-item ab-empty-item" tabindex="-1" role="menuitem"><form action="` + esc(sAction) + `" method="get" id="adminbarsearch"><input class="adminbar-input" name="s" id="adminbar-search" type="text" value="` + esc(q.Search) + `" maxlength="150" translate="no" /><label for="adminbar-search" class="screen-reader-text">Search</label><input type="submit" class="adminbar-button" value="Search" />` + string(sHidden) + `</form></div></li>`)
+	fmt.Fprintf(&sb, `<li role='group' id='wp-admin-bar-my-account' class="menupop with-avatar"><a class='ab-item' role="menuitem" aria-expanded="false" href='/wp-admin/profile'>Howdy, <span class="display-name" translate="no">%s</span><img alt='' src='%s' srcset='%s 2x' class='avatar avatar-26 photo' height='26' width='26' decoding='async'/></a><div class="ab-sub-wrapper"><ul role='menu' id='wp-admin-bar-user-actions' class="ab-submenu"><li role='group' id='wp-admin-bar-user-info'><a class='ab-item' tabindex="-1" role="menuitem" href='/wp-admin/profile'><img alt='' src='%s' srcset='%s 2x' class='avatar avatar-64 photo' height='64' width='64' decoding='async'/><span class='display-name' translate="no">%s</span><span class='display-name edit-profile'>Edit Profile</span></a></li><li role='group' id='wp-admin-bar-logout'><a class='ab-item' role="menuitem" href='%s?action=logout&amp;_wpnonce=%s'>Log Out</a></li></ul></div></li>`,
 		esc(u.DisplayName), esc(s.avatarURL(c, u.Email, 26)), esc(s.avatarURL(c, u.Email, 52)), esc(s.avatarURL(c, u.Email, 64)), esc(s.avatarURL(c, u.Email, 128)), esc(u.DisplayName), s.loginPath(), s.nonce(c, "log-out"))
 	sb.WriteString(`</ul></div></div>`)
 	// wp_customize_support_script(): swaps no-customize-support for customize-support on the body, which
@@ -293,5 +306,5 @@ func (s *Server) frontAdminBar(c *gin.Context, q *siteQuery, lb *links.Builder, 
 		sb.WriteString(`<link rel="stylesheet" id="pursae-modern-bar-css" href="` + barTheme.CSS("modern/topbar.css") + `?ver=` + Version + `" media="all" />`)
 		sb.WriteString(`<script` + cspNonceAttr() + `>document.body.classList.add('admin-theme-pursae-modern','pm-front');</script>`)
 	}
-	return template.HTML(sb.String())
+	return template.HTML(s.catalog(c).TranslateHTML([]byte(sb.String())))
 }

@@ -1,14 +1,16 @@
 import { createContext, useContext } from 'react'
-import { CELL_DEFAULTS, KINDS, MAX_CELLS, MAX_DEPTH, isPinned, isSlot, cloneSection, createLayout, defaultBox, findSection, getValue, fieldLabel, isCardEl, locate, nestHeight, newItem, resizeCells, uid } from './data'
+import { CELL_DEFAULTS, KINDS, MAX_CELLS, MAX_DEPTH, isPinned, isSlot, cloneSection, createLayout, defaultBox, fieldKind, findSection, getValue, fieldLabel, isCardEl, locate, nestHeight, newItem, resizeCells, uid } from './data'
 import type { BgSettings, CellBox, CellType, ContainerBox, Device, ElStyle, GridSettings, Item, PageSettings, SavedComponent, DocState, LayoutType, Mode, Payload, Section, SectionStyle, Selection, SiteSettings } from './types'
 import { t } from './i18n'
-import { setDecls, type Device as LocalDevice, type LocalEntry, type LocalStyles, type State as LocalState } from './localStyles'
+import { setDecls, variantOf, type Device as LocalDevice, type LocalEntry, type LocalStyles, type State as LocalState } from './localStyles'
+import { applyDecls, clearOwn, deviceChange, isFluid } from './deviceStyle'
 import { docClasses } from './host'
 import { dynDefaults, isDynWidget } from './dynamic/model'
 import type { DynSettings } from './types'
 import type { CanvasView } from './view'
 export type DocAction =
-  | { type: 'field'; id: string; el: string; value: string }
+  // session: the writes of one typing session on the canvas are one history entry.
+  | { type: 'field'; id: string; el: string; value: string; session?: string }
   | { type: 'content'; id: string; key: string; value: string; label: string }
   | { type: 'rename'; id: string; name: string }
   | { type: 'style'; id: string; patch: Partial<SectionStyle>; label?: string; key?: string }
@@ -20,7 +22,8 @@ export type DocAction =
   | { type: 'gridSize'; id: string; cols: number; rows: number }
   /** Containers take any number of children (patch 0026): a new cell, optionally holding `cell`, after `after` (else last). */
   | { type: 'appendCell'; id: string; cell?: CellType; after?: string; dyn?: DynSettings }
-  | { type: 'elStyle'; id: string; el: string; patch: Partial<ElStyle> | null; key?: string }
+  // bp: the device view the change was made in (deviceStyle.ts); without it the patch goes to the settings as it is.
+  | { type: 'elStyle'; id: string; el: string; patch: Partial<ElStyle> | null; key?: string; bp?: LocalDevice }
   | { type: 'addItem'; id: string; item?: Item }
   | { type: 'removeItem'; id: string; itemId: string }
   | { type: 'move'; id: string; dir: -1 | 1 }
@@ -94,7 +97,7 @@ function mapIn(list: Section[], id: string, fn: (s: Section) => Section): Sectio
   return hit ? out : null
 }
 
-const mapSection = (doc: DocState, id: string, fn: (s: Section) => Section): DocState => {
+export const mapSection = (doc: DocState, id: string, fn: (s: Section) => Section): DocState => {
   const sections = mapIn(doc.sections, id, fn)
   return sections ? { ...doc, sections } : doc
 }
@@ -121,7 +124,7 @@ function apply(doc: DocState, a: DocAction): { doc: DocState; label: string; key
         }
         return { ...sec, content: { ...sec.content, [a.el]: a.value } }
       })
-      return { doc: next, label: t('{v} edited', { v: fieldLabel(s, a.el) }), key: `f:${a.id}:${a.el}` }
+      return { doc: next, label: t('{v} edited', { v: fieldLabel(s, a.el) }), key: a.session ? `field:${a.session}` : `f:${a.id}:${a.el}` }
     }
     case 'content':
       return { doc: mapSection(doc, a.id, (s) => ({ ...s, content: { ...s.content, [a.key]: a.value } })), label: a.label, key: `c:${a.id}:${a.key}` }
@@ -175,12 +178,26 @@ function apply(doc: DocState, a: DocAction): { doc: DocState; label: string; key
       return {
         doc: mapSection(doc, a.id, (s) => {
           const els = { ...s.els }
-          if (a.patch === null) delete els[a.el]
-          else els[a.el] = { ...els[a.el], ...a.patch }
-          return { ...s, els }
+          const kind = isCardEl(a.el) ? 'card' : fieldKind(s, a.el)
+          if (a.patch === null) {
+            // A device's own values, or (desktop) the settings with the size narrower screens got from them.
+            if (a.bp) return { ...s, local: applyDecls(s.local, a.el, a.bp, clearOwn(s.local, a.el, a.bp, kind)) }
+            // Where a link opens is not a look: it stays.
+            if (els[a.el]?.blank) els[a.el] = { blank: true }
+            else delete els[a.el]
+            const auto = isFluid(variantOf(s.local, a.el, 'tablet', '')['font-size'])
+            return { ...s, els, ...(auto && { local: applyDecls(s.local, a.el, 'tablet', { 'font-size': null }) }) }
+          }
+          if (a.bp === undefined) {
+            els[a.el] = { ...els[a.el], ...a.patch }
+            return { ...s, els }
+          }
+          const c = deviceChange(s, a.el, a.bp, kind, a.patch)
+          if (Object.keys(c.patch).length) els[a.el] = { ...els[a.el], ...c.patch }
+          return { ...s, ...(Object.keys(c.patch).length > 0 && { els }), ...(Object.keys(c.decls).length > 0 && { local: applyDecls(s.local, a.el, c.at, c.decls) }) }
         }),
-        label: a.patch === null ? t('Element style reset') : t('Element style changed'),
-        key: a.key ? `e:${a.id}:${a.el}:${a.key}` : undefined,
+        label: a.patch === null ? t('Element style reset') : a.bp ? t('Responsive style changed') : t('Element style changed'),
+        key: a.key ? `e:${a.id}:${a.el}:${a.bp ?? ''}:${a.key}` : undefined,
       }
     case 'cellBox':
       return {
@@ -480,6 +497,11 @@ export interface BuilderApi extends BuilderExtras {
   setBasicView: (v: BasicView) => void
   studioTab: StudioTab
   setStudioTab: (t: StudioTab) => void
+  /** What was selected when the widget panel was opened over it: the next element goes there. */
+  target: Selection | null
+  setTarget: (s: Selection | null) => void
+  /** Shows the widget panel for the current selection. */
+  openWidgets: () => void
   picker: PickerState | null
   boxHint: 'margin' | 'padding' | null
   setBoxHint: (h: 'margin' | 'padding' | null) => void

@@ -372,7 +372,8 @@ func (s *Server) gooTotals(ctx context.Context, from, to time.Time) gooTotalsRow
 		FROM goo_orders WHERE type = 'shop_order' AND status = ANY($1) AND date_created >= $2 AND date_created < $3`, gooPaidList, from, to).
 		Scan(&t.Orders, &t.Gross, &t.Tax, &t.Shipping, &t.ShippingTax, &t.Discount, &t.Items)
 	_ = s.store.Pool.QueryRow(ctx, `SELECT coalesce(sum(-r.total),0)::float8, coalesce((SELECT sum(-i.quantity) FROM goo_order_items i JOIN goo_orders r2 ON r2.id = i.order_id
-			WHERE r2.type = 'shop_order_refund' AND i.type = 'line_item' AND r2.date_created >= $2 AND r2.date_created < $3),0)::int, `+gooRefundTaxShippingSQL+`
+			JOIN goo_orders p2 ON p2.id = r2.parent_id
+			WHERE r2.type = 'shop_order_refund' AND i.type = 'line_item' AND p2.status = ANY($1) AND r2.date_created >= $2 AND r2.date_created < $3),0)::int, `+gooRefundTaxShippingSQL+`
 		FROM goo_orders r JOIN goo_orders o ON o.id = r.parent_id
 		WHERE r.type = 'shop_order_refund' AND o.status = ANY($1) AND r.date_created >= $2 AND r.date_created < $3`, gooPaidList, from, to).
 		Scan(&t.Refunds, &t.RefundedItems, &t.RefundTax, &t.RefundShipping)

@@ -149,11 +149,11 @@ export function TopBar() {
         <Logo />
         <AnimatePresence initial={false}>
           {studio && (
-            <motion.div key="studio-tools" {...collapse} className="flex items-center gap-0.5 overflow-hidden">
-              <IconBtn icon={Plus} label={t('Add element')} active={!b.selection && b.studioTab === 'widgets'} onClick={() => { b.select(null); b.setStudioTab('widgets') }} className="bg-white/[0.06]" />
+            <motion.div key="studio-tools" {...collapse} className="flex items-center gap-0.5 overflow-hidden max-md:hidden">
+              <IconBtn icon={Plus} label={t('Add element')} active={!b.selection && b.studioTab === 'widgets'} onClick={b.openWidgets} className="bg-white/[0.06]" />
               <IconBtn icon={Contrast} label={t('Globals')} onClick={() => { b.select(null); b.setStudioTab('globals') }} />
               <IconBtn icon={Keyboard} label={t('Keyboard shortcuts')} kbd="?" onClick={() => b.setDialog('shortcuts')} />
-              <IconBtn icon={Search} label={t('Search widgets')} kbd="/" onClick={() => { b.select(null); b.setStudioTab('widgets'); window.setTimeout(() => document.getElementById('widget-search')?.focus(), 320) }} />
+              <IconBtn icon={Search} label={t('Search widgets')} kbd="/" onClick={() => { b.openWidgets(); window.setTimeout(() => document.getElementById('widget-search')?.focus(), 320) }} />
               <span className="mx-1.5 h-5 w-px bg-white/10" />
             </motion.div>
           )}
@@ -167,11 +167,13 @@ export function TopBar() {
         </AnimatePresence>
         <IconBtn icon={Undo2} label={t('Undo')} kbd="⌘Z" disabled={!b.canUndo} onClick={() => b.dispatch({ type: 'undo' })} />
         <IconBtn icon={Redo2} label={t('Redo')} kbd="⇧⌘Z" disabled={!b.canRedo} onClick={() => b.dispatch({ type: 'redo' })} />
-        <HistoryButton />
+        <span className="max-md:hidden">
+          <HistoryButton />
+        </span>
       </div>
 
       {/* center */}
-      <div className="flex h-full items-center border-x border-white/[0.07]">
+      <div className="flex h-full items-center border-x border-white/[0.07] max-md:hidden">
         <PageSwitcher template={template} />
         <div className="flex h-full items-center gap-1 px-3">
           {DEVICES.map(({ d, icon: I, label }) => (
@@ -188,7 +190,7 @@ export function TopBar() {
       {/* right */}
       <div className="flex flex-1 items-center justify-end gap-1 pr-3">
         {extra != null && extra !== false && (
-          <div data-wb-topbar-extra="" className="mr-1 flex min-w-0 items-center gap-1">
+          <div data-wb-topbar-extra="" className="mr-1 flex min-w-0 items-center gap-1 max-md:hidden">
             {extra}
           </div>
         )}
@@ -203,16 +205,19 @@ export function TopBar() {
         <span className="xl:hidden">
           <IconBtn icon={Search} label={t('Search everything')} kbd="⌘K" onClick={() => b.setPaletteOpen(true)} />
         </span>
-        <ModeSwitch />
+        {/* On a phone the command search switches the mode; it has everything this bar leaves out there. */}
+        <span className="max-md:hidden">
+          <ModeSwitch />
+        </span>
         <AnimatePresence initial={false}>
           {studio && (
-            <motion.div key="studio-right" {...collapse} className="flex items-center overflow-hidden pl-1">
+            <motion.div key="studio-right" {...collapse} className="flex items-center overflow-hidden pl-1 max-md:hidden">
               <IconBtn icon={Layers} label={t('Structure panel')} active={b.structureOpen} onClick={() => b.setStructureOpen(!b.structureOpen)} />
             </motion.div>
           )}
         </AnimatePresence>
         <IconBtn icon={b.preview ? EyeOff : Eye} label={b.preview ? t('Back to editing') : t('Preview')} kbd="P" active={b.preview} onClick={() => b.setPreview(!b.preview)} />
-        <span className="mx-1.5 h-6 w-px bg-white/10" />
+        <span className="mx-1.5 h-6 w-px bg-white/10 max-md:hidden" />
         <button
           type="button"
           onClick={b.publish}

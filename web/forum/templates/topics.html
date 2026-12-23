@@ -18,13 +18,13 @@
 {{define "forum/unsubscribe"}}<div class="pf" data-view="unsubscribe">
 {{template "forum/part-head" .}}{{template "forum/part-notice" .}}
 {{- if not .Extra.failed}}<section class="pf-card pf-auth">
-{{- if .Extra.done}}<p>{{.T "You no longer follow this topic."}}</p>
+{{- if .Extra.done}}<p>{{if .Extra.digest}}{{.T "You no longer get the weekly digest."}}{{else}}{{.T "You no longer follow this topic."}}{{end}}</p>
 {{- else}}
-<p>{{with .Topic}}{{$.Tf "Stop getting emails about replies to “%s”?" .Title}}{{else}}{{.T "Stop getting emails about replies to this topic?"}}{{end}}</p>
+<p>{{if .Extra.digest}}{{.T "Stop getting the weekly digest of the best topics?"}}{{else}}{{with .Topic}}{{$.Tf "Stop getting emails about replies to “%s”?" .Title}}{{else}}{{.T "Stop getting emails about replies to this topic?"}}{{end}}{{end}}</p>
 <form class="pf-form" method="post" action="{{.Extra.action}}">
 <input type="hidden" name="forum_action" value="unsubscribe_link" />
 <input type="hidden" name="t" value="{{.Extra.t}}" /><input type="hidden" name="u" value="{{.Extra.u}}" /><input type="hidden" name="k" value="{{.Extra.k}}" />
-<button type="submit" class="pf-button pf-button--primary">{{.T "Stop following"}}</button>
+<button type="submit" class="pf-button pf-button--primary">{{if .Extra.digest}}{{.T "Stop the digest"}}{{else}}{{.T "Stop following"}}{{end}}</button>
 </form>{{end}}
 {{- with .Topic}}<p class="pf-auth-foot"><a href="{{.URL}}">{{$.T "Back to the topic"}}</a></p>{{end}}
 </section>{{end}}

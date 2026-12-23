@@ -15,6 +15,7 @@ import (
 // adminView is the data every admin screen template receives.
 type adminView struct {
 	Title       string // page title without the " ‹ Site — WordPress" suffix
+	UserTitle   bool   // ctxUserTitle
 	BodyClass   string
 	Screen      string // current file, e.g. "edit", used to highlight the menu
 	Styles      []string
@@ -103,12 +104,8 @@ type subDef struct {
 }
 
 func adminMenu(pending int, cache bool) []menuDef {
-	var comments string
-	if pending > 0 {
-		comments = fmt.Sprintf(`Comments <span class="awaiting-mod count-%d"><span class="pending-count" aria-hidden="true">%d</span><span class="comments-in-moderation-text screen-reader-text">%d Comments in moderation</span></span>`, pending, pending, pending)
-	} else {
-		comments = `Comments <span class="awaiting-mod count-0"><span class="pending-count" aria-hidden="true">0</span><span class="comments-in-moderation-text screen-reader-text">0 Comments in moderation</span></span>`
-	}
+	comments := fmt.Sprintf(`Comments <span class="awaiting-mod count-%d"><span class="pending-count" aria-hidden="true">%d</span><span class="comments-in-moderation-text screen-reader-text">%s</span></span>`,
+		pending, pending, moderationText(pending))
 	menu := []menuDef{
 		{slug: "", title: "Dashboard", cap: "read", id: "menu-dashboard", icon: "dashicons-dashboard", sub: []subDef{
 			{slug: "", title: "Home", cap: "read"},
@@ -179,7 +176,7 @@ func adminMenu(pending int, cache bool) []menuDef {
 			{slug: "options-media", title: "Media", cap: "manage_options"},
 			{slug: "options-permalink", title: "Permalinks", cap: "manage_options"},
 			{slug: "options-privacy", title: "Privacy", cap: "manage_privacy_options"},
-			{slug: "options-security", title: "Security", cap: "manage_options"},
+			{slug: "options-security", title: "Script Security", cap: "manage_options"},
 			{slug: "options-license", title: "License", cap: "manage_options"},
 		}},
 	}
@@ -215,6 +212,10 @@ func buildMenu(u *store.User, screen string, pending int, cache bool) []*menuTop
 			cap = "manage_options"
 		}
 		if !u.Can(cap, nil) {
+			continue
+		}
+		// Tools has nothing of its own: it is there for those who may open one of its screens.
+		if d.slug == "tools" && !u.Can("import", nil) && !u.Can("export", nil) && !u.Can("manage_options", nil) {
 			continue
 		}
 		top := &menuTop{Slug: d.slug, Title: template.HTML(d.title), ID: d.id, Icon: d.icon}
@@ -398,7 +399,7 @@ var screenStyles = map[string][]string{
 	"admin/term-edit":            {},
 	"admin/options":              {},
 	"admin/profile":              {},
-	"admin/not-yet":              {},
+	"admin/not-found":            {},
 	"admin/media-grid":           {"pages/media.css"},
 	"admin/media-list":           {"pages/media.css"},
 	"admin/media-new":            {"pages/media.css"},
@@ -441,6 +442,9 @@ var screenStyles = map[string][]string{
 	"admin/theme-settings":       {"/wp-admin/assets/css/wpgo/theme-panel.css"},
 }
 
+// ctxUserTitle marks (c.Set) a screen whose title is a name somebody typed: it is not translated.
+const ctxUserTitle = "wpgo_user_title"
+
 // adminPage renders an admin screen with the shared chrome.
 func (s *Server) adminPage(c *gin.Context, screen, title, bodyClass, tmpl string, data any, notices ...notice) {
 	u := currentUser(c)
@@ -458,6 +462,7 @@ func (s *Server) adminPage(c *gin.Context, screen, title, bodyClass, tmpl string
 		Notices:   append(append(append(flashNotices(c), trayNotices(s.pluginNotices(c))...), trayNotices(s.licenseNotices(c))...), append(trayNotices(s.updateEmailsNotices(c)), notices...)...),
 		Pending:   counts["pending"],
 		Data:      data,
+		UserTitle: c.GetBool(ctxUserTitle),
 
 		LogoutNonce: s.nonce(c, "log-out"),
 	}
@@ -524,6 +529,7 @@ func (s *Server) adminPage(c *gin.Context, screen, title, bodyClass, tmpl string
 	v.Menu = s.bmgrMenu(v.Menu, u, screen)
 	v.Menu = s.mailSMTPMenu(c, v.Menu, screen)
 	v.Notices = append(v.Notices, trayNotices(s.mailSMTPNotices(c))...)
+	v.Notices = append(v.Notices, trayNotices(s.siteAddressNotices(c))...)     // PURSAE_SITE_URL and the stored address differ (site_address.go)
 	v.Notices = append(v.Notices, trayNotices(s.privateEndpointNotices(c))...) // private SMTP host / purge URL (private_endpoint_notice.go)
 	// ACF-Go: its menu, options pages and post types (acfgo.go)
 	v.Menu = s.acfgoMenu(c, v.Menu, screen)
@@ -533,7 +539,7 @@ func (s *Server) adminPage(c *gin.Context, screen, title, bodyClass, tmpl string
 	v.Menu = s.gooikeMenu(v.Menu, u, screen)    // Gooike (gooike.go)
 	v.Menu = s.pixelMenu(v.Menu, u, screen)     // Pursae Pixel (pixelgo.go)
 	v.Menu = s.analyticsMenu(v.Menu, u, screen) // Pursae Analytics (analytics.go)
-	v.Menu = s.forumMenu(v.Menu, u, screen)     // Pursae Forum (forum.go)
+	v.Menu = s.forumMenu(c, v.Menu, u, screen)  // Pursae Forum (forum.go)
 	v.Menu = s.gooMenu(v.Menu, u, screen)       // Goocommerce: its menus after Comments (goocommerce.go)
 	v.Menu = s.gocdnMenu(v.Menu, u, screen)     // GoCDN: its menu and Media › Remote Storage (gocdn.go)
 	v.Menu = s.hgMenu(v.Menu, u, screen)        // HeadlessGo (headlessgo.go)
@@ -567,7 +573,11 @@ func (s *Server) adminPage(c *gin.Context, screen, title, bodyClass, tmpl string
 	}
 	s.golylangAdminView(c, v) // Golylang: Languages menu and admin bar language filter
 	s.themePanelView(c, v)    // the theme's panel: its cards and the short menu (theme_admin_panel.go)
-	s.renderAdminTemplate(c, http.StatusOK, tmpl, v)
+	status := http.StatusOK
+	if n := c.GetInt(ctxSiteStatus); n != 0 { // a screen that does not exist
+		status = n
+	}
+	s.renderAdminTemplate(c, status, tmpl, v)
 }
 
 // flashNotices turns WordPress-style query flags (?message=1, ?updated=1, ...) into notices.
@@ -588,8 +598,9 @@ func flashNotices(c *gin.Context) []notice {
 	return out
 }
 
-// notYet keeps every wp-admin URL inside the chrome while its screen is still being ported.
-func (s *Server) notYet(c *gin.Context) {
+// noAdminScreen answers an admin address without a screen: a 404 inside the admin, so the menu and the
+// search are there to go on with.
+func (s *Server) noAdminScreen(c *gin.Context) {
 	screen := c.Param("screen")
 	if screen == "" { // admin?page=… of a plugin that isn't there
 		screen = c.Query("page")
@@ -598,9 +609,8 @@ func (s *Server) notYet(c *gin.Context) {
 		c.Status(http.StatusNotFound)
 		return
 	}
-	title := screen
-	title = strings.ToUpper(title[:1]) + strings.ReplaceAll(title[1:], "-", " ")
-	s.adminPage(c, screen, title, "", "admin/not-yet", map[string]string{"Screen": screen})
+	c.Set(ctxSiteStatus, http.StatusNotFound)
+	s.adminPage(c, "not-found", "Page not found", "", "admin/not-found", map[string]string{"Screen": screen})
 }
 
 // adminAjax answers the admin-ajax.php actions the editor and screens rely on.
@@ -701,6 +711,7 @@ func (s *Server) heartbeat(c *gin.Context) {
 		}
 		out["heartbeat_nonce"] = s.nonce(c, "heartbeat-nonce")
 	}
+	s.heartbeatPostNonces(c, out)
 	s.heartbeatAutosave(c, out)
 	s.heartbeatPostLock(c, out)
 	c.JSON(http.StatusOK, out)

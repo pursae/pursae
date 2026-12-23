@@ -56,16 +56,16 @@ Anyone can register</label></fieldset></td></tr>
 <span id="local-time">Local time is <code>{{date .Now "Y-m-d H:i:s"}}</code>.</span></p></td></tr>
 <tr><th scope="row">Date Format</th>
 <td><fieldset><legend class="screen-reader-text"><span>Date Format</span></legend>
-{{range .DateFormats}}<label><input type="radio" name="date_format" value="{{.Value}}"{{if .Checked}} checked="checked"{{end}} /> <span class="date-time-text format-i18n">{{.Label}}</span><code>{{.Value}}</code></label><br />
+{{range .DateFormats}}<label><input type="radio" name="date_format" value="{{.Value}}"{{if .Checked}} checked="checked"{{end}} /> <span class="date-time-text format-i18n" translate="no">{{.Label}}</span><code>{{.Value}}</code></label><br />
 {{end}}<label><input type="radio" name="date_format" id="date_format_custom_radio" value="\c\u\s\t\o\m"{{if .DateCustom}} checked="checked"{{end}} /> <span class="date-time-text date-time-custom-text">Custom:<span class="screen-reader-text"> enter a custom date format in the following field</span></span></label>
 <label for="date_format_custom" class="screen-reader-text">Custom date format:</label><input type="text" name="date_format_custom" id="date_format_custom" value="{{dateFormat}}" class="small-text" />
-<br /><p><strong>Preview:</strong> <span class="example">{{date .Now ""}}</span></p></fieldset></td></tr>
+<br /><p><strong>Preview:</strong> <span class="example" translate="no">{{.DateNow}}</span></p></fieldset></td></tr>
 <tr><th scope="row">Time Format</th>
 <td><fieldset><legend class="screen-reader-text"><span>Time Format</span></legend>
-{{range .TimeFormats}}<label><input type="radio" name="time_format" value="{{.Value}}"{{if .Checked}} checked="checked"{{end}} /> <span class="date-time-text format-i18n">{{.Label}}</span><code>{{.Value}}</code></label><br />
+{{range .TimeFormats}}<label><input type="radio" name="time_format" value="{{.Value}}"{{if .Checked}} checked="checked"{{end}} /> <span class="date-time-text format-i18n" translate="no">{{.Label}}</span><code>{{.Value}}</code></label><br />
 {{end}}<label><input type="radio" name="time_format" id="time_format_custom_radio" value="\c\u\s\t\o\m"{{if .TimeCustom}} checked="checked"{{end}} /> <span class="date-time-text date-time-custom-text">Custom:<span class="screen-reader-text"> enter a custom time format in the following field</span></span></label>
 <label for="time_format_custom" class="screen-reader-text">Custom time format:</label><input type="text" name="time_format_custom" id="time_format_custom" value="{{timeFormat}}" class="small-text" />
-<br /><p><strong>Preview:</strong> <span class="example">{{date .Now timeFormat}}</span></p>
+<br /><p><strong>Preview:</strong> <span class="example" translate="no">{{.TimeNow}}</span></p>
 <p class="date-time-doc"><a href="https://wordpress.org/documentation/article/customize-date-and-time-format/">Documentation on date and time formatting</a>.</p></fieldset></td></tr>
 <tr><th scope="row"><label for="start_of_week">Week Starts On</label></th>
 <td><select name="start_of_week" id="start_of_week">{{range $i, $d := .Weekdays}}<option value="{{$i}}"{{if eq $i (settingInt "start_of_week")}} selected="selected"{{end}}>{{$d}}</option>{{end}}</select></td></tr>
@@ -73,7 +73,7 @@ Anyone can register</label></fieldset></td></tr>
 
 {{define "options-writing"}}<table class="form-table" role="presentation">
 <tr><th scope="row"><label for="default_category">Default Post Category</label></th>
-<td><select name="default_category" id="default_category" class="postform">{{range .Categories}}<option class="level-{{.Depth}}" value="{{.ID}}"{{if eq .ID (settingID "default_category")}} selected="selected"{{end}}>{{repeat "&nbsp;&nbsp;&nbsp;" .Depth | safe}}{{.Name}}</option>{{end}}</select></td></tr>
+<td><select name="default_category" id="default_category" class="postform">{{range .Categories}}<option class="level-{{.Depth}}" value="{{.ID}}"{{if eq .ID (settingID "default_category")}} selected="selected"{{end}} translate="no">{{repeat "&nbsp;&nbsp;&nbsp;" .Depth | safe}}{{.Name}}</option>{{end}}</select></td></tr>
 <tr><th scope="row"><label for="default_post_format">Default Post Format</label></th>
 <td><select name="default_post_format" id="default_post_format">{{range .Formats}}<option value="{{.}}"{{if eq . (settingStr "default_post_format")}} selected="selected"{{end}}>{{if eq . "0"}}Standard{{else}}{{.}}{{end}}</option>{{end}}</select></td></tr>
 {{if settingBool "native_classic_editor"}}<tr><th scope="row">Default editor for all users</th>
@@ -92,8 +92,8 @@ Anyone can register</label></fieldset></td></tr>
 <p><label><input name="show_on_front" type="radio" value="posts" class="tog"{{if ne (settingStr "show_on_front") "page"}} checked="checked"{{end}} /> Your latest posts</label></p>
 <p><label><input name="show_on_front" type="radio" value="page" class="tog"{{if eq (settingStr "show_on_front") "page"}} checked="checked"{{end}} /> A <a href="/wp-admin/edit?post_type=page">static page</a> (select below)</label></p>
 <ul>
-	<li><label for="page_on_front">Homepage: <select name="page_on_front" id="page_on_front"><option value="0">&mdash; Select &mdash;</option>{{range .Pages}}<option class="level-0" value="{{.ID}}"{{if eq .ID (settingID "page_on_front")}} selected="selected"{{end}}>{{.Title}}</option>{{end}}</select></label></li>
-	<li><label for="page_for_posts">Posts page: <select name="page_for_posts" id="page_for_posts"><option value="0">&mdash; Select &mdash;</option>{{range .Pages}}<option class="level-0" value="{{.ID}}"{{if eq .ID (settingID "page_for_posts")}} selected="selected"{{end}}>{{.Title}}</option>{{end}}</select></label></li>
+	<li><label for="page_on_front">Homepage: <select name="page_on_front" id="page_on_front"><option value="0">&mdash; Select &mdash;</option>{{range .Pages}}<option class="level-0" value="{{.ID}}"{{if eq .ID (settingID "page_on_front")}} selected="selected"{{end}} translate="no">{{.Title}}</option>{{end}}</select></label></li>
+	<li><label for="page_for_posts">Posts page: <select name="page_for_posts" id="page_for_posts"><option value="0">&mdash; Select &mdash;</option>{{range .Pages}}<option class="level-0" value="{{.ID}}"{{if eq .ID (settingID "page_for_posts")}} selected="selected"{{end}} translate="no">{{.Title}}</option>{{end}}</select></label></li>
 </ul>
 </fieldset>
 <script {{cspNonce}}>
@@ -252,6 +252,12 @@ Discourage search engines from indexing this site</label>
 	</div>
 </div>
 </fieldset></td></tr>
+</table>
+<h2 class="title">Old addresses</h2>
+<table class="form-table" role="presentation">
+<tr><th scope="row">When an address changes</th>
+<td><label for="redirect_guess_404"><input name="redirect_guess_404" type="checkbox" id="redirect_guess_404" value="1"{{if settingBool "redirect_guess_404"}} checked{{end}} /> Send visitors of the old address to the new one</label>
+<p class="description">Links on other sites and in search engines keep working after you change the structure above, a category base or the slug of a parent page. It works when exactly one published page or post has the last part of the old address.</p></td></tr>
 </table>
 <h2 class="title">Optional</h2>
 <p>If you like, you may enter custom structures for your category and tag URLs here. For example, using <code>topics</code> as your category base would make your category links like <code>{{.Home}}topics/uncategorized/</code>. If you leave these blank the defaults will be used.</p>

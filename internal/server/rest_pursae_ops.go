@@ -199,7 +199,7 @@ func (s *Server) pursaeBackupsList(c *gin.Context, _ *restRequest) {
 			return
 		}
 		restJSON(c, http.StatusOK, map[string]any{"job": j.ID, "kind": j.Kind, "state": j.State, "phase": j.Phase, "percent": j.Percent, "error": j.Error,
-			"file": j.File, "remote": j.Remote, "remote_error": j.RemoteError})
+			"file": j.File, "remote": j.Remote, "remote_error": j.RemoteError, "warnings": j.warnings()})
 		return
 	}
 	out := []map[string]any{}

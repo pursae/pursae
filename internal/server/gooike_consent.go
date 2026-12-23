@@ -78,6 +78,7 @@ func gooikeConsentAllowed(ip, id string) bool {
 func (s *Server) gooikeConsentREST(c *gin.Context, r *restRequest) {
 	c.Header("Cache-Control", "no-store")
 	st := s.gooikeLoad()
+	s.gooDropAttribution(c) // the browser wrote the new choice to its cookie before this request
 	if !st.LogConsent {
 		c.JSON(http.StatusOK, gin.H{"logged": false})
 		return

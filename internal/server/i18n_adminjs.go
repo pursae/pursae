@@ -124,12 +124,20 @@ func (s *Server) adminL10nTag(cat *i18n.Catalog) string {
 	if l.js == "" {
 		return ""
 	}
-	return `<script` + cspNonceAttr() + ` src="/wp-admin/wpgo-l10n.js?ver=` + html.EscapeString(l.ver) + `"></script>`
+	return `<script` + cspNonceAttr() + ` src="` + adminL10nPath + `?ver=` + html.EscapeString(l.ver) + `&amp;lang=` + html.EscapeString(cat.Locale) + `"></script>`
 }
 
-// adminL10nScript serves wpgo-l10n.js for the current user's language.
+const adminL10nPath = "/wp-admin/wpgo-l10n.js"
+
+// adminL10nScript serves wpgo-l10n.js for the current user's language. The login, sign-up and install
+// screens use it too: a visitor gets the language the page asked for. It holds nothing but the
+// translations of the admin scripts' own words, which every language pack has.
 func (s *Server) adminL10nScript(c *gin.Context) {
-	l := s.adminL10nFor(s.catalog(c))
+	cat := s.catalog(c)
+	if lang := c.Query("lang"); currentUser(c) == nil && validLanguage(lang) && s.lang != nil && s.lang.IsInstalled(lang) {
+		cat = s.lang.Catalog(lang)
+	}
+	l := s.adminL10nFor(cat)
 	c.Header("Cache-Control", "private, max-age=31536000")
 	c.Data(http.StatusOK, "application/javascript; charset=utf-8", []byte(l.js))
 }

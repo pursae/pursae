@@ -4,6 +4,7 @@ import (
 	"errors"
 	"net/url"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 
@@ -41,7 +42,12 @@ type SnapshotOptions struct {
 	// input[type=search][name=s] and its submit button; every other control is removed.
 	// Empty means "/".
 	SearchAction string
+	// Removed, when set, collects what the sanitizer took out ("<script>", "onclick"), each once and
+	// at most maxRemovedNames, so the publish answer can name it.
+	Removed *[]string
 }
+
+const maxRemovedNames = 8
 
 // SanitizeSnapshot cleans the snapshot HTML of a publish. changed reports that the markup was
 // altered beyond serialisation (the publish answer then lists StrippedMarkup).
@@ -437,7 +443,18 @@ func (s *treeSanitizer) element(n *html.Node, inSVG bool) {
 	s.children(n, inSVG || isSVG)
 }
 
+// removed notes what was taken out for SnapshotOptions.Removed.
+func (s *treeSanitizer) removed(what string) {
+	if r := []rune(what); len(r) > 60 {
+		what = string(r[:60]) + "…"
+	}
+	if l := s.opts.Removed; l != nil && len(*l) < maxRemovedNames && !slices.Contains(*l, what) {
+		*l = append(*l, what)
+	}
+}
+
 func (s *treeSanitizer) remove(n *html.Node) {
+	s.removed("<" + n.Data + ">")
 	if n.Parent != nil {
 		n.Parent.RemoveChild(n)
 	} else {
@@ -453,6 +470,7 @@ func (s *treeSanitizer) remove(n *html.Node) {
 // unwrap replaces n by its (sanitized) children.
 func (s *treeSanitizer) unwrap(n *html.Node, inSVG bool) {
 	s.changed = true
+	s.removed("<" + n.Data + ">")
 	p := n.Parent
 	if p == nil {
 		for n.FirstChild != nil {
@@ -485,14 +503,29 @@ func (s *treeSanitizer) attrs(n *html.Node, isSVG bool) {
 	name := n.Data
 	kept := n.Attr[:0:0]
 	for _, a := range n.Attr {
+		if !isSVG && a.Key == "href" && a.Namespace == "" && emptyHref(a.Val) {
+			continue // a link without an address: nothing unsafe was there, so nothing is reported
+		}
 		if v, ok := s.attr(name, isSVG, a); ok {
 			a.Val = v
 			kept = append(kept, a)
 		} else {
 			s.changed = true
+			if a.Key == "href" || a.Key == "src" {
+				s.removed(a.Key + "=" + strings.TrimSpace(a.Val))
+			} else {
+				s.removed(a.Key)
+			}
 		}
 	}
 	n.Attr = kept
+}
+
+// emptyHref reports an address that leads nowhere: "" or the placeholder "#" (the second pass drops
+// it as well, since it parses to an empty URL).
+func emptyHref(v string) bool {
+	v = strings.TrimSpace(v)
+	return v == "" || v == "#"
 }
 
 // attr decides one attribute; it returns the (possibly rewritten) value.

@@ -51,7 +51,8 @@ func (s *Server) gooKeep(c *gin.Context, h string) string {
 }
 
 // gooL10n translates store markup into the front end's language. User content recorded with
-// gooKeep is swapped out for comments (which the translator copies through) and put back after.
+// gooKeep is swapped out for comments (which the translator copies through) and put back after; the
+// names recorded with noteUserNames stay as they are.
 func (s *Server) gooL10n(c *gin.Context, markup string) string {
 	if c == nil || c.Request == nil || strings.TrimSpace(markup) == "" {
 		return markup
@@ -73,7 +74,7 @@ func (s *Server) gooL10n(c *gin.Context, markup string) string {
 			}
 		}
 	}
-	out := string(cat.TranslateHTML([]byte(markup)))
+	out := string(cat.TranslateHTMLKeep([]byte(markup), userNamesKeep(c.Request.Context())))
 	for i := len(used) - 1; i >= 0; i-- {
 		out = strings.ReplaceAll(out, gooKeepToken(i), used[i])
 	}

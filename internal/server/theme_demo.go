@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"net/url"
 	"os"
 	"path"
@@ -16,6 +17,7 @@ import (
 	"strings"
 	"time"
 
+	"wpgo/internal/i18n"
 	"wpgo/internal/store"
 )
 
@@ -600,6 +602,11 @@ type demoRecord struct {
 	ImportedAt string           `json:"imported_at"` // RFC 3339
 	Theme      string           `json:"theme"`       // the theme whose mods it set (the key's theme for older records)
 	Trashed    []int64          `json:"trashed"`     // untouched install samples it moved to the trash
+	// What the import wrote, so that Remove Demo Content can tell what was changed since
+	// (theme_demo_remove.go). Imports of 0.8.9 and earlier have neither.
+	Set     map[string]any    `json:"set,omitempty"`      // option -> the value it set ("goo:<name>" for the store's)
+	SetMods map[string]any    `json:"set_mods,omitempty"` // theme mod -> the value it set
+	Sums    map[string]string `json:"sums,omitempty"`     // "post:12" -> fingerprint of the imported item
 }
 
 func demoRecordKey(slug string) string { return "wpgo_demo_" + slug }
@@ -657,10 +664,16 @@ type demoSource struct {
 	Key  string
 	FS   fs.FS // the files the demo's media paths are relative to
 	Demo *themeDemo
+	Use  demoChoices // what of the site's identity and front page the owner lets it change
 }
 
-// importThemeDemo imports the demo content of an installed package theme for user uid.
+// importThemeDemo imports the demo content of an installed package theme for user uid, with its site
+// title, tagline and front page.
 func (s *Server) importThemeDemo(ctx context.Context, uid int64, t *Theme) (*demoReport, error) {
+	return s.importThemeDemoWith(ctx, uid, t, demoChoices{Title: true, Front: true})
+}
+
+func (s *Server) importThemeDemoWith(ctx context.Context, uid int64, t *Theme, use demoChoices) (*demoReport, error) {
 	d, err := themeDemoOf(t)
 	if err != nil {
 		return nil, err
@@ -668,7 +681,7 @@ func (s *Server) importThemeDemo(ctx context.Context, uid int64, t *Theme) (*dem
 	if d == nil {
 		return nil, errors.New("This theme has no demo content.")
 	}
-	return s.importDemo(ctx, uid, t, &demoSource{Key: t.Slug, FS: os.DirFS(t.Package.Dir), Demo: d})
+	return s.importDemo(ctx, uid, t, &demoSource{Key: t.Slug, FS: os.DirFS(t.Package.Dir), Demo: d, Use: use})
 }
 
 // importDemo imports a demo content set into theme t (its menus, widget areas and theme mods).
@@ -697,6 +710,9 @@ func (s *Server) importDemoRun(ctx context.Context, uid int64, t *Theme, src *de
 	if rec.Options == nil {
 		rec.Options = map[string]any{}
 	}
+	if rec.Set == nil {
+		rec.Set = map[string]any{}
+	}
 	rec.Theme = t.Slug
 	save := func() error { return s.saveDemoRecord(ctx, slug, rec) }
 	mark := func(ref string) map[string]any { return map[string]any{demoMetaKey: slug, demoMetaRef: ref} }
@@ -706,9 +722,10 @@ func (s *Server) importDemoRun(ctx context.Context, uid int64, t *Theme, src *de
 	// posts and pages; while nobody has edited them they go to the trash, and Remove Demo
 	// Content brings them back.
 	if !rec.Done["samples"] {
+		posts, pages := s.sampleSlugs()
 		rows, err := s.store.Pool.Query(ctx, `SELECT id FROM posts WHERE status = 'publish'
-			AND ((type = 'post' AND slug = 'hello-world') OR (type = 'page' AND slug = 'sample-page'))
-			AND updated_at - created_at < interval '5 seconds' AND coalesce(meta->>$1, '') = ''`, demoMetaKey)
+			AND ((type = 'post' AND slug = ANY($2)) OR (type = 'page' AND slug = ANY($3)))
+			AND updated_at - created_at < interval '5 seconds' AND coalesce(meta->>$1, '') = ''`, demoMetaKey, posts, pages)
 		if err == nil {
 			var ids []int64
 			for rows.Next() {
@@ -774,6 +791,11 @@ func (s *Server) importDemoRun(ctx context.Context, uid int64, t *Theme, src *de
 			return rep, err
 		}
 		rep.Posts += n
+		if prev, ok := s.settings.Get(gooOptPrefix + "demo_prev_" + slug).(map[string]any); ok {
+			for k := range prev {
+				rec.Set["goo:"+k] = s.gooOpt(k)
+			}
+		}
 		rec.Done["goocommerce"] = true
 		if err := save(); err != nil {
 			return rep, err
@@ -1006,6 +1028,9 @@ func (s *Server) importDemoRun(ctx context.Context, uid int64, t *Theme, src *de
 	if !rec.Done["options"] {
 		values := map[string]any{}
 		for k, v := range d.Options {
+			if title := k == "blogname" || k == "blogdescription"; title && !src.Use.Title || !title && !src.Use.Front {
+				continue
+			}
 			remember(k)
 			if k == "posts_per_page" {
 				values[k] = int(v.(float64))
@@ -1017,9 +1042,16 @@ func (s *Server) importDemoRun(ctx context.Context, uid int64, t *Theme, src *de
 			if err := s.settings.Set(ctx, values); err != nil {
 				return rep, err
 			}
+			maps.Copy(rec.Set, values)
 			rep.Settings = true
 		}
 		rec.Done["options"] = true
+		if err := save(); err != nil {
+			return rep, err
+		}
+	}
+	if !rec.Done["reading"] && !src.Use.Front {
+		rec.Done["reading"] = true
 		if err := save(); err != nil {
 			return rep, err
 		}
@@ -1044,6 +1076,7 @@ func (s *Server) importDemoRun(ctx context.Context, uid int64, t *Theme, src *de
 			if err := s.settings.Set(ctx, values); err != nil {
 				return rep, err
 			}
+			maps.Copy(rec.Set, values)
 			rep.Settings = true
 		}
 		rec.Done["reading"] = true
@@ -1088,6 +1121,10 @@ func (s *Server) importDemoRun(ctx context.Context, uid int64, t *Theme, src *de
 		}
 		if err := s.settings.Set(ctx, map[string]any{"theme_mods_" + t.Slug: mods}); err != nil {
 			return rep, err
+		}
+		rec.SetMods = map[string]any{}
+		for k := range d.Customizer {
+			rec.SetMods[k] = mods[k]
 		}
 		rep.Settings = true
 		rec.Done["customizer"] = true
@@ -1231,6 +1268,11 @@ func (s *Server) importDemoRun(ctx context.Context, uid int64, t *Theme, src *de
 
 	s.gooPllDemoImported(ctx) // Golylang: the imported items get the default language (goo_golylang.go)
 	if !rec.Complete {
+		sums, err := s.demoSums(ctx, slug, rec)
+		if err != nil {
+			return rep, err
+		}
+		rec.Sums = sums
 		rec.Complete, rec.ImportedAt = true, time.Now().UTC().Format(time.RFC3339)
 		if err := save(); err != nil {
 			return rep, err
@@ -1240,175 +1282,25 @@ func (s *Server) importDemoRun(ctx context.Context, uid int64, t *Theme, src *de
 	return rep, nil
 }
 
-// removeThemeDemo is Remove Demo Content: the items marked with the demo's _wpgo_demo meta (slug is
-// the demo's key: the theme slug, or <theme>-<set> for a bundled set), the
-// menus and widgets the import created go; moved widgets, options, reading settings, menu locations
-// and theme mods get their previous values back.
-func (s *Server) removeThemeDemo(ctx context.Context, slug string) error {
-	ctx, cancel := context.WithTimeout(ctx, demoTimeLimit)
-	defer cancel()
-	rec := s.demoRecord(slug)
-	if rec == nil {
-		rec = &demoRecord{}
-	}
-	modsTheme := defaultStr(rec.Theme, slug)
-	idsOf := func(q string) ([]int64, error) {
-		rows, err := s.store.Pool.Query(ctx, q, slug)
-		if err != nil {
-			return nil, err
-		}
-		defer rows.Close()
-		var out []int64
-		for rows.Next() {
-			var id int64
-			if err := rows.Scan(&id); err != nil {
-				return nil, err
-			}
-			out = append(out, id)
-		}
-		return out, rows.Err()
-	}
-	for _, id := range rec.Trashed { // the install samples it put in the trash, back as they were
-		_, _ = s.store.Pool.Exec(ctx, `UPDATE posts SET status = coalesce(trashed_status, 'publish'), trashed_status = NULL, deleted_at = NULL
-			WHERE id = $1 AND status = 'trash'`, id)
-	}
-	// Menus and widgets first (menu items point at the pages and terms).
-	for _, id := range rec.Menus {
-		if err := s.store.DeleteMenu(ctx, id); err != nil {
-			return err
-		}
-	}
-	if len(rec.Locations) > 0 {
-		menus, _ := s.store.Menus(ctx)
-		exists := map[int64]bool{}
-		for _, m := range menus {
-			exists[m.ID] = true
-		}
-		locs := map[string]int64{}
-		for l, id := range rec.Locations {
-			if id > 0 && exists[id] {
-				locs[l] = id
-			}
-		}
-		if len(locs) > 0 {
-			if err := s.store.SetMenuLocations(ctx, locs); err != nil {
-				return err
-			}
-		}
-	}
-	for _, id := range rec.Widgets {
-		if err := s.store.DeleteWidget(ctx, id); err != nil {
-			return err
-		}
-	}
-	for key, area := range rec.Moved {
-		id, _ := strconv.ParseInt(key, 10, 64)
-		if w, err := s.store.GetAdminWidget(ctx, id); err == nil && w.AreaSlug == "" {
-			if err := s.store.MoveWidget(ctx, id, &area); err != nil {
-				return err
-			}
-		}
-	}
-	s.gooRemoveDemo(ctx, slug)   // Goocommerce: demo coupons, shipping methods, reviews (goo_demo.go)
-	s.forumRemoveDemo(ctx, slug) // Pursae Forum: demo forum posts, then demo members (forum_demo.go)
-	// Only what the import created: the first item of each demo ref. Copies carry the marks too (a
-	// Multi Language translation copies the custom fields, a duplicated product its meta) and are the
-	// user's own content, so they stay.
-	firstOf := func(table, kind string) string {
-		same := ""
-		if kind != "" {
-			same = `o.` + kind + ` = x.` + kind + ` AND `
-		}
-		return `SELECT id FROM ` + table + ` x WHERE meta->>'` + demoMetaKey + `' = $1 AND NOT EXISTS (SELECT 1 FROM ` + table + ` o
-			WHERE ` + same + `o.meta->>'` + demoMetaKey + `' = $1 AND o.meta->>'` + demoMetaRef + `' = x.meta->>'` + demoMetaRef + `'
-			AND o.id < x.id) ORDER BY id DESC`
-	}
-	posts, err := idsOf(firstOf("posts", "type"))
-	if err != nil {
-		return err
-	}
-	for _, id := range posts {
-		if err := s.store.DeletePost(ctx, id); err != nil {
-			return err
-		}
-	}
-	media, err := idsOf(firstOf("media", ""))
-	if err != nil {
-		return err
-	}
-	for _, id := range media {
-		if a, err := s.store.GetAttachment(ctx, id); err == nil {
-			s.deleteAttachmentFiles(a)
-		}
-		if err := s.store.DeleteAttachment(ctx, id); err != nil {
-			return err
-		}
-	}
-	terms, err := idsOf(firstOf("terms", "taxonomy"))
-	if err != nil {
-		return err
-	}
-	def := int64(s.settings.Int("default_category"))
-	for _, id := range terms {
-		if id == def {
-			continue
-		}
-		if tm, err := s.store.GetTerm(ctx, id); err == nil {
-			if err := s.store.DeleteTerm(ctx, tm, def); err != nil {
-				return err
-			}
-		}
-	}
-	_ = s.store.RecountTerms(ctx, []int64{def})
-	values := map[string]any{}
-	for k, v := range rec.Options {
-		values[k] = v
-	}
-	if len(rec.Mods) > 0 || len(rec.UnsetMods) > 0 {
-		mods := map[string]any{}
-		if m, ok := s.settings.Get("theme_mods_" + modsTheme).(map[string]any); ok {
-			for k, v := range m {
-				mods[k] = v
-			}
-		}
-		for k, v := range rec.Mods {
-			mods[k] = v
-		}
-		for _, k := range rec.UnsetMods {
-			delete(mods, k)
-		}
-		values["theme_mods_"+modsTheme] = mods
-	}
-	values[demoRecordKey(slug)] = nil
-	if err := s.settings.Set(ctx, values); err != nil {
-		return err
-	}
-	s.purgeAll(ctx)
-	return nil
-}
-
 // summary is the admin notice text of an import.
-func (r *demoReport) summary() string {
+func (r *demoReport) summary(cat *i18n.Catalog) string {
 	var parts []string
 	add := func(n int, one, many string) {
 		if n > 0 {
-			if n != 1 {
-				one = many
-			}
-			parts = append(parts, fmt.Sprintf("%d %s", n, one))
+			parts = append(parts, i18n.Sprintf(cat.N(one, many, n), strconv.Itoa(n)))
 		}
 	}
-	add(r.Pages, "page", "pages")
-	add(r.Posts, "post", "posts")
-	add(r.Media, "image", "images")
-	add(r.Terms, "category or tag", "categories and tags")
-	add(r.Comments, "comment", "comments")
-	add(r.Menus, "menu", "menus")
-	add(r.Widgets, "widget", "widgets")
+	add(r.Pages, "%s page", "%s pages")
+	add(r.Posts, "%s post", "%s posts")
+	add(r.Media, "%s image", "%s images")
+	add(r.Terms, "%s category or tag", "%s categories and tags")
+	add(r.Comments, "%s comment", "%s comments")
+	add(r.Menus, "%s menu", "%s menus")
+	add(r.Widgets, "%s widget", "%s widgets")
 	if len(parts) == 0 {
-		return "Nothing new was imported: the demo content is already on the site."
+		return cat.T("Nothing new was imported: the demo content is already on the site.")
 	}
-	return "Demo content imported: " + strings.Join(parts, ", ") + "."
+	return i18n.Sprintf(cat.T("Demo content imported: %s."), strings.Join(parts, ", "))
 }
 
 // query carries the counts of an import to the Themes screen's notice.

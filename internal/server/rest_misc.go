@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"maps"
 	"mime"
 	"net/http"
 	"path"
@@ -196,6 +197,7 @@ func (api *restAPI) taxonomies(c *gin.Context, r *restRequest) {
 		"post_tag":            mk("post_tag", "Tags", "Tag", "tags", false),
 		"wp_pattern_category": patternCategoryTaxonomy(home, edit),
 	}
+	api.acfgoRESTTaxObjects(home, edit, all) // Custom Fields taxonomies with Show in REST
 	if t := r.Params["taxonomy"]; t != "" {
 		o, ok := all[t]
 		if !ok {
@@ -466,40 +468,97 @@ func (api *restAPI) themes(c *gin.Context, r *restRequest) {
 	restJSON(c, http.StatusOK, out)
 }
 
+// restSearchTypes are the search handlers of WP_REST_Search_Controller.
+var restSearchTypes = []string{"post", "term", "post-format"}
+
+// restSearchTaxonomies are the subtypes of a term search: the public taxonomies with archive pages.
+func (s *Server) restSearchTaxonomies() []string {
+	out := []string{"category", "post_tag"}
+	if s.gooOn() {
+		out = append(out, "product_cat", "product_tag")
+	}
+	acfgoRegistry.RLock()
+	names := slices.Sorted(maps.Keys(acfgoRegistry.taxes))
+	acfgoRegistry.RUnlock()
+	for _, n := range names {
+		if siteTaxonomy(n) != nil {
+			out = append(out, n)
+		}
+	}
+	return out
+}
+
+// searchSubtypes reads subtype, one or more of known ("any", the default, is all of them). It answers a
+// 400 and reports false for another one.
+func searchSubtypes(c *gin.Context, known []string) ([]string, bool) {
+	st := c.Query("subtype")
+	if st == "" || st == "any" {
+		return known, true
+	}
+	list := strings.Split(st, ",")
+	for i, t := range list {
+		if t == "tag" && slices.Contains(known, "post_tag") {
+			list[i] = "post_tag" // a short form this route has always taken
+			continue
+		}
+		if !slices.Contains(known, t) {
+			restErr(c, http.StatusBadRequest, "rest_invalid_param", "Invalid parameter(s): subtype",
+				map[string]any{"params": map[string]string{"subtype": t + " is not one of " + strings.Join(known, ", ") + "."}})
+			return nil, false
+		}
+	}
+	return list, true
+}
+
 func (api *restAPI) search(c *gin.Context, r *restRequest) {
 	s := api.s
 	page, per := pageArgs(c)
-	typ := c.DefaultQuery("type", "post")
 	var out []map[string]any
 	total := 0
-	switch typ {
+	switch typ := c.DefaultQuery("type", "post"); typ {
 	case "term":
-		tax := c.DefaultQuery("subtype", "category")
-		var all []*store.Term
-		for _, t := range []string{"category", "post_tag"} {
-			if tax != "any" && tax != t && !(tax == "tag" && t == "post_tag") {
-				continue
+		taxes, ok := searchSubtypes(c, s.restSearchTaxonomies())
+		if !ok {
+			return
+		}
+		ts, n, _ := s.store.QueryTerms(c, store.TermQuery{Taxonomies: taxes, Search: c.Query("search"), OrderBy: "name", PerPage: per, Page: page})
+		total = n
+		for _, t := range ts {
+			link := s.links(c).TermLink(t)
+			if s.sitemapGooTaxonomy(t.Taxonomy) {
+				link = s.gooTermLink(c, t)
 			}
-			ts, n, _ := s.store.QueryTerms(c, store.TermQuery{Taxonomy: t, Search: c.Query("search"), PerPage: per, Page: page})
-			all = append(all, ts...)
-			total += n
+			out = append(out, map[string]any{"id": t.ID, "title": t.Name, "url": link, "type": t.Taxonomy, "subtype": t.Taxonomy})
 		}
-		for _, t := range all {
-			out = append(out, map[string]any{"id": t.ID, "title": t.Name, "url": s.links(c).TermLink(t), "type": t.Taxonomy, "subtype": t.Taxonomy})
-		}
-	default:
-		// WP_REST_Search_Controller: subtype is an enum of the searchable public types; internal
-		// types (contact forms, field groups, templates, synced patterns) are not searchable.
-		types := siteSearchTypes()
-		if st := c.Query("subtype"); st != "" && st != "any" {
-			types = strings.Split(st, ",")
-			for _, t := range types {
-				if !slices.Contains(siteSearchTypes(), t) {
-					restErr(c, http.StatusBadRequest, "rest_invalid_param", "Invalid parameter(s): subtype",
-						map[string]any{"params": map[string]string{"subtype": t + " is not one of " + strings.Join(siteSearchTypes(), ", ") + "."}})
-					return
+	case "post-format":
+		// WP_REST_Post_Format_Search_Handler: the formats whose name matches and that have an archive to
+		// link to, which needs a published post.
+		used := map[string]bool{}
+		if rows, err := s.store.Pool.Query(c, `SELECT DISTINCT format FROM posts WHERE type = 'post' AND status = 'publish'`); err == nil {
+			for rows.Next() {
+				var f string
+				if rows.Scan(&f) == nil {
+					used[store.CanonicalPostFormat(f)] = true
 				}
 			}
+			rows.Close()
+		}
+		q := strings.ToLower(strings.TrimSpace(c.Query("search")))
+		for _, f := range postFormats {
+			label := s.__(c, postFormatLabels[f])
+			if !used[f] || !strings.Contains(f, q) && !strings.Contains(strings.ToLower(label), q) {
+				continue
+			}
+			if total++; total > (page-1)*per && len(out) < per {
+				out = append(out, map[string]any{"id": f, "title": label, "url": s.links(c).TermLink(postFormatTerm(f)), "type": typ})
+			}
+		}
+	case "post":
+		// WP_REST_Search_Controller: subtype is an enum of the searchable public types; internal
+		// types (contact forms, field groups, templates, synced patterns) are not searchable.
+		types, ok := searchSubtypes(c, siteSearchTypes())
+		if !ok {
+			return
 		}
 		posts, n, _ := s.store.QueryPosts(c, store.PostQuery{Types: types, Statuses: []string{"publish"}, Search: c.Query("search"), PerPage: per, Page: page,
 			ExcludePassworded: c.Query("search") != "" && restCurrent(c) == nil, // WP_Query::parse_search() for logged-out requests
@@ -509,6 +568,10 @@ func (api *restAPI) search(c *gin.Context, r *restRequest) {
 		for _, p := range posts {
 			out = append(out, map[string]any{"id": p.ID, "title": p.Title, "url": s.links(c).Permalink(p), "type": "post", "subtype": p.Type})
 		}
+	default:
+		restErr(c, http.StatusBadRequest, "rest_invalid_param", "Invalid parameter(s): type",
+			map[string]any{"params": map[string]string{"type": "type is not one of " + strings.Join(restSearchTypes, ", ") + "."}})
+		return
 	}
 	if out == nil {
 		out = []map[string]any{}
@@ -526,8 +589,17 @@ func (s *Server) restTerm(c *gin.Context, t *store.Term, ctxName string) map[str
 		"name": t.Name, "slug": t.Slug, "taxonomy": t.Taxonomy, "meta": []any{},
 		"_links": restLinks(home+"/wp-json/wp/v2/"+base+"/"+itoa64(t.ID), home+"/wp-json/wp/v2/"+base,
 			map[string]any{"about": []map[string]string{{"href": home + "/wp-json/wp/v2/taxonomies/" + t.Taxonomy}}})}
-	if t.Taxonomy == "category" {
+	if restHierarchicalTax(t.Taxonomy) {
 		out["parent"] = t.ParentID
+	}
+	if acfgoTaxDef(t.Taxonomy) != nil {
+		var types []map[string]string
+		for _, typ := range s.rest.acfgoRESTTypesOf(t.Taxonomy) {
+			types = append(types, map[string]string{"href": home + "/wp-json/wp/v2/" + restBaseFor(typ) + "?" + base + "=" + itoa64(t.ID)})
+		}
+		if types != nil {
+			out["_links"].(map[string]any)["wp:post_type"] = types
+		}
 	}
 	if t.Taxonomy == "wp_pattern_category" {
 		out["_links"].(map[string]any)["wp:post_type"] = []map[string]string{{"href": home + "/wp-json/wp/v2/blocks?wp_pattern_category=" + itoa64(t.ID)}}
@@ -548,35 +620,46 @@ func restTermBase(tax string) string {
 	case "wp_pattern_category":
 		return "wp_pattern_category"
 	}
+	if tx := acfgoTaxDef(tax); tx != nil && tx.RestBase != "" {
+		return tx.RestBase
+	}
 	return "categories"
 }
 
 // restCanCreateTerm is WP_REST_Terms_Controller::create_item_permissions_check(): edit_terms
 // (manage_categories), or for a flat taxonomy (tags, pattern categories) assign_terms (edit_posts).
 func restCanCreateTerm(u *store.User, tax string) bool {
-	return u.Can("manage_categories", nil) || ((tax == "post_tag" || tax == "wp_pattern_category") && u.Can("edit_posts", nil))
+	return u.Can("manage_categories", nil) || (!restHierarchicalTax(tax) && u.Can("edit_posts", nil))
 }
 
 func (api *restAPI) registerTerms() {
 	for _, tax := range []string{"category", "post_tag", "wp_pattern_category"} {
 		base := restTermBase(tax)
-		api.register("wp/v2", "/wp/v2/"+base, map[string]restHandler{
-			http.MethodGet:  func(c *gin.Context, r *restRequest) { api.listTerms(c, r, tax) },
-			http.MethodPost: func(c *gin.Context, r *restRequest) { api.saveTerm(c, r, tax, 0) },
-		}, nil)
-		api.register("wp/v2", "/wp/v2/"+base+`/(?P<id>[\d]+)`, map[string]restHandler{
-			http.MethodGet: func(c *gin.Context, r *restRequest) {
-				t, err := api.s.store.GetTerm(c, r.ID())
-				if err != nil || t.Taxonomy != tax {
-					restErr(c, http.StatusNotFound, "rest_term_invalid", "Term does not exist.")
-					return
-				}
-				restJSON(c, http.StatusOK, api.s.restTerm(c, t, restContext(c)))
-			},
-			http.MethodPost:   func(c *gin.Context, r *restRequest) { api.saveTerm(c, r, tax, r.ID()) },
-			http.MethodDelete: func(c *gin.Context, r *restRequest) { api.deleteTerm(c, r, tax) },
-		}, nil)
+		list, item := api.termRoutes(tax)
+		api.register("wp/v2", "/wp/v2/"+base, list, nil)
+		api.register("wp/v2", "/wp/v2/"+base+`/(?P<id>[\d]+)`, item, nil)
 	}
+}
+
+// termRoutes are the handlers of a taxonomy's two routes, the list and one term.
+func (api *restAPI) termRoutes(tax string) (list, item map[string]restHandler) {
+	list = map[string]restHandler{
+		http.MethodGet:  func(c *gin.Context, r *restRequest) { api.listTerms(c, r, tax) },
+		http.MethodPost: func(c *gin.Context, r *restRequest) { api.saveTerm(c, r, tax, 0) },
+	}
+	item = map[string]restHandler{
+		http.MethodGet: func(c *gin.Context, r *restRequest) {
+			t, err := api.s.store.GetTerm(c, r.ID())
+			if err != nil || t.Taxonomy != tax {
+				restErr(c, http.StatusNotFound, "rest_term_invalid", "Term does not exist.")
+				return
+			}
+			restJSON(c, http.StatusOK, api.s.restTerm(c, t, restContext(c)))
+		},
+		http.MethodPost:   func(c *gin.Context, r *restRequest) { api.saveTerm(c, r, tax, r.ID()) },
+		http.MethodDelete: func(c *gin.Context, r *restRequest) { api.deleteTerm(c, r, tax) },
+	}
+	return list, item
 }
 
 func (api *restAPI) listTerms(c *gin.Context, r *restRequest, tax string) {
@@ -623,7 +706,7 @@ func (api *restAPI) listTerms(c *gin.Context, r *restRequest, tax string) {
 			return
 		}
 	}
-	if p := c.Query("parent"); p != "" && tax == "category" {
+	if p := c.Query("parent"); p != "" && restHierarchicalTax(tax) {
 		pid, _ := strconv.ParseInt(p, 10, 64)
 		var f []*store.Term
 		for _, t := range terms {
@@ -672,7 +755,7 @@ func (api *restAPI) saveTerm(c *gin.Context, r *restRequest, tax string, id int6
 	if v, ok := r.Str(c, "description"); ok {
 		t.Description = v
 	}
-	if v, ok := r.Int(c, "parent"); ok && tax == "category" {
+	if v, ok := r.Int(c, "parent"); ok && restHierarchicalTax(tax) {
 		// WP_REST_Terms_Controller: an unknown parent is a 400, not a foreign-key 500.
 		if v != 0 {
 			if par, err := s.store.GetTerm(c, v); err != nil || par.Taxonomy != tax {
@@ -702,7 +785,7 @@ func (api *restAPI) saveTerm(c *gin.Context, r *restRequest, tax string, id int6
 			return
 		}
 	} else {
-		err = s.store.UpdateTerm(c, t)
+		err = s.updateTerm(c, t)
 	}
 	if err != nil {
 		restErr(c, http.StatusInternalServerError, "rest_term_error", err.Error())
@@ -758,7 +841,7 @@ func (s *Server) restUser(c *gin.Context, u *store.User, ctxName string) map[str
 	home := s.links(c).Home
 	out := map[string]any{"id": u.ID, "name": u.DisplayName, "url": u.URL, "description": u.Profile["description"],
 		"link": s.links(c).AuthorLink(u.ID, u.Nicename), "slug": u.Nicename,
-		"avatar_urls": map[string]string{"24": s.avatarFor(c.Request.Context(), u.Email, 24), "48": s.avatarFor(c.Request.Context(), u.Email, 48), "96": s.avatarFor(c.Request.Context(), u.Email, 96)},
+		"avatar_urls": s.restAvatarURLs(c, u.Email),
 		"meta":        map[string]any{},
 		"_links":      restLinks(home+"/wp-json/wp/v2/users/"+itoa64(u.ID), home+"/wp-json/wp/v2/users", nil)}
 	if ctxName == "edit" {
@@ -829,14 +912,9 @@ func (api *restAPI) getUser(c *gin.Context, r *restRequest) {
 		userForbidden(c, "rest_user_cannot_view", "Sorry, you are not allowed to list users.")
 		return
 	}
-	if !self && !(cur != nil && cur.Can("list_users", nil)) {
-		// Only users with published content are public.
-		var public bool
-		_ = api.s.store.Pool.QueryRow(c, `SELECT EXISTS (SELECT 1 FROM posts WHERE author_id = $1 AND status = 'publish' AND type IN ('post','page'))`, u.ID).Scan(&public)
-		if !public {
-			userForbidden(c, "rest_user_cannot_view", "Sorry, you are not allowed to list users.")
-			return
-		}
+	if !api.restUserPublic(c, u.ID) { // only users with published content are public
+		userForbidden(c, "rest_user_cannot_view", "Sorry, you are not allowed to list users.")
+		return
 	}
 	restJSON(c, http.StatusOK, api.s.restUser(c, u, ctxName))
 }
@@ -1267,7 +1345,14 @@ func (api *restAPI) createUser(c *gin.Context, r *restRequest) {
 	name, _ := r.Str(c, "name")
 	id, err := s.store.CreateUser(c, store.NewUser{Login: login, Email: email, PasswordHash: hash, DisplayName: name, Role: roles[0], Profile: profile})
 	if err != nil {
-		restErr(c, http.StatusInternalServerError, "rest_user_create", "Error creating new user.")
+		// The same username or address was created between the check above and the insert.
+		if lt, et, _ := s.store.LoginOrEmailTaken(c, login, email); lt {
+			restErr(c, http.StatusBadRequest, "existing_user_login", "Sorry, that username already exists!")
+		} else if et {
+			restErr(c, http.StatusBadRequest, "existing_user_email", "Sorry, that email address is already used!")
+		} else {
+			restErr(c, http.StatusInternalServerError, "rest_user_create", "Error creating new user.")
+		}
 		return
 	}
 	if len(roles) > 1 {
@@ -1330,8 +1415,9 @@ func (api *restAPI) deleteUser(c *gin.Context, r *restRequest) {
 	api.removeUser(c, r, u)
 }
 
-// removeUser is delete_item(): force=true is required (users cannot be trashed); reassign moves the
-// user's content to another user, otherwise it is deleted (wp_delete_user()).
+// removeUser is delete_item(): force=true is required (users cannot be trashed), and so is reassign, which
+// says where the user's content goes: another user's ID, or false to delete it with the user. One's own
+// account and the last administrator are refused, as on the Users screen.
 func (api *restAPI) removeUser(c *gin.Context, r *restRequest, u *store.User) {
 	s := api.s
 	cur := restCurrent(c)
@@ -1339,27 +1425,29 @@ func (api *restAPI) removeUser(c *gin.Context, r *restRequest, u *store.User) {
 		userForbidden(c, "rest_user_cannot_delete", "Sorry, you are not allowed to delete this user.")
 		return
 	}
+	if msg := s.userDeleteProblem(c, cur, u); msg != "" {
+		restErr(c, http.StatusForbidden, "rest_user_cannot_delete", msg)
+		return
+	}
 	if force, _ := r.Bool(c, "force"); !force {
 		restErr(c, http.StatusNotImplemented, "rest_trash_not_supported", "Users do not support trashing. Set 'force=true' to delete.")
 		return
 	}
-	var reassign int64
-	if v, ok := r.get(c, "reassign"); ok && v != "" && v != nil {
-		id, valid := r.Int(c, "reassign")
-		if !valid || id == u.ID {
-			restErr(c, http.StatusBadRequest, "rest_user_invalid_reassign", "Invalid user ID for reassignment.")
-			return
-		}
-		if id != 0 {
-			if _, err := s.store.UserByID(c, id); err != nil {
-				restErr(c, http.StatusBadRequest, "rest_user_invalid_reassign", "Invalid user ID for reassignment.")
-				return
-			}
-		}
-		reassign = id
+	v, _ := r.get(c, "reassign")
+	reassign, given, ok := userReassign(v)
+	if !given {
+		restErr(c, http.StatusBadRequest, "rest_missing_callback_param", "Missing parameter(s): reassign", map[string]any{"params": []string{"reassign"}})
+		return
+	}
+	if !ok || (reassign != 0 && !s.reassignTarget(c, u.ID, reassign)) {
+		restErr(c, http.StatusBadRequest, "rest_user_invalid_reassign", "Invalid user ID for reassignment.")
+		return
 	}
 	prev := s.restUser(c, u, "edit")
-	if err := s.store.DeleteUser(c, u.ID, reassign); err != nil {
+	if err := s.deleteAccount(c, cur, u, reassign); errors.Is(err, store.ErrLastAdministrator) {
+		restErr(c, http.StatusForbidden, "rest_user_cannot_delete", "Sorry, you are not allowed to delete the last administrator.")
+		return
+	} else if err != nil {
 		restErr(c, http.StatusInternalServerError, "rest_cannot_delete", "The user cannot be deleted.")
 		return
 	}
@@ -1411,6 +1499,10 @@ func (s *Server) restMedia(c *gin.Context, a *store.Attachment, ctxName string) 
 		description["raw"] = a.Description
 		caption["raw"] = a.Caption
 	}
+	links := map[string]any{}
+	if a.UploaderID != 0 {
+		links["author"] = []map[string]any{{"embeddable": true, "href": home + "/wp-json/wp/v2/users/" + itoa64(a.UploaderID)}}
+	}
 	out := map[string]any{
 		"id": a.ID, "date": a.CreatedAt.In(loc).Format("2006-01-02T15:04:05"), "date_gmt": gmt(a.CreatedAt),
 		"guid":     guid,
@@ -1422,7 +1514,7 @@ func (s *Server) restMedia(c *gin.Context, a *store.Attachment, ctxName string) 
 		"caption":     caption,
 		"alt_text":    a.Alt, "media_type": mediaType, "mime_type": a.Mime, "media_details": details, "post": nullIntJSON(a.PostID),
 		"source_url": url, "missing_image_sizes": []any{},
-		"_links": restLinks(home+"/wp-json/wp/v2/media/"+itoa64(a.ID), home+"/wp-json/wp/v2/media", nil),
+		"_links": restLinks(home+"/wp-json/wp/v2/media/"+itoa64(a.ID), home+"/wp-json/wp/v2/media", links),
 	}
 	s.golylangMediaREST(c, a, ctxName, out) // pll_i18n in context=edit
 	s.acfgoRESTMedia(c, a, out)             // ACF-Go
@@ -1454,7 +1546,11 @@ func (api *restAPI) registerMedia() {
 				forbidden(c, "rest_forbidden_context", "Sorry, you are not allowed to edit this post.")
 				return
 			}
-			restJSON(c, http.StatusOK, api.s.restMedia(c, a, restContext(c)))
+			item := api.s.restMedia(c, a, restContext(c))
+			if restWantsEmbed(c) {
+				api.embedMedia(c, a, item)
+			}
+			restJSON(c, http.StatusOK, item)
 		},
 		http.MethodPost:   api.updateMedia,
 		http.MethodDelete: api.deleteMedia,
@@ -1596,13 +1692,20 @@ func (api *restAPI) listMedia(c *gin.Context, r *restRequest) {
 		restErr(c, http.StatusInternalServerError, "rest_query_error", err.Error())
 		return
 	}
+	if restPageTooHigh(c, total, per, page) {
+		return
+	}
 	out := []map[string]any{}
 	for _, a := range list {
 		// Memberships: already left out in SQL (ExcludeParentIDs); kept as a safety net.
 		if q.PublicParentsOnly && a.PostID != 0 && s.gmemHidesPost(c, u, a.PostID) {
 			continue
 		}
-		out = append(out, s.restMedia(c, a, restContext(c)))
+		item := s.restMedia(c, a, restContext(c))
+		if restWantsEmbed(c) {
+			api.embedMedia(c, a, item)
+		}
+		out = append(out, item)
 	}
 	paginate(c, total, per, page)
 	restJSON(c, http.StatusOK, out)
@@ -1639,7 +1742,12 @@ func (api *restAPI) uploadMedia(c *gin.Context, r *restRequest) {
 		a, err = s.saveUpload(c, "file", postID)
 	}
 	switch {
-	case errors.Is(err, errUploadEmpty):
+	case errors.Is(err, errUploadEmpty), errors.Is(err, errUploadMissing):
+		if !raw && c.ContentType() != "multipart/form-data" && c.Request.ContentLength != 0 {
+			// A raw body without a file name (WP_REST_Attachments_Controller::upload_from_data).
+			restErr(c, http.StatusBadRequest, "rest_upload_no_content_disposition", "No Content-Disposition supplied.")
+			return
+		}
 		restErr(c, http.StatusBadRequest, "rest_upload_no_data", "No data supplied.")
 		return
 	case errors.Is(err, errUploadTooLarge):

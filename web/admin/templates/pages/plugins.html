@@ -1,3 +1,8 @@
+{{/* What visitors will see when Pursae Web Builder is turned on or off (webbuilder_ask.go). */}}
+{{define "web-builder-ask"}}{{if .On}}<p>{{if eq .Pages 1}}1 published page was made with it.{{else}}<strong translate="no">{{.Pages}}</strong> published pages were made with it.{{end}} While the plugin is off, visitors see only the plain texts and pictures of such pages, without their design and forms. Nothing is deleted: turn the plugin on again and the designs are back.</p>
+{{else}}<p>Visitors will see the change at once: your site switches{{if .Theme}} from <strong translate="no">{{.Theme}}</strong>{{end}} to <strong translate="no">Hello Pursae</strong>, the theme the builder draws headers, footers and templates on. Turn the plugin off and your theme comes back.</p>
+{{if .Empty}}<p>Your home page has no content yet, so visitors see a short &#8220;getting ready&#8221; page until you publish a design.</p>{{end}}
+<p>If you keep your theme, you can still build pages. Headers, footers and templates made with the builder then wait until you switch to Hello Pursae.</p>{{end}}{{end}}
 {{define "admin/plugins"}}{{template "admin-header" .}}{{with .Data}}
 <div class="wrap">
 <h1 class="wp-heading-inline">Plugins</h1>
@@ -6,6 +11,13 @@
 {{template "notices" $}}
 {{if .RuntimeErr}}<div class="notice notice-error"><p>The WebAssembly plugin runtime could not start: {{.RuntimeErr}}</p></div>{{end}}
 
+{{with .Builder}}
+<div class="card" id="web-builder-ask" style="max-width:720px;margin:16px 0 24px;border-left:4px solid #2271b1">
+	<h2 class="title">{{if .On}}Turn Pursae Web Builder off?{{else}}Turn Pursae Web Builder on?{{end}}</h2>
+	{{template "web-builder-ask" .}}
+	<p><a class="button button-primary" href="{{.YesURL}}">{{if .On}}Turn it off{{else}}Turn it on and switch the theme{{end}}</a>{{if .KeepURL}} <a class="button" href="{{.KeepURL}}">Turn it on, keep my theme</a>{{end}} <a class="button" href="{{.CancelURL}}">Cancel</a></p>
+</div>
+{{end}}
 {{with .Consent}}
 <div class="card" style="max-width:720px;margin:16px 0 24px;border-left:4px solid #2271b1">
 	<h2 class="title">Activate &#8220;{{.Name}}&#8221;?</h2>
@@ -35,6 +47,7 @@
 		<input type="submit" id="search-submit" class="button button-compact hide-if-js" value="Search Installed Plugins" />
 	</p>
 </form>
+{{template "plugins-off-note" $}}
 <form method="post" id="bulk-action-form" action="/wp-admin/plugins" data-confirm="You are about to remove the selected plugins and their packages.&#10;'Cancel' to stop, 'OK' to delete." data-confirm-if-action="delete-selected">
 <input type="hidden" name="_wpnonce" value="{{.BulkNonce}}" />
 <div class="tablenav top">
@@ -97,5 +110,7 @@
 </form>
 </div>
 {{end}}{{template "admin-footer" .}}{{end}}
+
+{{define "plugins-off-note"}}{{if and .Data.NativeOff (ne .Data.Status "active") (not .Data.Search) (.User.Can "install_plugins" nil)}}<p class="description wpgo-plugins-off">{{plural .Data.NativeOff "%s Pursae plugin is switched off and waits under Add Plugin." "%s Pursae plugins are switched off and wait under Add Plugin."}} <a href="/wp-admin/plugin-install?tab=pursae">Show them</a></p>{{end}}{{end}}
 
 {{define "plugins-head"}}<tr><td{{if .}} id="cb"{{end}} class="manage-column column-cb check-column"><input id="cb-select-all-{{if .}}1{{else}}2{{end}}" type="checkbox" /><label for="cb-select-all-{{if .}}1{{else}}2{{end}}"><span class="screen-reader-text">Select All</span></label></td><th scope="col"{{if .}} id="name"{{end}} class="manage-column column-name column-primary">Plugin</th><th scope="col"{{if .}} id="description"{{end}} class="manage-column column-description">Description</th></tr>{{end}}

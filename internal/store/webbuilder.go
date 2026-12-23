@@ -96,6 +96,9 @@ type WebBuilderDoc struct {
 	SnapshotUnfiltered bool  // the snapshot was written by a user with unfiltered_html
 	CreatedAt          time.Time
 	UpdatedAt          time.Time
+	// Draft marks an unpublished autosave drawn for its author's preview: never stored, and its CSS never
+	// becomes a public file.
+	Draft bool
 }
 
 const wbDocCols = `post_id, doc, page, html, css, fonts, features, renderer, rev, content_hash, detached,
@@ -247,6 +250,13 @@ type WebBuilderDraft struct {
 	Page      json.RawMessage
 	BaseRev   int
 	UpdatedAt time.Time
+}
+
+// HasDraft reports whether anybody has an autosave of the post.
+func (w WebBuilderDB) HasDraft(ctx context.Context, postID int64) (bool, error) {
+	var has bool
+	err := w.q.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM web_builder_drafts WHERE post_id = $1)`, postID).Scan(&has)
+	return has, err
 }
 
 // Draft loads a user's draft of a post; ErrNotFound when there is none.

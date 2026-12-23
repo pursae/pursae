@@ -87,15 +87,25 @@ func (s *Server) gcPDF(ctx context.Context, g *gcCard) []byte {
 	if s.gooExtString(gooPDFKey, "paper_size") == "letter" {
 		w, h = gooPDFLetterW, gooPDFLetterH
 	}
-	p := newGooPDF(w, h)
-	p.Title = "Gift card " + g.Code
+	ctx = s.gooEmailL10n(ctx, &gooEmailDef{Customer: true}, nil)
 	key := s.gcCardDesign(ctx, g)
+	image := s.gooUploadsBytes(ctx, strconv.FormatInt(s.gcDesignImage(key), 10))
+	p, _ := gooPDFBuild(w, h, func(p *gooPDF) error {
+		s.gcDrawPDF(ctx, p, g, key, image)
+		return nil
+	})
+	return p.Bytes()
+}
+
+func (s *Server) gcDrawPDF(ctx context.Context, p *gooPDF, g *gcCard, key string, image []byte) {
+	w := p.W
+	p.Title = gooPDFT(ctx, "Gift card") + " " + g.Code
 	d := gcDesignFor(key)
 	img, iw, ih := -1, 0.0, 0.0
 	x, cw := 60.0, w-120
 	inner := cw - 48
-	if data := s.gooUploadsBytes(ctx, strconv.FormatInt(s.gcDesignImage(key), 10)); data != nil {
-		if i, err := p.AddJPEG(data); err == nil {
+	if image != nil {
+		if i, err := p.AddJPEG(image); err == nil {
 			if pw, ph := p.ImageSize(i); pw > 0 && ph > 0 {
 				img, iw = i, inner
 				ih = iw * float64(ph) / float64(pw)
@@ -107,7 +117,7 @@ func (s *Server) gcPDF(ctx context.Context, g *gcCard) []byte {
 	}
 	var msg []string
 	if g.Message != "" {
-		msg = gooPDFWrap(g.Message, 12, false, inner)
+		msg = p.Wrap(g.Message, 12, false, inner)
 	}
 	// Card height: padding, image, title, amount, sender, message, code, expiry, shop line.
 	height := 48 + 24 + 34 + 46 + float64(len(msg))*16 + 30
@@ -134,14 +144,14 @@ func (s *Server) gcPDF(ctx context.Context, g *gcCard) []byte {
 	}
 	p.SetGray(0.35)
 	y += 12
-	p.TextCenterOn(-1, cx, y, 12, true, strings.ToUpper(d.Label+" gift card"))
+	p.TextCenterOn(-1, cx, y, 12, true, gooPDFT(ctx, strings.ToUpper(d.Label+" gift card")))
 	y += 34
 	p.SetGray(0)
 	p.TextCenterOn(-1, cx, y, 26, true, s.gooPricePlain(g.Initial, g.Currency))
 	if g.Sender != "" {
 		y += 20
 		p.SetGray(0.2)
-		p.TextCenterOn(-1, cx, y, 12, false, "From "+g.Sender)
+		p.TextCenterOn(-1, cx, y, 12, false, gooPDFT(ctx, "Gift from %s", g.Sender))
 	}
 	y += 10
 	for _, l := range msg {
@@ -155,11 +165,10 @@ func (s *Server) gcPDF(ctx context.Context, g *gcCard) []byte {
 	p.SetGray(0.45)
 	if g.Expires != nil {
 		y += 18
-		p.TextCenterOn(-1, cx, y, 10, false, "Expires on "+s.gxDate(*g.Expires))
+		p.TextCenterOn(-1, cx, y, 10, false, gooPDFT(ctx, "Expires on %s", s.gooPDFDate(ctx, *g.Expires)))
 	}
 	y += 18
-	p.TextCenterOn(-1, cx, y, 10, false, "Redeem at "+s.gooShopURL(ctx))
-	return p.Bytes()
+	p.TextCenterOn(-1, cx, y, 10, false, gooPDFT(ctx, "Redeem at %s", s.gooShopURL(ctx)))
 }
 
 func gcDesignKeys() []string {

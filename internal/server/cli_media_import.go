@@ -75,7 +75,7 @@ func cliImport(c *cli.Ctx, e *cliEnv) error {
 			return cli.Errorf("--authors: %v", err)
 		}
 	}
-	s, err := e.Server(ctx)
+	s, err := e.FileServer(ctx)
 	if err != nil {
 		return err
 	}
@@ -131,6 +131,7 @@ func importSummary(r *importReport) string {
 	add(r.Pages, "pages")
 	add(r.Blocks, "patterns")
 	add(r.Templates, "templates")
+	add(r.Forms, "contact forms")
 	add(r.Terms, "terms")
 	add(r.Comments, "comments")
 	add(r.Attachments, "attachments")
@@ -155,6 +156,7 @@ func addImportReport(dst, r *importReport) {
 	dst.Pages += r.Pages
 	dst.Blocks += r.Blocks
 	dst.Templates += r.Templates
+	dst.Forms += r.Forms
 	dst.Skipped += r.Skipped
 	dst.Terms += r.Terms
 	dst.Comments += r.Comments

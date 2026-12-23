@@ -340,7 +340,7 @@ func (p *provider) Start(ctx context.Context, r pay.StartRequest) (*pay.StartRes
 			Surname:             orDefault(last, "-"),
 			GSMNumber:           c.Phone,
 			Email:               c.Email,
-			IdentityNumber:      defaultIdentityNumber,
+			IdentityNumber:      orDefault(c.IdentityNumber, defaultIdentityNumber),
 			RegistrationAddress: orDefault(strings.TrimSpace(r.Billing.Line1+" "+r.Billing.Line2), "-"),
 			IP:                  c.IP,
 			City:                orDefault(r.Billing.City, orDefault(r.Billing.State, "-")),

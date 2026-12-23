@@ -13,13 +13,15 @@ import (
 	"strconv"
 	"strings"
 	"unicode"
+	"unicode/utf16"
 
 	"golang.org/x/text/unicode/norm"
 )
 
 // A small PDF 1.4 writer for Goocommerce's invoices and packing slips: the standard Helvetica and
-// Helvetica-Bold fonts in WinAnsiEncoding (text outside WinAnsi is transliterated), text, lines,
-// rectangles, JPEG images (DCTDecode) and pages. Coordinates are points from the top-left corner.
+// Helvetica-Bold fonts in WinAnsiEncoding, or embedded fonts where the text has other letters
+// (goo_ext_pdf_font.go), text, lines, rectangles, JPEG images (DCTDecode) and pages. Coordinates are
+// points from the top-left corner.
 
 type gooPDF struct {
 	W, H   float64
@@ -27,6 +29,22 @@ type gooPDF struct {
 	images []gooPDFImage
 	gray   float64 // current fill gray for text
 	Title  string
+
+	embed bool               // embedded fonts instead of Helvetica
+	lossy bool               // Helvetica lacked letters of the text
+	used  [2]map[uint16]rune // glyphs used of the embedded faces
+}
+
+// gooPDFBuild draws a document: in Helvetica, and again in the embedded fonts when the text has letters
+// Helvetica lacks.
+func gooPDFBuild(w, h float64, draw func(p *gooPDF) error) (*gooPDF, error) {
+	p := newGooPDF(w, h)
+	if err := draw(p); err != nil || !p.lossy {
+		return p, err
+	}
+	p = newGooPDF(w, h)
+	p.embed = true
+	return p, draw(p)
 }
 
 type gooPDFImage struct {
@@ -79,6 +97,13 @@ func (p *gooPDF) TextOn(i int, x, y, size float64, bold bool, s string) {
 		font = "F2"
 	}
 	b := p.page(i)
+	if p.embed {
+		fmt.Fprintf(b, "BT %s g %s %s Td ", gooPDFNum(p.gray), gooPDFNum(x), gooPDFNum(p.H-y))
+		p.writeRuns(b, s, size, bold)
+		b.WriteString("ET\n")
+		return
+	}
+	p.lossy = p.lossy || gooPDFNeedsFont(s)
 	fmt.Fprintf(b, "BT %s g /%s %s Tf %s %s Td (", gooPDFNum(p.gray), font, gooPDFNum(size), gooPDFNum(x), gooPDFNum(p.H-y))
 	b.Write(gooPDFEscape(gooPDFEncode(s)))
 	b.WriteString(") Tj ET\n")
@@ -89,12 +114,12 @@ func (p *gooPDF) Text(x, y, size float64, bold bool, s string) { p.TextOn(-1, x,
 
 // TextRight draws text ending at x.
 func (p *gooPDF) TextRight(x, y, size float64, bold bool, s string) {
-	p.Text(x-gooPDFWidth(s, size, bold), y, size, bold, s)
+	p.Text(x-p.Width(s, size, bold), y, size, bold, s)
 }
 
 // TextCenterOn draws text centered on x on page i.
 func (p *gooPDF) TextCenterOn(i int, x, y, size float64, bold bool, s string) {
-	p.TextOn(i, x-gooPDFWidth(s, size, bold)/2, y, size, bold, s)
+	p.TextOn(i, x-p.Width(s, size, bold)/2, y, size, bold, s)
 }
 
 // SetGray sets the text gray (0 black … 1 white).
@@ -230,10 +255,22 @@ func (p *gooPDF) Bytes() []byte {
 		}
 		fmt.Fprintf(&out, "] /Count %d >>", nPages)
 	})
+	fonts := ""
+	if p.embed {
+		fonts = fmt.Sprintf(" /F3 %d 0 R", infoObj+1+8)
+	}
 	obj(func() {
+		if p.embed {
+			p.fontHead(&out, 0, infoObj+1)
+			return
+		}
 		out.WriteString("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>")
 	})
 	obj(func() {
+		if p.embed {
+			p.fontHead(&out, 1, infoObj+1)
+			return
+		}
 		out.WriteString("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>")
 	})
 	for _, im := range p.images {
@@ -264,8 +301,8 @@ func (p *gooPDF) Bytes() []byte {
 	for i, pg := range p.pages {
 		content := firstPage + 2*i + 1
 		obj(func() {
-			fmt.Fprintf(&out, "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 %s %s] /Resources << /Font << /F1 3 0 R /F2 4 0 R >>%s >> /Contents %d 0 R >>",
-				gooPDFNum(p.W), gooPDFNum(p.H), xobjects, content)
+			fmt.Fprintf(&out, "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 %s %s] /Resources << /Font << /F1 3 0 R /F2 4 0 R%s >>%s >> /Contents %d 0 R >>",
+				gooPDFNum(p.W), gooPDFNum(p.H), fonts, xobjects, content)
 		})
 		obj(func() {
 			fmt.Fprintf(&out, "<< /Length %d >>\nstream\n", pg.Len())
@@ -274,10 +311,22 @@ func (p *gooPDF) Bytes() []byte {
 		})
 	}
 	obj(func() {
-		out.WriteString("<< /Producer (Pursae Commerce PDF Invoices) /Title (")
+		out.WriteString("<< /Producer (Pursae Commerce PDF Invoices) /Title ")
+		if gooPDFNeedsFont(p.Title) {
+			out.WriteString("<FEFF")
+			for _, u := range utf16.Encode([]rune(p.Title)) {
+				fmt.Fprintf(&out, "%04X", u)
+			}
+			out.WriteString("> >>")
+			return
+		}
+		out.WriteByte('(')
 		out.Write(gooPDFEscape(gooPDFEncode(p.Title)))
 		out.WriteString(") >>")
 	})
+	if p.embed {
+		p.fontObjs(&out, infoObj+1, obj)
+	}
 	xref := out.Len()
 	fmt.Fprintf(&out, "xref\n0 %d\n0000000000 65535 f \n", len(offsets)+1)
 	for _, o := range offsets {
@@ -426,6 +475,10 @@ func gooPDFCharWidth(c byte, bold bool) int {
 
 // gooPDFWrap breaks text into lines of at most maxW points (words longer than a line are cut).
 func gooPDFWrap(s string, size float64, bold bool, maxW float64) []string {
+	return gooPDFWrapBy(s, maxW, func(v string) float64 { return gooPDFWidth(v, size, bold) })
+}
+
+func gooPDFWrapBy(s string, maxW float64, width func(string) float64) []string {
 	var lines []string
 	for _, para := range strings.Split(strings.ReplaceAll(s, "\r\n", "\n"), "\n") {
 		words := strings.Fields(para)
@@ -435,11 +488,11 @@ func gooPDFWrap(s string, size float64, bold bool, maxW float64) []string {
 		}
 		cur := ""
 		for _, w := range words {
-			for gooPDFWidth(w, size, bold) > maxW && len([]rune(w)) > 1 {
+			for width(w) > maxW && len([]rune(w)) > 1 {
 				// Cut an over-long word.
 				r := []rune(w)
 				n := len(r)
-				for n > 1 && gooPDFWidth(string(r[:n]), size, bold) > maxW {
+				for n > 1 && width(string(r[:n])) > maxW {
 					n--
 				}
 				if cur != "" {
@@ -453,7 +506,7 @@ func gooPDFWrap(s string, size float64, bold bool, maxW float64) []string {
 			if cur != "" {
 				try = cur + " " + w
 			}
-			if gooPDFWidth(try, size, bold) <= maxW || cur == "" {
+			if width(try) <= maxW || cur == "" {
 				cur = try
 			} else {
 				lines = append(lines, cur)

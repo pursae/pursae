@@ -26,9 +26,10 @@ caught up one by one: the event runs once, then waits for the next slot of its s
 | `wpgo_cache_janitor` | hourly | drops expired page-cache entries |
 | `seogo_404_trim` | hourly | keeps Pursae SEO's 404 log at the monitor's limit |
 | `wb_import_cleanup` | hourly | deletes Web Builder › Import HTML site uploads older than a day |
+| `wb_photos` | hourly | downloads the sample photos (Unsplash) of published Web Builder pages that are not on the site yet, so that visitors get them from the site itself |
 | `wp_mail` | one-off | delivers a queued e-mail ([mail](mail.md)) |
 | `publish_future_post` | every tick | publishes posts whose date has come |
-| `wpgo_backup_scheduled` | daily or weekly | Backup Manager's scheduled local backup, only while a schedule is set (Backup Manager › Schedule); not recreated by `ensureEvents` |
+| `wpgo_backup_scheduled` | hourly, daily or weekly | Backup Manager's scheduled local backup, only while a schedule is set (Backup Manager › Schedule); not recreated by `ensureEvents` |
 
 ## Plugin events
 

@@ -10,6 +10,350 @@ under a new `## [x.y.z] - YYYY-MM-DD` heading, which `tools/release.sh` publishe
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-23
+
+### Added
+
+- **Shipment tracking**: the order screen takes the carrier and the tracking number of each parcel, can e-mail them
+  to the customer, and shows them on the customer's order page and in the order e-mails. The carrier list (Turkish
+  and international) is a setting; check the tracking addresses you use with a real number.
+- Cash on delivery can have an extra fee. The customer sees it in the total before the order is placed.
+- Settings › Accounts & Privacy: how many orders guests can place from one network address in 10 minutes. The
+  Orders screen shows a notice when guests were refused.
+- Turkish invoice fields at the checkout and in My account › Addresses (Settings › Accounts & Privacy, off by
+  default): individual or company, identity number, tax office and tax number, checked by their check digits. They
+  are on the order screen, the PDF invoice, the order object plugins get, and in the privacy export and erasure.
+  iyzico gets the customer's identity number instead of a placeholder.
+- **Sales contracts**, a new Commerce module: a pre-information form and a distance sales contract filled with the
+  order's data, a consent box of their own at the checkout, and the accepted copy stored in the order and attached
+  to the order e-mails as a PDF. The sample texts must be checked by a lawyer; the module asks customers only after
+  you turn it on.
+- Plugins can add billing fields and refuse a checkout (`woocommerce_billing_fields`,
+  `woocommerce_after_checkout_validation`).
+- The text beside the terms and conditions box can be edited.
+- **Form entries**: the Contact menu shows how many entries came in since you last looked, the Entries screen lists
+  the fields in the order of the form with name, e-mail and message first, and notes that an uploaded file itself
+  is not stored.
+- Contact forms can be created and duplicated in another language. Under Pursae Multi Language the ready-made
+  messages of a form follow the language of the page; texts you wrote yourself stay as they are.
+- The links of the comment moderation e-mail open the comment with a confirmation page (approve, trash, spam);
+  nothing changes before the click there.
+- The authenticator app can be set up on a site without e-mail. Backup codes come first and one has to be typed in
+  before the app is asked for at login.
+- Forum members choose the language of their e-mails when Pursae Multi Language is on.
+- **Updates › Translations** names a chosen language whose pack is not on the server and installs it. The server
+  also downloads it by itself, for example after a restore on a new server.
+- **Subscribers have an account page.** On a site without Pursae Forum and Pursae Commerce a subscriber was sent to
+  the home page and could neither change the password nor log out. `wp-login?action=account` now offers name,
+  email, password and "Log out"; the comment form links to it. wp-admin stays closed to them.
+- WordPress' own shortcodes work on the site: `[caption]`, `[gallery]`, `[audio]`, `[video]`, `[playlist]` and
+  `[embed]`, and an address on a line of its own becomes a YouTube, Vimeo, Dailymotion, TikTok, Spotify or
+  SoundCloud player. They were shown as raw text.
+- The Accordion and Tabs blocks and "Enlarge on click" work on the site, with the keyboard too.
+- Search finds words typed without their accents: "cicek" finds "çiçek", "cafe" finds "café". The last word also
+  matches as the beginning of a word, in the forum search as well. **Migration `0122` writes the search index of
+  every post again** (about 9 seconds for 10,000 long posts on PostgreSQL); the posts table is locked meanwhile,
+  so update a large site at a quiet hour.
+- Pursae Multi Language: the Language switcher block shows the languages on one line, and there is one for the
+  Navigation block, with an optional submenu; both are also in the Site Editor.
+- Web Builder: the Posts widget is available on pages (newest posts, or a query of your own), and a widget search
+  without a result says so.
+- The link field of a button finds pages and posts by name, lists the published popups, and can open the link in a
+  new tab. A typed `#anchor` no longer closes the field.
+- A popup can be opened by any button or link, on pages its display conditions do not name too; the new place "Only
+  from a button or link" shows it nowhere else.
+- **The editor's search (Cmd / Ctrl + K) finds every widget, the builder menu and settings**, also by other names
+  and without accents ("carousel", "revisions", "light mode").
+- **The Web Builder editor works on a phone**: the page and the panel take turns with a switch at the bottom,
+  Publish stays visible and nothing runs over the edge.
+- The editor opens in the mode (Simple or Studio) you used last.
+- **The preview of a Web Builder draft shows the draft.** A page that was never published showed only its title;
+  now the server draws your own saved draft, with a line that says visitors do not see it yet.
+- **After a theme import the finished screen lists the buttons and links that lead to pages the site does not
+  have**, with a link to the editor for each.
+- **An imported HTML design no longer loses its forms silently.** The import names the forms that send to an
+  address the site does not have, and "Connect the forms to Pursae" (ticked) binds them; MCP: `bind_forms`.
+- Pursae Custom Fields: the terms of your own taxonomies can be chosen in the block editor, the classic editor,
+  Quick Edit and Bulk Edit, are shown (and filtered) in the lists, and are in the REST API.
+- Pursae Custom Fields: hierarchical post types have a parent, in the classic editor and the REST API; other types
+  no longer show an empty "Page Attributes" box.
+- For translators: a line whose key starts with "!" in `web/languages/wpgo-<locale>.json` corrects a WordPress or
+  plugin language pack. A test visits all of Pursae's own admin screens and fails on a sentence without a Turkish
+  translation.
+- Old links keep working when addresses change: after another permalink structure or category base is chosen, or a
+  parent page is renamed, visitors of the old address are sent to the new one. Settings › Permalinks can switch it
+  off.
+- The redirects list has Activate, Deactivate and Delete below each redirect. "410 Content Deleted" shows the
+  theme's "not found" page in the site's language.
+- **Forum: the weekly digest members can ask for is really sent**: Monday morning, the best topics of the week, in
+  the member's language, with a one-click way out. Nothing is sent when there is nothing to read or while the site
+  cannot send e-mail. Forums › Settings › Notifications switches it off and hides the choice.
+- **Forum: moderators hear about posts that wait for them**: a number in the Forums menu, reported posts on the
+  overview, and one e-mail (at most one an hour, can be switched off) for held and reported posts.
+- Forum: "Block and remove all posts" for a spammer on the Members screen, for one member or many. The posts go to
+  the spam and can be brought back.
+- Pursae Cookie declares the cookies of Pursae Pixel's platforms and of order attribution by itself and deletes
+  them when consent is withdrawn. The built-in descriptions of cookies follow the site language.
+- Pursae Pixel and Pursae Cookie warn when the same tracking ID is active in both, which counts every page view
+  twice.
+- Pursae CDN can purge Cloudflare with the connection already set up in Pursae Cache.
+- Tools › Export also writes contact forms and custom fields that hold lists, and Import reads them back. The
+  screen says what is not in the file.
+- `pursae export` writes the export file from the command line.
+- The admin search (Cmd/Ctrl+K) finds everyday tasks and settings by the words people use, such as logo, phone,
+  home page, colour, clock or language, and suggests some when nothing matches.
+
+### Changed
+
+- **REST API: deleting a user asks what happens to the content.** `DELETE /wp/v2/users/{id}` now needs `reassign`,
+  as in WordPress: a user ID, or `false` to delete the posts and pages too. Without it nothing is deleted and the
+  answer is a 400. The MCP tool `delete_user` works the same way and says so in its description.
+- Guests can place 30 orders in 10 minutes from one address (10 before); failed attempts are counted apart and stay
+  limited to 10.
+- The product importer reads WooCommerce files with Turkish column titles, finds the delimiter by itself, reads
+  files saved in a Windows character set, and takes "1.249" as 1249 where the dot separates thousands.
+- PDF invoices and packing slips are in the customer's language, show every letter (Turkish ones and the lira sign
+  were lost), and list the tax by rate. A setting prints that the document is not a tax invoice.
+- The site's own e-mails (password reset, comments, new users, e-mail changes, privacy requests, security alerts,
+  plugin problems, subscribers, weekly store summary) are written in the language of the person who gets them.
+- Forum reply e-mails and their links are in the language of the member who reads them, not in that of the visitor
+  who replied.
+- **Backup Manager: "Pursae Commerce", "Contact forms" and "Page builder" hold their products, forms and
+  templates.** Until now those are rows of "Posts, pages & taxonomy", and a backup of only such a part left them
+  out without a word. Restoring the part puts them next to the site's other content. Older partial archives still
+  restore, and the restore screen says what they lack.
+- **`pursae backup` and `pursae media` stop when they would work on another uploads folder than the server**
+  (started without `PURSAE_UPLOADS_DIR` in another folder).
+- **New pages start with comments closed,** as in WordPress, in the editor, the REST API and the CLI.
+- Automatic excerpts (lists, search results, feeds, REST) leave out shortcodes and blocks that hold no text, such
+  as videos and accordions.
+- REST: `content.rendered` runs shortcodes and embeds; the visitor's own cart, checkout and account stay as
+  written.
+- Turning Pursae Web Builder on or off on the Plugins screen asks first and says what visitors will see. You can
+  keep your theme when you turn it on.
+- Imported HTML pages no longer load the theme's and the block editor's styles.
+- Publishing names the buttons that have no link and asks once whether to publish anyway.
+- Form errors appear under the field they belong to, in the site's language; a file field says which types and what
+  size it takes.
+- The titles of the Team, Icon box and Content carousel widgets are headings (h3, or the tag you choose), so they
+  follow the site's heading style.
+- **A click in the Web Builder's widget panel adds the element it names.** "Button" used to add a whole call to
+  action, "Tabs" three steps and "Input" a complete contact form. Now a heading, text, button, image, video,
+  divider, spacer, accordion or tabs container goes alone into the selected container cell (or a new container),
+  form fields join the selected custom form, and the ready sections stay under Ready blocks. The panel says where
+  the next element goes.
+- **One brand color.** `--wb-color-primary` is the site style's brand color while Primary has no value of its own,
+  and Site settings and Settings › Web Builder say that these are CSS variables which ready-made sections do not
+  use.
+- **Popup and "Page not found" are cards in Theme Builder › Add New** instead of being hidden under "More template
+  types".
+- The publish notice names what was taken out for safety; a button without a link is no longer reported as unsafe
+  content.
+- **A colour that is none is refused.** The design tokens took any word (`koyumavi`) as a colour and dropped other
+  mistakes without a word; the editor, Settings › Web Builder and the REST route now say which value is wrong.
+- **Published pages load nothing from Unsplash.** Publishing downloads the sample photos a page still uses once
+  into `uploads/web-builder/photos/` and serves them from the site; the hourly job `wb_photos` does the same for
+  pages published before.
+- Pursae Custom Fields: after deactivation its post types and taxonomies leave the site at once instead of at the
+  next restart, and the Plugins screen names them. Nothing is deleted.
+- Installing in another language: `pursae core install --locale=…` writes the sample content, date and time formats
+  in that language, like the browser installer, and both set the time zone (Turkish: Europe/Istanbul; otherwise the
+  browser's). Existing sites keep their setting.
+- Settings › General shows the date formats as the site prints them.
+- The Turkish translation covers nearly every text: about 4,200 were added or corrected across the admin, Pursae
+  Commerce with all its modules, the plugins, order notes, SEO hints, Site Health, privacy tools and error
+  messages. One word is used for one thing throughout.
+- Dates in the admin follow the user's language everywhere, with its month names and order.
+- Pursae SEO: the default titles (archives, search results, page not found, breadcrumbs, the line under feed
+  entries) and the hints of the SEO and readability analysis appear in the site's or the user's language. Templates
+  you changed stay as you wrote them.
+- The firewall explains in the site's language why it stopped a request, and an administrator may search their own
+  posts for text such as "union select".
+- Deleting a user names their forum topics and replies and moves them to the Trash with "Delete all content",
+  unless you clear the box.
+- Forum e-mails carry the unsubscribe address mail programs show as a button.
+- **Order attribution** is captured in the browser, so orders keep their source when the landing page comes from
+  the page cache or a CDN, and campaign links are cached like any page. With Pursae Cookie active the source is
+  kept only after marketing consent and deleted when consent is refused or withdrawn. The referrer is stored
+  without its query string.
+- A **Lead** (Pursae Pixel) and a form submission (Pursae Analytics) count only when the form was accepted: a
+  contact form or Web Builder form with errors, or refused as spam, no longer counts.
+- Pursae Cache ignores `gbraid`, `wbraid`, `ttclid`, `srsltid` and `epik` in addresses, like the other click ids.
+- When the stored site address differs from PURSAE_SITE_URL, the dashboard, Site Health and the server's log say
+  so. `install.sh --domain` on an existing site changes the stored address too.
+- Importing a theme's demo asks first: it shows what comes, and the site title and front page of a site with
+  content change only when you tick them. The same holds for the store themes screen, the REST API and
+  `install_theme` (`demo_title`, `demo_front_page`).
+- Add Plugins groups the Pursae plugins by what they are for, starts with the ones most sites need, and says in one
+  sentence what each does. Installed Plugins says how many are switched off and where they are.
+- Every admin screen fits a phone: form fields take the width there is and wide tables scroll inside their own box.
+- Settings › Security is now called **Script Security (Advanced)** and points to Pursae Security for sign-in
+  protection.
+- The command line and the REST API accept the plugins' visible names (`pursae plugin activate pursae-commerce`);
+  the old names keep working. `pursae plugin list` shows the titles. Messages and the RSS generator say Pursae
+  instead of wpgo.
+- `pursae plugin new` writes the plugin SDK into the new plugin's folder, so a plugin builds with the released
+  program and Go alone; before, it needed a copy of the Pursae repository. The commands on Plugins › Build Your Own
+  Plugin work as shown.
+- Docs: the first-plugin and first-theme guides work when copied as written (tests build them from the pages), the
+  README and REST pages name what is really supported, and Connect AI is called by its name.
+- For contributors: `tools/build-plugins.sh` runs on a fresh clone; the development key pair is made on each
+  machine and no longer committed. CI builds the example packages, so 27 plugin, Manager and update tests that were
+  skipped now run.
+- NOTICE lists the module versions of this release.
+
+### Fixed
+
+- **The last administrator could be deleted.** The REST API, the WooCommerce customers endpoint and the MCP tools
+  refused neither the last administrator nor one's own account. Now every way to delete or demote a user does.
+- **REST API: customers endpoint.** `wc/v3/customers` no longer deletes administrators, nor the posts of an author
+  or editor without being asked to.
+- **Deleting users: a missing choice no longer deletes the content.** On the Users screen, "Attribute all content
+  to" without a valid user deleted the posts instead.
+- **REST API: term IDs sent as text** (`"categories": ["3"]`) are read as IDs. A list that cannot be read is a 400;
+  it used to remove the post's categories and tags without a word.
+- **REST API, closer to WordPress:** `wp/v2/search` knows `term` and `post-format` and refuses other types, a
+  protected post opens with `?password=`, a page after the last one is a 400 for posts, pages and media, `Link` and
+  avatar addresses are absolute, `_embed` works on comments and media, `batch/v1` honours `require-all-validate`,
+  and two users created at once or an upload without a file name answer 400 instead of 500.
+- **MCP: a misspelt field is named in the answer** instead of being skipped silently, and `?tools=content,media` on
+  the endpoint shows a client only those groups of tools.
+- **Site Health** recommends setting `PURSAE_TRUSTED_PROXIES` where `X-Forwarded-For` is believed from every
+  private network; the start-up reminder no longer needs an `https://` address.
+- **Commerce: shipping settings are saved again.** The forms of a shipping method, a zone and a new zone lost their
+  zone and method on save.
+- **Commerce: amounts are read in the store's number format everywhere.** Shipping costs, table rates, refunds,
+  fees (`%10` and `10%`), product and variation prices, weights and dimensions, bookings, gift cards, add-ons,
+  bundles, points, subscriptions and pricing rules accept `1.250,50` where the comma is the decimal separator. Text
+  that is not a number is refused with a message and the stored value is kept; it used to become 0.
+- **Commerce: changing the quantity of an order line changes its totals**, and "Recalculate" asks once.
+- **Commerce: the "Add new category" link of the product screen opens its box.** A second handler closed it again.
+- A shop whose country was stored without a province (every Turkish install) showed "Afghanistan" in the settings
+  and stored it when anything else was saved.
+- The Pre-orders tab of the product screen was empty.
+- The Compare and Wishlist pages showed their short code instead of the list; they are now in the language of the
+  site too, and products without a picture show the placeholder.
+- Analytics no longer takes the refunded units of cancelled orders off the units sold.
+- An order with an installment surcharge was refused until the checkout page was reloaded, although the surcharge
+  was on the page.
+- The product importer no longer reports success when no product was imported.
+- Order e-mails have the shop's bank details for a bank transfer, the download links of digital products, and the
+  tax included in the total.
+- The tax note of the cart, the checkout and the order page is in the visitor's language.
+- Without a mailer, messages that were only saved as a file no longer count as sent: the e-mail log, the reports,
+  the form entries and Site Health say so, the test e-mail fails with a hint, and the Contact and Pursae SMTP
+  screens show a notice.
+- The comment moderation e-mail names the real number of waiting comments.
+- Site Health no longer calls a SQLite site's database PostgreSQL.
+- **Disaster recovery works as documented.** `pursae backup restore` on a server without a site stopped with "the
+  site has no administrator", and the restored site would have asked to be installed again.
+- **A restore that replaced the users left its page at "Safety snapshot 1%" for good.** The page now shows the
+  progress to the end and offers the login.
+- **Rows a restore has to leave out are reported,** on the screen and by the command line.
+- **A backup without the site's media files says so** instead of "Success".
+- **`cron event run wpgo_backup_scheduled` right after a backup makes another one;** it was reported as run.
+- **The first-start message names the full path of the data folder it looked in.**
+- **Classic Editor: autosave never worked and an expired session lost the text.** Both work, with the copy in the
+  browser and the "Session expired" dialog.
+- **Posts published from the block editor had no category,** so they were missing from every category archive. They
+  get the default category; posts saved without one by earlier versions get it once at the next start.
+- **Block editor: the Revisions panel was missing.**
+- **Text that was autosaved but never saved is offered** when the post is opened again on another device, in both
+  editors.
+- **"Undo" after moving a post or product to the Trash** brings it back with its earlier status, not as a draft.
+- **Comments: trashing or marking as spam showed "undefined".** The row now names the author and has an Undo link.
+- **"Protected:" and "Private:"** stand before the titles of such posts in block themes too, in the site's
+  language.
+- **Older posts without blocks open as a Classic block** that can be edited or converted. They used to open with
+  "Your site doesn't include support for the "" block".
+- **The fonts of classic themes load in the block editor and on the Widgets screen.**
+- Uploading a second file with a very long name, or one longer than 255 bytes, made the server loop for ever.
+- The comment form lost its layout after "Reply" in block themes.
+- Pages that mix builder parts with other content (posts, archives, forms, search and 404 pages under a builder
+  header) keep readable headings, lists, buttons and spacing: the builder's reset now reaches only the builder's
+  own markup.
+- The header and footer of an imported HTML design no longer change the look of the site's other pages, and the CSS
+  of an imported page no longer changes a header, footer or popup made in the builder.
+- `pursae plugin activate` works for every built-in plugin. Pursae Web Builder no longer crashes from the command
+  line, and an empty header or footer that 0.8.9 left behind is completed.
+- A template changed from the command line or by another server shows at once instead of after up to five minutes.
+- With Pursae Web Builder off, pictures of pages published from this version on fit the page, and a line stands
+  where a form was.
+- In the Web Builder's tablet and phone view, the Style tab changed the desktop too. Size, colour, spacing and
+  alignment now apply to the device you are looking at; the panel marks a device's own values and can remove them.
+  Large text sizes set on the desktop shrink on smaller screens by themselves.
+- Text being typed on the canvas was lost when the page was reloaded or left. It is saved while you type.
+- Four font set names were Turkish in the English editor; an announcement bar with a close button inside a
+  container closed the whole section.
+- The fields of the ready-made form designs ("Your name", "How can we help you?") and the thank-you text stayed
+  English on a site in another language.
+- **Web Builder forms lose no message.** A form sent within two seconds of opening the page (autofill) used to be
+  thrown away with a thank-you. Messages that look like spam are now kept for 30 days under Settings › Web Builder
+  › Form submissions › Suspicious with the reason; "Not spam" moves one to the messages and sends the e-mail that
+  was held back. Missing fields are reported however fast the form was sent. (migration `0124`)
+- A post type or taxonomy saved in Pursae Custom Fields had no admin menu, because the form switched "Show In UI"
+  and "Show In Admin Menu" off. Types already saved that way get their menu back.
+- The block editor published a post although a required custom field was empty. It now stays as it was, the message
+  names the fields, and the first one opens.
+- Tab fields repeated their name above their fields.
+- `?taxonomy=…&term=…` redirects to the term's pretty address.
+- Pursae Custom Fields: generated labels and validation messages are in the site's language.
+- Names people type are never translated: products, attributes and their values (a size "M" was shown as "P" on a
+  Turkish shop), categories, tags, pages, menus and menu items, customers, shipping zones and rates, forum topics.
+  This holds on the site and in the admin; the words of Pursae itself are translated as before.
+- A text with several translations reads the same after every start of the server.
+- Short messages of the language packs no longer say more than the page: "Delete Hello" is "Sil: Hello" on every
+  screen, not "delete the plugin Hello", and the rest of an English sentence is not taken for a name.
+- Nested categories keep their indentation in translated lists.
+- The site speaks one language: archive, search and 404 titles, "Reply", comment titles, the password form, feeds,
+  post dates and the default themes' own texts (footer links, search fields, previous and next) follow the site's
+  language, or the page's with Pursae Multi Language. Dates use the format usual in each language.
+- The toolbar on the site is in the language you chose for the admin.
+- Pursae Multi Language: the site title and logo lead to the home page of the page's language, and Navigation block
+  items lead to the translated page or category and show its title. A language whose front page has no published
+  translation yet redirects temporarily instead of for good, and is not announced with `hreflang`.
+- The password strength meter on the install and reset password screens is translated; its script no longer ends at
+  the login screen.
+- Half-translated sentences and buttons ("backup oluştur", "Plan tasarruf et", "in one click değil"). A text whose
+  words are only partly known now stays in one language until it is translated.
+- A store switched on from the command line named its pages Shop, Cart, Checkout and My account on sites in other
+  languages.
+- Dates turned English when Pursae Multi Language was on but no language had been added yet.
+- The cookie policy and KVKK notice that Pursae Cookie writes in Turkish were spelled without Turkish letters.
+- Backup Manager counts correctly ("1 database row").
+- Pursae SEO redirects dropped the query string, so campaign codes such as `utm_source` were lost. They are passed
+  on; each redirect has a checkbox for it.
+- Redirects that lead back to each other were saved without a word and gave visitors a browser error. They are
+  refused when you save them, and never followed. Destinations such as `javascript:` are refused too.
+- Changing a category's slug in Quick Edit or over the REST API left no redirect behind.
+- A page set to noindex over the REST API or by an AI assistant stayed in the cached site map.
+- The 404 Monitor counted only visits the page cache did not answer.
+- The import of a redirects export switched inactive redirects on.
+- A post called "2025" took the address of that year's archive.
+- An admin address without a screen says so (404) instead of naming a "later Pursae milestone".
+- Forum: the report form opens inside the post on a phone, and the round photos in the member lists are no longer
+  stretched.
+- Pursae Pixel's own attribution cookie is deleted when consent is refused or withdrawn, and its events also run
+  where consent is implied (CCPA, countries without a consent law).
+- Pursae Cache's number fields show the whole value and the screen shows the plugin's real version.
+- Importing a WordPress export file moved the dates of posts by the difference between the two sites' time zones,
+  and could publish a scheduled post early or take a new one offline. Dates now keep their moment; the report names
+  both time zones when they differ.
+- Commands warned that an uploaded theme was "not installed" although it was active.
+- `pursae search-replace` keeps PHP-serialized values valid and says when the site's own address has to be changed
+  as well.
+- The setup link printed at the first start has the port the server listens on.
+- A wrong database password or name is reported at the first try, and errors about DATABASE_URL and the SQLite path
+  say what to write instead.
+- `pursae db query` prints times with their time zone.
+- **Remove Demo Content** deleted pages, posts, products and settings you had changed since the import. What you
+  changed now stays, with the images and menus it uses; the rest goes to the Trash. A notice names what stayed.
+- The Dashboard and Tools showed editors, authors and contributors links that answered "not allowed". They now see
+  only what they may open; Tools is in the menu only for those who can use it.
+- Theme names in Add Themes were cut to one letter on cards with two buttons. Themes whose pages open in Web
+  Builder say so.
+- The Dashboard called an older release "New" while the site already ran a newer one.
+
 ## [0.8.9] - 2026-12-22
 
 ### Added

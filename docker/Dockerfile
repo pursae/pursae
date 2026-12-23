@@ -51,7 +51,7 @@ COPY --from=build /out/geoip/ /usr/share/wpgo/geoip/
 COPY LICENSE NOTICE /usr/share/doc/pursae/
 COPY LICENSES/ /usr/share/doc/pursae/LICENSES/
 # Demo marketplace: example plugin packages built by tools/build-plugins.sh (if present).
-COPY examples/plugins/dis[t]/*.zip examples/plugins/dis[t]/dev-key.pub /usr/share/wpgo/plugins/
+COPY examples/plugins/dist/README.md examples/plugins/dis[t]/*.zip examples/plugins/dis[t]/dev-key.pu[b] /usr/share/wpgo/plugins/
 # The user the container starts as. wpgo (the default) is what Docker and compose use. A platform that
 # mounts its volume owned by root (Render disks, Railway volumes) builds with --build-arg PURSAE_USER=root:
 # `pursae launch` then gives the data directory to wpgo and drops to wpgo before the server starts

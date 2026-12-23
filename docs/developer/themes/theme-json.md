@@ -18,7 +18,7 @@ section: themes
   "theme_url": "https://example.com/starter",
   "tags": ["blog", "one-column"],
   "requires_core": "0.1.0",
-  "screenshot": "screenshot.png",
+  "screenshot": "assets/screenshot.png",
 
   "widget_areas": [
     {"id": "sidebar-1", "name": "Sidebar", "description": "Appears on the right."}

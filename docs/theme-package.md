@@ -317,15 +317,34 @@ problem listed (`demo/demo.json: pages[1]: {{post:missing}} does not refer to an
 demo; …`). Appearance › Themes shows **Import Demo Content** on the active theme's card and in
 its details when it has a demo, and right after activating such a theme a notice asks "This
 theme comes with demo content. Import it?"; Add Themes › Library offers **Install & Import
-Demo** (install, activate, import in one step). Importing needs the `import` capability.
+Demo**, which installs the theme and then asks. Importing needs the `import` capability.
+
+Nothing on the site changes before the confirmation screen (`theme_demo_confirm.go`): it lists what
+the demo brings and has two boxes, the demo's site title and tagline, and its front page (the
+`options` and `reading` of the demo file). They are ticked only while the site has no content of its
+own (pages, posts, products or topics that did not come with Pursae or a demo). The theme's color
+settings, menus and widgets come with the theme's look and are always applied; the menus and widgets
+that were there stay on the site.
 
 Importing is idempotent: every created post, page, attachment and term carries the meta
 `_wpgo_demo = "<theme slug>"` (and `_wpgo_demo_ref` = its id/slug in demo.json), so a second
-import skips existing items, and **Remove Demo Content** deletes exactly them, the menus and
-widgets the import created, and restores what it changed: the options and reading settings,
-the menu previously assigned to each location, the theme mods it set, and the widgets that
-were in the demo's widget areas (an import moves them to the inactive widgets). A category or
-tag whose slug already exists on the site is used as it is and never removed.
+import skips existing items. The import also keeps a fingerprint of everything it wrote and the
+values it set.
+
+**Remove Demo Content** uses them to tell the demo from the owner's work:
+
+- A page, post, product, topic or coupon that was changed since the import stays, loses its demo
+  mark, and keeps the images, categories, menus and widgets it uses. The notice names what stayed.
+- The other pages, posts, products and coupons go to the **Trash**.
+- Demo images, categories, tags, menus, widgets, forum topics and shipping methods that are
+  unchanged and that nothing uses are deleted permanently (they have no trash).
+- Options, reading settings, theme mods and store settings get their previous value back only while
+  they still hold the value the demo set. The menu of each location and the widgets of the demo's
+  widget areas come back too.
+
+A category or tag whose slug already exists on the site is used as it is and never removed. Imports
+made by 0.8.9 or earlier have no fingerprints: there an item counts as changed when it has a revision
+or was written more than two minutes after the import.
 
 ```json
 {
@@ -410,7 +429,8 @@ The default theme, Twenty Twenty-Five, ships several demo sets in the same forma
 `web/themes/twentytwentyfive/demos/<set>/demo/` (built by `tools/twentytwentyfive/demos.py` from
 the theme's public-domain photographs). Its Import Demo Content opens a chooser; a set is marked
 `_wpgo_demo = "twentytwentyfive-<set>"`, and importing another set first removes the one imported
-before, so its pages, menus, front page and color scheme never stay behind.
+before, so its pages, menus, front page and color scheme do not stay behind; what the owner changed in
+it does.
 
 ## Theme library
 

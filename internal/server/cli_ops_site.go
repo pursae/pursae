@@ -1,6 +1,7 @@
 package server
 
 import (
+	"errors"
 	"fmt"
 	"html"
 	"io"
@@ -92,7 +93,7 @@ func registerOpsBackupCLI(r *cli.Registry, e *cliEnv) {
 			if len(note) > 300 {
 				note = note[:300]
 			}
-			s, err := e.Server(c.Context)
+			s, err := e.FileServer(c.Context)
 			if err != nil {
 				return err
 			}
@@ -112,11 +113,15 @@ func registerOpsBackupCLI(r *cli.Registry, e *cliEnv) {
 				return err
 			}
 			if c.Bool("porcelain") {
+				for _, w := range j.warnings() {
+					c.Warning("%s", w)
+				}
 				c.Println(name)
 				return nil
 			}
 			if j.Warnings > 0 {
-				c.Warning("%d file(s) could not be read and are not in the archive (see the log above).", j.Warnings)
+				c.Warning("Backup written: %s, but it lacks something you picked: see the lines marked WARNING above.", filepath.Join(s.bmgrDir(), name))
+				return nil
 			}
 			c.Success("Backup written: %s", filepath.Join(s.bmgrDir(), name))
 			return nil
@@ -143,7 +148,7 @@ func registerOpsBackupCLI(r *cli.Registry, e *cliEnv) {
 			"backup restore ./site.zip --parts=content,media --no-safety --yes",
 		},
 		Run: func(c *cli.Ctx) error {
-			s, err := e.Server(c.Context)
+			s, err := e.FileServer(c.Context)
 			if err != nil {
 				return err
 			}
@@ -177,9 +182,16 @@ func registerOpsBackupCLI(r *cli.Registry, e *cliEnv) {
 			if _, _, err := s.bmgrMakePlan(c.Context, m, cats); err != nil {
 				return err
 			}
-			actor, err := e.Actor(c)
-			if err != nil {
+			// Who takes over content whose author is not on this site. An empty server has nobody yet: the
+			// archive brings its own users.
+			var me int64
+			switch actor, err := e.Actor(c); {
+			case err == nil:
+				me = actor.ID
+			case !errors.Is(err, errNoAdministrator):
 				return err
+			case !slices.Contains(cats, "users"):
+				return cli.Errorf("this site has no users yet: restore the users part too, or install the site first ('%s core install')", c.Prog)
 			}
 			if err := c.Confirm("Restore %s from %s over this site? The current data of those parts is replaced.", strings.Join(cats, ", "), name); err != nil {
 				return err
@@ -189,7 +201,7 @@ func registerOpsBackupCLI(r *cli.Registry, e *cliEnv) {
 				return err
 			}
 			stop := opsFollowBackupLog(c, s, j, false)
-			err = s.bmgrRunRestore(c.Context, j, bmgrRestoreReq{File: name, Categories: cats, RewriteURL: c.Bool("rewrite-url"), Safety: c.Bool("safety"), Me: actor.ID})
+			err = s.bmgrRunRestore(c.Context, j, bmgrRestoreReq{File: name, Categories: cats, RewriteURL: c.Bool("rewrite-url"), Safety: c.Bool("safety"), Me: me})
 			s.bmgrFinish(j, err)
 			stop()
 			if err != nil {
@@ -199,8 +211,24 @@ func registerOpsBackupCLI(r *cli.Registry, e *cliEnv) {
 			if perr := e.PurgeAll(c.Context); perr != nil {
 				c.Warning("page cache purge: %v", perr)
 			}
+			if slices.Contains(cats, "settings") || slices.Contains(cats, "users") {
+				s.initLanguages()
+				for _, l := range s.missingLanguages(c.Context) {
+					c.Log("Downloading the language pack %s", l)
+					if err := s.lang.Install(c.Context, s.langInstaller(), l, langPluginPacks); err != nil {
+						c.Warning("the language pack %s could not be downloaded (%v); the server tries again while it runs.", l, err)
+					}
+				}
+			}
 			if slices.Contains(cats, "plugins") || slices.Contains(cats, "themes") {
 				c.Warning("plugins or themes were restored: restart the server to load them.")
+			}
+			if j.Dropped > 0 {
+				c.Warning("%d database row(s) were not restored: what they belong to is neither in the restored parts nor on this site.", j.Dropped)
+			}
+			if j.Warnings > 0 {
+				c.Warning("Restored %s from %s with warnings: see the lines marked WARNING above.", strings.Join(cats, ", "), name)
+				return nil
 			}
 			c.Success("Restored %s from %s.", strings.Join(cats, ", "), name)
 			return nil

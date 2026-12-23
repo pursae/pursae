@@ -162,9 +162,10 @@ func (s *Store) TermByName(ctx context.Context, taxonomy, name string) (*Term, e
 }
 
 type TermQuery struct {
-	Taxonomy  string
-	Search    string
-	HideEmpty bool
+	Taxonomy   string
+	Taxonomies []string // instead of Taxonomy: terms of any of these
+	Search     string
+	HideEmpty  bool
 	// Hierarchical, with HideEmpty, keeps an empty term that has a non-empty descendant (a parent
 	// category whose posts all sit in its subcategories), as WP_Term_Query's hierarchical does.
 	Hierarchical bool
@@ -178,9 +179,13 @@ type TermQuery struct {
 func (s *Store) QueryTerms(ctx context.Context, q TermQuery) ([]*Term, int, error) {
 	args := []any{q.Taxonomy}
 	conds := []string{"taxonomy = $1"}
+	if len(q.Taxonomies) > 0 {
+		args[0], conds[0] = q.Taxonomies, "taxonomy = ANY($1)"
+	}
 	if q.Search != "" {
 		args = append(args, likeContains(ValidText(q.Search)))
-		conds = append(conds, "(name ILIKE $"+strconv.Itoa(len(args))+" OR slug ILIKE $"+strconv.Itoa(len(args))+")")
+		like := " LIKE " + FoldedArgSQL("$"+strconv.Itoa(len(args)))
+		conds = append(conds, "("+FoldedTitleSQL("name")+like+" OR "+FoldedTitleSQL("slug")+like+")")
 	}
 	if q.HideEmpty && q.Hierarchical {
 		conds = append(conds, "id IN ("+NonEmptyTermsSQL+")")
@@ -461,6 +466,28 @@ func (s *Store) SetPostTerms(ctx context.Context, postID int64, taxonomy string,
 		return err
 	}
 	return s.RecountTerms(ctx, append(before, termIDs...))
+}
+
+// AddMissingCategory puts posts that have no category (auto-drafts aside) into one and returns how many
+// there were: the post postID, or with 0 every post, of the language lang when one is given.
+func (s *Store) AddMissingCategory(ctx context.Context, categoryID, postID int64, lang string) (int64, error) {
+	q := `INSERT INTO post_terms(post_id, term_id) SELECT p.id, t.id FROM posts p JOIN terms t ON t.id = $1 AND t.taxonomy = 'category'
+		WHERE p.type = 'post' AND p.status <> 'auto-draft' AND NOT EXISTS
+			(SELECT 1 FROM post_terms pt JOIN terms c ON c.id = pt.term_id WHERE pt.post_id = p.id AND c.taxonomy = 'category')`
+	args := []any{categoryID}
+	if postID != 0 {
+		args = append(args, postID)
+		q += ` AND p.id = $` + strconv.Itoa(len(args))
+	}
+	if lang != "" {
+		args = append(args, lang)
+		q += ` AND p.id IN (SELECT post_id FROM pll_post_langs WHERE lang = $` + strconv.Itoa(len(args)) + `)`
+	}
+	tag, err := s.Pool.Exec(ctx, q+` ON CONFLICT DO NOTHING`, args...)
+	if err != nil || tag.RowsAffected() == 0 {
+		return 0, err
+	}
+	return tag.RowsAffected(), s.RecountTerms(ctx, []int64{categoryID})
 }
 
 func (s *Store) postTermIDs(ctx context.Context, postID int64) ([]int64, error) {

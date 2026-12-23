@@ -468,10 +468,12 @@ func (s *Server) sendUserRequest(c *gin.Context, r personalRequest) personalRequ
 	confirm := s.configuredLinks(c).HomeURL(s.loginPath() + "?action=confirmaction&request_id=" + itoa64(r.ID) + "&confirm_key=" + key)
 	body := "Howdy,\n\nA request has been made to perform the following action on your account:\n\n     ###DESCRIPTION###\n\n" +
 		"To confirm this, please click on the following link:\n###CONFIRM_URL###\n\n" +
-		"You can safely ignore and delete this email if you do not want to\ntake this action.\n\nRegards,\nAll at ###SITENAME###\n###SITEURL###\n"
-	body = strings.NewReplacer("###DESCRIPTION###", privacyActionDescription(r.Type), "###CONFIRM_URL###", confirm,
-		"###SITENAME###", site, "###SITEURL###", s.links(c).HomeURL("/")).Replace(body)
-	s.sendMail(c, mail.Message{Kind: "privacy_confirm", To: []string{r.Email}, Subject: fmt.Sprintf("[%s] Confirm Action: %s", site, privacyActionDescription(r.Type)), Body: body})
+		"You can safely ignore and delete this email if you do not want to\ntake this action.\n\nRegards,\nAll at ###SITENAME###\n###SITEURL###"
+	t := s.mailTextTo(c, r.Email)
+	what := t.T(privacyActionDescription(r.Type))
+	body = t.Fill(body, "###DESCRIPTION###", what, "###CONFIRM_URL###", confirm,
+		"###SITENAME###", site, "###SITEURL###", s.links(c).HomeURL("/")) + "\n"
+	s.sendMail(c, mail.Message{Kind: "privacy_confirm", To: []string{r.Email}, Subject: t.F("[%1$s] Confirm Action: %2$s", site, what), Body: body})
 	return r
 }
 
@@ -530,10 +532,13 @@ func (s *Server) confirmAction(c *gin.Context, v loginView) {
 func (s *Server) notifyRequestConfirmed(c *gin.Context, r personalRequest) {
 	site := s.settings.String("blogname")
 	body := "Howdy,\n\nA user data privacy request has been confirmed on ###SITENAME###:\n\nUser: ###USER_EMAIL###\nRequest: ###DESCRIPTION###\n\n" +
-		"You can view and manage these data privacy requests here:\n\n###MANAGE_URL###\n\nRegards,\nAll at ###SITENAME###\n###SITEURL###\n"
-	body = strings.NewReplacer("###SITENAME###", site, "###USER_EMAIL###", r.Email, "###DESCRIPTION###", privacyActionDescription(r.Type),
-		"###MANAGE_URL###", s.privacyAdminURL(c, r.Type), "###SITEURL###", s.links(c).HomeURL("/")).Replace(body)
-	s.sendMail(c, mail.Message{Kind: "privacy_confirmed", To: []string{s.settings.String("admin_email")}, Subject: fmt.Sprintf("[%s] Action Confirmed: %s", site, privacyActionDescription(r.Type)), Body: body})
+		"You can view and manage these data privacy requests here:\n\n###MANAGE_URL###\n\nRegards,\nAll at ###SITENAME###\n###SITEURL###"
+	admin := s.settings.String("admin_email")
+	t := s.mailTextTo(c, admin)
+	what := t.T(privacyActionDescription(r.Type))
+	body = t.Fill(body, "###SITENAME###", site, "###USER_EMAIL###", r.Email, "###DESCRIPTION###", what,
+		"###MANAGE_URL###", s.privacyAdminURL(c, r.Type), "###SITEURL###", s.links(c).HomeURL("/")) + "\n"
+	s.sendMail(c, mail.Message{Kind: "privacy_confirmed", To: []string{admin}, Subject: t.F("[%1$s] Action Confirmed: %2$s", site, what), Body: body})
 }
 
 // completePersonalRequest is _wp_privacy_completed_request().
@@ -910,10 +915,11 @@ func (s *Server) sendPersonalDataExport(c *gin.Context, r personalRequest) (pers
 	}
 	site := s.settings.String("blogname")
 	expires := wp.FormatDate(time.Now().Add(privacyExportExpiration).In(s.loc()), s.settings.String("date_format"))
-	body := "Howdy,\n\nYour request for an export of personal data has been completed. You may\ndownload your personal data by clicking on the link below. For privacy\nand security, we will automatically delete the file on ###EXPIRATION###,\nso please download it before then.\n\n###LINK###\n\nRegards,\nAll at ###SITENAME###\n###SITEURL###\n"
-	body = strings.NewReplacer("###EXPIRATION###", expires, "###LINK###", s.uploadURL(c, "wp-personal-data-exports/"+r.ExportFile),
-		"###SITENAME###", site, "###SITEURL###", s.links(c).HomeURL("/")).Replace(body)
-	s.sendMail(c, mail.Message{Kind: "privacy_export", To: []string{r.Email}, Subject: "[" + site + "] Personal Data Export", Body: body})
+	body := "Howdy,\n\nYour request for an export of personal data has been completed. You may\ndownload your personal data by clicking on the link below. For privacy\nand security, we will automatically delete the file on ###EXPIRATION###,\nso please download it before then.\n\n###LINK###\n\nRegards,\nAll at ###SITENAME###\n###SITEURL###"
+	t := s.mailTextTo(c, r.Email)
+	body = t.Fill(body, "###EXPIRATION###", expires, "###LINK###", s.uploadURL(c, "wp-personal-data-exports/"+r.ExportFile),
+		"###SITENAME###", site, "###SITEURL###", s.links(c).HomeURL("/")) + "\n"
+	s.sendMail(c, mail.Message{Kind: "privacy_export", To: []string{r.Email}, Subject: t.F("[%s] Personal Data Export", site), Body: body})
 	return r, nil
 }
 
@@ -993,16 +999,20 @@ func anonymizeIP(ip string) string {
 // notifyErasureFulfilled is _wp_privacy_send_erasure_fulfillment_notification().
 func (s *Server) notifyErasureFulfilled(c *gin.Context, r personalRequest) {
 	site := s.settings.String("blogname")
-	body := "Howdy,\n\nYour request to erase your personal data on ###SITENAME### has been completed.\n\nIf you have any follow-up questions or concerns, please contact the site administrator.\n\n"
+	t := s.mailTextTo(c, r.Email)
+	// Two whole messages, as in WordPress, whose language packs translate them.
+	body, policy := "Howdy,\n\nYour request to erase your personal data on ###SITENAME### has been completed.\n\n"+
+		"If you have any follow-up questions or concerns, please contact the site administrator.\n\nRegards,\nAll at ###SITENAME###\n###SITEURL###", ""
 	if id := int64(s.settings.Int("wp_page_for_privacy_policy")); id > 0 {
 		if p, err := s.store.GetPost(c, id); err == nil && p.Status == "publish" {
-			body += "For more information, you can also read our privacy policy: ###PRIVACY_POLICY_URL###\n\n"
-			body = strings.ReplaceAll(body, "###PRIVACY_POLICY_URL###", s.links(c).Permalink(p))
+			policy = s.links(c).Permalink(p)
+			body = "Howdy,\n\nYour request to erase your personal data on ###SITENAME### has been completed.\n\n" +
+				"If you have any follow-up questions or concerns, please contact the site administrator.\n\n" +
+				"For more information, you can also read our privacy policy: ###PRIVACY_POLICY_URL###\n\nRegards,\nAll at ###SITENAME###\n###SITEURL###"
 		}
 	}
-	body += "Regards,\nAll at ###SITENAME###\n###SITEURL###\n"
-	body = strings.NewReplacer("###SITENAME###", site, "###SITEURL###", s.links(c).HomeURL("/")).Replace(body)
-	s.sendMail(c, mail.Message{Kind: "privacy_erased", To: []string{r.Email}, Subject: "[" + site + "] Erasure Request Fulfilled", Body: body})
+	body = t.Fill(body, "###SITENAME###", site, "###PRIVACY_POLICY_URL###", policy, "###SITEURL###", s.links(c).HomeURL("/")) + "\n"
+	s.sendMail(c, mail.Message{Kind: "privacy_erased", To: []string{r.Email}, Subject: t.F("[%s] Erasure Request Fulfilled", site), Body: body})
 }
 
 // Privacy Policy Guide (options-privacy.php?tab=policyguide) ---------------------------

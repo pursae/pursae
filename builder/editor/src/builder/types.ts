@@ -1,4 +1,5 @@
 import type { LocalStyles } from './localStyles'
+import type { FormFieldType } from './variants/form-fields'
 import type { LucideIcon } from 'lucide-react'
 
 export type Mode = 'basic' | 'studio' | 'ai'
@@ -478,6 +479,10 @@ export interface Payload {
   variant?: string
   /** Items the new section starts with instead of the kind's defaults (patch 0030). */
   items?: Pick<Item, 'title' | 'text' | 'image'>[]
+  /** One element that is drawn as a section (video, tabs): with a container cell selected it goes into that cell. */
+  nest?: boolean
+  /** A field of the custom form design: added to the selected custom form, else a new form with it. */
+  field?: FormFieldType
 }
 
 export interface PageSettings {
@@ -642,4 +647,6 @@ export interface ElStyle {
  */
 export interface ElStyle {
   removed?: boolean
+  /** Links and buttons: the link opens in a new tab. */
+  blank?: boolean
 }

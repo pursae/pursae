@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"html"
 	"net/http"
+	"regexp"
 	"strconv"
 	"strings"
 
@@ -23,6 +24,7 @@ import (
 // wbPopup is one popup of the request.
 type wbPopup struct {
 	id       int64
+	links    []int64 // the ids a link may name it by besides its own: its translations
 	settings webbuilder.PopupSettings
 	doc      *store.WebBuilderDoc
 	filled   wbFilled
@@ -65,26 +67,121 @@ func (s *Server) wbPopups(c *gin.Context, v *siteView) []*wbPopup {
 		if len(out) >= wbPopupMax {
 			break
 		}
-		id := idx.translation(usable[i].ID, lang)
-		if e := idx.entry(id); e == nil || !e.HasHTML {
-			id = usable[i].ID
+		if p := s.wbPopupFor(c, v, idx, usable[i].ID, lang); p != nil {
+			out = append(out, p)
 		}
-		d := idx.doc(ctx, s, id)
-		if d == nil {
-			continue
-		}
-		cp := *d
-		st := webbuilder.DefaultPopupSettings()
-		if e := idx.entry(id); e != nil {
-			st = webbuilder.ParsePopup(e.Popup)
-		}
-		out = append(out, &wbPopup{id: id, settings: st, doc: &cp, filled: s.wbFill(c, v, &cp, false)})
 	}
 	return out
 }
 
-// wbPopupMax caps the popups printed on one page.
+// wbPopupFor fills the published popup id in its translation for lang; nil when it has no snapshot.
+func (s *Server) wbPopupFor(c *gin.Context, v *siteView, idx *wbTemplateIndex, id int64, lang string) *wbPopup {
+	if t := idx.translation(id, lang); t != id {
+		if e := idx.entry(t); e != nil && e.HasHTML {
+			id = t
+		}
+	}
+	d := idx.doc(c.Request.Context(), s, id)
+	if d == nil {
+		return nil
+	}
+	cp := *d
+	p := &wbPopup{id: id, settings: webbuilder.DefaultPopupSettings(), doc: &cp, filled: s.wbFill(c, v, &cp, false)}
+	if e := idx.entry(id); e != nil {
+		p.settings = webbuilder.ParsePopup(e.Popup)
+	}
+	if g, ok := idx.group[id]; ok {
+		for _, e := range idx.entries {
+			if e.ID != id && idx.group[e.ID] == g {
+				p.links = append(p.links, e.ID)
+			}
+		}
+	}
+	return p
+}
+
+// wbPopupMax caps the popups printed on one page by their display conditions, and again those its
+// links open.
 const wbPopupMax = 5
+
+// wbPopupTriggerLink is the trigger of a popup that is on the page only because a link opens it: its
+// own trigger belongs to the pages its display conditions name.
+const wbPopupTriggerLink = "link"
+
+// wbPopupLinkRE is a link that opens a popup (the editor's link field, or typed by hand).
+var wbPopupLinkRE = regexp.MustCompile(`href=["']#wb-popup-(\d{1,18})["']`)
+
+// wbLinkedPopups adds to popups the published ones that links in the page's markups open.
+func (s *Server) wbLinkedPopups(c *gin.Context, v *siteView, popups []*wbPopup, markups ...string) []*wbPopup {
+	if c == nil || v == nil || v.Q == nil || v.Q.Feed != "" || !s.wbOn() || s.wbTemplatePreviewing(c) {
+		return popups
+	}
+	has := map[int64]bool{}
+	for _, p := range popups {
+		has[p.id] = true
+		for _, id := range p.links {
+			has[id] = true
+		}
+	}
+	var idx *wbTemplateIndex
+	lang, added := "", 0
+	for _, m := range markups {
+		if !strings.Contains(m, "#wb-popup-") {
+			continue
+		}
+		for _, g := range wbPopupLinkRE.FindAllStringSubmatch(m, -1) {
+			id, err := strconv.ParseInt(g[1], 10, 64)
+			if err != nil || has[id] || added >= wbPopupMax {
+				continue
+			}
+			has[id] = true
+			if idx == nil {
+				idx = s.wbTemplateIndex(c.Request.Context())
+				if l := s.pllCurrent(c.Request.Context()); l != nil {
+					lang = l.Slug
+				}
+			}
+			e := idx.entry(id)
+			if e == nil || e.Type != webbuilder.TemplatePopup || !e.HasHTML {
+				continue
+			}
+			p := s.wbPopupFor(c, v, idx, id, lang)
+			if p == nil {
+				continue
+			}
+			has[p.id] = true
+			p.settings.Trigger = wbPopupTriggerLink
+			popups = append(popups, p)
+			added++
+		}
+	}
+	return popups
+}
+
+// wbPostMarkup is the stored content of the view's post or page, for the popup links in it.
+func wbPostMarkup(v *siteView) string {
+	if v == nil || v.Q == nil || v.Q.Post == nil {
+		return ""
+	}
+	return v.Q.Post.Content
+}
+
+// wbPopupChoices are the published popups for the editor's link field (SiteBoot.Popups), at most 100.
+func (s *Server) wbPopupChoices(c *gin.Context) []webbuilder.PopupChoice {
+	idx := s.wbTemplateIndex(c.Request.Context())
+	var out []webbuilder.PopupChoice
+	for _, e := range idx.entries {
+		if e.Type != webbuilder.TemplatePopup || !e.HasHTML || len(out) >= 100 {
+			continue
+		}
+		p, err := s.store.GetPost(c, e.ID)
+		if err != nil || p.Status != "publish" {
+			continue
+		}
+		out = append(out, webbuilder.PopupChoice{ID: e.ID, Title: p.Title})
+	}
+	return out
+}
 
 func (s *Server) wbPopupSettings(c *gin.Context, id int64) webbuilder.PopupSettings {
 	raw, _ := s.store.WebBuilder().TemplatePopup(c.Request.Context(), id)
@@ -105,6 +202,13 @@ func (s *Server) wbPopupHTML(p *wbPopup) string {
 		{"data-version", strconv.Itoa(st.Version)}, {"data-overlay", b2s(st.Overlay)}}
 	if st.Trigger == webbuilder.PopupTriggerClick {
 		attrs = append(attrs, [2]string{"data-selector", st.Selector})
+	}
+	if len(p.links) > 0 {
+		ids := make([]string, len(p.links))
+		for i, n := range p.links {
+			ids[i] = strconv.FormatInt(n, 10)
+		}
+		attrs = append(attrs, [2]string{"data-links", strings.Join(ids, " ")})
 	}
 	if st.AfterConsent && s.gooikeOn() {
 		attrs = append(attrs, [2]string{"data-consent", "1"})
@@ -197,6 +301,10 @@ else if(tr==='exit'){if(window.matchMedia&&window.matchMedia('(hover:none)').mat
 else{var out=function(e){if(e.clientY<=0&&!e.relatedTarget){D.removeEventListener('mouseout',out);auto(el,function(){open(el)})}};D.addEventListener('mouseout',out)}}
 else if(tr==='click'){var sel=el.getAttribute('data-selector');D.addEventListener('click',function(e){var t=e.target;
 if(sel&&t&&t.closest&&t.closest(sel)){e.preventDefault();open(el)}})}});
+D.addEventListener('click',function(e){var a=e.target&&e.target.closest&&e.target.closest('a[href^="#wb-popup-"]');if(!a)return;
+var id=a.getAttribute('href').slice(10);Array.prototype.some.call(list,function(el){
+if(el.getAttribute('data-wb-popup')!==id&&(' '+(el.getAttribute('data-links')||'')+' ').indexOf(' '+id+' ')<0)return false;
+var from=a.closest('[data-wb-popup]');if(from===el){e.preventDefault();return true}if(from)close(from);e.preventDefault();open(el);return true})});
 D.addEventListener('keydown',function(e){var el=D.querySelector(M)||D.querySelector('[data-wb-popup]:not([hidden])');if(!el)return;
 if(e.key==='Escape'||e.key==='Esc'){close(el);return}
 if(e.key==='Tab'&&el.hasAttribute('aria-modal')){var f=el.querySelectorAll('a[href],button:not([disabled]),input:not([disabled]),select,textarea,[tabindex]:not([tabindex="-1"])');
@@ -260,7 +368,8 @@ func (s *Server) wbRESTPopupPut(c *gin.Context, r *restRequest) {
 }
 
 // wbPopupAssets is what popups need outside Hello Pursae (any other theme, or the canvas of a built
-// page): the head (the site stylesheet unless the page already links it, fonts, design tokens,
+// page): the head (the site stylesheet unless the page already links it, in the copy that reaches
+// only the popups (webbuilder_partscss.go), fonts, design tokens,
 // each popup's CSS, the popup rules) and the footer (the hidden dialogs, their script and, when a
 // popup uses interactive features, the runtime unless the page already loads it).
 func (s *Server) wbPopupAssets(c *gin.Context, popups []*wbPopup, haveSiteCSS, haveRuntime bool) (head, foot string) {
@@ -274,7 +383,7 @@ func (s *Server) wbPopupAssets(c *gin.Context, popups []*wbPopup, haveSiteCSS, h
 	lb := s.links(c)
 	var h, f strings.Builder
 	if !haveSiteCSS && site.CSS != "" {
-		h.WriteString("<link rel='stylesheet' id='web-builder-css' href='" + html.EscapeString(lb.HomeURL(webbuilder.SiteAssetsPath+site.CSS)) + "' media='all' />\n")
+		h.WriteString("<link rel='stylesheet' id='web-builder-css' href='" + html.EscapeString(lb.HomeURL(webbuilder.SiteAssetsPath+s.wbPartsCSS(site.CSS))) + "' media='all' />\n")
 	}
 	var fonts []webbuilder.FontNeed
 	feats := false
@@ -290,7 +399,7 @@ func (s *Server) wbPopupAssets(c *gin.Context, popups []*wbPopup, haveSiteCSS, h
 			h.WriteString(s.wbFontLinks(c, raw))
 		}
 	}
-	h.WriteString(wbTokenCSS(s.wbSiteTokens()))
+	h.WriteString(wbTokenCSS(s.wbLiveTokens()))
 	{
 		var markups []string
 		for _, p := range popups {

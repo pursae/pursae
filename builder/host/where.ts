@@ -13,7 +13,7 @@ import { DEFAULT_CONDITIONS, type SiteBoot, type TemplateType } from './contract
 import { isAudienceRule, parseRule, ruleLabel, ruleScore } from './conditions'
 import { t } from './i18n'
 
-export type PlaceId = 'everywhere' | 'not-front' | 'front' | 'pages' | 'posts' | 'one-page' | 'one-post' | 'lists' | 'blog-home' | 'categories' | 'search' | '404' | 'products' | 'shop'
+export type PlaceId = 'everywhere' | 'not-front' | 'front' | 'pages' | 'posts' | 'one-page' | 'one-post' | 'lists' | 'blog-home' | 'categories' | 'search' | '404' | 'products' | 'shop' | 'link'
 
 export interface Place {
   id: PlaceId
@@ -83,6 +83,9 @@ function place(id: PlaceId): Place {
       return { id, title: t('All products'), text: t('Every product page of the shop.'), rules: ['include/singular/product'] }
     case 'shop':
       return { id, title: t('Shop and product lists'), text: t('The shop page, product categories and tags.'), rules: DEFAULT_CONDITIONS['product-archive'] ?? ['include/archive/type/product'] }
+    case 'link':
+      // No rule: the page that has the link prints it (internal/server/webbuilder_popup.go wbLinkedPopups).
+      return { id, title: t('Only from a button or link'), text: t('It opens when a visitor clicks a button that links to it.'), rules: [] }
   }
 }
 
@@ -90,7 +93,7 @@ const PLACES_BY_TYPE: Record<TemplateType, PlaceId[]> = {
   layout: ['everywhere', 'not-front', 'front', 'pages', 'posts', 'one-page'],
   header: ['everywhere', 'not-front', 'front', 'pages', 'posts', 'one-page'],
   footer: ['everywhere', 'not-front', 'front', 'pages', 'posts', 'one-page'],
-  popup: ['everywhere', 'front', 'pages', 'posts', 'one-page'],
+  popup: ['everywhere', 'front', 'pages', 'posts', 'one-page', 'link'],
   'single-post': ['posts', 'one-post'],
   'single-page': ['pages', 'front', 'one-page'],
   single: [],
@@ -211,7 +214,7 @@ type Site = Pick<SiteBoot, 'postTypes' | 'taxonomies' | 'roles'>
 const list = (xs: string[]) => (xs.length <= 1 ? xs.join('') : t('{a} and {b}', { a: xs.slice(0, -1).join(', '), b: xs[xs.length - 1] }))
 
 /** "Shown on the entire site, except the front page. Only for logged-in users." */
-export function summary(site: Site, rules: readonly string[], labels: Record<string, string> = {}): string {
+export function summary(site: Site, rules: readonly string[], labels: Record<string, string> = {}, type?: TemplateType): string {
   const lab = (r: string) => {
     const row = parseRule(r)
     return ruleLabel(site, r.replace(/^exclude\//, 'include/'), row?.id ? labels[row.id] : undefined)
@@ -219,6 +222,7 @@ export function summary(site: Site, rules: readonly string[], labels: Record<str
   const inc = rules.filter((r) => r.startsWith('include/') && !isAudienceRule(r)).map(lab)
   const exc = rules.filter((r) => r.startsWith('exclude/') && !isAudienceRule(r)).map(lab)
   const who = rules.filter(isAudienceRule).map((r) => (r.startsWith('exclude/') ? t('not for {who}', { who: lab(r) }) : t('only for {who}', { who: lab(r) })))
+  if (!rules.length && type === 'popup') return t('This popup opens only from a button or link. Select a button in a page and choose this popup as its link.')
   if (!inc.length) return t('This design is not shown anywhere yet. Choose a place above.')
   let s = t('This design is shown on: {where}.', { where: list(inc) })
   if (exc.length) s += ' ' + t('Not on: {where}.', { where: list(exc) })

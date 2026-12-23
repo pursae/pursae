@@ -21,7 +21,7 @@ func TestAdminTermsAttributeLabels(t *testing.T) {
 	if code != http.StatusOK {
 		t.Fatalf("pa_size screen: %d %.300s", code, body)
 	}
-	for _, want := range []string{`<h1 class="wp-heading-inline">Size</h1>`, `<p>Size added.</p>`} {
+	for _, want := range []string{`<h1 class="wp-heading-inline" translate="no">Size</h1>`, `<p>Size added.</p>`} {
 		if !strings.Contains(body, want) {
 			t.Errorf("pa_size screen lacks %q", want)
 		}
@@ -138,7 +138,7 @@ func TestAdminTermsAttributeLabelsACFGoPrecedence(t *testing.T) {
 
 	editor := hgSecondUser(t, srv, base, "eddie", "editor")
 	_, body, _ := get(t, c, base+"/wp-admin/edit-tags?taxonomy=pa_color")
-	if !strings.Contains(body, `<h1 class="wp-heading-inline">Color</h1>`) {
+	if !strings.Contains(body, `<h1 class="wp-heading-inline" translate="no">Color</h1>`) {
 		t.Error("the stored attribute does not win over the ACF-Go registration")
 	}
 	// The stored attribute keeps manage_product_terms: an editor manages the blog's categories but

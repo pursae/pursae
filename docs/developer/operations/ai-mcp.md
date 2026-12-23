@@ -28,8 +28,9 @@ Application Password.
 
 ## Quick start: one click in the admin
 
-**Tools › AI Access › Connect Claude in one step** creates an Application Password with your full
-permissions and shows, once:
+**Connect AI** in the admin menu lists the AI apps. **Create my AI key** makes a message to paste into any
+AI chat; **Connect** next to an app gives the line or the address that app wants. **For developers** further
+down creates an Application Password with your full permissions and shows, once:
 
 - the `claude mcp add --transport http pursae <endpoint> --header "Authorization: Basic …"` command
   for Claude Code (the tools load in new sessions);
@@ -188,7 +189,7 @@ go to stderr.
 | Menus | `list_menus`, `create_menu`, `list_menu_locations`, `list_menu_items`, `create_menu_item`, `update_menu_item`, `delete_menu_item` |
 | Styles and settings | `get_global_styles` (read only), `get_settings`, `update_settings` |
 | Comments | `list_comments`, `create_comment`, `moderate_comment`, `delete_comment` |
-| Users | `list_users`, `get_me`, `create_user`, `update_user`, `delete_user` |
+| Users | `list_users`, `get_me`, `create_user`, `update_user`, `delete_user`. `delete_user` needs `reassign`: the user ID that takes over the content, or `false` to delete the user's posts and pages with them. It refuses the last administrator and the account the client is signed in with |
 | Start | `site_overview` (site, your role, active/inactive plugins with slugs, theme, front page, menus, pages, Web Builder state) |
 | Pursae Commerce (`commerce` scope, plugin active) | `commerce_list_products`, `commerce_get_product`, `commerce_create_product`, `commerce_update_product`, `commerce_update_stock`, `commerce_delete_product`, `commerce_list_orders`, `commerce_get_order`, `commerce_update_order`, `commerce_sales_report`, `commerce_list_categories`, `commerce_create_category`, `commerce_update_category`, `commerce_list_coupons`, `commerce_create_coupon`, `commerce_get_settings`, `commerce_update_settings`, `commerce_list_payment_gateways`, `commerce_update_payment_gateway`, `commerce_list_shipping_zones`, `commerce_create_shipping_zone` |
 | Pursae Web Builder (`content` scope; `web_builder_import_html` method `code`, `web_builder_import_site`, `web_builder_kit_upload` and code sections in pages also need `themes`) | `web_builder_catalog`, `web_builder_get_page`, `web_builder_build_page`, `web_builder_edit_page`, `web_builder_import_html`, `web_builder_import_site`, `web_builder_import_finish`, `web_builder_kit_upload`, `web_builder_list_kits`, `web_builder_publish`, `web_builder_import_theme_kit` (listed while the plugin is off; they answer how to turn it on), `web_builder_list_templates`, `web_builder_create_template`, `web_builder_set_template_conditions`, `web_builder_list_theme_kits`, `web_builder_get_document`, `web_builder_save_draft` — see [Building sites](#building-sites) |
@@ -198,7 +199,7 @@ go to stderr.
 | Pursae SEO | `seo_get_meta`, `seo_update_meta`, `seo_analyze`, `seo_get_settings`, `seo_update_settings`, `seo_list_redirects`, `seo_create_redirect`, `seo_delete_redirect` |
 | Plugins | `list_plugins`, `activate_plugin`, `deactivate_plugin`, `install_plugin`, `delete_plugin`. `activate_plugin` grants a Wasm plugin the permissions its manifest asks for except `content:html` and `admin:scripts` (the equivalent of an administrator's session), which it grants only when its `permissions` argument names them |
 | Site operations | `site_health`, `list_updates`, `run_update` (plugin, theme or core), `list_backups`, `create_backup`, `delete_theme`, `ai_activity` |
-| Themes | `list_themes`, `activate_theme`, `list_theme_library`, `install_theme`, `list_theme_files`, `read_theme_file`, `write_theme_file`, `restore_theme_file`. `install_theme` takes a native theme's `slug` from `list_theme_library` (the site downloads it from the theme library itself; `demo: true` also activates it and imports its demo content) or your own package zip as base64 |
+| Themes | `list_themes`, `activate_theme`, `list_theme_library`, `install_theme`, `list_theme_files`, `read_theme_file`, `write_theme_file`, `restore_theme_file`. `install_theme` takes a native theme's `slug` from `list_theme_library` (the site downloads it from the theme library itself; `demo: true` also activates it and imports its demo content; `demo_title` and `demo_front_page` say whether the site's title and front page may change, by default only on a site without content of its own) or your own package zip as base64 |
 | Pursae Cache | `cache_status`, `cache_purge`, `cache_get_settings`, `cache_update_settings` |
 | Content Security Policy (`settings` scope, `manage_options`) | `csp_get_settings`, `csp_update_settings`: the external origins the front-end policy allows in `connect-src`, `font-src` and `style-src` ([security](security.md)); `sources` replaces the lists of the directives it names |
 | Pursae Headless (settings scope) | `headless_list_types`, `headless_save_type`, `headless_update_type`, `headless_delete_type`, `headless_find`, `headless_get_entry`, `headless_create_entry`, `headless_save_entry`, `headless_publish`, `headless_unpublish`, `headless_delete_entry` |
@@ -209,6 +210,14 @@ go to stderr.
 
 Each tool maps to a REST route listed in [Endpoints](../rest-api/endpoints.md); a refused call comes
 back as a tool error with the REST error code (`rest_forbidden`, `rest_scope_forbidden`, …).
+The tools with an open schema (posts, pages, menus, settings, products …) also take fields that the schema does
+not list. A field that had no effect is named in the answer (`Ignored, not a field of this tool: …`, and
+`ignored` in the structured content), so a misspelt one does not pass for a success.
+
+To show a client fewer tools, add groups to the endpoint: `…/wp-json/pursae/v1/mcp?tools=content,media`. The
+groups are the [scopes](../rest-api/authentication.md#application-password-scopes); this narrows the list and
+never adds a tool the credential may not use.
+
 A tool whose schema has `additionalProperties: false` refuses arguments it does not list, and no tool
 but `rest_request` accepts `_method` (it would change the HTTP method of the route). A `rest_request`
 path must be percent-encoded: raw spaces, control bytes (CR/LF) and `#` are refused.
@@ -281,7 +290,7 @@ front page, menus, SEO, cache → report), **`add_page`** `{page, brief}` and **
 
 ### Site-builder skill and harness
 
-`skills/pursae-site-builder` (in the repository; downloadable from Tools › AI Access; also served as
+`skills/pursae-site-builder` (in the repository; downloadable from Connect AI; also served as
 `pursae-skill://pursae-site-builder/…` resources) is an agent skill with the same playbooks per site type,
 a section cheat sheet and `scripts/pursae_mcp.py`, a standard-library Python harness that speaks to the
 endpoint without an MCP client — useful in a session that is already running, in CI and for smoke tests:
@@ -299,7 +308,7 @@ python3 scripts/pursae_mcp.py import-html design.html method=exact title="Home" 
 
 ## Safety
 
-- Every tool call that writes is logged (time, user, OAuth application or Application Password name, tool, route, status; no bodies or query strings) and kept for 90 days. Read it with `ai_activity`, `GET /pursae/v1/mcp/activity` or the admin screen **Tools › AI Access** (`/wp-admin/ai-access`, `manage_options`), which also shows the endpoint and ready client configs, lists every OAuth grant on the site with Revoke, filters the log by tool and client, and can clear it.
+- Every tool call that writes is logged (time, user, OAuth application or Application Password name, tool, route, status; no bodies or query strings) and kept for 90 days. Read it with `ai_activity`, `GET /pursae/v1/mcp/activity` or the admin screen **Connect AI** (`/wp-admin/ai-access`, `manage_options`), which also shows the endpoint and ready client configs, lists every OAuth grant on the site with Revoke, filters the log by tool and client, and can clear it.
 - An hourly job drops expired OAuth grants and authorization codes, clients left without a grant, and activity past its retention.
 - Tools that change or remove existing data are marked `destructiveHint`; only purely additive ones (create post/page/term/menu item/user/comment/product, upload, create backup) are not, so clients ask before the rest.
 - Tool answers over 400 KB are cut on a character boundary and then carry no `structuredContent`.

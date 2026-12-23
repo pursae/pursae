@@ -233,14 +233,9 @@ func (s *Server) renderBlockEditor(c *gin.Context, p *store.Post, isNew bool) {
 	catJSON, _ := json.Marshal(categories)
 
 	themeURI := lb.HomeURL(theme.URI() + "/")
-	var editorStyle string
-	for _, f := range theme.EditorStyles {
-		if strings.HasSuffix(f, ".css") && !strings.HasPrefix(f, "fonts/") {
-			editorStyle += s.webFile("themes/"+theme.Slug+"/assets/"+f) + "\n"
-		}
-	}
+	themeStyles := s.themeEditorStyles(theme, themeURI)
 	if theme.Settings == nil { // a theme.json theme's canvas takes its global styles, background included, like the front
-		editorStyle += s.webFile("wp-includes/css/wpgo-editor-neutral.css") + "\n"
+		themeStyles = append(themeStyles, map[string]any{"css": s.webFile("wp-includes/css/wpgo-editor-neutral.css"), "__unstableType": "theme", "isGlobalStyles": false})
 	}
 	resolved := ""
 	canvas := []string{
@@ -291,11 +286,10 @@ func (s *Server) renderBlockEditor(c *gin.Context, p *store.Post, isNew bool) {
 		"colors":                           theme.Palette,
 		"disableCustomColors":              false, "disableCustomFontSizes": false, "disableCustomGradients": false,
 		"disableLayoutStyles": false, "enableCustomLineHeight": true, "enableCustomSpacing": false, "enableCustomUnits": true,
-		"styles": []map[string]any{
+		"styles": append([]map[string]any{
 			{"css": s.editorGlobalStyles(theme), "__unstableType": "presets", "isGlobalStyles": true},
 			{"css": ".is-layout-flow > * + *{margin-block-start:1.2rem}body .is-layout-flex{display:flex}.is-layout-flex{flex-wrap:wrap;align-items:center}.is-layout-flex > :is(*, div){margin:0}", "__unstableType": "base-layout", "isGlobalStyles": true},
-			{"css": editorStyle, "baseURL": themeURI + "css/", "__unstableType": "theme", "isGlobalStyles": false},
-		},
+		}, themeStyles...),
 		"__unstableResolvedAssets":    map[string]string{"styles": resolved, "scripts": ""},
 		"__unstableIsBlockBasedTheme": false,
 		"localAutosaveInterval":       15,
@@ -312,7 +306,7 @@ func (s *Server) renderBlockEditor(c *gin.Context, p *store.Post, isNew bool) {
 		"disablePostFormats":                             false,
 		"titlePlaceholder":                               s.__(c, "Add title"),
 		"bodyPlaceholder":                                s.__(c, "Type / to choose a block"),
-		"autosaveInterval":                               60,
+		"autosaveInterval":                               autosaveInterval,
 		"richEditingEnabled":                             true,
 		"postLock":                                       s.blockEditorPostLock(c, p, u),
 		"postLockUtils":                                  map[string]string{"nonce": s.nonce(c, "lock-post_"+itoa64(p.ID)), "unlockNonce": s.nonce(c, "update-post_"+itoa64(p.ID)), "ajaxUrl": "/wp-admin/admin-ajax"},
@@ -321,6 +315,9 @@ func (s *Server) renderBlockEditor(c *gin.Context, p *store.Post, isNew bool) {
 		"enableCustomFields":                             false,
 		"codeEditingEnabled":                             true,
 		"canUpdateBlockBindings":                         u.Can("manage_options", nil),
+	}
+	if url := s.newerAutosaveURL(c, p, u); url != "" { // "There is an autosave of this post that is more recent …"
+		settings["autosave"] = map[string]string{"editLink": url}
 	}
 	if f := store.CanonicalPostFormat(p.Format); isNew && p.Type == "post" && f != "standard" {
 		settings["template"] = [][]string{{"core/" + f}}
@@ -335,6 +332,7 @@ func (s *Server) renderBlockEditor(c *gin.Context, p *store.Post, isNew bool) {
 	initialJSON, _ := json.Marshal(initial)
 
 	a := s.pageAssets(c)
+	s.classicBlockAssets(c, a) // before wp-edit-post, whose wp-editor takes over window.wp.editor
 	a.Script("heartbeat", "wp-edit-post", "wp-format-library").Style("wp-edit-post", "wp-format-library", "wp-block-library-theme", "wp-block-directory")
 	a.AddInline("wp-api-fetch", "wp.apiFetch.use( wp.apiFetch.createPreloadingMiddleware( "+string(preloadJSON)+" ) );")
 	a.AddInline("wp-blocks", "wp.blocks.setCategories( "+string(catJSON)+" );")
@@ -378,6 +376,19 @@ func (s *Server) classicSwitchURL(p *store.Post) string {
 		return ""
 	}
 	return "/wp-admin/post?post=" + itoa64(p.ID) + "&action=edit&classic-editor"
+}
+
+// themeEditorStyles is get_block_editor_theme_styles(): the theme's add_editor_style() files, each with its
+// own address, so a relative url() in it (a font next to the style sheet) is found.
+func (s *Server) themeEditorStyles(theme *Theme, themeURI string) []map[string]any {
+	var out []map[string]any
+	for _, f := range theme.EditorStyles {
+		if strings.HasSuffix(f, ".css") && !strings.HasPrefix(f, "fonts/") {
+			out = append(out, map[string]any{"css": s.webFile("themes/" + theme.Slug + "/assets/" + f), "baseURL": themeURI + f,
+				"__unstableType": "theme", "isGlobalStyles": false})
+		}
+	}
+	return out
 }
 
 func strconvQuote(v string) string { b, _ := json.Marshal(v); return string(b) }

@@ -298,7 +298,7 @@ func (s *Server) gooAdminReports(c *gin.Context) {
 				var name string
 				var qty, total float64
 				if rows.Scan(&id, &name, &qty, &total) == nil {
-					link := template.HTML(`<a href="` + template.HTMLEscapeString(d.BaseURL+"&range="+d.Range.Key+"&product_ids="+itoa64(id)) + `">` + template.HTMLEscapeString(name) + `</a>`)
+					link := template.HTML(`<a href="` + template.HTMLEscapeString(d.BaseURL+"&range="+d.Range.Key+"&product_ids="+itoa64(id)) + `" translate="no">` + template.HTMLEscapeString(name) + `</a>`)
 					tbl.add([]template.HTML{link, template.HTML(strconv.Itoa(int(qty))), price(total)}, []string{name, strconv.Itoa(int(qty)), s.gooFmtDec(total)})
 				}
 			}
@@ -333,7 +333,7 @@ func (s *Server) gooAdminReports(c *gin.Context) {
 				var qty, amt float64
 				if rows.Scan(&id, &name, &qty, &amt) == nil {
 					total += amt
-					tbl.add([]template.HTML{template.HTML(template.HTMLEscapeString(name)), template.HTML(strconv.Itoa(int(qty))), price(amt)}, []string{name, strconv.Itoa(int(qty)), s.gooFmtDec(amt)})
+					tbl.add([]template.HTML{gooUserH(name), template.HTML(strconv.Itoa(int(qty))), price(amt)}, []string{name, strconv.Itoa(int(qty)), s.gooFmtDec(amt)})
 				}
 			}
 			rows.Close()
@@ -391,7 +391,7 @@ func (s *Server) gooAdminReports(c *gin.Context) {
 			if r.Orders > 0 && !r.LastActive.IsZero() {
 				last = r.LastActive.In(s.loc()).Format("January 2, 2006")
 			}
-			tbl.add([]template.HTML{template.HTML(`<a href="` + r.ProfileURL + `">` + template.HTMLEscapeString(r.Name) + `</a>`), template.HTML(template.HTMLEscapeString(r.Username)),
+			tbl.add([]template.HTML{template.HTML(`<a href="` + r.ProfileURL + `" translate="no">` + template.HTMLEscapeString(r.Name) + `</a>`), template.HTML(template.HTMLEscapeString(r.Username)),
 				template.HTML(template.HTMLEscapeString(r.Email)), template.HTML(template.HTMLEscapeString(loc)), template.HTML(strconv.Itoa(r.Orders)), price(r.Spend), template.HTML(last)},
 				[]string{r.Name, r.Username, r.Email, loc, strconv.Itoa(r.Orders), s.gooFmtDec(r.Spend), strings.ReplaceAll(last, "&ndash;", "")})
 		}
@@ -474,13 +474,13 @@ func (s *Server) gooStockReport(ctx context.Context, kind string, limit int) []g
 func gooStockTable(list []gooStockRow) *gooTable {
 	t := &gooTable{Headers: []string{"Product", "Parent", "Units in stock", "Stock status", "Actions"}, Empty: "No products found."}
 	for _, r := range list {
-		name := template.HTMLEscapeString(r.Name)
+		name := string(gooUserH(r.Name))
 		if r.SKU != "" {
 			name += " (" + template.HTMLEscapeString(r.SKU) + ")"
 		}
 		parent := "&ndash;"
 		if r.Parent != "" {
-			parent = template.HTMLEscapeString(r.Parent)
+			parent = string(gooUserH(r.Parent))
 		}
 		t.add([]template.HTML{template.HTML(name), template.HTML(parent), template.HTML(r.Qty), template.HTML(`<mark class="` + strings.ToLower(strings.ReplaceAll(r.Status, " ", "")) + `">` + r.Status + `</mark>`),
 			template.HTML(`<a class="button tips edit" href="` + r.EditURL + `">Edit</a>`)}, []string{r.Name, r.Parent, strings.ReplaceAll(r.Qty, "&ndash;", ""), r.Status, ""})

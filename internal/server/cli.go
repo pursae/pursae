@@ -142,6 +142,11 @@ func (e *cliEnv) Pool(ctx context.Context) (db.DB, error) {
 	}
 	pool, err := dbopen.Open(ctx, e.cfg.DatabaseURL)
 	if err != nil {
+		if e.cfg.DatabaseURLDefault {
+			return nil, fmt.Errorf("no database is configured: DATABASE_URL is not set and there is no %s, so the default address was tried: %w. "+
+				"Run the command with the server's environment (PURSAE_UPLOADS_DIR, DATABASE_URL) or from the folder the server runs in",
+				config.AbsPath(config.DatabaseURLFile(e.cfg.UploadsDir)), err)
+		}
 		return nil, fmt.Errorf("database: %w (check DATABASE_URL)", err)
 	}
 	// The schema guard (internal/db/schema_guard.go): a binary below the floor a newer release
@@ -232,19 +237,20 @@ func (e *cliEnv) Server(ctx context.Context) (*Server, error) {
 }
 
 // cliServer builds a *Server for command-line use, the HeadlessCLI pattern with the real config.
-// Compared to New it does NOT parse templates, build routes, load theme packages, start the Wasm
-// plugin runtime (s.plugins == nil: plugin hooks are no-ops, like wp-cli --skip-plugins), run
-// ACF-Go registration, start background loops or resume media jobs, and it never writes
-// auth_secret. What it does set up:
+// Compared to New it does NOT parse templates, build routes, load theme packages (until a command asks
+// for the active theme and it is one, activeTheme), start the Wasm plugin runtime (s.plugins == nil:
+// plugin hooks are no-ops, like wp-cli --skip-plugins), start background loops or resume media jobs,
+// and it never writes auth_secret. What it does set up:
 //   - cfg, store, settings, auth (secret from PURSAE_SECRET or the stored auth_secret), web overlay
 //     FS, theme library dir, the media index;
 //   - a purge-only page cache: every purge helper (purgePost, purgeTerm, purgeAttachment,
 //     purgeTags, purgeAll, onPostSaved) ends in a synchronous db.Notify on wpgo_cache_purge that
 //     running servers apply, plus a synchronous forward to the front proxy when one is set;
+//   - the post types and taxonomies of Pursae Custom Fields, as the server registered them;
 //   - gocdnOffloadInline, so Pursae CDN bucket copies finish before the process exits.
 //
 // Groups that need more (theme packages: s.loadThemePackages(); templates: newTemplates(s);
-// languages: s.initLanguages(); the plugin runtime) add it themselves and document the cost.
+// the plugin runtime) add it themselves and document the cost.
 func (e *cliEnv) cliServer(ctx context.Context, st *store.Store, set *settings.Store) *Server {
 	secret := e.cfg.Secret
 	if secret == "" {
@@ -256,7 +262,10 @@ func (e *cliEnv) cliServer(ctx context.Context, st *store.Store, set *settings.S
 		settings: set,
 		auth:     auth.NewManager(st.Pool, secret),
 		web:      overlayFS{base: web.FS(e.cfg.WebDir), dir: themeOverrideDir(e.cfg.UploadsDir)},
+
+		themesUnread: true,
 	}
+	s.newEngine = s.cliEngine
 	if e.cfg.ThemeLibraryDir != "" {
 		s.themeLibrary = os.DirFS(e.cfg.ThemeLibraryDir)
 	}
@@ -277,7 +286,27 @@ func (e *cliEnv) cliServer(ctx context.Context, st *store.Store, set *settings.S
 		}
 	}
 	gocdnOffloadInline = true
+	s.initLanguages() // read when a text is needed: pages a plugin makes get their titles in the site language
+	s.acfgoLoadRegistry(ctx)
 	return s
+}
+
+// cliEngine gives a command-line Server the site's own routes and templates, for the commands that go
+// through the REST API in this process, such as the header and footer the activation of Pursae Web
+// Builder publishes.
+func (s *Server) cliEngine() error {
+	if s.lang == nil {
+		s.initLanguages()
+	}
+	if s.tmpl == nil {
+		tmpl, err := newTemplates(s)
+		if err != nil {
+			return err
+		}
+		s.tmpl = tmpl
+	}
+	s.engine = s.routes()
+	return nil
 }
 
 // Purge tells running servers to drop pages: cache.Purge{All: true}, {Tags: …} or {URL: …}. It is
@@ -359,13 +388,16 @@ func (e *cliEnv) Actor(c *cli.Ctx) (*store.User, error) {
 	err = pool.QueryRow(c.Context, `SELECT u.id FROM users u JOIN user_roles ur ON ur.user_id = u.id JOIN roles r ON r.id = ur.role_id
 		WHERE r.slug = 'administrator' ORDER BY u.id LIMIT 1`).Scan(&id)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, cli.Errorf("the site has no administrator; pass --user=<login>")
+		return nil, errNoAdministrator
 	}
 	if err != nil {
 		return nil, err
 	}
 	return e.User(c.Context, strconv.FormatInt(id, 10))
 }
+
+// errNoAdministrator is Actor's answer on a database without an administrator, such as a new one.
+var errNoAdministrator = cli.Errorf("the site has no administrator; pass --user=<login>")
 
 // close drains the lightweight server's queues (async writes, CDN purges) and closes the pool.
 func (e *cliEnv) close() {

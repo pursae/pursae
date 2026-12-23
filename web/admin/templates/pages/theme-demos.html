@@ -16,7 +16,7 @@
 	<a href="{{.ThemesURL}}" class="page-title-action">Back to Themes</a>
 	<hr class="wp-header-end">
 {{template "notices" $}}
-	<p class="wpgo-demo-intro"><span translate="no">{{.Theme.Name}}</span> comes with ready-made sites. Pick one to fill your site with its homepage, pages, posts, images, categories, tags and menu, and its color scheme. Importing another one later replaces it, and Remove takes it away and restores your previous settings. Your own posts and pages are never touched.</p>
+	<p class="wpgo-demo-intro"><span translate="no">{{.Theme.Name}}</span> comes with ready-made sites. Pick one to fill your site with its homepage, pages, posts, images, categories, tags and menu, and its color scheme. Importing another one later replaces it, and Remove takes it away and restores your previous settings. Your own posts and pages, and demo pages you have changed, stay.</p>
 	{{if .Imported}}<p>On your site now: <strong translate="no">{{.Imported}}</strong>.</p>{{end}}
 	<div class="wpgo-demo-sets">
 	{{range .Sets}}<div class="wpgo-demo-set{{if .Imported}} is-imported{{end}}" data-demo="{{.Slug}}">
@@ -27,8 +27,8 @@
 			<div class="actions">
 			{{if .Imported}}<span class="current">Imported</span>
 				<a class="button button-compact wpgo-import-demo" href="{{.ImportURL}}">Import again</a>
-				<a class="button button-compact wpgo-remove-demo" href="{{.RemoveURL}}" data-confirm="Remove the demo content? The pages, posts, images, categories, tags and menus it added are deleted permanently, and the settings it changed get their previous values back.">Remove</a>
-			{{else if $.Data.Active}}<a class="button button-primary wpgo-import-demo" href="{{.ImportURL}}"{{if $.Data.Imported}} data-confirm="Replace the demo content on your site with this one?"{{end}}>Import</a>{{end}}
+				<a class="button button-compact wpgo-remove-demo" href="{{.RemoveURL}}" data-confirm="Remove the demo content? Everything you changed stays. The other pages, posts and products go to the Trash; demo images, categories, menus and widgets that nothing uses are deleted permanently. Settings you have not changed since get their previous values back.">Remove</a>
+			{{else if $.Data.Active}}<a class="button button-primary wpgo-import-demo" href="{{.ImportURL}}">Import</a>{{end}}
 			</div>
 		</div>
 	</div>{{end}}

@@ -54,10 +54,12 @@ func (s *Server) wbReadyParts(c *gin.Context) {
 		typ   webbuilder.TemplateType
 		title string
 	}{{webbuilder.TemplateHeader, "Header"}, {webbuilder.TemplateFooter, "Footer"}} {
-		if s.wbHasTemplate(c, p.typ) {
+		title := s.__(c, p.title)
+		has, left := s.wbHasTemplate(c, p.typ, title)
+		if has {
 			continue
 		}
-		if err := s.wbPublishStarter(c, r, u, p.typ, s.__(c, p.title)); err != nil {
+		if err := s.wbPublishStarter(c, r, u, p.typ, title, left); err != nil {
 			log.Printf("web builder: ready %s: %v", p.typ, err)
 		}
 	}
@@ -80,32 +82,55 @@ func (s *Server) wbSiteWideLayout(c *gin.Context) bool {
 
 // wbHasTemplate reports whether a template of typ exists, live or disabled: a header or footer the
 // owner disabled (to show the theme's own) is a choice, which turning the builder off and on again
-// or importing a theme must not undo by publishing a new one.
-func (s *Server) wbHasTemplate(c *gin.Context, typ webbuilder.TemplateType) bool {
+// or importing a theme must not undo by publishing a new one. The ready part an activation could not
+// publish (0.8.9 from the command line) is no choice: a draft with the ready part's title that nobody
+// has ever saved. left is its ID, to be published now.
+func (s *Server) wbHasTemplate(c *gin.Context, typ webbuilder.TemplateType, title string) (has bool, left int64) {
 	list, err := s.store.WebBuilder().Templates(c, store.WBTemplateFilter{Type: typ,
-		Statuses: []string{"publish", "draft", "pending", "private", "future"}, Limit: 1})
-	return err != nil || len(list) > 0 // on a read error do nothing rather than add a duplicate
+		Statuses: []string{"publish", "draft", "pending", "private", "future"}, Limit: 2})
+	if err != nil {
+		return true, 0 // on a read error do nothing rather than add a duplicate
+	}
+	if len(list) != 1 || list[0].Status != "draft" || list[0].Starter != webbuilder.DefaultStarters[typ] || (list[0].Title != title && !contains([]string{"Header", "Footer"}, list[0].Title)) {
+		return len(list) > 0, 0
+	}
+	var used bool
+	if err := s.store.Pool.QueryRow(c, `SELECT EXISTS (SELECT 1 FROM web_builder_docs WHERE post_id = $1) OR EXISTS (SELECT 1 FROM web_builder_drafts WHERE post_id = $1)`,
+		list[0].ID).Scan(&used); err != nil || used {
+		return true, 0
+	}
+	return false, list[0].ID
 }
 
-// wbPublishStarter creates a typ template from its starter and publishes it.
-func (s *Server) wbPublishStarter(c *gin.Context, r *webbuilder.ServerRenderer, u *store.User, typ webbuilder.TemplateType, title string) error {
+// wbPublishStarter creates a typ template from its starter and publishes it; id is an unpublished one to
+// use (wbHasTemplate), 0 for none. A template that could not be published does not stay behind.
+func (s *Server) wbPublishStarter(c *gin.Context, r *webbuilder.ServerRenderer, u *store.User, typ webbuilder.TemplateType, title string, id int64) error {
 	doc, err := r.Starter(c.Request.Context(), typ, "", s.siteLocale()) // visitor text in the site language
 	if err != nil {
 		return err
 	}
-	t, err := s.store.WebBuilder().CreateTemplate(c, store.NewWBTemplate{Type: typ, Title: title,
-		Starter: webbuilder.DefaultStarters[typ], AuthorID: u.ID})
-	if err != nil {
-		return err
+	created := id == 0
+	if created {
+		t, err := s.store.WebBuilder().CreateTemplate(c, store.NewWBTemplate{Type: typ, Title: title,
+			Starter: webbuilder.DefaultStarters[typ], AuthorID: u.ID})
+		if err != nil {
+			return err
+		}
+		id = t.ID
 	}
 	body := map[string]any{"baseRev": 0, "status": "publish", "doc": json.RawMessage(doc), "serverRender": true,
 		"page": map[string]any{"title": title, "slug": "", "description": "", "indexable": true}}
 	var res webbuilder.PublishResponse
-	if err := s.wbInternalREST(c, http.MethodPost, "/web-builder/v2/documents/"+itoa64(t.ID)+"/publish", body, &res); err != nil {
+	if err := s.wbInternalREST(c, http.MethodPost, "/web-builder/v2/documents/"+itoa64(id)+"/publish", body, &res); err != nil {
+		if created {
+			if derr := s.store.DeletePost(c, id); derr != nil {
+				log.Printf("web builder: removing the unpublished %s: %v", typ, derr)
+			}
+		}
 		return err
 	}
-	if d, err := s.store.WebBuilder().Doc(c, t.ID); err == nil && d != nil {
-		s.wbMarkReadyPart(c, t.ID, d.Rev)
+	if d, err := s.store.WebBuilder().Doc(c, id); err == nil && d != nil {
+		s.wbMarkReadyPart(c, id, d.Rev)
 	}
 	return nil
 }

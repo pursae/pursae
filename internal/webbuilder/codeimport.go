@@ -51,6 +51,8 @@ type CodeImportOptions struct {
 	// element-child indexes from <body> down to it (ConvertSite finds the block every page ends
 	// with, Salient's #footer-outer).
 	FooterAt []int
+	// BindForms binds the design's forms that lead nowhere on this site to Pursae (deadforms.go).
+	BindForms bool
 }
 
 // CodePart is one code section of an import.
@@ -101,6 +103,10 @@ type CodeImport struct {
 	OldForms     int      `json:"oldForms,omitempty"`
 	OldInScripts int      `json:"oldInScripts,omitempty"`
 	Trackers     []string `json:"trackers,omitempty"`
+	// DeadForms are the addresses of the page's forms that lead nowhere on this site, one per form
+	// (deadforms.go); BoundForms how many forms were bound to Pursae.
+	DeadForms  []string `json:"deadForms,omitempty"`
+	BoundForms int      `json:"boundForms,omitempty"`
 }
 
 var (
@@ -127,6 +133,7 @@ type codeConv struct {
 	oldForms     int
 	oldInScripts int
 	tracking     map[string]bool
+	deadForms    []*codeDeadForm
 }
 
 // newCodeConv is a converter with o's defaults applied.
@@ -188,6 +195,7 @@ func ConvertCode(src string, o CodeImportOptions) (*CodeImport, error) {
 	cv.out.HTMLAttrs = attrString(root, "lang")
 	cv.out.BodyAttrs = attrString(body)
 	cv.body(body)
+	cv.bindDeadForms()
 	for u := range cv.unmapped {
 		cv.out.Unmapped = append(cv.out.Unmapped, u)
 	}
@@ -1000,6 +1008,10 @@ func (cv *codeConv) walk(n *html.Node, inSVG bool) {
 	if n.Type != html.ElementNode {
 		return
 	}
+	var form *codeDeadForm
+	if n.DataAtom == atom.Form {
+		form = cv.noteDeadForm(n)
+	}
 	cv.rewrite(n)
 	if n.DataAtom == atom.Style {
 		cv.styleText(n)
@@ -1009,6 +1021,9 @@ func (cv *codeConv) walk(n *html.Node, inSVG bool) {
 	if !inSVG && codeTaggable(n) {
 		cv.next++
 		n.Attr = append(n.Attr, html.Attribute{Key: AttrCodeID, Val: strconv.Itoa(cv.next)})
+		if form != nil {
+			form.id = strconv.Itoa(cv.next)
+		}
 	}
 	svg := inSVG || n.DataAtom == atom.Svg
 	if n.DataAtom == atom.Video || n.DataAtom == atom.Audio {

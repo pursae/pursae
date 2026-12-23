@@ -96,6 +96,9 @@ func (s *Server) canonicalRedirect(c *gin.Context, q *siteQuery, requestPath str
 	if q.Kind == "taxonomy" && q.Term != nil && q.Term.Taxonomy == "post_format" {
 		consumed = append(consumed, "post_format") // ?post_format=aside is /type/aside/
 	}
+	if q.Kind == "taxonomy" && q.Term != nil && siteTaxBase(q.Term.Taxonomy) != "" {
+		consumed = append(consumed, "taxonomy", "term") // ?taxonomy=genre&term=jazz is /genre/jazz/
+	}
 	usedQueryVars := false
 	for _, k := range consumed {
 		if v.Has(k) {
@@ -118,8 +121,8 @@ func (s *Server) canonicalRedirect(c *gin.Context, q *siteQuery, requestPath str
 	case "category", "tag":
 		base = lb.TermLink(q.Term)
 	case "taxonomy":
-		if q.Term.Taxonomy != "post_format" {
-			return "" // Pursae Custom Fields taxonomies only have the ?taxonomy=…&term=… link
+		if q.Term.Taxonomy != "post_format" && siteTaxBase(q.Term.Taxonomy) == "" {
+			return "" // a Pursae Custom Fields taxonomy without permalinks: ?taxonomy=…&term=… is its link
 		}
 		base = lb.TermLink(q.Term)
 	case "post-type-archive":

@@ -8,8 +8,6 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
-
-	"wpgo/internal/wp"
 )
 
 // v0.2.5 views and view helpers: every topic (/forums/topics/), a tag's topics (/forums/tag/<slug>/),
@@ -216,14 +214,15 @@ func (s *Server) forumViewTagList(c *gin.Context, rt forumRoute, p *forumPage) b
 // links; only a POST unsubscribes), which posts forum_action=unsubscribe_link with the signed key.
 func (s *Server) forumViewUnsub(c *gin.Context, p *forumPage) bool {
 	ctx := c.Request.Context()
-	tid, _ := strconv.ParseInt(c.Query("t"), 10, 64)
-	uid, _ := strconv.ParseInt(c.Query("u"), 10, 64)
-	key := c.Query("k")
+	tid, uid, key, ok := s.forumUnsubAsked(c.Query)
 	c.Header("Referrer-Policy", "no-referrer")
 	p = s.forumPageFor(c, p, forumViewUnsubscribe, "")
 	p.Title = p.T("Stop following a topic")
+	if tid == 0 {
+		p.Title = p.T("Stop the weekly digest")
+	}
 	p.Crumbs = append(p.Crumbs, forumCrumb{Label: p.Title})
-	if !s.forumCheckUnsub(tid, uid, key) {
+	if !ok {
 		p.Extra["failed"] = true
 		if p.Error == "" {
 			p.Error = p.T("This link is invalid.")
@@ -231,11 +230,16 @@ func (s *Server) forumViewUnsub(c *gin.Context, p *forumPage) bool {
 		p.Extra["status"] = http.StatusNotFound
 		return s.forumFinish(c, p, "", 1)
 	}
+	p.Extra["t"], p.Extra["u"], p.Extra["k"] = tid, uid, key
+	p.Extra["action"] = s.forumURL(ctx, "unsubscribe")
+	if tid == 0 {
+		u, err := s.store.UserByID(ctx, uid)
+		p.Extra["digest"], p.Extra["done"] = true, err != nil || !forumMetaBool(u.Meta, forumUMetaDigest)
+		return s.forumFinish(c, p, "", 1)
+	}
 	if t, err := s.forumTopicByID(ctx, tid); err == nil {
 		p.Topic = t
 	}
-	p.Extra["t"], p.Extra["u"], p.Extra["k"] = tid, uid, key
-	p.Extra["action"] = s.forumURL(ctx, "unsubscribe")
 	p.Extra["done"] = !s.forumSubscribed(ctx, uid, tid)
 	return s.forumFinish(c, p, "", 1)
 }
@@ -355,18 +359,17 @@ func (s *Server) forumPageData(ctx context.Context, p *forumPage) {
 	p.points = load
 	p.badges = func() []forumBadge { return s.forumBadges(ctx) }
 	p.dates = func(t time.Time, withTime bool) string {
-		names := s.gooFrontCatalog(ctx).DateNames()
 		f := s.settings.String("date_format")
 		if f == "" {
 			f = "F j, Y"
 		}
-		out := wp.FormatDateNames(t.In(s.loc()), f, names)
+		out := s.siteDate(ctx, t.In(s.loc()), f)
 		if withTime {
 			tf := s.settings.String("time_format")
 			if tf == "" {
 				tf = "g:i a"
 			}
-			out += " " + wp.FormatDateNames(t.In(s.loc()), tf, names)
+			out += " " + s.siteDate(ctx, t.In(s.loc()), tf)
 		}
 		return out
 	}

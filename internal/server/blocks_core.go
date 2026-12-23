@@ -59,6 +59,7 @@ type renderCtx struct {
 
 	blockTemplates bool            // the page renders from block templates (block_templates.go)
 	seenParts      map[string]bool // template parts being rendered (render_block_core_template_part's $seen_ids)
+	switcherStyled bool            // the language switcher's <style> is printed (golylang_switcher_block.go)
 	seenPatterns   map[string]bool // patterns being rendered (render_block_core_pattern's $seen_refs)
 }
 
@@ -185,11 +186,11 @@ func renderSearchBlock(ctx context.Context, b *blocks.Block, _ string) string {
 	if rc == nil {
 		return ""
 	}
-	label := attrStr(b, "label", "Search")
+	label := attrStr(b, "label", "")
 	if label == "" {
-		label = "Search"
+		label = rc.s.frontT(ctx, "Search")
 	}
-	buttonText := attrStr(b, "buttonText", "Search")
+	buttonText := attrStr(b, "buttonText", rc.s.frontT(ctx, "Search"))
 	position := attrStr(b, "buttonPosition", "button-outside")
 	useIcon := attrBool(b, "buttonUseIcon", false)
 	showLabel := attrBool(b, "showLabel", true)
@@ -286,13 +287,13 @@ func renderLatestPosts(ctx context.Context, b *blocks.Block, _ string) string {
 		fmt.Fprintf(&items, `<a class="wp-block-latest-posts__post-title" href="%s">%s</a>`, html.EscapeString(link), wp.Texturize(wp.EscText(title)))
 		if attrBool(b, "displayAuthor", false) {
 			if u := rc.s.displayUser(ctx, p.AuthorID); u != nil { // request memo (site_memo.go)
-				fmt.Fprintf(&items, `<div class="wp-block-latest-posts__post-author">by %s</div>`, html.EscapeString(u.DisplayName))
+				fmt.Fprintf(&items, `<div class="wp-block-latest-posts__post-author">%s</div>`, rc.s.frontEf(ctx, "by %s", html.EscapeString(u.DisplayName)))
 			}
 		}
 		if attrBool(b, "displayPostDate", false) {
 			t := p.Date().In(loc)
 			fmt.Fprintf(&items, `<time datetime="%s" class="wp-block-latest-posts__post-date">%s</time>`,
-				t.Format(time.RFC3339), rc.s.siteDate(t, rc.s.settings.String("date_format")))
+				t.Format(time.RFC3339), rc.s.siteDate(ctx, t, rc.s.settings.String("date_format")))
 		}
 		if attrBool(b, "displayPostContent", false) {
 			// post_password_required(): a protected post shows a notice, never its excerpt or body.
@@ -303,7 +304,7 @@ func renderLatestPosts(ctx context.Context, b *blocks.Block, _ string) string {
 				if attrStr(b, "displayPostContentRadio", "excerpt") != "excerpt" {
 					class = "wp-block-latest-posts__post-full-content"
 				}
-				fmt.Fprintf(&items, `<div class="%s">This content is password protected.</div>`, class)
+				fmt.Fprintf(&items, `<div class="%s">%s</div>`, class, rc.s.frontE(ctx, "This content is password protected."))
 			} else if msg, hidden := rc.s.gmemNestedRestricted(ctx, rc.user, p.ID, attrStr(b, "displayPostContentRadio", "excerpt") == "excerpt"); hidden {
 				// Memberships: a restricted post shows the restriction message, like its own page.
 				class := "wp-block-latest-posts__post-excerpt"
@@ -314,8 +315,8 @@ func renderLatestPosts(ctx context.Context, b *blocks.Block, _ string) string {
 			} else if attrStr(b, "displayPostContentRadio", "excerpt") == "excerpt" {
 				ex := wp.KsesPost(gmemStripShortcodes(p.Excerpt)) // excerpts saved before excerpt_save_pre sanitizing existed
 				if ex == "" {
-					ex = wp.TrimWords(stripBlocks(gmemStripShortcodes(p.Content)), attrInt(b, "excerptLength", 55),
-						` … <a class="wp-block-latest-posts__read-more" href="`+html.EscapeString(link)+`" rel="noopener">Read more<span class="screen-reader-text">: `+html.EscapeString(title)+`</span></a>`)
+					ex = wp.TrimWords(rc.s.excerptSource(p.Content), attrInt(b, "excerptLength", 55),
+						` … <a class="wp-block-latest-posts__read-more" href="`+html.EscapeString(link)+`" rel="noopener">`+rc.s.frontE(ctx, "Read more")+`<span class="screen-reader-text">: `+html.EscapeString(title)+`</span></a>`)
 				}
 				fmt.Fprintf(&items, `<div class="wp-block-latest-posts__post-excerpt">%s</div>`, ex)
 			} else if rc.depth < 3 && rc.enterNested() {
@@ -408,7 +409,7 @@ func renderLatestComments(ctx context.Context, b *blocks.Block, _ string) string
 		items.WriteString(`<article><footer class="wp-block-latest-comments__comment-meta">`)
 		name := cm.AuthorName
 		if name == "" {
-			name = "Anonymous"
+			name = rc.s.frontT(ctx, "Anonymous")
 		}
 		authorURL := commentAuthorURL(cm.AuthorURL) // stored rows may predate the save-time check
 		if authorURL == "" && cm.UserID != 0 {
@@ -419,20 +420,19 @@ func renderLatestComments(ctx context.Context, b *blocks.Block, _ string) string
 		// Commenter names, titles and comment text are user content (Pursae Multi Language): never
 		// page strings to translate or record.
 		uc := func(h string) string { return rc.s.pllUC(ctx, h, 0) }
+		author := `<span class="wp-block-latest-comments__comment-author">` + uc(html.EscapeString(name)) + `</span>`
 		if authorURL != "" {
-			fmt.Fprintf(&items, `<a class="wp-block-latest-comments__comment-author" href="%s">%s</a>`, html.EscapeString(authorURL), uc(html.EscapeString(name)))
-		} else {
-			fmt.Fprintf(&items, `<span class="wp-block-latest-comments__comment-author">%s</span>`, uc(html.EscapeString(name)))
+			author = `<a class="wp-block-latest-comments__comment-author" href="` + html.EscapeString(authorURL) + `">` + uc(html.EscapeString(name)) + `</a>`
 		}
 		title := p.Title
 		if strings.TrimSpace(title) == "" {
-			title = "(no title)"
+			title = rc.s.frontT(ctx, "(no title)")
 		}
-		fmt.Fprintf(&items, ` on <a class="wp-block-latest-comments__comment-link" href="%s">%s</a>`,
-			html.EscapeString(rc.lb.Permalink(p)+"#comment-"+itoa64(cm.ID)), uc(wp.Texturize(wp.EscText(title))))
+		items.WriteString(rc.s.frontEf(ctx, "%1$s on %2$s", author, `<a class="wp-block-latest-comments__comment-link" href="`+
+			html.EscapeString(rc.lb.Permalink(p)+"#comment-"+itoa64(cm.ID))+`">`+uc(wp.Texturize(wp.EscText(title)))+`</a>`))
 		if showDate {
 			t := cm.CreatedAt.In(loc)
-			fmt.Fprintf(&items, `<time datetime="%s" class="wp-block-latest-comments__comment-date">%s</time>`, t.Format(time.RFC3339), rc.s.siteDate(t, rc.s.settings.String("date_format")))
+			fmt.Fprintf(&items, `<time datetime="%s" class="wp-block-latest-comments__comment-date">%s</time>`, t.Format(time.RFC3339), rc.s.siteDate(ctx, t, rc.s.settings.String("date_format")))
 		}
 		items.WriteString(`</footer>`)
 		switch display {
@@ -455,7 +455,7 @@ func renderLatestComments(ctx context.Context, b *blocks.Block, _ string) string
 	}
 	if len(comments) == 0 {
 		classes = append(classes, "no-comments")
-		return fmt.Sprintf(`<div %s>No comments to show.</div>`, wrapperAttrs(ctx, b, strings.Join(classes, " ")))
+		return fmt.Sprintf(`<div %s>%s</div>`, wrapperAttrs(ctx, b, strings.Join(classes, " ")), rc.s.frontE(ctx, "No comments to show."))
 	}
 	return fmt.Sprintf(`<ol %s>%s</ol>`, wrapperAttrs(ctx, b, strings.Join(classes, " ")), items.String())
 }
@@ -478,22 +478,22 @@ func renderArchives(ctx context.Context, b *blocks.Block, _ string) string {
 		}
 		var opts strings.Builder
 		for _, m := range months {
-			text := time.Month(m.Month).String() + " " + strconv.Itoa(m.Year)
+			text := html.EscapeString(rc.s.siteMonth(ctx, m.Year, m.Month))
 			if showCount {
 				text += fmt.Sprintf(" (%d)", m.Count)
 			}
 			fmt.Fprintf(&opts, "\t<option value='%s'> %s </option>\n", html.EscapeString(rc.lb.MonthLink(m.Year, m.Month)), text)
 		}
-		return fmt.Sprintf(`<div %s><label for="%s" class="%s">Archives</label>
+		return fmt.Sprintf(`<div %s><label for="%s" class="%s">%s</label>
 		<select id="%s" name="archive-dropdown">
-		<option value="">Select Month</option>%s</select><script%s>(function(){var d=document.getElementById(%s);if(d){d.addEventListener("change",function(){var v=this.options[this.selectedIndex].value;if(v){document.location.href=v;}});}})();</script></div>`, wrapperAttrs(ctx, b, "wp-block-archives-dropdown"), id, labelClass, id, opts.String(), cspNonceAttr(), strconvQuote(id))
+		<option value="">%s</option>%s</select><script%s>(function(){var d=document.getElementById(%s);if(d){d.addEventListener("change",function(){var v=this.options[this.selectedIndex].value;if(v){document.location.href=v;}});}})();</script></div>`, wrapperAttrs(ctx, b, "wp-block-archives-dropdown"), id, labelClass, rc.s.frontE(ctx, "Archives"), id, rc.s.frontE(ctx, "Select Month"), opts.String(), cspNonceAttr(), strconvQuote(id))
 	}
 	if len(months) == 0 {
-		return fmt.Sprintf(`<div %s>No archives to show.</div>`, wrapperAttrs(ctx, b, "wp-block-archives-list"))
+		return fmt.Sprintf(`<div %s>%s</div>`, wrapperAttrs(ctx, b, "wp-block-archives-list"), rc.s.frontE(ctx, "No archives to show."))
 	}
 	var items strings.Builder
 	for _, m := range months {
-		text := time.Month(m.Month).String() + " " + strconv.Itoa(m.Year)
+		text := html.EscapeString(rc.s.siteMonth(ctx, m.Year, m.Month))
 		fmt.Fprintf(&items, "\t<li><a href='%s'>%s</a>", html.EscapeString(rc.lb.MonthLink(m.Year, m.Month)), text)
 		if showCount {
 			fmt.Fprintf(&items, "&nbsp;(%d)", m.Count)
@@ -545,7 +545,7 @@ func renderCategories(ctx context.Context, b *blocks.Block, _ string) string {
 	if attrBool(b, "displayAsDropdown", false) {
 		id := "wp-block-categories-" + strconv.Itoa(len(rc.ids)+1)
 		var opts strings.Builder
-		opts.WriteString(`<option value='-1'>Select Category</option>`)
+		opts.WriteString(`<option value='-1'>` + rc.s.frontE(ctx, "Select Category") + `</option>`)
 		for _, t := range terms {
 			text := html.EscapeString(t.Name) // term names are user input (any author can create tags)
 			if showCount {
@@ -553,12 +553,12 @@ func renderCategories(ctx context.Context, b *blocks.Block, _ string) string {
 			}
 			fmt.Fprintf(&opts, `<option class="level-%d" value="%s">%s%s</option>`, t.Depth, html.EscapeString(t.Slug), strings.Repeat("&nbsp;&nbsp;&nbsp;", t.Depth*boolInt(hier)), text)
 		}
-		return fmt.Sprintf(`<div %s><label class="wp-block-categories__label" for="%s">Categories</label><select name='category_name' id='%s' class='postform'>%s</select></div>`,
-			wrapperAttrs(ctx, b, "wp-block-categories-dropdown wp-block-categories-taxonomy-"+tax), id, id, opts.String())
+		return fmt.Sprintf(`<div %s><label class="wp-block-categories__label" for="%s">%s</label><select name='category_name' id='%s' class='postform'>%s</select></div>`,
+			wrapperAttrs(ctx, b, "wp-block-categories-dropdown wp-block-categories-taxonomy-"+tax), id, rc.s.frontE(ctx, "Categories"), id, opts.String())
 	}
 	var items strings.Builder
 	if len(terms) == 0 {
-		items.WriteString(`<li class="cat-item-none">No categories</li>`)
+		items.WriteString(`<li class="cat-item-none">` + rc.s.frontE(ctx, "No categories") + `</li>`)
 	}
 	var write func(parent int64, list []*store.Term)
 	write = func(parent int64, list []*store.Term) {

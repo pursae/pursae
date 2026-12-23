@@ -500,8 +500,12 @@ func (s *Server) forumGoogleAccount(ctx context.Context, cl *forumGoogleClaims) 
 	if err != nil {
 		return nil, "", err
 	}
-	if err := s.forumSetUserMeta(ctx, id, map[string]any{forumUMetaGoogleSub: cl.Sub, forumUMetaGoogleEmail: cl.Email,
-		forumUMetaEmailVerified: strings.ToLower(cl.Email), forumUMetaNoPassword: forumPasswordMark(hash)}); err != nil {
+	set := map[string]any{forumUMetaGoogleSub: cl.Sub, forumUMetaGoogleEmail: cl.Email,
+		forumUMetaEmailVerified: strings.ToLower(cl.Email), forumUMetaNoPassword: forumPasswordMark(hash)}
+	if loc := s.signupLocale(ctx); loc != "" {
+		set["locale"] = loc
+	}
+	if err := s.forumSetUserMeta(ctx, id, set); err != nil {
 		return nil, "", err
 	}
 	u, err := s.store.UserByID(ctx, id)

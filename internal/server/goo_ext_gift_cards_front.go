@@ -355,11 +355,11 @@ func gcAccount(s *Server, c *gin.Context, arg string) template.HTML {
 func gcPanel(s *Server, c *gin.Context, p *gooProduct) template.HTML {
 	var b strings.Builder
 	b.WriteString(`<div class="options_group gift_card_options">`)
-	b.WriteString(bkField("Amounts", "_gift_card_amounts", bkInput("_gift_card_amounts", "text", gxStr(p.Meta["_gift_card_amounts"]), ` placeholder="25, 50, 100"`), "Gift card amounts the customer chooses from, separated by commas."))
+	b.WriteString(bkField("Amounts", "_gift_card_amounts", bkInput("_gift_card_amounts", "text", s.gcAmountsInput(p), ` placeholder="`+html.EscapeString(s.gcAmountsJoin([]float64{25, 50, 100}))+`"`), "Gift card amounts the customer chooses from, separated by commas, or by semicolons where the comma is the decimal separator."))
 	b.WriteString(bkField("Custom amount", "_gift_card_custom_amount", bkCheckbox("_gift_card_custom_amount", gxBool(p.Meta["_gift_card_custom_amount"])), "Let customers enter an amount of their choice."))
 	num := func(k string) string {
 		if v := gxNum(p.Meta[k]); v > 0 {
-			return gxFmt(v)
+			return s.gooAmountInput(v, -1)
 		}
 		return ""
 	}
@@ -376,14 +376,14 @@ func gcPanelSave(s *Server, c *gin.Context, p *gooProduct) {
 		p.Meta = map[string]any{}
 	}
 	var amounts []string
-	tmp := &gooProduct{Meta: map[string]any{"_gift_card_amounts": c.PostForm("_gift_card_amounts")}}
-	for _, a := range gcAmounts(tmp) {
+	f := s.gooPanelAmounts(c)
+	for _, a := range s.gcTypedAmounts(f, c.PostForm("_gift_card_amounts")) {
 		amounts = append(amounts, gxFmt(a))
 	}
 	p.Meta["_gift_card_amounts"] = strings.Join(amounts, ", ")
 	p.Meta["_gift_card_custom_amount"] = c.PostForm("_gift_card_custom_amount") == "yes"
-	p.Meta["_gift_card_min"] = gxAtof(c.PostForm("_gift_card_min"))
-	p.Meta["_gift_card_max"] = gxAtof(c.PostForm("_gift_card_max"))
+	p.Meta["_gift_card_min"] = f.num("Minimum amount", c.PostForm("_gift_card_min"))
+	p.Meta["_gift_card_max"] = f.num("Maximum amount", c.PostForm("_gift_card_max"))
 	p.Meta["_gift_card_designs"] = strings.Join(gcParseDesigns(c.PostForm("_gift_card_designs")), ", ")
 	p.Meta["_gift_card_expiration_days"] = float64(gxAtoi(c.PostForm("_gift_card_expiration_days")))
 	p.Virtual, p.ManageStock, p.Backorders = true, false, "no"

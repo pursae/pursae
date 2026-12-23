@@ -3,7 +3,9 @@ package server
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
+	"maps"
 	"net/http"
 	"runtime"
 	"sort"
@@ -1087,7 +1089,8 @@ func (s *Server) gooV3MethodJSON(ctx context.Context, m *gooMethodInstance) map[
 			if f.Type == "title" {
 				continue
 			}
-			field := map[string]any{"id": f.ID, "label": f.Title, "description": gooPlainMsg(f.Desc), "type": f.Type, "value": m.Setting(f.ID),
+			value, _ := s.gooFieldStored(f, m.Setting(f.ID)) // numbers are plain decimals in the API
+			field := map[string]any{"id": f.ID, "label": f.Title, "description": gooPlainMsg(f.Desc), "type": f.Type, "value": value,
 				"default": gooSettingDefault(f), "tip": f.Tip, "placeholder": f.Holder}
 			if len(f.Options) > 0 {
 				opts := map[string]string{}
@@ -1131,17 +1134,29 @@ func (s *Server) gooV3ZoneMethod(ctx context.Context, zoneID, id int64) (*gooMet
 	return nil, gooErr(404, "woocommerce_rest_shipping_zone_method_invalid", "Resource does not exist.")
 }
 
-// gooV3ApplyMethod writes {enabled, order, settings{}} onto a method instance.
-func gooV3ApplyMethod(m *gooMethodInstance, b map[string]any) {
+// gooV3ApplyMethod writes {enabled, order, settings{}} onto a method instance. A cost that cannot be
+// calculated is refused (WC_Shipping_Flat_Rate::sanitize_cost()): the method would drop out of the cart.
+func (s *Server) gooV3ApplyMethod(ctx context.Context, m *gooMethodInstance, b map[string]any) *gooAPIErr {
+	fields := map[string]gooField{}
+	for _, f := range s.gooMethodFields(ctx, gooShippingMethods[m.MethodID]) {
+		fields[f.ID] = f
+	}
+	settings := map[string]any{}
+	for k, v := range gooObj(b["settings"]) {
+		val, bad := s.gooFieldStored(fields[k], gooStr(v))
+		if bad != "" {
+			return gooErr(http.StatusBadRequest, "rest_setting_value_invalid", fmt.Sprintf("An invalid setting value was passed: %s (%s).", k, bad))
+		}
+		settings[k] = val
+	}
 	if v, ok := b["enabled"]; ok {
 		m.Enabled = gooBool(v)
 	}
 	if v, ok := b["order"]; ok {
 		m.Position = int(gooInt(v))
 	}
-	for k, v := range gooObj(b["settings"]) {
-		m.Settings[k] = gooStr(v)
-	}
+	maps.Copy(m.Settings, settings)
+	return nil
 }
 
 func (s *Server) gooV3ZoneMethodCreate(c *gin.Context, req *restRequest) {
@@ -1157,12 +1172,17 @@ func (s *Server) gooV3ZoneMethodCreate(c *gin.Context, req *restRequest) {
 		restErr(c, http.StatusBadRequest, "woocommerce_rest_shipping_zone_method_invalid", "Resource cannot be created.")
 		return
 	}
+	// The values are checked before the method exists.
+	if aerr := s.gooV3ApplyMethod(ctx, &gooMethodInstance{MethodID: mid, Settings: map[string]any{}}, b); aerr != nil {
+		gooFail(c, aerr)
+		return
+	}
 	m, err := s.gooAddMethod(ctx, zid, mid, nil)
 	if err != nil {
 		restErr(c, http.StatusInternalServerError, "woocommerce_rest_shipping_zone_method_invalid", err.Error())
 		return
 	}
-	gooV3ApplyMethod(m, b)
+	_ = s.gooV3ApplyMethod(ctx, m, b)
 	_ = s.gooSaveMethod(ctx, m)
 	restJSON(c, http.StatusCreated, s.gooV3MethodJSON(ctx, m))
 }
@@ -1183,7 +1203,10 @@ func (s *Server) gooV3ZoneMethodUpdate(c *gin.Context, req *restRequest) {
 		gooFail(c, aerr)
 		return
 	}
-	gooV3ApplyMethod(m, gooFormBody(c, req))
+	if aerr := s.gooV3ApplyMethod(ctx, m, gooFormBody(c, req)); aerr != nil {
+		gooFail(c, aerr)
+		return
+	}
 	if err := s.gooSaveMethod(ctx, m); err != nil {
 		restErr(c, http.StatusInternalServerError, "woocommerce_rest_shipping_zone_method_invalid", err.Error())
 		return

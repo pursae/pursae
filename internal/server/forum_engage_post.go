@@ -160,17 +160,20 @@ func (s *Server) forumUnsubPost(c *gin.Context, rt forumRoute) {
 		c.String(http.StatusBadRequest, "Unknown forum action.")
 		return
 	}
-	tid, _ := strconv.ParseInt(c.PostForm("t"), 10, 64)
-	uid, _ := strconv.ParseInt(c.PostForm("u"), 10, 64)
-	if !s.forumCheckUnsub(tid, uid, c.PostForm("k")) {
+	tid, uid, _, ok := s.forumUnsubAsked(c.PostForm)
+	if !ok {
 		c.String(http.StatusForbidden, "This link is invalid.")
 		return
 	}
-	if err := s.forumSubscribe(ctx, uid, tid, false); err != nil {
+	if err := s.forumUnsubDo(ctx, tid, uid); err != nil {
 		c.String(http.StatusServiceUnavailable, "Something went wrong. Please try again.")
 		return
 	}
 	dest := s.forumURL(ctx)
+	if tid == 0 {
+		c.Redirect(http.StatusFound, forumWithMsg(dest, "digest_off"))
+		return
+	}
 	if t, err := s.forumTopicByID(ctx, tid); err == nil && t.Status == "publish" && !t.Spam {
 		dest = t.URL
 	}

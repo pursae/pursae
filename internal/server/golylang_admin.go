@@ -1138,7 +1138,7 @@ func (s *Server) golylangBlockEditor(c *gin.Context, p *store.Post) {
 		return
 	}
 	a := s.pageAssets(c)
-	a.AddInline("wp-edit-post", pllSwitcherBlockScript)
+	s.pllBlockEditorScript(c, "wp-edit-post") // golylang_switcher_block.go
 	if !s.pllTranslatedType(p.Type) {
 		return
 	}

@@ -62,7 +62,13 @@ platform's own names lives in `pixelEventMap` and is sent to `pixelgo.js`, so br
   in server-side events, only when the setting is on. ✓
 - **Attribution:** UTM parameters and click ids (`fbclid`, `gclid`, `ttclid`, `epik`, `msclkid`) are kept in a
   first-party cookie (`pixelgo_attr`, 90 days by default), added to events as parameters and used by the
-  server-side senders. The cookie is only set when a platform is allowed. ✓
+  server-side senders. The cookie is only set when a platform is allowed, and deleted when consent is refused
+  or withdrawn. ✓
+- **Forms (Lead):** an event is a form that was accepted. Pursae Contact Form and Web Builder forms count when the
+  server took the message; other forms when the browser finds every field valid and the form's script marks none
+  as invalid. The same holds for custom events with the form trigger. ✓
+- **Same ID twice:** an ID that is also active in Pursae Cookie › Scripts would be counted twice. Both screens warn
+  about it. A Tag Manager container both use is loaded once. ✓
 
 ## Consent
 

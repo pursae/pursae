@@ -118,9 +118,10 @@ func (s *Server) recordPluginLoadFailed(ctx context.Context, slug, reason string
 		return
 	}
 	site := s.settings.String("blogname")
-	s.sendMail(ctx, mail.Message{To: []string{to}, Subject: "[" + site + "] The plugin " + slug + " could not be loaded",
-		Body: "Howdy,\n\nThe plugin \"" + slug + "\" is active but could not be loaded, so it is not running:\n\n" + reason +
-			"\n\nThis can happen after a Pursae update when the plugin needs a newer release, or when the key that signed it is no longer trusted. " +
-			"The rest of the site keeps working. Install a compatible release of the plugin (or trust its signing key again under Plugins › Trusted Keys); " +
-			"it is loaded again automatically once the problem is fixed.\n\nRegards,\nAll at " + site + "\n"})
+	t := s.mailTextTo(ctx, to)
+	s.sendMail(ctx, mail.Message{To: []string{to}, Subject: t.F("[%1$s] The plugin %2$s could not be loaded", site, slug),
+		Body: t.T("Howdy,") + "\n\n" + t.F(`The plugin "%s" is active but could not be loaded, so it is not running:`, slug) + "\n\n" + reason +
+			"\n\n" + t.T("This can happen after a Pursae update when the plugin needs a newer release, or when the key that signed it is no longer trusted. "+
+			"The rest of the site keeps working. Install a compatible release of the plugin (or trust its signing key again under Plugins › Trusted Keys); "+
+			"it is loaded again automatically once the problem is fixed.") + "\n\n" + t.F("Regards,\nAll at %s", site) + "\n"})
 }

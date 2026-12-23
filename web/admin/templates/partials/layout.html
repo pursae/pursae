@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{{.Title}} &lsaquo; {{.SiteName}} &#8212; Pursae</title>
+<title{{if .UserTitle}} translate="no"{{end}}>{{.Title}} &lsaquo; {{.SiteName}} &#8212; Pursae</title>
 <link rel="stylesheet" href="/wp-includes/css/dashicons.min.css">
 <link rel="stylesheet" href="/wp-includes/css/admin-bar.min.css">
 <link rel="stylesheet" href="/wp-admin/css/common.min.css">
@@ -44,6 +44,7 @@ var ajaxurl = '/wp-admin/admin-ajax',
 var _wpColorScheme = {{.Color.Icons}};
 </script>
 {{.ExtraStyles}}{{.HeadScripts}}<link rel="stylesheet" href="/wp-includes/css/wpgo-brand.css?ver={{version}}">
+<link rel="stylesheet" href="/wp-admin/assets/css/wpgo/admin-phone.css?ver={{version}}">
 <link rel="icon" href="/wp-includes/images/brand/admin-icon.svg" type="image/svg+xml">
 <link rel="icon" href="/wp-includes/images/brand/admin-icon-32.png" sizes="32x32">
 <link rel="icon" href="/wp-includes/images/brand/admin-icon-192.png" sizes="192x192">

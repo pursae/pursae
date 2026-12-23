@@ -195,6 +195,13 @@
   outline: 2px solid #d63638;
   outline-offset: 2px;
 }
+/* What is wrong with the field, under it. The red leans towards the text color, so it reads on dark sections too. */
+.wb-page [data-wb-error] {
+  margin-top: 6px;
+  font-size: 13px;
+  line-height: 1.4;
+  color: color-mix(in srgb, #d63638 70%, var(--fg, #1d1d1d));
+}
 
 /* ---------- Dynamic widgets (patch 0008) ---------- */
 /* A widget that resolved to nothing (no featured image, no post navigation, comments closed and

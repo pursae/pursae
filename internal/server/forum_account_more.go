@@ -22,6 +22,9 @@ func (s *Server) forumSaveSignupPrefs(ctx context.Context, userID int64, rules, 
 	if rules {
 		set[forumUMetaRules] = time.Now().UTC().Format(time.RFC3339)
 	}
+	if loc := s.signupLocale(ctx); loc != "" {
+		set["locale"] = loc // mails and the admin in the language the member signed up in
+	}
 	_ = s.forumSetUserMeta(ctx, userID, set)
 }
 

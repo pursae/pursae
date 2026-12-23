@@ -286,7 +286,7 @@
 			var n=0;
 			boxes.forEach(function(b){b.closest('tr').classList.toggle('is-checked',b.checked);if(b.checked)n++;});
 			all.checked=n===boxes.length;all.indeterminate=n>0&&n<boxes.length;
-			if(state)state.textContent=n?('Limited to '+n+' of '+boxes.length+' areas.'):'Nothing ticked: full access (all of this user’s permissions).';
+			if(state)state.textContent=n?'Limited to %1$s of %2$s areas.'.replace('%1$s',n).replace('%2$s',boxes.length):'Nothing ticked: full access (all of this user’s permissions).';
 		}
 		all.addEventListener('change',function(e){e.stopPropagation();boxes.forEach(function(b){b.checked=all.checked;});sync();});
 		boxes.forEach(function(b){b.addEventListener('change',sync);});

@@ -21,6 +21,7 @@ import (
 	"time"
 
 	"wpgo/internal/blocks"
+	"wpgo/internal/i18n"
 	"wpgo/internal/netguard"
 	"wpgo/internal/store"
 	"wpgo/internal/wp"
@@ -46,11 +47,9 @@ func registerSiteBlocks(s *Server) {
 
 var weekdayInitials = []string{"S", "M", "T", "W", "T", "F", "S"}
 
-func monthAbbrev(m int) string {
-	if m < 1 || m > 12 {
-		return ""
-	}
-	return time.Month(m).String()[:3]
+// weekdayDate is a date that falls on wd, to print the day's name with siteDate.
+func weekdayDate(wd time.Weekday) time.Time {
+	return time.Date(2023, time.January, 1+int(wd), 0, 0, 0, 0, time.UTC) // 1 January 2023 was a Sunday
 }
 
 // renderCalendarBlock is render_block_core_calendar() around get_calendar().
@@ -61,7 +60,7 @@ func renderCalendarBlock(ctx context.Context, b *blocks.Block, _ string) string 
 	}
 	if ok, _ := rc.s.store.HasPublishedPosts(ctx, "post"); !ok {
 		if rc.user != nil {
-			return "<div>The calendar block is hidden because there are no published posts.</div>"
+			return "<div>" + rc.s.frontE(ctx, "The calendar block is hidden because there are no published posts.") + "</div>"
 		}
 		return ""
 	}
@@ -101,10 +100,10 @@ func (s *Server) getCalendar(ctx context.Context, rc *renderCtx, year, month int
 	}
 
 	var sb strings.Builder
-	fmt.Fprintf(&sb, "<table id=\"wp-calendar\" class=\"wp-calendar-table\">\n\t<caption>%s %d</caption>\n\t<thead>\n\t<tr>", time.Month(month).String(), year)
+	fmt.Fprintf(&sb, "<table id=\"wp-calendar\" class=\"wp-calendar-table\">\n\t<caption>%s</caption>\n\t<thead>\n\t<tr>", html.EscapeString(s.siteMonth(ctx, year, month)))
 	for i := 0; i <= 6; i++ {
 		wd := time.Weekday((i + weekBegins) % 7)
-		fmt.Fprintf(&sb, "\n\t\t<th scope=\"col\" aria-label=\"%s\">%s</th>", wd.String(), weekdayInitials[int(wd)])
+		fmt.Fprintf(&sb, "\n\t\t<th scope=\"col\" aria-label=\"%s\">%s</th>", html.EscapeString(s.siteDate(ctx, weekdayDate(wd), "l")), html.EscapeString(s.frontX(ctx, weekdayInitials[int(wd)], wd.String()+" initial")))
 	}
 	sb.WriteString("\n\t</tr>\n\t</thead>\n\t<tbody>\n\t<tr>")
 	weekMod := func(n int) int { return ((n % 7) + 7) % 7 } // calendar_week_mod()
@@ -126,7 +125,7 @@ func (s *Server) getCalendar(ctx context.Context, rc *renderCtx, year, month int
 		d := time.Date(year, time.Month(month), day, 0, 0, 0, 0, loc)
 		last = d
 		if withPost[day] {
-			label := "Posts published on " + d.Format("January 2, 2006")
+			label := i18n.Sprintf(s.frontT(ctx, "Posts published on %s"), s.siteDate(ctx, d, s.frontX(ctx, "F j, Y", "daily archives date format")))
 			fmt.Fprintf(&sb, `<a href="%s" aria-label="%s">%d</a>`, html.EscapeString(rc.lb.DayLink(year, month, day)), html.EscapeString(label), day)
 		} else {
 			sb.WriteString(strconv.Itoa(day))
@@ -141,15 +140,15 @@ func (s *Server) getCalendar(ctx context.Context, rc *renderCtx, year, month int
 	}
 	sb.WriteString("\n\t</tr>\n\t</tbody>\n\t</table>")
 
-	sb.WriteString(`<nav aria-label="Previous and next months" class="wp-calendar-nav">`)
+	sb.WriteString(`<nav aria-label="` + s.frontE(ctx, "Previous and next months") + `" class="wp-calendar-nav">`)
 	if py, pm, ok, _ := s.store.AdjacentMonth(ctx, year, month, loc, true); ok {
-		fmt.Fprintf(&sb, "\n\t\t<span class=\"wp-calendar-nav-prev\"><a href=\"%s\">&laquo; %s</a></span>", html.EscapeString(rc.lb.MonthLink(py, pm)), monthAbbrev(pm))
+		fmt.Fprintf(&sb, "\n\t\t<span class=\"wp-calendar-nav-prev\"><a href=\"%s\">&laquo; %s</a></span>", html.EscapeString(rc.lb.MonthLink(py, pm)), html.EscapeString(s.siteDate(ctx, time.Date(py, time.Month(pm), 1, 0, 0, 0, 0, time.UTC), "M")))
 	} else {
 		sb.WriteString("\n\t\t<span class=\"wp-calendar-nav-prev\">&nbsp;</span>")
 	}
 	sb.WriteString("\n\t\t<span class=\"pad\">&nbsp;</span>")
 	if ny, nm, ok, _ := s.store.AdjacentMonth(ctx, year, month, loc, false); ok {
-		fmt.Fprintf(&sb, "\n\t\t<span class=\"wp-calendar-nav-next\"><a href=\"%s\">%s &raquo;</a></span>", html.EscapeString(rc.lb.MonthLink(ny, nm)), monthAbbrev(nm))
+		fmt.Fprintf(&sb, "\n\t\t<span class=\"wp-calendar-nav-next\"><a href=\"%s\">%s &raquo;</a></span>", html.EscapeString(rc.lb.MonthLink(ny, nm)), html.EscapeString(s.siteDate(ctx, time.Date(ny, time.Month(nm), 1, 0, 0, 0, 0, time.UTC), "M")))
 	} else {
 		sb.WriteString("\n\t\t<span class=\"wp-calendar-nav-next\">&nbsp;</span>")
 	}
@@ -285,7 +284,7 @@ func renderRSSBlock(ctx context.Context, b *blocks.Block, _ string) string {
 	for _, it := range items {
 		title := html.EscapeString(strings.TrimSpace(wp.StripTags(it.Title)))
 		if title == "" {
-			title = "(no title)"
+			title = rc.s.frontE(ctx, "(no title)")
 		}
 		if link := escURL(it.Link); link != "" {
 			title = "<a href='" + link + "'>" + title + "</a>"
@@ -293,7 +292,7 @@ func renderRSSBlock(ctx context.Context, b *blocks.Block, _ string) string {
 		sb.WriteString("<li class='wp-block-rss__item'><div class='wp-block-rss__item-title'>" + title + "</div>")
 		if showDate && !it.Date.IsZero() {
 			t := it.Date.In(loc)
-			fmt.Fprintf(&sb, `<time datetime="%s" class="wp-block-rss__item-publish-date">%s</time> `, t.Format(time.RFC3339), html.EscapeString(wp.FormatDate(t, rc.s.settings.String("date_format"))))
+			fmt.Fprintf(&sb, `<time datetime="%s" class="wp-block-rss__item-publish-date">%s</time> `, t.Format(time.RFC3339), html.EscapeString(rc.s.siteDate(ctx, t, rc.s.settings.String("date_format"))))
 		}
 		if showAuthor && it.Author != "" {
 			fmt.Fprintf(&sb, `<span class="wp-block-rss__item-author">by %s</span>`, html.EscapeString(wp.StripTags(it.Author)))
@@ -489,21 +488,21 @@ func renderLoginoutBlock(ctx context.Context, b *blocks.Block, _ string) string 
 			logout += "&redirect_to=" + url.QueryEscape(redirect)
 		}
 		logout += "&_wpnonce=" + rc.logoutNonce
-		contents = `<a href="` + esc(logout) + `">Log out</a>`
+		contents = `<a href="` + esc(logout) + `">` + rc.s.frontE(ctx, "Log out") + `</a>`
 	} else if attrBool(b, "displayLoginAsForm", false) {
 		classes += " has-login-form"
 		contents = `<form name="loginform" id="loginform" action="` + esc(rc.loginURL()) + `" method="post">` +
-			`<p class="login-username"><label for="user_login">Username or Email Address</label><input type="text" name="log" id="user_login" autocomplete="username" class="input" value="" size="20" /></p>` +
-			`<p class="login-password"><label for="user_pass">Password</label><input type="password" name="pwd" id="user_pass" autocomplete="current-password" spellcheck="false" class="input" value="" size="20" /></p>` +
-			`<p class="login-remember"><label><input name="rememberme" type="checkbox" id="rememberme" value="forever" /> Remember Me</label></p>` +
-			`<p class="login-submit"><input type="submit" name="wp-submit" id="wp-submit" class="button button-primary" value="Log In" /><input type="hidden" name="redirect_to" value="` + esc(current) + `" /></p>` +
+			`<p class="login-username"><label for="user_login">` + rc.s.frontE(ctx, "Username or Email Address") + `</label><input type="text" name="log" id="user_login" autocomplete="username" class="input" value="" size="20" /></p>` +
+			`<p class="login-password"><label for="user_pass">` + rc.s.frontE(ctx, "Password") + `</label><input type="password" name="pwd" id="user_pass" autocomplete="current-password" spellcheck="false" class="input" value="" size="20" /></p>` +
+			`<p class="login-remember"><label><input name="rememberme" type="checkbox" id="rememberme" value="forever" /> ` + rc.s.frontE(ctx, "Remember Me") + `</label></p>` +
+			`<p class="login-submit"><input type="submit" name="wp-submit" id="wp-submit" class="button button-primary" value="` + rc.s.frontE(ctx, "Log In") + `" /><input type="hidden" name="redirect_to" value="` + esc(current) + `" /></p>` +
 			`</form>`
 	} else {
 		login := rc.loginURL()
 		if redirect != "" {
 			login += "?redirect_to=" + url.QueryEscape(redirect)
 		}
-		contents = `<a href="` + esc(login) + `">Log in</a>`
+		contents = `<a href="` + esc(login) + `">` + rc.s.frontE(ctx, "Log in") + `</a>`
 	}
 	return `<div ` + wrapperAttrs(ctx, b, classes) + `>` + contents + `</div>`
 }
@@ -631,7 +630,7 @@ func renderAvatarBlock(ctx context.Context, b *blocks.Block, _ string) string {
 	}
 	size := attrInt(b, "size", 96)
 	if cs := commentsFrom(ctx); cs != nil && cs.cm != nil {
-		name := defaultStr(cs.cm.AuthorName, "Anonymous")
+		name := defaultStr(cs.cm.AuthorName, rcFrontT(ctx, "Anonymous"))
 		img := fmt.Sprintf(`<img alt='%s' src='%s' srcset='%s 2x' class='avatar avatar-%d photo wp-block-avatar__image' height='%d' width='%d' loading='lazy' decoding='async'/>`,
 			html.EscapeString(name+" Avatar"), html.EscapeString(rc.s.avatarFor(ctx, cs.cm.AuthorEmail, size)), html.EscapeString(rc.s.avatarFor(ctx, cs.cm.AuthorEmail, size*2)), size, size, size)
 		if link := commentAuthorURL(cs.cm.AuthorURL); link != "" && attrBool(b, "isLink", false) {

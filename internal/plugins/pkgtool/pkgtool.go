@@ -1,5 +1,5 @@
 // Package pkgtool implements the plugin packaging commands shared by cmd/wpgo-pkg and
-// `wpgo plugin`: keygen, pack, verify, new (scaffold) and build (compile + pack).
+// `pursae plugin`: keygen, pack, verify, new (scaffold) and build (compile + pack).
 package pkgtool
 
 import (

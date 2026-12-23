@@ -438,7 +438,7 @@ func gooCatImport(t *testing.T, c *http.Client, base string, data []byte, update
 		}
 	}
 	code, done, _ := post(t, c, base+"/wp-admin/goocommerce?page=product_importer", form)
-	if code != http.StatusOK || !strings.Contains(done, "Import complete!") {
+	if code != http.StatusOK || !strings.Contains(done, "Import complete!") && !strings.Contains(done, "No product was imported.") {
 		t.Fatalf("import: %d %.800s", code, done)
 	}
 	return done

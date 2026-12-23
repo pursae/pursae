@@ -94,7 +94,7 @@ func (s *Server) gooQueryProducts(ctx context.Context, q gooProductQuery) ([]*go
 		}
 	}
 	if q.Search != "" {
-		// Folded like posts.search (migration 0105): "ışık" finds "IŞIK" in titles and SKUs.
+		// Folded like posts.search (migration 0122): "ışık" finds "IŞIK" in titles and SKUs.
 		ph := store.FoldedArgSQL(add(q.Search))
 		like := store.FoldedArgSQL(add("%" + q.Search + "%"))
 		conds = append(conds, "("+db.MatchSQL("po.search", store.SimpleTSQuerySQL(ph))+" OR "+store.FoldedTitleSQL("po.title")+" LIKE "+like+" OR "+store.FoldedTitleSQL("p.sku")+" LIKE "+like+

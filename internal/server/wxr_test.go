@@ -72,7 +72,7 @@ func TestWXRExport(t *testing.T) {
 		t.Fatalf("export screen: %d", code)
 	}
 	for _, want := range []string{`<ul id="post-filters" class="export-filters">`, `<ul id="page-filters" class="export-filters">`, `<ul id="attachment-filters" class="export-filters">`,
-		`<select name="cat" id="cat" class="postform">`, `<select name="post_author" id="post_author">`, `<option value="` + itoa64(admin.ID) + `">admin (admin)</option>`,
+		`<select name="cat" id="cat" class="postform">`, `<select name="post_author" id="post_author">`, `<option value="` + itoa64(admin.ID) + `" translate="no">admin (admin)</option>`,
 		`<select name="post_start_date" id="post-start-date">`, `<option value="2020-01">January 2020</option>`, `<select name="post_status" id="post-status">`,
 		`<option value="publish">Published</option>`, `<option value="future">Scheduled</option>`, `<select name="page_author" id="page_author">`,
 		`<select name="page_end_date" id="page-end-date">`, `<select name="attachment_start_date" id="attachment-start-date">`,
@@ -338,8 +338,8 @@ func TestWXRImport(t *testing.T) {
 
 	bodyStr := wxrImportFlow(t, c, srv, base, wxrFixture, true, nil)
 	body := []byte(bodyStr)
-	if !strings.Contains(string(body), "Imported 1 posts, 0 pages, 1 patterns, 2 menu items, 1 media files, 0 comments and 1 new categories and tags.") {
-		t.Errorf("report: %s", regexp.MustCompile(`<p>Imported[^<]*</p>`).FindString(string(body)))
+	if got := importRows(bodyStr); got != "Posts 1, Patterns 1, Menu items 2, Media files 1, New categories and tags 1, Skipped items 1" {
+		t.Errorf("report: %s", got)
 	}
 	if !strings.Contains(string(body), "Menu item “Points nowhere” skipped due to missing post.") {
 		t.Errorf("a menu item whose post is missing must be reported as skipped")
@@ -437,6 +437,17 @@ func TestWXRImport(t *testing.T) {
 	}
 }
 
+// importRows is the table of the import report: "Posts 1, Pages 2".
+func importRows(body string) string {
+	var out []string
+	_, body, _ = strings.Cut(body, `id="import-report"`)
+	body, _, _ = strings.Cut(body, "</table>")
+	for _, m := range regexp.MustCompile(`<tr><td>([^<]*)</td><td>(\d+)</td></tr>`).FindAllStringSubmatch(body, -1) {
+		out = append(out, m[1]+" "+m[2])
+	}
+	return strings.Join(out, ", ")
+}
+
 // TestWXRExportFailsOnReadError: a read that fails mid-export answers 500 instead of a well-formed
 // file that silently lacks items (here the comments of every post).
 func TestWXRExportFailsOnReadError(t *testing.T) {
@@ -499,8 +510,8 @@ func TestWXRImportAuthorStepAndNoAttachments(t *testing.T) {
 	if fetched {
 		t.Error("attachments were downloaded although the box was off")
 	}
-	if !strings.Contains(body, "Imported 1 posts") || !strings.Contains(body, "File attachments were not downloaded") {
-		t.Errorf("report: %s", regexp.MustCompile(`<p>Imported[^<]*</p>`).FindString(body))
+	if !strings.HasPrefix(importRows(body), "Posts 1") || !strings.Contains(body, "File attachments were not downloaded") {
+		t.Errorf("report: %s", importRows(body))
 	}
 	var login string
 	if err := srv.store.Pool.QueryRow(ctx, `SELECT u.login FROM posts p JOIN users u ON u.id = p.author_id WHERE p.slug = 'by-new-writer'`).Scan(&login); err != nil || login != "imported-writer" {

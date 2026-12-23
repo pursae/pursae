@@ -474,7 +474,7 @@ func (g *gooPayGateway) ProcessPayment(s *Server, c *gin.Context, o *gooOrder) (
 		Installment: inst, MaxInstallment: maxInst,
 		Description: pay.Trunc("Order #"+o.Number()+" – "+s.settings.String("blogname"), 120),
 		Customer: pay.Customer{ID: userID, Email: o.Billing["email"], FirstName: o.Billing["first_name"], LastName: o.Billing["last_name"],
-			Phone: o.Billing["phone"], IP: clientIP(c)},
+			Phone: o.Billing["phone"], IP: clientIP(c), IdentityNumber: gooOrderIdentityNumber(o)},
 		Billing: billing, Shipping: shipping, Items: s.gooPayItems(ctx, o, amount),
 		ReturnURL: s.gooPayURL(ctx, g.ID(), "return", a.Ref, o.OrderKey),
 		FailURL:   s.gooPayURL(ctx, g.ID(), "fail", a.Ref, o.OrderKey),

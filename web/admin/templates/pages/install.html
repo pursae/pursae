@@ -149,8 +149,12 @@
 			</td>
 		</tr>
 	</table>
+	<input type="hidden" name="pursae_timezone" id="pursae_timezone" value="{{.Timezone}}" />
 	<p class="step"><input type="submit" name="Submit" id="submit" class="button button-large" value="Install Pursae" /></p>
 </form>
+<script {{cspNonce}} id="pursae-timezone">
+try { document.getElementById( 'pursae_timezone' ).value = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch ( e ) {}
+</script>
 <script {{cspNonce}} id="pursae-hub-choice">
 ( function () {
 	var hub = document.getElementById( 'pursae_hub' ), mail = document.getElementById( 'pursae_update_emails' );

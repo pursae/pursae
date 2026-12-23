@@ -22,7 +22,7 @@
 		{{if .TitleIsH1}}<h1 class="site-title"><a href="{{.HomeURL}}" rel="home"{{if .IsFront}} aria-current="page"{{end}}>{{.SiteName}}</a></h1>{{else}}<p class="site-title"><a href="{{.HomeURL}}" rel="home"{{if .IsFront}} aria-current="page"{{end}}>{{.SiteName}}</a></p>{{end}}
 		{{if .Description}}<p class="site-description">{{.Description}}</p>{{end}}
 	</div>
-	{{if .PrimaryMenu}}<nav class="site-navigation" aria-label="Menu">{{.PrimaryMenu}}</nav>{{end}}
+	{{if .PrimaryMenu}}<nav class="site-navigation" aria-label="{{__ . "Menu"}}">{{.PrimaryMenu}}</nav>{{end}}
 </header>{{end}}{{end}}
 
 {{define "footer"}}{{template "site-footer" .}}{{with .Data.wb}}{{.Tail}}{{end}}
@@ -32,7 +32,7 @@
 {{end}}
 
 {{define "site-footer"}}{{$wb := .Data.wb}}{{if and $wb (or $wb.Canvas $wb.NoFooter)}}{{else if and $wb $wb.Footer $wb.FooterCode}}{{$wb.Footer}}{{else if and $wb $wb.Footer}}<div class="wb-part wb-part-footer">{{$wb.Footer}}</div>{{else if and $wb $wb.MainCode}}{{else}}<footer id="site-footer" class="site-footer">
-	{{with .Data.FooterMenu}}<nav class="site-navigation" aria-label="Footer menu">{{.}}</nav>{{end}}
+	{{if .Data.FooterMenu}}<nav class="site-navigation" aria-label="{{__ . "Footer menu"}}">{{.Data.FooterMenu}}</nav>{{end}}
 	<div class="site-info">
 		<p class="copyright">&copy; {{.Data.Year}} <a href="{{.HomeURL}}" rel="home">{{.SiteName}}</a></p>
 		{{.PrivacyLink}}
@@ -45,7 +45,7 @@
 
 {{define "searchform"}}<form role="search" method="get" class="search-form" action="{{.SearchAction}}">{{.SearchHidden}}
 	<label><span class="screen-reader-text">{{_x . "Search for:" "label"}}</span>
-		<input type="search" class="search-field" placeholder="Search &hellip;" value="{{.SearchQuery}}" name="s" />
+		<input type="search" class="search-field" placeholder="{{_x . "Search &hellip;" "placeholder"}}" value="{{.SearchQuery}}" name="s" />
 	</label>
 	<input type="submit" class="search-submit" value="{{_x . "Search" "submit button"}}" />
 </form>{{end}}

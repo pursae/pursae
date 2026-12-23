@@ -38,7 +38,7 @@ const (
 	gooikeSlug      = "gooike"
 	gooikeSetting   = "native_gooike"   // the plugin is active
 	gooikeOptions   = "gooike_settings" // gooikeSettings as one JSON object
-	gooikeVersion   = "1.0.2"
+	gooikeVersion   = "1.0.3"
 	gooikeCookie    = "gooike_consent"
 	gooikeNamespace = "gooike/v1"
 	gooikeAssets    = "/wp-content/plugins/gooike/assets"
@@ -615,7 +615,8 @@ func (s *Server) gooikeScanRun(ctx context.Context) error {
 			extra = append(extra, l)
 		}
 	}
-	res := s.gooikeScan(ctx, &st, extra)
+	declared := s.gooikeDeclare(st)
+	res := s.gooikeScan(ctx, &declared, extra)
 	var found []string
 	for _, it := range res.Items {
 		if !it.Declared {
@@ -630,9 +631,11 @@ func (s *Server) gooikeScanRun(ctx context.Context) error {
 	}
 	if changed && len(found) > 0 && st.ScanEmail {
 		site := s.settings.String("blogname")
-		s.sendMail(ctx, mail.Message{Kind: "gooike_scan", To: []string{s.settings.String("admin_email")},
-			Subject: "[" + site + "] Pursae Cookie found undeclared cookies",
-			Body:    "The weekly cookie scan found cookies that are not in your cookie declaration:\n\n" + strings.Join(found, "\n") + "\n\nReview them: " + s.links(ctx).HomeURL("/wp-admin/gooike?page=categories&tab=scan") + "\n"})
+		to := s.settings.String("admin_email")
+		t := s.mailTextTo(ctx, to)
+		s.sendMail(ctx, mail.Message{Kind: "gooike_scan", To: []string{to},
+			Subject: t.F("[%s] Pursae Cookie found undeclared cookies", site),
+			Body:    t.T("The weekly cookie scan found cookies that are not in your cookie declaration:") + "\n\n" + strings.Join(found, "\n") + "\n\n" + t.T("Review them:") + " " + s.links(ctx).HomeURL("/wp-admin/gooike?page=categories&tab=scan") + "\n"})
 	}
 	return nil
 }

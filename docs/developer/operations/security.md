@@ -46,7 +46,7 @@ section: operations
   `X-Frame-Options: SAMEORIGIN`, `Referrer-Policy: strict-origin-when-cross-origin`, a
   `Content-Security-Policy` (front end: `script-src 'self' 'unsafe-inline'`, no remote scripts;
   admin: what the block editor needs), and `Strict-Transport-Security` behind TLS.
-- **Script nonces** (Settings › Security): every script Pursae, its themes and plugins write carries
+- **Script nonces** (Settings › Script Security): every script Pursae, its themes and plugins write carries
   a nonce that changes with each response, and a second policy, `script-src 'nonce-…'
   'strict-dynamic'`, allows only those. By default it is sent as `Report-Only`: browsers report what
   it would block to `/wpgo-csp-report`, and the screen lists the reports. **Enforce** makes it the
@@ -65,7 +65,7 @@ section: operations
   `<script>` tags written in a theme package's template files get the nonce like the theme's
   `theme.json` scripts ([Templates](../themes/templates.md#scripts-and-the-csp-nonce)); markup a
   template prints at run time (post content, comments) does not.
-- **Ad and analytics scripts** (Settings › Security, "Allow third-party ad and analytics scripts
+- **Ad and analytics scripts** (Settings › Script Security, "Allow third-party ad and analytics scripts
   (AdSense, Tag Manager)", option `csp_ads_analytics`, **off** by default, available with Enforce
   only): AdSense and Google Tag Manager load further scripts and send measurement and ad
   verification requests to Google hosts that change over time, so no list of addresses keeps up.
@@ -82,7 +82,7 @@ section: operations
   they were stored under (the option is part of that state), so a change needs no purge. Changes to
   the mode, Administrator scripts and this option go to the server log and, with Pursae Security on,
   its activity log (`csp_policy_changed`).
-- **Allowed external sources** (Settings › Security, `GET`/`POST /wp-json/pursae/v1/csp`, the MCP
+- **Allowed external sources** (Settings › Script Security, `GET`/`POST /wp-json/pursae/v1/csp`, the MCP
   tools `csp_get_settings` / `csp_update_settings`): the front-end policy keeps `connect-src`,
   `font-src` and `style-src` on the site itself. The site owner may add named origins to those three
   directives, e.g. `connect-src https://api.github.com` for a theme script that reads the GitHub API.
@@ -133,15 +133,20 @@ section: operations
     `User-Agent`, never a request body (post content, block markup and theme code are legitimate
     input there): path traversal, null bytes, probes for `.env`, `.git`, `wp-config.php` and similar
     files, `/etc/passwd`, script and SQL injection patterns, `${jndi:` and shellshock. A match is
-    answered with `403`.
+    answered with `403`: browsers get a short page in the site's language that says why (a search text that
+    looks like program code, or the address), other clients plain text. One exception: the search box of an
+    admin screen (`GET /wp-admin/…?s=`) may look for SQL words such as `union select`, when the browser says
+    the request comes from the site itself (`Sec-Fetch-Site: same-origin`), the user may `manage_options`,
+    nothing else in the request matches, and the text holds no markup, script address, event handler or
+    `%` encoding. Searches of visitors and other users stay blocked.
   - Blocks are logged once per address, event and minute (`firewall` in the server log and, with
     Pursae Security on, its activity log). Pursae Security's **Firewall** tab changes the limit (0
     switches it off) and switches the rules off; addresses on its allow list (**Lockouts & IPs**) skip
     both. With the plugin off the defaults above apply. `PURSAE_FIREWALL=off` switches the whole
     firewall off for the process, for example when a WAF in front of Pursae does the same job
     ([configuration](configuration.md#core)). WordPress has no core firewall; this is Pursae's own.
-- **No third-party calls from visitors' browsers**: no Gravatar, no remote fonts (Google Fonts are
-  served from the site, below), no remote scripts in the core's pages. The server's own outbound
+- **No third-party calls from visitors' browsers**: no Gravatar, no remote fonts (Google Fonts and
+  the Web Builder's sample photos are served from the site, below), no remote scripts in the core's pages. The server's own outbound
   connections are listed in [Outbound connections](#outbound-connections).
 
 ## Checklist
@@ -192,6 +197,7 @@ DB-IP, Google Fonts, payment and mail APIs) are https and are named below.
 | **Pursae Manager** `https://hub.pursae.com` (`hub.go`, `hub_telemetry.go`, `core_update.go`) | daily ping (cron `wpgo_hub_check`), update checks and one-click core updates, marketplace plugin and theme library downloads, license checks, the product logo the Hub announces | site URL, version, license key; with statistics on also language, OS/arch, the installed plugins and themes, and package events; whatever that switch, the name, e-mail address and role of users who opted in to Pursae product update e-mails ([what a site sends](../hub/index.md#what-a-site-sends-statistics)). Never content, visitors or other users | statistics only: Settings › License › "Send usage statistics". Everything: `PURSAE_HUB=off` (no updates, security fixes included, no marketplace, no licenses; **not recommended**) |
 | **DB-IP** `https://download.db-ip.com` (`geoip.go`) | the daily cron event `wpgo_geoip_update` downloads the free IP-to-country database once a month (and Pursae Analytics › Settings can update it by hand) | nothing about the site or its visitors: a plain file download. Visitor addresses are only looked up locally, in memory | `PURSAE_GEOIP_UPDATE=off` (the copy shipped in the Docker image, or a file you place at `PURSAE_GEOIP_DB`, is used; without any file only CDN country headers count) |
 | **Google Fonts** `https://fonts.googleapis.com`, `https://fonts.gstatic.com` (`gfonts.go`) | when a Web Builder page uses a Google font that is not on disk yet: the server downloads the stylesheet and `woff2` files once into `uploads/web-builder/google-fonts/` | the font family name | do not pick Google fonts in the Web Builder (system fonts and uploaded fonts never download anything). Visitors' browsers never contact Google: the fonts are served from the site |
+| **Unsplash** `https://images.unsplash.com` (`webbuilder_photos.go`) | when a Web Builder page that still shows a sample photo of a ready-made section is published (and hourly, cron `wb_photos`, for the ones that could not be fetched): the server downloads the photo once into `uploads/web-builder/photos/` | the photo's id and width | replace the sample photos with your own. Visitors' browsers never contact Unsplash once the photo is on the site; the editor shows the choice of sample photos from Unsplash to the person who edits |
 | **oEmbed providers** (`rest_extra.go`) | `GET /oembed/1.0/proxy`, used by the block editor when an author embeds a URL; users with `edit_posts` only; results cached for a day | the embedded URL, to the provider's own oEmbed endpoint from a fixed list (YouTube, Vimeo, X/Twitter, SoundCloud, Spotify, Flickr, Dailymotion, TikTok, Reddit; `oembedProviders`). Unlike WordPress, no other provider and no discovery from arbitrary pages | no switch: do not embed those URLs |
 | **Feeds** (`site_blocks.go`) | the RSS block or widget fetches the feed URL the author entered, cached for `feed_cache_transient_lifetime` | a GET to that URL (public hosts only) | remove the block |
 | **Trackbacks** (`admin_trackbacks.go`) | publishing a post whose "Send trackbacks to" field lists URLs | the post's title, link, excerpt and site name to those URLs (public hosts only) | leave the field empty. Pursae sends no pingbacks and no update pings to ping services (WordPress's `ping_sites`, Ping-O-Matic) |

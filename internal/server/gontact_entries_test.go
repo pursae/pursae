@@ -278,8 +278,8 @@ func TestGontactEntryStatusFollowsDelivery(t *testing.T) {
 		t.Fatalf("submission: %s", raw)
 	}
 	srv.runDueJobs(ctx, "test", srv.jobHandlers())
-	if st := status(); st != "skipped" {
-		t.Errorf("no SMTP configured (.eml only): entry %q, want skipped", st)
+	if st := status(); st != gontactMailFile {
+		t.Errorf("no SMTP configured (.eml only): entry %q, want %s", st, gontactMailFile)
 	}
 
 	if err := srv.settings.Set(ctx, map[string]any{msSetting: true}); err != nil {

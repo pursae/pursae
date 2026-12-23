@@ -477,7 +477,7 @@ func (s *Server) wbDynContext(c *gin.Context, object string, q *siteQuery) (webb
 	}
 	out.View = webbuilder.DynView{Kind: kind, Search: q.Search, Total: v.TotalPosts}
 	if kind == webbuilder.DynViewArchive {
-		_, plain := q.archiveTitle()
+		_, plain := s.archiveTitle(c, q)
 		out.View.ArchiveTitle = html.UnescapeString(plain)
 		if q.Term != nil {
 			out.View.ArchiveDesc = wbPlain(q.Term.Description)
@@ -713,7 +713,7 @@ func (s *Server) wbDynPost(ctx context.Context, u *store.User, pv *postView, lb 
 	} else if p.Excerpt != "" {
 		dp.Excerpt = wbPlain(p.Excerpt)
 	} else {
-		text, _, _, _ := wp.SplitMore(stripBlocks(p.Content))
+		text, _, _, _ := wp.SplitMore(s.excerptSource(p.Content))
 		dp.Excerpt = wbPlain(wp.TrimWords(wbStrict().Sanitize(text), 55, "…"))
 	}
 	if pv.AuthorEmail != "" {
@@ -780,6 +780,9 @@ func (s *Server) wbSiteBoot(c *gin.Context, dyn *webbuilder.DynContext) webbuild
 		PostTypes:  []webbuilder.PostTypeInfo{}, Taxonomies: []webbuilder.TaxonomyInfo{}, Roles: s.wbRoleInfos(c.Request.Context())}
 	if out.ThemeParts {
 		out.PartChoices = s.wbPartChoices(c)
+	}
+	if s.wbOn() {
+		out.Popups = s.wbPopupChoices(c)
 	}
 	if dyn != nil && len(dyn.Locations) > 0 {
 		out.Locations, out.Menus = dyn.Locations, dyn.Menus

@@ -3802,6 +3802,7 @@
  "Closed": "Хаалттай",
  "Closed: members cannot start new topics here": "Хаалттай: гишүүд энд шинэ сэдэв эхлүүлэх боломжгүй",
  "Confirm your email": "Имэйлээ баталгаажуулна уу",
+ "[%s] Confirm your email": "[%s] Имэйлээ баталгаажуулна уу",
  "Confirmed the email address.": "Имэйл хаягаа баталгаажуулсан.",
  "Connect Google": "Google холбох",
  "Connect your Google account to log in with one click.": "Нэг товшилтоор нэвтрэхийн тулд Google бүртгэлээ холбоно уу.",

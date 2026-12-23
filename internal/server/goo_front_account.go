@@ -102,7 +102,7 @@ func (s *Server) gooAccountPageHTML(c *gin.Context) string {
 		if len(dl) == 0 {
 			b.WriteString(`<div class="woocommerce-Message woocommerce-Message--info woocommerce-info">` + s.gooBrowseButton(c) + `No downloads available yet.</div>`)
 		} else {
-			b.WriteString(`<section class="woocommerce-order-downloads">` + s.gooDownloadsTable(c, dl) + `</section>`)
+			b.WriteString(`<section class="woocommerce-order-downloads">` + s.gooDownloadsTable(dl) + `</section>`)
 		}
 	case "edit-address":
 		b.WriteString(s.gooAccountAddresses(c, u, value))
@@ -210,15 +210,15 @@ func (s *Server) gooAccountOrders(c *gin.Context, u *store.User, page int) strin
 	}
 	var b strings.Builder
 	b.WriteString(`<table class="woocommerce-orders-table woocommerce-MyAccount-orders shop_table shop_table_responsive my_account_orders account-orders-table"><thead><tr>`)
-	cols := [][2]string{{"order-number", "Order"}, {"order-date", "Date"}, {"order-status", "Status"}, {"order-total", "Total"}, {"order-actions", "Actions"}}
+	cols := [][2]string{{"order-number", `<span class="nobr" data-l10n="woocommerce">Order</span>`}, {"order-date", `<span class="nobr">Date</span>`}, {"order-status", `<span class="nobr">Status</span>`}, {"order-total", `<span class="nobr">Total</span>`}, {"order-actions", `<span class="nobr">Actions</span>`}}
 	for _, col := range cols {
-		b.WriteString(`<th class="woocommerce-orders-table__header woocommerce-orders-table__header-` + col[0] + `"><span class="nobr">` + col[1] + `</span></th>`)
+		b.WriteString(`<th class="woocommerce-orders-table__header woocommerce-orders-table__header-` + col[0] + `">` + col[1] + `</th>`)
 	}
 	b.WriteString(`</tr></thead><tbody>`)
 	for _, o := range orders {
 		view := s.gooEndpointURL(ctx, "myaccount", s.gooEndpointSlug("view-order"), itoa64(o.ID))
 		b.WriteString(`<tr class="woocommerce-orders-table__row woocommerce-orders-table__row--status-` + gooEsc(o.Status) + ` order">`)
-		b.WriteString(`<th class="woocommerce-orders-table__cell woocommerce-orders-table__cell-order-number" data-title="Order" scope="row"><a href="` + gooEsc(view) + `" aria-label="View order number ` + gooEsc(o.Number()) + `">#` + gooEsc(o.Number()) + `</a></th>`)
+		b.WriteString(`<th class="woocommerce-orders-table__cell woocommerce-orders-table__cell-order-number" data-title="Order" data-l10n="woocommerce" scope="row"><a href="` + gooEsc(view) + `" aria-label="View order number ` + gooEsc(o.Number()) + `">#` + gooEsc(o.Number()) + `</a></th>`)
 		t := o.DateCreated.In(s.loc())
 		b.WriteString(`<td class="woocommerce-orders-table__cell woocommerce-orders-table__cell-order-date" data-title="Date"><time datetime="` + t.Format(time.RFC3339) + `">` + wp.FormatDate(t, s.settings.String("date_format")) + `</time></td>`)
 		b.WriteString(`<td class="woocommerce-orders-table__cell woocommerce-orders-table__cell-order-status" data-title="Status">` + gooEsc(gooStatusLabel(o.Status)) + `</td>`)
@@ -329,7 +329,7 @@ func (s *Server) gooAccountAddresses(c *gin.Context, u *store.User, typ string) 
 				addr[k] = v
 			}
 		}
-		formatted := gooFrontFormatAddress(addr)
+		formatted := gooFrontFormatAddress(c.Request.Context(), addr)
 		if strings.TrimSpace(addr["address_1"]+addr["city"]+addr["first_name"]) == "" {
 			formatted = "You have not set up this type of address yet."
 		}
@@ -631,8 +631,11 @@ func (s *Server) gooSaveAddressPost(c *gin.Context) {
 	vals := map[string]string{}
 	country := strings.TrimSpace(c.PostForm(typ + "_country"))
 	for _, f := range s.gooAddressFields(ctx, typ) {
-		v := strings.TrimSpace(c.PostForm(f.Key))
-		req := f.Required
+		if !gooFieldApplies(f, c.PostForm) {
+			continue
+		}
+		v := gooCleanExtra(f, c.PostForm(f.Key))
+		req := f.Required || f.Key == "billing_company" && s.gooCompanyInvoice(c.PostForm)
 		if strings.HasSuffix(f.Key, "_state") {
 			req = gooStateRequired(country)
 		}
@@ -642,6 +645,10 @@ func (s *Server) gooSaveAddressPost(c *gin.Context) {
 		label := s.gooL10nText(c.Request.Context(), f.Label) // inside a sentence: translated on its own
 		if req && v == "" {
 			errs = append(errs, "<strong>"+gooEsc(label)+"</strong> is a required field.")
+			continue
+		}
+		if msg := gooCheckExtraField(f, label, v); v != "" && msg != "" {
+			errs = append(errs, msg)
 			continue
 		}
 		switch {
@@ -712,83 +719,21 @@ func (s *Server) gooSaveAccountPost(c *gin.Context) {
 			errs = append(errs, "<strong>"+gooEsc(s.gooL10nText(c.Request.Context(), f[1]))+"</strong> is a required field.")
 		}
 	}
-	if strings.Contains(display, "@") && display != u.Email && display != email {
-		errs = append(errs, "Display name cannot be changed to email address due to privacy concern.")
+	oldFirst, oldLast := u.Profile["first_name"], u.Profile["last_name"]
+	if u.Profile == nil {
+		u.Profile = map[string]string{}
 	}
-	if email != "" {
-		if _, err := mail.ParseAddress(email); err != nil {
-			errs = append(errs, "Please provide a valid email address.")
-		} else if other, err := s.store.UserByLoginOrEmail(ctx, email); err == nil && other.ID != u.ID {
-			errs = append(errs, "This email address is already registered.")
-		}
-	}
-	// A new e-mail address needs the current password too (it is how the account is recovered) and is
-	// applied only once confirmed from the new inbox, as on the wp-admin profile.
-	emailChange := email != "" && !strings.EqualFold(email, u.Email)
-	changePass := p1 != "" || p2 != "" || (cur != "" && !emailChange)
-	if changePass {
-		switch {
-		case cur == "":
-			errs = append(errs, "Please enter your current password.")
-		case p1 == "":
-			errs = append(errs, "Please fill out all password fields.")
-		case p2 == "":
-			errs = append(errs, "Please re-enter your password.")
-		case p1 != p2:
-			errs = append(errs, "New passwords do not match.")
-		}
-	} else if emailChange && cur == "" {
-		errs = append(errs, "Please enter your current password to change your email address.")
-	}
-	if len(errs) == 0 && (changePass || emailChange) {
-		// The same per-account budget as the login form: the current password is a guessable secret.
-		id, key, throttled := s.coreBeginAttempt(c, u.Login)
-		switch {
-		case throttled:
-			errs = append(errs, "Too many failed attempts. Please try again in 15 minutes.")
-		case !s.checkUserPassword(ctx, u, cur):
-			s.auth.AttemptFailed(c, id)
-			errs = append(errs, "Your current password is incorrect.")
-		default:
-			s.auth.AttemptSucceeded(c, id, clientIP(c), key)
-			if changePass {
-				if msg := s.adminsecPasswordProblem(u.Roles, u.Login, u.Email, p1); msg != "" { // Pursae Security password policy
-					errs = append(errs, msg)
-				}
-			}
-		}
-	}
+	u.Profile["first_name"], u.Profile["last_name"] = first, last
+	errs, pending := s.changeAccount(c, u, accountChange{Display: display, Email: email, Current: cur, New: p1, Again: p2}, errs)
 	if len(errs) > 0 {
+		u.Profile["first_name"], u.Profile["last_name"] = oldFirst, oldLast
 		for _, e := range errs {
 			s.gooAddNotice(c, "error", e)
 		}
 		s.gooRedirect(c, editURL)
 		return
 	}
-	if u.Profile == nil {
-		u.Profile = map[string]string{}
-	}
-	u.Profile["first_name"], u.Profile["last_name"] = first, last
-	u.DisplayName = display
-	if !emailChange {
-		u.Email = email // a change of letter case only
-	}
-	if err := s.store.UpdateUserProfile(ctx, u); err != nil {
-		s.gooAddNotice(c, "error", "Could not save your account details.")
-		s.gooRedirect(c, editURL)
-		return
-	}
-	s.forumPurge(ctx) // Pursae Forum: display names show on cached forum pages (a no-op tag when the forum is off)
-	if changePass {
-		if hash, err := auth.HashPassword(p1); err == nil {
-			if s.store.SetUserPassword(ctx, u.ID, hash) == nil {
-				s.adminsecPasswordChanged(c, u)
-				s.endSessionsAfterPasswordChange(ctx, c, u.ID)
-			}
-		}
-	}
-	if emailChange {
-		s.sendEmailChangeConfirmation(c, u, email)
+	if pending {
 		s.gooAddNotice(c, "notice", "Your email address has not been updated yet. Please check your inbox at "+gooEsc(email)+" for a confirmation email.")
 	}
 	s.gooAddNotice(c, "success", "Account details changed successfully.")
@@ -836,8 +781,7 @@ type gooFrontDownloadRow struct {
 }
 
 // gooDownloadRows reads permission rows (with the order paid, not exhausted, not expired).
-func (s *Server) gooDownloadRows(c *gin.Context, where string, args ...any) []gooFrontDownloadRow {
-	ctx := c.Request.Context()
+func (s *Server) gooDownloadRows(ctx context.Context, where string, args ...any) []gooFrontDownloadRow {
 	statuses := "'completed'"
 	if s.gooDownloadPermitted("processing") {
 		statuses = "'processing','completed'"
@@ -893,16 +837,16 @@ func (s *Server) gooDownloadRows(c *gin.Context, where string, args ...any) []go
 // Guest purchases are not matched by e-mail, since the account's address is not proven to be the
 // buyer's (registration and Edit Account take any address).
 func (s *Server) gooCustomerDownloads(c *gin.Context, u *store.User) []gooFrontDownloadRow {
-	return s.gooDownloadRows(c, "dp.user_id = $1", u.ID)
+	return s.gooDownloadRows(c.Request.Context(), "dp.user_id = $1", u.ID)
 }
 
-// gooOrderDownloads are an order's downloads (order received / view order).
-func (s *Server) gooOrderDownloads(c *gin.Context, o *gooOrder) []gooFrontDownloadRow {
-	return s.gooDownloadRows(c, "dp.order_id = $1", o.ID)
+// gooOrderDownloads are an order's downloads (order received / view order / e-mails).
+func (s *Server) gooOrderDownloads(ctx context.Context, o *gooOrder) []gooFrontDownloadRow {
+	return s.gooDownloadRows(ctx, "dp.order_id = $1", o.ID)
 }
 
 // gooDownloadsTable is order-downloads.php.
-func (s *Server) gooDownloadsTable(c *gin.Context, rows []gooFrontDownloadRow) string {
+func (s *Server) gooDownloadsTable(rows []gooFrontDownloadRow) string {
 	if len(rows) == 0 {
 		return ""
 	}

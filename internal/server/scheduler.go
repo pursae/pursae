@@ -49,7 +49,9 @@ var coreEvents = []struct{ Name, Recurrence string }{
 	{"goo_import_cleanup", "daily"},                 // Pursae Commerce: delete abandoned product-import uploads (goo_admin_catalog_csv_batch.go)
 	{"wb_import_cleanup", "hourly"},                 // Pursae Web Builder: delete HTML site uploads older than a day (webbuilder_siteimport_admin.go)
 	{"wpgo_geoip_update", "daily"},                  // download DB-IP's monthly IP-to-country database once it is out (geoip.go)
+	{"wb_photos", "hourly"},                         // Pursae Web Builder: bring the sample photos of published pages here (webbuilder_photos.go)
 	{"wp2p_cleanup", "hourly"},                      // WP to Pursae: abandoned uploads, extracted packages, expired tokens, old report lists (wp2p_admin.go)
+	{forumDigestJob, "hourly"},                      // Pursae Forum: the weekly digest, on Monday morning (forum_digest.go)
 	{"wxr_import_cleanup", "hourly"},                // Import (WXR): delete abandoned uploads older than a day (wxr_import.go)
 }
 
@@ -143,8 +145,11 @@ func (s *Server) jobHandlers() map[string]jobHandler {
 		"gontact_captcha_cleanup":            func(ctx context.Context, _ map[string]any) error { return s.gontactCaptchaCleanup(ctx) },
 		gontactWebhookJob:                    func(ctx context.Context, p map[string]any) error { return s.gontactWebhookRun(ctx, p) },
 		"wp_privacy_delete_old_export_files": func(ctx context.Context, _ map[string]any) error { return s.privacyDeleteOldExports(ctx) },
+		"wb_photos":                          func(ctx context.Context, _ map[string]any) error { return s.wbPhotosJob(ctx) },
 		"seogo_404_trim":                     func(ctx context.Context, _ map[string]any) error { return s.seogo404Trim(ctx) },
 		"goo_import_cleanup":                 func(ctx context.Context, _ map[string]any) error { return s.gooImportCleanup(ctx) },
+		forumDigestJob:                       func(ctx context.Context, _ map[string]any) error { return s.forumWeeklyDigest(ctx, time.Now()) },
+		forumModMailJob:                      func(ctx context.Context, _ map[string]any) error { return s.forumModMail(ctx) },
 		"wpgo_geoip_update":                  s.geoipUpdateJob,
 		"wb_import_cleanup":                  func(context.Context, map[string]any) error { s.wbWizSweep(); return nil },
 		"wxr_import_cleanup":                 func(ctx context.Context, _ map[string]any) error { s.wxrImportSweep(ctx, time.Now()); return nil },
@@ -158,7 +163,7 @@ func (s *Server) jobHandlers() map[string]jobHandler {
 			m := s.mailer()
 			err := m.Send(context.WithValue(ctx, mailJobRunKey{}, run), msg)
 			if err == nil && m.Transport == nil && !m.Configured() {
-				run.notSent = true // no SMTP: the message went to an .eml file only
+				run.notSent, run.fileOnly = true, true // no SMTP: the message went to an .eml file only
 			}
 			s.gontactJobFinished(context.WithoutCancel(ctx), p, run, err)
 			return err
@@ -227,6 +232,7 @@ type mailJobRun struct {
 	payload  map[string]any
 	requeued bool
 	notSent  bool
+	fileOnly bool // notSent because no mailer is set up
 }
 
 type mailJobRunKey struct{}
@@ -272,6 +278,7 @@ func (s *Server) mailOnConfiguredHome(ctx context.Context, msg *mail.Message) {
 	if origin := localOrigin(ctx, home); origin != home {
 		msg.Body = strings.ReplaceAll(msg.Body, origin, home)
 		msg.HTML = strings.ReplaceAll(msg.HTML, origin, home)
+		msg.Unsubscribe = strings.ReplaceAll(msg.Unsubscribe, origin, home)
 	}
 }
 
@@ -327,6 +334,8 @@ func (s *Server) RunScheduler(ctx context.Context) {
 		s.publishDuePosts(ctx)
 		s.runDueJobs(ctx, worker, handlers)
 		s.maintTick(ctx)
+		s.recordUploadsDir(ctx)
+		s.fetchMissingLanguages(ctx)
 		select {
 		case <-ctx.Done():
 			return

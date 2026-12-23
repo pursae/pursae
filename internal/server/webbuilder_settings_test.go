@@ -28,7 +28,7 @@ func TestWebBuilderPluginToggle(t *testing.T) {
 	if row == "" || !strings.Contains(row, "Pursae Web Builder") || !strings.Contains(row, "publish them as fast, static HTML") {
 		t.Fatalf("Add Plugin › Pursae card: %.600s", row)
 	}
-	if strings.Contains(row, "Hello Pursae Web Builder") || !strings.Contains(row, "Appearance &rsaquo; Theme Builder") {
+	if strings.Contains(row, "Hello Pursae Web Builder") || !strings.Contains(row, "Web Builder &rsaquo; Theme Builder (Advanced)") {
 		t.Error("the row describes the old builder, or not the Theme Builder")
 	}
 

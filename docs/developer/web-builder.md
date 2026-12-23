@@ -92,6 +92,10 @@ Archive template, and match its display conditions. A published page at the same
    library, and switch between desktop, tablet and mobile views. Images come from the Media
    Library (uploads go through `/wp/v2/media`); Google Fonts are downloaded once and served from
    the site.
+   A click on a widget adds that one element: into the selected container cell (after it when the cell is
+   filled), into a new one-cell container when nothing is selected. A form field goes into the selected
+   custom form, else it starts a new one. Whole sections (FAQ, pricing, call to action …) are under **Ready
+   blocks** and **Components**. The panel says where the next element goes.
 3. Changes **autosave** every few seconds as your own draft. The live page is untouched; reopening
    the editor offers the draft when it is newer than what is published.
 4. **Publish** renders the page in the browser, sends the document plus the snapshot to the
@@ -99,10 +103,14 @@ Archive template, and match its display conditions. A published page at the same
    Review** instead. If someone else published in the meantime the editor shows a conflict instead
    of overwriting it.
 5. Every publish is also a core revision, and the server keeps the builder document of each one
-   (REST `revisions`; restoring one writes it as your draft to review and publish). The editor
-   has no revisions panel yet.
-6. **Preview** (`?preview=true`) shows the last published snapshot; when your draft is newer a notice
-   says so.
+   (REST `revisions`). **Revisions** in the editor's menu lists them; restoring one writes it as
+   your draft to review and publish.
+6. **Sample photos** of ready-made sections come from Unsplash. Publishing downloads the ones a page uses
+   once into `uploads/web-builder/photos/` and the page shows those copies, so visitors never load
+   anything from Unsplash. If Unsplash cannot be reached the page is published all the same and the hourly
+   job `wb_photos` tries again; the same job brings the photos of pages published by older versions.
+7. **Preview** (`?preview=true`) shows your own draft, drawn on the server, with a line on top that says
+   so; without a newer draft it shows the last published snapshot.
 
 **Imported designs (code pages).** A page imported 1:1 as code sections opens in the element editor,
 whose canvas is the published page: in **Live** mode the design's own scripts run (three.js / WebGL
@@ -120,6 +128,16 @@ Editing a built page somewhere else (block or classic editor, Quick Edit, REST) 
 site then shows that edited content inside the theme, and the builder warns "Edited outside the
 builder" with two choices — publish again from the builder (discarding the outside edits) or leave
 the page to the other editor.
+
+**Search everything** (Cmd / Ctrl + K) finds sections of the page, every widget, the rows of the builder
+menu (Site settings, Revisions, Schedule publish, Light mode …) and settings, also by other names: "photo"
+finds Image, "carousel" finds Slider, and accents do not matter. The editor opens in the mode (Simple or
+Studio) you used last; the choice is kept per user (`mode`).
+
+**On a phone** (narrower than 768 px) the page and the panel take turns, with a switch at the bottom of the
+screen, and Publish stays in the top bar. The page starts at phone width, where style changes apply to phones
+only, as the switch says; **Desktop** next to it shows the wide page. The structure panel, the list of
+site parts and dragging are for larger screens.
 
 The editor UI is English; Turkish is included, picked from the user's language. Other languages
 follow later.
@@ -186,7 +204,7 @@ the server generates from the document into `posts.content`.
 
 ### Popups
 
-A template of type `popup` (Appearance › Theme Builder › Add New › Popup) is a modal dialog. Its display
+A template of type `popup` (Web Builder › Theme Builder (Advanced) › Add New › Popup) is a modal dialog. Its display
 conditions pick the pages exactly like any template, but several popups can match one page (up to five
 are printed, best match first). **Popup Settings** in the template's row actions (also
 `GET/PUT web-builder/v2/templates/{id}/popup`) set:
@@ -205,15 +223,27 @@ printed hidden before `</body>` with one inline script, and the visitor's choice
 on Esc and gives focus back; a notification is not modal, so it takes no focus and the page stays usable. A click trigger always opens the popup. While previewing a popup
 (`?wb_template_preview=<id>`) only that popup shows, at once.
 
+A link can open a popup too: the link field of a button lists the published popups and stores
+`#wb-popup-<id>`. A page with such a link prints the popup even when its display conditions name other
+pages (up to five more, in the order of the links); there it opens only from the link. A popup published
+with the place **Only from a button or link** has no display condition at all. A link to a popup that is
+not published does nothing, and the field says so.
+
 ### Design tokens
+
+Variables for your own CSS and for the color and font fields. Ready-made sections do not read them: their
+color is the design's brand color (**Studio › Globals**, see Site style). While `primary` has no value of its
+own, `--wb-color-primary` is the site style's brand color, so a site has one brand color and not two.
 
 Settings › Web Builder › Design tokens (and `tokens` in `web-builder/v2/site-settings`) define five
 colours (`primary`, `secondary`, `accent`, `text`, `background`) and two fonts (`heading`, `body`) as CSS
 custom properties on `:root` (`--wb-color-primary`, `--wb-font-heading`, …) in one
 `<style id="wb-tokens">` of every page with builder parts. Published snapshots are static, so a snapshot
 or a part's CSS that reads `var(--wb-color-primary)` follows a change at once, without publishing the
-pages again. Values are validated (hex, `rgb()/hsl()` functions, colour keywords; plain font-family
-lists); anything else is dropped.
+pages again. Values are validated (hex, `rgb()/hsl()` functions, CSS colour names; plain font-family
+lists). A value that is none is refused with the name of its field: the REST route answers **400**
+`rest_invalid_param` and stores nothing of the request, the settings screen keeps the old value of that
+field and saves the others, and the editor says so before it sends anything.
 
 The editor's **Site settings** adds more groups to the same tokens (`palette`, `values`, `breakpoints`):
 
@@ -297,7 +327,18 @@ single and several choices, consent and newsletter boxes, and file uploads. Each
 width, carry help text and its own error message, and be shown only while an earlier field matches. The server
 checks every value against the stored page, so a hidden field is never required or kept. Files (8 MB per message
 in all) are checked by name and content and attached to the notification email; the submissions list keeps their
-names only.
+names only. The allowed types and the size limit are printed under a file field.
+
+A message that looks like spam (sent within two seconds of opening the page, a filled hidden field, or a word from
+Settings › Discussion › Disallowed Comment Keys) is answered like any other, but it goes to Settings › Web Builder › Form submissions ›
+**Suspicious** with the reason, and no email, webhook or mailing list gets it. **Not spam** moves it to the
+messages and sends what was held back; attached files are not kept. Suspicious messages are deleted after 30
+days. A message with missing or wrong fields always gets its errors, however fast it was sent. With storing
+switched off, a message that was only fast is mailed with "(suspicious)" in the subject.
+
+When the server refuses a message, the published page writes under each field what is wrong with it (the field's own
+error message, else a text for the reason in the page's language) and ties the text to the field with
+`aria-describedby`.
 
 **After sending** in every form section sets its recipients, messages and the page to open. A Pursae Commerce
 product ID there sends the visitor to the checkout with that product in the cart.
@@ -336,6 +377,10 @@ Not in the builder (yet):
   AI request leaves the site. The design for a server-side proxy is in the contract (§9).
 - **Forms**: only the Custom form design has a field editor; the others keep their designed fields. There are no
   auto-replies, and a payment goes through the store's checkout, not the form itself.
+- The Style tab works per device: in the tablet or phone view a change of size, colour, spacing or alignment is
+  stored as that device's local style (`Section.local`), marked in the panel and removable there. The font family,
+  icons and the settings of a section or cell have one value for every screen. A text size over 32 px set on the
+  desktop shrinks with the page's width until a narrower device gets its own.
 - The ready-made layouts change at their own fixed widths: custom breakpoints apply to device styles, classes and
   device visibility.
 
@@ -346,7 +391,7 @@ that introduced this one ([upgrading](getting-started/upgrading.md)).
 
 ### Building pages with an AI agent
 
-An AI agent connected through [Pursae MCP](operations/ai-mcp.md#building-sites) (Tools › AI Access) builds
+An AI agent connected through [Pursae MCP](operations/ai-mcp.md#building-sites) (**Connect AI** in the admin menu) builds
 the same pages you edit here: it picks sections and designs from the library, writes the copy, publishes
 — the server draws the page with the editor's own renderer — and gives you the **Edit with Pursae Web
 Builder** link. It can also turn an HTML mock-up into free-form sections. Everything it makes stays
@@ -417,7 +462,8 @@ header, `edit_post`, the post lock and the revision (`baseRev`, else 409); valid
 `unfiltered_html`; sanitizes the snapshot HTML (allowlist, one `div.wb-page` root, `data-wb-*`
 attributes, restricted iframes) and the CSS (no `@import`, `expression()`, unsafe `url()`); writes
 the fallback HTML to `posts.content` (a core revision); upserts the docs row; and purges the page
-cache. The response lists what was stripped.
+cache. The response lists what was stripped, and `removed` names the markup taken out for safety
+(`<script>`, `onclick`, …), which the editor shows. A link without an address (`#`) is dropped without a report.
 
 ### REST: `web-builder/v2`
 

@@ -1,13 +1,14 @@
 {{define "admin/goo-settings"}}{{template "admin-header" .}}{{template "goo-store-assets"}}{{with .Data}}
 <div class="wrap woocommerce">
 <form method="post" id="mainform" action="{{.Action}}" enctype="multipart/form-data">
+{{/* The Return key presses a form's first submit button: this one, not a row's Delete button. */}}{{if not .HideSave}}<button name="save" type="submit" value="{{.SaveText}}" class="screen-reader-text" tabindex="-1" aria-hidden="true">{{.SaveText}}</button>{{end}}
 <nav class="nav-tab-wrapper woo-nav-tab-wrapper">
 {{range .Tabs}}<a href="/wp-admin/goocommerce?page=settings&amp;tab={{.Value}}" class="nav-tab{{if eq .Value $.Data.Tab}} nav-tab-active{{end}}">{{safe .Label}}</a>{{end}}
 </nav>
 {{template "notices" $}}
-<h1 class="screen-reader-text">{{.Title}}</h1>
+<h1 class="screen-reader-text"{{if .UserTitle}} translate="no"{{end}}>{{.Title}}</h1>
 {{if .Sections}}<ul class="subsubsub">{{range $i, $s := .Sections}}<li>{{if $i}} | {{end}}<a href="{{$s.URL}}" class="{{if $s.Current}}current{{end}}">{{$s.Label}}</a></li>{{end}}</ul><br class="clear">{{end}}
-{{if .BackURL}}<h2 class="goo-settings-crumb"><a href="{{.BackURL}}">{{.BackText}}</a> &gt; {{.Title}}</h2>{{end}}
+{{if .BackURL}}<h2 class="goo-settings-crumb"><a href="{{.BackURL}}"{{if .UserBack}} translate="no"{{end}}>{{.BackText}}</a> &gt; {{if .UserTitle}}<span translate="no">{{.Title}}</span>{{else}}{{.Title}}{{end}}</h2>{{end}}
 {{.Intro}}
 {{if eq .Kind "fields"}}{{.Body}}
 {{else if eq .Kind "taxrates"}}{{template "goo-settings-taxrates" .}}
@@ -81,9 +82,9 @@
 <tbody class="wc-shipping-zone-rows">
 {{range .Zones}}{{if .ID}}<tr data-id="{{.ID}}">
 <td width="1%" class="wc-shipping-zone-sort"><input type="hidden" class="goo-order" name="zone_order[{{.ID}}]" value="{{.Order}}"></td>
-<td class="wc-shipping-zone-name"><a href="{{.EditURL}}">{{.Name}}</a></td>
+<td class="wc-shipping-zone-name"><a href="{{.EditURL}}" translate="no">{{.Name}}</a></td>
 <td class="wc-shipping-zone-region">{{.Regions}}</td>
-<td class="wc-shipping-zone-methods"><ul>{{range .Methods}}<li class="wc-shipping-zone-method{{if not .Enabled}} disabled{{end}}">{{.Title}}</li>{{else}}<li class="wc-shipping-zone-method">No shipping methods offered to this zone.</li>{{end}}</ul></td>
+<td class="wc-shipping-zone-methods"><ul>{{range .Methods}}<li class="wc-shipping-zone-method{{if not .Enabled}} disabled{{end}}"{{if .OwnTitle}} translate="no"{{end}}>{{.Title}}</li>{{else}}<li class="wc-shipping-zone-method">No shipping methods offered to this zone.</li>{{end}}</ul></td>
 <td class="wc-shipping-zone-actions"><a href="{{.EditURL}}" class="wc-shipping-zone-action-edit">Edit</a> | <button type="submit" class="button-link wc-shipping-zone-delete" name="goo_do" value="delete_zone:{{.ID}}" data-confirm="Are you sure you want to delete this zone? This action cannot be undone.">Delete</button></td>
 </tr>{{end}}{{end}}
 </tbody>
@@ -92,7 +93,7 @@
 <td width="1%" class="wc-shipping-zone-worldwide"></td>
 <td class="wc-shipping-zone-name"><a href="{{.EditURL}}">Rest of the world</a></td>
 <td class="wc-shipping-zone-region">{{.Regions}}</td>
-<td class="wc-shipping-zone-methods"><ul>{{range .Methods}}<li class="wc-shipping-zone-method{{if not .Enabled}} disabled{{end}}">{{.Title}}</li>{{else}}<li class="wc-shipping-zone-method">No shipping methods offered to this zone.</li>{{end}}</ul></td>
+<td class="wc-shipping-zone-methods"><ul>{{range .Methods}}<li class="wc-shipping-zone-method{{if not .Enabled}} disabled{{end}}"{{if .OwnTitle}} translate="no"{{end}}>{{.Title}}</li>{{else}}<li class="wc-shipping-zone-method">No shipping methods offered to this zone.</li>{{end}}</ul></td>
 <td class="wc-shipping-zone-actions"><a href="{{.EditURL}}" class="wc-shipping-zone-action-edit">Edit</a></td>
 </tr>{{end}}{{end}}
 </tbody>
@@ -121,10 +122,10 @@
 <tbody class="wc-shipping-zone-method-rows">
 {{range $i, $m := .Methods}}<tr data-id="{{$m.InstanceID}}">
 <td width="1%" class="wc-shipping-zone-method-sort"><input type="hidden" class="goo-order" name="method_order[{{$m.InstanceID}}]" value="{{$i}}"></td>
-<td class="wc-shipping-zone-method-title"><a class="wc-shipping-zone-method-settings" href="{{$m.EditURL}}">{{$m.Title}}</a></td>
+<td class="wc-shipping-zone-method-title"><a class="wc-shipping-zone-method-settings" href="{{$m.EditURL}}"{{if $m.OwnTitle}} translate="no"{{end}}>{{$m.Title}}</a></td>
 <td width="1%" class="wc-shipping-zone-method-enabled"><label class="goo-toggle"><input type="checkbox" name="method_enabled[{{$m.InstanceID}}]" value="1"{{if $m.Enabled}} checked="checked"{{end}}><span class="woocommerce-input-toggle{{if $m.Enabled}} woocommerce-input-toggle--enabled{{else}} woocommerce-input-toggle--disabled{{end}}">{{if $m.Enabled}}Yes{{else}}No{{end}}</span></label></td>
 <td class="wc-shipping-zone-method-description"><strong class="wc-shipping-zone-method-type">{{$m.MethodID}}</strong> {{$m.Desc}}</td>
-<td class="wc-shipping-zone-method-actions"><a class="wc-shipping-zone-method-settings" href="{{$m.EditURL}}">Edit</a> | <button type="submit" class="button-link wc-shipping-zone-method-delete" name="goo_do" value="delete_method:{{$m.InstanceID}}">Delete</button></td>
+<td class="wc-shipping-zone-method-actions"><a class="wc-shipping-zone-method-settings" href="{{$m.EditURL}}">Edit</a> | <button type="submit" class="button-link wc-shipping-zone-method-delete" name="goo_do" value="delete_method:{{$m.InstanceID}}" data-confirm="Are you sure you want to delete this shipping method?">Delete</button></td>
 </tr>{{else}}<tr><td class="wc-shipping-zone-method-blank-state" colspan="5"><p>You can add multiple shipping methods within this zone. Only customers within the zone will see them.</p></td></tr>{{end}}
 </tbody>
 <tfoot><tr><td colspan="5"><select name="add_method_id" id="add_method_id">{{template "goo-store-options" (dict "Opts" .Types "Sel" "")}}</select>
@@ -179,7 +180,7 @@
 <tbody id="the-list">
 {{range .Keys}}<tr><td class="title column-title has-row-actions column-primary"><strong><a href="{{.EditURL}}" class="row-title">{{.Description}}</a></strong>
 <div class="row-actions"><span class="id">ID: {{.ID}} | </span><span class="edit"><a href="{{.EditURL}}">View/Edit</a> | </span><span class="trash"><button type="submit" class="button-link submitdelete" name="goo_do" value="revoke:{{.ID}}" data-confirm="Are you sure you want to revoke this API key?">Revoke</button></span></div></td>
-<td class="truncated_key column-truncated_key"><code>&hellip;{{.Truncated}}</code></td><td class="user column-user">{{.User}}</td><td class="permissions column-permissions">{{.Permissions}}</td><td class="last_access column-last_access">{{.LastAccess}}</td></tr>
+<td class="truncated_key column-truncated_key"><code>&hellip;{{.Truncated}}</code></td><td class="user column-user" translate="no">{{.User}}</td><td class="permissions column-permissions">{{.Permissions}}</td><td class="last_access column-last_access">{{.LastAccess}}</td></tr>
 {{else}}<tr class="no-items"><td colspan="5"><div class="woocommerce-BlankState"><h2 class="woocommerce-BlankState-message">The Pursae Commerce REST API allows external apps to view and manage store data. Access is granted only to those with valid API keys.</h2>
 <a class="woocommerce-BlankState-cta button-primary button" href="/wp-admin/goocommerce?page=settings&amp;tab=advanced&amp;section=keys&amp;create-key=1">Create an API key</a></div></td></tr>{{end}}
 </tbody></table>
@@ -210,7 +211,7 @@
 <table class="wp-list-table widefat fixed striped table-view-list webhooks">
 <thead><tr><th scope="col" class="manage-column column-title column-primary">Name</th><th scope="col" class="manage-column column-status">Status</th><th scope="col" class="manage-column column-topic">Topic</th><th scope="col" class="manage-column column-delivery_url">Delivery URL</th></tr></thead>
 <tbody id="the-list">
-{{range .Hooks}}<tr><td class="title column-title has-row-actions column-primary"><strong><a href="{{.EditURL}}" class="row-title">{{.Name}}</a></strong>
+{{range .Hooks}}<tr><td class="title column-title has-row-actions column-primary"><strong><a href="{{.EditURL}}" class="row-title" translate="no">{{.Name}}</a></strong>
 <div class="row-actions"><span class="id">ID: {{.ID}} | </span><span class="edit"><a href="{{.EditURL}}">Edit</a> | </span><span class="delete"><button type="submit" class="button-link submitdelete" name="goo_do" value="delete:{{.ID}}" data-confirm="Are you sure you want to delete this webhook?">Delete permanently</button></span></div></td>
 <td class="status column-status">{{.Status}}{{if .Failures}} ({{.Failures}} failed deliveries){{end}}</td><td class="topic column-topic">{{.Topic}}</td><td class="delivery_url column-delivery_url">{{.URL}}</td></tr>
 {{else}}<tr class="no-items"><td colspan="4"><div class="woocommerce-BlankState"><h2 class="woocommerce-BlankState-message">Webhooks are event notifications sent to URLs of your choice. They can be used to integrate with third-party services which support them.</h2>

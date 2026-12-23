@@ -1404,7 +1404,7 @@ func (s *Server) gooV3CustomerJSON(ctx context.Context, u *store.User) map[strin
 		"date_modified": s.gooDate(&modified), "date_modified_gmt": gooDateGMT(&modified), "email": u.Email,
 		"first_name": u.Profile["first_name"], "last_name": u.Profile["last_name"], "role": role, "username": u.Login,
 		"billing": gooAddressJSON(billing, true), "shipping": gooAddressJSON(shipping, false), "is_paying_customer": count > 0,
-		"orders_count": count, "total_spent": s.gooDec(spent), "avatar_url": s.avatarFor(ctx, u.Email, 96), "meta_data": gooMetaJSON(meta),
+		"orders_count": count, "total_spent": s.gooDec(spent), "avatar_url": s.restAvatarURL(ctx, u.Email, 96), "meta_data": gooMetaJSON(meta),
 		"_links": s.gooLinks(ctx, "customers", u.ID)}
 }
 
@@ -1542,10 +1542,27 @@ func (s *Server) gooV3CustomerDelete(c *gin.Context, id int64, force bool) (map[
 	if !gooCustomerCredentialAllowed(gooV3Actor(c), u, restScopes(c)) {
 		return nil, gooErr(http.StatusForbidden, "woocommerce_rest_cannot_delete", "Sorry, you are not allowed to delete this user.")
 	}
+	// This endpoint manages the shop's customers. An administrator's account is not one, whoever asks.
+	if slices.Contains(u.Roles, "administrator") {
+		return nil, gooErr(http.StatusForbidden, "woocommerce_rest_cannot_delete", "Sorry, you are not allowed to delete an administrator here.")
+	}
+	if msg := s.userDeleteProblem(ctx, gooV3Actor(c), u); msg != "" {
+		return nil, gooErr(http.StatusForbidden, "woocommerce_rest_cannot_delete", msg)
+	}
+	reassign, given, ok := userReassign(c.Query("reassign"))
+	if !given && userLevel(u) > 0 {
+		// A customer has no posts; an author or an editor does, and they are not deleted unasked (wp/v2/users).
+		return nil, gooErr(400, "rest_missing_callback_param", "Missing parameter(s): reassign")
+	}
+	if !ok || (reassign != 0 && !s.reassignTarget(ctx, id, reassign)) {
+		return nil, gooErr(400, "woocommerce_rest_customer_invalid_reassign", "Invalid resource ID for reassignment.")
+	}
 	obj := s.gooV3CustomerJSON(c, u)
-	reassign := gooInt(c.Query("reassign"))
-	if err := s.store.DeleteUser(ctx, id, reassign); err != nil {
+	if err := s.deleteAccount(c, gooV3Actor(c), u, reassign); err != nil {
 		return nil, gooErr(500, "woocommerce_rest_cannot_delete", "The resource cannot be deleted.")
+	}
+	if userLevel(u) > 0 {
+		s.purgeAll(c) // the posts are gone or show another author
 	}
 	s.gooWebhookFire(ctx, "customer.deleted", id, map[string]any{"id": id})
 	return obj, nil

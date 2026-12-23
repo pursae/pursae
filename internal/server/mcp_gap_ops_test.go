@@ -120,7 +120,7 @@ func TestMCPOpsAndAudit(t *testing.T) {
 	if u["isError"] == true {
 		t.Fatalf("create_user: %v", u)
 	}
-	if r := call(full, "delete_user", map[string]any{"id": u["structuredContent"].(map[string]any)["id"], "force": true}); r["isError"] == true {
+	if r := call(full, "delete_user", map[string]any{"id": u["structuredContent"].(map[string]any)["id"], "force": true, "reassign": 1}); r["isError"] == true {
 		t.Errorf("delete_user: %v", r)
 	}
 

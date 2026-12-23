@@ -298,6 +298,8 @@ export interface PublishResponse {
   revisionId: number
   modified: string
   stripped: Stripped[]
+  /** What 'markup' took out: "<script>", "onclick", "href=javascript:…". */
+  removed?: string[]
 }
 
 export interface LockRequest {
@@ -1232,6 +1234,8 @@ export interface SiteBoot {
   themeParts: boolean
   /** The published header and footer templates a page may pick (PageSettings.header / footer); only with themeParts. */
   partChoices?: { id: number; title: string; type: 'header' | 'footer' | 'layout' }[]
+  /** The published popups a link can open ("#wb-popup-<id>"). */
+  popups?: { id: number; title: string }[]
   /** The site's global classes (class id → {label, v}: local-style shape), for every editor user. */
   classes?: Record<string, { label?: string; v: { bp: string; st: string; p: Record<string, string> }[] }>
   /** The user may change the global classes (edit_theme_options). */

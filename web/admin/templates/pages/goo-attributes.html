@@ -52,12 +52,12 @@
 				<tbody>
 				{{range .Rows}}<tr>
 					<td>
-						<strong><a href="{{.TermsURL}}">{{.A.Name}}</a></strong>
+						<strong><a href="{{.TermsURL}}" translate="no">{{.A.Name}}</a></strong>
 						<div class="row-actions"><span class="edit"><a href="{{.EditURL}}">Edit</a> | </span><span class="delete"><a class="delete" href="{{.DeleteURL}}">Delete</a></span></div>
 					</td>
 					<td>{{.A.Slug}}</td>
 					<td>{{.OrderByLabel}}</td>
-					<td class="attribute-terms">{{if .Terms}}{{.Terms}}{{if .MoreTerms}}, &hellip;{{end}}{{else}}<span class="na">&ndash;</span>{{end}}<br /><a href="{{.TermsURL}}" class="configure-terms">Configure terms</a></td>
+					<td class="attribute-terms">{{if .Terms}}<span translate="no">{{.Terms}}</span>{{if .MoreTerms}}, &hellip;{{end}}{{else}}<span class="na">&ndash;</span>{{end}}<br /><a href="{{.TermsURL}}" class="configure-terms">Configure terms</a></td>
 				</tr>
 				{{else}}<tr><td colspan="4">No attributes currently exist.</td></tr>
 				{{end}}</tbody>

@@ -795,6 +795,14 @@ func (s *Server) gooPllStrings() []pllRegistered {
 		}
 	}
 	add("Store notice", s.gooOptString("demo_store_notice"), true)
+	add("Terms and conditions checkbox", s.gooOptString("checkout_terms_and_conditions_checkbox_text"), true)
+	if s.gooExtOn(gooContractsKey) {
+		for _, f := range gooExtensions[gooContractsKey].Fields {
+			if f.Type == "text" || f.Type == "textarea" {
+				add("Sales contracts: "+f.Title, s.gooExtString(gooContractsKey, f.ID), f.Type == "textarea")
+			}
+		}
+	}
 	add("E-mail sender name", s.gooOptString("email_from_name"), false)
 	add("E-mail footer text", s.gooOptString("email_footer_text"), true)
 	for _, d := range gooEmailDefs {

@@ -564,7 +564,7 @@ func (s *Server) forumActivity(ctx context.Context, viewer *store.User, term str
 	where := []string{"p.type IN ('topic','reply')", "p.status = 'publish'", forumNotSpam("p"), "t.status = 'publish'", forumNotSpam("t"),
 		forumPublishedForumsSQL("t")}
 	if term = strings.TrimSpace(term); term != "" {
-		where = append(where, db.MatchSQL("p.search", db.WebQuerySQL(store.FoldedArgSQL(arg(term))))) // folded like posts.search (0105)
+		where = append(where, forumSearchSQL(term, arg))
 	}
 	if authorID > 0 {
 		where = append(where, "p.author_id = "+arg(authorID))

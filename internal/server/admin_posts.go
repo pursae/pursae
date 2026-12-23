@@ -2,6 +2,7 @@ package server
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -19,6 +20,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"wpgo/internal/caps"
+	"wpgo/internal/i18n"
 	"wpgo/internal/links"
 	"wpgo/internal/store"
 	"wpgo/internal/wp"
@@ -72,6 +74,7 @@ type postRow struct {
 	TranslateURL         string // "Translate visually" (golylang_visual.go)
 	Excerpt              string // shown in the Extended view
 	Inline               inlineData
+	TaxCols              []taxColumn     // cells of the taxonomies of Custom Fields (acfgo_taxonomies.go)
 	PluginCols           []template.HTML // cells of plugin columns (Golylang's languages), before Comments
 	Thumb                string          // Pursae Modern: the featured image's small variant (postThumbs)
 }
@@ -82,6 +85,7 @@ type inlineData struct {
 	JJ, MM, AA, HH, MN, SS                            string
 	Password, Parent, Template, MenuOrder             string
 	Categories, Tags, Sticky, Format                  string
+	Taxes                                             []acfgoTaxInline // taxonomies of Custom Fields
 }
 
 type postsListData struct {
@@ -111,6 +115,8 @@ type postsListData struct {
 	Sticky        bool // the "Sticky" view
 	ColCount      int  // visible columns, for the inline editor's colspan
 
+	TaxHeads    []taxColumn     // headers of the taxonomy columns of Custom Fields
+	TaxFields   []acfgoTaxField // their fields in Quick Edit and Bulk Edit
 	PluginHeads []template.HTML // headers of plugin columns (Golylang's languages), before Comments
 	Thumbs      bool            // Pursae Modern: rows start with a featured-image tile (postThumbs)
 	BulkExtra   []pllBulkOption // bulk actions of Pursae Multi Language ("Translate to…", XLIFF export)
@@ -142,6 +148,7 @@ func postListColumns(typ string) []screenColumn {
 	if typ == "post" {
 		cols = append(cols, screenColumn{"categories", "Categories"}, screenColumn{"tags", "Tags"})
 	}
+	cols = append(cols, acfgoTaxColumns(typ)...)
 	return append(cols, screenColumn{"comments", "Comments"}, screenColumn{"date", "Date"})
 }
 
@@ -285,6 +292,7 @@ func (s *Server) postsList(c *gin.Context) {
 			}
 		}
 	}
+	s.acfgoListFilter(c, typ, &q)                 // Custom Fields: ?genre=jazz
 	seoFilter := s.seogoListFilter(c, typ, &q)    // Pursae SEO: "No focus keyphrase", "SEO: Needs improvement" …
 	pllFilter := s.golylangListFilter(c, typ, &q) // Pursae Multi Language: "Untranslated", "Outdated translations"
 	// Rows print titles and meta; only the Extended view of posts shows an excerpt (from the body when the
@@ -397,7 +405,7 @@ func (s *Server) inlineEditData(c *gin.Context, d *postsListData) {
 	d.CanOthers = u.Can("edit_others_"+typ+"s", nil)
 	if typ == "post" {
 		d.Categories, _ = s.store.HierarchicalTerms(ctx, "category", false)
-	} else {
+	} else if typ == "page" {
 		d.Pages, _, _ = s.store.QueryPosts(ctx, store.PostQuery{Types: []string{"page"}, Statuses: []string{"publish", "private", "draft", "pending", "future"},
 			OrderBy: "menu_order", Order: "asc", PerPage: -1, NoContent: true}) // the Quick Edit parent select: titles only
 		d.Templates = s.pageTemplates()
@@ -410,6 +418,7 @@ func (s *Server) inlineEditData(c *gin.Context, d *postsListData) {
 	if d.CanOthers {
 		d.Authors, _ = s.store.Authors(ctx)
 	}
+	d.TaxFields = s.acfgoTaxFields(ctx, typ, nil, true)
 	d.ColCount = 2 // cb + title
 	for _, col := range postListColumns(typ) {
 		if !d.Hidden[col.ID] {
@@ -433,6 +442,11 @@ func (s *Server) postRows(c *gin.Context, d *postsListData, posts []*store.Post,
 	authors, _ := s.store.UserNames(ctx, authorIDs)
 	cats, _ := s.store.TermsForPosts(ctx, ids, "category")
 	tags, _ := s.store.TermsForPosts(ctx, ids, "post_tag")
+	taxes, allTerms := acfgoTaxesFor(typ), map[int64][]*store.Term{} // the taxonomies of Custom Fields
+	if len(taxes) > 0 {
+		allTerms, _ = s.store.TermsForPosts(ctx, ids, "")
+		d.TaxHeads = acfgoTaxHeads(typ, d.Hidden)
+	}
 	loc := s.loc()
 	frontID := int64(s.settings.Int("page_on_front"))
 	postsPageID := int64(s.settings.Int("page_for_posts"))
@@ -507,9 +521,10 @@ func (s *Server) postRows(c *gin.Context, d *postsListData, posts []*store.Post,
 		}
 		r.Categories = termLinksHTML(cats[p.ID], "/wp-admin/edit?category_name=")
 		r.Tags = termLinksHTML(tags[p.ID], "/wp-admin/edit?tag=")
+		acfgoTaxRow(&r, typ, taxes, allTerms[p.ID], d.Hidden)
 
 		t := p.Date().In(loc)
-		stamp := wp.FormatDate(t, "Y/m/d") + " at " + wp.FormatDate(t, "g:i a")
+		stamp := s.adminStamp(c, t, "Y/m/d", "g:i a")
 		switch p.Status {
 		case "publish", "private":
 			r.DateLabel = "Published"
@@ -517,7 +532,7 @@ func (s *Server) postRows(c *gin.Context, d *postsListData, posts []*store.Post,
 			r.DateLabel = "Scheduled"
 		default:
 			r.DateLabel = "Last Modified"
-			stamp = wp.FormatDate(p.ModifiedAt.In(loc), "Y/m/d") + " at " + wp.FormatDate(p.ModifiedAt.In(loc), "g:i a")
+			stamp = s.adminStamp(c, p.ModifiedAt.In(loc), "Y/m/d", "g:i a")
 		}
 		r.DateValue = stamp
 		classes := []string{"iedit", "level-0", "post-" + itoa64(p.ID), "type-" + p.Type, "status-" + p.Status}
@@ -721,7 +736,7 @@ func termLinksHTML(terms []*store.Term, base string) template.HTML {
 	}
 	var parts []string
 	for _, t := range terms {
-		parts = append(parts, `<a href="`+template.HTMLEscapeString(base+url.QueryEscape(t.Slug))+`">`+template.HTMLEscapeString(t.Name)+`</a>`)
+		parts = append(parts, `<a href="`+template.HTMLEscapeString(base+url.QueryEscape(t.Slug))+`" translate="no">`+template.HTMLEscapeString(t.Name)+`</a>`)
 	}
 	return template.HTML(strings.Join(parts, ", "))
 }
@@ -791,6 +806,7 @@ func (s *Server) postsBulkAction(c *gin.Context, typ, action string) {
 		return
 	}
 	u := currentUser(c)
+	undo := c.Query("doaction") == "undo"
 	n := 0
 	var done []string
 	for _, raw := range bulkPostIDs(c) {
@@ -804,7 +820,7 @@ func (s *Server) postsBulkAction(c *gin.Context, typ, action string) {
 		case "trash":
 			err = s.store.TrashPost(c, id)
 		case "untrash":
-			err = s.store.UntrashPost(c, id)
+			err = s.untrash(c, u, p, undo)
 		case "delete":
 			s.pluginPostAction(c, "before_delete_post", p)
 			err = s.store.DeletePost(c, id)
@@ -825,6 +841,19 @@ func (s *Server) postsBulkAction(c *gin.Context, typ, action string) {
 		target += "&" + key + "=" + strconv.Itoa(n) + "&ids=" + strings.Join(done, ",")
 	}
 	c.Redirect(http.StatusFound, target)
+}
+
+// untrash restores a trashed post: as a draft, or with undo (the trash notice's link) the way it was. A
+// status that shows the post needs the right to publish it.
+func (s *Server) untrash(ctx context.Context, u *store.User, p *store.Post, undo bool) error {
+	switch p.TrashedStatus {
+	case "publish", "future", "private":
+		undo = undo && u.Can("publish_"+restCapPlural(p.Type), nil)
+	}
+	if undo {
+		return s.store.UndoTrash(ctx, p.ID)
+	}
+	return s.store.UntrashPost(ctx, p.ID)
 }
 
 // postsEmptyTrash is edit.php's delete_all (the Empty Trash button): every trashed post of the type
@@ -1001,6 +1030,7 @@ func (s *Server) bulkEditPosts(c *gin.Context, typ string) {
 				_ = s.store.SetPostTerms(ctx, p.ID, "post_tag", ids)
 			}
 		}
+		s.acfgoSaveTaxInput(c, p, q, true) // the taxonomies of Custom Fields
 		s.afterPostSave(ctx, p)
 		updated++
 	}
@@ -1121,6 +1151,7 @@ func (s *Server) inlineSave(c *gin.Context) {
 		tagIDs := s.postTermIDsByNames(ctx, p, "post_tag", strings.Split(c.PostForm("tax_input[post_tag]"), ","))
 		_ = s.store.SetPostTerms(ctx, p.ID, "post_tag", tagIDs)
 	}
+	s.acfgoSaveTaxInput(c, p, c.Request.PostForm, false) // the taxonomies of Custom Fields
 	s.afterPostSave(ctx, p)
 	p, _ = s.store.GetPost(ctx, p.ID)
 	// Pages show their depth in the tree like the list does.
@@ -1403,8 +1434,10 @@ type editData struct {
 	Categories   []*store.Term
 	Checked      map[int64]bool
 	TagNames     string
+	TaxFields    []acfgoTaxField // boxes of the taxonomies of Custom Fields
 	Authors      []*store.User
 	Pages        []*store.Post
+	HasParent    bool // Page Attributes: pages and hierarchical custom types
 	CanPublish   bool
 	CanAuthor    bool
 	Permalink    string
@@ -1511,9 +1544,10 @@ func editBoxes(typ string, revisions, author bool) []screenColumn {
 	var boxes []screenColumn
 	if typ == "post" {
 		boxes = append(boxes, screenColumn{"formatdiv", "Format"}, screenColumn{"categorydiv", "Categories"}, screenColumn{"tagsdiv-post_tag", "Tags"})
-	} else {
+	} else if hierarchicalPostType(typ) {
 		boxes = append(boxes, screenColumn{"pageparentdiv", "Page Attributes"})
 	}
+	boxes = append(boxes, acfgoTaxBoxes(typ)...)
 	boxes = append(boxes, screenColumn{"postimagediv", "Featured image"})
 	if typ == "post" {
 		boxes = append(boxes, screenColumn{"postexcerpt", "Excerpt"}, screenColumn{"trackbacksdiv", "Send Trackbacks"})
@@ -1702,16 +1736,16 @@ func (s *Server) postNew(c *gin.Context) {
 		c.String(http.StatusForbidden, "Sorry, you are not allowed to create posts as this user.")
 		return
 	}
-	p, err := s.store.CreateAutoDraft(c, typ, u.ID)
-	if err != nil {
-		c.String(http.StatusInternalServerError, internalError(c, err))
-		return
-	}
+	p := &store.Post{Type: typ, AuthorID: u.ID, Status: "auto-draft", Title: "Auto Draft"}
+	p.CommentStatus, p.PingStatus = s.newPostDiscussion(typ)
 	if typ == "post" { // Settings > Writing > Default Post Format
 		if f := s.settings.String("default_post_format"); f != "" && f != "0" && postFormatLabels[f] != "" {
 			p.Format = f
-			_ = s.store.UpdatePost(c, p, u.ID)
 		}
+	}
+	if err := s.store.InsertPost(c, p); err != nil {
+		c.String(http.StatusInternalServerError, internalError(c, err))
+		return
 	}
 	p.Title = c.Query("post_title")
 	p.Content = c.Query("content")
@@ -1870,9 +1904,10 @@ func (s *Server) renderClassicEdit(c *gin.Context, p *store.Post, isNew bool) {
 			names = append(names, t.Name)
 		}
 		d.TagNames = strings.Join(names, ", ")
-	} else {
-		d.Pages, _, _ = s.store.QueryPosts(ctx, store.PostQuery{Types: []string{"page"}, Statuses: []string{"publish", "private", "draft", "pending", "future"}, ExcludeID: []int64{p.ID}, OrderBy: "title", Order: "asc", PerPage: -1, NoContent: true}) // the Parent select: titles only
+	} else if d.HasParent = hierarchicalPostType(p.Type); d.HasParent {
+		d.Pages, _, _ = s.store.QueryPosts(ctx, store.PostQuery{Types: []string{p.Type}, Statuses: []string{"publish", "private", "draft", "pending", "future"}, ExcludeID: []int64{p.ID}, OrderBy: "title", Order: "asc", PerPage: -1, NoContent: true}) // the Parent select: titles only
 	}
+	d.TaxFields = s.acfgoTaxFields(ctx, p.Type, p, false)
 	if d.CanAuthor {
 		d.Authors, _ = s.store.Authors(ctx)
 	}
@@ -1956,11 +1991,11 @@ func (s *Server) renderClassicEdit(c *gin.Context, p *store.Post, isNew bool) {
 		d.DateInput, d.TimeInput = t.Format("2006-01-02"), t.Format("15:04")
 		switch p.Status {
 		case "future":
-			d.DateLabel = "Scheduled for: <b>" + wp.FormatDate(t, "M j, Y") + " at " + wp.FormatDate(t, "H:i") + "</b>"
+			d.DateLabel = "Scheduled for: <b>" + s.adminStamp(c, t, "M j, Y", "H:i") + "</b>"
 		case "publish", "private":
-			d.DateLabel = "Published on: <b>" + wp.FormatDate(t, "M j, Y") + " at " + wp.FormatDate(t, "H:i") + "</b>"
+			d.DateLabel = "Published on: <b>" + s.adminStamp(c, t, "M j, Y", "H:i") + "</b>"
 		default:
-			d.DateLabel = "Schedule for: <b>" + wp.FormatDate(t, "M j, Y") + " at " + wp.FormatDate(t, "H:i") + "</b>"
+			d.DateLabel = "Schedule for: <b>" + s.adminStamp(c, t, "M j, Y", "H:i") + "</b>"
 		}
 	} else {
 		d.DateLabel = "Publish <b>immediately</b>"
@@ -1994,24 +2029,32 @@ func (s *Server) renderClassicEdit(c *gin.Context, p *store.Post, isNew bool) {
 		v := fmt.Sprintf("%02d", m)
 		d.TS.Months = append(d.TS.Months, monthChoice{Value: v, Label: v + "-" + time.Month(m).String()[:3], Selected: v == d.TS.MM})
 	}
+	notices := s.editNotices(c, lab, d.ViewURL)
+	if url := s.newerAutosaveURL(c, p, u); url != "" {
+		notices = append(notices, notice{Type: "warning", Message: template.HTML(`There is an autosave of this post that is more recent than the version below. <a href="` + url + `">View the autosave</a>`)})
+	}
 	d.PluginStats = statsLine(s.pluginPostStats(c, p))
+	// Heartbeat autosave + post lock refresh (core features, not the plugin's), before the editor's own scripts:
+	// post.js in front of heartbeat.js makes the first beat run at once, and that beat saves the untouched
+	// text over the user's newer autosave.
+	s.classicAutosave(c)
 	d.Editor = s.wpEditor(c, p)
-	s.pageAssets(c).Script("autosave") // heartbeat autosave + post lock refresh (core features, not the plugin's)
 	d.ActiveLock = s.classicPostLock(c, p, u)
 	d.Thumbnail = s.postThumbnailHTML(c, p, p.FeaturedMediaID)
 	if s.classicSwitchAllowed() {
 		d.BlockURL = "/wp-admin/post?post=" + itoa64(p.ID) + "&action=edit&classic-editor__forget"
 	}
 	if !isNew {
-		d.LastEdit = "Last edited on " + wp.FormatDate(p.ModifiedAt.In(loc), "F j, Y") + " at " + wp.FormatDate(p.ModifiedAt.In(loc), "g:i a")
+		on, at := s.adminDate(c, p.ModifiedAt.In(loc), "F j, Y"), s.adminDate(c, p.ModifiedAt.In(loc), "g:i a")
+		d.LastEdit = i18n.Sprintf(s.__(c, "Last edited on %1$s at %2$s"), on, at)
 		if ed, err := s.store.UserByID(c, p.AuthorID); err == nil {
-			d.LastEdit = "Last edited by " + ed.DisplayName + " on " + wp.FormatDate(p.ModifiedAt.In(loc), "F j, Y") + " at " + wp.FormatDate(p.ModifiedAt.In(loc), "g:i a")
+			d.LastEdit = i18n.Sprintf(s.__(c, "Last edited by %1$s on %2$s at %3$s"), ed.DisplayName, on, at)
 		}
 	}
 	s.enqueueMedia(c, p.ID)
 	d.PluginBoxes = s.golylangPostBox(c, p) + s.pluginMetaBoxesClassic(c, p, "side") // Wasm plugin meta boxes (plugins_ui.go)
 	d.NormalPluginBoxes = s.pluginMetaBoxesClassic(c, p, "normal")
-	s.adminPage(c, screen, title, "post-php post-type-"+p.Type, "admin/post-edit", d, s.editNotices(c, lab, d.ViewURL)...)
+	s.adminPage(c, screen, title, "post-php post-type-"+p.Type, "admin/post-edit", d, notices...)
 }
 
 func (s *Server) editNotices(c *gin.Context, lab typeLabels, view string) []notice {
@@ -2136,6 +2179,10 @@ func (s *Server) postSave(c *gin.Context) {
 	p.Slug = strings.TrimSpace(c.PostForm("post_name"))
 	p.CommentStatus = map[bool]string{true: "open", false: "closed"}[c.PostForm("comment_status") == "open"]
 	p.PingStatus = map[bool]string{true: "open", false: "closed"}[c.PostForm("ping_status") == "open"]
+	if _, sent := c.GetPostForm("parent_id"); sent && p.Type != "page" && hierarchicalPostType(p.Type) {
+		p.ParentID, _ = strconv.ParseInt(c.PostForm("parent_id"), 10, 64)
+		p.MenuOrder, _ = strconv.Atoi(c.PostForm("menu_order"))
+	}
 	if p.Type == "page" {
 		p.ParentID, _ = strconv.ParseInt(c.PostForm("parent_id"), 10, 64)
 		p.MenuOrder, _ = strconv.Atoi(c.PostForm("menu_order"))
@@ -2235,6 +2282,7 @@ func (s *Server) postSave(c *gin.Context) {
 		tagIDs := s.postTermIDsByNames(ctx, p, "post_tag", strings.Split(c.PostForm("tax_input[post_tag]"), ","))
 		_ = s.store.SetPostTerms(ctx, p.ID, "post_tag", tagIDs)
 	}
+	s.acfgoSaveTaxInput(c, p, c.Request.PostForm, false) // the taxonomies of Custom Fields
 
 	msg := "1"
 	switch {
@@ -2248,6 +2296,7 @@ func (s *Server) postSave(c *gin.Context) {
 		msg = "10"
 	}
 	s.afterPostSave(ctx, p)
+	s.savedClassicPost(c, p.ID)
 	s.queueTrackbacks(p, s.links(c).Permalink(p))    // Send Trackbacks box
 	if target, ok := s.wbClassicRedirect(c, p); ok { // classic editor's "Edit with Pursae Web Builder" on a new post
 		c.Redirect(http.StatusFound, target)

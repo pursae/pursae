@@ -13,6 +13,8 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
+
+	"wpgo/internal/i18n"
 )
 
 // The Analytics screen of Pursae Analytics (analytics.go): every report on one page, and the
@@ -117,7 +119,8 @@ type analyticsVitalPage struct {
 }
 
 type analyticsData struct {
-	chartW, chartH float64 // the chart's drawing size; 0 is 1000×240 (full width)
+	cat            *i18n.Catalog // the reader's language, for the dates on the chart
+	chartW, chartH float64       // the chart's drawing size; 0 is 1000×240 (full width)
 	Tab            string
 	Ranges         []analyticsRange
 	Range          analyticsRange
@@ -179,7 +182,7 @@ func (s *Server) analyticsAdmin(c *gin.Context) {
 		c.Redirect(http.StatusFound, "/wp-admin/analytics?tab=settings&saved=1")
 		return
 	}
-	d := analyticsData{Tab: tab, Settings: s.analyticsLoad(), Nonce: s.nonce(c, analyticsNonce), Saved: c.Query("saved") == "1"}
+	d := analyticsData{Tab: tab, cat: s.catalog(c), Settings: s.analyticsLoad(), Nonce: s.nonce(c, analyticsNonce), Saved: c.Query("saved") == "1"}
 	var notices []notice
 	if c.Query("reset") == "1" {
 		notices = append(notices, notice{Type: "success", Message: "All statistics were deleted.", Dismissible: true})
@@ -257,7 +260,7 @@ func (s *Server) analyticsOverview(ctx context.Context, d *analyticsData, key st
 		card("Visit duration", dur(cur.EngagedMs), cur.EngagedMs, prev.EngagedMs, true),
 	}
 	_ = s.store.Pool.QueryRow(ctx, `SELECT count(DISTINCT visitor) FROM analytics_events WHERE name = 'pageview' AND ts > now() - interval '5 minutes'`).Scan(&d.Realtime)
-	d.Chart, err = s.analyticsChart(ctx, r, loc, d.chartW, d.chartH)
+	d.Chart, err = s.analyticsChart(ctx, r, loc, d.cat, d.chartW, d.chartH)
 	if err != nil {
 		return err
 	}
@@ -487,7 +490,7 @@ func (s *Server) analyticsVitals(ctx context.Context, r analyticsRange) ([]analy
 // inline SVG: no chart library, readable without JavaScript.
 // The chart is drawn W×H (1000×240 by default) and stretched to its box; the Classic overview draws it
 // 700×360, beside the world map.
-func (s *Server) analyticsChart(ctx context.Context, r analyticsRange, loc *time.Location, W, H float64) (template.HTML, error) {
+func (s *Server) analyticsChart(ctx context.Context, r analyticsRange, loc *time.Location, cat *i18n.Catalog, W, H float64) (template.HTML, error) {
 	if W <= 0 || H <= 0 {
 		W, H = 1000, 240
 	}
@@ -522,7 +525,7 @@ func (s *Server) analyticsChart(ctx context.Context, r analyticsRange, loc *time
 			labels = append(labels, t.Format("15:00"))
 			t = t.Add(time.Hour)
 		} else {
-			labels = append(labels, t.Format("Jan 2"))
+			labels = append(labels, cat.Text(t.Format("Jan 2")))
 			t = t.AddDate(0, 0, 1)
 		}
 	}

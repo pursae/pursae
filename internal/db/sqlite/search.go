@@ -71,12 +71,13 @@ func init() {
 		}
 		s, _ := toString(a[0])
 		mode, _ := toString(a[1])
-		return "{title excerpt content} : (" + ftsQuery(Fold(s), mode) + ")", nil
+		return "{title excerpt content} : (" + ftsQuery(FoldAccents(s), mode) + ")", nil
 	})
 }
 
 // ftsQuery builds the FTS5 query of a search text: plain (every word), web (PostgreSQL's
-// websearch_to_tsquery: "phrases", -excluded, OR) or or (words joined with " | ", any of them).
+// websearch_to_tsquery: "phrases", -excluded, OR) or or (words joined with " | ", any of them; or a
+// db.PrefixQueryText).
 // Words are what the unicode61 tokenizer would make of the text, each quoted. A text without words
 // gives a query that matches nothing.
 func ftsQuery(s, mode string) string {
@@ -92,6 +93,9 @@ func ftsQuery(s, mode string) string {
 		}
 		if len(parts) == 0 {
 			return `""`
+		}
+		if strings.HasSuffix(s, ":*") { // db.PrefixQueryText: every word, the last one a beginning
+			return strings.Join(parts, " AND ") + " *"
 		}
 		return strings.Join(parts, " OR ")
 	case "web":
@@ -173,7 +177,8 @@ func ftsQuery(s, mode string) string {
 	}
 }
 
-// folds: translate(lower(x), 'ıİ̇', 'ii') (db.FoldSQL / FoldArgSQL) → pursae_fold(x); other
+// folds: translate(lower(x), 'ıİàá…', 'iiaa…') (db.FoldSQL / FoldArgSQL) → pursae_fold_accents(x),
+// translate(lower(x), 'ıİ̇', 'ii') (db.FoldCaseSQL) → pursae_fold(x); other
 // translate() → pursae_translate; lower/upper → the Unicode pursae_lower/pursae_upper.
 func folds(toks []token) []token {
 	for i := 0; i < len(toks); i++ {
@@ -196,10 +201,14 @@ func folds(toks []token) []token {
 				a0 := trimSpace(args[0])
 				from := join(trimSpace(args[1]))
 				if len(a0) > 2 && a0[0].kw("lower") && strings.Contains(from, "ı") && strings.Contains(from, "İ") {
+					fold := "pursae_fold"
+					if strings.Contains(from, "ç") {
+						fold = "pursae_fold_accents"
+					}
 					lo := next(a0, 1)
 					lc := matchClose(a0, lo)
 					if lc == len(a0)-1 {
-						toks = replace(toks, i, c, call("pursae_fold", clone(trimSpace(a0[lo+1:lc])))...)
+						toks = replace(toks, i, c, call(fold, clone(trimSpace(a0[lo+1:lc])))...)
 						continue
 					}
 				}

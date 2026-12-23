@@ -1,7 +1,7 @@
 /*
 Theme Name: Hello Pursae
 Description: A plain, lightweight theme for Pursae Web Builder. Design the header, footer and content templates with the Theme Builder; this stylesheet only normalizes the browser defaults.
-Version: 1.0.1
+Version: 1.1.0
 License: GNU General Public License v2 or later
 Text Domain: hello-pursae
 */
@@ -58,6 +58,74 @@ button:hover,input[type=submit]:hover,[type=button]:hover{background:#135e96;bor
 .site-footer{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;padding-block:2rem;border-top:1px solid #dcdcde;font-size:.9rem;color:#646970}
 .site-footer p{margin:0}
 .site-info{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+/* The site's own content (posts, pages, archives, search, 404), as wide and as large as the block
+   editor shows it (editor-style.css). A builder part keeps to its own styles. */
+.site-main:not(.wb-main-part){overflow-wrap:break-word}
+.site-main:not(.wb-main-part)>.page-header{margin-bottom:2rem}
+.site-main:not(.wb-main-part) .entry-title{margin-block:0 1rem}
+.site-main:not(.wb-main-part) .page-content>article .entry-title{font-size:1.75rem;margin-bottom:.5rem}
+.site-main:not(.wb-main-part) .page-content>article{margin-bottom:0;padding-block:2rem;border-top:1px solid #dcdcde}
+.site-main:not(.wb-main-part) .page-content>article:first-child{padding-top:0;border-top:0}
+.site-main:not(.wb-main-part) .no-results .entry-title{font-size:1.5rem}
+.site-main:not(.wb-main-part) .post-thumbnail{display:block;margin-bottom:1.25rem}
+.site-main:not(.wb-main-part) .post-thumbnail img{margin-bottom:0;border-radius:4px}
+.site-main:not(.wb-main-part) video,.site-main:not(.wb-main-part) iframe{max-width:100%}
+.site-main:not(.wb-main-part) form{margin-bottom:1.5rem}
+.site-main:not(.wb-main-part) fieldset{margin:0 0 1rem;padding:.75rem 1rem 1rem;border:1px solid #dcdcde;border-radius:4px}
+.site-main:not(.wb-main-part) .hidden-fields-container{display:none}
+.site-main:not(.wb-main-part) input[type=date],.site-main:not(.wb-main-part) input[type=time],.site-main:not(.wb-main-part) input[type=datetime-local],.site-main:not(.wb-main-part) input[type=month],.site-main:not(.wb-main-part) input[type=week]{max-width:100%;padding:.5rem .75rem;border:1px solid #8c8f94;border-radius:4px;background:#fff;color:inherit}
+.site-main:not(.wb-main-part) input[type=checkbox],.site-main:not(.wb-main-part) input[type=radio]{margin-inline-end:.35em}
+.site-main:not(.wb-main-part) :is(input,select,textarea):focus-visible{border-color:#2271b1;outline:2px solid #2271b1;outline-offset:-1px}
+.site-main:not(.wb-main-part) textarea{min-height:8rem;resize:vertical}
+.site-main:not(.wb-main-part) .entry-footer{display:flex;flex-wrap:wrap;align-items:center;gap:.35rem .6rem;margin-top:1.25rem}
+.site-main:not(.wb-main-part) .entry-footer>span:not(:last-child):after{content:"\00B7";margin-inline-start:.6rem}
+.site-main:not(.wb-main-part) .entry-footer a{color:inherit}
+.site-main:not(.wb-main-part) .entry-footer .byline{display:inline-flex;align-items:center;gap:.5rem}
+.site-main:not(.wb-main-part) .entry-footer .avatar{width:28px;height:28px;border-radius:50%}
+.site-main:not(.wb-main-part) .entry-footer .updated:not(.published){display:none}
+.site-main:not(.wb-main-part) .archive-description{color:#646970}
+.site-main:not(.wb-main-part) .search-form{display:flex;gap:8px;max-width:480px}
+.site-main:not(.wb-main-part) .search-form label{flex:1;min-width:0}
+.site-main:not(.wb-main-part) .post-navigation,.site-main:not(.wb-main-part) .comments-area{margin-top:2rem;padding-top:1.5rem;border-top:1px solid #dcdcde}
+.site-main:not(.wb-main-part) .post-navigation .nav-links{margin-block:0;gap:1rem 2rem}
+.site-main:not(.wb-main-part) .post-navigation .nav-links>div{flex:1 1 0;min-width:min(100%,14rem)}
+.site-main:not(.wb-main-part) .post-navigation .nav-next{text-align:end}
+.site-main:not(.wb-main-part) .post-navigation .meta-nav{display:block;color:#646970;font-size:.85rem}
+.site-main:not(.wb-main-part) .pagination .nav-links,.site-main:not(.wb-main-part) .page-links{display:flex;flex-wrap:wrap;justify-content:flex-start;gap:8px}
+.site-main:not(.wb-main-part) .pagination .page-numbers{padding:.35rem .75rem;border:1px solid #dcdcde;border-radius:4px}
+.site-main:not(.wb-main-part) .pagination .page-numbers.current{border-color:currentColor;font-weight:600}
+.site-main:not(.wb-main-part) .pagination .page-numbers.dots{border-color:transparent}
+.site-main:not(.wb-main-part) .comments-title,.site-main:not(.wb-main-part) .comment-reply-title{font-size:1.5rem}
+.site-main:not(.wb-main-part) .comment-reply-title small{margin-inline-start:.75rem;font-size:.9rem;font-weight:400}
+.site-main:not(.wb-main-part) .comment-list{margin:0 0 2rem}
+.site-main:not(.wb-main-part) .comment-list .children{margin:0}
+.site-main:not(.wb-main-part) .comment-list .comment-body{position:relative;margin:0;padding:1rem 0 1rem 56px;border-bottom:1px solid #f0f0f1}
+[dir=rtl] .site-main:not(.wb-main-part) .comment-list .comment-body{padding:1rem 56px 1rem 0}
+.site-main:not(.wb-main-part) .comment-list .avatar{position:absolute;top:1.15rem;inset-inline-start:0;border-radius:50%}
+.site-main:not(.wb-main-part) .comment-metadata{color:#646970;font-size:.85rem}
+.site-main:not(.wb-main-part) .comment-metadata a{color:inherit}
+.site-main:not(.wb-main-part) .comment-content{margin-top:.5rem}
+.site-main:not(.wb-main-part) .comment-content>:last-child{margin-bottom:.25rem}
+.site-main:not(.wb-main-part) .comment-awaiting-moderation{color:#646970;font-size:.9rem}
+.site-main:not(.wb-main-part) .reply{font-size:.9rem}
+.site-main:not(.wb-main-part) .comment-form>p{margin-bottom:1rem}
+.site-main:not(.wb-main-part) .comment-form .comment-notes{color:#646970;font-size:.9rem}
+.site-main:not(.wb-main-part) .comment-form label{display:block;margin-bottom:.35rem}
+.site-main:not(.wb-main-part) .comment-form .comment-form-cookies-consent{display:flex;align-items:baseline;gap:.35rem}
+.site-main:not(.wb-main-part) .comment-form .comment-form-cookies-consent label{margin:0}
+body:not(.woocommerce-page,.pursae-forum) .site-main:not(.wb-main-part){max-width:840px;padding-inline:24px;font-size:1.125rem;line-height:1.7}
+body:not(.woocommerce-page) .site-main:not(.wb-main-part):has(.page-content .pf--embed){max-width:1140px;font-size:1rem;line-height:1.5}
+body:not(.woocommerce-page,.pursae-forum) .site-main:not(.wb-main-part) :is(input,select,textarea,button){font-size:1rem;line-height:1.5}
+.site-main:not(.wb-main-part) .alignwide{width:min(1140px,100vw - 48px);max-width:none;margin-inline:calc(50% - min(1140px,100vw - 48px)/2)}
+.site-main:not(.wb-main-part) .alignfull{width:100vw;max-width:none;margin-inline:calc(50% - 50vw)}
+body:has(.site-main:not(.wb-main-part) .alignfull){overflow-x:clip}
+@media (max-width:600px){
+.site-main:not(.wb-main-part){padding-block:1.5rem}
+.site-main:not(.wb-main-part) h1{font-size:1.875rem}
+.site-main:not(.wb-main-part) .page-content>article .entry-title{font-size:1.5rem}
+.site-main:not(.wb-main-part) table{display:block;overflow-x:auto}
+.site-main:not(.wb-main-part) .comment-list .children{padding-inline-start:1rem}
+}
 /* Theme Builder parts span the viewport; they bring their own layout */
 .wb-part,.site-main.wb-main-part{width:100%;max-width:none;padding:0}
 }

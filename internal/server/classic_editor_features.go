@@ -14,6 +14,7 @@ import (
 
 	"wpgo/internal/store"
 	"wpgo/internal/webbuilder"
+	"wpgo/internal/wp"
 )
 
 // Classic Editor (built-in plugin): switching, per-user default editor, Heartbeat autosave and post locks.
@@ -37,6 +38,56 @@ func (s *Server) userDefaultEditor(u *store.User) string {
 	return "block"
 }
 
+// autosaveInterval is AUTOSAVE_INTERVAL: how often the editors save by themselves, in seconds.
+const autosaveInterval = 60
+
+// autosaveL10n is the data autosave.js reads when the page loads. Without it the script stops at its first
+// timer: one save is sent, its answer is never handled and no backup is kept in the browser.
+var autosaveL10n = fmt.Sprintf(`var autosaveL10n = {"autosaveInterval":"%d","blog_id":"1"};`, autosaveInterval)
+
+// classicAutosave loads what keeps an open classic editor safe: autosave.js (heartbeat autosave, the lock
+// refresh and the copy in the browser) and the "Session expired" dialog of wp_auth_check_html(). The dialog
+// links to the login page in a new tab: after logging in there the next heartbeat closes it and brings
+// new nonces (heartbeatPostNonces), so the text on the page can still be saved.
+func (s *Server) classicAutosave(c *gin.Context) {
+	s.pageAssets(c).AddBefore("autosave", autosaveL10n).Script("autosave", "wp-auth-check")
+	addBodyHTML(c, template.HTML(`<div id="wp-auth-check-wrap" class="hidden fallback"><div id="wp-auth-check-bg"></div><div id="wp-auth-check">`+
+		`<button type="button" class="wp-auth-check-close button-link"><span class="screen-reader-text">Close dialog</span></button>`+
+		`<div class="wp-auth-fallback"><p><b class="wp-auth-fallback-expired" tabindex="0">Session expired</b></p>`+
+		`<p><a href="`+template.HTMLEscapeString(s.loginPath())+`" target="_blank">Please log in again.</a> `+
+		`The login page will open in a new tab. After logging in you can close it and return to this page.</p></div></div></div>`))
+}
+
+// heartbeatPostNonces is wp_refresh_post_nonces(): an editor that stays open for long, or whose user logged
+// in again, gets new nonces for its form (post.js puts them in the fields named here).
+func (s *Server) heartbeatPostNonces(c *gin.Context, out gin.H) {
+	id, _ := strconv.ParseInt(c.PostForm("data[wp-refresh-post-nonces][post_id]"), 10, 64)
+	u := currentUser(c)
+	if u == nil || id <= 0 {
+		return
+	}
+	out["wp-refresh-post-nonces"] = gin.H{"check": 1}
+	if p, err := s.store.GetPostNoContent(c, id); err != nil || !u.Can("edit_post", p) {
+		return
+	}
+	out["wp-refresh-post-nonces"] = gin.H{"replace": gin.H{
+		"_wpnonce":             s.nonce(c, "update-post_"+itoa64(id)),
+		"samplepermalinknonce": s.nonce(c, "samplepermalink"),
+		"closedpostboxesnonce": s.nonce(c, "closedpostboxes"),
+		"meta-box-order-nonce": s.nonce(c, "meta-box-order"),
+		"_ajax_linking_nonce":  s.nonce(c, "internal-linking"),
+	}}
+}
+
+// savedClassicPost answers the cookie autosave.js sets when the form is submitted: "saved" lets it drop
+// its copy of the text instead of offering it as a newer version (post.php, 'editpost').
+func (s *Server) savedClassicPost(c *gin.Context, postID int64) {
+	if v, err := c.Cookie("wp-saving-post"); err == nil && v == itoa64(postID)+"-check" {
+		http.SetCookie(c.Writer, &http.Cookie{Name: "wp-saving-post", Value: itoa64(postID) + "-saved", Path: "/wp-admin", MaxAge: 24 * 3600, //nolint:gosec // G124: the script reads it; Secure on https requests
+			Secure: s.requestHTTPS(c.Request), SameSite: http.SameSiteLaxMode})
+	}
+}
+
 // heartbeatAutosave is wp_autosave() on the heartbeat: the classic editor sends title, content and
 // excerpt every minute; they go through the same autosave as Preview (saveAutosave).
 func (s *Server) heartbeatAutosave(c *gin.Context, out gin.H) {
@@ -49,10 +100,18 @@ func (s *Server) heartbeatAutosave(c *gin.Context, out gin.H) {
 	if u == nil || id <= 0 {
 		return
 	}
-	fail := func(msg string) { out["wp_autosave"] = gin.H{"success": false, "message": msg} }
+	fail := func() { out["wp_autosave"] = gin.H{"success": false, "message": s.__(c, "Error while saving.")} }
 	p, err := s.store.GetPost(c, id)
-	if err != nil || !genericEditType(p.Type) || !u.Can("edit_post", p) || !s.checkNonceValue(c, data["_wpnonce"], "update-post_"+itoa64(p.ID)) {
-		fail("Error while saving.")
+	if err != nil || !genericEditType(p.Type) || !u.Can("edit_post", p) {
+		fail()
+		return
+	}
+	if !s.checkNonceValue(c, data["_wpnonce"], "update-post_"+itoa64(p.ID)) {
+		// This beat brings the editor new nonces: without an answer here it sends the text again with them,
+		// while a refused text would only be sent once it changes.
+		if _, renewed := out["wp-refresh-post-nonces"]; !renewed {
+			fail()
+		}
 		return
 	}
 	excerpt := p.Excerpt
@@ -62,10 +121,11 @@ func (s *Server) heartbeatAutosave(c *gin.Context, out gin.H) {
 	title := strings.TrimSpace(data["post_title"])
 	content := strings.ReplaceAll(data["content"], "\r\n", "\n")
 	if _, _, err := s.saveAutosave(c, p, u, title, content, excerpt); err != nil {
-		fail("Error while saving.")
+		fail()
 		return
 	}
-	out["wp_autosave"] = gin.H{"success": true, "message": "Draft saved at " + time.Now().In(s.loc()).Format("3:04:05 pm") + "."}
+	at := wp.FormatDateNames(time.Now().In(s.loc()), s.__(c, "g:i:s a"), s.catalog(c).DateNames())
+	out["wp_autosave"] = gin.H{"success": true, "message": strings.Replace(s.__(c, "Draft saved at %s."), "%s", at, 1)}
 }
 
 // heartbeatPostLock is wp_refresh_post_lock(): another user's live lock becomes a lock_error (the
@@ -124,9 +184,15 @@ func (s *Server) removePostLock(c *gin.Context) {
 		return
 	}
 	if p, err := s.store.GetPost(c, id); err == nil && u.Can("edit_post", p) {
-		// Only the holder's own lock is removed.
-		_, _ = s.store.Pool.Exec(c, `UPDATE posts SET meta = meta - $2::text WHERE id = $1 AND split_part(coalesce(meta->>$2, ''), ':', 2) = $3`,
-			id, webbuilder.EditLockMeta, strconv.FormatInt(u.ID, 10))
+		// Only the holder's own lock is removed, and only the one the page that closes held: on a reload the
+		// new page has taken a newer one by the time this request arrives.
+		held, _ := p.Meta[webbuilder.EditLockMeta].(string)
+		if lock := c.PostForm("active_post_lock"); lock != "" && lock != held {
+			c.String(http.StatusOK, "1")
+			return
+		}
+		_, _ = s.store.Pool.Exec(c, `UPDATE posts SET meta = meta - $2::text WHERE id = $1 AND coalesce(meta->>$2, '') = $3 AND split_part(coalesce(meta->>$2, ''), ':', 2) = $4`,
+			id, webbuilder.EditLockMeta, held, strconv.FormatInt(u.ID, 10))
 	}
 	c.String(http.StatusOK, "1")
 }

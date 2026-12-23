@@ -17,10 +17,10 @@ import { useB } from './store'
 import { Panel, inputCls } from './StudioPanel'
 import type { Device, Section } from './types'
 import { Segmented, cn } from './ui'
+import { toLocal } from './DeviceEl'
 
 /* ---------- Panel ---------- */
 
-const toLocal = (d: Device): LDevice => (d === 'desktop' ? '' : d)
 const DEVICE_LABEL: Record<LDevice, () => string> = { '': () => t('Desktop'), tablet: () => t('Tablet'), mobile: () => t('Mobile') }
 const STATE_OPTIONS: LState[] = ['', 'hover', 'focus-visible', 'active']
 const STATE_LABEL: Record<LState, () => string> = { '': () => t('Normal'), hover: () => t('Hover'), focus: () => t('Focus'), 'focus-visible': () => t('Focus'), active: () => t('Pressed') }

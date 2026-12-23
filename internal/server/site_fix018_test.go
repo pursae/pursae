@@ -9,6 +9,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"wpgo/internal/settings"
 	"wpgo/internal/store"
 )
 
@@ -67,7 +68,7 @@ func TestPostFormatTerm(t *testing.T) {
 		t.Fatalf("aside term = %+v", tm)
 	}
 	q := &siteQuery{Kind: "taxonomy", Term: postFormatTerm("gallery")}
-	if full, _ := q.archiveTitle(); full != "Galleries" {
+	if full, _ := (&Server{settings: settings.New(nil)}).archiveTitle(context.Background(), q); full != "Galleries" {
 		t.Errorf("gallery archive title = %q", full)
 	}
 }
@@ -237,7 +238,11 @@ func TestFrontRelease018(t *testing.T) {
 		t.Fatal(err)
 	}
 	srv.purgeAll(ctx)
-	if _, body, _ := get(t, anon, base+"/feed/?taxonomy=genre&term=fiction"); !strings.Contains(body, "<title>Dune</title>") || strings.Contains(body, "Chicken Feed") {
+	code, _, feedURL := get(t, anon, base+"/feed/?taxonomy=genre&term=fiction")
+	if code != http.StatusMovedPermanently || feedURL != base+"/genre/fiction/feed/" {
+		t.Errorf("the plain feed address of a genre: %d %q", code, feedURL)
+	}
+	if _, body, _ := get(t, anon, feedURL); !strings.Contains(body, "<title>Dune</title>") || strings.Contains(body, "Chicken Feed") {
 		t.Error("the genre feed should list the genre's books only")
 	}
 	if code, _, _ := get(t, anon, base+"/?taxonomy=genre&term=nope"); code != http.StatusNotFound {

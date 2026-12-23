@@ -31,6 +31,7 @@ var processStateHas = map[string]func(s *Server) bool{
 	"pllMediaLangSet":           syncMapHas(&pllMediaLangSet),
 	"pllOptionMigrated":         syncMapHas(&pllOptionMigrated),
 	"pllStates":                 syncMapHas(&pllStates),
+	"restPostPassThrottles":     syncMapHas(&restPostPassThrottles),
 	"seogoState":                syncMapHas(&seogoState),
 	"wbFormLimiters":            syncMapHas(&wbFormLimiters),
 	"wbTemplateStates":          syncMapHas(&wbTemplateStates),
@@ -123,8 +124,9 @@ func fillProcessState(t *testing.T, s *Server) {
 	s.hgEngine()
 	s.seogoRT()
 	s.wbFormLimiter()
-	s.gooGuestCheckoutThrottle()
+	s.gooGuestCheckoutLimits()
 	s.gooGiftCardThrottle()
+	s.restPostPassThrottle()
 	s.wbTemplateState()
 	s.gooTemplates()
 	s.forumTemplates()

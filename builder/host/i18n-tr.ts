@@ -272,8 +272,6 @@ const tr: Record<string, string> = {
   "Wait until the visitor answered the cookie banner": "Ziyaretçi çerez bildirimini yanıtlayana kadar bekle", // i18n-ignore
   "Show again to everyone": "Herkese yeniden göster", // i18n-ignore
   "Visitors who already saw this popup see it again after you save.": "Bu açılır pencereyi daha önce görmüş ziyaretçiler, kaydettikten sonra onu yeniden görür.", // i18n-ignore
-  "Global colors and fonts": "Genel renkler ve yazı tipleri", // i18n-ignore
-  "Use them in any color, font or CSS field as var(--wb-color-primary) or var(--wb-font-heading); changing a value here updates every page.": "Bunları herhangi bir renk, yazı tipi veya CSS alanında var(--wb-color-primary) ya da var(--wb-font-heading) olarak kullanın; burada bir değeri değiştirmek tüm sayfaları günceller.", // i18n-ignore
   "Visitor": "Ziyaretçi", // i18n-ignore
   "Logged-in Users": "Oturum açmış kullanıcılar", // i18n-ignore
   "Logged-out Visitors": "Oturum açmamış ziyaretçiler", // i18n-ignore
@@ -515,7 +513,6 @@ const tr: Record<string, string> = {
   "Address": "Adres", // i18n-ignore
   "Link changed": "Bağlantı değiştirildi", // i18n-ignore
   "Link to a page of the site": "Sitenin bir sayfasına bağla", // i18n-ignore
-  "Search pages and posts": "Sayfa ve yazılarda ara", // i18n-ignore
   "Open in a new tab": "Yeni sekmede aç", // i18n-ignore
   "Image replaced": "Görsel değiştirildi", // i18n-ignore
   "Replace from the media library": "Ortam kütüphanesinden değiştir", // i18n-ignore
@@ -643,6 +640,9 @@ const tr: Record<string, string> = {
   "{ready} of {total}": "{ready}/{total}", // i18n-ignore
   "About, Contact, Services and the other pages.": "Hakkımızda, İletişim, Hizmetler ve diğer sayfalar.", // i18n-ignore
   "Advanced: include, exclude and priority": "Gelişmiş: dahil et, hariç tut ve öncelik", // i18n-ignore
+  "Only from a button or link": "Yalnız bir düğmeden ya da bağlantıdan", // i18n-ignore
+  "It opens when a visitor clicks a button that links to it.": "Ziyaretçi ona bağlı bir düğmeye tıklayınca açılır.", // i18n-ignore
+  "This popup opens only from a button or link. Select a button in a page and choose this popup as its link.": "Bu popup yalnız bir düğmeden ya da bağlantıdan açılır. Bir sayfada düğmeyi seçin ve bağlantı olarak bu popup'ı seçin.", // i18n-ignore
   "All blog posts": "Tüm blog yazıları", // i18n-ignore
   "All lists of posts": "Tüm yazı listeleri", // i18n-ignore
   "All pages": "Tüm sayfalar", // i18n-ignore
@@ -760,7 +760,21 @@ const tr: Record<string, string> = {
   "Demo pages": "Örnek sayfalar", // i18n-ignore
   "You imported this theme before. With “Replace”, importing a part again puts the theme’s design over your changes to that part. Leave out the parts you want to keep.": "Bu temayı daha önce aktardınız. “Değiştir” ile bir parçayı yeniden aktarmak, o parçadaki değişikliklerinizin üzerine temanın tasarımını yazar. Korumak istediğiniz parçaları seçmeyin.", // i18n-ignore
   "This theme needs Pursae {v} or newer. Update Pursae first.": "Bu tema Pursae {v} veya daha yenisini gerektirir. Önce Pursae'yi güncelleyin.", // i18n-ignore
+  "“{value}” is not a color. Use #2271b1, rgb(34, 113, 177) or a CSS color name.": "“{value}” bir renk değil. #2271b1, rgb(34, 113, 177) gibi bir değer ya da İngilizce bir CSS renk adı yazın.", // i18n-ignore
   "None of your published templates is replaced. Your posts, pages and settings stay as they are.": "Yayındaki şablonlarınızın hiçbiri değiştirilmez. Yazılarınız, sayfalarınız ve ayarlarınız olduğu gibi kalır.", // i18n-ignore
+  "Color and font variables (CSS)": "Renk ve yazı tipi değişkenleri (CSS)", // i18n-ignore
+  "Variables for your own CSS and for color and font fields. Ready-made sections do not use them: their color is the brand color in Studio › Globals.": "Kendi CSS'iniz ve renk, yazı tipi alanları için değişkenler. Hazır bölümler bunları kullanmaz: onların rengi Studio › Globaller'deki marka rengidir.", // i18n-ignore
+  "Brand color of the site: {color}": "Sitenin marka rengi: {color}", // i18n-ignore
+  "Empty: the brand color": "Boş: marka rengi", // i18n-ignore
+  "Use them in any color, font or CSS field as var(--wb-color-primary) or var(--wb-font-heading); changing a value here updates every place that uses the variable.": "Bunları herhangi bir renk, yazı tipi veya CSS alanında var(--wb-color-primary) ya da var(--wb-font-heading) olarak kullanın; burada bir değeri değiştirmek o değişkeni kullanan her yeri günceller.", // i18n-ignore
+  "Saved. Every place that uses the variables has changed; ready-made sections keep the brand color.": "Kaydedildi. Değişkenleri kullanan her yer değişti; hazır bölümler marka rengini korur.", // i18n-ignore
+  "title logo icon homepage css colors fonts variables": "başlık logo simge ana sayfa css renkler yazı tipleri değişkenler", // i18n-ignore
+  "seo languages translation": "seo diller çeviri", // i18n-ignore
+  "trigger delay": "açılır pencere tetikleyici gecikme", // i18n-ignore
+  "where it shows": "nerede görünür koşullar", // i18n-ignore
+  "date time later": "tarih saat zamanla ileri", // i18n-ignore
+  "history versions restore": "geçmiş sürümler eski geri yükle", // i18n-ignore
+  "dark light theme night": "koyu açık tema gece", // i18n-ignore
 }
 
 export default tr

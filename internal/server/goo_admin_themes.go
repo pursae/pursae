@@ -7,6 +7,8 @@ import (
 	"sort"
 
 	"github.com/gin-gonic/gin"
+
+	"wpgo/internal/i18n"
 )
 
 // Goocommerce › Store Themes (/wp-admin/goocommerce?page=themes): the store themes of the theme
@@ -111,7 +113,7 @@ func (s *Server) gooAdminThemes(c *gin.Context) {
 	themes, libErr := s.gooStoreThemes(c)
 	data := map[string]any{"Themes": themes, "Nonce": s.nonce(c, gooThemesNonce), "ShopURL": s.gooShopURL(ctx),
 		"HomeURL": s.links(ctx).HomeURL("/"), "CanInstall": u.Can("install_themes", nil) && u.Can("switch_themes", nil) && u.Can("import", nil),
-		"Golylang": s.golylangOn()}
+		"Golylang": s.golylangOn(), "Own": s.siteHasOwnContent(ctx)}
 	var notices []notice
 	switch c.Query("result") {
 	case "done":
@@ -239,12 +241,12 @@ func (s *Server) gooRunThemeStep(c *gin.Context, lt *libraryTheme, step string) 
 			res.OK, res.Message, res.ShopURL = true, m.Name+" is ready.", s.gooShopURL(ctx)
 			return res
 		}
-		rep, err := s.importThemeDemo(c, currentUser(c).ID, t)
+		rep, err := s.importThemeDemoWith(c, currentUser(c).ID, t, demoFormChoices(c))
 		if err != nil {
 			return fail("The demo store could not be imported: " + err.Error())
 		}
 		res.ShopURL = s.gooShopURL(ctx)
-		res.Message = "Your store is ready with " + m.Name + ". " + rep.summary()
+		res.Message = i18n.Sprintf(s.__(c, "Your store is ready with %s."), m.Name) + " " + rep.summary(s.catalog(c))
 	default:
 		return fail("Unknown step.")
 	}

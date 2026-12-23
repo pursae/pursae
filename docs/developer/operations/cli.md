@@ -25,6 +25,7 @@ The operational commands are unchanged:
 | `pursae healthcheck [ready]` | container health check |
 | `pursae setup-token` | print the install link with a new setup token |
 | `pursae adminsec …` | Pursae Security recovery ([security](security.md)) |
+| `pursae export` | the content as a WordPress export file (WXR), what Tools › Export writes ([backups](backups.md)) |
 | `pursae headless export\|import` | Pursae Headless entries as NDJSON |
 | `pursae mcp` | stdio MCP bridge ([AI agents](ai-mcp.md)) |
 | `pursae plugin new\|build\|keygen\|pack\|verify` | plugin packaging tool ([packaging](../plugins/packaging-and-signing.md)) |
@@ -84,6 +85,9 @@ An unknown `--field` or `--fields` name is an error. Machine formats (`json`, `c
 Exit codes: `0` success, `1` failure (or "no" for checks such as `post exists`), `2` invalid command line.
 An unknown command or flag gets a "did you mean" suggestion.
 
+Built-in plugins answer to their stored slug (`goocommerce`) and to their visible name in small letters
+(`pursae-commerce`, `pursae-seo`, `pursae-web-builder`): `pursae plugin activate pursae-commerce`.
+
 ### What a running site sees
 
 Changes reach a running server without a restart:
@@ -115,4 +119,7 @@ pursae core is-installed && echo installed   # exit code 0 or 1
 ```
 
 Without `--admin_password` a password is generated and printed once. Installing an installed site is a
-no-op that says so.
+no-op that says so. `--locale` downloads the language pack first, so the sample content, the date and
+time formats and the time zone are the language's, as on the install screen (a German site starts with
+Europe/Berlin). A language spoken in several time zones starts with UTC or the hours its language pack
+names; set `timezone_string` in that case.

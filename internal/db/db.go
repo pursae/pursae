@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"log/slog"
 	"net/url"
 	"regexp"
 	"runtime"
@@ -31,17 +32,21 @@ func Connect(ctx context.Context, url string) (*pgxpool.Pool, error) {
 	}
 	cfg, err := PoolConfig(url)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("DATABASE_URL is neither a PostgreSQL nor a SQLite address (use postgres://user:password@host:5432/name or sqlite:///path/to/site.db): %w", err)
 	}
 	pool, err := pgxpool.NewWithConfig(ctx, cfg)
 	if err != nil {
 		return nil, err
 	}
-	deadline := time.Now().Add(30 * time.Second)
-	for {
+	deadline := time.Now().Add(connectWait)
+	for first := true; ; first = false {
 		err = pool.Ping(ctx)
 		if err == nil {
 			return pool, nil
+		}
+		if refused(err) {
+			pool.Close()
+			return nil, fmt.Errorf("the database server refused the connection; check the user, password and database name in DATABASE_URL: %w", err)
 		}
 		// A cancelled ctx (Ctrl-C, docker stop while PostgreSQL is still starting) ends the wait at
 		// once instead of retrying until the deadline and being reported as unreachable.
@@ -53,11 +58,31 @@ func Connect(ctx context.Context, url string) (*pgxpool.Pool, error) {
 			pool.Close()
 			return nil, fmt.Errorf("database not reachable: %w", err)
 		}
+		if first {
+			slog.Warn("the database does not answer yet; trying again", "for", connectWait, "err", err)
+		}
 		if err := sleepCtx(ctx, time.Second); err != nil {
 			pool.Close()
 			return nil, err
 		}
 	}
+}
+
+// connectWait is how long Connect waits for a server that does not answer (it may still be starting).
+const connectWait = 30 * time.Second
+
+// refused reports an answer of the server that waiting does not change: a wrong user or password
+// (28P01, 28000), a database that does not exist (3D000) or one the user may not open (42501).
+func refused(err error) bool {
+	var pg *pgconn.PgError
+	if !errors.As(err, &pg) {
+		return false
+	}
+	switch pg.Code {
+	case "28P01", "28000", "3D000", "42501":
+		return true
+	}
+	return false
 }
 
 // QueryTracer, when set before Connect, is installed on every connection of the pool (the slow

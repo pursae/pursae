@@ -178,9 +178,9 @@ Request bodies of document routes are capped at **4 MiB** (`413 wb_too_large`, `
 | GET | `/themes` | `edit_theme_options` | — → `{themes, existing, source}` (theme library, [guide](web-builder-theme-library.md)) |
 | GET | `/themes/{slug}/preview` | `edit_theme_options` | — → `{parts: [{key, type, label, doc}]}`; nothing is written |
 | POST | `/themes/{slug}/import` | `edit_theme_options` (+ `edit_pages`, `publish_pages`) | `{mode, pages, parts?: {templates, pages}}` (keys; absent = everything) → drafts with docs `{templates, pages, media}` |
-| POST | `/themes/{slug}/finish` | `edit_theme_options` | `{mode, templates, pages}` → `{disabled, menus, pages}` |
+| POST | `/themes/{slug}/finish` | `edit_theme_options` | `{mode, templates, pages}` → `{disabled, menus, pages, broken: [{title, edit, links}]}` |
 | GET | `/site-settings` | `edit_theme_options` | — → SiteSettings (§3.6) |
-| PUT | `/site-settings` | `edit_theme_options` | partial SiteSettingsRequest → SiteSettings; `tokens: {colors:{primary,secondary,accent,text,background}, fonts:{heading,body}, palette, values, breakpoints}` sets the design tokens (§11.17) |
+| PUT | `/site-settings` | `edit_theme_options` | partial SiteSettingsRequest → SiteSettings; `tokens: {colors:{primary,secondary,accent,text,background}, fonts:{heading,body}, palette, values, breakpoints}` sets the design tokens (§11.17); a colour, font or value that is none → **400** `rest_invalid_param` with `data.field` |
 | GET | `/preview-context?object=` | `edit_posts` (+ `read_post` for `post:<id>`) | — → DynContext (§11.6) |
 | PUT | `/kits/{slug}/trust` | `unfiltered_html` (Application Password: `themes` scope) | `{trust: bool, code?: [sha256 hex] (≤ 512)}` → `{trust, scriptTrust, scriptCode}`: the calling user always runs, or is asked again about, a design kit's scripts in the editor (§3.x *Script trust*) |
 | POST | `/documents/{id}/live-frame` | `edit_post` + `unfiltered_html` | the editor's code sections and stylesheets (≤ 8 MiB) → `{url, path}`: the Live canvas frame, served at the page's path (from the post's permalink, never the request) with `?wb-live-frame=<token>` (§3.x *Live frame*) |
@@ -270,8 +270,8 @@ committing, so a gone client never leaves a revision or a new `rev` behind. A re
 while the request has ended answers the same, and so does the kept branch's own render. The site's
 engine is `gin.New()` without `ContextWithFallback`, so this is `c.Request.Context()`, not `c.Err()`.
 
-PublishResponse: `{rev, status, permalink, revisionId, modified, stripped}` (for a template
-`permalink` is `template.preview.url`, §11.7); `stripped` lists
+PublishResponse: `{rev, status, permalink, revisionId, modified, stripped, removed?}` (for a template
+`permalink` is `template.preview.url`, §11.7); `removed` names what `markup` took out (at most 8); `stripped` lists
 what the server removed: `html-sections`, `custom-css`, `markup` (sanitizer changed the
 snapshot), `css` (CSS rules dropped). The editor shows a notice when it is not empty.
 
@@ -339,13 +339,16 @@ are stored and mailed under the field names with the inputs' labels.
 Body is `application/x-www-form-urlencoded` or `multipart/form-data` at most 64 KiB; only a form with
 a `file` field takes files, 8 MiB more in all.
 Per-IP rate limit → **429** `wb_rate_limited` with `Retry-After`. Invalid → **422**
-`wb_form_invalid`, `data.fields: {field: "required"|"invalid"|"too_long"}` (a code form's fields by the design's input names). Mail goes through the
+`wb_form_invalid`, `data.fields: {field: "required"|"invalid"|"too_long"}` (a code form's fields by the design's input names)
+and `data.errors: {field: text}`, what to show under each field in the page's language. Mail goes through the
 core mailer to the form's recipients: its own `formTo` / `formCc` section content keys, else Settings ›
 Web Builder (Form recipients, Form copies), else the admin email. When the page was last published by a
 user without `manage_options` or `unfiltered_html`, the form's own addresses are used only when they are the
 admin email, a site default recipient or the address of a user who can write posts. Every valid submission is also stored
 (`web_builder_form_submissions`, listed on Settings › Web Builder unless switched off), so a message
-survives a failed mail. Texts: `formSuccess` / `formError` content keys, else the site settings, else the
+survives a failed mail. A valid submission that looks like spam gets the same answer; it is stored with
+`spam` = `honeypot`, `fast` or `words`, listed under **Suspicious** and passed on only when somebody marks it
+as not spam. Texts: `formSuccess` / `formError` content keys, else the site settings, else the
 built-in English defaults, translated with the request language (Pursae Multi Language "Strings" or the
 language pack). `formRedirect` (a path or URL of this site) / the site setting names a page to open after
 a sent form.
@@ -595,6 +598,8 @@ Two ways turn an HTML page into free-form (`custom`) sections:
 Patch 0017 (`import-fidelity`) adds what 1:1 needs to the free-form model: `NodeLayout.colsT` /
 `colsM` (grid columns on tablets / phones), `NodeLayout.ratioM`, `ElStyle.m = {fontSize, lineHeight,
 padding}` (phone sizes; unset = the automatic scaling), and colored `span`s in rich text.
+`ElStyle.blank` on a link or button prints `target="_blank" rel="noopener noreferrer"` (never for an address on the
+same page, an e-mail address or a phone number). `Boot.site.popups` lists the published popups a link can open.
 
 ## 5. `data-wb-*` runtime
 
@@ -744,6 +749,7 @@ draft and the Wasm host's `UpdatePost`, whether or not the plugin is active. It 
 | `/wp-content/web-builder/site/` | `web/web-builder/site/` | public `runtime.<hash>.js` and `wb.<hash>.css`; `Cache-Control: public, max-age=31536000, immutable` |
 | `/wp-content/uploads/web-builder/css/` | uploads | page CSS above 24 KiB of published pages without a password: `post-<id>-<rev>.css` |
 | `/wp-content/uploads/web-builder/fonts/` | uploads | localized Google Fonts |
+| `/wp-content/uploads/web-builder/photos/` | uploads | sample photos (Unsplash) of published pages, `<photo id>-<width>.<ext>`; the stored snapshot keeps the original address, the page prints this one |
 
 None of these overlap the old builder's `/wp-content/plugins/web-builder/assets/`.
 

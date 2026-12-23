@@ -160,6 +160,9 @@ func (s *Server) pixelRender(c *gin.Context, page string) {
 		screen += "?page=" + page
 	}
 	var notices []notice
+	if page == "" || page == "pixels" {
+		notices = append(notices, tagDuplicateNotice(s.tagDuplicates(), "/wp-admin/gooike?page=scripts", "Pursae Cookie")...)
+	}
 	if m := c.Query("pixelgo-msg"); m != "" {
 		notices = append(notices, notice{Type: "success", Message: template.HTML(template.HTMLEscapeString(m)), Dismissible: true})
 	}

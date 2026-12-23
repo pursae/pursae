@@ -72,6 +72,7 @@ type gooikeAdminData struct {
 	Signals    []string
 	EditCat    *gooikeCategory
 	EditCookie *gooikeCookieRow
+	Auto       []gooikeAutoCookie // declared by the active plugins (gooike_auto.go)
 	Scan       *gooikeScanResult
 	GeoCountry string // the current request's country (CDN header or IP database); empty when unknown
 	GeoDB      geoipStatus
@@ -126,8 +127,16 @@ func (d *gooikeAdminData) CookieCount(cat string) int {
 			n++
 		}
 	}
+	for _, ck := range d.Auto {
+		if ck.Category == cat {
+			n++
+		}
+	}
 	return n
 }
+
+// DeclaredCount is the number of cookies in the declaration, the plugins' own included.
+func (d *gooikeAdminData) DeclaredCount() int { return len(d.S.Cookies) + len(d.Auto) }
 
 func (d *gooikeAdminData) EnabledScripts() int {
 	n := 0
@@ -175,6 +184,7 @@ func (s *Server) gooikeRender(c *gin.Context, page string, scan *gooikeScanResul
 	st := s.gooikeLoad()
 	d := &gooikeAdminData{Page: page, Tab: c.Query("tab"), S: st, Nonce: s.nonce(c, gooikeNonce), Home: s.links(c).HomeURL("/"),
 		CacheOn: s.settings.Bool("wpgo_cache_enabled"), Scan: scan, GeoCountry: s.gooikeCountry(c), GeoDB: s.geoipStatus()}
+	d.Auto = s.gooikeAutoCookies(&st)
 	if scan != nil {
 		d.Tab = "scan"
 	}
@@ -197,9 +207,15 @@ func (s *Server) gooikeRender(c *gin.Context, page string, scan *gooikeScanResul
 	if e := c.Query("gooike-error"); e != "" {
 		notices = append(notices, notice{Type: "error", Message: template.HTML(template.HTMLEscapeString(e))})
 	}
+	if page == "scripts" {
+		notices = append(notices, tagDuplicateNotice(s.tagDuplicates(), "/wp-admin/pixelgo?page=pixels", "Pursae Pixel")...)
+	}
 	switch page {
 	case "":
 		d.Stats = s.gooikeStats(c, 30)
+		for i, day := range d.Stats.Series {
+			d.Stats.Series[i].Label = s.catalog(c).Text(day.Label)
+		}
 		d.PrivacyURL = s.gooikePrivacyURL(c, &st)
 		if d.PrivacyURL == "" {
 			notices = append(notices, notice{Type: "warning", Message: template.HTML(`<strong>Pursae Cookie:</strong> no privacy policy is linked from the banner. Choose one under <a href="/wp-admin/gooike?page=settings">Pursae Cookie &rsaquo; Settings</a> or <a href="/wp-admin/options-privacy">Settings &rsaquo; Privacy</a>.`)})
@@ -467,7 +483,8 @@ func (s *Server) gooikeAdminPost(c *gin.Context) {
 		st.Cookies = out
 		save("Cookies deleted.")
 	case "scan":
-		res := s.gooikeScan(c, &st, lines(text("paths")))
+		declared := s.gooikeDeclare(st)
+		res := s.gooikeScan(c, &declared, lines(text("paths")))
 		s.gooikeRender(c, "categories", &res)
 		return
 	case "scan_schedule":
@@ -719,6 +736,7 @@ func (s *Server) gooikePreview(c *gin.Context) {
 		d.Floating, d.FloatPosition = q("floating") != "", q("float_position")
 	}
 	st = gooikeSanitize(st)
+	s.gooikeLocalize(c, &st) // the texts a visitor of the site gets
 	open := q("open")
 	if open != "prefs" && open != "none" {
 		open = "banner"
@@ -729,7 +747,7 @@ func (s *Server) gooikePreview(c *gin.Context) {
 	b.WriteString(`<link rel="stylesheet" href="` + gooikeAssets + `/gooike.css?ver=` + gooikeVersion + `">`)
 	b.WriteString(`<style>` + gooikePreviewPageCSS + gooikeCSSVars(st.Design) + gooikeCustomCSS(st.Design) + `</style></head><body class="gk-preview-page">`)
 	b.WriteString(`<header class="pv-head"><strong>` + template.HTMLEscapeString(s.settings.String("blogname")) + `</strong><nav><span></span><span></span><span></span></nav></header>`)
-	b.WriteString(`<main class="pv-main"><div class="pv-hero"></div><h1>Welcome to our site</h1><p class="pv-line"></p><p class="pv-line short"></p><div class="pv-cards"><div></div><div></div><div></div></div><p class="pv-line"></p><p class="pv-line"></p><p class="pv-line short"></p></main>`)
+	b.WriteString(`<main class="pv-main"><div class="pv-hero"></div><h1>` + s.frontE(c, "Welcome to our site") + `</h1><p class="pv-line"></p><p class="pv-line short"></p><div class="pv-cards"><div></div><div></div><div></div></div><p class="pv-line"></p><p class="pv-line"></p><p class="pv-line short"></p></main>`)
 	b.WriteString(s.gooikeMarkup(c, &st, true))
 	cfg := strings.Replace(gooikeConfigScript(&st, true, false), `"preview":true`, `"preview":true,"open":"`+open+`"`, 1)
 	b.WriteString(cfg)

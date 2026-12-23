@@ -61,7 +61,7 @@ func (s *Server) mcpToolAvailable(c *gin.Context, t *mcpTool) bool {
 		return true // site_info; rest_request (the REST layer checks the route it reaches)
 	}
 	route := mcpToolRoute(t)
-	if !restScopeAllows(c, route) {
+	if !restScopeAllows(c, route) || !mcpInGroups(c, route) {
 		return false
 	}
 	if strings.HasPrefix(route, "/seogo/v1") || strings.HasPrefix(route, "/pursae/v1/seo") {

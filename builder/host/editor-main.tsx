@@ -12,6 +12,7 @@ import { setHost } from '@/builder/host'
 import { setThemeLibrarySeam } from '@/builder/themeLibraryHost'
 import { setDesignTokens } from '@/builder/designTokens'
 import { setSiteStyleSeam } from '@/builder/siteStyleHost'
+import { hostCommands } from './commands'
 import { createSiteStyleSeam } from './site-style'
 import { createCmsHost, fontsBase, readBoot, type CmsHost } from './cms-host'
 import { HostLayer, isolateHostKeys } from './HostLayer'
@@ -27,6 +28,7 @@ import { PopupController, RevisionsController } from './tools'
 import { PopupDialog, PopupMenuRow, RevisionsDialog, RevisionsMenuRow, ScheduleDialog, ScheduleMenuRow, UiThemeMenuRow } from './HostToolsDialogs'
 import { installElements } from './elements'
 import { flushKits, kitsPending } from './elements/kitstyle'
+import { saveOpenEdits } from '@/builder/openEdits'
 import { SiteParts } from './SiteParts'
 import { initUiTheme } from './ui-theme'
 
@@ -130,10 +132,11 @@ async function boot() {
       <UiThemeMenuRow close={close} />
     </>
   )
+  host.commands = () => hostCommands({ host, siteSettings: siteRow ? siteSettings : null, pageTools, revisions, popup })
   setHost(host)
   window.__WEB_BUILDER_HOST__ = host
   // Site style (patch 0022): the Globals panel follows / saves it; new designs start with it.
-  setSiteStyleSeam(createSiteStyleSeam(host.rest, host.boot, (s) => setSiteStyleSeam({ ...s })))
+  setSiteStyleSeam(createSiteStyleSeam(host.rest, host.boot, (s) => setSiteStyleSeam({ ...s }), setDesignTokens))
   setDesignTokens(host.boot.site?.tokens)
   // Pages of code sections: the element editor's canvas and navigator branch (patch 0020).
   installElements()
@@ -142,16 +145,19 @@ async function boot() {
   await Promise.race([host.start().catch(() => undefined), new Promise((r) => setTimeout(r, 4000))])
 
   window.addEventListener('beforeunload', (e) => {
+    // The text under the caret first: it reaches the document, and the document the autosave.
+    if (!host.session.stopped) saveOpenEdits()
     const page = host.autosaver.pending && !host.session.stopped
     // The design's class and variable edits are kit drafts, saved apart from the page's draft.
     const kits = !host.session.stopped && kitsPending()
     if (!page && !kits) return
-    if (page) void host.autosaver.flush()
+    if (page) void host.autosaver.flush({ keepalive: true })
     if (kits) void flushKits()
     e.preventDefault()
     e.returnValue = ''
   })
   window.addEventListener('pagehide', () => {
+    if (!host.session.stopped) saveOpenEdits()
     // keepalive requests survive the unload (a plain fetch is cancelled with the page).
     if (host.autosaver.pending && !host.session.stopped) void host.autosaver.flush({ keepalive: true })
     if (!host.session.stopped && kitsPending()) void flushKits({ keepalive: true })

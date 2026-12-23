@@ -1109,10 +1109,39 @@ func (s *Server) golylangPage(ctx context.Context, id int64) int64 {
 	if l == nil {
 		return id
 	}
-	if t := s.pllGet(ctx, pllPost, id, l.Slug); t > 0 {
+	if t := s.pllGet(ctx, pllPost, id, l.Slug); t > 0 && s.pllPublished(ctx, t) {
 		return t
 	}
 	return id
+}
+
+// pllPublished reports whether a translation is on the site: a draft, or the empty page "add a
+// translation" opens, does not stand in for its original yet.
+func (s *Server) pllPublished(ctx context.Context, id int64) bool {
+	r := pllFrom(ctx)
+	key := "published:" + strconv.FormatInt(id, 10)
+	if r != nil {
+		if v, ok := r.cache.Load(key); ok {
+			return v.(bool)
+		}
+	}
+	p, err := s.store.GetPostNoContent(ctx, id)
+	on := err == nil && p.Status == "publish"
+	if r != nil {
+		r.cache.Store(key, on)
+	}
+	return on
+}
+
+// pllHomeIn reports whether the home page exists in language l: a list of posts always does, a
+// static front page only with a published translation.
+func (s *Server) pllHomeIn(c *gin.Context, l *pllLanguage) bool {
+	front := int64(s.settings.Int("page_on_front"))
+	if s.settings.String("show_on_front") != "page" || front <= 0 || !s.pllTranslatedType("page") || s.pllObjLang(c, pllPost, front) == l.Slug {
+		return true
+	}
+	t := s.pllGet(c, pllPost, front, l.Slug)
+	return t > 0 && s.pllPublished(c, t) && !s.gmemHidesPost(c, currentUser(c), t)
 }
 
 // URLs ---------------------------------------------------------------------------------

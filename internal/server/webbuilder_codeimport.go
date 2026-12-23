@@ -63,7 +63,7 @@ func mcpWBImportCode(s *Server, c *gin.Context, args map[string]any) (any, error
 	if err != nil {
 		return nil, err
 	}
-	opts := webbuilder.CodeImportOptions{Split: argBool(args, "templates"), LinkMap: map[string]string{}}
+	opts := webbuilder.CodeImportOptions{Split: argBool(args, "templates"), LinkMap: map[string]string{}, BindForms: argBool(args, "bind_forms")}
 	kit := argStr(args, "kit")
 	if kit != "" {
 		k := s.wbKitList()[kit]
@@ -108,6 +108,9 @@ func mcpWBImportCode(s *Server, c *gin.Context, args map[string]any) (any, error
 	if len(res.Unmapped) > 0 {
 		warnings = append(warnings, fmt.Sprintf("%d link(s) point at the design's other HTML files; map them to site URLs with link_map: %s",
 			len(res.Unmapped), strings.Join(wbFirst(res.Unmapped, 12), ", ")))
+	}
+	if w := wbDeadFormsWarning(res.DeadForms, opts.BindForms); w != "" {
+		warnings = append(warnings, w)
 	}
 	if w := s.wbCodeScriptsWarning(res); w != "" {
 		warnings = append(warnings, w)
@@ -365,6 +368,16 @@ func mcpWBKitUpload(s *Server, c *gin.Context, args map[string]any) (any, error)
 	return out, nil
 }
 
+// wbDeadFormsWarning names the design's forms that lead nowhere on this site; "" without any, or once they
+// are bound to Pursae.
+func wbDeadFormsWarning(forms []string, bound bool) string {
+	if len(forms) == 0 || bound {
+		return ""
+	}
+	return fmt.Sprintf("%d form(s) send to an address this site does not have, so messages would be lost: %s. Bind them to Pursae: import again with bind_forms, or select each form in the editor (Advanced › Content binding › Form). Leave a form alone when the design's own script sends it",
+		len(forms), strings.Join(wbFirst(forms, 12), ", "))
+}
+
 // wbCodeScriptsWarning: a design's scripts get the response's CSP nonce only while the site trusts
 // stored administrator scripts (csp_admin_scripts, csp_trusted.go). With that off they are blocked
 // under the enforced nonce policy and reported under the report-only one.
@@ -374,7 +387,7 @@ func (s *Server) wbCodeScriptsWarning(res *webbuilder.CodeImport) string {
 	}
 	if s.cspMode() == cspModeEnforce {
 		return "the site enforces its Content Security Policy and does not trust stored administrator scripts (csp_admin_scripts is off): " +
-			"the design's scripts get no nonce and do not run; turn csp_admin_scripts on (Settings › Security) or the design works without its JavaScript"
+			"the design's scripts get no nonce and do not run; turn csp_admin_scripts on (Settings › Script Security) or the design works without its JavaScript"
 	}
 	return "the site does not trust stored administrator scripts (csp_admin_scripts is off): the design's scripts get no nonce, " +
 		"so the report-only Content Security Policy reports them and enforcing it would block them"

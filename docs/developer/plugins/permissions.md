@@ -34,7 +34,7 @@ with `permission_denied` — logged, not fatal.
 | `admin:metaboxes` | Add boxes to the post edit screen and see what is typed into them | `RegisterMetaBox`; fields stored as post meta `plugin_<slug>_*` |
 | `blocks:register` | Add blocks to Pursae Editor and render them for visitors | `RegisterBlock`; output sanitised unless `content:html` |
 | `builder:widgets` | Add widgets to Pursae Web Builder and render them for visitors | `RegisterBuilderWidget` |
-| `commerce:orders` | See store orders: customers' names, addresses and what they bought | hooks `woocommerce_*`: `woocommerce_new_order`, `woocommerce_order_status_changed`, `woocommerce_payment_complete` ([hooks](hooks.md)) |
+| `commerce:orders` | See store orders: customers' names, addresses and what they bought | hooks `woocommerce_*`: `woocommerce_new_order`, `woocommerce_order_status_changed`, `woocommerce_payment_complete`, and the filters `woocommerce_billing_fields` and `woocommerce_after_checkout_validation` ([hooks](hooks.md)) |
 
 No permission is needed for `Log`, for `init`, or for hooks the vocabulary does not classify.
 

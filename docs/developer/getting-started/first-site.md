@@ -52,6 +52,22 @@ plugin expands it when the page renders ([shortcodes](../plugins/shortcodes.md))
 Settings › Permalinks offers the WordPress structures (`/%year%/%monthnum%/%postname%/`,
 `/%postname%/`, …). No web-server rewrite rules are needed: the Go server routes them itself.
 
+Old links keep working when addresses change. A visitor of an address that no longer exists is sent on
+(301, with the query string) when Pursae knows where the content is now:
+
+- below a renamed or moved parent page: `/services/seo/` leads to `/our-services/seo/`;
+- after another structure was chosen: `/2026/03/04/hello/` leads to `/hello/`, and the other way round. A
+  date in the old address must be the post's own;
+- below a category or tag base the site used before.
+
+The last part of the address must be the whole slug, and only one published page, post or custom type item
+may have it; otherwise the visitor gets the "not found" page. *Send visitors of the old address to the new
+one* on the same screen switches this off (option `redirect_guess_404`; the redirect from a post's own
+earlier slug stays, as in WordPress).
+
+A post whose title is a number does not take the address of a date archive: with `/%postname%/` a post called
+"2025" gets `/2025-2/`, and `/2025/` stays the archive of that year.
+
 ## Next steps
 
 - Install a theme: Appearance › Themes › Add Theme ([marketplace](../hub/marketplace.md)).

@@ -96,7 +96,8 @@ func (s *Server) gooTotalsByInterval(ctx context.Context, ivs []gooInterval) []g
 	}
 	if rows, err := s.store.Pool.Query(ctx, `SELECT x.idx, coalesce(sum(-i.quantity),0)::int FROM `+buckets+`
 		JOIN goo_orders r ON r.date_created >= x.s AND r.date_created < x.e JOIN goo_order_items i ON i.order_id = r.id
-		WHERE r.type = 'shop_order_refund' AND i.type = 'line_item' AND $1::text IS NOT NULL GROUP BY x.idx`, "", starts, ends); err == nil {
+		JOIN goo_orders o ON o.id = r.parent_id
+		WHERE r.type = 'shop_order_refund' AND i.type = 'line_item' AND o.status = ANY($1) GROUP BY x.idx`, gooPaidList, starts, ends); err == nil {
 		for rows.Next() {
 			var idx, n int
 			if rows.Scan(&idx, &n) == nil && idx >= 1 && idx <= len(out) {

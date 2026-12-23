@@ -9,7 +9,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
-	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -106,8 +105,8 @@ func TestWXRImportWooCommerceProducts(t *testing.T) {
 	t.Cleanup(func() { wxrFetchTransport = old })
 
 	body := wxrImportFlow(t, c, srv, ts.URL, string(fixture), true, nil)
-	report := regexp.MustCompile(`<p>Imported[^<]*</p>`).FindString(body)
-	for _, want := range []string{"4 media files", "1 comments", "Imported 6 products and 2 variations into Pursae Commerce.", "Skipped 1 orders / 1 coupons."} {
+	report := importRows(body)
+	for _, want := range []string{"Media files 4", "Comments 1", "Products 6, Product variations 2", "Skipped orders 1, Skipped coupons 1"} {
 		if !strings.Contains(report, want) {
 			t.Errorf("report %q misses %q", report, want)
 		}

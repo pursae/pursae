@@ -58,8 +58,11 @@
 		return { decided: true, cats: s.c };
 	}
 	function allowed(p) {
-		var c = consent();
-		return !C.consent.require || (c.cats && c.cats.indexOf(C.consent.cats[p]) !== -1);
+		var c = consent(), cat = C.consent.cats[p];
+		if (!C.consent.require) { return true; }
+		// No decision yet: Pursae Cookie knows whether tags run until the visitor opts out (CCPA, no consent law).
+		if (!c.decided) { return !!(win.Gooike && win.Gooike.granted(cat)); }
+		return c.cats.indexOf(cat) !== -1;
 	}
 	function anyAllowed() { for (var p in PL) { if (allowed(p)) { return true; } } return false; }
 
@@ -80,6 +83,11 @@
 		if (any && anyAllowed()) { setCookie('pixelgo_attr', JSON.stringify(merged), C.attr.days); }
 		return merged;
 	}
+	// Consent refused or withdrawn: the cookie goes (Pursae Cookie deletes it too, as a declared cookie).
+	function dropAttribution() {
+		if (C.consent.require && consent().decided && !anyAllowed() && getCookie('pixelgo_attr')) { setCookie('pixelgo_attr', '', 0); }
+	}
+	dropAttribution();
 	var ATTR = attribution();
 	function attrParams() {
 		var o = {};
@@ -308,7 +316,9 @@
 		return ev.id;
 	}
 	win.pixelgo = { track: function (name, params, opts) { return fire(String(name), params || {}, opts); } };
-	doc.addEventListener('gooike:consent', function () { ATTR = attribution(); flush(); });
+	['gooike:ready', 'gooike:consent'].forEach(function (n) {
+		doc.addEventListener(n, function () { dropAttribution(); ATTR = attribution(); flush(); });
+	});
 
 	/* ---------- page events from the server ---------- */
 	(C.events || []).forEach(function (e) {
@@ -364,22 +374,49 @@
 		woocommerceClick(t, e);
 	}, true);
 
-	// forms
+	// forms: an event is a form that was accepted, not a click on its button. Pursae Contact Form and Web
+	// Builder forms say so themselves; any other form counts when the browser finds nothing wrong with it and
+	// its own script marks no field as invalid.
 	var lastSubmit = 0;
+	doc.addEventListener('wpcf7mailsent', function (e) { formSent(e.target); });
 	doc.addEventListener('submit', function (e) {
-		var f = e.target;
-		if (!f || f.tagName !== 'FORM') { return; }
+		var f = e.target, over = 0, timer = 0;
+		if (!f || f.tagName !== 'FORM' || !f.matches || f.matches('.wpcf7-form')) { return; }
+		if (f.matches('[data-wb-form],[data-wb-code-form]')) { builderForm(f); return; }
+		function check() {
+			if (over) { return; }
+			over = 1; clearTimeout(timer); win.removeEventListener('submit', last);
+			if (e.defaultPrevented && f.querySelector('[aria-invalid="true"]')) { return; }
+			if (f.checkValidity && !f.checkValidity()) { return; }
+			formSent(f);
+		}
+		function last(ev) { if (ev === e) { check(); } }
+		win.addEventListener('submit', last); // after the form's own listeners, before the page is left
+		timer = setTimeout(check, 0);         // a listener stopped the event on its way
+	}, true);
+	function builderForm(f) {
+		if (f.pixelgoWatch || !win.MutationObserver) { return; }
+		f.pixelgoWatch = new MutationObserver(function () {
+			var s = f.getAttribute('data-wb-state');
+			if (s !== 'sent' && s !== 'error') { return; }
+			f.pixelgoWatch.disconnect(); f.pixelgoWatch = null;
+			if (s === 'sent') { formSent(f); }
+		});
+		f.pixelgoWatch.observe(f, { attributes: true, attributeFilter: ['data-wb-state'] });
+	}
+	function formSent(f) {
+		if (!f || !f.matches) { return; }
 		customs.forEach(function (ce) {
 			if (ce.trigger !== 'form_submit' || !urlMatches(ce)) { return; }
 			try { if (f.matches(ce.selector)) { customEvent(ce); } } catch (err) { /* bad selector */ }
 		});
 		var now = Date.now();
 		if (now - lastSubmit < 1500) { return; }
-		if (f.matches && f.matches('#commentform, .comment-form')) { if (G.comment) { lastSubmit = now; fire('Comment', {}); } return; }
-		if (f.matches && f.matches('form.woocommerce-form-register, #registerform, form.register')) { if (G.registration) { lastSubmit = now; fire('CompleteRegistration', {}); } return; }
-		if (f.matches && f.matches('form.checkout, form.woocommerce-checkout')) { addPaymentInfo(); return; }
+		if (f.matches('#commentform, .comment-form')) { if (G.comment) { lastSubmit = now; fire('Comment', {}); } return; }
+		if (f.matches('form.woocommerce-form-register, #registerform, form.register')) { if (G.registration) { lastSubmit = now; fire('CompleteRegistration', {}); } return; }
+		if (f.matches('form.checkout, form.woocommerce-checkout')) { addPaymentInfo(); return; }
 		if (G.form && !skipForm(f)) { lastSubmit = now; fire('Lead', { content_name: (f.getAttribute('id') || f.getAttribute('name') || 'form').slice(0, 80), extra: { form_id: (f.id || '').slice(0, 80) } }); }
-	}, true);
+	}
 
 	// scroll depth
 	var depths = (G.scroll ? C.scroll : []).concat(customs.filter(function (c) { return c.trigger === 'scroll' && urlMatches(c); }).map(function (c) { return c.number; }));

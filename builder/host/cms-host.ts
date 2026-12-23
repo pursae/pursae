@@ -19,6 +19,7 @@
  */
 import type { BuilderHost, BuilderHostAi, NavItem, BuilderHostStorage, FormResult, MediaAsset, MediaKind, PublishInput, PublishResult } from '@/builder/host'
 import type { DocState, PageSettings, SavedComponent } from '@/builder/types'
+import { saveOpenEdits } from '@/builder/openEdits'
 import { API_VERSION, ERR, LIMITS, PREF_KEY_PATTERN, routes, type AutosaveResponse, type Boot, type DraftState, type NavigatorResponse, type LibraryItem, type LockResponse, type MediaItem, type Prefs } from './contract'
 import { publishDocument, loadLiveRenderer, type RendererLoader } from './publish'
 import type { LocalStyles as BuilderHostClasses } from '@/builder/localStyles'
@@ -188,6 +189,16 @@ export class HostUi {
 
 export type StopReason = 'api' | 'renderer' | 'reload'
 
+/** A site address as a link stores it: a path on this site, else the full URL. */
+function localUrl(url: string): string {
+  try {
+    const u = new URL(url, location.href)
+    return u.origin === location.origin ? u.pathname + u.search + u.hash : url
+  } catch {
+    return url
+  }
+}
+
 export class HostSession {
   /** The rev the next autosave / publish is based on. */
   baseRev: number
@@ -199,6 +210,8 @@ export class HostSession {
   lastSavedJson = ''
   /** Someone published since the editor loaded (from an autosave answer); notified once. */
   newerRevNotified = false
+  /** The buttons without a link the user already chose to publish (confirmLinks), so it asks once. */
+  noLinks = ''
 
   constructor(baseRev: number, detached: boolean) {
     this.baseRev = baseRev
@@ -474,7 +487,7 @@ export class Autosaver {
  * ==================================================================================== */
 
 /** Upstream storage keys that are per user (prefs on the server); every other key is per post. */
-export const USER_KEYS = new Set(['recent-fonts', 'layout-width', 'canvas-view', 'library-favorites', 'library-recent'])
+export const USER_KEYS = new Set(['recent-fonts', 'layout-width', 'canvas-view', 'mode', 'library-favorites', 'library-recent'])
 /** Saved components live in the site library (web-builder/v2/library). */
 export const SAVED_KEY = 'saved'
 /** Upstream's localStorage prefix; prefs keys on the server keep it (contract §3.2). */
@@ -888,6 +901,11 @@ export function createCmsHost(boot: Boot, deps: CmsHostDeps = {}): CmsHost {
     template: () => templateBoot,
     themeParts: !template && !!boot.site?.themeParts,
     partChoices: template ? undefined : boot.site?.partChoices,
+    popups: boot.site?.popups,
+    searchContent: async (query) => {
+      const r = await rest.request<{ title?: string; url?: string }[]>('GET', 'wp/v2/search', { query: { search: query, per_page: 8, type: 'post' } })
+      return (Array.isArray(r.data) ? r.data : []).flatMap((h) => (h.url ? [{ title: h.title ?? '', url: localUrl(h.url) }] : []))
+    },
     classes: boot.site?.classes as BuilderHostClasses | undefined,
     classesEditable: !!boot.site?.classesEditable,
     beforePublish: templates ? () => templates.beforePublish() : undefined,
@@ -895,7 +913,11 @@ export function createCmsHost(boot: Boot, deps: CmsHostDeps = {}): CmsHost {
     navigator: async () => navItems((await rest.request<NavigatorResponse>('GET', routes.navigator())).data),
     // Pending edits are sent before the page switcher leaves; a failed flush never blocks leaving
     // (the unload warning covers what stayed unsaved).
-    beforeLeave: () => (session.stopped ? Promise.resolve() : autosaver.flush()),
+    beforeLeave: () => {
+      if (session.stopped) return Promise.resolve()
+      saveOpenEdits()
+      return autosaver.flush()
+    },
     async start() {
       if (disposed) return
       // An older boot config without sample data: fetch it instead of drawing empty widgets.

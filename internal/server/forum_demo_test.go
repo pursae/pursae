@@ -149,7 +149,7 @@ func TestForumDemoImportRemove(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	srv.forumRemoveDemo(ctx, "campfire")
+	srv.forumRemoveDemo(ctx, "campfire", &demoChanges{}, &demoRemoval{})
 	var demoPosts int
 	_ = srv.store.Pool.QueryRow(ctx, `SELECT count(*) FROM posts WHERE meta->>'_wpgo_demo' = 'campfire'`).Scan(&demoPosts)
 	if demoPosts != 0 {

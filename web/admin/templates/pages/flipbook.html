@@ -32,8 +32,8 @@
 			<span class="pfb-cover-hover"><span class="dashicons dashicons-fullscreen-alt" aria-hidden="true"></span> Full screen</span>
 		</button>
 		<div class="pfb-card-body">
-			<h2 class="pfb-card-title">{{if .EditURL}}<a href="{{.EditURL}}">{{.Title}}</a>{{else}}{{.Title}}{{end}}</h2>
-			<p class="pfb-card-meta">{{if .FileName}}{{.FileName}} · {{end}}{{.Date}} · {{if .Published}}<span class="pfb-state pfb-state--on" title="Its shortcode is in a published post.">Published</span>{{else}}<span class="pfb-state" title="No published post holds its shortcode yet: visitors cannot see this book.">Not published yet</span>{{end}}</p>
+			<h2 class="pfb-card-title">{{if .EditURL}}<a href="{{.EditURL}}" translate="no">{{.Title}}</a>{{else}}<span translate="no">{{.Title}}</span>{{end}}</h2>
+			<p class="pfb-card-meta">{{if .FileName}}<span translate="no">{{.FileName}}</span> · {{end}}{{.Date}} · {{if .Published}}<span class="pfb-state pfb-state--on" title="Its shortcode is in a published post.">Published</span>{{else}}<span class="pfb-state" title="No published post holds its shortcode yet: visitors cannot see this book.">Not published yet</span>{{end}}</p>
 			<div class="pfb-code">
 				<input type="text" readonly value="{{.Shortcode}}" aria-label="Shortcode">
 				<button type="button" class="button pfb-copy-icon" data-pfb-copy="{{.Shortcode}}" title="Copy shortcode"><span class="dashicons dashicons-admin-page" aria-hidden="true"></span><span class="pfb-copy-label screen-reader-text">Copy</span></button>
@@ -64,7 +64,7 @@
 				<span class="pfb-label">PDF</span>
 				<div class="pfb-file">
 					<span class="dashicons dashicons-pdf" aria-hidden="true"></span>
-					<span class="pfb-file-name" data-pfb-file>{{if .FileName}}{{.FileName}}{{else}}{{.PDFURL}}{{end}}</span>
+					<span class="pfb-file-name" data-pfb-file translate="no">{{if .FileName}}{{.FileName}}{{else}}{{.PDFURL}}{{end}}</span>
 					<button type="button" class="button" data-pfb-replace>Replace PDF</button>
 				</div>
 			</div>

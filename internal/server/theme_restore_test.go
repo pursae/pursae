@@ -27,6 +27,15 @@ func newInstance(t *testing.T, srv *Server) *Server {
 	return s2
 }
 
+// forgetThemeFailure lets the next pass try slug again at once. activeTheme wakes the server's own
+// restore loop; a pass of it that read the old record would mark the theme as failed again after
+// forget, so this waits for that pass first.
+func forgetThemeFailure(s *Server, slug string) {
+	s.themeRestore.mu.Lock()
+	defer s.themeRestore.mu.Unlock()
+	s.themeRestore.forget(slug)
+}
+
 func themeRow(t *testing.T, srv *Server, slug string) (version, status, source, sha string) {
 	t.Helper()
 	if err := srv.store.Pool.QueryRow(context.Background(), `SELECT version, status, source, package_sha256 FROM themes WHERE slug = $1`, slug).
@@ -125,7 +134,7 @@ func TestThemeRestoreOnNewInstance(t *testing.T) {
 	hub.mu.Lock()
 	delete(hub.themeLib.list[0].zips, "1.0.0")
 	hub.mu.Unlock()
-	s3.themeRestore.forget(slug)
+	forgetThemeFailure(s3, slug)
 	s3.restoreThemePackages(ctx, "")
 	if themeBySlug(slug) != nil {
 		t.Fatal("a fallback package with a different digest was installed")
@@ -141,7 +150,7 @@ func TestThemeRestoreOnNewInstance(t *testing.T) {
 	if _, err := srv.store.Pool.Exec(ctx, `UPDATE themes SET package_sha256 = $2 WHERE slug = $1`, slug, sha11); err != nil {
 		t.Fatal(err)
 	}
-	s3.themeRestore.forget(slug)
+	forgetThemeFailure(s3, slug)
 	s3.restoreThemePackages(ctx, "")
 	if th := themeBySlug(slug); th == nil || th.Version != "1.1.0" {
 		t.Fatalf("matching fallback: %+v", th)

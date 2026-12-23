@@ -23,7 +23,7 @@
 		<th scope="row"><label for="parent">{{.Labels.ParentLabel}}</label></th>
 		<td><select name="parent" id="parent" class="postform" aria-describedby="parent-description">
 			<option value="-1">None</option>
-			{{range .All}}<option class="level-{{.Depth}}" value="{{.ID}}"{{if eq .ID $.Data.Term.ParentID}} selected="selected"{{end}}>{{repeat "&nbsp;&nbsp;&nbsp;" .Depth | safe}}{{.Name}}</option>{{end}}
+			{{range .All}}<option class="level-{{.Depth}}" value="{{.ID}}"{{if eq .ID $.Data.Term.ParentID}} selected="selected"{{end}} translate="no">{{repeat "&nbsp;&nbsp;&nbsp;" .Depth | safe}}{{.Name}}</option>{{end}}
 		</select>
 		<p class="description" id="parent-description">{{if eq .Labels.Tax "category"}}Categories, unlike tags, can have a hierarchy. You might have a Jazz category, and under that have children categories for Bebop and Big Band. Totally optional.{{else}}Assign a parent term to create a hierarchy. The term Jazz, for example, would be the parent of Bebop and Big Band.{{end}}</p></td>
 	</tr>{{end}}

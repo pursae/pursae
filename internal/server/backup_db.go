@@ -42,6 +42,15 @@ type bmgrSchema struct {
 
 func (sc *bmgrSchema) has(t string) bool { _, ok := sc.Columns[t]; return ok }
 
+// columnNames are the columns of t, as the manifest lists them.
+func (sc *bmgrSchema) columnNames(t string) []string {
+	cols := make([]string, 0, len(sc.Columns[t]))
+	for _, c := range sc.Columns[t] {
+		cols = append(cols, c.Name)
+	}
+	return cols
+}
+
 // bmgrLoadSchema reads tables, columns, foreign keys and sequence columns.
 func bmgrLoadSchema(ctx context.Context, q db.Reader) (*bmgrSchema, error) {
 	return bmgrLoadSchemaExcept(ctx, q, bmgrNever)
@@ -132,8 +141,8 @@ func (sc *bmgrSchema) userFilters(set map[string]bool) map[string]string {
 }
 
 // bmgrExportTable streams one table as JSON lines into w and returns the row count. where, when
-// non-empty, takes the user ids as $1.
-func bmgrExportTable(ctx context.Context, tx pgx.Tx, table, where string, ids []int64, noSettings []string, w io.Writer) (int64, error) {
+// non-empty, takes arg (the user ids, a part's post types) as $1.
+func bmgrExportTable(ctx context.Context, tx pgx.Tx, table, where string, arg any, noSettings []string, w io.Writer) (int64, error) {
 	row, err := db.RowJSONSQL(ctx, tx, table, "t")
 	if err != nil {
 		return 0, err
@@ -142,7 +151,7 @@ func bmgrExportTable(ctx context.Context, tx pgx.Tx, table, where string, ids []
 	var args []any
 	if where != "" {
 		q += ` WHERE ` + where
-		args = append(args, ids)
+		args = append(args, arg)
 	}
 	if table == "settings" {
 		if where == "" {
@@ -190,9 +199,25 @@ type bmgrRestoreOpts struct {
 	// AllSettings replaces every option, this site's own (bmgrKeepSettings) included: a conversion
 	// moves the same site to another database (db_convert.go).
 	AllSettings bool
+	// NewSite is a restore on a server without a site: it gets the archive's address (bmgrKeepNewSite).
+	NewSite bool
+	// Merge are the parts whose posts and terms go into the content tables next to the site's own
+	// (backup_content.go); empty when the content tables themselves are in Tables.
+	Merge []*bmgrContentMerge
+	// Repaired reports the rows of a partial restore that point at something this site does not have:
+	// n rows of fk.Child were left out (ON DELETE CASCADE), or lost the link in fk.Col.
+	Repaired func(fk bmgrFK, n int64)
 	// UsersOnly marks an archive of chosen users (by role or by account): its users are merged into
 	// this site's instead of replacing them (bmgrUserMerge).
 	UsersOnly bool
+}
+
+// keepSettings are the options the restore leaves as they are on this site.
+func (o bmgrRestoreOpts) keepSettings() []string {
+	if o.NewSite {
+		return bmgrKeepNewSite
+	}
+	return bmgrKeepSettings
 }
 
 // bmgrUserMerge is the restore of an archive that holds chosen users only. Replacing the users table
@@ -373,9 +398,15 @@ func bmgrRestoreDB(ctx context.Context, tx pgx.Tx, sc *bmgrSchema, o bmgrRestore
 	}
 	sort.Strings(tables)
 
+	merged := map[string]bool{} // the content tables some rows go into
+	if len(o.Merge) > 0 {
+		for _, t := range bmgrContentTables {
+			merged[t] = true
+		}
+	}
 	var touched []bmgrFK // every FK with a side in the set
 	for _, fk := range sc.FKs {
-		if o.Tables[fk.Child] || o.Tables[fk.Parent] {
+		if o.Tables[fk.Child] || o.Tables[fk.Parent] || merged[fk.Child] {
 			touched = append(touched, fk)
 		}
 	}
@@ -454,7 +485,7 @@ func bmgrRestoreDB(ctx context.Context, tx pgx.Tx, sc *bmgrSchema, o bmgrRestore
 			continue
 		}
 		if t == "settings" && !o.AllSettings {
-			if _, err := tx.Exec(ctx, `DELETE FROM `+tref(t)+` WHERE key <> ALL($1)`, bmgrKeepSettings); err != nil {
+			if _, err := tx.Exec(ctx, `DELETE FROM `+tref(t)+` WHERE key <> ALL($1)`, o.keepSettings()); err != nil {
 				return fmt.Errorf("clearing settings: %w", err)
 			}
 			continue
@@ -484,7 +515,7 @@ func bmgrRestoreDB(ctx context.Context, tx pgx.Tx, sc *bmgrSchema, o bmgrRestore
 	}
 	keep := map[string]bool{}
 	if !o.AllSettings {
-		for _, k := range bmgrKeepSettings {
+		for _, k := range o.keepSettings() {
 			keep[k] = true
 		}
 	}
@@ -518,7 +549,7 @@ func bmgrRestoreDB(ctx context.Context, tx pgx.Tx, sc *bmgrSchema, o bmgrRestore
 		// cannot write one of this site's own options.
 		var skipKeys []string
 		if t == "settings" && !o.AllSettings {
-			skipKeys = bmgrKeepSettings
+			skipKeys = o.keepSettings()
 		}
 		sc2 := bufio.NewReaderSize(r, 1<<20)
 		batch := make([]string, 0, 500)
@@ -589,6 +620,22 @@ func bmgrRestoreDB(ctx context.Context, tx pgx.Tx, sc *bmgrSchema, o bmgrRestore
 		}
 	}
 
+	// SQLite: the links kept across the restore come back where their parent did (the others stay
+	// as the key's rule left them), then the lifted triggers.
+	for i := len(relinks) - 1; i >= 0; i-- {
+		if err := relinks[i](ctx); err != nil {
+			return fmt.Errorf("restoring links: %w", err)
+		}
+	}
+	for _, mg := range o.Merge {
+		if err := bmgrMergeContent(ctx, tx, sc, mg, func(row map[string]json.RawMessage) (string, error) {
+			b, err := json.Marshal(row)
+			return rewrite(o.Reseal.line(string(b))), err
+		}); err != nil {
+			return err
+		}
+	}
+
 	// This site's address wins over the archive's.
 	if o.Tables["settings"] && o.NewURL != "" {
 		// kept rows were never deleted, but a site without them still gets its address.
@@ -599,9 +646,11 @@ func bmgrRestoreDB(ctx context.Context, tx pgx.Tx, sc *bmgrSchema, o bmgrRestore
 		}
 	}
 
-	// Content whose author was not restored goes to the administrator running the restore.
-	if o.Tables["posts"] && !o.Tables["users"] && o.Me > 0 {
-		if _, err := tx.Exec(ctx, `UPDATE posts SET author_id = $1 WHERE author_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM users u WHERE u.id = posts.author_id)`, o.Me); err != nil {
+	// Content whose author was not restored goes to the administrator running the restore (chosen users
+	// leave that account in place too).
+	if (o.Tables["posts"] || merged["posts"]) && (!o.Tables["users"] || merge != nil) && o.Me > 0 {
+		if _, err := tx.Exec(ctx, `UPDATE posts SET author_id = $1 WHERE author_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM users u WHERE u.id = posts.author_id)
+			AND EXISTS (SELECT 1 FROM users me WHERE me.id = $1)`, o.Me); err != nil {
 			return err
 		}
 	}
@@ -614,25 +663,30 @@ func bmgrRestoreDB(ctx context.Context, tx pgx.Tx, sc *bmgrSchema, o bmgrRestore
 			tref(fk.Parent) + ` p WHERE p.` + pgx.Identifier{fk.ParentCol}.Sanitize() + ` = c.` + pgx.Identifier{fk.Col}.Sanitize() + `)`
 		switch {
 		case fk.Rule == 'n' || (fk.Rule != 'c' && fk.Nullable):
-			_, err := tx.Exec(ctx, `UPDATE `+tref(fk.Child)+` SET `+pgx.Identifier{fk.Col}.Sanitize()+` = NULL WHERE ctid IN (SELECT c.ctid`+orphan+`)`)
+			tag, err := tx.Exec(ctx, `UPDATE `+tref(fk.Child)+` SET `+pgx.Identifier{fk.Col}.Sanitize()+` = NULL WHERE ctid IN (SELECT c.ctid`+orphan+`)`)
 			if err != nil {
 				return fmt.Errorf("repairing %s.%s: %w", fk.Child, fk.Col, err)
 			}
+			if n := tag.RowsAffected(); n > 0 && o.Repaired != nil {
+				o.Repaired(fk, n)
+			}
 		case fk.Rule == 'c':
-			if _, err := tx.Exec(ctx, `DELETE FROM `+tref(fk.Child)+` WHERE ctid IN (SELECT c.ctid`+orphan+`)`); err != nil {
+			tag, err := tx.Exec(ctx, `DELETE FROM `+tref(fk.Child)+` WHERE ctid IN (SELECT c.ctid`+orphan+`)`)
+			if err != nil {
 				return fmt.Errorf("repairing %s.%s: %w", fk.Child, fk.Col, err)
+			}
+			if n := tag.RowsAffected(); n > 0 && o.Repaired != nil {
+				o.Repaired(fk, n)
 			}
 		}
 	}
 
-	// SQLite: the links kept across the restore come back where their parent did (the others stay
-	// as the key's rule left them), then the lifted triggers.
-	for i := len(relinks) - 1; i >= 0; i-- {
-		if err := relinks[i](ctx); err != nil {
-			return fmt.Errorf("restoring links: %w", err)
+	// The keys lifted for the restore come back in their original form (validated: orphans were just repaired).
+	if len(bridges) > 0 && len(merged) > 0 { // a table with checks still waiting cannot be altered
+		if _, err := tx.Exec(ctx, `SET CONSTRAINTS ALL IMMEDIATE`); err != nil {
+			return fmt.Errorf("the restored data breaks a relation: %w", err)
 		}
 	}
-	// The keys lifted for the restore come back in their original form (validated: orphans were just repaired).
 	for _, b := range bridges {
 		if _, err := tx.Exec(ctx, `ALTER TABLE `+bmgrQ(b.fk.Child)+` ADD CONSTRAINT `+pgx.Identifier{b.fk.Name}.Sanitize()+` `+b.def); err != nil {
 			return fmt.Errorf("restoring %s: %w", b.fk.Name, err)
@@ -640,11 +694,28 @@ func bmgrRestoreDB(ctx context.Context, tx pgx.Tx, sc *bmgrSchema, o bmgrRestore
 	}
 
 	// The next generated id must clear the restored ones.
-	for _, t := range tables {
+	numbered := tables
+	for _, t := range bmgrContentTables {
+		if merged[t] && !o.Tables[t] {
+			numbered = append(numbered, t)
+		}
+	}
+	for _, t := range numbered {
 		for _, col := range sc.Serials[t] {
 			if err := db.ResetSerial(ctx, tx, t, col); err != nil {
 				return fmt.Errorf("resetting the %s.%s sequence: %w", t, col, err)
 			}
+		}
+	}
+	// PostgreSQL: media takes its ids from the sequence of posts, which the reset moved to the largest
+	// post: the next upload would get the id of a file that exists. SQLite resets the two together.
+	if o.Tables["posts"] || o.Tables["media"] || merged["posts"] {
+		var top int64
+		if err := tx.QueryRow(ctx, `SELECT COALESCE(MAX(id), 0) FROM media`).Scan(&top); err != nil {
+			return err
+		}
+		if err := db.RaiseSerial(ctx, tx, "posts", "id", top); err != nil {
+			return fmt.Errorf("moving the id sequence of posts and media: %w", err)
 		}
 	}
 	// Sequences no column owns (the translation groups) as well (PostgreSQL; SQLite needs nothing).

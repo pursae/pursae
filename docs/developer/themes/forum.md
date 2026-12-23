@@ -438,7 +438,8 @@ at `/forums/new/` with `.Forum` nil.
 New Extra keys: `can_solve` (topic: the viewer may choose the answer), `untag` (lists), `preview`
 (new-topic, topic: the preview ran), `require_rules` (register), `change_token` (register, after
 sign-up: the "change the address" form's hidden field), `change_email` (verify: the logged-in member
-may change the address), `t`/`u`/`k`/`action`/`done`/`failed` (unsubscribe).
+may change the address), `t`/`u`/`k`/`action`/`done`/`failed` (unsubscribe), `digest` (register, account: offer
+the weekly digest; unsubscribe: the link is about the digest, not a topic).
 
 ### New fields of the data types
 
@@ -504,9 +505,9 @@ All return nil (or zero values) while the plugin is off.
 | `reply` | adds `notify=1` (follow), `preview=1` (render, save nothing) | |
 | `new_topic` | adds `forum` (id; required at `/forums/new/`), `tags`, `notify`, `preview=1`, `draft=1` | |
 | `draft_delete` | — (posts to the new-topic URL) | |
-| `register` | adds `rules` (required when `.Extra.require_rules`), `digest` | visitors |
+| `register` | adds `rules` (required when `.Extra.require_rules`), `digest` (only when `.Extra.digest`) | visitors |
 | `change_email` | `user_email`, and `change_token` + `old_email` when logged out; `_wpnonce` = `.AuthNonce`; posts to `.Extra.verify` | unconfirmed accounts |
-| `account` | adds `digest_shown=1` and `digest` | members |
+| `account` | adds `digest_shown=1` and `digest` (only when `.Extra.digest`) | members |
 
 A theme without JavaScript gets every feature. The plugin's `forum.js` (loaded on forum views) only
 sends the view beacon, refreshes the online counts and sends likes without a reload; it reads

@@ -12,6 +12,7 @@
 import type { ReactNode } from 'react'
 import type { LocalStyles } from './localStyles'
 import type { DocState, PageSettings, PartChoice } from './types'
+import type { LucideIcon } from 'lucide-react'
 import type { DynContext, PluginWidgetInfo, TemplateBoot } from './dynamic/types'
 
 /* ---------- Local persistence (used by the standalone host) ---------- */
@@ -123,7 +124,29 @@ export interface NavItem {
   disabled?: boolean
 }
 
+/** A page or post a link can go to; `url` is a path on this site, or the full address of another one. */
+export interface LinkTarget {
+  title: string
+  url: string
+}
+
+/** A published popup a link can open. */
+export interface PopupChoice {
+  id: number
+  title: string
+}
+
 /* ---------- The host ---------- */
+
+/** An entry of the command search that belongs to the host. words: other names it is found by. */
+export interface HostCommand {
+  id: string
+  label: string
+  hint?: string
+  words?: string
+  icon: LucideIcon
+  run: () => void
+}
 
 export interface BuilderHost {
   /** The stored document, unvalidated (the builder runs it through normalizeDoc); null = start fresh. */
@@ -176,6 +199,10 @@ export interface BuilderHost {
   themeParts?: boolean
   /** The published header and footer templates a page may pick instead of the conditions' winner (patch 0047). */
   partChoices?: PartChoice[]
+  /** Pages and posts of the site by name, for the link fields; absent = no search is offered. */
+  searchContent?(query: string): Promise<LinkTarget[]>
+  /** The site's published popups, which a link can open. */
+  popups?: PopupChoice[]
   /**
    * Whether this user may change the site's global classes (patch 0049); applying an existing class
    * to an element needs no more than editing the page.
@@ -208,6 +235,8 @@ export interface BuilderHost {
    * the host's site settings. close() closes the menu.
    */
   menuExtra?(close: () => void): ReactNode
+  /** The host's commands for the command search (⌘K): what its menu rows open, read when the search opens. */
+  commands?(): HostCommand[]
   /**
    * WordPress status of the document when the editor opened (publish, future, pending, private,
    * draft, auto-draft). Absent = unknown: the top bar labels the page by unpublished changes only.

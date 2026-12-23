@@ -13,6 +13,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"wpgo/internal/i18n"
 	"wpgo/internal/store"
 )
 
@@ -189,12 +190,12 @@ var bkCostTypes = append([]gooOpt{{"custom", "Date range"}, {"months", "Range of
 	{"persons", "Person count"}, {"blocks", "Block count"}}, bkRuleTypes[4:]...)
 var bkMods = []gooOpt{{"plus", "+"}, {"minus", "-"}, {"times", "&times;"}, {"divide", "&divide;"}, {"equals", "="}}
 
-func bkCostRow(r bkCostRule) string {
+func bkCostRow(s *Server, r bkCostRule) string {
 	return `<tr><td>` + bkSelectName("wc_booking_pricing_type[]", r.Type, bkCostTypes) + `</td>` +
 		`<td><input type="text" name="wc_booking_pricing_from[]" value="` + html.EscapeString(r.From) + `" placeholder="From" size="10"></td>` +
 		`<td><input type="text" name="wc_booking_pricing_to[]" value="` + html.EscapeString(r.To) + `" placeholder="To" size="10"></td>` +
-		`<td>` + bkSelectName("wc_booking_pricing_base_cost_modifier[]", r.BaseMod, bkMods) + `<input type="text" name="wc_booking_pricing_base_cost[]" value="` + gxFmt(r.BaseCost) + `" size="6" class="wc_input_price"></td>` +
-		`<td>` + bkSelectName("wc_booking_pricing_cost_modifier[]", r.Mod, bkMods) + `<input type="text" name="wc_booking_pricing_cost[]" value="` + gxFmt(r.Cost) + `" size="6" class="wc_input_price"></td>` +
+		`<td>` + bkSelectName("wc_booking_pricing_base_cost_modifier[]", r.BaseMod, bkMods) + `<input type="text" name="wc_booking_pricing_base_cost[]" value="` + s.gooAmountInput(r.BaseCost, -1) + `" size="6" class="wc_input_price"></td>` +
+		`<td>` + bkSelectName("wc_booking_pricing_cost_modifier[]", r.Mod, bkMods) + `<input type="text" name="wc_booking_pricing_cost[]" value="` + s.gooAmountInput(r.Cost, -1) + `" size="6" class="wc_input_price"></td>` +
 		`<td class="remove"><a href="#" class="button" data-action="remove" data-target="tr">&times;</a></td></tr>`
 }
 
@@ -202,14 +203,14 @@ func bkPanelCosts(s *Server, c *gin.Context, p *gooProduct) template.HTML {
 	k := bkConfOf(p)
 	var b strings.Builder
 	b.WriteString(`<div class="options_group">`)
-	b.WriteString(bkField("Base cost", "_wc_booking_cost", bkInput("_wc_booking_cost", "text", gxFmt(k.BaseCost), ` class="wc_input_price"`), "One-off cost for the booking as a whole."))
-	b.WriteString(bkField("Block cost", "_wc_booking_block_cost", bkInput("_wc_booking_block_cost", "text", gxFmt(k.BlockCost), ` class="wc_input_price"`), "This is the cost per block booked. All other costs (for resources and persons) are added to this."))
-	b.WriteString(bkField("Display cost", "_wc_display_cost", bkInput("_wc_display_cost", "text", map[bool]string{true: gxFmt(k.DisplayCost), false: ""}[k.DisplayCost > 0], ` class="wc_input_price"`), "The cost is displayed to the user on the frontend. Leave blank to have it calculated for you. If a booking has varying costs, this will be prefixed with the word &quot;from:&quot;."))
+	b.WriteString(bkField("Base cost", "_wc_booking_cost", bkInput("_wc_booking_cost", "text", s.gooAmountInput(k.BaseCost, -1), ` class="wc_input_price"`), "One-off cost for the booking as a whole."))
+	b.WriteString(bkField("Block cost", "_wc_booking_block_cost", bkInput("_wc_booking_block_cost", "text", s.gooAmountInput(k.BlockCost, -1), ` class="wc_input_price"`), "This is the cost per block booked. All other costs (for resources and persons) are added to this."))
+	b.WriteString(bkField("Display cost", "_wc_display_cost", bkInput("_wc_display_cost", "text", map[bool]string{true: s.gooAmountInput(k.DisplayCost, -1), false: ""}[k.DisplayCost > 0], ` class="wc_input_price"`), "The cost is displayed to the user on the frontend. Leave blank to have it calculated for you. If a booking has varying costs, this will be prefixed with the word &quot;from:&quot;."))
 	b.WriteString(`</div><div class="options_group wc_booking_pricing"><table class="widefat" id="bk-pricing-rules"><thead><tr><th>Range type</th><th>From</th><th>To</th><th>Base cost</th><th>Block cost</th><th></th></tr></thead><tbody>`)
 	for _, r := range k.CostRules {
-		b.WriteString(bkCostRow(r))
+		b.WriteString(bkCostRow(s, r))
 	}
-	b.WriteString(`</tbody></table><p><template id="bk-pricing-rule-template">` + bkCostRow(bkCostRule{Type: "custom"}) + `</template><a href="#" class="button add_row" ` + bkAddRow("bk-pricing-rule-template", "bk-pricing-rules") + `>Add Range</a></p></div>`)
+	b.WriteString(`</tbody></table><p><template id="bk-pricing-rule-template">` + bkCostRow(s, bkCostRule{Type: "custom"}) + `</template><a href="#" class="button add_row" ` + bkAddRow("bk-pricing-rule-template", "bk-pricing-rules") + `>Add Range</a></p></div>`)
 	return template.HTML(b.String())
 }
 
@@ -217,9 +218,10 @@ func bkSaveCosts(s *Server, c *gin.Context, p *gooProduct) {
 	if p.Meta == nil {
 		p.Meta = map[string]any{}
 	}
-	bkSetMeta(p, "cost", gxAtof(c.PostForm("_wc_booking_cost")))
-	bkSetMeta(p, "block_cost", gxAtof(c.PostForm("_wc_booking_block_cost")))
-	p.Meta["_wc_display_cost"] = gxAtof(c.PostForm("_wc_display_cost"))
+	f := s.gooPanelAmounts(c)
+	bkSetMeta(p, "cost", f.num("Base cost", c.PostForm("_wc_booking_cost")))
+	bkSetMeta(p, "block_cost", f.num("Block cost", c.PostForm("_wc_booking_block_cost")))
+	p.Meta["_wc_display_cost"] = f.num("Display cost", c.PostForm("_wc_display_cost"))
 	types, froms, tos := c.PostFormArray("wc_booking_pricing_type[]"), c.PostFormArray("wc_booking_pricing_from[]"), c.PostFormArray("wc_booking_pricing_to[]")
 	bmods, bcosts := c.PostFormArray("wc_booking_pricing_base_cost_modifier[]"), c.PostFormArray("wc_booking_pricing_base_cost[]")
 	mods, costs := c.PostFormArray("wc_booking_pricing_cost_modifier[]"), c.PostFormArray("wc_booking_pricing_cost[]")
@@ -234,17 +236,17 @@ func bkSaveCosts(s *Server, c *gin.Context, p *gooProduct) {
 		if at(froms) == "" && at(tos) == "" {
 			continue
 		}
-		rules = append(rules, map[string]any{"type": t, "from": at(froms), "to": at(tos), "base_modifier": at(bmods), "base_cost": gxAtof(at(bcosts)),
-			"modifier": at(mods), "cost": gxAtof(at(costs))})
+		rules = append(rules, map[string]any{"type": t, "from": at(froms), "to": at(tos), "base_modifier": at(bmods), "base_cost": f.num("Base cost", at(bcosts)),
+			"modifier": at(mods), "cost": f.num("Block cost", at(costs))})
 	}
 	bkSetMeta(p, "pricing", rules)
 	bkSyncPrice(p)
 }
 
-func bkPersonRow(pt bkPersonType) string {
+func bkPersonRow(s *Server, pt bkPersonType) string {
 	return `<tr><td><input type="hidden" name="person_id[]" value="` + html.EscapeString(pt.ID) + `"><input type="text" name="person_name[]" value="` + html.EscapeString(pt.Name) + `" placeholder="Person Type Name"></td>` +
-		`<td><input type="text" name="person_cost[]" value="` + gxFmt(pt.BaseCost) + `" size="6" class="wc_input_price"></td>` +
-		`<td><input type="text" name="person_block_cost[]" value="` + gxFmt(pt.BlockCost) + `" size="6" class="wc_input_price"></td>` +
+		`<td><input type="text" name="person_cost[]" value="` + s.gooAmountInput(pt.BaseCost, -1) + `" size="6" class="wc_input_price"></td>` +
+		`<td><input type="text" name="person_block_cost[]" value="` + s.gooAmountInput(pt.BlockCost, -1) + `" size="6" class="wc_input_price"></td>` +
 		`<td><input type="text" name="person_description[]" value="` + html.EscapeString(pt.Description) + `"></td>` +
 		`<td><input type="number" name="person_min[]" value="` + strconv.Itoa(pt.Min) + `" min="0" style="width:60px"></td>` +
 		`<td><input type="number" name="person_max[]" value="` + map[bool]string{true: strconv.Itoa(pt.Max), false: ""}[pt.Max > 0] + `" min="0" style="width:60px"></td>` +
@@ -264,10 +266,10 @@ func bkPanelPersons(s *Server, c *gin.Context, p *gooProduct) template.HTML {
 	b.WriteString(`</div><div class="options_group persons-types"><table class="widefat" id="bk-person-types"><thead><tr><th>Person Type Name</th><th>Base Cost</th><th>Block Cost</th><th>Description</th><th>Min</th><th>Max</th><th></th></tr></thead><tbody>`)
 	if k.HasPersonTypes {
 		for _, pt := range k.PersonTypes {
-			b.WriteString(bkPersonRow(pt))
+			b.WriteString(bkPersonRow(s, pt))
 		}
 	}
-	b.WriteString(`</tbody></table><p><template id="bk-person-type-template">` + bkPersonRow(bkPersonType{Name: "Person"}) + `</template><a href="#" class="button add_row" ` + bkAddRow("bk-person-type-template", "bk-person-types") + `>Add Person Type</a></p></div>`)
+	b.WriteString(`</tbody></table><p><template id="bk-person-type-template">` + bkPersonRow(s, bkPersonType{Name: "Person"}) + `</template><a href="#" class="button add_row" ` + bkAddRow("bk-person-type-template", "bk-person-types") + `>Add Person Type</a></p></div>`)
 	return template.HTML(b.String())
 }
 
@@ -280,6 +282,7 @@ func bkSavePersons(s *Server, c *gin.Context, p *gooProduct) {
 	}
 	bkSetMeta(p, "min_persons_group", float64(max(gxAtoi(c.PostForm("_wc_booking_min_persons_group")), 1)))
 	bkSetMeta(p, "max_persons_group", float64(gxAtoi(c.PostForm("_wc_booking_max_persons_group"))))
+	f := s.gooPanelAmounts(c)
 	ids, names, costs, bcosts := c.PostFormArray("person_id[]"), c.PostFormArray("person_name[]"), c.PostFormArray("person_cost[]"), c.PostFormArray("person_block_cost[]")
 	descs, mins, maxs := c.PostFormArray("person_description[]"), c.PostFormArray("person_min[]"), c.PostFormArray("person_max[]")
 	var types []any
@@ -297,8 +300,8 @@ func bkSavePersons(s *Server, c *gin.Context, p *gooProduct) {
 		if id == "" {
 			id = gooRandomKey(6)
 		}
-		types = append(types, map[string]any{"id": id, "name": strings.TrimSpace(n), "description": at(descs), "cost": gxAtof(at(costs)),
-			"block_cost": gxAtof(at(bcosts)), "min": float64(gxAtoi(at(mins))), "max": float64(gxAtoi(at(maxs)))})
+		types = append(types, map[string]any{"id": id, "name": strings.TrimSpace(n), "description": at(descs), "cost": f.num("Base Cost", at(costs)),
+			"block_cost": f.num("Block Cost", at(bcosts)), "min": float64(gxAtoi(at(mins))), "max": float64(gxAtoi(at(maxs)))})
 	}
 	p.Meta["_wc_booking_person_types"] = types
 	bkSyncPrice(p)
@@ -437,7 +440,7 @@ func (s *Server) bkAdminList(c *gin.Context) {
 	base := "/wp-admin/goocommerce?page=bookings&post_status=" + url.QueryEscape(status) + "&filter_bookings=" + c.Query("filter_bookings") + "&m=" + url.QueryEscape(month)
 	b.WriteString(gxPagination(base, page, total, per) + `<br class="clear"></div></form>`)
 	b.WriteString(`<table class="wp-list-table widefat fixed striped posts"><thead><tr><th scope="col" class="manage-column column-booking_status">Status</th><th scope="col" class="manage-column column-booking_id column-primary">ID</th>` +
-		`<th scope="col">Booked Product</th><th scope="col">Resource</th><th scope="col"># of Persons</th><th scope="col">Booked By</th><th scope="col">Order</th><th scope="col">Start Date</th><th scope="col">End Date</th><th scope="col">Actions</th></tr></thead><tbody id="the-list">`)
+		`<th scope="col">Booked Product</th><th scope="col">Resource</th><th scope="col"># of Persons</th><th scope="col">Booked By</th><th scope="col" data-l10n="woocommerce">Order</th><th scope="col">Start Date</th><th scope="col">End Date</th><th scope="col">Actions</th></tr></thead><tbody id="the-list">`)
 	if len(list) == 0 {
 		b.WriteString(`<tr class="no-items"><td class="colspanchange" colspan="10">No Bookings found</td></tr>`)
 	}
@@ -503,7 +506,7 @@ func (s *Server) bkAdminQuick(c *gin.Context) {
 	}
 	to := map[string]string{"confirm": "confirmed", "cancel": "cancelled"}[c.Query("action")]
 	_ = s.bkSetStatus(ctx, b, to)
-	c.Redirect(http.StatusFound, "/wp-admin/goocommerce?page=bookings&goo-msg="+url.QueryEscape(fmt.Sprintf("Booking #%d is now %s.", b.ID, strings.ToLower(bkStatusLabel(to)))))
+	c.Redirect(http.StatusFound, "/wp-admin/goocommerce?page=bookings&goo-msg="+url.QueryEscape(i18n.Sprintf(s.__(c, "Booking #%s is now %s."), itoa64(b.ID), s.__(c, bkStatusLabel(to)))))
 }
 
 func (s *Server) bkAdminEdit(c *gin.Context) {
@@ -555,7 +558,13 @@ func (s *Server) bkAdminEdit(c *gin.Context) {
 			b.ResourceID, _ = strconv.ParseInt(c.PostForm("_booking_resource_id"), 10, 64)
 		}
 		if v := strings.TrimSpace(c.PostForm("_booking_cost")); v != "" {
-			b.Cost = gxAtof(v)
+			amount := s.gooAmounts(c)
+			cost := amount.num("Cost", v)
+			if msg := amount.refused(); msg != "" {
+				c.Redirect(http.StatusFound, "/wp-admin/goocommerce?page=bookings&action=edit&id="+itoa64(b.ID)+"&goo-error="+url.QueryEscape(msg))
+				return
+			}
+			b.Cost = cost
 		}
 		newStatus := c.PostForm("_booking_status")
 		if err := s.bkUpdate(ctx, b); err == nil && newStatus != "" {
@@ -612,7 +621,7 @@ func (s *Server) bkAdminEdit(c *gin.Context) {
 			row(html.EscapeString(conf.resourceLabel()), rs.String()+`</select>`)
 		}
 	}
-	row("Cost", `<input type="text" name="_booking_cost" value="`+gxFmt(b.Cost)+`" class="wc_input_price">`)
+	row("Cost", `<input type="text" name="_booking_cost" value="`+s.gooAmountInput(b.Cost, -1)+`" class="wc_input_price">`)
 	out.WriteString(`</tbody></table></div></div></div><p class="submit"><button type="submit" class="button button-primary">Save Booking</button></p></form>`)
 	s.gxAdminPage(c, "goo-ext-bookings", "bookings", fmt.Sprintf("Edit Booking #%d", b.ID), bkAdminHead("edit"), template.HTML(out.String()))
 }

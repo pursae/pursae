@@ -5,6 +5,7 @@ import (
 	"crypto/subtle"
 	"fmt"
 	"html"
+	"log"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -13,6 +14,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"wpgo/internal/store"
 	"wpgo/internal/wp"
 )
 
@@ -81,6 +83,8 @@ func (s *Server) gooFormField(f gooCheckoutField, value, countryFor string) stri
 		input = gooStateInput(f.Key, f.Key, countryFor, value, f.Label, "", required)
 	case "textarea":
 		input = `<textarea name="` + f.Key + `" class="input-text" id="` + f.Key + `" placeholder="` + gooEsc(f.Placeholder) + `" rows="2" cols="5"` + reqAttr + `>` + gooEsc(value) + `</textarea>`
+	case "select":
+		input = gooFieldSelect(f, value, reqAttr)
 	default:
 		typ := f.Type
 		if typ == "" {
@@ -88,7 +92,7 @@ func (s *Server) gooFormField(f gooCheckoutField, value, countryFor string) stri
 		}
 		input = `<input type="` + typ + `" class="input-text" name="` + f.Key + `" id="` + f.Key + `" placeholder="` + gooEsc(f.Placeholder) + `" value="` + gooEsc(value) + `" autocomplete="` + gooEsc(f.Autocomplete) + `"` + reqAttr + ` />`
 	}
-	return `<p class="` + strings.Join(classes, " ") + `" id="` + f.Key + `_field" data-priority="` + strconv.Itoa(f.Priority) + `"><label for="` + f.Key + `" class="">` + label +
+	return `<p class="` + strings.Join(classes, " ") + `" id="` + f.Key + `_field" data-priority="` + strconv.Itoa(f.Priority) + `"` + f.attrs() + `><label for="` + f.Key + `" class="">` + label +
 		`</label><span class="woocommerce-input-wrapper">` + input + `</span></p>`
 }
 
@@ -178,6 +182,7 @@ func (s *Server) gooCheckoutPageView(c *gin.Context, v gooCheckoutView) string {
 		b.WriteString(`<p class="return-to-shop"><a class="button wc-backward" href="` + gooEsc(s.gooShopURL(ctx)) + `">Return to shop</a></p></div>`)
 		return b.String()
 	}
+	s.gooDefaultPayment(c, cart)
 	checkoutURL := s.gooPageURL(ctx, "checkout")
 	if u == nil && s.gooOptBool("enable_checkout_login_reminder") && v.LoginReminder {
 		b.WriteString(`<div class="woocommerce-form-login-toggle"><div class="woocommerce-info" role="status">Returning customer? <a href="#" class="showlogin">Click here to login</a></div></div>`)
@@ -286,6 +291,29 @@ func (s *Server) gooReviewOrderHTML(c *gin.Context, cart *gooCart) string {
 	return b.String()
 }
 
+// gooDefaultPayment makes the method the page preselects the chosen one, so the totals on the page have
+// its fee (cash on delivery).
+func (s *Server) gooDefaultPayment(c *gin.Context, cart *gooCart) {
+	if !cart.NeedsPayment() {
+		return
+	}
+	sess, gws := s.gooSessionFor(c), s.gooAvailableGateways(c, cart)
+	for _, g := range gws {
+		if g.ID() == sess.Data.ChosenPayment {
+			return
+		}
+	}
+	if len(gws) == 0 {
+		return
+	}
+	old := sess.Data.ChosenPayment
+	sess.Data.ChosenPayment = gws[0].ID()
+	sess.touch()
+	if old == "cod" || sess.Data.ChosenPayment == "cod" {
+		cart.Calculate()
+	}
+}
+
 // gooPaymentHTML is payment.php with the place order button.
 func (s *Server) gooPaymentHTML(c *gin.Context, cart *gooCart) string {
 	ctx := c.Request.Context()
@@ -339,7 +367,7 @@ func (s *Server) gooPaymentHTML(c *gin.Context, cart *gooCart) string {
 			chk = ` checked="checked"`
 		}
 		b.WriteString(`<p class="form-row validate-required"><label class="woocommerce-form__label woocommerce-form__label-for-checkbox checkbox"><input type="checkbox" class="woocommerce-form__input woocommerce-form__input-checkbox input-checkbox" name="terms"` + chk + ` id="terms" />` +
-			` <span class="woocommerce-terms-and-conditions-checkbox-text">I have read and agree to the website <a href="` + gooEsc(s.links(ctx).Permalink(tp)) + `" class="woocommerce-terms-and-conditions-link" target="_blank">` + gooEsc(s.gooL10nText(ctx, "terms and conditions")) + `</a></span>&nbsp;<abbr class="required" title="required">*</abbr></label>` +
+			` ` + s.gooTermsTextHTML(c, tp) + `&nbsp;<abbr class="required" title="required">*</abbr></label>` +
 			`<input type="hidden" name="terms-field" value="1" /></p>`)
 	}
 	b.WriteString(`</div>`)
@@ -348,6 +376,19 @@ func (s *Server) gooPaymentHTML(c *gin.Context, cart *gooCart) string {
 	b.WriteString(`<input type="hidden" name="woocommerce-process-checkout-nonce" value="` + s.nonce(c, "woocommerce-process_checkout") + `" />`)
 	b.WriteString(`</div></div>`)
 	return b.String()
+}
+
+// gooTermsTextHTML is the text of the terms box, [terms] being the link to the page
+// (wc_terms_and_conditions_checkbox_text).
+func (s *Server) gooTermsTextHTML(c *gin.Context, tp *store.Post) string {
+	ctx := c.Request.Context()
+	link := `<a href="` + gooEsc(s.links(ctx).Permalink(tp)) + `" class="woocommerce-terms-and-conditions-link" target="_blank">` + gooEsc(s.gooL10nText(ctx, "terms and conditions")) + `</a>`
+	const open = `<span class="woocommerce-terms-and-conditions-checkbox-text"`
+	txt := strings.TrimSpace(s.gooOptString("checkout_terms_and_conditions_checkbox_text"))
+	if own := s.gooT(ctx, txt); txt != "" && (txt != gooTermsCheckbox || own != txt) { // the shop's text
+		return s.gooKeep(c, open+` translate="no">`+strings.ReplaceAll(wp.KsesPost(own), "[terms]", link)+`</span>`)
+	}
+	return open + `>` + strings.Replace(gooTermsCheckbox, "[terms]", link, 1) + `</span>`
 }
 
 // gooPrivacyText replaces [privacy_policy] with the privacy page link (wc_replace_policy_page_link_placeholders).
@@ -383,6 +424,7 @@ func gooCheckoutForm(c *gin.Context) url.Values {
 
 // gooUpdateOrderReview is WC_AJAX::update_order_review().
 func (s *Server) gooUpdateOrderReview(c *gin.Context) {
+	c.Set(gooReviewKey, true)
 	form := gooCheckoutForm(c)
 	if !s.checkNonceValue(c, form.Get("security"), "update-order-review") {
 		c.JSON(http.StatusOK, gin.H{"result": "failure", "messages": s.gooL10n(c, gooErrorList([]string{"Your session has expired. Please reload the page and try again."})), "reload": true})
@@ -394,6 +436,7 @@ func (s *Server) gooUpdateOrderReview(c *gin.Context) {
 		return
 	}
 	d := gooPostedCheckout(form)
+	s.gooReadExtraBilling(c.Request.Context(), form, d)
 	s.gooUpdateCustomerFromCheckout(c, d)
 	cart.Calculate()
 	frags := map[string]string{
@@ -426,6 +469,7 @@ func (s *Server) gooCheckoutPost(c *gin.Context) {
 	form := c.Request.PostForm
 	if form.Get("woocommerce_checkout_update_totals") != "" {
 		d := gooPostedCheckout(form)
+		s.gooReadExtraBilling(ctx, form, d)
 		s.gooUpdateCustomerFromCheckout(c, d)
 		s.gooRedirect(c, s.gooPageURL(ctx, "checkout"))
 		return
@@ -584,7 +628,7 @@ func (s *Server) gooOrderTotals(ctx context.Context, o *gooOrder) [][3]string {
 	}
 	total := price(o.Total)
 	if s.gooTaxEnabled() && incl && o.TotalTax > 0 {
-		total += ` <small class="includes_tax">(includes ` + price(o.TotalTax) + ` ` + s.gooTaxLabel() + `)</small>`
+		total += ` <small class="includes_tax">` + s.gooL10nf(ctx, "(includes %s)", s.gooTaxInTotal(o, price, func(l string) string { return gooEsc(s.gooL10nText(ctx, l)) })) + `</small>`
 	}
 	if refunded := s.gooTotalRefunded(ctx, o.ID); refunded > 0 {
 		total = `<del aria-hidden="true">` + price(o.Total) + `</del> <ins>` + price(o.Total-refunded) + `</ins>`
@@ -598,9 +642,13 @@ func (s *Server) gooOrderDetailsHTML(c *gin.Context, o *gooOrder, account bool) 
 	ctx := c.Request.Context()
 	var b strings.Builder
 	if o.IsPaid() || o.Status == "completed" {
-		if dl := s.gooDownloadsTable(c, s.gooOrderDownloads(c, o)); dl != "" {
+		if dl := s.gooDownloadsTable(s.gooOrderDownloads(ctx, o)); dl != "" {
 			b.WriteString(`<section class="woocommerce-order-downloads"><h2 class="woocommerce-order-downloads__title">Downloads</h2>` + dl + `</section>`)
 		}
+	}
+	b.WriteString(s.gooTrackingHTML(ctx, o))
+	if u := gooContractsURL(o); u != "" {
+		b.WriteString(`<p class="goo-contracts-link"><a href="` + gooEsc(u) + `">Download the contracts you accepted (PDF)</a></p>`)
 	}
 	b.WriteString(`<section class="woocommerce-order-details"><h2 class="woocommerce-order-details__title">Order details</h2>`)
 	b.WriteString(`<table class="woocommerce-table woocommerce-table--order-details shop_table order_details"><thead><tr><th class="woocommerce-table__product-name product-name">Product</th><th class="woocommerce-table__product-table product-total">Total</th></tr></thead><tbody>`)
@@ -609,6 +657,7 @@ func (s *Server) gooOrderDetailsHTML(c *gin.Context, o *gooOrder, account bool) 
 		if !s.gooOrderItemVisible(ctx, it, "order_details") {
 			continue
 		}
+		noteUserNames(ctx, it.Name)
 		name := gooEsc(it.Name)
 		pid := it.ProductID
 		if p, err := s.gooGetProduct(ctx, pid); err == nil && p.Status == "publish" {
@@ -621,6 +670,7 @@ func (s *Server) gooOrderDetailsHTML(c *gin.Context, o *gooOrder, account bool) 
 				m, _ := d.(map[string]any)
 				k, _ := m["key"].(string)
 				v, _ := m["value"].(string)
+				noteUserNames(ctx, k, v)
 				b.WriteString(`<li><strong class="wc-item-meta-label">` + gooEsc(k) + `:</strong> <p>` + gooEsc(v) + `</p></li>`)
 			}
 			b.WriteString(`</ul>`)
@@ -653,7 +703,7 @@ func (s *Server) gooOrderDetailsHTML(c *gin.Context, o *gooOrder, account bool) 
 	if ship {
 		b.WriteString(`<section class="woocommerce-columns woocommerce-columns--2 woocommerce-columns--addresses col2-set addresses"><div class="woocommerce-column woocommerce-column--1 woocommerce-column--billing-address col-1">`)
 	}
-	b.WriteString(`<h2 class="woocommerce-column__title">Billing address</h2><address>` + defaultStr(gooFrontFormatAddress(o.Billing), "N/A"))
+	b.WriteString(`<h2 class="woocommerce-column__title">Billing address</h2><address>` + defaultStr(gooFrontFormatAddress(ctx, o.Billing), "N/A") + gooOrderInvoiceHTML(o, false))
 	if o.Billing["phone"] != "" {
 		b.WriteString(`<p class="woocommerce-customer-details--phone">` + gooEsc(o.Billing["phone"]) + `</p>`)
 	}
@@ -662,7 +712,7 @@ func (s *Server) gooOrderDetailsHTML(c *gin.Context, o *gooOrder, account bool) 
 	}
 	b.WriteString(`</address>`)
 	if ship {
-		b.WriteString(`</div><div class="woocommerce-column woocommerce-column--2 woocommerce-column--shipping-address col-2"><h2 class="woocommerce-column__title">Shipping address</h2><address>` + gooFrontFormatAddress(o.Shipping))
+		b.WriteString(`</div><div class="woocommerce-column woocommerce-column--2 woocommerce-column--shipping-address col-2"><h2 class="woocommerce-column__title">Shipping address</h2><address>` + gooFrontFormatAddress(ctx, o.Shipping))
 		if o.Shipping["phone"] != "" {
 			b.WriteString(`<p class="woocommerce-customer-details--phone">` + gooEsc(o.Shipping["phone"]) + `</p>`)
 		}
@@ -740,8 +790,11 @@ func (s *Server) gooOrderPayHTML(c *gin.Context, id int64) string {
 		b.WriteString(`</ul>`)
 	}
 	b.WriteString(`<div class="form-row"><input type="hidden" name="woocommerce_pay" value="1" /><input type="hidden" name="order_id" value="` + itoa64(o.ID) + `" /><input type="hidden" name="key" value="` + gooEsc(o.OrderKey) + `" />`)
-	if s.gooTermsPage(c.Request.Context()) != nil {
-		b.WriteString(`<p class="form-row validate-required"><label class="woocommerce-form__label woocommerce-form__label-for-checkbox checkbox"><input type="checkbox" class="woocommerce-form__input woocommerce-form__input-checkbox input-checkbox" name="terms" id="terms" /> <span class="woocommerce-terms-and-conditions-checkbox-text">I have read and agree to the website terms and conditions</span>&nbsp;<abbr class="required" title="required">*</abbr></label><input type="hidden" name="terms-field" value="1" /></p>`)
+	if s.gooContractsOn() && gooContractsURL(o) == "" {
+		b.WriteString(string(s.gooContractsBox(c, o)))
+	}
+	if tp := s.gooTermsPage(ctx); tp != nil {
+		b.WriteString(`<p class="form-row validate-required"><label class="woocommerce-form__label woocommerce-form__label-for-checkbox checkbox"><input type="checkbox" class="woocommerce-form__input woocommerce-form__input-checkbox input-checkbox" name="terms" id="terms" /> ` + s.gooTermsTextHTML(c, tp) + `&nbsp;<abbr class="required" title="required">*</abbr></label><input type="hidden" name="terms-field" value="1" /></p>`)
 	}
 	b.WriteString(`<button type="submit" class="button alt" id="place_order" value="Pay for order" data-value="Pay for order">Pay for order</button>`)
 	b.WriteString(`<input type="hidden" name="woocommerce-pay-nonce" value="` + s.nonce(c, "woocommerce-pay") + `" /></div></div></form>`)
@@ -768,6 +821,19 @@ func (s *Server) gooPayPost(c *gin.Context) {
 		s.gooAddNotice(c, "error", "Please read and accept the terms and conditions to proceed with your order.")
 		s.gooRedirect(c, back)
 		return
+	}
+	if s.gooContractsOn() && gooContractsURL(o) == "" {
+		if c.PostForm(gooContractsField) == "" {
+			s.gooAddNotice(c, "error", gooContractsRequired)
+			s.gooRedirect(c, back)
+			return
+		}
+		if err := s.gooPDFSetMeta(ctx, o, s.gooContractsAccept(ctx, o)); err != nil {
+			log.Printf("goocommerce: order %d: storing the accepted contracts: %q", o.ID, err.Error())
+			s.gooAddNotice(c, "error", "There was an error processing your order. Please check for any charges in your payment method and review your order history before placing the order again.")
+			s.gooRedirect(c, back)
+			return
+		}
 	}
 	// The payment starts under the order's lock, from the order as stored now: a double-clicked Pay
 	// button (or two tabs) sends two requests, and the second must find the order paid instead of

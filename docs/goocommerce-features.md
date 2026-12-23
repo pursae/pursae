@@ -20,13 +20,13 @@ inventory like the other built-in plugin pages.
 
 ## Modules
 
-Fourteen modules sit on **Pursae Commerce › Extensions**, all off by default and grouped by category:
+Fifteen modules sit on **Pursae Commerce › Extensions**, all off by default and grouped by category:
 
 | Category | Modules |
 |----------|---------|
 | Merchandising | Product Bundles, Pre-Orders, Product Add-Ons, Product Compare, Quick View, Dynamic Pricing |
 | Store management | Bookings, PDF Invoices & Packing Slips |
-| Payments & checkout | Subscriptions, Gift Cards |
+| Payments & checkout | Subscriptions, Gift Cards, Sales contracts |
 | Shipping & delivery | Table Rate Shipping |
 | Customer engagement | Memberships, Points and Rewards, Wishlists |
 
@@ -41,6 +41,26 @@ address and switch the payment method (a gateway that renews without a stored ca
 or any gateway when manual renewals are accepted) on the My Account subscription page, and resubscribe to a cancelled or expired one (its products go back
 into the cart, without the sign-up fee or a new free trial). Store managers add a subscription by hand (Subscriptions › Add Subscription), edit addresses and line
 prices / quantities, add or remove line items (one line always stays), change the customer, and use "Process renewal" on the Edit Subscription screen.
+
+**Sales contracts** show two texts at the checkout, the pre-information form and the distance sales contract that Turkish
+law asks for, with a required box of their own. Switching the module on stores a sample in the site's language; customers
+see it only after **Ask for consent** is on. The sample is a starting point, not legal advice: have a lawyer check it. The
+texts take `{seller}`, `{buyer}`, `{buyer_name}`, `{buyer_email}`, `{buyer_phone}`, `{delivery_address}`, `{items}`,
+`{totals}`, `{order_total}`, `{payment_method}`, `{date}`, `{site_title}` and `{site_url}`; an opened text has what the form
+says at that moment. The accepted copy is order meta (`_goo_contracts`: time, consent, both texts), so later changes of the
+texts do not touch it; it is a PDF on the order screen, on the customer's order page and in the e-mails chosen. Orders the
+shop made ask on their payment page. The Store API lists the texts in `extensions.sales_contracts` of `/checkout` and takes
+an order only with `extensions.sales_contracts.accepted: true`. Privacy requests export the copy and erase it with the order.
+
+**PDF invoices** are written in the customer's language. Text with letters the standard PDF fonts lack (ğ, ş, ı, İ, ₺) is
+drawn with embedded Go fonts. **Not a tax invoice** prints that the document is for information only, for shops that
+issue e-Fatura / e-Arşiv elsewhere: Pursae has no connection to an e-invoice service.
+
+**Turkish invoice fields** (Settings › Accounts & Privacy, off by default) ask for individual or company, the identity
+number, the tax office and the tax number when the billing country is Turkey. They are order meta
+(`_billing_invoice_type`, `_billing_identity_number`, `_billing_tax_office`, `_billing_tax_number`) and, for customers with an
+account, user meta without the first underscore. E-mails and the order page show only the last four digits of an identity
+number. The Store API takes them in `billing_address` (`identity_number`, …).
 
 **Product Add-Ons details.** File uploads (`/?goo-ajax=addon_upload`) need the nonce printed on the product page
 (`goo-addon-upload`; a guest's same-site upload is accepted without a valid one, because a page from the page
@@ -107,13 +127,17 @@ is unpaid ends the subscription at once and cancels that order; reactivating a p
 payment back. An automatic renewal whose charge did not finish (the hourly job was cut off) is charged again on a
 later run.
 
-Guest checkout places at most 10 orders per 10 minutes from one address, and wrong gift card codes
+Guest checkout places at most 30 orders per 10 minutes from one address (Settings › Accounts & Privacy › Guest
+orders per address) and, whatever that setting says, waits after 10 failed attempts (a refused payment, sold out, a
+used-up coupon); attempts in progress count for both. When guests are refused, the Orders screen shows it for a day.
+Wrong gift card codes
 (balance check or applying one) are limited to 10 per 10 minutes per address (0.6.3+). A billing or
 shipping state given by name ("California") is turned into its code ("CA") before shipping and tax
 are calculated.
 
 A store theme may also ship demo content with a `goocommerce` section in `demo/demo.json` (products,
-reviews, coupons, shipping), imported with the rest of the demo. The package format is in
+reviews, coupons, shipping), imported with the rest of the demo. Removing the demo moves its products and
+coupons to the Trash and keeps every one you changed. The package format is in
 `docs/theme-package.md`.
 
 ## REST APIs
@@ -125,7 +149,9 @@ reviews, coupons, shipping), imported with the rest of the demo. The package for
 
 Both follow WooCommerce's JSON shapes, query parameters, error codes and headers, so clients written
 for WooCommerce work unchanged. A `wc/v3` batch request with `delete` items needs the resource's
-delete capability as well as the write one (0.6.3+).
+delete capability as well as the write one (0.6.3+). `DELETE customers/{id}` never deletes an administrator, and
+deleting an account that can write posts (an author, an editor) needs `reassign`: a user ID, or `false` to delete
+the posts too, as in `wp/v2/users`. Customers and subscribers need neither.
 
 ## Extension points
 
@@ -185,6 +211,34 @@ stock or allow backorders are not reserved.
 Coupon uses are claimed when the order is placed (0.6.3+), not when it is paid: with a single-use
 coupon only one of two simultaneous checkouts gets the discount, and the other stops before payment.
 The use is released again when the payment fails or the unpaid order is cancelled.
+
+## Order attribution
+
+**Settings › Advanced › Features › Order Attribution** (on by default) keeps the first marketing source of a
+visitor for 6 months and shows it in the order's "Order attribution" box: `utm_*` parameters, or the site the
+visitor came from (its address without the query string). A direct visit leaves nothing. A small script in the
+page does it, so it also works for pages from the page cache or a CDN, and campaign links are cached like any page.
+The cookie is `goo_order_attribution`. With Pursae Cookie active it belongs to **marketing**: it is written after
+the visitor accepts that category (a source is remembered only if the visitor decides on the page they landed on),
+deleted when it is refused or withdrawn, and listed in the cookie declaration. An order placed without that consent
+takes no source. Without a consent plugin it is written at once, as in WooCommerce.
+
+## Shipment tracking
+
+The order screen has a **Shipment tracking** box: carrier, tracking number, shipping date, and a checkbox that e-mails the
+number to the customer as a customer note. An order can have several parcels. The customer sees them on the order page
+(order received, My account) and in the order e-mails, with a link to the carrier's page. The data is kept in the order meta
+`_wc_shipment_tracking_items` in the shape of WooCommerce Shipment Tracking, so it is readable and writable as `meta_data`
+in `wc/v3/orders`; links other than http(s) are never shown.
+
+The carriers are a setting (Settings › Shipping › Shipping settings › Carriers), one per line: `Name | https://…{number}`.
+The default list has Turkish and international carriers. Their addresses were opened but **not** tested with real
+tracking numbers, and carriers change them: check the ones you use. PTT has no address that takes the number, so its link only
+opens the page.
+
+**Cash on delivery** can have an extra fee, with or without tax (Payments › Cash on delivery). It is added while the method
+is chosen at checkout. An order whose fee the customer has not seen yet is refused once, naming the new total. An order
+paid later through its payment link gets no fee.
 
 ## Known limits
 
@@ -309,6 +363,11 @@ outstanding balance) tabs appear in the Analytics menu while the module is switc
   every product meta key (subscription, booking, gift card and add-on settings, ...) is written as a `Meta: <key>` column
   (strings as they are, numbers, booleans, lists and objects as JSON); the importer maps `Meta: ` columns back (an empty cell
   leaves the stored value alone).
+- The importer reads WooCommerce's Turkish column titles as well as the English ones, and the site language's translations of
+  them. It finds the delimiter (comma, semicolon, tab, `|`) by itself unless one is typed, reads files saved in the Windows
+  character set of the country (windows-1254 on a Turkish site, else windows-1252), and takes `1.249` as 1249 where the store's
+  thousands separator is a dot. The mapping screen warns when no title was recognised; when no product was saved the
+  result says so instead of "Import complete!".
 - The importer downloads remote image URLs (http/https, public addresses only) into the Media Library; the source URL is kept
   in the attachment meta `_wc_attachment_source_url`, so the same URL is downloaded once. A URL that cannot be fetched or is
   not an image fails its row.

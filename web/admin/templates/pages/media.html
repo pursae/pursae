@@ -66,15 +66,15 @@
 	<thead>{{template "media-head" (dict "Top" true "Heads" .PluginHeads)}}</thead>
 	<tbody id="the-list">
 	{{range .Rows}}<tr id="post-{{.ID}}" class="author-self status-inherit">
-		<th scope="row" class="check-column">{{if .CanEdit}}<input type="checkbox" name="media[]" id="cb-select-{{.ID}}" value="{{.ID}}" /><label for="cb-select-{{.ID}}"><span class="screen-reader-text">Select {{.Title}}</span></label>{{end}}</th>
+		<th scope="row" class="check-column">{{if .CanEdit}}<input type="checkbox" name="media[]" id="cb-select-{{.ID}}" value="{{.ID}}" /><label for="cb-select-{{.ID}}"><span class="screen-reader-text">Select <span translate="no">{{.Title}}</span></span></label>{{end}}</th>
 		<td class="title column-title has-row-actions column-primary" data-colname="File">
-			<strong class="has-media-icon"><a href="{{.EditURL}}" aria-label="&#8220;{{.Title}}&#8221; (Edit)"><span class="media-icon {{if .IsIcon}}document-icon{{else}}image-icon{{end}}"><img width="{{if .IsIcon}}48{{else}}60{{end}}" height="{{if .IsIcon}}64{{else}}60{{end}}" src="{{.Thumb}}" class="attachment-60x60 size-60x60" alt="" decoding="async" loading="lazy" /></span>{{.Title}}</a>{{if .Private}} &mdash; <span class="post-state">Private</span>{{end}}</strong>
-			<p class="filename"><span class="screen-reader-text">File name: </span>{{.FileName}}</p>
+			<strong class="has-media-icon"><a href="{{.EditURL}}" aria-label="&#8220;{{.Title}}&#8221; (Edit)"><span class="media-icon {{if .IsIcon}}document-icon{{else}}image-icon{{end}}"><img width="{{if .IsIcon}}48{{else}}60{{end}}" height="{{if .IsIcon}}64{{else}}60{{end}}" src="{{.Thumb}}" class="attachment-60x60 size-60x60" alt="" decoding="async" loading="lazy" /></span><span translate="no">{{.Title}}</span></a>{{if .Private}} &mdash; <span class="post-state">Private</span>{{end}}</strong>
+			<p class="filename"><span class="screen-reader-text">File name: </span><span translate="no">{{.FileName}}</span></p>
 			<div class="row-actions">{{if .CanEdit}}<span class="edit"><a href="{{.EditURL}}" aria-label="Edit &#8220;{{.Title}}&#8221;">Edit</a> | </span><span class="replace"><a href="{{.EditURL}}#wpgo-replace-media" aria-label="Replace the file of &#8220;{{.Title}}&#8221;">Replace</a> | </span><span class="private"><a href="{{.PrivateURL}}">{{if .Private}}Make public{{else}}Make private{{end}}</a> | </span><span class="delete"><a href="{{.DeleteURL}}" class="submitdelete aria-button-if-js" data-confirm="You are about to permanently delete these items from your site.&#10;This action cannot be undone.&#10;'Cancel' to stop, 'OK' to delete." aria-label="Delete &#8220;{{.Title}}&#8221; permanently" role="button">Delete Permanently</a> | </span>{{end}}<span class="view"><a href="{{.ViewURL}}" aria-label="View &#8220;{{.Title}}&#8221;" rel="bookmark">View</a> | </span><span class="copy"><span class="copy-to-clipboard-container"><button type="button" class="button-link copy-attachment-url media-library" data-clipboard-text="{{.FileURL}}" aria-label="Copy &#8220;{{.Title}}&#8221; URL to clipboard">Copy URL</button><span class="success hidden" aria-hidden="true">Copied!</span></span> | </span><span class="download"><a href="{{.FileURL}}" aria-label="Download &#8220;{{.Title}}&#8221;" download>Download file</a></span></div>
 			<button type="button" class="toggle-row"><span class="screen-reader-text">Show more details</span></button>
 		</td>
-		<td class="author column-author" data-colname="Author"><a href="{{.AuthorURL}}">{{.Author}}</a></td>
-		<td class="parent column-parent" data-colname="Uploaded to">{{if .ParentTitle}}<strong><a href="{{.ParentURL}}">{{.ParentTitle}}</a></strong>{{else}}(Unattached){{end}}</td>
+		<td class="author column-author" data-colname="Author"><a href="{{.AuthorURL}}" translate="no">{{.Author}}</a></td>
+		<td class="parent column-parent" data-colname="Uploaded to">{{if .ParentTitle}}<strong><a href="{{.ParentURL}}" translate="no">{{.ParentTitle}}</a></strong>{{else}}(Unattached){{end}}</td>
 		{{range .PluginCols}}{{.}}{{end}}
 		<td class="comments column-comments" data-colname="Comments"><div class="post-com-count-wrapper"><span aria-hidden="true">&#8212;</span><span class="screen-reader-text">No comments</span></div></td>
 		<td class="date column-date" data-colname="Date">{{.Date}}</td>
@@ -165,7 +165,7 @@
 	<div class="inside"><div id="edit-slug-box" class="hide-if-no-js"><strong>Permalink:</strong> <span id="sample-permalink"><a href="{{.ViewURL}}">{{.ViewURL}}</a></span></div></div></div>
 	<div class="wp_attachment_holder wp-clearfix">
 		<div class="wp_attachment_image wp-clearfix" id="media-head-{{.A.ID}}">
-			{{if .IsImage}}<p id="thumbnail-head-{{.A.ID}}"><img class="thumbnail" src="{{.Preview}}" style="max-width:100%" alt="" /></p>{{else}}<p><a href="{{.FileURL}}">{{.FileName}}</a></p>{{end}}
+			{{if .IsImage}}<p id="thumbnail-head-{{.A.ID}}"><img class="thumbnail" src="{{.Preview}}" style="max-width:100%" alt="" /></p>{{else}}<p><a href="{{.FileURL}}" translate="no">{{.FileName}}</a></p>{{end}}
 		</div>
 	</div>
 	<div class="wp_attachment_details edit-form-section">
@@ -191,7 +191,7 @@
 			<div class="misc-pub-section misc-pub-attachment"><label for="attachment_url">File URL:</label><input type="text" class="widefat urlfield" readonly="readonly" name="attachment_url" id="attachment_url" value="{{.FileURL}}" />
 				<span class="copy-to-clipboard-container"><button type="button" class="button copy-attachment-url edit-media" data-clipboard-target="#attachment_url">Copy URL to clipboard</button><span class="success hidden" aria-hidden="true">Copied!</span></span></div>
 			<div class="misc-pub-section misc-pub-download"><a href="{{.FileURL}}" download>Download file</a></div>
-			<div class="misc-pub-section misc-pub-filename">File name: <strong>{{.FileName}}</strong></div>
+			<div class="misc-pub-section misc-pub-filename">File name: <strong translate="no">{{.FileName}}</strong></div>
 			<div class="misc-pub-section misc-pub-filetype">File type: <strong>{{.FileType}}</strong></div>
 			<div class="misc-pub-section misc-pub-filesize">File size: <strong>{{.FileSize}}</strong></div>
 			{{if .Dimensions}}<div class="misc-pub-section misc-pub-dimensions">Dimensions: <strong>{{.Dimensions}}</strong></div>{{end}}

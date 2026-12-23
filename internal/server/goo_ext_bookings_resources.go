@@ -301,10 +301,10 @@ func (s *Server) gooBkSlotsAll(ctx context.Context, p *gooProduct, c *bkConf, da
 
 // Product panel -------------------------------------------------------------------------------------
 
-func gxbResRow(id int64, name string, base, block float64) string {
+func gxbResRow(s *Server, id int64, name string, base, block float64) string {
 	return `<tr><td><input type="hidden" name="resource_id[]" value="` + itoa64(id) + `"><strong>` + html.EscapeString(name) + `</strong> <small>#` + itoa64(id) + `</small></td>` +
-		`<td><input type="text" name="resource_base_cost[]" value="` + gxFmt(base) + `" size="6" class="wc_input_price"></td>` +
-		`<td><input type="text" name="resource_block_cost[]" value="` + gxFmt(block) + `" size="6" class="wc_input_price"></td>` +
+		`<td><input type="text" name="resource_base_cost[]" value="` + s.gooAmountInput(base, -1) + `" size="6" class="wc_input_price"></td>` +
+		`<td><input type="text" name="resource_block_cost[]" value="` + s.gooAmountInput(block, -1) + `" size="6" class="wc_input_price"></td>` +
 		`<td class="remove"><a href="#" class="button" data-action="remove" data-target="tr">&times;</a></td></tr>`
 }
 
@@ -328,7 +328,7 @@ func gooBkPanelResources(s *Server, c *gin.Context, p *gooProduct) template.HTML
 		if !ok {
 			continue
 		}
-		b.WriteString(gxbResRow(pr.ID, n, pr.BaseCost, pr.BlockCost))
+		b.WriteString(gxbResRow(s, pr.ID, n, pr.BaseCost, pr.BlockCost))
 	}
 	b.WriteString(`</tbody></table><p>`)
 	if len(all) == 0 {
@@ -340,7 +340,7 @@ func gooBkPanelResources(s *Server, c *gin.Context, p *gooProduct) template.HTML
 		}
 		b.WriteString(`</select>`)
 		for _, r := range all {
-			fmt.Fprintf(&b, `<template data-resource="%d">%s</template>`, r.ID, gxbResRow(r.ID, r.Name, 0, 0))
+			fmt.Fprintf(&b, `<template data-resource="%d">%s</template>`, r.ID, gxbResRow(s, r.ID, r.Name, 0, 0))
 		}
 		b.WriteString(` <a href="#" class="button add_resource" id="bk-link-resource">Link resource</a>` +
 			` <a href="/wp-admin/goocommerce?page=booking-resources">Manage resources</a>` +
@@ -364,6 +364,7 @@ func gooBkSaveResources(s *Server, c *gin.Context, p *gooProduct) {
 	}
 	bkSetMeta(p, "resources_assignment", assign)
 	ids, bases, blocks := c.PostFormArray("resource_id[]"), c.PostFormArray("resource_base_cost[]"), c.PostFormArray("resource_block_cost[]")
+	f := s.gooPanelAmounts(c)
 	seen := map[int64]bool{}
 	list := []any{}
 	for i, v := range ids {
@@ -378,7 +379,7 @@ func gooBkSaveResources(s *Server, c *gin.Context, p *gooProduct) {
 			}
 			return ""
 		}
-		list = append(list, map[string]any{"id": float64(id), "base_cost": gxAtof(at(bases)), "block_cost": gxAtof(at(blocks))})
+		list = append(list, map[string]any{"id": float64(id), "base_cost": f.num("Base cost", at(bases)), "block_cost": f.num("Block cost", at(blocks))})
 	}
 	bkSetMeta(p, "resources", list)
 	bkSyncPrice(p)

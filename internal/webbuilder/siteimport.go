@@ -228,6 +228,8 @@ type SiteImportOptions struct {
 	SiteURL      string
 	// Remap: files outside the kit with a URL of their own (CodeImportOptions.Remap).
 	Remap map[string]string
+	// BindForms: CodeImportOptions.BindForms.
+	BindForms bool
 }
 
 // SitePageImport is one converted page.
@@ -266,6 +268,10 @@ type SiteImport struct {
 	OldForms     []string `json:"oldForms,omitempty"`
 	OldInScripts int      `json:"oldInScripts,omitempty"`
 	Trackers     []string `json:"trackers,omitempty"`
+	// DeadForms are the forms that lead nowhere on this site ("contact.html: /send"), BoundForms how many
+	// forms were bound to Pursae (deadforms.go).
+	DeadForms  []string `json:"deadForms,omitempty"`
+	BoundForms int      `json:"boundForms,omitempty"`
 }
 
 // ConvertSite converts the site's pages (see the file comment).
@@ -303,7 +309,7 @@ func ConvertSite(pages []SitePage, o SiteImportOptions) (*SiteImport, error) {
 			base = ""
 		}
 		return CodeImportOptions{KitURL: o.KitURL, KitFiles: o.KitFiles, Base: base, LinkMap: links, Split: !o.NoSplit,
-			Remap: o.Remap, OldHosts: o.OldHosts, KeepOldLinks: o.KeepOldLinks, SiteURL: o.SiteURL}
+			Remap: o.Remap, OldHosts: o.OldHosts, KeepOldLinks: o.KeepOldLinks, SiteURL: o.SiteURL, BindForms: o.BindForms}
 	}
 	var footers map[int][]int
 	if !o.NoSplit {
@@ -326,6 +332,10 @@ func ConvertSite(pages []SitePage, o SiteImportOptions) (*SiteImport, error) {
 			out.OldForms = append(out.OldForms, fmt.Sprintf("%s: %d", p.Path, res.OldForms))
 		}
 		out.OldInScripts += res.OldInScripts
+		for _, a := range res.DeadForms {
+			out.DeadForms = append(out.DeadForms, p.Path+": "+a)
+		}
+		out.BoundForms += res.BoundForms
 		for _, u := range res.Unmapped {
 			unmapped[p.Path+": "+u] = true
 		}

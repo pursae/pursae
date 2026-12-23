@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore } from 'react'
 import { isSavedPage, packPage } from './variants/pages'
 import { AnimatePresence, MotionConfig, motion } from 'motion/react'
-import { ChevronLeft, ChevronRight, X } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Monitor, Smartphone, X } from 'lucide-react'
 import { BasicPanel } from './BasicPanel'
 import { Canvas } from './Canvas'
 import { StructurePanel, StudioPanel } from './StudioPanel'
@@ -17,21 +17,30 @@ import { allPicks, livePicks, rangePicks, runPicks, togglePick } from './picks'
 import { PickBar } from './CanvasBars'
 import { DEFAULT_VIEW, readView, type CanvasView } from './view'
 import { elementsSeam } from './elementsSeam'
+import { setHandOver } from './openEdits'
 import { Dialogs } from './Dialogs'
 import { LibraryHost } from './variants/LibraryHost'
-import { applyVariant } from './variants'
-import { blankDoc, cloneSection, createSection, findSection, initialDoc, isSlot, locate, normalizeDoc, uid } from './data'
+import { blankDoc, cloneSection, findSection, initialDoc, isSlot, locate, normalizeDoc } from './data'
+import { placeInSelection, sectionFor } from './addWidget'
 import { withSiteStyle } from './siteStyleHost'
 import { getHost, hostAi, hostStartContent, hostTemplate, hostThemeParts } from './host'
 import { starterDoc } from './dynamic/starters'
-import { BuilderCtx, historyReducer, initHistory, insertBounds, type BasicView, type BuilderApi, type BuilderExtras, type MenuState, type Milestones, type PickerState, type StudioTab, type Toast } from './store'
+import { BuilderCtx, historyReducer, initHistory, insertBounds, useB, type BasicView, type BuilderApi, type BuilderExtras, type MenuState, type Milestones, type PickerState, type StudioTab, type Toast } from './store'
 import type { Device, DocState, ElStyle, Mode, PageSettings, Payload, SavedComponent, Section, Selection } from './types'
 import { cn, ease } from './ui'
 import { t } from './i18n'
 import { isUnpublished, publishDirty } from './pageStatus'
-import { dynDefaults, isDynWidget } from './dynamic/model'
 
 const PANEL_W = 316
+/** On a phone the panel and the page take turns: PhoneBar switches between them. */
+const PHONE = '(max-width: 767px)'
+const phoneQuery = () => (typeof window.matchMedia === 'function' ? window.matchMedia(PHONE) : null)
+const onPhoneChange = (cb: () => void) => {
+  const q = phoneQuery()
+  q?.addEventListener('change', cb)
+  return () => q?.removeEventListener('change', cb)
+}
+const isPhone = () => !!phoneQuery()?.matches
 const noSubscribe = () => () => {}
 const notPending = () => false
 
@@ -48,6 +57,40 @@ function freshDoc(): DocState {
   return withSiteStyle(blankDoc(hostStartContent()))
 }
 
+/** The switch at the bottom of a phone screen: the page or the panel, and the width the page is shown at. */
+function PhoneBar({ page, show }: { page: boolean; show: (page: boolean) => void }) {
+  const b = useB()
+  const narrow = b.device === 'mobile'
+  return (
+    <div className="relative z-[57] shrink-0 border-t border-white/[0.07] bg-ink-900 px-3 pb-[max(8px,env(safe-area-inset-bottom))] pt-2">
+      {narrow && <p className="pb-1.5 text-center text-[11px] leading-snug text-ink-400">{t('Phone view: style changes apply to phones only.')}</p>}
+      <div className="flex gap-2">
+        <div role="group" aria-label={t('Page or panel')} className="flex flex-1 rounded-[9px] bg-black/40 p-[3px] ring-1 ring-white/[0.07]">
+          {[true, false].map((v) => (
+            <button
+              key={String(v)}
+              type="button"
+              aria-pressed={page === v}
+              onClick={() => show(v)}
+              className={cn('h-9 flex-1 rounded-[7px] text-[13px] font-semibold', page === v ? 'bg-white text-[#2f4bd8]' : 'text-ink-300')}
+            >
+              {v ? t('Page') : b.selection ? t('Edit selection') : t('Panel')}
+            </button>
+          ))}
+        </div>
+        <button
+          type="button"
+          onClick={() => b.setDevice(narrow ? 'desktop' : 'mobile')}
+          className="flex h-[42px] items-center gap-1.5 rounded-[9px] bg-white/[0.06] px-3 text-[12px] font-medium text-ink-200"
+        >
+          {narrow ? <Monitor size={15} /> : <Smartphone size={15} />}
+          {narrow ? t('Desktop') : t('Mobile')}
+        </button>
+      </div>
+    </div>
+  )
+}
+
 export default function Builder() {
   const host = useMemo(getHost, [])
   const aiOn = hostAi(host).enabled
@@ -56,11 +99,15 @@ export default function Builder() {
   const [history, dispatch] = useReducer(historyReducer, loaded, (d) => initHistory(d ?? freshDoc()))
   const doc = history.entries[history.cursor].doc
 
-  const [mode, setModeRaw] = useState<Mode>('basic')
-  const [device, setDevice] = useState<Device>('desktop')
+  // Simple or Studio: the one this user worked in last.
+  const [mode, setModeRaw] = useState<Mode>(() => (host.storage.get<Mode>('mode', 'basic') === 'studio' ? 'studio' : 'basic'))
+  const phone = useSyncExternalStore(onPhoneChange, isPhone)
+  // On a phone the page starts at phone width, readable without zooming.
+  const [device, setDevice] = useState<Device>(() => (isPhone() ? 'mobile' : 'desktop'))
   const [preview, setPreview] = useState(false)
-  const [collapsed, setCollapsed] = useState(false)
+  const [collapsed, setCollapsed] = useState(isPhone)
   const [selection, setSelection] = useState<Selection | null>(null)
+  const [target, setTarget] = useState<Selection | null>(null)
   const [picks, setPicks] = useState<Selection[]>([])
   const pickAnchor = useRef<Selection | null>(null)
   const [view, setViewRaw] = useState<CanvasView>(() => readView(host.storage.get('canvas-view', DEFAULT_VIEW)))
@@ -83,7 +130,7 @@ export default function Builder() {
   const [dragging, setDragging] = useState<Payload | null>(null)
   const [drop, setDrop] = useState<number | null>(null)
   const [toasts, setToasts] = useState<Toast[]>([])
-  const [structureOpen, setStructureOpen] = useState(true)
+  const [structureOpen, setStructureOpen] = useState(() => !isPhone())
   const [publishState, setPublishState] = useState<'idle' | 'busy'>('idle')
   // A template that is not live (never published, or disabled) can be published as is, even when
   // a stored doc or a restored draft was loaded.
@@ -173,6 +220,7 @@ export default function Builder() {
   // One selected layer (a click, a new section, undo…) ends the multiple selection and is where a Shift range starts.
   useEffect(() => {
     if (!selection) return
+    setTarget(null)
     pickAnchor.current = selection
     setPicks((p) => (p.length ? [] : p))
   }, [selection])
@@ -182,17 +230,35 @@ export default function Builder() {
     (m: Mode) => {
       if (m === mode || (m === 'ai' && !aiOn)) return
       setModeRaw(m)
+      if (m !== 'ai') host.storage.set('mode', m)
       setInsertAt(null)
       setBasicView(selection ? 'editor' : 'list')
       notify(m === 'basic' ? t('Simple mode · only what you need') : m === 'studio' ? t('Studio · every tool available') : t('AI · edit by chatting'))
     },
-    [mode, selection, notify, aiOn],
+    [mode, selection, notify, aiOn, host],
   )
+
+  const openWidgets = useCallback(() => {
+    if (selection) setTarget(selection)
+    select(null)
+    setStudioTab('widgets')
+  }, [selection, select])
 
   const add = useCallback<BuilderApi['add']>(
     (p, index) => {
       const { sections } = doc
-      const selIdx = sections.findIndex((s) => s.id === locate(sections, selection?.sectionId)?.root.id)
+      // A click with a container cell (or a custom form) selected: the element goes in there.
+      const placed = index == null && insertAt == null ? placeInSelection(doc, selection ?? target, p) : null
+      if (isPhone()) setCollapsed(true) // the page is behind the panel: show what was added
+      if (placed) {
+        dispatch({ type: 'replace', doc: placed.doc, label: t('{label} added', { label: p.label }) })
+        setFlags((f) => ({ ...f, section: true }))
+        setSelection(placed.select)
+        if (mode === 'basic') setBasicView('editor')
+        notify(t('{label} added', { label: p.label }))
+        return
+      }
+      const selIdx = sections.findIndex((s) => s.id === locate(sections, (selection ?? target)?.sectionId)?.root.id)
       const at = index ?? insertAt ?? (selIdx >= 0 ? selIdx + 1 : insertBounds(sections).max)
       // Flexbox / Grid without a structure: ask for the structure first, Elementor-style.
       if (p.kind === 'layout' && !p.section && !p.content?.structure) {
@@ -200,20 +266,16 @@ export default function Builder() {
         setInsertAt(null)
         return
       }
-      let section = p.section ? cloneSection(p.section) : createSection(p.kind, p.content)
-      if (p.items && !p.section) section = { ...section, items: p.items.map((it, i) => ({ ...section.items[i % Math.max(1, section.items.length)], ...it, id: uid('i') })) }
-      if (p.variant && !p.section) section = applyVariant(section, p.variant)
-      // A dynamic widget added to the page: a one-cell container holding it.
-      if (isDynWidget(p.cell) && section.kind === 'layout' && section.items[0]) section = { ...section, items: [{ ...section.items[0], title: p.cell, text: '', dyn: p.dyn ?? dynDefaults(p.cell) }, ...section.items.slice(1)] }
+      const section = sectionFor(p)
       dispatch({ type: 'insert', section, index: at })
       setFlags((f) => ({ ...f, section: true }))
       setInsertAt(null)
-      setSelection({ sectionId: section.id })
+      setSelection(p.cell && section.items[0] ? { sectionId: section.id, el: `items.${section.items[0].id}.text` } : { sectionId: section.id })
       if (mode === 'basic') setBasicView('editor')
       window.setTimeout(() => setScrollReq({ id: section.id, n: Date.now() }), 80)
       notify(t('{label} added', { label: p.label }))
     },
-    [doc, selection, insertAt, mode, notify],
+    [doc, selection, target, insertAt, mode, notify],
   )
 
   const remove = useCallback(
@@ -261,11 +323,12 @@ export default function Builder() {
   useEffect(() => {
     if (history.rev === 0 && page === initialPage.current) return
     setSaveState('saving')
-    const tv = window.setTimeout(() => {
+    let sent = false
+    const send = () => {
+      if (sent) return
+      sent = true
       const seq = ++saveSeq.current
-      Promise.resolve()
-        .then(() => host.saveDraft(doc, page))
-        .then(
+      new Promise<void>((resolve) => resolve(host.saveDraft(doc, page))).then(
           () => {
             if (seq === saveSeq.current) setSaveState('saved')
           },
@@ -276,7 +339,10 @@ export default function Builder() {
             notify(e instanceof Error && e.message ? e.message : t('Changes could not be saved'))
           },
         )
-    }, host.autosaveDelay ?? 500)
+    }
+    // Leaving the page does not wait for the timer (openEdits.ts).
+    setHandOver(send)
+    const tv = window.setTimeout(send, host.autosaveDelay ?? 500)
     return () => window.clearTimeout(tv)
   }, [host, history.rev, doc, page, notify])
   useEffect(() => host.storage.set('saved', saved), [host, saved])
@@ -453,8 +519,7 @@ export default function Builder() {
         setPreview((p) => !p)
       } else if (!typing && e.key === '/' && mode === 'studio') {
         e.preventDefault()
-        setSelection(null)
-        setStudioTab('widgets')
+        openWidgets()
         window.setTimeout(() => document.getElementById('widget-search')?.focus(), 320)
       } else if (!typing && !mod && !preview && (e.key === 'Delete' || e.key === 'Backspace') && selection) {
         // Only the selected item: element, cell content, container or (if the section itself is selected) the section.
@@ -496,6 +561,9 @@ export default function Builder() {
       basicView,
       setBasicView,
       studioTab,
+      target,
+      setTarget,
+      openWidgets,
       setStudioTab,
       picker,
       setPicker,
@@ -541,7 +609,7 @@ export default function Builder() {
       setMilestone,
       resetPage,
     }),
-    [doc, history, mode, setMode, device, preview, selection, select, picks, pick, pickAll, runOnPicks, view, setView, hoverSection, activeField, focusReq, scrollReq, basicView, studioTab, picker, boxHint, insertAt, dragging, drop, add, remove, notify, structureOpen, publishState, publishedRev, pageJson, publishedPageJson, hostPending, publish, clipboard, copySection, pasteSection, styleClipboard, copyStyle, pasteStyle, savedSections, saveComponent, savedPages, savePage, removeSaved, menu, paletteOpen, dialog, page, saveState, pageStatus, scrollTo, milestones, setMilestone, resetPage],
+    [doc, history, mode, setMode, device, preview, selection, select, picks, pick, pickAll, runOnPicks, view, setView, hoverSection, activeField, focusReq, scrollReq, basicView, studioTab, target, openWidgets, picker, boxHint, insertAt, dragging, drop, add, remove, notify, structureOpen, publishState, publishedRev, pageJson, publishedPageJson, hostPending, publish, clipboard, copySection, pasteSection, styleClipboard, copyStyle, pasteStyle, savedSections, saveComponent, savedPages, savePage, removeSaved, menu, paletteOpen, dialog, page, saveState, pageStatus, scrollTo, milestones, setMilestone, resetPage],
   )
 
   const panelOpen = !preview && !collapsed
@@ -552,14 +620,14 @@ export default function Builder() {
         <AiProvider>
         <div className="flex h-full flex-col">
           <TopBar />
-          <div className="flex min-h-0 flex-1">
+          <div className="relative flex min-h-0 flex-1">
             <motion.aside
               initial={false}
-              animate={{ width: panelOpen ? PANEL_W : 0 }}
-              transition={{ duration: 0.42, ease }}
-              className="relative shrink-0 overflow-hidden border-r border-white/[0.07] bg-ink-900"
+              animate={{ width: panelOpen ? (phone ? '100%' : PANEL_W) : 0 }}
+              transition={{ duration: phone ? 0 : 0.42, ease }}
+              className={cn('overflow-hidden border-white/[0.07] bg-ink-900', phone ? 'absolute inset-y-0 left-0 z-[56]' : 'relative shrink-0 border-r')}
             >
-              <div className="absolute inset-y-0 left-0" style={{ width: PANEL_W }}>
+              <div className="absolute inset-y-0 left-0" style={{ width: phone ? '100vw' : PANEL_W }}>
                 <AnimatePresence initial={false}>
                   <motion.div
                     key={mode}
@@ -576,7 +644,7 @@ export default function Builder() {
             </motion.aside>
 
             <div ref={canvasArea} className="relative flex min-w-0 flex-1">
-              {!preview && (
+              {!preview && !phone && (
                 <button
                   type="button"
                   aria-label={collapsed ? t('Open panel') : t('Close panel')}
@@ -612,6 +680,7 @@ export default function Builder() {
               </AnimatePresence>
             </div>
           </div>
+          {phone && !preview && <PhoneBar page={collapsed} show={(page) => setCollapsed(page)} />}
 
           <ContextMenu />
           <CommandPalette />
@@ -620,7 +689,7 @@ export default function Builder() {
           {aiOn && <AiSettings />}
 
           {/* toasts */}
-          <div className="pointer-events-none fixed inset-x-0 bottom-5 z-[60] flex flex-col items-center gap-2">
+          <div className={cn('pointer-events-none fixed inset-x-0 z-[60] flex flex-col items-center gap-2 px-3', phone ? 'bottom-20' : 'bottom-5')}>
             <AnimatePresence initial={false}>
               {toasts.map((tv) => (
                 <motion.div

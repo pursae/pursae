@@ -24,6 +24,8 @@ export interface TextEdit {
   end(commit: boolean): void
   /** Runs an edit of the user's (a toolbar command): its DOM changes are the user's, not the design's. */
   user<T>(f: () => T): T
+  /** The design changed the element since the edit began (Live). */
+  foreign(): boolean
 }
 
 /**
@@ -170,7 +172,7 @@ export function writeBack(root: Node, t: Tree, map: SrcMap): string {
  * watchEdit): the design changed the element during the edit — nothing is saved, the element gets
  * back its nodes of before, and onDone's foreign is true.
  */
-export function startTextEdit(el: HTMLElement, plain: boolean, at: { x: number; y: number } | null, write: (el: HTMLElement) => string, onDone: (html: string | null, text: string, foreign?: boolean) => void, live = false): TextEdit {
+export function startTextEdit(el: HTMLElement, plain: boolean, at: { x: number; y: number } | null, write: (el: HTMLElement) => string, onDone: (html: string | null, text: string, foreign?: boolean) => void, live = false, onInput?: (read: () => string) => void): TextEdit {
   const doc = el.ownerDocument
   const before = el.innerHTML
   const watch = live ? watchEdit(el) : null
@@ -201,6 +203,7 @@ export function startTextEdit(el: HTMLElement, plain: boolean, at: { x: number; 
     finished = true
     el.removeEventListener('keydown', key, true)
     el.removeEventListener('blur', blur)
+    el.removeEventListener('input', input)
     const foreign = !!watch?.foreign()
     watch?.stop()
     if (!commit || foreign) el.replaceChildren(...saved)
@@ -219,9 +222,11 @@ export function startTextEdit(el: HTMLElement, plain: boolean, at: { x: number; 
     }
   }
   const blur = () => end(true)
+  const input = () => onInput?.(() => write(el))
   el.addEventListener('keydown', key, true)
   el.addEventListener('blur', blur)
-  return { id: el.getAttribute('data-wbc') ?? '', el, end, user: (f) => (watch ? watch.user(f) : f()) }
+  el.addEventListener('input', input)
+  return { id: el.getAttribute('data-wbc') ?? '', el, end, user: (f) => (watch ? watch.user(f) : f()), foreign: () => !!watch?.foreign() }
 }
 
 /** Formatting commands of the in-frame text toolbar. */

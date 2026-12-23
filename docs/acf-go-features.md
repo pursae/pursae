@@ -8,7 +8,10 @@ item. Status: **✓** implemented, **◐** implemented in a reduced form (the no
 
 Pursae Custom Fields is a native plugin like Classic Editor, Pursae Cache and Pursae Web Builder: it is listed on Plugins,
 starts **off**, adds nothing to the site while off (no menu, screens, meta boxes, REST field, template
-output, routes answer 404) and keeps every field group and saved value when deactivated.
+output, routes answer 404) and keeps every field group and saved value when deactivated. Its post types
+and taxonomies leave the site with it, at once: their menus, pages, REST routes and sitemaps are gone while
+the plugin is off (the Plugins screen names them), the entries and terms stay in the database and come back
+when it is activated again.
 
 ## 1. Field groups
 
@@ -77,7 +80,7 @@ General settings on every field: Label, Name, Key, Type, Instructions, Required,
 Value storage is exactly ACF's: post meta `name` → value and `_name` → field key; repeater rows as
 `name` = row count and `name_{i}_{sub}`; flexible content `name` = array of layout names; group
 `name_{sub}`; options as `options_{name}` / `_options_{name}`; users in user meta, terms in term
-meta, comments in comment meta. Values written by ACF export tools (WXR with ACF meta) read back the same way.
+meta, comments in comment meta. Values written by ACF export tools (WXR with ACF meta) read back the same way; check boxes, galleries, relationships and other lists travel in PHP's serialize() form in both directions.
 
 ## 3. Location rules
 
@@ -140,7 +143,14 @@ Public custom post types are routed on the front end: entries at `/<rewrite slug
 ancestors for hierarchical types), the archive at `/<archive slug>/` or `?post_type=` when the type
 has one, with pagination, feed, body classes and the "Archives: <plural>" title; `?p=<id>` redirects
 to the pretty permalink. Pursae Web Builder's Theme Builder can design their single and archive
-templates. Types with "Show in REST" get `/wp/v2/<rest_base>` (list, read, create, update, delete,
+templates. Taxonomies are chosen in the block editor's panels, in boxes of the classic editor, in Quick Edit and Bulk Edit, have a column
+in the lists ("Show Admin Column") with links that filter by term, and, with "Show in REST", routes of their
+own (`/wp/v2/<rest_base>`: list, read, create, update, delete), an entry in `/wp/v2/taxonomies` and a field on
+their posts (term ids, `?<rest_base>=` and `?<rest_base>_exclude=` filters, embedded terms). A taxonomy whose
+REST base is already a field of posts (`status`, `title`, …) is left out of REST. Public ones have archives at
+`/<rewrite slug>/<term>/` (hierarchical ones include child terms); `/?taxonomy=<slug>&term=<term>` redirects there.
+The generated labels ("All Albums") follow the site's language; a label you type stays as typed.
+Types with "Show in REST" get `/wp/v2/<rest_base>` (list, read, create, update, delete,
 the `acf` object included; capabilities `edit_<type>s` and friends), plus `/autosaves` and `/revisions`,
 an entry in `/wp/v2/types` and the `/wp-json` index. Types with Show in REST and the "editor" support open
 in the Pursae Editor (like `use_block_editor_for_post_type()`), unless the Classic Editor setting says otherwise. "Delete with user" is honoured
@@ -230,5 +240,3 @@ types/taxonomies, the Wasm `get_post` payload.
 - select2 "stylised UI" (the ajax lazy load of Post Object / Page Link / User exists, as a search box above a native select), the wpLink modal, jQuery UI date
   pickers and the Google Maps JS picker: replaced by simpler native controls (settings are kept
   and exported unchanged).
-- Custom post types: their taxonomies are not listed in `/wp/v2/types` (no REST routes for ACF taxonomies). ACF taxonomies on posts/pages work
-  everywhere the core's term screens and post terms do; their front-end archives are routed at `/?taxonomy=<slug>&term=<term>` (public taxonomies; hierarchical ones include child terms), but have no pretty permalink.

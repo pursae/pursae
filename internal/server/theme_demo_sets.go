@@ -81,11 +81,12 @@ func (s *Server) importedDemoSet(t *Theme) *themeDemoSet {
 }
 
 // importDemoSet imports set ds of bundled theme t, removing the set imported before.
-func (s *Server) importDemoSet(ctx context.Context, uid int64, t *Theme, ds *themeDemoSet) (*demoReport, error) {
+func (s *Server) importDemoSet(ctx context.Context, uid int64, t *Theme, ds *themeDemoSet, use demoChoices) (*demoReport, error) {
 	src, err := s.bundledDemoSource(t, ds)
 	if err != nil {
 		return nil, err
 	}
+	src.Use = use
 	var samples []int64 // the install samples the previous set put in the trash stay there
 	for i := range t.Demos {
 		other := t.Demos[i].demoKey(t)
@@ -168,18 +169,23 @@ func (s *Server) themeDemoAction(c *gin.Context, t *Theme, action string) {
 	}
 	back := demoChooserURL(t.Slug)
 	if action == "remove-demo" {
-		if err := s.removeThemeDemo(c.Request.Context(), ds.demoKey(t)); err != nil {
+		res, err := s.removeDemo(c.Request.Context(), ds.demoKey(t))
+		if err != nil {
 			c.Redirect(http.StatusFound, back+"&error="+url.QueryEscape("The demo content could not be removed: "+err.Error()))
 			return
 		}
-		c.Redirect(http.StatusFound, "/wp-admin/themes?demo=removed")
+		c.Redirect(http.StatusFound, "/wp-admin/themes?"+res.query())
 		return
 	}
-	if s.activeTheme().Slug != t.Slug {
-		c.String(http.StatusBadRequest, "Activate the theme before importing its demo content.")
+	if c.Request.Method != http.MethodPost { // what comes with it, and what may change (theme_demo_confirm.go)
+		s.themeDemoConfirm(c, t, ds)
 		return
 	}
-	rep, err := s.importDemoSet(c.Request.Context(), currentUser(c).ID, t, ds)
+	if err := s.demoActivate(c, t); err != nil {
+		c.Redirect(http.StatusFound, back+"&error="+url.QueryEscape(err.Error()))
+		return
+	}
+	rep, err := s.importDemoSet(c.Request.Context(), currentUser(c).ID, t, ds, demoFormChoices(c))
 	if err != nil {
 		var de *demoError
 		if errors.As(err, &de) {

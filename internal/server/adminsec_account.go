@@ -35,7 +35,7 @@ type asAccountData struct {
 	MailWhy     string
 	MailFixURL  string
 	Enroll      asEnrollment
-	Step        string // "", mfa_verify, totp_setup, codes
+	Step        string // "", mfa_verify, totp_codes, totp_setup, codes
 	Token       string
 	SetupEmail  string
 	ResendWait  int
@@ -164,8 +164,8 @@ func (s *Server) adminsecAccount(c *gin.Context) {
 					"” sent a signature counter that went backwards, so it is no longer accepted. Remove it, and add it again if you still have the device.")})
 			}
 		}
-		if d.F.TOTPPending != "" && c.Query("step") == "totp" {
-			s.asTOTPStep(c, u, d, s.asReveal(d.F.TOTPPending))
+		if secret := s.asReveal(d.F.TOTPPending); secret != "" && secret != asTOTPCodesFirst && c.Query("step") == "totp" {
+			s.asTOTPStep(c, u, d, secret)
 		}
 	}
 	if d.Enroll.Required != "" && !d.Enroll.Satisfied {
@@ -211,6 +211,9 @@ func (s *Server) asAccountView(c *gin.Context, u *store.User) (*asAccountData, e
 		PasskeysOn: st.Passkeys, PasskeysUsable: s.asPasskeysUsable(c), PasskeyTwoStep: st.Passkeys && st.PasskeyTwoStep,
 		Passkeys: s.asPasskeys(c, u.ID), MaxPasskeys: asMaxPasskeys}, nil
 }
+
+// asTOTPCodesFirst stands in for the pending app key while the new backup codes still have to be confirmed.
+const asTOTPCodesFirst = "codes-first"
 
 func (s *Server) asTOTPStep(c *gin.Context, u *store.User, d *asAccountData, secret string) {
 	site := s.settings.String("blogname")
@@ -313,9 +316,10 @@ func (s *Server) asAccountAction(c *gin.Context, u *store.User, d *asAccountData
 		if changed { // the old address learns of the change; remembered devices must pass the new factor
 			_, _ = s.store.Pool.Exec(c, `DELETE FROM adminsec_devices WHERE user_id = $1`, u.ID)
 			site := s.settings.String("blogname")
-			s.sendMail(c, mail.Message{To: []string{prev}, Subject: "[" + site + "] Login codes now go to another address",
-				Body: "Hi " + u.Login + ",\n\nThe e-mail address that receives your login codes on " + site + " was changed from this address to " +
-					asMaskEmail(ch.Email) + ".\n\nIf you did not do this, contact the site administrator right away.\n"})
+			t := s.mailTextFor(u)
+			s.sendMail(c, mail.Message{To: []string{prev}, Subject: t.F("[%s] Login codes now go to another address", site),
+				Body: t.F("Hi %s,", u.Login) + "\n\n" + t.F("The e-mail address that receives your login codes on %1$s was changed from this address to %2$s.", site, asMaskEmail(ch.Email)) +
+					"\n\n" + t.T("If you did not do this, contact the site administrator right away.") + "\n"})
 		}
 		s.asAudit(c, asEvent{Event: "mfa_enabled", Severity: "notice", Object: u.Login, Message: "E-mailed login codes enabled (" + ch.Email + ")."})
 		if len(f.Backup) == 0 {
@@ -346,12 +350,39 @@ func (s *Server) asAccountAction(c *gin.Context, u *store.User, d *asAccountData
 		s.asAudit(c, asEvent{Event: "mfa_disabled", Severity: "warning", Object: u.Login, Message: "E-mailed login codes disabled."})
 		return nil, back + "&done=mfa-off"
 	case "totp_start":
-		if !f.EmailEnabled {
+		if !f.EmailEnabled && d.MailReady {
 			return errNotice("Set up e-mailed codes first: they are the fallback when you can't use the app."), ""
 		}
 		// Enrolling or replacing the app adds a durable factor: a session alone must not do it.
 		if !needPassword() {
 			return errNotice("Your current password is incorrect."), ""
+		}
+		if !f.EmailEnabled {
+			// E-mail cannot be delivered, so it is no way back in: backup codes are, and they have to be
+			// saved (one is typed in) before the app can lock anyone out.
+			f.TOTPPending = s.asSeal(asTOTPCodesFirst)
+			codes, err := s.asNewBackupCodes(c, f)
+			if err != nil {
+				return errNotice(err.Error()), ""
+			}
+			s.asAudit(c, asEvent{Event: "backup_codes_generated", Object: u.Login})
+			d.Step, d.NewCodes = "totp_codes", codes
+			return nil, ""
+		}
+		secret := newTOTPSecret()
+		f.TOTPPending = s.asSeal(secret)
+		if err := s.asSaveFactors(c, f); err != nil {
+			return errNotice(err.Error()), ""
+		}
+		s.asTOTPStep(c, u, d, secret)
+		return nil, ""
+	case "totp_codes":
+		if s.asReveal(f.TOTPPending) != asTOTPCodesFirst {
+			return errNotice("The setup expired. Please start again."), ""
+		}
+		if !f.hasBackupCode(s, c.PostForm("code")) {
+			d.Step = "totp_codes"
+			return errNotice("This is not one of your new backup codes. Look at the copy you saved. If you did not save them, cancel and start again."), ""
 		}
 		secret := newTOTPSecret()
 		f.TOTPPending = s.asSeal(secret)
@@ -362,7 +393,7 @@ func (s *Server) asAccountAction(c *gin.Context, u *store.User, d *asAccountData
 		return nil, ""
 	case "totp_verify":
 		secret := s.asReveal(f.TOTPPending)
-		if secret == "" {
+		if secret == "" || secret == asTOTPCodesFirst {
 			return errNotice("The setup expired. Please start again."), ""
 		}
 		step, ok := totpMatch(secret, c.PostForm("code"), time.Now(), 0)
@@ -380,8 +411,10 @@ func (s *Server) asAccountAction(c *gin.Context, u *store.User, d *asAccountData
 			_, _ = s.store.Pool.Exec(c, `DELETE FROM adminsec_devices WHERE user_id = $1`, u.ID)
 			if to := defaultStr(f.Email, u.Email); to != "" {
 				site := s.settings.String("blogname")
-				s.sendMail(c, mail.Message{To: []string{to}, Subject: "[" + site + "] Your authenticator app was replaced",
-					Body: "Hi " + u.Login + ",\n\nThe authenticator app used for your logins on " + site + " was replaced.\n\nIf you did not do this, contact the site administrator right away.\n"})
+				t := s.mailTextFor(u)
+				s.sendMail(c, mail.Message{To: []string{to}, Subject: t.F("[%s] Your authenticator app was replaced", site),
+					Body: t.F("Hi %s,", u.Login) + "\n\n" + t.F("The authenticator app used for your logins on %s was replaced.", site) + "\n\n" +
+						t.T("If you did not do this, contact the site administrator right away.") + "\n"})
 			}
 		}
 		s.asAudit(c, asEvent{Event: "totp_enabled", Severity: "notice", Object: u.Login, Message: "Authenticator app enabled."})
@@ -389,6 +422,9 @@ func (s *Server) asAccountAction(c *gin.Context, u *store.User, d *asAccountData
 			codes, _ := s.asNewBackupCodes(c, f)
 			d.Step, d.NewCodes = "codes", codes
 			s.asAudit(c, asEvent{Event: "backup_codes_generated", Object: u.Login})
+		}
+		if !f.EmailEnabled {
+			return okNotice("Two-factor authentication is on: logging in now asks for the code from your authenticator app. Without e-mail, your backup codes are the only other way in: keep them safe."), ""
 		}
 		return okNotice("Two-factor authentication is on: logging in now asks for the code from your authenticator app."), ""
 	case "totp_cancel":

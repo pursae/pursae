@@ -25,8 +25,8 @@ The private ranges are trusted by default because a proxy in Docker (on the host
 reaches the server from a bridge address. That means **any** machine on those networks that can reach the
 server's port directly could pick its own address: publish the port only where the proxy can reach it
 (`docker/compose.prod.yaml` binds `127.0.0.1:8088`; `PURSAE_BIND` changes the address) or set
-`PURSAE_TRUSTED_PROXIES` to exactly your proxy's address. With `PURSAE_SITE_URL` on `https://` and no
-`PURSAE_TRUSTED_PROXIES`, the server logs a reminder at start-up. Sub-requests of `/batch/v1` cannot set
+`PURSAE_TRUSTED_PROXIES` to exactly your proxy's address. With a public `PURSAE_SITE_URL` and no
+`PURSAE_TRUSTED_PROXIES`, the server logs a reminder at start-up and Site Health recommends setting it. Sub-requests of `/batch/v1` cannot set
 `X-Forwarded-*`, `X-Real-IP` or `Forwarded` themselves; they carry the outer request's headers.
 
 ## Caddy

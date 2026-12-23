@@ -1,6 +1,7 @@
 package server
 
 import (
+	"context"
 	"strings"
 
 	"wpgo/internal/wp"
@@ -9,6 +10,9 @@ import (
 // Per-language date and time formats. Date Format and Time Format are registered as strings on
 // Languages > Translations: a translation (for example "j F Y" for German) reformats every date
 // the site printed with the Settings > General format, with the language's month and weekday names.
+// Without a translation a site that keeps the usual format of its own language gets the usual format
+// of each language (its language pack's: "j F Y" in Turkish, "j. F Y" in German); a format the owner
+// chose otherwise ("Y-m-d") is the same in every language.
 
 // pllDateString is the Translations screen row of a date or time format setting.
 func (s *Server) pllDateStrings() []pllRegistered {
@@ -19,6 +23,27 @@ func (s *Server) pllDateStrings() []pllRegistered {
 		}
 	}
 	return out
+}
+
+// pllDateFormat is format as dates in language l are printed: see the top of this file.
+func (s *Server) pllDateFormat(ctx context.Context, l *pllLanguage, format string) string {
+	if tr := strings.TrimSpace(s.pllStringMap(ctx, l.Slug)[format]); tr != "" {
+		return tr
+	}
+	for _, usual := range []string{"F j, Y", "g:i a"} {
+		if format == usual || format == s.usualFormat(s.siteLocale(), usual) {
+			return s.usualFormat(l.Locale, usual)
+		}
+	}
+	return format
+}
+
+// usualFormat is the English date or time format as the language pack of locale has it.
+func (s *Server) usualFormat(locale, english string) string {
+	if s.lang == nil || locale == "" || locale == "en_US" {
+		return english
+	}
+	return s.lang.Catalog(locale).T(english)
 }
 
 // pllReformatDate rewrites text when it is a date or a time in the site formats and the language

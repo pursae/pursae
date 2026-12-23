@@ -4,6 +4,8 @@ import { AnimatePresence, motion } from 'motion/react'
 import { ArrowRight, Check, ChevronDown, Columns3, Copy, CornerLeftUp, Heading, Image as ImageIcon, LayoutGrid, Menu, Pilcrow, Play, Plus, RectangleHorizontal, Square, X } from 'lucide-react'
 import { CARD_NOUN, EL_NAMES, FONT_PAIRS, KINDS, MAX_CELLS, MAX_DEPTH, SHADOWS, WIDGET_KINDS, createLayout, createSection, getGrid, paletteVars, repeatCols, box4, cardCss, cellWidth, elCss, fieldLabel, getBox, getStructure, getValue, sized } from './data'
 import { useB } from './store'
+import { placeInSelection } from './addWidget'
+import { TYPING_DELAY, trackOpenEdit } from './openEdits'
 import { siteFonts } from './fonts'
 import type { CellType, ElKind, ElStyle, GridSettings, Item, LayoutType, Section, SectionKind } from './types'
 import { Tip, cn, ease } from './ui'
@@ -32,6 +34,12 @@ const PLACEHOLDER = t('Add text')
 export function getHref(s: Section, el: string) {
   if (el.startsWith('items.')) return s.items.find((i) => i.id === el.split('.')[1])?.href
   return s.content[`${el}Href`]
+}
+
+/** The published link: its address and, when the user asked for it, a new tab (never for a place on this page). */
+function linkAttrs(raw: string | undefined, blank?: boolean) {
+  const href = liveHref(raw)
+  return blank && href && !/^(#|mailto:|tel:)/i.test(href) ? { href, target: '_blank', rel: 'noopener noreferrer' } : { href }
 }
 
 /* ---------- Editable element ---------- */
@@ -67,7 +75,32 @@ export function E({
   const [ver, setVer] = useState(0)
   const ref = useRef<HTMLElement | null>(null)
   const done = useRef(false)
+  // The typing session: what the element showed when it began (React must not touch the text under the
+  // caret when a draft reaches the document), the history step to go back to, and the drafts' timer.
+  const typing = useRef<{ value: string; html: string | null; key: string; cursor: number; wrote: boolean; timer: number } | null>(null)
+  const latest = useRef({ b, value })
+  latest.current = { b, value }
+  const read = () => (rich && ref.current ? toStored(ref.current.innerHTML, { lists }).trim() : (ref.current?.innerText ?? value).replace(/\n+$/, '').trim())
+  /** Writes the text so far; an emptied one waits for the end (a section may not draw an element without text). */
+  const draft = () => {
+    const ty = typing.current
+    if (!ty || done.current || !ref.current) return
+    window.clearTimeout(ty.timer)
+    ty.timer = 0
+    const text = read()
+    if (!toPlain(text).trim() || text === latest.current.value || toPlain(text) === PLACEHOLDER) return
+    ty.wrote = true
+    latest.current.b.dispatch({ type: 'field', id: s.id, el, value: text, session: ty.key })
+  }
 
+  useEffect(() => {
+    if (!editing) return
+    const off = trackOpenEdit(() => draft())
+    return () => {
+      off()
+      if (typing.current) window.clearTimeout(typing.current.timer)
+    }
+  }, [editing]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!editing || !ref.current) return
     const node = ref.current
@@ -86,10 +119,19 @@ export function E({
   const finish = (commit: boolean) => {
     if (done.current) return
     done.current = true
-    const text = rich && ref.current ? toStored(ref.current.innerHTML, { lists }).trim() : (ref.current?.innerText ?? value).replace(/\n+$/, '').trim()
+    const text = read()
+    const ty = typing.current
+    typing.current = null
+    if (ty) window.clearTimeout(ty.timer)
     setEditing(false)
     setVer((v) => v + 1) // remount so React owns a clean DOM node again
-    if (commit && text !== value && toPlain(text) !== PLACEHOLDER) b.dispatch({ type: 'field', id: s.id, el, value: text })
+    if (commit) {
+      if (text !== value && toPlain(text) !== PLACEHOLDER) b.dispatch({ type: 'field', id: s.id, el, value: text, session: ty?.key })
+    } else if (ty?.wrote) {
+      // Escape: the drafts go too (they are the one entry after where the session began).
+      if (b.history.cursor === ty.cursor + 1) b.dispatch({ type: 'jump', cursor: ty.cursor })
+      else b.dispatch({ type: 'field', id: s.id, el, value: ty.value })
+    }
   }
 
   const selected = b.selection?.sectionId === s.id && b.selection.el === el
@@ -108,6 +150,7 @@ export function E({
     if (out !== undefined) return out
   }
 
+  const drawn = (editing && typing.current) || { value, html }
   const node = createElement(
     as,
     {
@@ -115,7 +158,7 @@ export function E({
       ref,
       className: cn('ed', rich && 'rt', !value && 'opacity-40', className),
       style: elStyle,
-      ...(live && as === 'a' ? { href: liveHref(getHref(s, el)) } : {}),
+      ...(live && as === 'a' ? linkAttrs(getHref(s, el), s.els?.[el]?.blank) : {}),
       'data-label': label,
       'data-el': `${s.id}:${el}`,
       'data-selected': selected || undefined,
@@ -141,9 +184,16 @@ export function E({
       onDoubleClick: (e: React.MouseEvent) => {
         if (b.preview) return
         e.stopPropagation()
+        if (!editing) typing.current = { value, html, key: `${s.id}:${el}:${Date.now()}`, cursor: b.history.cursor, wrote: false, timer: 0 }
         done.current = false
         setEditing(true)
       },
+      onInput: editing
+        ? () => {
+            const ty = typing.current
+            if (ty && !ty.timer) ty.timer = window.setTimeout(() => draft(), TYPING_DELAY)
+          }
+        : undefined,
       onBlur: editing
         ? (e: React.FocusEvent) => {
             if ((e.relatedTarget as HTMLElement | null)?.closest('[data-rt-toolbar]')) return
@@ -166,9 +216,9 @@ export function E({
             }
           }
         : undefined,
-      ...(html !== null ? { dangerouslySetInnerHTML: { __html: html } } : {}),
+      ...(drawn.html !== null ? { dangerouslySetInnerHTML: { __html: drawn.html } } : {}),
     },
-    html !== null ? undefined : value || PLACEHOLDER,
+    drawn.html !== null ? undefined : drawn.value || PLACEHOLDER,
   )
   return (
     <>
@@ -955,7 +1005,8 @@ function Cell({ s, item, tall, dashed }: { s: Section; item: Item; tall: boolean
   const drag = b.dragging
   const dragLayout = !!drag && drag.kind === 'layout' && !drag.section && canNest
   // Cells holding a nested container leave drops to the inner cells.
-  const accepts = !b.preview && type !== 'layout' && (!!drag?.cell || (dragLayout && !type))
+  const dragNest = !!drag?.nest && canNest
+  const accepts = !b.preview && type !== 'layout' && (!!drag?.cell || dragNest || (dragLayout && !type))
   // A widget dropped on a filled cell becomes a new child right after it (patch 0026, Elementor-style).
   const appends = !!type && !!drag?.cell
   const set = (cell: CellType) => {
@@ -1027,7 +1078,13 @@ function Cell({ s, item, tall, dashed }: { s: Section; item: Item; tall: boolean
         if (drag.cell && appends) {
           b.dispatch({ type: 'appendCell', id: s.id, cell: drag.cell, after: item.id, dyn: drag.dyn })
         } else if (drag.cell) set(drag.cell)
-        else {
+        else if (drag.nest) {
+          const placed = placeInSelection(b.doc, { sectionId: s.id, el }, drag)
+          if (placed) {
+            b.dispatch({ type: 'replace', doc: placed.doc, label: t('{label} added', { label: drag.label }) })
+            window.setTimeout(() => b.select(placed.select), 30)
+          }
+        } else {
           const t = drag.content?.type === 'grid' ? 'grid' : 'flex'
           if (drag.content?.structure) nest(t, drag.content.structure)
           else setMenu(drag.content?.type ? t : 'type')

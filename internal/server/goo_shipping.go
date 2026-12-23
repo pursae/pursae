@@ -144,10 +144,10 @@ func init() {
 		Fields: []gooField{
 			{ID: "title", Title: "Method title", Type: "text", Default: "Flat rate"},
 			taxStatus,
-			{ID: "cost", Title: "Cost", Type: "text", Default: "0", Holder: "0",
+			{ID: "cost", Title: "Cost", Type: "text", Default: "0", Holder: "0", Num: gooNumCost,
 				Desc: "Enter a cost (excl. tax) or sum, e.g. <code>10.00 * [qty]</code>. Use <code>[qty]</code> for the number of items, <code>[cost]</code> for the total cost of items, and <code>[fee percent=\"10\" min_fee=\"20\" max_fee=\"\"]</code> for percentage based fees."},
 			{ID: "class_costs", Title: "Shipping class costs", Type: "title", Desc: "These costs can optionally be added based on the product shipping class."},
-			{ID: "no_class_cost", Title: "No shipping class cost", Type: "text", Default: ""},
+			{ID: "no_class_cost", Title: "No shipping class cost", Type: "text", Default: "", Num: gooNumCost},
 			{ID: "type", Title: "Calculation type", Type: "select", Default: "class", Options: []gooOpt{{"class", "Per class: Charge shipping for each shipping class individually"}, {"order", "Per order: Charge shipping for the most expensive shipping class"}}},
 		},
 		Calculate: gooFlatRate})
@@ -164,10 +164,10 @@ func init() {
 		Fields: []gooField{
 			{ID: "title", Title: "Title", Type: "text", Default: "Local pickup"},
 			taxStatus,
-			{ID: "cost", Title: "Cost", Type: "text", Default: "0"},
+			{ID: "cost", Title: "Cost", Type: "text", Default: "0", Num: gooNumAmount},
 		},
 		Calculate: func(s *Server, ctx context.Context, m *gooMethodInstance, pkg *gooPackage) []*gooShippingRate {
-			cost, _ := strconv.ParseFloat(strings.TrimSpace(m.Setting("cost")), 64)
+			cost := s.gooStoredFloat(m.Setting("cost"))
 			return []*gooShippingRate{{MethodID: m.MethodID, InstanceID: m.InstanceID, Label: m.Title(), Cost: cost, Taxable: m.Setting("tax_status") != "none"}}
 		}})
 }
@@ -178,7 +178,7 @@ func gooFlatRate(s *Server, ctx context.Context, m *gooMethodInstance, pkg *gooP
 	for _, it := range pkg.Items {
 		qty += it.Quantity
 	}
-	cost, ok := gooEvalCost(m.Setting("cost"), qty, pkg.Contents)
+	cost, ok := s.gooEvalStoredCost(m.Setting("cost"), qty, pkg.Contents)
 	if !ok {
 		return nil
 	}
@@ -208,7 +208,7 @@ func gooFlatRate(s *Server, ctx context.Context, m *gooMethodInstance, pkg *gooP
 				q += it.Quantity
 				contents += it.LineTotal
 			}
-			c, ok := gooEvalCost(raw, q, contents)
+			c, ok := s.gooEvalStoredCost(raw, q, contents)
 			if !ok {
 				continue
 			}
@@ -232,7 +232,7 @@ func gooFreeShipping(s *Server, ctx context.Context, m *gooMethodInstance, pkg *
 			hasCoupon = true
 		}
 	}
-	minAmount, _ := strconv.ParseFloat(strings.TrimSpace(m.Setting("min_amount")), 64)
+	minAmount := s.gooStoredFloat(m.Setting("min_amount"))
 	total := pkg.Subtotal
 	if m.Setting("ignore_discounts") != "yes" && pkg.cart != nil {
 		total = pkg.cart.displayedContentsAfterDiscount()
@@ -257,6 +257,13 @@ func gooFreeShipping(s *Server, ctx context.Context, m *gooMethodInstance, pkg *
 
 var gooFeeRe = regexp.MustCompile(`\[fee([^\]]*)\]`)
 var gooFeeAttrRe = regexp.MustCompile(`(\w+)\s*=\s*"([^"]*)"`)
+
+// gooEvalStoredCost is gooEvalCost of a saved cost, one an older version kept as typed ("1.250,00")
+// included.
+func (s *Server) gooEvalStoredCost(expr string, qty int, cost float64) (float64, bool) {
+	expr, _ = gooCostNumbers(expr, s.gooStoredPlain)
+	return gooEvalCost(expr, qty, cost)
+}
 
 // gooEvalCost evaluates a flat rate cost: numbers, + - * / ( ), [qty], [cost] and [fee …].
 func gooEvalCost(expr string, qty int, cost float64) (float64, bool) {
@@ -578,6 +585,7 @@ func (s *Server) gooPackageRates(ctx context.Context, pkg *gooPackage) []*gooShi
 			if r.Taxes == nil {
 				r.Taxes = map[int64]float64{}
 			}
+			noteUserNames(ctx, r.Label)
 			out = append(out, r)
 		}
 	}

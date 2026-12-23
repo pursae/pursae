@@ -171,6 +171,6 @@ func (s *Server) wbRESTClassesSave(c *gin.Context, r *restRequest) {
 // wbBootClasses fills Boot.site's classes for an editor user.
 func (s *Server) wbBootClasses(out *webbuilder.SiteBoot, u *store.User) {
 	out.Classes = s.wbSiteClasses()
-	out.Tokens = wbTokensView(s.wbSiteTokens())
+	out.Tokens = wbTokensView(s.wbLiveTokens())
 	out.ClassesEditable = u != nil && u.Can("edit_theme_options", nil)
 }

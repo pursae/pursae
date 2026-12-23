@@ -22,7 +22,7 @@
 <thead>{{template "forum-admin-members-head" dict "D" . "Top" true}}</thead>
 <tbody id="the-list">
 {{range .MemberRows}}<tr id="member-{{.ID}}" class="is-{{.Status}}">
-	<th scope="row" class="check-column"><input id="cb-select-{{.ID}}" type="checkbox" name="users[]" value="{{.ID}}" /><label for="cb-select-{{.ID}}"><span class="screen-reader-text">Select {{.Login}}</span></label></th>
+	<th scope="row" class="check-column"><input id="cb-select-{{.ID}}" type="checkbox" name="users[]" value="{{.ID}}" /><label for="cb-select-{{.ID}}"><span class="screen-reader-text">Select <span translate="no">{{.Login}}</span></span></label></th>
 	<td class="name column-name has-row-actions column-primary" data-colname="Name">
 		<div class="pf-admin-who">
 			{{forum_avatar .Author 40}}
@@ -147,7 +147,8 @@
 		{{if .Blocked}}<p>This member is blocked: they can read and sign in, but cannot post.</p>{{else if eq .Status "unverified"}}<p>This member has not confirmed their email address yet.</p>{{else}}<p>This member can post in the forum.</p>{{end}}
 		<div class="pf-admin-actions">
 		{{if eq .Status "unverified"}}<form method="post" action="{{.URL}}"><input type="hidden" name="_wpnonce" value="{{$d.Nonce}}" /><input type="hidden" name="member_do" value="verify" /><input type="hidden" name="user" value="{{.ID}}" /><input type="submit" class="button" value="Mark as verified" /></form>{{end}}
-		{{if .CanBlock}}<form method="post" action="{{.URL}}"><input type="hidden" name="_wpnonce" value="{{$d.Nonce}}" /><input type="hidden" name="user" value="{{.ID}}" />{{if .Blocked}}<input type="hidden" name="member_do" value="unblock" /><input type="submit" class="button" value="Unblock" />{{else}}<input type="hidden" name="member_do" value="block" /><input type="submit" class="button pf-admin-danger" value="Block" data-confirm="Block this member? They can still read and sign in, but cannot post." />{{end}}</form>{{end}}
+		{{if .CanBlock}}<form method="post" action="{{.URL}}"><input type="hidden" name="_wpnonce" value="{{$d.Nonce}}" /><input type="hidden" name="user" value="{{.ID}}" />{{if .Blocked}}<input type="hidden" name="member_do" value="unblock" /><input type="submit" class="button" value="Unblock" />{{else}}<input type="hidden" name="member_do" value="block" /><input type="submit" class="button pf-admin-danger" value="Block member" data-confirm="Block this member? They can still read and sign in, but cannot post." />{{end}}</form>
+		{{if or .Topics .Replies}}<form method="post" action="{{.URL}}"><input type="hidden" name="_wpnonce" value="{{$d.Nonce}}" /><input type="hidden" name="user" value="{{.ID}}" /><input type="hidden" name="member_do" value="spam_all" /><input type="submit" class="button pf-admin-danger" value="Block and remove all posts" data-confirm="Block this member and mark all their topics and replies as spam? You can bring posts back under Moderation › Spam." /></form>{{end}}{{end}}
 		</div>
 		{{if and (not .CanBlock) (not .Self)}}<p class="description">{{if .IsAdmin}}Administrators cannot be blocked.{{else if .Moderator}}Only an administrator can block a moderator.{{end}}</p>{{end}}
 		</div>

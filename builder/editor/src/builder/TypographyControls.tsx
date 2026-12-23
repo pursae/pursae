@@ -8,6 +8,7 @@ import { useB } from './store'
 import type { ElStyle, Section, SiteSettings } from './types'
 import { cn, spring } from './ui'
 import { t } from './i18n'
+import type { OwnMark } from './DeviceEl'
 
 /* ---------- Font pair presets (Basic › Tasarım, Studio › Globaller) ---------- */
 export function FontPresetGrid({ large }: { large?: boolean }) {
@@ -134,10 +135,10 @@ export function ElFontWeight({ s, el, es, set }: { s: Section; el: string; es: E
   return <WeightSelect family={family} value={es.fontWeight} onChange={(v) => set({ fontWeight: v })} />
 }
 
-export function ElTextStyle({ es, set }: { es: ElStyle; set: SetEl }) {
+export function ElTextStyle({ es, set, mark }: { es: ElStyle; set: SetEl; mark?: (k: keyof ElStyle) => OwnMark }) {
   return (
     <>
-      <Ctl label={t('Text transform')}>
+      <Ctl label={t('Text transform')} own={mark?.('transform')}>
         <Select
           value={es.transform ?? ''}
           w={130}
@@ -151,7 +152,7 @@ export function ElTextStyle({ es, set }: { es: ElStyle; set: SetEl }) {
           ]}
         />
       </Ctl>
-      <Ctl label={t('Style')}>
+      <Ctl label={t('Style')} own={mark?.('italic')}>
         <Select
           value={es.italic === undefined ? '' : es.italic ? 'italic' : 'normal'}
           w={130}

@@ -213,7 +213,7 @@ func (s *Server) saveUpload(c *gin.Context, field string, postID int64) (*store.
 	}
 	fh, err := c.FormFile(field)
 	if err != nil {
-		return nil, errors.New("No file was uploaded.")
+		return nil, errUploadMissing
 	}
 	if fh.Size == 0 {
 		return nil, errUploadEmpty
@@ -265,6 +265,7 @@ func (s *Server) saveUpload(c *gin.Context, field string, postID int64) (*store.
 var (
 	errUploadTooLarge = errors.New("the file exceeds the maximum upload size for this site")
 	errUploadEmpty    = errors.New("the file is empty")
+	errUploadMissing  = errors.New("No file was uploaded.")
 )
 
 // insertAttachmentFile is the common part of media_handle_sideload(): the file is stored in the

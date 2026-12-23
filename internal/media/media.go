@@ -20,6 +20,7 @@ import (
 	"strings"
 	"time"
 	"unicode"
+	"unicode/utf8"
 
 	"github.com/gen2brain/webp"
 	"golang.org/x/image/draw"
@@ -96,10 +97,27 @@ func SanitizeFileName(name string) string {
 		base = strings.ReplaceAll(base, "--", "-")
 	}
 	base = strings.Trim(base, "-._")
+	base = strings.TrimRight(CutFileName(base, maxNameBytes), "-._")
 	if base == "" {
 		base = "unnamed-file"
 	}
 	return base + ext
+}
+
+// maxNameBytes is the longest name (without its extension) an upload keeps. A file system takes 255
+// bytes; the rest is room for what is added to it later: "-scaled", "-1024x683", "-e1700000000000",
+// "-12", another extension.
+const maxNameBytes = 200
+
+// CutFileName shortens s to at most n bytes without splitting a character.
+func CutFileName(s string, n int) string {
+	if len(s) <= n {
+		return s
+	}
+	for n > 0 && !utf8.RuneStart(s[n]) {
+		n--
+	}
+	return s[:n]
 }
 
 // Stored describes a saved upload.
@@ -236,10 +254,18 @@ func moveToFreeName(src, dir, want string, taken []string) (string, error) {
 // collisions with generated size variants of other files (_wp_check_existing_file_names()): a
 // name is taken when the directory already holds a file one of its sub-sizes or its -scaled copy
 // would overwrite, e.g. logo.png is not free while logo-150x150.png exists. reserved are more
-// names that count as present in dir.
+// names that count as present in dir. A name too long for the file system is shortened. Only a file
+// that is there takes a name: with any other error (no permission, a broken disk) the name is
+// returned, and creating the file reports it.
 func uniqueName(dir, name string, reserved ...string) string {
 	ext := filepath.Ext(name)
+	if len(ext) > 32 { // no extension, a long name with a dot in it
+		ext = ""
+	}
 	base := strings.TrimSuffix(name, ext)
+	if short := CutFileName(base, maxNameBytes); short != base {
+		base, name = short, short+ext
+	}
 	var existing []string
 	if entries, err := os.ReadDir(dir); err == nil {
 		for _, e := range entries {
@@ -254,7 +280,7 @@ func uniqueName(dir, name string, reserved ...string) string {
 	}
 	cand := name
 	for i := 1; ; i++ {
-		if _, err := os.Stat(filepath.Join(dir, cand)); os.IsNotExist(err) && !held[strings.ToLower(cand)] &&
+		if _, err := os.Lstat(filepath.Join(dir, cand)); err != nil && !held[strings.ToLower(cand)] &&
 			!variantTaken(existing, strings.TrimSuffix(cand, ext)) && !variantOfOriginal(existing, cand) {
 			return cand
 		}

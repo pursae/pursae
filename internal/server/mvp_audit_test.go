@@ -225,7 +225,7 @@ func TestMVPTurkishSiteDefaults(t *testing.T) {
 		t.Fatal(err)
 	}
 	d := time.Date(2026, 12, 3, 10, 0, 0, 0, time.UTC)
-	if got := srv.siteDate(d, "j F Y"); got != "3 Aralık 2026" {
+	if got := srv.siteDate(ctx, d, "j F Y"); got != "3 Aralık 2026" {
 		t.Errorf("Turkish front-end date: %q", got)
 	}
 	li, ok := gooLocaleStore["tr_TR"]

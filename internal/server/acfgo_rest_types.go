@@ -3,6 +3,7 @@ package server
 import (
 	"net/http"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -10,16 +11,17 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// REST routes of the custom post types registered in ACF › Post Types with "Show in REST":
-// /wp/v2/<rest_base> (collection) and /wp/v2/<rest_base>/<id>, served by the same handlers as
-// posts and pages. The types come and go while the process runs (the plugin can be switched
+// REST routes of the custom post types and taxonomies registered in ACF › Post Types and Taxonomies with
+// "Show in REST": /wp/v2/<rest_base> (collection) and /wp/v2/<rest_base>/<id>, served by the same handlers
+// as posts, pages, categories and tags. The types come and go while the process runs (the plugin can be switched
 // on and off), so the routes are built from acfgoRegistry per request rather than at start-up.
 
-var acfgoRESTRoutes = struct {
+// The built ones are kept with the API that serves them (its handlers) until the registered types change.
+type acfgoRESTRouteCache struct {
 	sync.Mutex
 	sig    string
 	routes []*restRoute
-}{}
+}
 
 // acfgoRESTTypeFor maps a rest_base to the key of a REST-enabled ACF post type ("" when none).
 func acfgoRESTTypeFor(base string) string {
@@ -45,13 +47,13 @@ func acfgoRESTBaseFor(typ string) string {
 
 // acfgoRESTReserved: bases of the core's own /wp/v2 routes can not be taken over by a type.
 func (api *restAPI) acfgoRESTReserved(base string) bool {
-	probe := "/wp/v2/" + base
-	for _, r := range api.routes {
-		if r.re.MatchString(probe) || r.re.MatchString(probe+"/1") {
-			return true
-		}
+	if v, ok := api.reserved.Load(base); ok {
+		return v.(bool)
 	}
-	return false
+	probe := "/wp/v2/" + base
+	taken := slices.ContainsFunc(api.routes, func(r *restRoute) bool { return r.re.MatchString(probe) || r.re.MatchString(probe+"/1") })
+	api.reserved.Store(base, taken)
+	return taken
 }
 
 func (api *restAPI) acfgoTypeRoutes() []*restRoute {
@@ -62,16 +64,23 @@ func (api *restAPI) acfgoTypeRoutes() []*restRoute {
 			typs = append(typs, pt.Name+"="+pt.RestBase)
 		}
 	}
+	var taxes []string
+	for _, tx := range acfgoRegistry.taxes {
+		if tx.ShowInREST && tx.RestBase != "" {
+			taxes = append(taxes, tx.Name+"="+tx.RestBase)
+		}
+	}
 	acfgoRegistry.RUnlock()
-	if len(typs) == 0 {
+	if len(typs)+len(taxes) == 0 {
 		return nil
 	}
 	sort.Strings(typs)
-	sig := strings.Join(typs, ",")
-	acfgoRESTRoutes.Lock()
-	defer acfgoRESTRoutes.Unlock()
-	if sig == acfgoRESTRoutes.sig {
-		return acfgoRESTRoutes.routes
+	sort.Strings(taxes)
+	sig := strings.Join(typs, ",") + ";" + strings.Join(taxes, ",")
+	api.acfgoRoutes.Lock()
+	defer api.acfgoRoutes.Unlock()
+	if sig == api.acfgoRoutes.sig {
+		return api.acfgoRoutes.routes
 	}
 	var out []*restRoute
 	for _, e := range typs {
@@ -107,7 +116,20 @@ func (api *restAPI) acfgoTypeRoutes() []*restRoute {
 				http.MethodDelete: func(c *gin.Context, r *restRequest) { api.deleteRevision(c, r, typ) },
 			}})
 	}
-	acfgoRESTRoutes.sig, acfgoRESTRoutes.routes = sig, out
+	seen := map[string]bool{}
+	for _, e := range taxes {
+		tax, base, _ := strings.Cut(e, "=")
+		if seen[base] || !api.acfgoRESTTaxServed(&acfgoTaxonomyDef{RestBase: base, ShowInREST: true}) { // two taxonomies with one base: the first serves it
+			continue
+		}
+		seen[base] = true
+		q := regexp.QuoteMeta(base)
+		list, item := api.termRoutes(tax)
+		out = append(out,
+			&restRoute{Namespace: "wp/v2", Pattern: "/wp/v2/" + base, re: regexp.MustCompile("^/wp/v2/" + q + "$"), Methods: list},
+			&restRoute{Namespace: "wp/v2", Pattern: "/wp/v2/" + base + `/(?P<id>[\d]+)`, re: regexp.MustCompile("^/wp/v2/" + q + `/(?P<id>[\d]+)$`), Methods: item})
+	}
+	api.acfgoRoutes.sig, api.acfgoRoutes.routes = sig, out
 	return out
 }
 
@@ -131,8 +153,25 @@ func acfgoBlockEditorType(typ string) bool {
 // acfgoRESTTypeObjects adds the Show in REST post types to /wp/v2/types.
 func (api *restAPI) acfgoRESTTypeObjects(home string, edit bool, all map[string]map[string]any) {
 	acfgoRegistry.RLock()
-	defer acfgoRegistry.RUnlock()
+	types := make([]*acfgoPostTypeDef, 0, len(acfgoRegistry.types))
 	for _, pt := range acfgoRegistry.types {
+		types = append(types, pt)
+	}
+	acfgoRegistry.RUnlock()
+	// The taxonomies Custom Fields connects to a type; the editor asks /wp/v2/<rest_base> for every one
+	// listed here, so only those with routes are.
+	defer func() {
+		for name, o := range all {
+			if taxes := api.acfgoRESTTaxesFor(name); len(taxes) > 0 {
+				list := slices.Clone(o["taxonomies"].([]string))
+				for _, tx := range taxes {
+					list = append(list, tx.Name)
+				}
+				o["taxonomies"] = list
+			}
+		}
+	}()
+	for _, pt := range types {
 		if !pt.ShowInREST || pt.RestBase == "" || all[pt.Name] != nil || api.acfgoRESTReserved(pt.RestBase) {
 			continue
 		}
@@ -149,8 +188,6 @@ func (api *restAPI) acfgoRESTTypeObjects(home string, edit bool, all map[string]
 				labels[k] = v
 			}
 		}
-		// The taxonomies stay empty: Custom Fields taxonomies have no REST routes, and the editor
-		// would ask /wp/v2/<taxonomy> for every one listed here.
 		o := typeObject(home, pt.Name, pt.label("name"), pt.label("singular_name"), pt.RestBase, pt.Hierarchical, sup, []string{}, labels, edit)
 		o["has_archive"] = pt.HasArchive
 		if pt.MenuIcon != "" {

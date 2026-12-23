@@ -75,6 +75,9 @@ WordPress' five-minute install:
 3. **Email**
 4. Whether to ask search engines not to index the site
 
+The date and time formats and the time zone follow the language you pick: the zone is the language's when
+it has one (Turkish: Europe/Istanbul), otherwise the browser's. Settings › General changes them.
+
 The installer creates "Hello world!", its first comment, the Sample Page, a draft Privacy
 Policy page and the default sidebar widgets. The installer asks for the **setup token** first, so a stranger who reaches a fresh site cannot
 install it and become its administrator: open the link the server prints in its log on the first
@@ -193,7 +196,7 @@ Compose keeps state in named volumes, so `docker compose down` does not lose any
 | `themes` | `/data/themes` | Theme packages and files you edited in the admin |
 | `pagecache` | `/data/wpgo-cache` | Pursae Cache disk copy (can be rebuilt) |
 | `languages` | `/data/languages` | Downloaded language packs |
-| `backups` | `/data/backups` | Tools › Backups archives (scheduled and manual) |
+| `backups` | `/data/backups` | Backup Manager archives (scheduled and manual) |
 | `mail` | `/data/mail` | `.eml` files of messages sent without SMTP |
 
 Back up the database (on a production stack add `-f docker/compose.prod.yaml` after
@@ -417,7 +420,14 @@ first build; make sure Docker has network access. Later builds are cached.
   Tools (Import/Export WXR, Site Health, personal data export/erase), Settings (General,
   Writing, Reading, Discussion, Media, Permalinks, Privacy), Updates, About.
 - **Pursae Editor** — WordPress' block editor (the 7.1 `@wordpress/*` bundles) on wpgo's REST API:
-  preloading, autosaves, revisions, media, patterns, oEmbed proxy.
+  preloading, autosaves, revisions, media, patterns, oEmbed proxy. Accordion, Tabs and "Enlarge on
+  click" work on the site.
+- **Shortcodes and embeds** — WordPress' `[caption]`, `[gallery]`, `[audio]`, `[video]`, `[playlist]`
+  (one player per track) and `[embed]`; an address on a line of its own becomes a player for YouTube,
+  Vimeo, Dailymotion, TikTok, Spotify, SoundCloud and media files, and a link for any other site.
+- **Search** — finds words whatever accents they are typed with ("cicek" finds "çiçek"), the last
+  word also as the beginning of a word, and lists titles spelled like the search first. The same
+  holds for posts, categories, files, people, products, orders and coupons in the admin.
 - **Classic Editor** (built-in plugin) — TinyMCE + Quicktags, Add Media, featured image;
   default editor and per-user switching under Settings › Writing.
 - **Pursae Web Builder** (built-in plugin) — a section-based visual page builder: ready-made

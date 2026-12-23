@@ -10,7 +10,7 @@ import { useLive } from '../live/ctx'
 import { LiveForm, fieldName } from '../live/ui'
 import { t } from '../i18n'
 import { mapAttr, osmLink, parseMapAt } from '../mapAt'
-import { acceptAttr, defaultFormFields, inputName, parseFormFields, type FormFieldDef } from './form-fields'
+import { acceptAttr, defaultFormFields, FORM_FILES_MB, inputName, parseFormFields, type FormFieldDef } from './form-fields'
 
 /* ---------- Shared bits ---------- */
 const SOLID = 'linear-gradient(var(--card), var(--card)), var(--bg)'
@@ -812,7 +812,8 @@ function CustomField({ f, all }: { f: FormFieldDef; all: FormFieldDef[] }) {
   const live = useLive()
   const name = live ? inputName(f.id) : undefined
   const off = !preview
-  const helpId = f.help ? `${id}h` : undefined
+  const limitId = f.type === 'file' ? `${id}l` : undefined
+  const helpId = [f.help && `${id}h`, limitId].filter(Boolean).join(' ') || undefined
   const req = f.required ? true : undefined
   const mark = f.required && <span aria-hidden style={{ color: 'var(--accent)' }}> *</span>
   const src = f.if && all.find((x) => x.id === f.if!.field)
@@ -873,8 +874,13 @@ function CustomField({ f, all }: { f: FormFieldDef; all: FormFieldDef[] }) {
   return (
     <div className={f.half ? '' : '@md:col-span-2'} data-wb-when={when}>
       {body}
+      {limitId && (
+        <p id={limitId} translate="no" className="mt-1.5 text-[12.5px] leading-snug" style={{ color: 'var(--muted)' }}>
+          {acceptAttr(f.accept).replace(/\./g, '').replace(/,/g, ', ').toUpperCase()} · max. {FORM_FILES_MB} MB
+        </p>
+      )}
       {f.help && (
-        <p id={helpId} className="mt-1.5 text-[12.5px] leading-snug" style={{ color: 'var(--muted)' }}>
+        <p id={`${id}h`} className="mt-1.5 text-[12.5px] leading-snug" style={{ color: 'var(--muted)' }}>
           {f.help}
         </p>
       )}

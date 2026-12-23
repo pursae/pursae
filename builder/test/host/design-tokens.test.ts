@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { colorRef, pickerHex, setDesignTokens, tokenRef, tokensFor, type TokenVar } from '../../editor/src/builder/designTokens'
 import { nativeLocalCSS } from '../../editor/src/builder/localStyles'
-import { diffDraft, paletteSlug, type SiteDraft, type SiteSettings } from '../../host/site-settings'
+import { badTokenColor, diffDraft, isTokenColor, paletteSlug, type DesignTokens, type SiteDraft, type SiteSettings } from '../../host/site-settings'
 
 const vars: TokenVar[] = [
   { group: 'color', name: 'color-primary', value: '#abc' },
@@ -31,6 +31,13 @@ describe('design tokens', () => {
     expect(paletteSlug('Brand Blue')).toBe('brand-blue')
     expect(paletteSlug('Açık Gri 2')).toBe('acik-gri-2')
     expect(paletteSlug('42')).toBe('')
+  })
+  it('knows what is no colour before it is sent', () => {
+    for (const v of ['#abc', '#2271b1', '#2271b1cc', 'rgb(34, 113, 177)', 'rgba(0,0,0,.5)', 'hsl(210deg 50% 40%)', 'tomato']) expect(isTokenColor(v), v).toBe(true)
+    for (const v of ['', '#12', '2271b1', 'red;}', 'url(x)', 'var(--x)', 'inherit', 'koyu mavi']) expect(isTokenColor(v), v).toBe(false)
+    const tokens = (over: object) => ({ colors: {}, fonts: {}, palette: {}, values: {}, breakpoints: { tablet: 1023, mobile: 639 }, ...over }) as unknown as DesignTokens
+    expect(badTokenColor(tokens({ colors: { primary: '#fff', accent: '' } }))).toBeNull()
+    expect(badTokenColor(tokens({ palette: { brand: ' koyu mavi ' } }))).toBe('koyu mavi')
   })
   it("uses the site's breakpoints on the canvas and the defaults in a snapshot", () => {
     const s = { id: 's', kind: 'text' as const, local: { title: { v: [{ bp: 'tablet' as const, st: '' as const, p: { color: 'red' } }] } } }

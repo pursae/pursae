@@ -779,7 +779,7 @@ func (s *Server) gooStoreReviews(c *gin.Context, req *restRequest) {
 }
 
 func (s *Server) gooAvatarURLs(ctx context.Context, email string) map[string]string {
-	return map[string]string{"24": s.avatarFor(ctx, email, 24), "48": s.avatarFor(ctx, email, 48), "96": s.avatarFor(ctx, email, 96)}
+	return s.restAvatarURLs(ctx, email)
 }
 
 // Collection data ------------------------------------------------------------------------------------------

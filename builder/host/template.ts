@@ -211,12 +211,12 @@ export class TemplateController {
   /* ---------- Publish ---------- */
 
   /**
-   * Whether publishing should open the conditions dialog first: always without an include rule;
-   * with one, only on the first publish the user has not already confirmed by saving the
+   * Whether publishing should open the conditions dialog first: always without an include rule (a
+   * popup may have none: links open it); with one, only on the first publish the user has not already confirmed by saving the
    * conditions through the Conditions button in this session.
    */
   needsConditionsFirst(): boolean {
-    if (!hasInclude(this.state.conditions)) return true
+    if (!hasInclude(this.state.conditions) && !(this.type === 'popup' && !this.state.conditions.length)) return true
     return !this.state.published && !this.state.confirmed
   }
 

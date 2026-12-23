@@ -409,7 +409,7 @@ func TestGooStoreCoupons(t *testing.T) {
 		t.Errorf("coupon: %+v", cp)
 	}
 	edit := gooStoreGet(t, c, base+"/wp-admin/goocommerce?page=coupons&action=edit&id="+itoa64(cp.ID))
-	for _, want := range []string{`value="spring25"`, `<option value="percent" selected="selected">`, `value="2030-05-01"`, `selected="selected">Coupon Mug`} {
+	for _, want := range []string{`value="spring25"`, `<option value="percent" selected="selected">`, `value="2030-05-01"`, `selected="selected" translate="no">Coupon Mug`} {
 		if !strings.Contains(edit, want) {
 			t.Errorf("edit form lacks %s", want)
 		}

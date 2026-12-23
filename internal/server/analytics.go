@@ -241,7 +241,15 @@ const analyticsScript = `(function(w,d,n){var C=__CONFIG__,L=location;` +
 	`d.addEventListener("click",function(e){var a=e.target.closest&&e.target.closest("a[href]");if(!a)return;var u;try{u=new URL(a.href)}catch(x){return}` +
 	`if(!/^https?:$/.test(u.protocol))return;if(C.dl&&/\.(pdf|zip|rar|7z|gz|docx?|xlsx?|pptx?|odt|ods|csv|txt|rtf|epub|mp3|wav|mp4|mov|avi|dmg|exe|msi|apk)$/i.test(u.pathname))send({t:"e",n:"download",g:u.href});` +
 	`else if(C.o&&u.host!=L.host)send({t:"e",n:"outbound",g:u.href})},true);` +
-	`if(C.f)d.addEventListener("submit",function(e){var f=e.target;send({t:"e",n:"form",g:f.getAttribute("id")||f.getAttribute("name")||f.getAttribute("action")||""})},true)` +
+	// Forms: accepted ones only. Pursae Contact Form and Web Builder forms report it themselves; others count
+	// when no field is invalid once their own listeners have run.
+	`if(C.f){var sent=function(f){send({t:"e",n:"form",g:f.getAttribute("id")||f.getAttribute("name")||f.getAttribute("action")||""})};` +
+	`d.addEventListener("wpcf7mailsent",function(e){sent(e.target)});` +
+	`d.addEventListener("submit",function(e){var f=e.target,z=0,t;if(!f.matches||f.matches(".wpcf7-form"))return;` +
+	`if(f.matches("[data-wb-form],[data-wb-code-form]")){if(f.pursaeWatch||!w.MutationObserver)return;var o=f.pursaeWatch=new MutationObserver(function(){var s=f.getAttribute("data-wb-state");` +
+	`if(s=="sent"||s=="error"){o.disconnect();f.pursaeWatch=null;if(s=="sent")sent(f)}});o.observe(f,{attributes:true,attributeFilter:["data-wb-state"]});return}` +
+	`var k=function(){if(z)return;z=1;clearTimeout(t);w.removeEventListener("submit",y);if(!(e.defaultPrevented&&f.querySelector('[aria-invalid="true"]'))&&f.checkValidity())sent(f)},y=function(x){if(x===e)k()};` +
+	`w.addEventListener("submit",y);t=setTimeout(k,0)},true)}` +
 	`})(window,document,navigator);`
 
 // analyticsMenuScreen is the menu slug of the current Analytics screen.

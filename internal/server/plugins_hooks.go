@@ -115,6 +115,18 @@ func pluginOrderData(o *gooOrder) map[string]any {
 		"payment_method": o.PaymentMethod, "billing": o.Billing, "shipping": o.Shipping, "items": items,
 		"date_created": o.DateCreated.UTC().Format(time.RFC3339),
 	}
+	invoice := map[string]any{}
+	for _, k := range gooInvoiceKeys {
+		if v := o.MetaString("_billing_" + k[0]); v != "" {
+			invoice[k[0]] = v
+		}
+	}
+	if len(invoice) > 0 {
+		out["invoice"] = invoice
+	}
+	if extra := gooList(o.Meta[gooExtraBillingMeta]); len(extra) > 0 {
+		out["extra_billing_fields"] = extra
+	}
 	return out
 }
 

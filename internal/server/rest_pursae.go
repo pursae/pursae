@@ -137,12 +137,7 @@ func (s *Server) pursaePluginsList(c *gin.Context, _ *restRequest) {
 }
 
 func (s *Server) pursaePluginRow(c *gin.Context, slug string) (pluginRow, bool) {
-	for _, r := range s.pluginInventory(c.Request.Context()) {
-		if r.Slug == slug {
-			return r, true
-		}
-	}
-	return pluginRow{}, false
+	return pluginNamed(s.pluginInventory(c.Request.Context()), slug)
 }
 
 func (s *Server) pursaePluginGet(c *gin.Context, r *restRequest) {
@@ -192,6 +187,7 @@ func (s *Server) pursaePluginAction(action string) restHandler {
 			restErr(c, http.StatusBadRequest, "rest_plugin_native", "Built-in plugins cannot be deleted; deactivate them instead.")
 			return
 		}
+		slug = row.Slug // the request may name it by its visible name
 		form := url.Values{"action": {action}, "plugin": {slug}}
 		if action == "activate" && !row.Native {
 			if v, has := r.Body["permissions"].([]any); has {
@@ -331,7 +327,18 @@ func (s *Server) pursaeThemeInstall(c *gin.Context, r *restRequest) {
 func (s *Server) pursaeNativeThemeInstall(c *gin.Context, r *restRequest, slug string) {
 	u := restCurrent(c)
 	demo, _ := r.Bool(c, "demo")
-	res, err := s.installNativeTheme(c.Request.Context(), u, slug, demo)
+	var use *demoChoices
+	if demo { // the title, tagline and front page of a site with content of its own change only when asked for
+		d := s.demoDefaults(c.Request.Context())
+		if v, ok := r.Bool(c, "demo_title"); ok {
+			d.Title = v
+		}
+		if v, ok := r.Bool(c, "demo_front_page"); ok {
+			d.Front = v
+		}
+		use = &d
+	}
+	res, err := s.installNativeTheme(c.Request.Context(), u, slug, use)
 	switch {
 	case errors.Is(err, errNativeThemeNotFound):
 		restErr(c, http.StatusNotFound, "rest_theme_not_found", "No bundled or library theme has this slug (see list_theme_library).")
@@ -361,7 +368,8 @@ func (s *Server) pursaeNativeThemeInstall(c *gin.Context, r *restRequest, slug s
 	if res.Demo != nil {
 		d := res.Demo
 		out["demo"] = map[string]any{"pages": d.Pages, "posts": d.Posts, "media": d.Media, "terms": d.Terms, "comments": d.Comments,
-			"menus": d.Menus, "menu_items": d.MenuItems, "widgets": d.Widgets, "settings": d.Settings}
+			"menus": d.Menus, "menu_items": d.MenuItems, "widgets": d.Widgets, "settings": d.Settings,
+			"site_title_changed": use.Title, "front_page_changed": use.Front}
 	}
 	if res.DemoErr != nil {
 		out["demo_error"] = "The theme is installed and active; its demo content could not be imported: " + res.DemoErr.Error()

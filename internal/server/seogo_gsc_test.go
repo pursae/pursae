@@ -184,8 +184,14 @@ func TestSEOGoRedirectsExportAndImageSEO(t *testing.T) {
 	_, page, _ := get(t, c, base+"/wp-admin/seogo?page=redirections")
 	nonce := regexp.MustCompile(`name="_wpnonce" value="([^"]+)"`).FindStringSubmatch(page)[1]
 	code, body, _ := get(t, c, base+"/wp-admin/seogo?page=redirections&action=export&_wpnonce="+nonce)
-	if code != http.StatusOK || !strings.HasPrefix(body, "source,target,code,match_type,status,hits\n") || !strings.Contains(body, "/x-new/,307,start,active,0") {
+	if code != http.StatusOK || !strings.HasPrefix(body, "source,target,code,match_type,status,hits,keep_query\n") || !strings.Contains(body, "/x-new/,307,start,active,0") {
 		t.Fatalf("export: %d %q", code, body)
+	}
+	// What the export says comes back with the import: a redirect that is off stays off.
+	seogoForm(t, c, base, "redirections", url.Values{"action": {"import"}, "csv": {"source,target,code,match_type,status,hits,keep_query\n/x-off/,/x-new/,302,exact,inactive,3,false\n"}})
+	rows, err := srv.seogoRedirectRows(ctx, false)
+	if err != nil || len(rows) != 2 || rows[1].Status != "inactive" || !rows[1].DropQuery || rows[1].Code != 302 || rows[0].DropQuery {
+		t.Errorf("import of an export: %+v %v", rows, err)
 	}
 	if code, _, _ := get(t, c, base+"/wp-admin/seogo?page=redirections&action=export&_wpnonce=bad"); code == http.StatusOK {
 		t.Error("export without a valid nonce")

@@ -224,7 +224,7 @@
 			fetch('/wp-json/pll/v1/translate/test', {method: 'POST', credentials: 'same-origin', headers: {'X-WP-Nonce': {{$d.MT.RESTNonce}}, 'Content-Type': 'application/json'}, body: '{}'})
 			.then(function(r){ return r.json().then(function(j){ return {ok: r.ok, j: j}; }); })
 			.then(function(res){
-				if (res.ok) { out.textContent = 'Connection works. "Hello, world!" in ' + res.j.language + ': ' + res.j.sample; out.style.color = '#008a20'; }
+				if (res.ok) { out.textContent = 'Connection works. "Hello, world!" in %1$s: %2$s'.replace('%1$s', res.j.language).replace('%2$s', res.j.sample); out.style.color = '#008a20'; }
 				else { out.textContent = (res.j && res.j.message) || 'The test failed.'; out.style.color = '#d63638'; }
 			}).catch(function(){ out.textContent = 'The test failed.'; out.style.color = '#d63638'; })
 			.then(function(){ btn.disabled = false; spin.classList.remove('is-active'); });
@@ -305,10 +305,10 @@ document.querySelectorAll('.pll-configure-link').forEach(function(a){
 <tbody id="the-list">
 {{range .Rows}}<tr>
 	<th scope="row" class="check-column">{{if .Deletable}}<input type="checkbox" name="strings[]" value="{{.Key}}" id="cb-string-{{.Index}}" /><label for="cb-string-{{.Index}}"><span class="screen-reader-text">Select {{.Name}}</span></label>{{else}}<input type="checkbox" disabled="disabled" />{{end}}</th>
-	<td class="string column-string column-primary" data-colname="String">{{.String}}<input type="hidden" name="original[{{.Index}}]" value="{{.Key}}" /><button type="button" class="toggle-row"><span class="screen-reader-text">Show more details</span></button></td>
+	<td class="string column-string column-primary" data-colname="String"><span translate="no">{{.String}}</span><input type="hidden" name="original[{{.Index}}]" value="{{.Key}}" /><button type="button" class="toggle-row"><span class="screen-reader-text">Show more details</span></button></td>
 	<td class="name column-name" data-colname="Name">{{.Name}}</td>
 	<td class="context column-context" data-colname="Group">{{.Group}}</td>
-	<td class="translations column-translations" data-colname="Translations">{{$i := .Index}}{{$ml := .Multiline}}{{$nomt := eq .Group "URL slugs"}}{{range .Translations}}<div class="translation"><label for="pll-tr-{{.Lang.Slug}}-{{$i}}">{{.Lang.FlagHTML}} {{.Lang.Name}}</label>{{if $ml}}<textarea name="translation[{{.Lang.Slug}}][{{$i}}]" id="pll-tr-{{.Lang.Slug}}-{{$i}}" rows="3"{{if $nomt}} data-pll-no-mt="1"{{end}}>{{.Value}}</textarea>{{else}}<input type="text" name="translation[{{.Lang.Slug}}][{{$i}}]" id="pll-tr-{{.Lang.Slug}}-{{$i}}" value="{{.Value}}"{{if $nomt}} data-pll-no-mt="1"{{end}} />{{end}}{{if and $d.MT.Enabled (not $nomt)}}<button type="button" class="button-link pll-mt-suggest" data-lang="{{.Lang.Slug}}" data-index="{{$i}}">Suggest<span class="screen-reader-text"> a machine translation in {{.Lang.Name}}</span></button>{{end}}</div>{{end}}</td>
+	<td class="translations column-translations" data-colname="Translations">{{$i := .Index}}{{$ml := .Multiline}}{{$nomt := eq .Group "URL slugs"}}{{range .Translations}}<div class="translation"><label for="pll-tr-{{.Lang.Slug}}-{{$i}}" translate="no">{{.Lang.FlagHTML}} {{.Lang.Name}}</label>{{if $ml}}<textarea name="translation[{{.Lang.Slug}}][{{$i}}]" id="pll-tr-{{.Lang.Slug}}-{{$i}}" rows="3"{{if $nomt}} data-pll-no-mt="1"{{end}}>{{.Value}}</textarea>{{else}}<input type="text" name="translation[{{.Lang.Slug}}][{{$i}}]" id="pll-tr-{{.Lang.Slug}}-{{$i}}" value="{{.Value}}"{{if $nomt}} data-pll-no-mt="1"{{end}} />{{end}}{{if and $d.MT.Enabled (not $nomt)}}<button type="button" class="button-link pll-mt-suggest" data-lang="{{.Lang.Slug}}" data-index="{{$i}}">Suggest<span class="screen-reader-text"> a machine translation in <span translate="no">{{.Lang.Name}}</span></span></button>{{end}}</div>{{end}}</td>
 </tr>{{else}}<tr class="no-items"><td class="colspanchange" colspan="5">No string translation found.</td></tr>{{end}}
 </tbody>
 </table>
@@ -346,7 +346,7 @@ document.querySelectorAll('.pll-configure-link').forEach(function(a){
 	});
 	document.getElementById('pll-mt-fill').addEventListener('submit', function(e){
 		var sel = document.getElementById('pll-mt-lang');
-		if (!window.confirm('Translate every string without a translation in ' + sel.options[sel.selectedIndex].text + ' with the machine translation service and save the results?')) { e.preventDefault(); return; }
+		if (!window.confirm('Translate every string without a translation in %s with the machine translation service and save the results?'.replace('%s', sel.options[sel.selectedIndex].text))) { e.preventDefault(); return; }
 		busy(true);
 	});
 	document.addEventListener('click', function(e){
@@ -465,7 +465,7 @@ html, body { height: 100%; margin: 0; overflow: hidden; background: #f0f0f1; }
 	</header>
 	<div class="pll-v-scroll">
 		<div id="pll-v-loading" class="pll-v-notice"><p>Loading the page&hellip;</p></div>
-		<div id="pll-v-default" class="pll-v-notice is-warning pll-v-hidden"><p>This page is in the default language ({{.DefaultLangName}}): its texts are the originals. Open a translation of the page to translate it.</p><div class="pll-v-langs" id="pll-v-alts"></div></div>
+		<div id="pll-v-default" class="pll-v-notice is-warning pll-v-hidden"><p>This page is in the default language (<span translate="no">{{.DefaultLangName}}</span>): its texts are the originals. Open a translation of the page to translate it.</p><div class="pll-v-langs" id="pll-v-alts"></div></div>
 		<div id="pll-v-help" class="pll-v-notice pll-v-hidden"><p>Click a text, an image or a post on the page to translate it. Shift+click follows a link.</p></div>
 
 		<div id="pll-v-editor" class="pll-v-box pll-v-hidden" aria-live="polite">
@@ -487,7 +487,7 @@ html, body { height: 100%; margin: 0; overflow: hidden; background: #f0f0f1; }
 			{{if .Media}}
 			<p class="description">Alternative text in the default language:</p>
 			<div class="pll-v-original" id="pll-v-img-base"></div>
-			<p><label for="pll-v-img-alt"><strong>Alternative text in <span class="pll-v-langname">{{.Lang.Name}}</span></strong></label>
+			<p><label for="pll-v-img-alt"><strong>Alternative text in <span class="pll-v-langname" translate="no">{{.Lang.Name}}</span></strong></label>
 			<textarea id="pll-v-img-alt" lang="{{.Lang.W3C}}"{{if .Lang.RTL}} dir="rtl"{{end}}></textarea></p>
 			<p class="description">Leave it empty to use the default language text.</p>
 			<div class="pll-v-actions">
@@ -651,7 +651,7 @@ html, body { height: 100%; margin: 0; overflow: hidden; background: #f0f0f1; }
 			meta.push( a ? 'Attribute: ' + a : 'Text' );
 		} );
 		$( 'pll-v-meta' ).textContent = meta.join( ' · ' );
-		$( 'pll-v-tr-label' ).textContent = editable() ? 'Translation in ' + pageLang.name : 'Translation';
+		$( 'pll-v-tr-label' ).textContent = editable() ? 'Translation in %s'.replace( '%s', pageLang.name ) : 'Translation';
 		var ta = $( 'pll-v-translation' );
 		if ( pageLang ) {
 			ta.lang = pageLang.w3c;
@@ -831,13 +831,13 @@ html, body { height: 100%; margin: 0; overflow: hidden; background: #f0f0f1; }
 			}
 		} else if ( p.tr_id ) {
 			if ( p.tr_edit_url ) {
-				box.appendChild( link( 'Edit the ' + p.target_name + ' translation in Pursae Editor', p.tr_edit_url, true ) );
+				box.appendChild( link( 'Edit the %s translation in Pursae Editor'.replace( '%s', p.target_name ), p.tr_edit_url, true ) );
 			}
 			if ( p.tr_builder_url ) {
 				box.appendChild( link( 'Edit the ' + p.target_name + ' translation in Web Builder', p.tr_builder_url, false ) );
 			}
 		} else if ( p.create_url ) {
-			box.appendChild( link( 'Create the ' + p.target_name + ' translation', p.create_url, true ) );
+			box.appendChild( link( 'Create the %s translation'.replace( '%s', p.target_name ), p.create_url, true ) );
 		}
 		if ( ! box.firstChild ) {
 			info.textContent += ' You cannot edit it.';

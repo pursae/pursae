@@ -8,9 +8,13 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
+	"unicode/utf8"
+
+	"wpgo/internal/wp"
 )
 
 // layer is one translation file of a catalog.
@@ -29,6 +33,9 @@ type Catalog struct {
 	patterns map[string][]*pattern // by the first word of the pattern's longest literal
 	markup   map[string][]*pattern // messages with HTML markup, matched against inner HTML
 
+	dateOnce sync.Once
+	dates    *wp.DateNames
+
 	ctxOnce sync.Once
 	anyCtx  map[string]string // msgid -> translation of its first contextual entry
 	norm    map[string]string // msgid with entities decoded and whitespace collapsed -> translation
@@ -41,12 +48,23 @@ func (c *Catalog) find(key string) (entry, *pluralRule) {
 	if c == nil {
 		return nil, nil
 	}
+	var same entry
+	var rule *pluralRule
 	for _, l := range c.layers {
-		if e, ok := l.mo.entries[key]; ok {
+		e, ok := l.mo.entries[key]
+		if !ok {
+			continue
+		}
+		// A plugin's pack that left a message in English ("Sweden" in Polylang's Turkish) does not hide
+		// the translation another one has. WordPress' own pack is taken at its word.
+		if l.domain == "default" || e[0] != key {
 			return e, l.mo.plural
 		}
+		if same == nil {
+			same, rule = e, l.mo.plural
+		}
 	}
-	return nil, nil
+	return same, rule
 }
 
 // T translates msgid (WordPress' __()).
@@ -94,11 +112,16 @@ func (c *Catalog) lookup(msgid string) (string, bool) {
 	c.ctxOnce.Do(func() {
 		c.anyCtx, c.norm = map[string]string{}, map[string]string{}
 		for i := len(c.layers) - 1; i >= 0; i-- { // earlier layers win
-			for k, e := range c.layers[i].mo.entries {
-				id := k
+			entries := c.layers[i].mo.entries
+			// In a fixed order (the first context by name wins), or a page would read differently
+			// after every start.
+			for _, k := range slices.Backward(sortedKeys(entries)) {
+				e, id := entries[k], k
 				if _, after, ok := strings.Cut(k, ctxSep); ok {
 					id = after
-					if e[0] != id {
+					// One or two letters are an abbreviation that only its context explains: "M" is
+					// Monday's initial in a calendar and a size in a shop.
+					if e[0] != id && utf8.RuneCountInString(id) > 2 {
 						c.anyCtx[id] = e[0]
 					}
 				}
@@ -150,9 +173,9 @@ func (c *Catalog) lookupUpstream(msgid string) (string, bool) {
 			continue
 		}
 		if n.ours == "Pursae" {
-			return strings.ReplaceAll(tr, "WordPress", "Pursae"), true
+			return swapName(tr, "WordPress", "Pursae", c.Locale), true
 		}
-		return strings.ReplaceAll(rebrandString(tr), n.theirs, n.ours), true
+		return swapName(rebrandString(tr, c.Locale), n.theirs, n.ours, c.Locale), true
 	}
 	return "", false
 }
@@ -178,6 +201,15 @@ var wsRun = regexp.MustCompile(`\s+`)
 
 func normalizeMsgid(s string) string {
 	return strings.TrimSpace(collapseWS(html.UnescapeString(s)))
+}
+
+func sortedKeys[V any](m map[string]V) []string {
+	keys := make([]string, 0, len(m))
+	for k := range m {
+		keys = append(keys, k)
+	}
+	slices.Sort(keys)
+	return keys
 }
 
 // collapseWS is spaceRun/wsRun.ReplaceAllString(s, " ") without the regexp: every run of RE2 \s
@@ -287,7 +319,7 @@ func (m *Manager) load(locale string) *Catalog {
 			return
 		}
 		if domain != "default" && domain != "wpgo" {
-			rebrand(f)
+			rebrand(f, locale)
 		}
 		c.layers = append(c.layers, layer{domain: domain, mo: f})
 	}
@@ -328,6 +360,9 @@ func (m *Manager) load(locale string) *Catalog {
 					}
 				}
 				c.layers = append(c.layers, layer{domain: "wpgo", mo: f})
+				if first := takeFirst(f); first != nil {
+					c.layers = slices.Insert(c.layers, 0, layer{domain: "default", mo: first})
+				}
 			}
 		}
 	}
@@ -381,11 +416,11 @@ var brands = []struct{ from, to string }{
 	{"Advanced Custom Fields", "Pursae Custom Fields"}, {"WooCommerce", "Pursae Commerce"}, {"CookieYes", "Pursae Cookie"}, {"Cookie Notice", "Pursae Cookie"}, {"WPS Hide Login", "Pursae Security"},
 }
 
-func rebrand(f *moFile) {
+func rebrand(f *moFile, locale string) {
 	for k, e := range f.entries {
 		changed := false
 		for i, s := range e {
-			n := rebrandString(s)
+			n := rebrandString(s, locale)
 			if n != s {
 				if !changed {
 					e = append(entry(nil), e...)
@@ -400,7 +435,7 @@ func rebrand(f *moFile) {
 	}
 }
 
-func rebrandString(s string) string {
+func rebrandString(s, locale string) string {
 	for _, b := range brands {
 		if !strings.Contains(s, b.from) {
 			continue
@@ -418,6 +453,8 @@ func rebrandString(s string) string {
 				out.WriteString(rest[:i+len(b.from)])
 			} else {
 				out.WriteString(rest[:i] + b.to)
+				rest = nameSuffix(b.to, rest[i+len(b.from):], locale)
+				continue
 			}
 			rest = rest[i+len(b.from):]
 		}
@@ -426,8 +463,75 @@ func rebrandString(s string) string {
 	return s
 }
 
+// swapName writes the name to for from, with the case ending the new name takes.
+func swapName(s, from, to, locale string) string {
+	parts := strings.Split(s, from)
+	for i := 1; i < len(parts); i++ {
+		parts[i] = nameSuffix(to, parts[i], locale)
+	}
+	return strings.Join(parts, to)
+}
+
+// trNameCases are the Turkish endings of our product names (genitive, accusative, dative, locative,
+// ablative): a pack writes "WordPress'in", and "Pursae'in" is wrong.
+var trNameCases = map[string][5]string{
+	"Pursae":                {"nin", "yi", "ye", "de", "den"},
+	"Pursae Cache":          {"in", "i", "e", "te", "ten"},
+	"Pursae Commerce":       {"in", "i", "e", "te", "ten"},
+	"Pursae Contact Form":   {"un", "u", "a", "da", "dan"},
+	"Pursae Cookie":         {"nin", "yi", "ye", "de", "den"},
+	"Pursae Custom Fields":  {"in", "i", "e", "de", "den"},
+	"Pursae Editor":         {"ün", "ü", "e", "de", "den"},
+	"Pursae Multi Language": {"in", "i", "e", "de", "den"},
+	"Pursae SEO":            {"nun", "yu", "ya", "da", "dan"},
+	"Pursae SMTP":           {"nin", "yi", "ye", "de", "den"},
+	"Pursae Security":       {"nin", "yi", "ye", "de", "den"},
+}
+
+var (
+	trNameEnding = regexp.MustCompile(`^('|’|&#8217;|&#039;)(n?[ıiuü]n|y?[ıiuü]|y?[ae]|[dt][ae](ki)?|[dt][ae]n)([^\p{L}]|$)`)
+	trCaseOf     = []*regexp.Regexp{regexp.MustCompile(`^n?[ıiuü]n$`), regexp.MustCompile(`^y?[ıiuü]$`), regexp.MustCompile(`^y?[ae]$`),
+		regexp.MustCompile(`^[dt][ae](ki)?$`), regexp.MustCompile(`^[dt][ae]n$`)}
+)
+
+// nameSuffix is rest, the text after a product name, with its case ending changed to the one name
+// takes (Turkish only: other languages do not bend a name this way).
+func nameSuffix(name, rest, locale string) string {
+	cases, ok := trNameCases[name]
+	if !ok || locale != "tr_TR" {
+		return rest
+	}
+	m := trNameEnding.FindStringSubmatch(rest)
+	if m == nil {
+		return rest
+	}
+	for i, re := range trCaseOf {
+		if re.MatchString(m[2]) { // "'deki" keeps its "ki"
+			return m[1] + cases[i] + m[3] + rest[len(m[1])+len(m[2]):]
+		}
+	}
+	return rest
+}
+
 func (c *Catalog) String() string {
 	return fmt.Sprintf("Catalog(%s, %d files)", c.Locale, len(c.layers))
+}
+
+// takeFirst takes the messages marked with a leading "!" out of our own strings: they win over every
+// pack. Our own strings otherwise only fill what WordPress' translators left open; the mark is for a
+// pack's mistakes ("Rename" is "Yenile", refresh, in WordPress' Turkish).
+func takeFirst(f *moFile) *moFile {
+	first := &moFile{entries: map[string]entry{}, plurals: map[string]string{}, plural: f.plural}
+	for k, e := range f.entries {
+		if id, ok := strings.CutPrefix(k, "!"); ok && id != "" {
+			first.entries[id] = e
+			delete(f.entries, k)
+		}
+	}
+	if len(first.entries) == 0 {
+		return nil
+	}
+	return first
 }
 
 func parseJSONCatalog(b []byte) *moFile {

@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"encoding/json"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -214,6 +215,7 @@ func (s *Server) gooikeLocalize(ctx context.Context, st *gooikeSettings) {
 	if !st.TextsAuto {
 		return
 	}
+	s.gooikeLocalizeCookies(ctx, st)
 	lang := s.gooikeLang(ctx)
 	if lang == "" {
 		return
@@ -249,4 +251,56 @@ func (s *Server) gooikeLocalize(ctx context.Context, st *gooikeSettings) {
 		}
 	}
 	st.Categories = cats
+}
+
+// gooikeBuiltinPurposes are the purposes Pursae itself writes into the declaration.
+var gooikeBuiltinPurposes = sync.OnceValue(func() map[string]bool {
+	m := map[string]bool{gooikePllPurpose: true, gooAttrPurpose: true, pixelAttrPurpose: true, gooikeSitePurpose: true}
+	add := func(rows []gooikeCookieRow) {
+		for _, r := range rows {
+			m[r.Purpose] = true
+		}
+	}
+	add(gooikeDefaultCookies())
+	for _, r := range gooikeFirstParty {
+		m[r.Purpose] = true
+	}
+	for _, sv := range gooikeServices {
+		add(sv.Cookies)
+	}
+	for _, e := range gooikeEmbeds {
+		add(e.Cookies)
+	}
+	for _, p := range pixelPlatforms {
+		add(p.Cookies)
+	}
+	return m
+})
+
+// gooikeLocalizeCookies puts the declared cookies' built-in purposes, durations and "This site" into the
+// visitor's language. A row with a purpose the owner wrote stays as written.
+func (s *Server) gooikeLocalizeCookies(ctx context.Context, st *gooikeSettings) {
+	if s.lang == nil {
+		return
+	}
+	locale := s.siteLocale()
+	if l := s.pllCurrent(ctx); l != nil && l.Locale != "" {
+		locale = l.Locale
+	}
+	cat := s.lang.Catalog(locale)
+	if cat.Empty() {
+		return
+	}
+	known := gooikeBuiltinPurposes()
+	st.Cookies = slices.Clone(st.Cookies) // the settings share the slice
+	for i := range st.Cookies {
+		ck := &st.Cookies[i]
+		if !known[ck.Purpose] {
+			continue
+		}
+		ck.Purpose, ck.Duration = cat.T(ck.Purpose), cat.Text(ck.Duration)
+		if ck.Provider == "This site" {
+			ck.Provider = cat.T(ck.Provider)
+		}
+	}
 }

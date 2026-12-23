@@ -792,6 +792,7 @@ type seogoRedirectRow struct {
 	Status    string
 	Category  string
 	Origin    string
+	DropQuery bool // do not pass the query string of the request on (redirects.keep_query)
 	Hits      int64
 	LastHit   *time.Time
 	CreatedAt time.Time
@@ -800,7 +801,7 @@ type seogoRedirectRow struct {
 
 // seogoRedirectRows loads the redirects (all of them, or only the active ones).
 func (s *Server) seogoRedirectRows(ctx context.Context, activeOnly bool) ([]*seogoRedirectRow, error) {
-	q := `SELECT id, source, target, code, match_type, status, category, origin, hits, last_hit_at, created_at FROM redirects`
+	q := `SELECT id, source, target, code, match_type, status, category, origin, NOT keep_query, hits, last_hit_at, created_at FROM redirects`
 	if activeOnly {
 		q += ` WHERE status = 'active'`
 	}
@@ -813,7 +814,7 @@ func (s *Server) seogoRedirectRows(ctx context.Context, activeOnly bool) ([]*seo
 	for rows.Next() {
 		r := &seogoRedirectRow{}
 		var code int16
-		if err := rows.Scan(&r.ID, &r.Source, &r.Target, &code, &r.MatchType, &r.Status, &r.Category, &r.Origin, &r.Hits, &r.LastHit, &r.CreatedAt); err != nil {
+		if err := rows.Scan(&r.ID, &r.Source, &r.Target, &code, &r.MatchType, &r.Status, &r.Category, &r.Origin, &r.DropQuery, &r.Hits, &r.LastHit, &r.CreatedAt); err != nil {
 			return nil, err
 		}
 		r.Code = int(code)
@@ -918,69 +919,177 @@ func (r *seogoRedirectRow) match(reqPath, reqWithQuery string) (string, bool) {
 
 // seogoRedirect answers a request a redirect matches.
 func (s *Server) seogoRedirect(c *gin.Context) bool {
-	reqPath := strings.Trim(c.Request.URL.Path, "/")
-	withQuery := reqPath
-	if c.Request.URL.RawQuery != "" {
-		withQuery += "?" + c.Request.URL.RawQuery
+	rules := s.seogoActiveRedirects(c.Request.Context())
+	r, loc := s.seogoNextHop(c, rules, c.Request.URL, c.Request.Host)
+	if r == nil || loc != "" && s.seogoReturns(c, rules, c.Request.URL, loc, c.Request.Host) {
+		return false // no rule, or rules that send visitors in a circle: the address answers itself
 	}
-	for _, r := range s.seogoActiveRedirects(c.Request.Context()) {
+	s.asyncExec(`UPDATE redirects SET hits = hits + 1, last_hit_at = now() WHERE id = $1`, r.ID) // bounded queue (background.go)
+	c.Header("X-Redirect-By", "Pursae SEO")
+	c.Header("Cache-Control", "no-cache, must-revalidate, max-age=0")
+	switch {
+	case r.Code == http.StatusGone: // the theme's "not found" page, with the status that says "for good"
+		c.Set(ctxSiteGone, true)
+		q := &siteQuery{Kind: "404"}
+		s.golylangResolved(c, q)
+		c.Set(ctxSiteQuery, q)
+		s.renderSite(c, q)
+	case loc == "": // 451
+		s.siteMessage(c.Writer, c.Request, r.Code, "Unavailable for legal reasons", "This content is unavailable for legal reasons.")
+	default:
+		code := r.Code
+		if code != 302 && code != 307 && code != 308 {
+			code = 301
+		}
+		c.Redirect(code, loc)
+	}
+	return true
+}
+
+// seogoNextHop is the redirect an address meets: the rule and the absolute URL it leads to ("" for 410
+// and 451), or nil. host is the host the address was asked at.
+func (s *Server) seogoNextHop(ctx context.Context, rules []*seogoRedirectRow, u *url.URL, host string) (*seogoRedirectRow, string) {
+	reqPath := strings.Trim(u.Path, "/")
+	withQuery := reqPath
+	if u.RawQuery != "" {
+		withQuery += "?" + u.RawQuery
+	}
+	for _, r := range rules {
 		target, ok := r.match(reqPath, withQuery)
 		if !ok {
 			continue
 		}
-		s.asyncExec(`UPDATE redirects SET hits = hits + 1, last_hit_at = now() WHERE id = $1`, r.ID) // bounded queue (background.go)
-		c.Header("X-Redirect-By", "Pursae SEO")
-		c.Header("Cache-Control", "no-cache, must-revalidate, max-age=0")
-		switch r.Code {
-		case 410, 451:
-			msg := map[int]string{410: "This content has been permanently removed.", 451: "This content is unavailable for legal reasons."}[r.Code]
-			c.Data(r.Code, "text/html; charset=UTF-8", []byte(`<!DOCTYPE html><html lang="en-US"><head><meta charset="utf-8"><meta name="robots" content="noindex"><title>`+
-				html.EscapeString(http.StatusText(r.Code)+" – "+s.settings.String("blogname"))+`</title></head><body><h1>`+http.StatusText(r.Code)+`</h1><p>`+msg+`</p></body></html>`))
-		default:
-			loc, ok := seogoSafeTarget(target)
-			if !ok {
-				// The site's own host is a valid destination even when Site URL is a loopback
-				// address. Other private hosts stay refused.
-				loc, ok = s.seogoSiteTarget(c, target)
-			}
-			if !ok {
-				continue
-			}
-			if !strings.Contains(loc, "://") {
-				loc = s.links(c).HomeURL(loc)
-			}
-			if s.seogoSelfRedirect(c, loc) { // "/about" → "/about/", "starts with /old" → "/old-new/": no loop
-				continue
-			}
-			code := r.Code
-			if code != 302 && code != 307 && code != 308 {
-				code = 301
-			}
-			c.Redirect(code, loc)
+		if r.Code == http.StatusGone || r.Code == http.StatusUnavailableForLegalReasons {
+			return r, ""
 		}
-		return true
+		loc, ok := s.seogoTarget(ctx, target)
+		if !ok {
+			continue
+		}
+		if !strings.Contains(loc, "://") {
+			loc = s.links(ctx).HomeURL(loc)
+		}
+		if r.keepsQuery() {
+			loc = withRequestQuery(loc, u.Query())
+		}
+		if s.seogoSameAddress(ctx, u, host, loc) { // "/about" → "/about/", "starts with /old" → "/old-new/": no loop
+			continue
+		}
+		return r, loc
 	}
-	return false
+	return nil, ""
 }
 
-// seogoSelfRedirect reports whether loc is the requested URL itself: this site's host (or a
-// relative URL), the same path up to slashes at either end and the same query.
-func (s *Server) seogoSelfRedirect(c *gin.Context, loc string) bool {
-	u, err := url.Parse(loc)
-	if err != nil {
-		return false
+// MatchLabel is the match type as the form names it.
+func (r *seogoRedirectRow) MatchLabel() string {
+	switch r.MatchType {
+	case "contains":
+		return "Contains"
+	case "start":
+		return "Starts with"
+	case "end":
+		return "Ends with"
+	case "regex":
+		return "Regex"
 	}
-	if u.Host != "" {
-		reqHost := c.Request.Host
-		if h, _, err := net.SplitHostPort(reqHost); err == nil {
-			reqHost = h
+	return "Exact"
+}
+
+// keepsQuery reports whether the request's query string goes along to the destination. A rule that
+// looks at the query string itself has used it.
+func (r *seogoRedirectRow) keepsQuery() bool {
+	if r.MatchType == "regex" {
+		return !r.DropQuery && !strings.Contains(r.Source, `\?`)
+	}
+	return !r.DropQuery && !strings.Contains(r.Source, "?")
+}
+
+// seogoTarget is a destination a redirect may send visitors to. The site's own host is valid even when
+// Site URL is a loopback address; other private hosts stay refused.
+func (s *Server) seogoTarget(ctx context.Context, target string) (string, bool) {
+	if loc, ok := seogoSafeTarget(target); ok {
+		return loc, true
+	}
+	return s.seogoSiteTarget(ctx, target)
+}
+
+// seogoMaxHops is how many redirects in a row count as a circle (browsers give up at about 20).
+const seogoMaxHops = 10
+
+// seogoReturns reports whether following the rules from loc leads back to start, or never ends.
+func (s *Server) seogoReturns(ctx context.Context, rules []*seogoRedirectRow, start *url.URL, loc, host string) bool {
+	for range seogoMaxHops {
+		if s.seogoSameAddress(ctx, start, host, loc) {
+			return true
 		}
-		home, _ := url.Parse(s.links(c).Home)
-		if !strings.EqualFold(u.Hostname(), reqHost) && (home == nil || !strings.EqualFold(u.Hostname(), home.Hostname())) {
+		u, err := url.Parse(loc)
+		if err != nil || !s.seogoOwnHost(ctx, u, host) {
 			return false
 		}
+		r, next := s.seogoNextHop(ctx, rules, u, host)
+		if r == nil || next == "" {
+			return false
+		}
+		loc = next
 	}
-	return normPath(u.EscapedPath()) == normPath(c.Request.URL.EscapedPath()) && u.RawQuery == c.Request.URL.RawQuery
+	return true
+}
+
+// seogoOwnHost reports whether a URL is on this site: the host the request came to or the site's own.
+func (s *Server) seogoOwnHost(ctx context.Context, u *url.URL, host string) bool {
+	if u.Host == "" {
+		return true
+	}
+	if h, _, err := net.SplitHostPort(host); err == nil {
+		host = h
+	}
+	home, _ := url.Parse(s.links(ctx).Home)
+	return strings.EqualFold(u.Hostname(), host) || home != nil && strings.EqualFold(u.Hostname(), home.Hostname())
+}
+
+// seogoSameAddress reports whether loc is the address u itself: on this site (or a relative URL), the
+// same path up to slashes at either end and the same query.
+func (s *Server) seogoSameAddress(ctx context.Context, u *url.URL, host, loc string) bool {
+	l, err := url.Parse(loc)
+	if err != nil || !s.seogoOwnHost(ctx, l, host) {
+		return false
+	}
+	return normPath(l.EscapedPath()) == normPath(u.EscapedPath()) && l.Query().Encode() == u.Query().Encode()
+}
+
+// seogoCheckRedirect refuses a redirect typed by hand that cannot work: a destination no visitor is sent
+// to, one that leads nowhere else, or one that together with the active redirects goes in a circle. The
+// message is in the language ctx speaks.
+func (s *Server) seogoCheckRedirect(ctx context.Context, r *seogoRedirectRow, say func(string) string) error {
+	if r.Code == http.StatusGone || r.Code == http.StatusUnavailableForLegalReasons || strings.TrimSpace(r.Target) == "" {
+		return nil
+	}
+	if _, ok := s.seogoTarget(ctx, r.Target); !ok {
+		return errors.New(say("The destination must be a path on this site, such as /new-page/, or a full address that starts with http:// or https://."))
+	}
+	if r.Status == "inactive" || r.MatchType != "" && r.MatchType != "exact" {
+		return nil // patterns: seogoRedirect stops a circle when a visitor meets it
+	}
+	path, query, _ := strings.Cut("/"+strings.TrimLeft(r.Source, "/"), "?")
+	start := &url.URL{Path: path, RawQuery: query}
+	loc, _ := s.seogoTarget(ctx, r.Target)
+	if s.seogoSameAddress(ctx, start, "", loc) {
+		return errors.New(say("The destination is the source itself. Choose another destination."))
+	}
+	rows, err := s.seogoRedirectRows(ctx, true)
+	if err != nil {
+		return err
+	}
+	rules := []*seogoRedirectRow{r}
+	for _, o := range rows {
+		if o.ID != r.ID && normPath(o.Source) != normPath(r.Source) {
+			rules = append(rules, o)
+		}
+	}
+	if s.seogoReturns(ctx, rules, start, loc, "") {
+		return errors.New(say("This redirect would send visitors in a circle: another redirect leads from the destination back to the source. Change the destination, or remove the other redirect first."))
+	}
+	return nil
 }
 
 // seogoAddRedirect stores a redirect (an existing source is updated).
@@ -1016,14 +1125,14 @@ func (s *Server) seogoAddRedirect(ctx context.Context, r *seogoRedirectRow) erro
 	}
 	var err error
 	if r.ID > 0 {
-		_, err = s.store.Pool.Exec(ctx, `UPDATE redirects SET source=$2, target=$3, code=$4, match_type=$5, status=$6, category=$7, updated_at=now() WHERE id=$1`,
-			r.ID, r.Source, r.Target, r.Code, r.MatchType, r.Status, r.Category)
+		_, err = s.store.Pool.Exec(ctx, `UPDATE redirects SET source=$2, target=$3, code=$4, match_type=$5, status=$6, category=$7, keep_query=$8, updated_at=now() WHERE id=$1`,
+			r.ID, r.Source, r.Target, r.Code, r.MatchType, r.Status, r.Category, !r.DropQuery)
 	} else {
 		// RETURNING id: callers (the REST create route, MCP) answer with the new row's id.
-		err = s.store.Pool.QueryRow(ctx, `INSERT INTO redirects (source, target, code, match_type, status, category, origin) VALUES ($1,$2,$3,$4,$5,$6,$7)
-			ON CONFLICT (source) DO UPDATE SET target=EXCLUDED.target, code=EXCLUDED.code, match_type=EXCLUDED.match_type, status=EXCLUDED.status, updated_at=now()
+		err = s.store.Pool.QueryRow(ctx, `INSERT INTO redirects (source, target, code, match_type, status, category, origin, keep_query) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
+			ON CONFLICT (source) DO UPDATE SET target=EXCLUDED.target, code=EXCLUDED.code, match_type=EXCLUDED.match_type, status=EXCLUDED.status, keep_query=EXCLUDED.keep_query, updated_at=now()
 			RETURNING id`,
-			r.Source, r.Target, r.Code, r.MatchType, r.Status, r.Category, r.Origin).Scan(&r.ID)
+			r.Source, r.Target, r.Code, r.MatchType, r.Status, r.Category, r.Origin, !r.DropQuery).Scan(&r.ID)
 	}
 	s.seogoRedirectsChanged(ctx)
 	return err
@@ -1045,6 +1154,10 @@ func (s *Server) seogoAfterSave(ctx context.Context, p *store.Post) {
 			return "/" + normPath(link)
 		}
 		newPath := pathOf(s.seogoPostLoc(ctx, s.links(ctx), p))
+		// A redirect away from the post's current address would hide it: drop it.
+		if tag, _ := s.store.Pool.Exec(ctx, `DELETE FROM redirects WHERE trim(both '/' from source) = $1 AND match_type = 'exact'`, normPath(newPath)); tag.RowsAffected() > 0 {
+			s.seogoRedirectsChanged(ctx)
+		}
 		for _, old := range p.OldSlugs() {
 			cp := *p
 			cp.Slug = old
@@ -1058,10 +1171,6 @@ func (s *Server) seogoAfterSave(ctx context.Context, p *store.Post) {
 			if !exists && !s.seogoAddressTaken(ctx, p.ID, old, src, pathOf) {
 				_ = s.seogoAddRedirect(ctx, &seogoRedirectRow{Source: src, Target: newPath, Code: 301, Origin: "auto"})
 			}
-		}
-		// A redirect away from the post's current address would hide it: drop it.
-		if tag, _ := s.store.Pool.Exec(ctx, `DELETE FROM redirects WHERE trim(both '/' from source) = $1 AND match_type = 'exact'`, normPath(newPath)); tag.RowsAffected() > 0 {
-			s.seogoRedirectsChanged(ctx)
 		}
 	}
 	if p.Status == "publish" && o.Modules["indexnow"] {
@@ -1109,37 +1218,115 @@ func (s *Server) seogoAddressTaken(ctx context.Context, id int64, slug, src stri
 
 // seogo404 logs a 404 and applies the "redirect all 404s" fallback; true means it answered.
 func (s *Server) seogo404(c *gin.Context) bool {
-	if !s.seogoOn() {
+	if !s.seogoOn() || wbLinkProbe(c.Request) {
 		return false
 	}
 	o := s.seogoOpts()
-	if o.Modules["monitor"] {
-		uri := c.Request.URL.RequestURI()
-		skip := false
-		for _, ig := range strings.Split(o.MonitorIgnore, "\n") {
-			if ig = strings.TrimSpace(ig); ig != "" && strings.Contains(uri, ig) {
-				skip = true
-			}
-		}
-		if !skip && len(uri) < 2000 {
-			ref, ua := c.Request.Referer(), c.Request.UserAgent()
-			// Bounded queue (background.go); the table is trimmed to MonitorLimit by the hourly
-			// seogo_404_trim job, not per request.
-			s.asyncExec(`INSERT INTO seogo_404 (uri, referer, user_agent) VALUES ($1, $2, $3)
-				ON CONFLICT (uri) DO UPDATE SET hits = seogo_404.hits + 1, last_seen = now(), referer = EXCLUDED.referer, user_agent = EXCLUDED.user_agent`, uri, cut(ref, 500), cut(ua, 500))
-		}
+	if uri, ok := o.missingURI(c.Request); ok {
+		s.seogoCount404(uri, c.Request.Referer(), c.Request.UserAgent(), 1)
 	}
 	if o.Modules["redirections"] && strings.TrimSpace(o.Redirect404) != "" {
 		loc, ok := seogoSafeTarget(o.Redirect404)
 		// The fallback page itself not found (deleted, renamed, mistyped): a plain 404, not a
 		// permanent redirect to itself that browsers and search engines would remember.
-		if !ok || s.seogoSelfRedirect(c, loc) {
+		if !ok || s.seogoSameAddress(c, c.Request.URL, c.Request.Host, loc) {
 			return false
 		}
 		c.Redirect(http.StatusMovedPermanently, loc)
 		return true
 	}
 	return false
+}
+
+// missingURI is the address the 404 monitor counts for a request; false while the monitor is off or the
+// address is on its ignore list.
+func (o *seogoOptions) missingURI(r *http.Request) (string, bool) {
+	if !o.Modules["monitor"] || wbLinkProbe(r) {
+		return "", false
+	}
+	uri := r.URL.RequestURI()
+	for _, ig := range strings.Split(o.MonitorIgnore, "\n") {
+		if ig = strings.TrimSpace(ig); ig != "" && strings.Contains(uri, ig) {
+			return "", false
+		}
+	}
+	return uri, len(uri) < 2000
+}
+
+// seogoCount404 adds hits of a missing address to the log. Bounded queue (background.go); the table is
+// trimmed to MonitorLimit by the hourly seogo_404_trim job, not per request.
+func (s *Server) seogoCount404(uri, referer, agent string, hits int) {
+	s.asyncExec(seogo404Upsert, uri, cut(referer, 500), cut(agent, 500), hits)
+}
+
+const seogo404Upsert = `INSERT INTO seogo_404 (uri, referer, user_agent, hits) VALUES ($1, $2, $3, $4)
+	ON CONFLICT (uri) DO UPDATE SET hits = seogo_404.hits + EXCLUDED.hits, last_seen = now(), referer = EXCLUDED.referer, user_agent = EXCLUDED.user_agent`
+
+// seogoMisses collects the 404s the page cache answered: a crawler asking for the same missing address
+// a thousand times costs one write, not a thousand.
+type seogoMisses struct {
+	mu   sync.Mutex
+	byID map[string]*seogoMiss
+}
+
+type seogoMiss struct {
+	hits           int
+	referer, agent string
+}
+
+const (
+	seogoMissFlush = 20 * time.Second
+	seogoMissMax   = 2000 // different addresses kept between two writes
+)
+
+// seogoCached404 notes a 404 served from the page cache (cache.Options.OnNotFound).
+func (s *Server) seogoCached404(r *http.Request) {
+	if !s.seogoOn() {
+		return
+	}
+	uri, ok := s.seogoOpts().missingURI(r)
+	if !ok {
+		return
+	}
+	m := &s.seogoRT().miss
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.byID == nil {
+		m.byID = map[string]*seogoMiss{}
+		time.AfterFunc(seogoMissFlush, func() {
+			for uri, e := range s.seogoTakeMisses() {
+				s.seogoCount404(uri, e.referer, e.agent, e.hits)
+			}
+		})
+	}
+	e := m.byID[uri]
+	if e == nil {
+		if len(m.byID) >= seogoMissMax {
+			return
+		}
+		e = &seogoMiss{}
+		m.byID[uri] = e
+	}
+	e.hits++
+	e.referer, e.agent = r.Referer(), r.UserAgent()
+}
+
+func (s *Server) seogoTakeMisses() map[string]*seogoMiss {
+	m := &s.seogoRT().miss
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	batch := m.byID
+	m.byID = nil
+	return batch
+}
+
+// seogoFlushMisses writes the collected 404s at once: the 404 Monitor screen shows them right away.
+func (s *Server) seogoFlushMisses(ctx context.Context) {
+	for uri, e := range s.seogoTakeMisses() {
+		if _, err := s.store.Pool.Exec(ctx, seogo404Upsert, uri, cut(e.referer, 500), cut(e.agent, 500), e.hits); err != nil {
+			return
+		}
+	}
 }
 
 // seogo404Trim keeps the 404 log at the monitor's limit (the hourly seogo_404_trim job).
@@ -1209,10 +1396,10 @@ func (s *Server) seogoFeedContent(ctx context.Context, p *store.Post, content st
 		return "<p>" + tidySep(out, o.Separator) + "</p>"
 	}
 	if o.RSSBefore != "" {
-		content = fill(o.RSSBefore) + content
+		content = fill(s.seogoText(ctx, o.RSSBefore)) + content
 	}
 	if o.RSSAfter != "" {
-		content += fill(o.RSSAfter)
+		content += fill(s.seogoText(ctx, o.RSSAfter))
 	}
 	return content
 }
@@ -1265,7 +1452,7 @@ func seogoSafeTarget(target string) (string, bool) {
 // seogoSiteTarget is an absolute http(s) URL on this site's host. seogoSafeTarget refuses every
 // literal private address, which would also refuse a redirect to the site itself when Site URL is
 // 127.0.0.1.
-func (s *Server) seogoSiteTarget(c *gin.Context, target string) (string, bool) {
+func (s *Server) seogoSiteTarget(ctx context.Context, target string) (string, bool) {
 	target = strings.TrimSpace(target)
 	if target == "" || hasControlChar(target) || strings.Contains(target, `\`) || strings.HasPrefix(target, "//") {
 		return "", false
@@ -1274,7 +1461,7 @@ func (s *Server) seogoSiteTarget(c *gin.Context, target string) (string, bool) {
 	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || u.User != nil {
 		return "", false
 	}
-	home, err := url.Parse(s.links(c).HomeURL("/"))
+	home, err := url.Parse(s.links(ctx).HomeURL("/"))
 	if err != nil || !strings.EqualFold(u.Host, home.Host) {
 		return "", false
 	}

@@ -198,7 +198,10 @@ Pursae Cookie, so visitors do not get two banners.
 ## 4. Cookie declaration and scanner
 
 - ✓ **Declaration**: an admin-managed list (name, provider, category, purpose, duration). It supports add,
-  edit, bulk delete and `*` prefix patterns. Pursae's own cookies are pre-declared. It is shown in
+  edit, bulk delete and `*` prefix patterns. Pursae's own cookies are pre-declared. The cookies of the
+  plugins that are on (Pursae Pixel's platforms and `pixelgo_attr`, Pursae Commerce's order attribution) are
+  added by themselves for as long as the plugin is on, and deleted like the others when their category is
+  withdrawn. The list is shown in
   the preferences and rendered by `[gooike_cookie_table]`, or `[gooike_cookie_table category="statistics"]`
   for one category.
 - ✓ **Scanner**: it requests the home page and any extra paths you list *through the site itself*, as an

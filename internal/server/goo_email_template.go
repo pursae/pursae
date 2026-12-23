@@ -165,6 +165,16 @@ func (s *Server) gooEmailContent(ctx context.Context, d *gooEmailDef, o *gooOrde
 	}
 	var h, p string
 	withOrder := func(admin bool) {
+		if !admin {
+			ph, pp := s.gooEmailPayment(ctx, o)
+			h += ph
+			p += "\n" + pp
+			if d.ID != "customer_refunded_order" && !gooBool(args["preview"]) {
+				dh, dp := s.gooEmailDownloads(ctx, o)
+				h += dh
+				p += dp
+			}
+		}
 		oh, op := s.gooEmailOrderDetails(ctx, o, admin, args)
 		ah, ap := s.gooEmailAddresses(ctx, o)
 		h += oh + ah
@@ -368,7 +378,7 @@ func (s *Server) gooEmailTotals(ctx context.Context, o *gooOrder, args map[strin
 	if ships := o.ItemsOf("shipping"); len(ships) > 0 {
 		var names []string
 		for _, it := range ships {
-			names = append(names, it.Name)
+			names = append(names, html.UnescapeString(s.gooEmailText(ctx, it.Name)))
 		}
 		v := o.ShippingTotal
 		if incl {
@@ -403,7 +413,8 @@ func (s *Server) gooEmailTotals(ctx context.Context, o *gooOrder, args map[strin
 		}
 	}
 	if o.Total > 0 && o.PaymentMethodTitle != "" {
-		rows = append(rows, [3]string{gooET(ctx, "Payment method:"), gooEsc(o.PaymentMethodTitle), o.PaymentMethodTitle})
+		title := html.UnescapeString(s.gooEmailText(ctx, o.PaymentMethodTitle))
+		rows = append(rows, [3]string{gooET(ctx, "Payment method:"), gooEsc(title), title})
 	}
 	refunded := 0.0
 	if !gooBool(args["preview"]) && o.ID != 0 {
@@ -415,6 +426,11 @@ func (s *Server) gooEmailTotals(ctx context.Context, o *gooOrder, args map[strin
 		}
 	}
 	h, p := price(o.Total)
+	if s.gooTaxEnabled() && incl && o.TotalTax > 0 && refunded == 0 {
+		in := gooET(ctx, "(includes %s)", s.gooTaxInTotal(o, func(v float64) string { return string(s.gooPriceIn(v, cur)) }, func(l string) string { return gooET(ctx, l) }))
+		h += ` <small class="includes_tax">` + in + `</small>`
+		p += " " + gooPlainMsg(in)
+	}
 	if refunded > 0 {
 		nh, np := price(o.Total - refunded)
 		h, p = "<del>"+gooPlainMsg(h)+"</del> <ins>"+nh+"</ins>", p+" → "+np
@@ -433,12 +449,18 @@ func (s *Server) gooEmailOrderDetails(ctx context.Context, o *gooOrder, admin bo
 		title = `<a class="link" href="` + gooEsc(s.links(ctx).HomeURL("/wp-admin/goocommerce?page=orders&action=edit&id="+itoa64(o.ID))) + `" style="color:` + c.Base + `;font-weight:normal;text-decoration:underline;">` + title + `</a>`
 	}
 	var b strings.Builder
+	trackH, trackP := "", ""
+	if !admin {
+		trackH, trackP = s.gooEmailTracking(ctx, o)
+	}
+	b.WriteString(trackH)
 	b.WriteString(`<h2 style="color:` + c.Base + `;display:block;font-family:` + gooEmailFont + `;font-size:18px;font-weight:bold;line-height:130%;margin:0 0 18px;text-align:left;">` +
 		title + ` (<time datetime="` + o.DateCreated.Format("2006-01-02T15:04:05Z07:00") + `">` + gooEsc(date) + `</time>)</h2>`)
 	b.WriteString(`<div style="margin-bottom:40px;"><table class="td" cellspacing="0" cellpadding="6" border="1" style="color:` + c.TextLighter20 +
 		`;border:1px solid #e5e5e5;vertical-align:middle;width:100%;font-family:` + gooEmailFont + `;">`)
 	b.WriteString(`<thead><tr><th class="td" scope="col" style="` + td + `">` + gooET(ctx, "Product") + `</th><th class="td" scope="col" style="` + td + `">` + gooET(ctx, "Quantity") + `</th><th class="td" scope="col" style="` + td + `">` + gooET(ctx, "Price") + `</th></tr></thead><tbody>`)
 	var p strings.Builder
+	p.WriteString(trackP)
 	p.WriteString(gooPlainMsg(gooET(ctx, "[Order #%s]", o.Number())) + " (" + date + ")\n\n")
 	incl := s.gooOptString("tax_display_cart") == "incl"
 	for _, it := range o.ItemsOf("line_item") {
@@ -549,7 +571,7 @@ func (s *Server) gooEmailAddresses(ctx context.Context, o *gooOrder) (string, st
 	c := s.gooEmailPalette()
 	box := `padding:12px;color:` + c.TextLighter20 + `;border:1px solid #e5e5e5;`
 	h2 := `<h2 style="color:` + c.Base + `;display:block;font-family:` + gooEmailFont + `;font-size:18px;font-weight:bold;line-height:130%;margin:0 0 18px;text-align:left;">`
-	billing := gooEmailFormatAddress(ctx, o.Billing)
+	billing := append(gooEmailFormatAddress(ctx, o.Billing), gooInvoiceTextLines(ctx, o, false)...)
 	billingTitle, shippingTitle := gooET(ctx, "Billing address"), gooET(ctx, "Shipping address")
 	var b strings.Builder
 	var p strings.Builder

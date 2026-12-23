@@ -6,7 +6,8 @@
  * sends Google Consent Mode updates and logs each decision to /wp-json/gooike/v1/consent.
  *
  * Public API: window.Gooike.open(), .acceptAll(), .rejectAll(), .withdraw(), .consent(), .granted(category)
- * Events: document "gooike:consent" (detail: the consent), dataLayer event "gooike_consent_update".
+ * Events: document "gooike:ready" (the stored or implied consent is known), "gooike:consent" (a choice was
+ * made; detail: the consent), dataLayer event "gooike_consent_update".
  */
 (function () {
 	'use strict';
@@ -340,6 +341,10 @@
 
 	/* ---------- Start ---------- */
 	function start() {
+		begin();
+		try { doc.dispatchEvent(new CustomEvent('gooike:ready')); } catch (e) { /* old browsers */ }
+	}
+	function begin() {
 		state = C.preview ? null : readCookie();
 		if (state) {
 			consentMode();

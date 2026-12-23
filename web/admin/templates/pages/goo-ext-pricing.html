@@ -44,12 +44,12 @@
 <option value="categories"{{if eq .Rule.Conditions.AppliesTo "categories"}} selected{{end}}>Specific categories</option>
 </select></td></tr>
 <tr><th scope="row"><label for="goo-dp-products">Product IDs</label></th><td><input type="text" id="goo-dp-products" name="products" value="{{.Products}}" class="regular-text" placeholder="12, 34"><p class="description">Comma-separated product or variation IDs.</p></td></tr>
-<tr><th scope="row"><label for="goo-dp-cats">Categories</label></th><td><select multiple id="goo-dp-cats" name="categories[]" size="6">{{range .Categories}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}</select></td></tr>
+<tr><th scope="row"><label for="goo-dp-cats">Categories</label></th><td><select multiple id="goo-dp-cats" name="categories[]" size="6">{{range .Categories}}<option value="{{.Value}}"{{if .Selected}} selected{{end}} translate="no">{{.Label}}</option>{{end}}</select></td></tr>
 <tr><th scope="row"><label for="goo-dp-collector">Quantities to count</label></th><td><select id="goo-dp-collector" name="collector">
 <option value="product"{{if eq .Rule.Conditions.Collector "product"}} selected{{end}}>Quantity of the same product in the cart</option>
 <option value="category"{{if eq .Rule.Conditions.Collector "category"}} selected{{end}}>Quantity of the category in the cart</option>
 </select>
-<p><select multiple name="collector_categories[]" size="4" aria-label="Categories to count">{{range .Categories}}<option value="{{.Value}}"{{if .Collector}} selected{{end}}>{{.Label}}</option>{{end}}</select></p>
+<p><select multiple name="collector_categories[]" size="4" aria-label="Categories to count">{{range .Categories}}<option value="{{.Value}}"{{if .Collector}} selected{{end}} translate="no">{{.Label}}</option>{{end}}</select></p>
 <p class="description">Categories to count (default: the rule's categories).</p></td></tr>
 </tbody></table>
 </fieldset>
@@ -58,7 +58,7 @@
 <table class="widefat striped goo-dp-tiers"><thead><tr><th>Minimum</th><th>Maximum</th><th>Adjustment type</th><th>Amount</th></tr></thead><tbody>
 {{range .Tiers}}<tr><td><input type="number" step="any" min="0" name="tier_min[]" value="{{if .Min}}{{.Min}}{{end}}"></td><td><input type="number" step="any" min="0" name="tier_max[]" value="{{if .Max}}{{.Max}}{{end}}" placeholder="No max"></td>
 <td><select name="tier_type[]">{{$t := .Type}}{{range $.Data.Adjustments}}<option value="{{.Value}}"{{if eq .Value $t}} selected{{end}}>{{.Label}}</option>{{end}}</select></td>
-<td><input type="number" step="any" min="0" name="tier_amount[]" value="{{if .Amount}}{{.Amount}}{{end}}"></td></tr>{{end}}
+<td><input type="text" inputmode="decimal" class="wc_input_price" name="tier_amount[]" value="{{if .Amount}}{{call $.Data.Amount .Amount}}{{end}}"></td></tr>{{end}}
 </tbody></table>
 <p class="description">For cart total adjustments, the minimum is the cart subtotal; percentage and price discounts become a negative fee.</p>
 </fieldset>
@@ -73,7 +73,7 @@
 <fieldset class="goo-dp-box"><legend>Role pricing</legend>
 <table class="form-table"><tbody>
 <tr><th scope="row"><label for="goo-dp-rt">Adjustment</label></th><td><select id="goo-dp-rt" name="role_type">{{range .Adjustments}}<option value="{{.Value}}"{{if eq .Value $.Data.Rule.Rules.Type}} selected{{end}}>{{.Label}}</option>{{end}}</select>
-<input type="number" step="any" min="0" name="role_amount" value="{{.Rule.Rules.Amount}}" style="width:90px" aria-label="Amount"></td></tr>
+<input type="text" inputmode="decimal" class="wc_input_price" name="role_amount" value="{{call .Amount .Rule.Rules.Amount}}" style="width:90px" aria-label="Amount"></td></tr>
 </tbody></table>
 </fieldset>
 <p class="submit"><button type="submit" class="button-primary">Save rule set</button></p>
@@ -88,7 +88,7 @@
 <thead><tr><th scope="col" class="manage-column column-primary">Name</th><th scope="col">Type</th><th scope="col">Adjustments</th><th scope="col">Priority</th><th scope="col">Dates</th><th scope="col">Status</th></tr></thead>
 <tbody>
 {{range .Rows}}<tr>
-<td class="column-primary"><strong><a class="row-title" href="/wp-admin/goocommerce?page=pricing-rules&amp;action=edit&amp;id={{.ID}}">{{.Name}}</a></strong>
+<td class="column-primary"><strong><a class="row-title" href="/wp-admin/goocommerce?page=pricing-rules&amp;action=edit&amp;id={{.ID}}" translate="no">{{.Name}}</a></strong>
 <div class="row-actions"><span class="edit"><a href="/wp-admin/goocommerce?page=pricing-rules&amp;action=edit&amp;id={{.ID}}">Edit</a> | </span>
 <span><form method="post" class="inline-form" action="/wp-admin/goocommerce?page=pricing-rules"><input type="hidden" name="_wpnonce" value="{{$.Data.Nonce}}"><input type="hidden" name="id" value="{{.ID}}"><input type="hidden" name="goo_action" value="toggle"><button type="submit" class="button-link">{{if .Active}}Deactivate{{else}}Activate{{end}}</button></form> | </span>
 <span class="trash"><form method="post" class="inline-form" action="/wp-admin/goocommerce?page=pricing-rules"><input type="hidden" name="_wpnonce" value="{{$.Data.Nonce}}"><input type="hidden" name="id" value="{{.ID}}"><input type="hidden" name="goo_action" value="delete"><button type="submit" class="button-link button-link-delete">Delete</button></form></span></div></td>

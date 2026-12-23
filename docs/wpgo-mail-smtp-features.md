@@ -1,7 +1,7 @@
 # Pursae SMTP — feature inventory
 
-Pursae SMTP is Pursae's native (compiled-in) clone of **Pursae SMTP** by WPForms /
-Awesome Motive (Lite and Pro), the most installed mail plugin for WordPress. Sources: the
+Pursae SMTP is Pursae's built-in mail plugin. Its features and option keys follow **WP Mail SMTP** by
+WPForms / Awesome Motive (Lite and Pro), the most installed mail plugin for WordPress. Sources: the
 wordpress.org listing (`wordpress.org/plugins/wp-mail-smtp`), the wpmailsmtp.com documentation,
 and the plugin source (`awesomemotive/wp-mail-smtp`, `src/Options.php` for option keys and the
 `WPMS_*` constants).
@@ -46,7 +46,7 @@ Legend: ✅ implemented · ◐ implemented with a Pursae specific difference · 
 | Return Path ("Set the return-path to match the From Email") | The SMTP envelope sender (bounces) is the From Email; when a message keeps its own From (not forced) the envelope follows it only with Return Path on | ◐ (no PHP `mail()`) |
 | Mailer | Default (none), Other SMTP and every mailer below. Pro-only mailers are included (no license) | ✅ |
 | Other SMTP: SMTP Host, Encryption (None / SSL / TLS), SMTP Port (25 / 465 / 587 suggested per encryption), Auto TLS, Authentication, SMTP Username, SMTP Password | Native `net/smtp` client; SSL = implicit TLS, TLS = STARTTLS required, None + Auto TLS = STARTTLS when the server offers it; AUTH PLAIN (LOGIN fallback when the server only advertises LOGIN). A host on a private or loopback network needs `PURSAE_ALLOW_PRIVATE_ENDPOINTS=1` on the server (0.6.3+; `PURSAE_SMTP_HOST` does not) | ✅ |
-| Default (none) = PHP `mail()` | Pursae's built-in transport: `PURSAE_SMTP_*` env SMTP, or `.eml` files | ◐ |
+| Default (none) = PHP `mail()` | Pursae's built-in transport: `PURSAE_SMTP_*` env SMTP, or `.eml` files. A message that only became a file counts as *Not sent: saved as a file only* in the log and the reports, the test e-mail fails with a hint, and the screens show a notice | ◐ |
 | Backup Connection (Pro) | Pick one Additional Connection; when the primary connection fails the message is retried once through it; the log records which connection delivered it | ✅ |
 | Rate limiting (Pro, per minute/hour/day/week/month) | Under Misc. Each send reserves its slot in `wpmailsmtp_rate` inside a transaction under an advisory lock before it goes out (concurrent sends cannot overshoot; a failed send gives the slot back); over a limit the message is re-queued as a `wp_mail` job for when the window allows it (a form's own From is not kept on the re-queued copy) | ✅ |
 | Optimized email sending (Pro, background queue) | Always on in Pursae: core e-mail is already sent by the job runner | ◐ |

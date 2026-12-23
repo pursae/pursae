@@ -169,13 +169,23 @@ func TestWBTokenSanitize(t *testing.T) {
 func TestWebBuilderRESTTokens(t *testing.T) {
 	srv, _, admin := wbrStart(t)
 	const path = "/web-builder/v2/site-settings"
-	put := map[string]any{"tokens": map[string]any{"colors": map[string]any{"primary": "#112233", "accent": "bad;}"}, "fonts": map[string]any{"body": "Georgia, serif"}}}
+	put := map[string]any{"tokens": map[string]any{"colors": map[string]any{"primary": "#112233", "accent": "kirmizimsi"}, "fonts": map[string]any{"body": "Georgia, serif"}}, "blogname": "Not saved"}
+	// A word that is no colour is refused by name, and nothing of the request is saved.
 	code, v, _ := admin.do(http.MethodPut, path, put, nil)
+	if msg, _ := wbrObj(v)["message"].(string); code != http.StatusBadRequest || !strings.Contains(msg, "kirmizimsi") || !strings.Contains(msg, "--wb-color-accent") {
+		t.Fatalf("invalid colour: %d %v", code, v)
+	}
+	if srv.wbSiteTokens().Colors["primary"] != "" || srv.settings.String("blogname") == "Not saved" {
+		t.Error("a refused request saved something")
+	}
+	put["tokens"].(map[string]any)["colors"].(map[string]any)["accent"] = "rebeccapurple"
+	delete(put, "blogname")
+	code, v, _ = admin.do(http.MethodPut, path, put, nil)
 	tk, _ := wbrObj(v)["tokens"].(map[string]any)
 	if code != http.StatusOK || tk == nil {
 		t.Fatalf("put: %d %v", code, v)
 	}
-	if c, _ := tk["colors"].(map[string]any); c["primary"] != "#112233" || c["accent"] != nil {
+	if c, _ := tk["colors"].(map[string]any); c["primary"] != "#112233" || c["accent"] != "rebeccapurple" {
 		t.Errorf("colors: %v", tk["colors"])
 	}
 	if got := srv.wbSiteTokens(); got.Fonts["body"] != "Georgia, serif" {

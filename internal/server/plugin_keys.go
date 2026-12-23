@@ -53,9 +53,10 @@ func (s *Server) recordPluginDisabled(ctx context.Context, slug, reason string) 
 		return
 	}
 	site := s.settings.String("blogname")
-	s.sendMail(ctx, mail.Message{To: []string{to}, Subject: "[" + site + "] The plugin " + slug + " was deactivated",
-		Body: "Howdy,\n\nThe plugin \"" + slug + "\" kept failing and was deactivated automatically so the site keeps working:\n\n" + reason +
-			"\n\nYou can review it under Plugins in your admin area and activate it again once the problem is fixed.\n\nRegards,\nAll at " + site + "\n"})
+	t := s.mailTextTo(ctx, to)
+	s.sendMail(ctx, mail.Message{To: []string{to}, Subject: t.F("[%1$s] The plugin %2$s was deactivated", site, slug),
+		Body: t.T("Howdy,") + "\n\n" + t.F(`The plugin "%s" kept failing and was deactivated automatically so the site keeps working:`, slug) + "\n\n" + reason + "\n\n" +
+			t.T("You can review it under Plugins in your admin area and activate it again once the problem is fixed.") + "\n\n" + t.F("Regards,\nAll at %s", site) + "\n"})
 }
 
 // missingPluginDependencies lists the plugins slug's manifest requires (requires_plugins) that are not

@@ -34,9 +34,9 @@ func (s *Server) feedTitle(ctx context.Context, q *siteQuery) string {
 	var title string
 	switch q.Kind {
 	case "search":
-		title = "Search Results for &#8220;" + html.EscapeString(q.Search) + "&#8221;"
+		title = s.frontH(ctx, "Search Results for &#8220;%s&#8221;", html.EscapeString(q.Search))
 	case "category", "tag", "taxonomy", "author", "date":
-		_, title = q.archiveTitle()
+		_, title = s.archiveTitle(ctx, q)
 	case "home":
 		if q.PostsPage != nil {
 			title = html.EscapeString(q.PostsPage.Title)
@@ -151,7 +151,7 @@ func (s *Server) feedExcerpt(ctx context.Context, c *gin.Context, p *store.Post)
 	if ex := gmemStripShortcodes(p.Excerpt); ex != "" { // members-only text is never excerpted
 		return wp.KsesPost(ex) // stored excerpts may predate save-time filtering
 	}
-	return wp.TrimWords(stripBlocks(gmemStripShortcodes(p.Content)), 55, " [&#8230;]")
+	return wp.TrimWords(s.excerptSource(p.Content), 55, " [&#8230;]")
 }
 
 func (s *Server) postAuthorName(ctx context.Context, p *store.Post) (string, string) {
@@ -183,7 +183,7 @@ func (s *Server) rssFeed(ctx context.Context, c *gin.Context, q *siteQuery, lb *
 	fmt.Fprintf(&sb, "\t<atom:link href=\"%s\" rel=\"self\" type=\"application/rss+xml\" />\n", html.EscapeString(lb.HomeURL(c.Request.URL.RequestURI())))
 	fmt.Fprintf(&sb, "\t<link>%s</link>\n\t<description>%s</description>\n\t<lastBuildDate>%s</lastBuildDate>\n\t<language>%s</language>\n",
 		html.EscapeString(lb.Front()), html.EscapeString(s.feedBlogInfo(ctx, "blogdescription")), feedBuildDate(posts).Format(rssTime), html.EscapeString(s.feedLanguage(ctx)))
-	sb.WriteString("\t<sy:updatePeriod>\n\thourly\t</sy:updatePeriod>\n\t<sy:updateFrequency>\n\t1\t</sy:updateFrequency>\n\t<generator>https://wordpress.org/?v=wpgo-" + s.publicVersion() + "</generator>\n")
+	sb.WriteString("\t<sy:updatePeriod>\n\thourly\t</sy:updatePeriod>\n\t<sy:updateFrequency>\n\t1\t</sy:updateFrequency>\n\t<generator>https://pursae.com/?v=" + s.publicVersion() + "</generator>\n")
 	for _, p := range posts {
 		name, _ := s.postAuthorName(ctx, p)
 		cats, tags := s.postTerms(ctx, p.ID, "category"), s.postTerms(ctx, p.ID, "post_tag")
@@ -296,11 +296,11 @@ func (s *Server) feedComments(ctx context.Context, c *gin.Context, q *siteQuery)
 func (s *Server) commentsFeedTitle(ctx context.Context, q *siteQuery) string {
 	switch {
 	case q.Post != nil:
-		return "Comments on: " + html.EscapeString(q.Post.Title)
+		return s.frontEf(ctx, "Comments on: %s", html.EscapeString(q.Post.Title))
 	case q.Kind == "search":
-		return "Comments for " + html.EscapeString(s.feedBlogInfo(ctx, "blogname")) + " searching on " + html.EscapeString(q.Search)
+		return s.frontEf(ctx, "Comments for %1$s searching on %2$s", html.EscapeString(s.feedBlogInfo(ctx, "blogname")), html.EscapeString(q.Search))
 	}
-	return "Comments for " + s.feedTitle(ctx, q)
+	return s.frontEf(ctx, "Comments for %s", s.feedTitle(ctx, q))
 }
 
 // commentFeedText is comment_text_rss(): the plain comment text, HTML-escaped.
@@ -353,7 +353,7 @@ func (s *Server) rssCommentsFeed(ctx context.Context, c *gin.Context, q *siteQue
 `)
 	fmt.Fprintf(&sb, "\t<title>%s</title>\n\t<atom:link href=\"%s\" rel=\"self\" type=\"application/rss+xml\" />\n\t<link>%s</link>\n\t<description>%s</description>\n\t<lastBuildDate>%s</lastBuildDate>\n",
 		s.commentsFeedTitle(ctx, q), html.EscapeString(lb.HomeURL(c.Request.URL.RequestURI())), html.EscapeString(link), html.EscapeString(s.feedBlogInfo(ctx, "blogdescription")), built.Format(rssTime))
-	sb.WriteString("\t<sy:updatePeriod>\n\thourly\t</sy:updatePeriod>\n\t<sy:updateFrequency>\n\t1\t</sy:updateFrequency>\n\t<generator>https://wordpress.org/?v=wpgo-" + s.publicVersion() + "</generator>\n")
+	sb.WriteString("\t<sy:updatePeriod>\n\thourly\t</sy:updatePeriod>\n\t<sy:updateFrequency>\n\t1\t</sy:updateFrequency>\n\t<generator>https://pursae.com/?v=" + s.publicVersion() + "</generator>\n")
 	for _, cm := range comments {
 		p := q.Post
 		if p == nil {
@@ -362,15 +362,15 @@ func (s *Server) rssCommentsFeed(ctx context.Context, c *gin.Context, q *siteQue
 			}
 		}
 		author := defaultStr(cm.AuthorName, "Anonymous")
-		title := "By: " + html.EscapeString(author)
+		title := s.frontEf(ctx, "By: %s", html.EscapeString(author))
 		if q.Post == nil {
-			title = "Comment on " + html.EscapeString(p.Title) + " by " + html.EscapeString(author)
+			title = s.frontEf(ctx, "Comment on %1$s by %2$s", html.EscapeString(p.Title), html.EscapeString(author))
 		}
 		commentLink := lb.Permalink(p) + "#comment-" + itoa64(cm.ID)
 		fmt.Fprintf(&sb, "\t<item>\n\t\t<title>%s</title>\n\t\t<link>%s</link>\n\t\t<dc:creator>%s</dc:creator>\n\t\t<pubDate>%s</pubDate>\n\t\t<guid isPermaLink=\"false\">%s</guid>\n",
 			title, html.EscapeString(commentLink), cdata(author), cm.CreatedAt.UTC().Format(rssTime), html.EscapeString(commentLink))
 		if s.protectedComment(c, p) {
-			fmt.Fprintf(&sb, "\t\t<description>%s</description>\n\t\t<content:encoded>%s</content:encoded>\n", protectedCommentsText, cdata(s.passwordForm(p, lb)))
+			fmt.Fprintf(&sb, "\t\t<description>%s</description>\n\t\t<content:encoded>%s</content:encoded>\n", s.frontE(ctx, protectedCommentsText), cdata(s.passwordForm(ctx, p, lb)))
 		} else {
 			fmt.Fprintf(&sb, "\t\t<description>%s</description>\n\t\t<content:encoded>%s</content:encoded>\n", commentFeedText(cm), cdata(s.convertSmilies(lb, commentText(cm.Content))))
 		}
@@ -414,9 +414,9 @@ func (s *Server) atomCommentsFeed(ctx context.Context, c *gin.Context, q *siteQu
 			}
 		}
 		author := defaultStr(cm.AuthorName, "Anonymous")
-		title := "By: " + html.EscapeString(author)
+		title := s.frontEf(ctx, "By: %s", html.EscapeString(author))
 		if q.Post == nil {
-			title = "Comment on " + html.EscapeString(p.Title) + " by " + html.EscapeString(author)
+			title = s.frontEf(ctx, "Comment on %1$s by %2$s", html.EscapeString(p.Title), html.EscapeString(author))
 		}
 		commentLink := lb.Permalink(p) + "#comment-" + itoa64(cm.ID)
 		when := cm.CreatedAt.UTC().Format(atomTime)
@@ -427,7 +427,7 @@ func (s *Server) atomCommentsFeed(ctx context.Context, c *gin.Context, q *siteQu
 		}
 		fmt.Fprintf(&sb, "\t\t</author>\n\t\t<id>%s</id>\n\t\t<updated>%s</updated>\n\t\t<published>%s</published>\n", html.EscapeString(commentLink), when, when)
 		if s.protectedComment(c, p) {
-			fmt.Fprintf(&sb, "\t\t<content type=\"html\" xml:base=\"%s\">%s</content>\n", html.EscapeString(commentLink), cdata(protectedCommentsText))
+			fmt.Fprintf(&sb, "\t\t<content type=\"html\" xml:base=\"%s\">%s</content>\n", html.EscapeString(commentLink), cdata(s.frontE(ctx, protectedCommentsText)))
 		} else {
 			fmt.Fprintf(&sb, "\t\t<content type=\"html\" xml:base=\"%s\">%s</content>\n", html.EscapeString(commentLink), cdata(s.convertSmilies(lb, commentText(cm.Content))))
 		}
@@ -439,11 +439,12 @@ func (s *Server) atomCommentsFeed(ctx context.Context, c *gin.Context, q *siteQu
 }
 
 // passwordForm is get_the_password_form().
-func (s *Server) passwordForm(p *store.Post, lb *links.Builder) string {
+func (s *Server) passwordForm(ctx context.Context, p *store.Post, lb *links.Builder) string {
 	return fmt.Sprintf(`<form action="/wp-login?action=postpass" class="post-password-form" method="post"><input type="hidden" name="redirect_to" value="%s" /></p>
-<p>This content is password-protected. To view it please enter your password below.</p>
-<p><label for="pwbox-%d">Password: <input name="post_password" id="pwbox-%d" type="password" spellcheck="false" required size="20" /></label> <input type="submit" name="Submit" value="Enter" /></p></form>
-`, html.EscapeString(lb.Permalink(p)), p.ID, p.ID)
+<p>%s</p>
+<p><label for="pwbox-%d">%s <input name="post_password" id="pwbox-%d" type="password" spellcheck="false" required size="20" /></label> <input type="submit" name="Submit" value="%s" /></p></form>
+`, html.EscapeString(lb.Permalink(p)), s.frontE(ctx, "This content is password-protected. To view it, please enter the password below."),
+		p.ID, s.frontE(ctx, "Password:"), p.ID, html.EscapeString(s.frontX(ctx, "Enter", "post password form")))
 }
 
 func (s *Server) robots(c *gin.Context) {

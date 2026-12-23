@@ -334,3 +334,21 @@
 	width: 58.4%;
 	float: left;
 }
+
+.goo-contract {
+	margin: 0 0 0.6em;
+}
+
+.goo-contract summary {
+	cursor: pointer;
+	text-decoration: underline;
+}
+
+.goo-contract__text {
+	max-height: 18em;
+	overflow: auto;
+	margin: 0.6em 0;
+	padding: 1em;
+	border: 1px solid rgba(125, 125, 125, 0.4);
+	font-size: 0.9em;
+}

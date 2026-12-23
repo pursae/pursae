@@ -4,6 +4,7 @@
 	var modal = document.getElementById('goo-quick-view');
 	if (!modal || !window.fetch) { return; }
 	var content = modal.querySelector('.goo-quick-view-content');
+	var params = window.goocommerce_params || {}; // the store's texts in the page's language
 	var lastFocus = null;
 	var FOCUSABLE = 'a[href], area[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
@@ -127,8 +128,9 @@
 				lightbox = document.createElement('div');
 				lightbox.className = 'goo-quick-view-lightbox';
 				lightbox.setAttribute('role', 'dialog');
-				lightbox.setAttribute('aria-label', 'Image');
-				setHTML(lightbox, '<button type="button" class="goo-quick-view-close" aria-label="Close image">&times;</button><img alt="">');
+				lightbox.setAttribute('aria-label', params.i18n_image || 'Image');
+				setHTML(lightbox, '<button type="button" class="goo-quick-view-close">&times;</button><img alt="">');
+				lightbox.querySelector('button').setAttribute('aria-label', params.i18n_close || 'Close');
 				lightbox.querySelector('img').src = zoom.href;
 				lightbox.addEventListener('click', closeLightbox);
 				modal.appendChild(lightbox);
@@ -167,9 +169,10 @@
 			button.disabled = !usable;
 			button.classList.toggle('disabled', !usable);
 			if (match) {
-				setHTML(out, '<span class="price">' + (match.price_html || '') + '</span>' + (match.is_in_stock ? '' : '<p class="stock out-of-stock">Out of stock</p>'));
+				setHTML(out, '<span class="price">' + (match.price_html || '') + '</span>' + (match.is_in_stock ? '' : '<p class="stock out-of-stock"></p>'));
+				if (!match.is_in_stock) { out.querySelector('.stock').textContent = params.i18n_out_of_stock || 'Out of stock'; }
 			} else if (complete) {
-				out.textContent = 'Sorry, this product is unavailable. Please choose a different combination.';
+				out.textContent = params.i18n_unavailable_text || 'Sorry, this product is unavailable. Please choose a different combination.';
 			} else {
 				out.textContent = '';
 			}

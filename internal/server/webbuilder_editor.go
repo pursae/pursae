@@ -21,6 +21,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"wpgo/internal/blocks"
+	"wpgo/internal/i18n"
 	"wpgo/internal/media"
 	"wpgo/internal/store"
 	"wpgo/internal/webbuilder"
@@ -82,7 +83,7 @@ func (s *Server) wbEditor(c *gin.Context, p *store.Post) {
 	boot := s.wbBootFor(c, p, u, doc)
 	title := "Pursae Web Builder"
 	if p.Title != "" {
-		title = "Edit “" + p.Title + "” with Pursae Web Builder"
+		title = i18n.Sprintf(s.__(c, "Edit “%s” with Pursae Web Builder"), p.Title)
 	}
 	// The editor UI is left-to-right in every language (its catalogs translate text only).
 	lang := strings.ReplaceAll(s.userLocale(c), "_", "-")

@@ -1358,3 +1358,62 @@ func TestWBImportWizardDraftTemplatesAndMenu(t *testing.T) {
 		t.Errorf("undo left the primary location at %d, want %d", now, before)
 	}
 }
+
+// A design's contact form that posts to an address the site does not have: the analysis says so, and with
+// the option on (the default) a visitor's message reaches the owner.
+func TestWBImportWizardDeadForms(t *testing.T) {
+	srv, _, _, w := wizStart(t)
+	site := wizZipBytes(t, []wizEntry{
+		{"site/index.html", siteTestPage("index.html", "Home", `<section><h1>Welcome</h1></section>`), 0},
+		{"site/iletisim.html", siteTestPage("iletisim.html", "Contact", `<section><h1>Contact</h1><form action="/send" method="post"><input name="name"><input type="email" name="email"><textarea name="message"></textarea><button>Send</button></form></section>`), 0},
+	})
+	run := func(kit string, extra url.Values) string {
+		t.Helper()
+		_, _, loc := w.upload(site, "site.zip", kit)
+		id := wizIDRE.FindStringSubmatch(loc)[1]
+		_, page, _ := w.get("/wp-admin/web-builder-import?import=" + id)
+		for _, want := range []string{`id="wb-import-deadforms"`, "iletisim.html: /send", `name="bind_forms" id="wb-import-forms" value="1" checked`} {
+			if !strings.Contains(page, want) {
+				t.Fatalf("the analysis lacks %q", want)
+			}
+		}
+		v := url.Values{"_wpnonce": {wizHiddenRE.FindStringSubmatch(page)[1]}, "kit": {kit}, "name": {kit}, "status": {"publish"}, "templates": {"1"}}
+		for k, x := range extra {
+			v[k] = x
+		}
+		code, _, loc := w.postForm("/wp-admin/web-builder-import?action=import&import="+id, v)
+		if code != http.StatusSeeOther {
+			t.Fatalf("import: %d", code)
+		}
+		_, result, _ := w.get(loc)
+		return result
+	}
+	// Without the option the report repeats the warning.
+	if res := run("plain", nil); !strings.Contains(res, "messages would be lost: iletisim.html: /send") {
+		t.Error("the report does not warn about the form")
+	}
+	if res := run("bound", url.Values{"bind_forms": {"1"}, "replace": {"1"}}); strings.Contains(res, "messages would be lost") {
+		t.Error("the report warns about a form it bound")
+	}
+	var pid int64
+	if err := srv.store.Pool.QueryRow(context.Background(), `SELECT id FROM posts WHERE type = 'page' AND meta->>$1 = 'bound' AND title LIKE 'Contact%'`, wbSiteMetaKit).Scan(&pid); err != nil {
+		t.Fatal(err)
+	}
+	d, err := srv.store.WebBuilder().Doc(context.Background(), pid)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := regexp.MustCompile(`action="([^"]*/web-builder/v2/forms/[^"]+)"`).FindStringSubmatch(d.HTML)
+	if m == nil || strings.Contains(d.HTML, `action="/send"`) {
+		t.Fatal("the published form still leads nowhere")
+	}
+	key := m[1][strings.LastIndex(m[1], "/")+1:]
+	x := &wbformSite{srv: srv, base: w.base, user: w.c}
+	code, out, _ := x.submit(t, nil, pid, key, url.Values{"name": {"Ada"}, "email": {"ada@example.test"}, "message": {"Merhaba"}}, true)
+	if code != http.StatusOK || out["ok"] != true {
+		t.Fatalf("submit: %d %v", code, out)
+	}
+	if jobs := mailJobs(t, srv); len(jobs) != 1 || !strings.Contains(fmt.Sprint(jobs[0]["Body"]), "Merhaba") {
+		t.Errorf("mails: %v", jobs)
+	}
+}

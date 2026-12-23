@@ -11,6 +11,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"wpgo/internal/i18n"
 	"wpgo/internal/links"
 	"wpgo/internal/store"
 	"wpgo/internal/wp"
@@ -228,17 +229,17 @@ func (sc *seogoCtx) pageVar() string {
 	}
 	sep := sc.s.seogoOpts().Separator
 	if total > 1 {
-		return sep + " Page " + strconv.Itoa(n) + " of " + strconv.Itoa(total)
+		return sep + " " + i18n.Sprintf(sc.s.frontT(sc.ctx, "Page %1$s of %2$s"), strconv.Itoa(n), strconv.Itoa(total))
 	}
-	return sep + " Page " + strconv.Itoa(n)
+	return sep + " " + i18n.Sprintf(sc.s.frontT(sc.ctx, "Page %s"), strconv.Itoa(n))
 }
 
 func (sc *seogoCtx) archiveDate() string {
 	switch {
 	case sc.Day != 0:
-		return wp.FormatDate(time.Date(sc.Year, time.Month(sc.Month), sc.Day, 0, 0, 0, 0, time.UTC), sc.s.settings.String("date_format"))
+		return sc.s.siteDate(sc.ctx, time.Date(sc.Year, time.Month(sc.Month), sc.Day, 0, 0, 0, 0, time.UTC), sc.s.settings.String("date_format"))
 	case sc.Month != 0:
-		return monthName(sc.Month) + " " + strconv.Itoa(sc.Year)
+		return sc.s.siteMonth(sc.ctx, sc.Year, sc.Month)
 	case sc.Year != 0:
 		return strconv.Itoa(sc.Year)
 	}
@@ -336,24 +337,24 @@ func (sc *seogoCtx) variable(name string) (string, bool) {
 			return sc.archiveDate(), true
 		}
 		if sc.Post != nil {
-			return wp.FormatDate(sc.Post.Date().In(s.loc()), s.settings.String("date_format")), true
+			return s.siteDate(sc.ctx, sc.Post.Date().In(s.loc()), s.settings.String("date_format")), true
 		}
 		return "", true
 	case "modified":
 		if sc.Post != nil {
-			return wp.FormatDate(sc.Post.ModifiedAt.In(s.loc()), s.settings.String("date_format")), true
+			return s.siteDate(sc.ctx, sc.Post.ModifiedAt.In(s.loc()), s.settings.String("date_format")), true
 		}
 		return "", true
 	case "currentdate":
-		return wp.FormatDate(now, s.settings.String("date_format")), true
+		return s.siteDate(sc.ctx, now, s.settings.String("date_format")), true
 	case "currentyear":
 		return strconv.Itoa(now.Year()), true
 	case "currentmonth":
-		return now.Month().String(), true
+		return s.siteDate(sc.ctx, now, "F"), true
 	case "currentday":
 		return strconv.Itoa(now.Day()), true
 	case "currenttime":
-		return wp.FormatDate(now, s.settings.String("time_format")), true
+		return s.siteDate(sc.ctx, now, s.settings.String("time_format")), true
 	case "page":
 		return sc.pageVar(), true
 	case "pagenumber":
@@ -482,6 +483,29 @@ func (s *Server) seogoTr(ctx context.Context, str string) string {
 		return s.pllTranslate(ctx, str, l.Slug)
 	}
 	return str
+}
+
+// seogoOwnTexts are the texts the plugin comes with: title templates, breadcrumb labels, the feed
+// line. While the site keeps one as it is, it is ours to translate, like any other text.
+var seogoOwnTexts = func() map[string]bool {
+	o := seogoDefaults()
+	m := map[string]bool{o.BCHome: true, o.BCArchive: true, o.BCSearch: true, o.BC404: true, o.RSSAfter: true, seogoTypeArchiveTitle: true}
+	for _, t := range o.Types {
+		m[t.Title] = true
+	}
+	return m
+}()
+
+// seogoTypeArchiveTitle is Rank Math's default for the archive of a post type.
+const seogoTypeArchiveTitle = "%pt_plural% Archive %page% %sep% %sitename%"
+
+// seogoText is a template or label of the settings in the request language: the translation entered
+// in Languages › Translations, else, for a text nobody changed, the one of the language files.
+func (s *Server) seogoText(ctx context.Context, str string) string {
+	if t := s.seogoTr(ctx, str); t != str || !seogoOwnTexts[str] {
+		return t
+	}
+	return s.frontT(ctx, str)
 }
 
 // seogoTypeLabels are the labels of a post type (products included).

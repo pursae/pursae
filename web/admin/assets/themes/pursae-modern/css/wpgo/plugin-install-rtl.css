@@ -40,3 +40,14 @@
 .wpgo-badge{display:inline-block;margin:0 4px;padding:0 6px;border-radius:2px;font-size:11px;font-weight:600;line-height:18px;vertical-align:middle;color:#fff;background:#2271b1}
 .wpgo-badge-private{background:#50575e}
 .wpgo-badge-beta{background:#dba617;color:#1d2327}
+
+/* Add Plugins > Pursae: the cards under what they are for, with one plain sentence each. */
+.plugin-install #the-list.is-grouped { display: block; }
+.plugin-install .wpgo-plugin-group { margin: 28px 0 12px; font-size: 15px; font-weight: 600; }
+.plugin-install .wpgo-plugin-group:first-child { margin-top: 8px; }
+.plugin-install .wpgo-plugin-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(340px, 100%), 1fr)); gap: 16px; }
+.plugin-install .wpgo-plugin-cards .plugin-card { display: flex; flex-direction: column; float: none; width: auto; margin: 0 !important; }
+.plugin-install .wpgo-plugin-cards .plugin-card-top { flex: 1; }
+.plugin-install .wpgo-plugin-brief { font-size: 14px; line-height: 1.5; }
+.plugin-install .wpgo-plugin-more summary { cursor: pointer; color: var(--pm-h-ink-3, #50575e); }
+.plugin-install .wpgo-plugin-more p { margin: 6px 0 8px; }

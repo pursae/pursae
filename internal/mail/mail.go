@@ -17,6 +17,7 @@ import (
 	"net"
 	"net/mail"
 	"net/smtp"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -39,6 +40,9 @@ type Message struct {
 	// Kind names the kind of notification ("password_reset", "goo_new_order", ...) so mail plugins
 	// can classify a message without parsing its subject; empty for ordinary mail.
 	Kind string `json:",omitempty"`
+	// Unsubscribe is the https address that stops this kind of mail, for the List-Unsubscribe header mail
+	// programs show as a button. The address must accept a POST without a page or login (RFC 8058).
+	Unsubscribe string `json:",omitempty"`
 }
 
 // Attachment is a file attached to a message.
@@ -95,6 +99,10 @@ func (m *Mailer) Build(msg Message) ([]byte, error) {
 	}
 	if rt := cleanReplyTo(msg.ReplyTo); rt != "" {
 		h("Reply-To", rt)
+	}
+	if u := cleanUnsubscribe(msg.Unsubscribe); u != "" {
+		h("List-Unsubscribe", "<"+u+">")
+		h("List-Unsubscribe-Post", "List-Unsubscribe=One-Click")
 	}
 	h("Subject", mime.QEncoding.Encode("utf-8", msg.Subject))
 	h("Date", time.Now().Format(time.RFC1123Z))
@@ -201,6 +209,15 @@ func cleanReplyTo(v string) string {
 		return ""
 	}
 	return a.String()
+}
+
+// cleanUnsubscribe is a List-Unsubscribe address safe for a header, or "".
+func cleanUnsubscribe(v string) string {
+	u, err := url.Parse(v)
+	if err != nil || u.Scheme != "https" && u.Scheme != "http" || u.Host == "" || strings.ContainsAny(v, "<>\r\n\t ,") {
+		return ""
+	}
+	return v
 }
 
 // from is the From header: the message's own From when set, else the mailer's.

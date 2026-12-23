@@ -234,8 +234,8 @@ func TestEscapeAndLanguages(t *testing.T) {
 	if got := m.Installed(); len(got) != 1 || got[0] != "pl_PL" {
 		t.Errorf("Installed: %v", got)
 	}
-	if rebrandString("Contact Form 7 and Pursae Contact Form") != "Pursae Contact Form and Pursae Contact Form" {
-		t.Error(rebrandString("Contact Form 7 and Pursae Contact Form"))
+	if rebrandString("Contact Form 7 and Pursae Contact Form", "de_DE") != "Pursae Contact Form and Pursae Contact Form" {
+		t.Error(rebrandString("Contact Form 7 and Pursae Contact Form", "de_DE"))
 	}
 }
 
@@ -354,7 +354,7 @@ func TestTranslateParts(t *testing.T) {
 		"Alaska, Spain":                      "Alaska, Hiszpania",
 		"Polska — Mazowieckie":               "Polska — Mazowieckie", // a message translated as itself
 		"Algerian dinar (د.ج) — DZD":         "Dinar algierski (د.ج) — DZD",
-		"Shop (ID: 5)":                       "Sklep (ID: 5)",
+		"Shop (Spain)":                       "Sklep (Spain)",
 		"&gt; Add zone":                      "&gt; Dodaj strefę",
 		"October 5, 2026":                    "5 październik 2026",
 		"Customize Hello Pursae Web Builder": "Dostosuj Hello Pursae Web Builder",
@@ -367,6 +367,8 @@ func TestTranslateParts(t *testing.T) {
 		"Customize WordPress with powerful, professional and intuitive fields: field groups and blocks. A native clone of ACF.",
 		"Shop — a sentence that is not a message at all.",
 		"Brazil, really, and more",
+		"Shop (ID: 5)",       // the page's title
+		"Shop – Spain (#12)", // a shipping rate's
 	} {
 		if got, ok := c.translateText(in); ok {
 			t.Errorf("%q must stay English, got %q", in, got)
@@ -527,19 +529,21 @@ func TestSignedNumericTranslationPattern(t *testing.T) {
 }
 
 // A short pattern does not swallow the rest of an English sentence: "Select %s" translates
-// "Select Header", but "Select a default language" (the install screen's own heading, untranslated
+// "Select Header" (as "Seç: Header": the message's translation says "block", which only the block
+// editor means), but "Select a default language" (the install screen's own heading, untranslated
 // in this catalog) stays English instead of "a default language bloğunu seç".
 func TestTranslateHTMLShortPatternSkipsPhrase(t *testing.T) {
 	dir := t.TempDir()
-	data := writeMO(map[string]string{"Select %s": "%s bloğunu seç", "Search results for: %s": "Arama sonuçları: %s"})
+	data := writeMO(map[string]string{"Select %s": "%s bloğunu seç", "Select": "Seç", "Search results for: %s": "Arama sonuçları: %s"})
 	if err := os.WriteFile(filepath.Join(dir, "admin-tr_TR.mo"), data, 0o644); err != nil {
 		t.Fatal(err)
 	}
 	c := NewManager(dir, nil).Catalog("tr_TR")
 	for _, tc := range []struct{ input, want string }{
-		{`<h1>Select Header</h1>`, `<h1>Header bloğunu seç</h1>`},
+		{`<h1>Select Header</h1>`, `<h1>Seç: Header</h1>`},
 		{`<h1>Select a default language</h1>`, `<h1>Select a default language</h1>`},
 		{`<h1>Select the theme</h1>`, `<h1>Select the theme</h1>`},
+		{`<h1>Select order #12</h1>`, `<h1>Select order #12</h1>`},                    // a label of its own, not "Select" + a name
 		{`<h1>Search results for: the cat</h1>`, `<h1>Arama sonuçları: the cat</h1>`}, // a long pattern keeps any argument
 	} {
 		if got := string(c.TranslateHTML([]byte(tc.input))); got != tc.want {

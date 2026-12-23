@@ -83,7 +83,7 @@ A new template opens with its starter design (or empty, with **Blank**). The top
 template type, a **Display Conditions** button and a **Preview as** picker.
 
 **Dynamic widgets.** Besides the usual sections and widgets, the widget panel has four groups whose
-widgets show the site's content:
+widgets show the site's content (they are offered in templates only, not when you edit a page):
 
 | Group | Widgets |
 |-------|---------|

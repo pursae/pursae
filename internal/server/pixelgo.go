@@ -38,7 +38,7 @@ const (
 	pixelSlug      = "pixelgo"
 	pixelSetting   = "native_pixelgo"
 	pixelOptions   = "pixelgo_settings"
-	pixelVersion   = "0.1.0"
+	pixelVersion   = "0.1.1"
 	pixelNamespace = "pixelgo/v1"
 	pixelAssets    = "/wp-content/plugins/pixelgo/assets"
 	pixelPurgeJob  = "pixelgo_purge_logs"
@@ -598,7 +598,7 @@ func (s *Server) pixelDeactivate(ctx context.Context) error {
 
 // pixelPluginRow is the plugin's row on the Plugins screen.
 func (s *Server) pixelPluginRow() pluginRow {
-	r := pluginRow{Slug: pixelSlug, Name: "Pursae Pixel", Version: pixelVersion, Native: true, Active: s.pixelOn(),
+	r := pluginRow{Slug: pixelSlug, Name: "Pursae Pixel", Version: builtinPluginVersion, Native: true, Active: s.pixelOn(),
 		Description: "Every ad and analytics tag in one place: Meta Pixel, Google Analytics 4, Google Ads, TikTok, Pinterest and Microsoft Advertising with the full WooCommerce funnel, custom events with triggers, server-side delivery (Conversions API) with deduplication, UTM and click-id attribution, a product catalog feed and a delivery log. Honors Pursae Cookie. While it is off, nothing of it reaches the site.",
 		Author:      "Pursae"}
 	if r.Active {

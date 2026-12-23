@@ -12,7 +12,7 @@ import (
 	"wpgo/internal/store"
 )
 
-const coreNagMarkup = `<div class="update-nag notice notice-warning inline"><strong>Pursae 9.9.9</strong> is available!`
+const coreNagMarkup = `<div class="update-nag notice notice-warning inline" data-pm-tray><strong>Pursae 9.9.9</strong> is available!`
 
 func TestCoreUpdateNagOnEveryAdminScreen(t *testing.T) {
 	ts, c, srv := testServerBuilderOff(t)
@@ -49,20 +49,21 @@ func TestCoreUpdateNagOnEveryAdminScreen(t *testing.T) {
 		}
 	}
 
-	// A user who may not update is told to notify the administrator, without the link.
+	// A user who may not update is told to notify the administrator, without the link (subscribers have
+	// their account page outside the admin).
 	hash, _ := auth.HashPassword("sub password")
-	if _, err := srv.store.CreateUser(ctx, store.NewUser{Login: "sub", Email: "sub@example.test", PasswordHash: hash, Role: "subscriber"}); err != nil {
+	if _, err := srv.store.CreateUser(ctx, store.NewUser{Login: "sub", Email: "sub@example.test", PasswordHash: hash, Role: "contributor"}); err != nil {
 		t.Fatal(err)
 	}
 	jar, _ := cookiejar.New(nil)
 	sub := &http.Client{Jar: jar, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	if code, _, _ := post(t, sub, base+"/wp-login", url.Values{"log": {"sub"}, "pwd": {"sub password"}}); code != http.StatusFound {
-		t.Fatalf("subscriber login: %d", code)
+		t.Fatalf("contributor login: %d", code)
 	}
 	_, body, _ = get(t, sub, base+"/wp-admin/profile")
 	if !strings.Contains(body, coreNagMarkup) || !strings.Contains(body, "Please notify the site administrator.") ||
 		strings.Contains(body, "Please update now") || strings.Contains(body, "Get Version") {
-		t.Error("subscriber's notice")
+		t.Error("contributor's notice")
 	}
 
 	// Once the binary is the announced version the notice goes away.
@@ -130,7 +131,7 @@ func TestHubOffNotice(t *testing.T) {
 		}
 	}
 	hash, _ := auth.HashPassword("sub password")
-	if _, err := srv.store.CreateUser(context.Background(), store.NewUser{Login: "sub", Email: "sub@example.test", PasswordHash: hash, Role: "subscriber"}); err != nil {
+	if _, err := srv.store.CreateUser(context.Background(), store.NewUser{Login: "sub", Email: "sub@example.test", PasswordHash: hash, Role: "contributor"}); err != nil {
 		t.Fatal(err)
 	}
 	jar, _ := cookiejar.New(nil)

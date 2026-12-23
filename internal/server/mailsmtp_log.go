@@ -23,6 +23,10 @@ import (
 
 // Email log, debug events, alerts, reports and the daily housekeeping of WPGO Mail SMTP.
 
+// msStatusFile is the Email Log status of a message nobody received: no mailer is set up, so it was only
+// saved as an .eml file on the server.
+const msStatusFile = "file"
+
 func msHash(msg gomail.Message) string {
 	h := sha256.Sum256([]byte(strings.Join(msg.To, ",") + "\x00" + msg.Subject + "\x00" + msg.Body + "\x00" + msg.HTML))
 	return hex.EncodeToString(h[:])
@@ -56,6 +60,8 @@ func (s *Server) msLogResult(ctx context.Context, o *msOptions, msg gomail.Messa
 	status, errText := "sent", ""
 	if res.Err != nil {
 		status, errText = "failed", res.Err.Error()
+	} else if res.FileOnly {
+		status, errText = msStatusFile, "No mailer is set up: the message was only saved as a file on the server."
 	}
 	mailer, conn := "", ""
 	if res.Conn != nil {
@@ -171,6 +177,9 @@ func (s *Server) msHealthTest(ctx context.Context) (healthTest, bool) {
 		t.Label, t.Status = fmt.Sprintf("%d email(s) failed to send in the last 24 hours", failed), "recommended"
 		t.Description = "Later emails went out, but check the Email Log and Debug Events to find out why some did not."
 	default:
+		if ready, _ := s.asMailReady(); !ready {
+			return healthTest{}, false // health_tests.go reports that e-mail delivery is not set up
+		}
 		t.Label, t.Status = "Your site can send email", "good"
 		t.Description = "No delivery failures were recorded in the last 24 hours."
 	}
@@ -375,7 +384,7 @@ func (f msLogFilter) where() (string, []any) {
 		args = append(args, v)
 		conds = append(conds, strings.ReplaceAll(cond, "?", "$"+strconv.Itoa(len(args))))
 	}
-	if f.Status == "sent" || f.Status == "failed" {
+	if f.Status == "sent" || f.Status == "failed" || f.Status == msStatusFile {
 		add("status = ?", f.Status)
 	}
 	if f.Search != "" {
@@ -529,7 +538,7 @@ func (s *Server) msReport(ctx context.Context, days int) (*msStats, error) {
 		if status == "sent" {
 			st.Days[i].Sent++
 			st.Sent++
-		} else {
+		} else { // failed, or only saved as a file: nobody got it
 			st.Days[i].Failed++
 			st.Failed++
 		}
@@ -545,7 +554,7 @@ func (s *Server) msReport(ctx context.Context, days int) (*msStats, error) {
 		count(*) FILTER (WHERE delivery_status = 'complained') FROM wpmailsmtp_emails_log WHERE date_sent >= $1`, start).
 		Scan(&st.Tracked, &st.Opened, &st.Clicked, &st.Opens, &st.Clicks, &st.Delivered, &st.Bounced, &st.Complained)
 	st.OpenRate, st.ClickRate, st.BounceRate = msRate(st.Opened, st.Tracked), msRate(st.Clicked, st.Tracked), msRate(st.Bounced, st.Sent)
-	rows, err = s.store.Pool.Query(ctx, `SELECT subject, count(*), count(*) FILTER (WHERE status = 'sent'), count(*) FILTER (WHERE status = 'failed'),
+	rows, err = s.store.Pool.Query(ctx, `SELECT subject, count(*), count(*) FILTER (WHERE status = 'sent'), count(*) FILTER (WHERE status IN ('failed', 'file')),
 		count(*) FILTER (WHERE track_id <> ''), count(*) FILTER (WHERE open_count > 0), count(*) FILTER (WHERE click_count > 0),
 		max(date_sent), (array_agg(mailer ORDER BY date_sent DESC))[1] FROM wpmailsmtp_emails_log WHERE date_sent >= $1
 		GROUP BY subject ORDER BY count(*) DESC, subject LIMIT 50`, start)
@@ -558,7 +567,7 @@ func (s *Server) msReport(ctx context.Context, days int) (*msStats, error) {
 		var last time.Time
 		if rows.Scan(&r.Subject, &r.Total, &r.Sent, &r.Failed, &r.Tracked, &r.Opened, &r.Clicked, &last, &r.LastMailer) == nil {
 			r.OpenRate, r.ClickRate = msRate(r.Opened, r.Tracked), msRate(r.Clicked, r.Tracked)
-			r.LastStr = last.In(loc).Format("Jan 2, 3:04 pm")
+			r.LastStr = last.In(loc).Format("Jan 2, 2006 3:04 pm")
 			r.LastMailer = msMailerTitle(r.LastMailer)
 			st.Subjects = append(st.Subjects, r)
 		}

@@ -213,7 +213,7 @@ func (s *Server) asDashboard(c *gin.Context, d *asAdminData) {
 	https := strings.HasPrefix(s.settings.String("home"), "https://")
 	d.Checks = []asCheck{
 		{Label: "E-mail delivery is configured", Detail: "Login codes and alerts need working e-mail.", OK: d.MailReady, Points: 10, FixURL: d.MailFixURL, FixLabel: "Set up Pursae SMTP"},
-		{Label: "Your account uses two-factor authentication", Detail: "An authenticator app with e-mailed codes as the fallback.", OK: (me.TOTPEnabled && me.EmailEnabled) || (pkTwoStep && me.Passkeys > 0), Points: 10, FixURL: "/wp-admin/admin?page=" + asSlug + "-account", FixLabel: "Set up 2FA"},
+		{Label: "Your account uses two-factor authentication", Detail: "An authenticator app with e-mailed codes as the fallback.", OK: (me.TOTPEnabled && (me.EmailEnabled || !d.MailReady)) || (pkTwoStep && me.Passkeys > 0), Points: 10, FixURL: "/wp-admin/admin?page=" + asSlug + "-account", FixLabel: "Set up 2FA"},
 		{Label: "Administrators are required to use 2FA", Detail: "Two-Factor › Requirement per role.", OK: st.RequireRoles["administrator"] == "2fa" || (st.Passkeys && st.RequireRoles["administrator"] == "passkey"), Points: 10, FixURL: set("twofactor"), FixLabel: "Require 2FA"},
 		{Label: "Every administrator has 2FA", Detail: strconv.Itoa(adminsWith2FA) + " of " + strconv.Itoa(admins) + " administrators.", OK: admins > 0 && adminsWith2FA == admins, Points: 8, FixURL: "/wp-admin/users?role=administrator", FixLabel: "See administrators"},
 		{Label: "Login attempts are limited", Detail: "Lockouts by IP address and by username.", OK: st.IPMaxFailures > 0 && st.UserMaxFailures > 0, Points: 8, FixURL: set("lockouts"), FixLabel: "Configure lockouts"},

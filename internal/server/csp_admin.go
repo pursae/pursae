@@ -10,7 +10,7 @@ import (
 	"wpgo/internal/store"
 )
 
-// Settings › Security (options-security): the script Content-Security-Policy. The site owner picks
+// Settings › Script Security (options-security): the script Content-Security-Policy. The site owner picks
 // the mode (csp_mode), whether scripts that administrators stored get the nonce
 // (csp_admin_scripts, csp_trusted.go), and reads the violations browsers reported (csp_report.go).
 
@@ -18,6 +18,7 @@ type cspSettingsView struct {
 	Nonce        string
 	Mode         string
 	AdminScripts bool
+	SecurityOn   bool // Pursae Security is on: the screen points to it for sign-in protection
 	AdsAnalytics bool // csp_ads_analytics (stored value; it applies under Enforce only)
 	Reports      []cspViolation
 	Dropped      int
@@ -104,7 +105,7 @@ func (s *Server) optionsSecurity(c *gin.Context) {
 				v.AdsAnalytics = vals[len(vals)-1] == "1"
 			}
 			v.Extra = cspExtraRows(nil, text, issues)
-			s.adminPage(c, "options-security", "Security Settings", "options-security-php", "admin/options-security", v,
+			s.adminPage(c, "options-security", "Script Security (Advanced)", "options-security-php", "admin/options-security", v,
 				notice{Type: "error", Message: "The settings were not saved: check the allowed external sources below.", Dismissible: true})
 			return
 		}
@@ -119,9 +120,9 @@ func (s *Server) optionsSecurity(c *gin.Context) {
 			c.Redirect(http.StatusFound, "/wp-admin/options-security?error=save")
 			return
 		}
-		s.cspLogPolicyChange(c, currentUser(c), "Settings › Security", before)
+		s.cspLogPolicyChange(c, currentUser(c), "Settings › Script Security", before)
 		if len(update) > 0 {
-			if _, _, err := s.cspSaveExtra(c, currentUser(c), "Settings › Security", update); err != nil {
+			if _, _, err := s.cspSaveExtra(c, currentUser(c), "Settings › Script Security", update); err != nil {
 				c.Redirect(http.StatusFound, "/wp-admin/options-security?error=save")
 				return
 			}
@@ -140,7 +141,7 @@ func (s *Server) optionsSecurity(c *gin.Context) {
 	case c.Query("error") != "":
 		notices = append(notices, notice{Type: "error", Message: "The settings could not be saved.", Dismissible: true})
 	}
-	s.adminPage(c, "options-security", "Security Settings", "options-security-php", "admin/options-security", v, notices...)
+	s.adminPage(c, "options-security", "Script Security (Advanced)", "options-security-php", "admin/options-security", v, notices...)
 }
 
 // cspPolicyState is the policy settings in effect, for the change log (cspLogPolicyChange).
@@ -178,7 +179,7 @@ func (s *Server) cspLogPolicyChange(c *gin.Context, u *store.User, via string, b
 }
 
 func (s *Server) cspSecurityView(c *gin.Context) cspSettingsView {
-	v := cspSettingsView{Nonce: s.nonce(c, "pursae-security"), Mode: s.cspMode(), AdminScripts: s.cspTrustOn(), ReportPath: cspReportPath,
+	v := cspSettingsView{SecurityOn: s.adminsecOn(), Nonce: s.nonce(c, "pursae-security"), Mode: s.cspMode(), AdminScripts: s.cspTrustOn(), ReportPath: cspReportPath,
 		AdsAnalytics: s.settings.Bool(cspAdsOption),
 		Extra:        cspExtraRows(s.cspExtraSources(), nil, nil)}
 	v.Reports, v.Dropped = cspReportLog.list()

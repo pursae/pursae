@@ -60,6 +60,9 @@ type Options struct {
 	// loader, other nonced scripts) is not served. The delayed-script loader is strict when the
 	// mode is "enforce".
 	CSPMode func() string
+	// OnNotFound, when set, is called for every 404 answered from the cache: the application that
+	// counts missing addresses does not see those requests. It must not block.
+	OnNotFound func(*http.Request)
 }
 
 // Purge describes one purge: everything, a set of tags, or every cached variant of a URL.
@@ -82,6 +85,7 @@ type Cache struct {
 	lsEnv          bool
 	trustForwarded func(*http.Request) bool
 	cspModeFn      func() string
+	onNotFound     func(*http.Request)
 
 	onPurge func(Purge)
 
@@ -106,6 +110,7 @@ func New(cfg Config, opts Options) *Cache {
 		onPurge:        opts.OnPurge,
 		trustForwarded: opts.TrustForwarded,
 		cspModeFn:      opts.CSPMode,
+		onNotFound:     opts.OnNotFound,
 	}
 	if c.log == nil {
 		c.log = slog.Default()
@@ -321,6 +326,9 @@ func (f *flightGroup) join(key string) (release func(), wait <-chan struct{}) {
 
 // serve writes a cached (or just captured) entry, negotiating gzip and ETag.
 func (c *Cache) serve(w http.ResponseWriter, r *http.Request, e *Entry, status string, private bool) {
+	if c.onNotFound != nil && status == "hit" && e.Status == http.StatusNotFound {
+		c.onNotFound(r)
+	}
 	h := w.Header()
 	for _, k := range unstoredHeaders {
 		h.Del(k)

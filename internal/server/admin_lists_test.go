@@ -352,9 +352,9 @@ func TestRevisionsAndEditorMetaboxes(t *testing.T) {
 
 	// revision.php: the diff of the latest revision against the one before it.
 	_, rev, _ := get(t, c, base+"/wp-admin/revision?revision="+latest)
-	for _, want := range []string{`Compare Revisions of &#8220;<a href="/wp-admin/post?post=` + id + `&amp;action=edit">Draft three</a>&#8221;`, `&larr; Go to editor`,
+	for _, want := range []string{`Compare Revisions of &#8220;<a href="/wp-admin/post?post=` + id + `&amp;action=edit" translate="no">Draft three</a>&#8221;`, `&larr; Go to editor`,
 		`<table class="diff is-split-view">`, `<td class="diff-deletedline">`, `<td class="diff-addedline">`, `<td class="diff-context">`, `<del>two</del>`, `<ins>three</ins>`,
-		`<h3>Title</h3>`, `<h3>Content</h3>`, `Current Revision by <span class="author-name">admin</span>`, `disabled="disabled" class="restore-revision button button-primary"`} {
+		`<h3>Title</h3>`, `<h3>Content</h3>`, `Current Revision by <span class="author-name" translate="no">admin</span>`, `disabled="disabled" class="restore-revision button button-primary"`} {
 		if !strings.Contains(rev, want) {
 			t.Errorf("revision.php misses %q", want)
 		}
@@ -422,8 +422,9 @@ func TestRevisionsAndEditorMetaboxes(t *testing.T) {
 	if hasColor {
 		t.Errorf("meta not deleted")
 	}
-	// The edit form adds a field, keeps underscore keys and saves trackbacks and the slug box.
-	update("Draft two", "First line.\n\nSecond line changed.", url.Values{"metakeyinput": {"mood"}, "metavalue": {"happy"}, "trackback_url": {"https://a.example/x https://b.example/y"}})
+	// The edit form adds a field, keeps underscore keys and saves trackbacks and the slug box. As a draft: a
+	// published post sends its trackbacks in the background at once, which empties _to_ping.
+	update("Draft two", "First line.\n\nSecond line changed.", url.Values{"post_status": {"draft"}, "metakeyinput": {"mood"}, "metavalue": {"happy"}, "trackback_url": {"https://a.example/x https://b.example/y"}})
 	var mood, toPing string
 	_ = pool.QueryRow(ctx, `SELECT meta->>'mood', meta->>'_to_ping' FROM posts WHERE id = $1`, id).Scan(&mood, &toPing)
 	if mood != "happy" || toPing != "https://a.example/x\nhttps://b.example/y" {

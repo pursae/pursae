@@ -182,8 +182,8 @@ func (d *DB) syncSearchStem(ctx context.Context, cfg string, force bool) (bool, 
 
 // ftsColumns is the indexed form of a posts row (the schema's posts_fts triggers write the same),
 // stemmed with the configuration bound as ?3.
-const ftsColumns = `pursae_fold(coalesce(title, '')), pursae_fold(coalesce(excerpt, '')),
-	pursae_fold(pursae_regexp_replace(coalesce(content, ''), '<[^>]*>', ' ', 'g')),
+const ftsColumns = `pursae_fold_accents(coalesce(title, '')), pursae_fold_accents(coalesce(excerpt, '')),
+	pursae_fold_accents(pursae_regexp_replace(coalesce(content, ''), '<[^>]*>', ' ', 'g')),
 	pursae_stem(coalesce(title, '') || ' ' || coalesce(excerpt, '') || ' ' || pursae_regexp_replace(coalesce(content, ''), '<[^>]*>', ' ', 'g'),
 		?3)`
 

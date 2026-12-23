@@ -395,7 +395,7 @@
 				default:
 					return el( 'div', { class: 'hg-rt-raw', contenteditable: 'false', 'data-hg-raw': JSON.stringify( b ) }, [
 						el( 'span', { class: 'dashicons dashicons-lock', 'aria-hidden': 'true' } ),
-						el( 'span', { text: 'Block “' + b.type + '” — kept as it is' } ),
+						el( 'span', { text: 'Block “%s” — kept as it is'.replace( '%s', b.type ) } ),
 						el( 'button', { type: 'button', class: 'hg-rt-remove', title: 'Remove block', 'aria-label': 'Remove block' }, [ el( 'span', { class: 'dashicons dashicons-no-alt', 'aria-hidden': 'true' } ) ] ) ] );
 			}
 			rtInline( b.children, n );

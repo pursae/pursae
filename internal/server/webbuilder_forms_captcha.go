@@ -97,6 +97,7 @@ func (s *Server) wbFormEnhance(c *gin.Context, d *store.WebBuilderDoc, h string)
 	if !strings.Contains(h, "data-wb-form") {
 		return h
 	}
+	h = s.wbFormTranslate(c.Request.Context(), h)
 	h = s.wbFormRedirects(c, d, h)
 	h = s.wbFormCaptchas(c, h)
 	return s.wbCodeForms(s.wbFormNonces(c, h))

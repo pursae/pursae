@@ -162,6 +162,7 @@ var Defaults = map[string]any{
 	"permalink_structure":           "/%year%/%monthnum%/%day%/%postname%/",
 	"category_base":                 "",
 	"tag_base":                      "",
+	"redirect_guess_404":            true, // Settings › Permalinks: old addresses lead to the new one (site_guess.go)
 	"template":                      "twentytwentyfive",
 	"stylesheet":                    "twentytwentyfive",
 	"sticky_posts":                  []any{},

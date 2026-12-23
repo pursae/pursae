@@ -203,6 +203,8 @@ type Customer struct {
 	LastName  string
 	Phone     string
 	IP        string // the customer's IP address as the store sees it
+
+	IdentityNumber string // the Turkish identity number, "" when the store does not ask for it
 }
 
 // Address is a billing or shipping address.

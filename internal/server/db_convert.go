@@ -333,14 +333,6 @@ func dbConvert(ctx context.Context, src db.DB, srcURL, dstURL string, servedDirs
 		return nil, fmt.Errorf("rebuilding the search index on the target: %w", err)
 	}
 
-	// PostgreSQL: posts and media draw ids from one sequence, which the restore reset from posts.
-	var topMedia int64
-	if err := dst.QueryRow(ctx, `SELECT COALESCE(MAX(id), 0) FROM media`).Scan(&topMedia); err == nil && topMedia > 0 {
-		if err := db.RaiseSerial(ctx, dst, "posts", "id", topMedia); err != nil {
-			return nil, fmt.Errorf("moving the post id sequence: %w", err)
-		}
-	}
-
 	var out []convertCount
 	names := make([]string, 0, len(tables))
 	for tbl := range tables {

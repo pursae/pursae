@@ -25,7 +25,7 @@ import (
 )
 
 // mcpAuth signs the bridge's requests: an Application Password (HTTP Basic) or an OAuth token pair
-// created by `wpgo mcp login` and refreshed here when the access token has expired.
+// created by `pursae mcp login` and refreshed here when the access token has expired.
 type mcpAuth struct {
 	user, pass string
 	mu         sync.Mutex
@@ -33,7 +33,7 @@ type mcpAuth struct {
 	path       string // token file to rewrite after a refresh
 }
 
-// mcpToken is what `wpgo mcp login` stores (0600) per site.
+// mcpToken is what `pursae mcp login` stores (0600) per site.
 type mcpToken struct {
 	Site         string    `json:"site"`
 	ClientID     string    `json:"client_id"`
@@ -65,12 +65,12 @@ func (a *mcpAuth) refresh(ctx context.Context, client *http.Client, failedToken 
 		return nil
 	}
 	if _, err := mcpSiteEndpoint(a.tok.Site, a.tok.TokenURL); err != nil {
-		return fmt.Errorf("%w (run `wpgo mcp login --url %s` again)", err, a.tok.Site)
+		return fmt.Errorf("%w (run `pursae mcp login --url %s` again)", err, a.tok.Site)
 	}
 	tr, err := mcpTokenRequest(ctx, client, a.tok.TokenURL, url.Values{"grant_type": {"refresh_token"},
 		"refresh_token": {a.tok.RefreshToken}, "client_id": {a.tok.ClientID}})
 	if err != nil {
-		return fmt.Errorf("%w (run `wpgo mcp login --url %s` again)", err, a.tok.Site)
+		return fmt.Errorf("%w (run `pursae mcp login --url %s` again)", err, a.tok.Site)
 	}
 	a.tok.AccessToken, a.tok.RefreshToken = tr.AccessToken, tr.RefreshToken
 	a.tok.Expires = time.Now().Add(time.Duration(tr.ExpiresIn) * time.Second)
@@ -158,8 +158,8 @@ func loadMCPToken(path string) (*mcpToken, error) {
 	return &t, nil
 }
 
-// runMCPLogin is `wpgo mcp login --url https://site`: OAuth 2.1 authorization code + PKCE against the
-// site (dynamic client registration, loopback redirect), then stores the token for `wpgo mcp`.
+// runMCPLogin is `pursae mcp login --url https://site`: OAuth 2.1 authorization code + PKCE against the
+// site (dynamic client registration, loopback redirect), then stores the token for `pursae mcp`.
 func runMCPLogin(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 	fs := flag.NewFlagSet("mcp login", flag.ContinueOnError)
 	fs.SetOutput(stderr)
@@ -170,7 +170,7 @@ func runMCPLogin(ctx context.Context, args []string, stdout, stderr io.Writer) e
 		return err
 	}
 	if *site == "" {
-		return errors.New("wpgo mcp login needs --url (or PURSAE_URL)")
+		return errors.New("pursae mcp login needs --url (or PURSAE_URL)")
 	}
 	u, err := url.Parse(strings.TrimRight(*site, "/"))
 	if err != nil || u.Host == "" {

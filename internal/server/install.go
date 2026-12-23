@@ -10,6 +10,8 @@ import (
 	"net/mail"
 	"net/url"
 	"regexp"
+	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -43,6 +45,7 @@ type installView struct {
 	ChooseLanguage bool
 	Languages      []langChoice
 	Language       string
+	Timezone       string // the browser's time zone (installTimezone)
 	// ErrorHTML is an error that carries WordPress's own markup (the invalid-email message's
 	// <code>). Only constant strings go here: anything holding user input or an error's text
 	// stays in Error, which the template escapes.
@@ -139,6 +142,7 @@ func (s *Server) installSubmit(c *gin.Context) {
 		HubAvailable: s.hubConfigured(),
 		Submitted:    true,
 		Language:     c.PostForm("language"),
+		Timezone:     strings.TrimSpace(c.PostForm("pursae_timezone")),
 	}
 	switch {
 	case v.UserName == "":
@@ -271,7 +275,7 @@ func (s *Server) install(ctx context.Context, v installView) (err error) {
 	defer func() {
 		if err != nil {
 			cctx := context.WithoutCancel(ctx)
-			if derr := s.store.DeleteUser(cctx, userID, 0); derr != nil {
+			if derr := s.store.DiscardUser(cctx, userID); derr != nil {
 				slog.Error("install: could not undo the half-finished install", "err", derr)
 			}
 		}
@@ -378,6 +382,12 @@ func (s *Server) install(ctx context.Context, v installView) (err error) {
 	if f := tr("g:i a"); f != "g:i a" {
 		values["time_format"] = f
 	}
+	// Its clock, too: with UTC every order, comment and scheduled post of a Turkish site is three hours off.
+	if zone, offset := s.installTimezone(v); zone != "" {
+		values["timezone_string"] = zone
+	} else if offset != 0 {
+		values["gmt_offset"] = offset
+	}
 	// A fresh site never had the old builder: without this, the first restart after the owner turns
 	// Pursae Web Builder on would read that as old-builder use and show the upgrade notice (wbUpgrade).
 	values[wbUpgradedOption] = true
@@ -387,6 +397,44 @@ func (s *Server) install(ctx context.Context, v installView) (err error) {
 	// The site is installed: the setup token, and every cookie that remembers it, stops working.
 	_, err = conn.Exec(ctx, `DELETE FROM setup_token`)
 	return err
+}
+
+// localeZones are the languages spoken in one country with one time zone. Other languages take what
+// their language pack says, if anything: English, Spanish or Portuguese do not name a place.
+var localeZones = map[string]string{
+	"tr_TR": "Europe/Istanbul", "de_DE": "Europe/Berlin", "it_IT": "Europe/Rome", "pl_PL": "Europe/Warsaw", "el": "Europe/Athens",
+	"hu_HU": "Europe/Budapest", "cs_CZ": "Europe/Prague", "sk_SK": "Europe/Bratislava", "bg_BG": "Europe/Sofia", "ro_RO": "Europe/Bucharest",
+	"fi": "Europe/Helsinki", "da_DK": "Europe/Copenhagen", "sv_SE": "Europe/Stockholm", "nb_NO": "Europe/Oslo", "az": "Asia/Baku",
+	"he_IL": "Asia/Jerusalem", "ja": "Asia/Tokyo", "ko_KR": "Asia/Seoul", "vi": "Asia/Ho_Chi_Minh", "th": "Asia/Bangkok",
+}
+
+// installTimezone is the time zone a new site starts with: the one of its language, else the one of the
+// browser it was installed from. "" and 0 leave it at UTC. Settings › General changes it.
+func (s *Server) installTimezone(v installView) (zone string, offset float64) {
+	valid := func(z string) bool {
+		if z == "" || z == "UTC" || z == "Local" {
+			return false
+		}
+		_, err := time.LoadLocation(z)
+		return err == nil && slices.Contains(strings.Fields(timezoneList), z)
+	}
+	if z := localeZones[v.Language]; valid(z) {
+		return z, 0
+	}
+	if valid(v.Timezone) {
+		return v.Timezone, 0
+	}
+	if s.lang != nil && v.Language != "" && v.Language != "en_US" && s.lang.IsInstalled(v.Language) {
+		// populate_options(): a zone name or the hours from UTC, as the translators set it.
+		tz := strings.TrimSpace(s.lang.Catalog(v.Language).X("0", "default GMT offset or timezone string"))
+		if valid(tz) {
+			return tz, 0
+		}
+		if off, err := strconv.ParseFloat(tz, 64); err == nil && off >= -12 && off <= 14 {
+			return "", off
+		}
+	}
+	return "", 0
 }
 
 // installSlug is the slug of a default post or page: the translated title's, or the English one when

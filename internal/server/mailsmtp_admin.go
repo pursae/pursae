@@ -19,6 +19,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"wpgo/internal/i18n"
 	gomail "wpgo/internal/mail"
 	"wpgo/internal/netguard"
 )
@@ -91,6 +92,7 @@ type msScreen struct {
 	Total, Paged, Pages int
 	CountAll, CountSent int
 	CountFailed         int
+	CountFile           int // only saved as a file: no mailer is set up
 	PrevURL, NextURL    string
 	// Reports
 	Stats     *msStats
@@ -173,6 +175,9 @@ func (s *Server) msTabs(page string, tabs [][2]string, cur string) []choice {
 }
 
 func (s *Server) msRender(c *gin.Context, d *msScreen, title string, notices ...notice) {
+	if ready, _ := s.asMailReady(); !ready && !s.msLoad().General.DoNotSend && d.Page != "wp-mail-smtp-setup-wizard" {
+		notices = append([]notice{{Type: "warning", Message: template.HTML(`<strong>No mailer is set up yet.</strong> <span>Messages are only saved as files on the server and reach nobody. Choose a mailer under Settings, or start the <a href="/wp-admin/admin?page=wp-mail-smtp-setup-wizard">Setup Wizard</a>.</span>`)}}, notices...)
+	}
 	s.adminPage(c, "admin?page="+d.Page, title, "wp-mail-smtp-page "+d.Page, "admin/mailsmtp", d, notices...)
 }
 
@@ -767,8 +772,8 @@ func (s *Server) msLogsScreen(c *gin.Context) {
 	}
 	d.Logs, d.Total = logs, total
 	d.Pages = max(1, (total+msPerPage-1)/msPerPage)
-	_ = s.store.Pool.QueryRow(ctx, `SELECT count(*), count(*) FILTER (WHERE status = 'sent'), count(*) FILTER (WHERE status = 'failed') FROM wpmailsmtp_emails_log`).
-		Scan(&d.CountAll, &d.CountSent, &d.CountFailed)
+	_ = s.store.Pool.QueryRow(ctx, `SELECT count(*), count(*) FILTER (WHERE status = 'sent'), count(*) FILTER (WHERE status = 'failed'), count(*) FILTER (WHERE status = 'file') FROM wpmailsmtp_emails_log`).
+		Scan(&d.CountAll, &d.CountSent, &d.CountFailed, &d.CountFile)
 	q := c.Request.URL.Query()
 	if d.Paged > 1 {
 		q.Set("paged", strconv.Itoa(d.Paged-1))
@@ -874,7 +879,7 @@ func (s *Server) msReportsScreen(c *gin.Context) {
 		return
 	}
 	o := s.msLoad()
-	d := &msScreen{Page: "wp-mail-smtp-reports", O: o, Stats: st, Days: days, Chart: msChart(st)}
+	d := &msScreen{Page: "wp-mail-smtp-reports", O: o, Stats: st, Days: days, Chart: msChart(st, s.catalog(c))}
 	for _, n := range []int{7, 14, 30, 90} {
 		d.RangeOpts = append(d.RangeOpts, choice{Value: msBase + "wp-mail-smtp-reports&days=" + strconv.Itoa(n), Label: fmt.Sprintf("Last %d days", n), Checked: n == days})
 	}
@@ -882,7 +887,7 @@ func (s *Server) msReportsScreen(c *gin.Context) {
 }
 
 // msChart draws the sent/failed bar chart of the reports screen and the dashboard widget.
-func msChart(st *msStats) template.HTML {
+func msChart(st *msStats, cat *i18n.Catalog) template.HTML {
 	const w, h, pad = 640.0, 180.0, 24.0
 	n := float64(len(st.Days))
 	if n == 0 {
@@ -898,6 +903,7 @@ func msChart(st *msStats) template.HTML {
 	}
 	fmt.Fprintf(&b, `<text x="0" y="%.0f" font-size="10" fill="#646970">%d</text>`, pad/2+4, st.Max)
 	for i, d := range st.Days {
+		d.Label = cat.Text(d.Label)
 		x := pad + float64(i)*bw + bw*0.15
 		bwInner := bw * 0.7
 		hs := (h - pad/2) * float64(d.Sent) / top
@@ -1059,6 +1065,11 @@ func (s *Server) msTest(ctx context.Context, o *msOptions, to, connID string, ht
 			}
 		}
 		r.Hints = msHints(cn.Mailer, r.Message)
+		return r
+	}
+	if res.FileOnly {
+		r.Message = "No mailer is set up, so the test email reached nobody: it was only saved as a file on the server."
+		r.Hints = []string{"Choose a mailer under Pursae SMTP › Settings and enter its details, then send the test again."}
 		return r
 	}
 	s.msClearLastError(ctx)
@@ -1404,7 +1415,7 @@ func (s *Server) mailSMTPDashboardWidget(c *gin.Context) template.HTML {
 		return ""
 	}
 	var buf bytes.Buffer
-	if err := s.tmpl.get(false).ExecuteTemplate(&buf, "mailsmtp-widget", map[string]any{"Stats": st, "Chart": msChart(st), "O": o}); err != nil {
+	if err := s.tmpl.get(false).ExecuteTemplate(&buf, "mailsmtp-widget", map[string]any{"Stats": st, "Chart": msChart(st, s.catalog(c)), "O": o}); err != nil {
 		return template.HTML("<!-- wp-mail-smtp widget: " + template.HTMLEscapeString(err.Error()) + " -->")
 	}
 	return template.HTML(buf.String())

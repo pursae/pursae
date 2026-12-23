@@ -3802,6 +3802,7 @@
  "Closed": "تړل شوی",
  "Closed: members cannot start new topics here": "تړل شوی: غړي دلته نوې موضوعګانې نه شي پیلولی",
  "Confirm your email": "خپل برېښنالیک تایید کړئ",
+ "[%s] Confirm your email": "[%s] خپل برېښنالیک تایید کړئ",
  "Confirmed the email address.": "برېښنالیک پته یې تایید کړه.",
  "Connect Google": "ګوګل ونښلوئ",
  "Connect your Google account to log in with one click.": "د یو کلیک سره د ننوتلو لپاره خپل ګوګل حساب ونښلوئ.",

@@ -3802,6 +3802,7 @@
  "Closed": "クローズ",
  "Closed: members cannot start new topics here": "クローズ: ここではメンバーは新しいトピックを作成できません",
  "Confirm your email": "メールアドレスの確認",
+ "[%s] Confirm your email": "[%s] メールアドレスの確認",
  "Confirmed the email address.": "メールアドレスを確認しました。",
  "Connect Google": "Google を連携",
  "Connect your Google account to log in with one click.": "Google アカウントを連携してワンクリックでログインできます。",

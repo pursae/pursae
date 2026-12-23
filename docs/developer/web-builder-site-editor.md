@@ -15,7 +15,7 @@ that are not built with the builder.
 
 | Site Editor (block theme) | Pursae Web Builder |
 |---------------------------|--------------------|
-| Template parts: Header, Footer | **Header** and **Footer** templates (Appearance › Theme Builder) |
+| Template parts: Header, Footer | **Header** and **Footer** templates (Web Builder › Theme Builder (Advanced)) |
 | Other template parts (a sidebar, a comments area…) | a **saved section** (Items › Components) placed in each template, or a section of the template itself |
 | Templates: Single, Page, Index / Home, Archive, Category, Tag, Author, Date, Search, 404, Front Page | **Single Post**, **Single Page**, **Single** (custom post types), **Archive**, **Search Results**, **404 Page** and **Front Page** templates |
 | The template hierarchy (`single-{post-type}`, `category-{slug}`, `page-{slug}`…) and custom page templates | **Display conditions** on each template: Include / Exclude rules down to one post, page, term or author, with priorities ([which template wins](web-builder-theme-builder.md#display-conditions)) |
@@ -24,7 +24,7 @@ that are not built with the builder.
 | Style variations | the designs of the [theme library](web-builder-theme-library.md) and design kits |
 | Navigation block / `wp_navigation` menus, submenus | **Menus** under Appearance › Menus, shown by the **Menu** widget or a navigation section bound to a menu location, with drop-down sub-menus (three levels) |
 | Site Logo, Site Title, Site Tagline blocks | the **Site logo**, **Site title** and **Tagline** widgets (Site group) |
-| Query Loop, Post Template | the **Posts** widget (a card you design, repeated per post, with its own query) |
+| Query Loop, Post Template | the **Posts** widget (a card you design, repeated per post, with its own query); it is offered in templates, not on pages |
 | Post Title, Post Content, Post Featured Image, Post Date, Post Terms, Post Author, Comments, Pagination… | the **Post**, **Archive** and **Search** widget groups |
 | Template preview with real content | **Preview as** in the editor, and **Preview on the site** |
 | Revisions of templates and styles | template revisions, autosaves and the edit lock, as for pages |
@@ -52,7 +52,7 @@ A quick start for a block theme site:
 1. Import the content.
 2. Turn on Pursae Web Builder (Plugins); the site switches to **Hello Pursae**, whose header
    already shows the site logo or title and the Primary Menu.
-3. Under Appearance › Theme Builder, add a **Header** and a **Footer** (or import a whole design
+3. Under Web Builder › Theme Builder (Advanced), add a **Header** and a **Footer** (or import a whole design
    from **Items › Components › Browse theme library** in the editor), then the **Single Post**,
    **Archive** and other templates you need.
 4. In the editor, set the brand colour, fonts and corners under **Items › Globals** and click

@@ -498,7 +498,7 @@ func gooDecPtr(v *float64) string {
 func gooMetaJSON(meta map[string]any) []any {
 	keys := make([]string, 0, len(meta))
 	for k := range meta {
-		if !strings.HasPrefix(k, "_") {
+		if !strings.HasPrefix(k, "_") || k == gooTrackingMeta {
 			keys = append(keys, k)
 		}
 	}

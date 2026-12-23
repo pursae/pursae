@@ -1,9 +1,12 @@
 package server
 
 import (
+	"cmp"
 	"context"
 	"errors"
+	"maps"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -91,17 +94,15 @@ func (s *Server) restPost(c *gin.Context, p *store.Post, ctxName string) map[str
 	rendered := ""
 	protected := p.Password != ""
 	canEdit := u.Can("edit_post", p)
-	if !protected || canEdit {
-		rendered = blocks.Render(withRender(c.Request.Context(), rc), p.Content)
-		if !blocks.HasBlocks(p.Content) {
-			rendered = wp.Autop(p.Content)
-		}
+	canRead := canEdit || !protected || restPostUnlocked(c, p) // the caller sent the post's password
+	if canRead {
+		rendered = s.restContent(c.Request.Context(), rc, p)
 	}
 	excerpt := wp.KsesPost(p.Excerpt) // rendered: excerpts stored before excerpt_save_pre sanitizing
 	if excerpt == "" {
-		excerpt = wp.TrimWords(stripBlocks(p.Content), 55, " [&hellip;]")
+		excerpt = wp.TrimWords(s.excerptSource(p.Content), 55, " [&hellip;]")
 	}
-	if protected && !canEdit {
+	if !canRead {
 		excerpt = "" // the first words of a password-protected post are as private as the rest of it
 	}
 	restricted := false // Goocommerce Memberships hid (part of) the content from this caller
@@ -112,7 +113,7 @@ func (s *Server) restPost(c *gin.Context, p *store.Post, ctxName string) map[str
 	}
 	// Password-protected posts must not leak the note text or custom fields to callers
 	// who cannot edit the post (public view, or an edit-context collection of someone else's post).
-	hideProtected := protected && !canEdit
+	hideProtected := !canRead
 	// Members-only posts keep their custom fields and footnotes from non-members like their body.
 	hideFields := hideProtected || (!canEdit && s.gmemHidesPost(c.Request.Context(), u, p.ID))
 	date := p.Date().In(loc)
@@ -154,9 +155,11 @@ func (s *Server) restPost(c *gin.Context, p *store.Post, ctxName string) map[str
 		out["categories"] = termIDs(s.postTerms(ctx, p.ID, "category"))
 		out["tags"] = termIDs(s.postTerms(ctx, p.ID, "post_tag"))
 	}
-	if p.Type == "page" {
+	if hierarchicalPostType(p.Type) {
 		out["parent"] = p.ParentID
 		out["menu_order"] = p.MenuOrder
+	}
+	if p.Type == "page" {
 		if tpl, _ := p.Meta["_wp_page_template"].(string); tpl != "default" {
 			out["template"] = tpl
 		}
@@ -167,6 +170,10 @@ func (s *Server) restPost(c *gin.Context, p *store.Post, ctxName string) map[str
 		// (WP_REST_Blocks_Controller::filter_response_by_context()).
 		out["wp_pattern_sync_status"] = metaString(p.Meta, "wp_pattern_sync_status")
 		out["wp_pattern_category"] = termIDs(s.postTerms(c.Request.Context(), p.ID, "wp_pattern_category"))
+	}
+	taxes := s.rest.acfgoRESTTaxesFor(p.Type) // the taxonomies of Custom Fields: term ids under their REST base
+	for _, tx := range taxes {
+		out[tx.RestBase] = termIDs(s.postTerms(c.Request.Context(), p.ID, tx.Name))
 	}
 	s.golylangRESTFields(c, pllPost, p.ID, p.Type, out) // Golylang: lang and translations
 	if ctxName == "edit" {
@@ -205,9 +212,14 @@ func (s *Server) restPost(c *gin.Context, p *store.Post, ctxName string) map[str
 	}
 	revs, ok := restRevisionCount(c.Request.Context(), p.ID)
 	if !ok {
-		revs, _ = s.store.Revisions(c, p.ID)
+		if m, err := s.store.RevisionCounts(c, []int64{p.ID}); err == nil {
+			revs = m[p.ID]
+		}
 	}
-	extra["version-history"] = []map[string]any{{"count": revs, "href": self + "/revisions"}}
+	extra["version-history"] = []map[string]any{{"count": revs.Count, "href": self + "/revisions"}}
+	if revs.Count > 0 { // the block editor's Revisions panel needs the newest one's ID
+		extra["predecessor-version"] = []map[string]any{{"id": revs.Latest, "href": self + "/revisions/" + itoa64(revs.Latest)}}
+	}
 	if p.FeaturedMediaID != 0 {
 		extra["wp:featuredmedia"] = []map[string]any{{"embeddable": true, "href": home + "/wp-json/wp/v2/media/" + itoa64(p.FeaturedMediaID)}}
 	}
@@ -221,6 +233,13 @@ func (s *Server) restPost(c *gin.Context, p *store.Post, ctxName string) map[str
 		extra["wp:term"] = []map[string]any{
 			{"taxonomy": "wp_pattern_category", "embeddable": true, "href": home + "/wp-json/wp/v2/wp_pattern_category?post=" + itoa64(p.ID)},
 		}
+	}
+	if len(taxes) > 0 {
+		list, _ := extra["wp:term"].([]map[string]any)
+		for _, tx := range taxes {
+			list = append(list, map[string]any{"taxonomy": tx.Name, "embeddable": true, "href": home + "/wp-json/wp/v2/" + tx.RestBase + "?post=" + itoa64(p.ID)})
+		}
+		extra["wp:term"] = list
 	}
 	if ctxName == "edit" && u != nil {
 		plural := "posts"
@@ -255,6 +274,14 @@ func (s *Server) restPost(c *gin.Context, p *store.Post, ctxName string) map[str
 				extra["wp:action-assign-categories"] = []map[string]any{{"href": self}}
 				extra["wp:action-create-tags"] = []map[string]any{{"href": self}}
 				extra["wp:action-assign-tags"] = []map[string]any{{"href": self}}
+			}
+		}
+		for _, tx := range taxes {
+			if restCanCreateTerm(u, tx.Name) {
+				extra["wp:action-create-"+tx.RestBase] = []map[string]any{{"href": self}}
+			}
+			if u.Can("edit_posts", nil) {
+				extra["wp:action-assign-"+tx.RestBase] = []map[string]any{{"href": self}}
 			}
 		}
 	}
@@ -359,6 +386,10 @@ func (api *restAPI) getPost(c *gin.Context, r *restRequest, typ string) {
 		restErr(c, http.StatusForbidden, "rest_forbidden_context", "Sorry, you are not allowed to edit this post.")
 		return
 	}
+	if pw := c.Query("password"); pw != "" && p.Password != "" && !api.s.restPostPassword(c, p, pw) {
+		restErr(c, http.StatusForbidden, "rest_post_incorrect_password", "Incorrect post password.")
+		return
+	}
 	item := api.s.restPost(c, p, ctxName)
 	if _, ok := c.GetQuery("_embed"); ok {
 		item = api.embedPost(c, p, item)
@@ -370,10 +401,10 @@ func (api *restAPI) getPost(c *gin.Context, r *restRequest, typ string) {
 type restRevisionCountsKey struct{}
 
 // restRevisionCount is the prefetched revision count of a post; ok is false without a prefetch.
-func restRevisionCount(ctx context.Context, postID int64) (int, bool) {
-	m, ok := ctx.Value(restRevisionCountsKey{}).(map[int64]int)
+func restRevisionCount(ctx context.Context, postID int64) (store.RevisionStats, bool) {
+	m, ok := ctx.Value(restRevisionCountsKey{}).(map[int64]store.RevisionStats)
 	if !ok {
-		return 0, false
+		return store.RevisionStats{}, false
 	}
 	return m[postID], true
 }
@@ -417,6 +448,14 @@ func (api *restAPI) embedPost(c *gin.Context, p *store.Post, item map[string]any
 			pc = append(pc, api.s.restTerm(c, t, "embed"))
 		}
 		emb["wp:term"] = []any{pc}
+	}
+	for _, tx := range api.acfgoRESTTaxesFor(p.Type) {
+		list, _ := emb["wp:term"].([]any)
+		terms := []any{}
+		for _, t := range api.s.postTerms(ctx, p.ID, tx.Name) {
+			terms = append(terms, api.s.restTerm(c, t, "embed"))
+		}
+		emb["wp:term"] = append(list, any(terms))
 	}
 	item["_embedded"] = emb
 	return item
@@ -466,7 +505,7 @@ func (api *restAPI) listPosts(c *gin.Context, r *restRequest, typ string) {
 		q.ExcludeID = ids
 	}
 	q.ExcludeID = append(q.ExcludeID, s.gooListingExclude(withPluginUser(c.Request.Context(), u), gooPostListingKind(c.Query("search")))...) // Goocommerce Memberships
-	if !restCollectionFilters(c, r, s.loc(), &q) {
+	if !restCollectionFilters(c, r, s.loc(), &q, api.acfgoRESTTaxesFor(typ)...) {
 		return
 	}
 	if typ == "wp_block" { // the wp_pattern_category taxonomy's collection parameters
@@ -508,6 +547,9 @@ func (api *restAPI) listPosts(c *gin.Context, r *restRequest, typ string) {
 		ctx = context.WithValue(ctx, restRevisionCountsKey{}, revs)
 	}
 	c.Request = c.Request.WithContext(ctx)
+	if restPageTooHigh(c, total, per, page) {
+		return
+	}
 	out := []map[string]any{}
 	_, embed := c.GetQuery("_embed")
 	for _, p := range posts {
@@ -527,8 +569,9 @@ func (api *restAPI) listPosts(c *gin.Context, r *restRequest, typ string) {
 // restCollectionFilters reads the WP_REST_Posts_Controller collection parameters that map to SQL
 // (author, author_exclude, parent, parent_exclude, slug, categories/tags with *_exclude and
 // tax_relation, after/before, modified_after/modified_before, offset) into q. It answers
-// 400 rest_invalid_param and returns false for a malformed value.
-func restCollectionFilters(c *gin.Context, r *restRequest, loc *time.Location, q *store.PostQuery) bool {
+// 400 rest_invalid_param and returns false for a malformed value. taxes are the type's taxonomies of
+// Custom Fields, filtered by their REST base like categories and tags.
+func restCollectionFilters(c *gin.Context, r *restRequest, loc *time.Location, q *store.PostQuery, taxes ...*acfgoTaxonomyDef) bool {
 	invalid := func(param, msg string) bool {
 		restErr(c, http.StatusBadRequest, "rest_invalid_param", "Invalid parameter(s): "+param,
 			map[string]any{"params": map[string]string{param: msg}})
@@ -557,7 +600,13 @@ func restCollectionFilters(c *gin.Context, r *restRequest, loc *time.Location, q
 			q.Slugs = append(q.Slugs, wp.SanitizeTitle(sl))
 		}
 	}
-	for _, tax := range []string{"categories", "tags"} {
+	bases := []string{"categories", "tags"}
+	for _, tx := range taxes {
+		if !slices.Contains(bases, tx.RestBase) {
+			bases = append(bases, tx.RestBase)
+		}
+	}
+	for _, tax := range bases {
 		if ids, ok := r.IDs(c, tax); ok && len(ids) > 0 {
 			q.TermClauses = append(q.TermClauses, store.TermClause{IDs: ids})
 		}
@@ -596,6 +645,56 @@ func restCollectionFilters(c *gin.Context, r *restRequest, loc *time.Location, q
 	return true
 }
 
+// restPostTaxonomies are the taxonomy fields of a wp/v2 post type's writes: REST field → taxonomy.
+func (api *restAPI) restPostTaxonomies(typ string) map[string]string {
+	out := map[string]string{}
+	switch typ {
+	case "post":
+		out["categories"], out["tags"] = "category", "post_tag"
+	case "wp_block":
+		out["wp_pattern_category"] = "wp_pattern_category"
+	}
+	for _, tx := range api.acfgoRESTTaxesFor(typ) { // the taxonomies of Custom Fields
+		out[tx.RestBase] = tx.Name
+	}
+	return out
+}
+
+// restPostTerms reads the taxonomy fields of a post write as taxonomy → term IDs, before anything is
+// stored. The list replaces the post's terms, so a value that is not a list of IDs is a 400
+// rest_invalid_param and not an empty list, which would take the post's terms away. IDs that no longer
+// exist are skipped, as in WordPress; a list in which none exists is refused for the same reason.
+func (api *restAPI) restPostTerms(c *gin.Context, r *restRequest, typ string) (map[string][]int64, bool) {
+	out, bad := map[string][]int64{}, map[string]string{}
+	for field, tax := range api.restPostTaxonomies(typ) {
+		ids, sent, problem := r.idList(c, field)
+		if !sent {
+			continue
+		}
+		if problem == "" && len(ids) > 0 {
+			var known int
+			if err := api.s.store.Pool.QueryRow(c, `SELECT count(*) FROM terms WHERE taxonomy = $1 AND id = ANY($2)`, tax, ids).Scan(&known); err != nil {
+				restErr(c, http.StatusInternalServerError, "rest_query_error", err.Error())
+				return nil, false
+			}
+			if known == 0 {
+				problem = "None of these terms exists."
+			}
+		}
+		if problem != "" {
+			bad[field] = problem
+			continue
+		}
+		out[tax] = ids
+	}
+	if len(bad) > 0 {
+		names := slices.Sorted(maps.Keys(bad))
+		restErr(c, http.StatusBadRequest, "rest_invalid_param", "Invalid parameter(s): "+strings.Join(names, ", "), map[string]any{"params": bad})
+		return nil, false
+	}
+	return out, true
+}
+
 // savePost creates or updates a post (POST /posts, PUT /posts/{id}).
 func (api *restAPI) savePost(c *gin.Context, r *restRequest, typ string, id int64) {
 	s := api.s
@@ -612,7 +711,8 @@ func (api *restAPI) savePost(c *gin.Context, r *restRequest, typ string, id int6
 			restErr(c, http.StatusForbidden, "rest_cannot_create", "Sorry, you are not allowed to create posts as this user.")
 			return
 		}
-		p = &store.Post{Type: typ, AuthorID: u.ID, Status: "draft", Meta: map[string]any{}, CommentStatus: s.settings.String("default_comment_status"), PingStatus: s.settings.String("default_ping_status")}
+		p = &store.Post{Type: typ, AuthorID: u.ID, Status: "draft", Meta: map[string]any{}}
+		p.CommentStatus, p.PingStatus = s.newPostDiscussion(typ)
 	} else {
 		var err error
 		p, err = s.store.GetPost(c, id)
@@ -626,6 +726,10 @@ func (api *restAPI) savePost(c *gin.Context, r *restRequest, typ string, id int6
 		}
 	}
 	wasPublished := p.Status == "publish" || p.Status == "private" || p.Status == "future"
+	terms, ok := api.restPostTerms(c, r, typ)
+	if !ok {
+		return
+	}
 
 	if v, ok := r.Str(c, "title"); ok {
 		p.Title = v
@@ -680,7 +784,7 @@ func (api *restAPI) savePost(c *gin.Context, r *restRequest, typ string, id int6
 		}
 		p.FeaturedMediaID = v
 	}
-	if v, ok := r.Int(c, "parent"); ok && typ == "page" {
+	if v, ok := r.Int(c, "parent"); ok && hierarchicalPostType(typ) {
 		if v != 0 {
 			if _, err := s.store.GetPost(c, v); err != nil {
 				restErr(c, http.StatusBadRequest, "rest_post_invalid_id", "Invalid post parent ID.")
@@ -788,21 +892,11 @@ func (api *restAPI) savePost(c *gin.Context, r *restRequest, typ string, id int6
 		return
 	}
 	s.acfgoRESTSave(c, r.Body, p) // ACF-Go
-	if ids, ok := r.IDs(c, "wp_pattern_category"); ok && typ == "wp_block" {
-		_ = s.store.SetPostTerms(c, p.ID, "wp_pattern_category", ids)
+	if ids, sent := terms["category"]; typ == "post" && (isNew || sent) && len(ids) == 0 {
+		terms["category"] = []int64{int64(s.settings.Int("default_category"))}
 	}
-	if typ == "post" {
-		if ids, ok := r.IDs(c, "categories"); ok {
-			if len(ids) == 0 {
-				ids = []int64{int64(s.settings.Int("default_category"))}
-			}
-			_ = s.store.SetPostTerms(c, p.ID, "category", ids)
-		} else if isNew {
-			_ = s.store.SetPostTerms(c, p.ID, "category", []int64{int64(s.settings.Int("default_category"))})
-		}
-		if ids, ok := r.IDs(c, "tags"); ok {
-			_ = s.store.SetPostTerms(c, p.ID, "post_tag", ids)
-		}
+	for tax, ids := range terms {
+		_ = s.store.SetPostTerms(c, p.ID, tax, ids)
 	}
 	// Drop the autosave once the post itself is saved.
 	_, _ = s.store.Pool.Exec(c, `DELETE FROM post_revisions WHERE post_id = $1 AND is_autosave AND author_id = $2`, p.ID, u.ID)
@@ -861,7 +955,8 @@ func restPatternFields(c *gin.Context, r *restRequest, u *store.User, p *store.P
 // afterPostSave runs the save_post-time side effects (cache purge, hooks).
 func (s *Server) afterPostSave(ctx context.Context, p *store.Post) {
 	s.autoAddPage(ctx, p)
-	s.golylangSaved(ctx, p)  // Golylang: language of new posts, REST lang/translations, synchronization
+	s.golylangSaved(ctx, p) // Golylang: language of new posts, REST lang/translations, synchronization
+	s.ensureDefaultCategory(ctx, p)
 	s.seogoAfterSave(ctx, p) // Pursae SEO: slug-change redirect, IndexNow
 	// Pursae Web Builder: detach the doc when posts.content was edited outside the builder.
 	s.wbAfterPostSave(ctx, p)
@@ -1045,6 +1140,24 @@ func (api *restAPI) createAutosave(c *gin.Context, r *restRequest, typ string) {
 	restJSON(c, http.StatusOK, s.restRevision(c, rv, p))
 }
 
+// newerAutosaveURL is the revision screen of u's autosave of p when it is newer than the post and differs
+// from it, "" otherwise (the notice both editors open with, edit-form-blocks.php): the text of a published
+// post that was typed but never saved, on another device or in a closed tab.
+func (s *Server) newerAutosaveURL(c *gin.Context, p *store.Post, u *store.User) string {
+	if p.Status == "auto-draft" {
+		return ""
+	}
+	revs, err := s.revisions(c, p.ID, true, u.ID)
+	if err != nil || len(revs) == 0 {
+		return ""
+	}
+	rv := revs[0]
+	if !rv.CreatedAt.After(p.ModifiedAt) || (rv.Title == p.Title && rv.Content == p.Content && rv.Excerpt == p.Excerpt) {
+		return ""
+	}
+	return "/wp-admin/revision?revision=" + itoa64(rv.ID)
+}
+
 // saveAutosave stores an autosave the way wp_create_post_autosave() / post_preview() do: a draft or
 // pending post edited by its author is updated in place (title, content and excerpt only; the status
 // stays), any other post gets the user's single autosave revision and is left untouched, so nothing
@@ -1062,11 +1175,15 @@ func (s *Server) saveAutosave(c *gin.Context, p *store.Post, u *store.User, titl
 	draftLike := p.Status == "draft" || p.Status == "auto-draft"
 	if draftLike && p.AuthorID == u.ID && !wbLockedByOther(p, u.ID) {
 		p.Title, p.Content, p.Excerpt = title, content, excerpt
-		if p.Status == "auto-draft" {
+		first := p.Status == "auto-draft"
+		if first {
 			p.Status = "draft"
 		}
 		if err := s.store.UpdatePost(store.AsAutosave(c), p, u.ID); err != nil {
 			return rv, true, err
+		}
+		if first {
+			s.ensureDefaultCategory(c, p)
 		}
 		// Pursae Web Builder drift: this autosave writes posts.content. Only the drift check: the
 		// post stays a draft or pending, so no loop or template a visitor sees changes (purging
@@ -1077,14 +1194,26 @@ func (s *Server) saveAutosave(c *gin.Context, p *store.Post, u *store.User, titl
 		}
 		return revision{ID: p.ID, PostID: p.ID, AuthorID: u.ID, Title: p.Title, Excerpt: p.Excerpt, Content: p.Content, IsAutosave: true, CreatedAt: p.ModifiedAt}, true, nil
 	}
-	// The author's previous autosave goes and the new one comes in one transaction.
-	err = pgx.BeginFunc(c, s.store.Pool, func(tx pgx.Tx) error {
-		if _, err := tx.Exec(c, `DELETE FROM post_revisions WHERE post_id = $1 AND author_id = $2 AND is_autosave`, p.ID, u.ID); err != nil {
-			return err
-		}
-		return tx.QueryRow(c, `INSERT INTO post_revisions(post_id, author_id, title, excerpt, content, is_autosave) VALUES ($1,$2,$3,$4,$5,true)
+	// One autosave per user. It keeps its ID, so the "View the autosave" link of an open editor stays right.
+	// Text that is the post itself does not replace one that holds something else.
+	old, err := s.revisions(c, p.ID, true, u.ID)
+	if err != nil {
+		return rv, false, err
+	}
+	same := func(a, b string) bool {
+		return strings.Join(strings.Fields(a), " ") == strings.Join(strings.Fields(b), " ")
+	}
+	if len(old) > 0 && same(title, p.Title) && same(content, p.Content) && same(excerpt, p.Excerpt) {
+		return old[0], false, nil
+	}
+	if len(old) > 0 {
+		err = s.store.Pool.QueryRow(c, `UPDATE post_revisions SET title = $2, excerpt = $3, content = $4, created_at = $5 WHERE id = $1 RETURNING id, created_at`,
+			old[0].ID, title, excerpt, content, time.Now()).Scan(&rv.ID, &rv.CreatedAt)
+	}
+	if len(old) == 0 || errors.Is(err, pgx.ErrNoRows) { // the first one, or a save in another tab has just removed it
+		err = s.store.Pool.QueryRow(c, `INSERT INTO post_revisions(post_id, author_id, title, excerpt, content, is_autosave) VALUES ($1,$2,$3,$4,$5,true)
 			RETURNING id, created_at`, p.ID, u.ID, title, excerpt, content).Scan(&rv.ID, &rv.CreatedAt)
-	})
+	}
 	if err != nil {
 		return rv, false, err
 	}
@@ -1105,6 +1234,17 @@ func (api *restAPI) listRevisions(c *gin.Context, r *restRequest, typ string) {
 		return
 	}
 	revs, _ := s.revisions(c, p.ID, false, 0)
+	// Autosaves are revisions too (wp_get_post_revisions()): the editor's "View the autosave" looks for the
+	// one it names in this list. As on /autosaves, someone else's needs edit_others_*.
+	authorID := u.ID
+	if u.Can("edit_others_"+restCapPlural(p.Type), nil) {
+		authorID = 0
+	}
+	autosaves, _ := s.revisions(c, p.ID, true, authorID)
+	revs = append(revs, autosaves...)
+	slices.SortStableFunc(revs, func(a, b revision) int {
+		return cmp.Or(b.CreatedAt.Compare(a.CreatedAt), cmp.Compare(b.ID, a.ID))
+	})
 	out := []map[string]any{}
 	for _, rv := range revs {
 		out = append(out, s.restRevision(c, rv, p))
@@ -1157,6 +1297,12 @@ func (api *restAPI) getAutosave(c *gin.Context, r *restRequest, typ string) {
 }
 
 func (api *restAPI) getRevision(c *gin.Context, r *restRequest, typ string) {
+	var autosave bool
+	_ = api.s.store.Pool.QueryRow(c, `SELECT is_autosave FROM post_revisions WHERE id = $1`, r.ID()).Scan(&autosave)
+	if autosave { // an autosave is a revision too, with the rule of /autosaves
+		api.getAutosave(c, r, typ)
+		return
+	}
 	p, rv, ok := api.loadRevision(c, r, typ)
 	if !ok {
 		return

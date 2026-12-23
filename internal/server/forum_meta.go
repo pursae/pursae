@@ -542,7 +542,7 @@ func (s *Server) forumSimilarTopics(ctx context.Context, viewer *store.User, tit
 		tags = []string{}
 	}
 	query := strings.Join(terms, " | ")
-	folded := store.FoldedArgSQL("$1") // folded like posts.search (migration 0105)
+	folded := store.FoldedArgSQL("$1") // folded like posts.search (migration 0122)
 	match := `((` + "$1::text <> '' AND " + db.MatchSQL("p.search", db.OrQuerySQL(folded)) + ") OR p.meta->'" + forumMetaTags + `' ?| $2::text[])`
 	rank := `(CASE WHEN $1::text <> '' THEN ` + db.RankSQL("p.search", db.OrQuerySQL(folded)) + ` ELSE 0 END)`
 	rows, err := s.store.Pool.Query(ctx, `SELECT `+forumPrefixed("p")+` FROM posts p WHERE p.type = 'topic' AND p.status = 'publish'

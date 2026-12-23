@@ -361,11 +361,13 @@ func (s *Server) gooAttrOptions(ctx context.Context, a gooProductAttr) []gooOpt 
 		terms, _ := s.gooAttributeTerms(ctx, a.Taxonomy)
 		for _, t := range terms {
 			if containsStr(a.Options, t.Slug) {
+				noteUserNames(ctx, t.Name)
 				out = append(out, gooOpt{t.Slug, t.Name})
 			}
 		}
 		return out
 	}
+	noteUserNames(ctx, a.Options...)
 	for _, o := range a.Options {
 		out = append(out, gooOpt{o, o})
 	}
@@ -415,7 +417,7 @@ func (s *Server) gooVariationData(c *gin.Context, parent, v *gooProduct) map[str
 	}
 	weightHTML := "N/A"
 	if weight != "" {
-		weightHTML = weight + " " + s.gooOptString("weight_unit")
+		weightHTML = s.gooLocalAmount(weight) + " " + s.gooOptString("weight_unit")
 	}
 	dims := s.gooDimensions(v, parent)
 	if dims == "" {
@@ -542,7 +544,7 @@ func (s *Server) gooAttributesTable(c *gin.Context, p *gooProduct) string {
 	var rows []row
 	if p.Type != gooTypeExternal && p.Type != gooTypeGrouped && !p.Virtual {
 		if p.Weight != "" {
-			rows = append(rows, row{"weight", "Weight", gooEsc(p.Weight + " " + s.gooOptString("weight_unit"))})
+			rows = append(rows, row{"weight", "Weight", gooEsc(s.gooLocalAmount(p.Weight) + " " + s.gooOptString("weight_unit"))})
 		}
 		if d := s.gooDimensions(p, nil); d != "" {
 			rows = append(rows, row{"dimensions", "Dimensions", d})
@@ -750,7 +752,7 @@ func (s *Server) gooReviewForm(c *gin.Context, p *gooProduct, first bool) string
 	if u == nil {
 		b.WriteString(`<p class="comment-notes"><span id="email-notes">Your email address will not be published.</span> <span class="required-field-message">Required fields are marked <span class="required">*</span></span></p>`)
 	} else {
-		b.WriteString(`<p class="logged-in-as">Logged in as ` + gooEsc(u.DisplayName) + `.</p>`)
+		b.WriteString(`<p class="logged-in-as">` + s.frontEf(ctx, "Logged in as %s", gooEsc(u.DisplayName)) + `.</p>`)
 	}
 	if s.gooOptBool("enable_review_rating") {
 		reqMark, reqAttr := "", ""

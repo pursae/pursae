@@ -219,9 +219,9 @@ func (s *Server) gooTotalsRows(c *gin.Context, cart *gooCart, onCart bool) strin
 				parts = append(parts, string(s.gooPrice(t.Amount))+" "+gooEsc(t.Label))
 			}
 		} else {
-			parts = append(parts, string(s.gooPrice(cart.TotalTax))+" "+gooEsc(s.gooTaxLabel()))
+			parts = append(parts, string(s.gooPrice(cart.TotalTax))+" "+gooEsc(s.gooL10nText(c.Request.Context(), s.gooTaxLabel())))
 		}
-		total += ` <small class="includes_tax">(includes ` + strings.Join(parts, ", ") + `)</small>`
+		total += ` <small class="includes_tax">` + s.gooL10nf(c.Request.Context(), "(includes %s)", strings.Join(parts, ", ")) + `</small>`
 	}
 	b.WriteString(`<tr class="order-total"><th>Total</th><td data-title="Total"><strong>` + total + `</strong></td></tr>`)
 	return b.String()
@@ -1014,6 +1014,8 @@ func (s *Server) gooAjax(c *gin.Context, action string) {
 		s.gooAjaxHTML(c, s.gooCartTotalsHTML(c, cart))
 	case "update_order_review":
 		s.gooUpdateOrderReview(c)
+	case "contracts":
+		s.gooContractsAjax(c)
 	case "checkout":
 		s.gooCheckoutAjax(c)
 	case "get_variation":

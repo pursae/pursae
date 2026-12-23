@@ -9,6 +9,7 @@ import (
 	"math"
 	"net/mail"
 	"regexp"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -34,6 +35,11 @@ type gooCheckoutField struct {
 	Autocomplete string
 	Priority     int
 	Placeholder  string
+
+	Options []gooOpt // of a select
+	Country string   // only with this billing country
+	When    string   // only for this invoice type (goo_invoice_fields.go)
+	Plugin  bool     // added by a plugin
 }
 
 // gooAddressFields is WC_Countries::get_address_fields() for a type (billing / shipping).
@@ -59,8 +65,12 @@ func (s *Server) gooAddressFields(ctx context.Context, typ string) []gooCheckout
 	}
 	add(gooCheckoutField{Key: "first_name", Label: "First name", Type: "text", Required: true, Class: []string{"form-row-first"}, Autocomplete: "given-name", Priority: 10})
 	add(gooCheckoutField{Key: "last_name", Label: "Last name", Type: "text", Required: true, Class: []string{"form-row-last"}, Autocomplete: "family-name", Priority: 20})
-	if show, req := opt("checkout_company_field"); show {
-		add(gooCheckoutField{Key: "company", Label: "Company name", Type: "text", Required: req, Class: []string{"form-row-wide"}, Autocomplete: "organization", Priority: 30})
+	if show, req := opt("checkout_company_field"); show || typ == "billing" && s.gooInvoiceFieldsMode() != "no" {
+		f := gooCheckoutField{Key: "company", Label: "Company name", Type: "text", Required: req, Class: []string{"form-row-wide"}, Autocomplete: "organization", Priority: 30}
+		if !show { // hidden by the shop, but a company's invoice needs it
+			f.Required, f.Country, f.When = true, gooInvoiceCountry, gooInvoiceCompany
+		}
+		add(f)
 	}
 	add(gooCheckoutField{Key: "country", Label: "Country / Region", Type: "country", Required: true, Class: []string{"form-row-wide", "address-field", "update_totals_on_change"}, Autocomplete: "country", Priority: 40})
 	add(gooCheckoutField{Key: "address_1", Label: "Street address", Type: "text", Required: true, Class: []string{"form-row-wide", "address-field"}, Autocomplete: "address-line1", Placeholder: "House number and street name", Priority: 50})
@@ -75,6 +85,10 @@ func (s *Server) gooAddressFields(ctx context.Context, typ string) []gooCheckout
 			add(gooCheckoutField{Key: "phone", Label: "Phone", Type: "tel", Required: req, Class: []string{"form-row-wide"}, Autocomplete: "tel", Priority: 100})
 		}
 		add(gooCheckoutField{Key: "email", Label: "Email address", Type: "email", Required: true, Class: []string{"form-row-wide"}, Autocomplete: "email username", Priority: 110})
+		if extra := s.gooExtraBillingFields(ctx); len(extra) > 0 {
+			out = append(out, extra...)
+			sort.SliceStable(out, func(i, j int) bool { return out[i].Priority < out[j].Priority })
+		}
 	}
 	return out
 }
@@ -100,6 +114,7 @@ type gooCheckoutData struct {
 	PaymentMethod   string
 	OrderComments   string
 	ShippingMethods map[string]string
+	Extra           []gooCheckoutField // the posted billing fields besides the address (gooReadExtraBilling)
 }
 
 // Checkout text field limits (runes). The form body may be megabytes, and these values go into the
@@ -179,6 +194,9 @@ func (s *Server) gooUpdateCustomerFromCheckout(c *gin.Context, d *gooCheckoutDat
 			}
 		}
 	}
+	for _, f := range d.Extra {
+		cu.Billing[strings.TrimPrefix(f.Key, "billing_")] = d.Fields[f.Key]
+	}
 	if !d.ShipToDifferent {
 		for _, k := range []string{"first_name", "last_name", "company", "address_1", "address_2", "city", "state", "postcode", "country"} {
 			cu.Shipping[k] = cu.Billing[k]
@@ -207,9 +225,13 @@ func (s *Server) gooValidateCheckout(c *gin.Context, cart *gooCart, d *gooChecko
 	check := func(typ string) {
 		prefix := map[string]string{"billing": "Billing", "shipping": "Shipping"}[typ]
 		country := d.Fields[typ+"_country"]
+		posted := func(k string) string { return d.Fields[k] }
 		for _, f := range s.gooAddressFields(c.Request.Context(), typ) {
+			if !gooFieldApplies(f, posted) {
+				continue
+			}
 			v := d.Fields[f.Key]
-			required := f.Required
+			required := f.Required || f.Key == "billing_company" && s.gooCompanyInvoice(posted)
 			if strings.HasSuffix(f.Key, "_state") {
 				required = gooStateRequired(country)
 			}
@@ -221,6 +243,10 @@ func (s *Server) gooValidateCheckout(c *gin.Context, cart *gooCart, d *gooChecko
 				continue
 			}
 			if v == "" {
+				continue
+			}
+			if msg := gooCheckExtraField(f, s.gooL10nText(c.Request.Context(), f.Label), v); msg != "" {
+				errs = append(errs, msg)
 				continue
 			}
 			switch {
@@ -344,6 +370,7 @@ func (s *Server) gooValidateCheckout(c *gin.Context, cart *gooCart, d *gooChecko
 	for _, h := range gooCheckoutValidateHooks {
 		errs = append(errs, h(s, c, cart, d)...)
 	}
+	errs = append(errs, s.gooPluginCheckoutErrors(c.Request.Context(), d)...)
 	// Stock may have changed since the items were added (WC_Cart::check_cart_item_stock()): the
 	// quantities are summed per stock owner (get_cart_item_quantities() keyed by get_stock_managed_by_id()).
 	need := map[int64]int{}
@@ -409,10 +436,11 @@ func gooStateNames(country string) string {
 
 // gooProcessCheckout is WC_Checkout::process_checkout(). It returns the payment result (redirect)
 // or the error notices.
-func (s *Server) gooProcessCheckout(c *gin.Context, form map[string][]string) (*gooPaymentResult, *gooOrder, []string) {
+func (s *Server) gooProcessCheckout(c *gin.Context, form map[string][]string) (result *gooPaymentResult, order *gooOrder, problems []string) {
 	ctx := c.Request.Context()
 	cart := s.gooCartFor(c)
 	d := gooPostedCheckout(form)
+	s.gooReadExtraBilling(ctx, form, d)
 	gooNormalizeCheckoutStates(d)
 	s.gooUpdateCustomerFromCheckout(c, d)
 	cart.Calculate()
@@ -431,12 +459,12 @@ func (s *Server) gooProcessCheckout(c *gin.Context, form map[string][]string) (*
 	}
 	u := currentUser(c)
 	if u == nil {
-		// Guests place at most 10 orders in 10 minutes per IP (an account created below counts too).
-		th := s.gooGuestCheckoutThrottle()
-		if th.Blocked(clientIP(c)) {
+		// Guests: limits per IP on orders and on failed attempts (an account created below counts too).
+		done, ok := s.gooGuestCheckoutStart(ctx, clientIP(c))
+		if !ok {
 			return nil, nil, []string{gooThrottledMsg}
 		}
-		th.Fail(clientIP(c))
+		defer func() { done(len(problems) == 0) }()
 	}
 	customerID := int64(0)
 	if u != nil {
@@ -460,6 +488,15 @@ func (s *Server) gooProcessCheckout(c *gin.Context, form map[string][]string) (*
 	// Save the addresses to the customer's account.
 	if customerID != 0 {
 		s.gooSaveCustomerAddresses(ctx, customerID, o)
+		if len(d.Extra) > 0 {
+			meta := map[string]any{}
+			for _, f := range d.Extra {
+				if gooFieldApplies(f, func(k string) string { return d.Fields[k] }) {
+					meta[f.Key] = d.Fields[f.Key]
+				}
+			}
+			_ = s.gooSetUserMeta(ctx, customerID, meta)
+		}
 	}
 	sess := s.gooSessionFor(c)
 	sess.Data.OrderAwaitingPayment = o.ID
@@ -538,6 +575,7 @@ func (s *Server) gooCreateOrderFromCart(c *gin.Context, cart *gooCart, d *gooChe
 			o.Billing[k] = v
 		}
 	}
+	gooExtraBillingToOrder(o, d)
 	if cart.NeedsShipping() {
 		src := "billing_"
 		if d.ShipToDifferent && s.gooOptString("ship_to_destination") != "billing_only" {
@@ -584,6 +622,9 @@ func (s *Server) gooCreateOrderFromCart(c *gin.Context, cart *gooCart, d *gooChe
 		if release != nil {
 			releases = append(releases, release)
 		}
+	}
+	if s.gooContractsOn() { // accepted: gooValidateCheckout
+		s.gooContractsAccept(ctx, o)
 	}
 	// The Store API's checkout-draft order becomes this order (it keeps its id and creation date). Its
 	// items are replaced by the cart's: the cart may have changed since the draft was saved, and the

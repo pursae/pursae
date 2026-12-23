@@ -180,6 +180,7 @@ func (s *Server) seogoAdmin(c *gin.Context) {
 		}
 		d.Data["Edit"] = edit
 	case "404":
+		s.seogoFlushMisses(ctx)
 		d.Data["Rows"] = s.seogo404Rows(ctx, c.Query("s"))
 		d.Data["Search"] = c.Query("s")
 	case "links":
@@ -885,7 +886,11 @@ func (s *Server) seogoAdminPost(c *gin.Context, page string) (string, error) {
 
 func (s *Server) seogoRedirectionsPost(c *gin.Context) (string, error) {
 	ctx := c.Request.Context()
-	switch c.PostForm("action") {
+	action, ids := c.PostForm("action"), c.PostFormArray("ids[]")
+	if a, id, ok := strings.Cut(c.PostForm("row"), ":"); ok && action != "save" { // the link below one redirect
+		action, ids = a, []string{id}
+	}
+	switch action {
 	case "save":
 		r := &seogoRedirectRow{Source: strings.TrimSpace(c.PostForm("source")), Target: strings.TrimSpace(c.PostForm("target")),
 			MatchType: c.PostForm("match_type"), Status: c.PostForm("status"), Category: strings.TrimSpace(c.PostForm("category"))}
@@ -904,13 +909,17 @@ func (s *Server) seogoRedirectionsPost(c *gin.Context) (string, error) {
 		if r.Status != "inactive" {
 			r.Status = "active"
 		}
+		r.DropQuery = !seogoFormBool(c, "keep_query")
+		if err := s.seogoCheckRedirect(ctx, r, func(t string) string { return s.__(c, t) }); err != nil {
+			return "", err
+		}
 		if err := s.seogoAddRedirect(ctx, r); err != nil {
 			return "", err
 		}
 		return "Redirection saved.", nil
 	case "delete", "activate", "deactivate":
 		var nums []int64
-		for _, v := range c.PostFormArray("ids[]") {
+		for _, v := range ids {
 			if n, err := strconv.ParseInt(v, 10, 64); err == nil {
 				nums = append(nums, n)
 			}
@@ -919,7 +928,7 @@ func (s *Server) seogoRedirectionsPost(c *gin.Context) (string, error) {
 			return "No redirections selected.", nil
 		}
 		var err error
-		switch c.PostForm("action") {
+		switch action {
 		case "delete":
 			_, err = s.store.Pool.Exec(ctx, `DELETE FROM redirects WHERE id = ANY($1)`, nums)
 		case "activate":
@@ -966,9 +975,22 @@ func (s *Server) seogoImportRedirects(ctx context.Context, data []byte) (int, er
 
 func (s *Server) seogoImportRedirectRows(ctx context.Context, recs [][]string) int {
 	n := 0
+	named := map[string]int{} // the columns only our own export has, by its heading
 	for i, rec := range recs {
-		if len(rec) < 2 || (i == 0 && strings.EqualFold(strings.TrimSpace(rec[0]), "source")) {
+		if len(rec) < 2 {
 			continue
+		}
+		if i == 0 && strings.EqualFold(strings.TrimSpace(rec[0]), "source") {
+			for at, name := range rec {
+				named[strings.ToLower(strings.TrimSpace(name))] = at
+			}
+			continue
+		}
+		col := func(name string) string {
+			if at, ok := named[name]; ok && at < len(rec) {
+				return strings.ToLower(strings.TrimSpace(rec[at]))
+			}
+			return ""
 		}
 		row := &seogoRedirectRow{Source: rec[0], Target: rec[1], Code: 301, MatchType: "exact", Origin: "import"}
 		if len(rec) > 2 {
@@ -982,6 +1004,10 @@ func (s *Server) seogoImportRedirectRows(ctx context.Context, recs [][]string) i
 				row.MatchType = m
 			}
 		}
+		if col("status") == "inactive" {
+			row.Status = "inactive"
+		}
+		row.DropQuery = col("keep_query") == "false"
 		if s.seogoAddRedirect(ctx, row) == nil {
 			n++
 		}
@@ -997,9 +1023,9 @@ func (s *Server) seogoExportRedirects(c *gin.Context) {
 	rows, _ := s.seogoRedirectRows(c.Request.Context(), false)
 	var sb strings.Builder
 	w := csv.NewWriter(&sb)
-	_ = w.Write([]string{"source", "target", "code", "match_type", "status", "hits"})
+	_ = w.Write([]string{"source", "target", "code", "match_type", "status", "hits", "keep_query"})
 	for _, r := range rows {
-		_ = w.Write([]string{r.Source, r.Target, strconv.Itoa(r.Code), r.MatchType, r.Status, strconv.FormatInt(r.Hits, 10)})
+		_ = w.Write([]string{r.Source, r.Target, strconv.Itoa(r.Code), r.MatchType, r.Status, strconv.FormatInt(r.Hits, 10), strconv.FormatBool(!r.DropQuery)})
 	}
 	w.Flush()
 	c.Header("Content-Disposition", `attachment; filename="seogo-redirections.csv"`)

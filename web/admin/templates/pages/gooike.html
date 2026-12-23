@@ -114,9 +114,9 @@
 	<li><span>Consent expiry</span><span>{{.S.ExpiryMonths}} months</span></li>
 	<li><span>Google Consent Mode v2</span>{{if .S.ConsentMode}}<span class="gk-ok">On</span>{{else}}<span class="gk-no">Off</span>{{end}}</li>
 	<li><span>Scripts managed</span><a href="/wp-admin/gooike?page=scripts">{{.EnabledScripts}} active</a></li>
-	<li><span>Cookies declared</span><a href="/wp-admin/gooike?page=categories&amp;tab=cookies">{{len .S.Cookies}}</a></li>
+	<li><span>Cookies declared</span><a href="/wp-admin/gooike?page=categories&amp;tab=cookies">{{.DeclaredCount}}</a></li>
 	<li><span>Privacy policy</span>{{if .PrivacyURL}}<a href="{{.PrivacyURL}}" target="_blank" rel="noopener">linked</a>{{else}}<span class="gk-no">missing</span>{{end}}</li>
-	<li><span>Consent log</span><span>{{if .S.LogConsent}}<span class="gk-ok">On</span>, kept {{if eq .S.RetentionMonths 0}}forever{{else}}{{.S.RetentionMonths}} months{{end}}{{else}}<span class="gk-no">Off</span>{{end}}</span></li>
+	<li><span>Consent log</span><span>{{if .S.LogConsent}}<span class="gk-ok">On</span> &middot; <span>{{if eq .S.RetentionMonths 0}}kept forever{{else}}kept for {{.S.RetentionMonths}} months{{end}}</span>{{else}}<span class="gk-no">Off</span>{{end}}</span></li>
 	<li><span>Page cache</span>{{if .CacheOn}}<span class="gk-ok">On, compatible</span>{{else}}<span>Off</span>{{end}}</li>
 </ul></div></div>
 </div>
@@ -280,9 +280,14 @@
 <thead><tr><td class="manage-column column-cb check-column"><input type="checkbox" aria-label="Select all" data-check-all="#gk-cookies-bulk tbody input[type=checkbox]"></td><th scope="col" style="width:18%">Name</th><th scope="col" style="width:14%">Provider</th><th scope="col" style="width:12%">Category</th><th scope="col">Purpose</th><th scope="col" style="width:12%">Duration</th></tr></thead>
 <tbody>{{range .S.Cookies}}<tr><th scope="row" class="check-column"><input type="checkbox" name="ids[]" value="{{.ID}}" aria-label="Select {{.Name}}"></th>
 	<td><strong><code>{{.Name}}</code></strong><div class="row-actions"><span class="edit"><a href="/wp-admin/gooike?page=categories&amp;tab=cookies&amp;cookie={{.ID}}#gk-cookie-form">Edit</a></span></div></td>
-	<td>{{.Provider}}</td><td>{{$.Data.CatLabel .Category}}</td><td>{{.Purpose}}</td><td>{{.Duration}}</td></tr>{{else}}<tr><td colspan="6">No cookies declared yet. Run the scanner or add them below.</td></tr>{{end}}</tbody></table>
+	<td{{if ne .Provider "This site"}} translate="no"{{end}}>{{.Provider}}</td><td>{{$.Data.CatLabel .Category}}</td><td>{{.Purpose}}</td><td>{{.Duration}}</td></tr>{{else}}<tr><td colspan="6">No cookies declared yet. Run the scanner or add them below.</td></tr>{{end}}</tbody></table>
 <p><button type="submit" class="button" data-confirm="Delete the selected cookies from the declaration?">Delete Selected</button></p>
 </form>
+{{if .Auto}}<h2>Declared automatically</h2>
+<p class="description">Cookies of the plugins that are on. They are part of the declaration while the plugin is on; add a cookie with the same name below to use your own text.</p>
+<table class="wp-list-table widefat fixed striped">
+<thead><tr><th scope="col" style="width:18%">Name</th><th scope="col" style="width:14%">Provider</th><th scope="col" style="width:12%">Category</th><th scope="col">Purpose</th><th scope="col" style="width:12%">Duration</th><th scope="col" style="width:14%">Plugin</th></tr></thead>
+<tbody>{{range .Auto}}<tr><td><strong><code translate="no">{{.Name}}</code></strong></td><td{{if ne .Provider "This site"}} translate="no"{{end}}>{{.Provider}}</td><td>{{$.Data.CatLabel .Category}}</td><td>{{.Purpose}}</td><td>{{.Duration}}</td><td translate="no">{{.Plugin}}</td></tr>{{end}}</tbody></table>{{end}}
 {{with .EditCookie}}
 <h2 id="gk-cookie-form">{{if .ID}}Edit Cookie{{else}}Add Cookie{{end}}</h2>
 <form method="post" action="/wp-admin/gooike">
@@ -326,7 +331,7 @@
 <tbody>{{range $i, $it := .Items}}<tr>
 	<th scope="row" class="check-column">{{if not $it.Declared}}<input type="checkbox" name="add[]" value="{{$i}}" checked aria-label="Add {{$it.Name}}">{{end}}
 	<input type="hidden" name="row_name[]" value="{{$it.Name}}"><input type="hidden" name="row_provider[]" value="{{$it.Provider}}"><input type="hidden" name="row_category[]" value="{{$it.Category}}"><input type="hidden" name="row_purpose[]" value="{{$it.Purpose}}"><input type="hidden" name="row_duration[]" value="{{$it.Duration}}"></th>
-	<td><code>{{$it.Name}}</code> {{if $it.Declared}}<span class="gk-badge green">declared</span>{{else}}<span class="gk-badge amber">new</span>{{end}}</td><td>{{$it.Provider}}</td><td>{{$.Data.CatLabel $it.Category}}</td><td>{{$it.Purpose}}</td><td>{{$it.Duration}}</td><td>{{$it.Source}}</td></tr>
+	<td><code>{{$it.Name}}</code> {{if $it.Declared}}<span class="gk-badge green">declared</span>{{else}}<span class="gk-badge amber">new</span>{{end}}</td><td{{if ne $it.Provider "This site"}} translate="no"{{end}}>{{$it.Provider}}</td><td>{{$.Data.CatLabel $it.Category}}</td><td>{{$it.Purpose}}</td><td>{{$it.Duration}}</td><td>{{$it.Source}}</td></tr>
 {{else}}<tr><td colspan="7">No cookies found.</td></tr>{{end}}</tbody></table>
 <p><button type="submit" class="button button-primary">Add Selected to the Declaration</button></p>
 </form>

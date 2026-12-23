@@ -51,7 +51,9 @@ func TestFullTextSearch(t *testing.T) {
 	for q, want := range map[string]string{
 		"ışık":       "lamba kitap", // title (A) before excerpt (B); IŞIK folds to ışık… and ı to i
 		"IŞIK":       "lamba kitap",
-		"isik":       "",           // only ı/İ fold to i, not ş/ı both ways: PostgreSQL's 'simple' config does the same
+		"isik":       "lamba kitap", // without any accent
+		"GUZEL":      "lamba",
+		"ahsap":      "masa",
 		"lamba":      "lamba masa", // title before content
 		"istanbul":   "istanbul",   // İstanbul folds to istanbul
 		"güzel":      "lamba",      // inside <b>: tags are stripped
@@ -80,6 +82,12 @@ func TestFullTextSearch(t *testing.T) {
 	if got := len(find(or, "masa | kitap")); got != 2 {
 		t.Errorf("to_tsquery OR matched %d, want 2", got)
 	}
+	prefix := `SELECT slug FROM posts WHERE ` + db.MatchSQL("search", db.PrefixQuerySQL(db.FoldArgSQL("$1"))) + ` ORDER BY slug`
+	for q, want := range map[string]int{"lam": 2, "bir ist": 0, "ahşap mas": 1, "istanbul not": 1} {
+		if got := len(find(prefix, db.PrefixQueryText(q))); got != want {
+			t.Errorf("prefix search %q matched %d, want %d", q, got, want)
+		}
+	}
 	// updates and deletes keep the index
 	if _, err := d.Exec(ctx, `UPDATE posts SET title = 'Abajur' WHERE slug = 'lamba'`); err != nil {
 		t.Fatal(err)
@@ -94,7 +102,7 @@ func TestFullTextSearch(t *testing.T) {
 		t.Errorf("abajur finds %v", got)
 	}
 	// stemmed search is PostgreSQL's until 3.5b: matches nothing, ranks 0
-	stem := `SELECT count(*) FROM posts WHERE ` + db.MatchSQL("search_stem", db.StemQuerySQL(db.FoldArgSQL("$1")))
+	stem := `SELECT count(*) FROM posts WHERE ` + db.MatchSQL("search_stem", db.StemQuerySQL(db.FoldCaseArgSQL("$1")))
 	var n int
 	if err := d.QueryRow(ctx, stem, "kitap").Scan(&n); err != nil || n != 0 {
 		t.Errorf("search_stem: %d, %v", n, err)
@@ -118,8 +126,8 @@ func TestStemmedSearch(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	stem := `SELECT slug FROM posts WHERE ` + db.MatchSQL("search_stem", db.StemQuerySQL(db.FoldArgSQL("$1"))) +
-		` ORDER BY ` + db.RankSQL("search_stem", db.StemQuerySQL(db.FoldArgSQL("$1"))) + ` DESC`
+	stem := `SELECT slug FROM posts WHERE ` + db.MatchSQL("search_stem", db.StemQuerySQL(db.FoldCaseArgSQL("$1"))) +
+		` ORDER BY ` + db.RankSQL("search_stem", db.StemQuerySQL(db.FoldCaseArgSQL("$1"))) + ` DESC`
 	count := func(q string) int {
 		t.Helper()
 		rows, err := d.Query(ctx, stem, q)
@@ -185,7 +193,7 @@ func TestRebuildSearchStemAfterRestore(t *testing.T) {
 	if _, err := d.Exec(ctx, `UPDATE search_stem_state SET cfg = 'turkish'`); err != nil { // as the restore writes it
 		t.Fatal(err)
 	}
-	stem := `SELECT count(*) FROM posts WHERE ` + db.MatchSQL("search_stem", db.StemQuerySQL(db.FoldArgSQL("$1")))
+	stem := `SELECT count(*) FROM posts WHERE ` + db.MatchSQL("search_stem", db.StemQuerySQL(db.FoldCaseArgSQL("$1")))
 	var n int
 	if err := d.QueryRow(ctx, stem, "kitap").Scan(&n); err != nil || n != 0 {
 		t.Fatalf("before rebuild: %d, %v", n, err)

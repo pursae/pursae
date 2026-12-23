@@ -67,6 +67,21 @@ export const paletteSlug = (name: string) =>
     .replace(/^[^a-z]+|-+$/g, '')
     .slice(0, 32)
 export type TokenColor = (typeof TOKEN_COLORS)[number]
+
+/** Whether v is a colour a token can hold (the server's rule, wbTokenColor): hex, rgb()/hsl() or a CSS colour name. */
+export function isTokenColor(v: string): boolean {
+  const s = v.trim()
+  if (/^#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(s)) return true
+  if (/^(?:rgb|hsl)a?\(\s*[0-9.]+(?:deg|%)?(?:\s*[,\s/]\s*[0-9.]+%?){2,3}\s*\)$/.test(s)) return true
+  if (!/^[a-z]{3,24}$/i.test(s) || /^(?:inherit|initial|unset|revert)$/i.test(s)) return false
+  return typeof CSS === 'undefined' || !CSS.supports ? true : CSS.supports('color', s)
+}
+
+/** The first colour of the tokens that is none, or null. */
+export function badTokenColor(x: DesignTokens): string | null {
+  for (const v of [...TOKEN_COLORS.map((k) => x.colors[k] ?? ''), ...Object.values(x.palette ?? {})]) if (v.trim() && !isTokenColor(v)) return v.trim()
+  return null
+}
 export type TokenFont = (typeof TOKEN_FONTS)[number]
 
 const tokensOf = (x?: DesignTokens | null): DesignTokens => ({
@@ -128,6 +143,8 @@ export interface SiteSettingsState {
   error: string
   /** Shown after a successful save. */
   saved: boolean
+  /** The last save changed color or font variables. */
+  savedTokens?: boolean
   data: SiteSettings | null
   draft: SiteDraft | null
 }
@@ -253,6 +270,11 @@ export class SiteSettingsController {
     if (!data || !draft || this.state.saving) return
     const body = diffDraft(data, draft)
     if (!Object.keys(body).length) return
+    const bad = body.tokens && badTokenColor(body.tokens as DesignTokens)
+    if (bad) {
+      this.set({ saved: false, error: t('“{value}” is not a color. Use #2271b1, rgb(34, 113, 177) or a CSS color name.', { value: bad }) })
+      return
+    }
     this.set({ saving: true, error: '', saved: false })
     try {
       const r = await this.d.rest.request<SiteSettings>('PUT', siteSettingsRoute(), { json: body })
@@ -264,7 +286,7 @@ export class SiteSettingsController {
           if (latest[key] !== draft[key]) Object.assign(next, { [key]: latest[key] })
         }
       }
-      this.set({ saving: false, saved: true, data: r.data, draft: next })
+      this.set({ saving: false, saved: true, savedTokens: !!body.tokens, data: r.data, draft: next })
     } catch (e) {
       this.set({ saving: false, error: errorText(e, t('The site settings could not be saved.')) })
     }

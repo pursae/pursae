@@ -38,7 +38,8 @@ Key files are base64 with optional `#` comment lines — the same format `PURSAE
 the `plugin_trusted_keys` option expect.
 
 `tools/build-plugins.sh [plugin-dir …]` builds and packs the example plugins (or the directories
-you pass) into `examples/plugins/dist/`, generating a development key there if none exists. Use
+you pass) into `examples/plugins/dist/`, generating a development key pair there if none exists (each
+copy of the repository has its own; it is not committed). Use
 `PURSAE_SIGNING_KEY=/path/to/key` to sign with your own.
 
 ## The signature

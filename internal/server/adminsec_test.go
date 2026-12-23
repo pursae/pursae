@@ -343,12 +343,12 @@ func TestAdminSecMFA(t *testing.T) {
 	if _, body, _ := post(t, c, base+"/wp-admin/admin?page=adminsecgo-account", url.Values{"_wpnonce": {nonce}, "adminsec_do": {"mfa_send"}, "email": {"admin@example.test"}}); !strings.Contains(body, "E-mail delivery is not set up") {
 		t.Error("mfa_send accepted without e-mail delivery")
 	}
-	// 2FA can't come first either.
+
+	srv.cfg.SMTPHost = "smtp.example.test" // the core PURSAE_SMTP_* transport counts as e-mail delivery
+	// While e-mail works, 2FA can't come first either.
 	if _, body, _ := post(t, c, base+"/wp-admin/admin?page=adminsecgo-account", url.Values{"_wpnonce": {nonce}, "adminsec_do": {"totp_start"}}); !strings.Contains(body, "Set up e-mailed codes first") {
 		t.Error("2FA set up without MFA")
 	}
-
-	srv.cfg.SMTPHost = "smtp.example.test" // the core PURSAE_SMTP_* transport counts as e-mail delivery
 	backup := asEnableMFA(t, c, base, "admin@example.test")
 	if len(backup) != 10 {
 		t.Fatalf("%d backup codes shown", len(backup))

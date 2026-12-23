@@ -2,10 +2,13 @@ package server
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
 	"io/fs"
+	"log/slog"
+	"maps"
 	"mime/multipart"
 	"net"
 	"net/http"
@@ -354,7 +357,8 @@ var mcpTools = func() []*mcpTool {
 	add(&mcpTool{Name: "seo_create_redirect", Desc: "Create (or, with id, update) a redirect.", Method: http.MethodPost, Path: "/pursae/v1/seo/redirects",
 		Props: map[string]any{"id": num("Existing redirect ID to update."), "source": str("Source path, e.g. /old-page."), "target": str("Target URL or path."),
 			"code": num("301 (default), 302, 307, 410 or 451."), "match_type": str("exact (default), contains, start, end or regex."),
-			"status": str("active or inactive."), "category": str("Category label.")}, Required: []string{"source"}})
+			"status": str("active or inactive."), "category": str("Category label."),
+			"keep_query": flag("Pass the query string of the old address (utm_source, …) on to the target (default true).")}, Required: []string{"source"}})
 	add(&mcpTool{Name: "seo_delete_redirect", Desc: "Delete a redirect.", Method: http.MethodDelete, Path: "/pursae/v1/seo/redirects/{id}",
 		Props: map[string]any{"id": num("Redirect ID.")}, Required: []string{"id"}})
 
@@ -378,7 +382,9 @@ var mcpTools = func() []*mcpTool {
 	add(&mcpTool{Name: "install_theme", Desc: "Install or update a theme. A native theme by slug (see list_theme_library): the site fetches it from the Pursae theme library itself, or puts a deleted bundled theme back; with demo it is also activated and its demo content imported. Or your own theme package: a zip with theme.json, base64 (see the theme-package docs). Give slug or package.",
 		Method: http.MethodPost, Path: "/pursae/v1/themes",
 		Props: map[string]any{"slug": str("A native theme's slug from list_theme_library."), "package": str("Your own theme zip, base64 (instead of slug)."),
-			"activate": flag("Activate after installing."), "demo": flag("With slug: activate the theme and import its demo content (pages, posts, media, menus, widgets). Only for themes list_theme_library shows with has_demo.")}})
+			"activate": flag("Activate after installing."), "demo": flag("With slug: activate the theme and import its demo content (pages, posts, media, menus, widgets). Only for themes list_theme_library shows with has_demo."),
+			"demo_title":      flag("With demo: take over the demo's site title and tagline. Default: only on a site without content of its own; ask the user first."),
+			"demo_front_page": flag("With demo: show the demo's home page as the front page. Default: only on a site without content of its own; ask the user first.")}})
 	add(&mcpTool{Name: "list_theme_files", Desc: "List a theme's editable files (CSS, JS, JSON, SVG, Go templates).", Method: http.MethodGet, Path: "/pursae/v1/themes/{slug}/files",
 		Props: map[string]any{"slug": theme}, Required: []string{"slug"}})
 	add(&mcpTool{Name: "read_theme_file", Desc: "Read a theme file.", Method: http.MethodGet, Path: "/pursae/v1/themes/{slug}/file",
@@ -416,8 +422,9 @@ var mcpTools = func() []*mcpTool {
 		"first_name": str("First name."), "last_name": str("Last name."), "roles": strList("Roles, e.g. editor."), "description": str("Biography.")}
 	add(&mcpTool{Name: "create_user", Desc: "Create a user.", Method: http.MethodPost, Path: "/wp/v2/users", Props: userFields, Required: []string{"username", "email", "password"}})
 	add(&mcpTool{Name: "update_user", Desc: "Update a user (only the fields given change).", Method: http.MethodPost, Path: "/wp/v2/users/{id}", Props: withID(userFields), Required: []string{"id"}})
-	add(&mcpTool{Name: "delete_user", Desc: "Delete a user permanently (force=true); reassign gives their content to another user ID.", Method: http.MethodDelete, Path: "/wp/v2/users/{id}",
-		Props: map[string]any{"id": num("User ID."), "force": flag("Must be true."), "reassign": num("User ID that receives the content.")}, Required: []string{"id", "force"}})
+	add(&mcpTool{Name: "delete_user", Desc: "Delete a user permanently (force=true; there is no trash). reassign decides about their posts, pages and media: give the ID of the user who takes them over, or false to delete the posts and pages for good. Ask the person you work for which one they want. Your own account and the last administrator cannot be deleted.", Method: http.MethodDelete, Path: "/wp/v2/users/{id}",
+		Props: map[string]any{"id": num("User ID."), "force": flag("Must be true."), "reassign": map[string]any{"type": []string{"integer", "boolean"},
+			"description": "User ID that receives the content, or false to delete the user's posts and pages permanently."}}, Required: []string{"id", "force", "reassign"}})
 
 	prodFields := map[string]any{"name": str("Product name."), "type": str("simple, variable, grouped or external."), "status": str("publish, draft, pending or private."),
 		"regular_price": str("Regular price, e.g. 19.90."), "sale_price": str("Sale price."), "description": str("Long description (HTML)."), "short_description": str("Short description."),
@@ -659,6 +666,7 @@ func (s *Server) mcpCall(c *gin.Context, t *mcpTool, args map[string]any) map[st
 	if bad != "" {
 		return toolErr("Missing or invalid argument: " + bad)
 	}
+	sent := maps.Clone(rest)
 	var body []byte
 	contentType := ""
 	switch t.special {
@@ -734,13 +742,23 @@ func (s *Server) mcpCall(c *gin.Context, t *mcpTool, args map[string]any) map[st
 	res := map[string]any{"content": []map[string]any{{"type": "text", "text": text}}}
 	if status >= 400 {
 		res["isError"] = true
-	} else if !truncated { // a cut answer must not travel again, whole, as structuredContent
-		var v any
-		if json.Unmarshal(out, &v) == nil {
-			if m, ok := v.(map[string]any); ok {
-				res["structuredContent"] = m
+		return res
+	}
+	var v any
+	if json.Unmarshal(out, &v) != nil {
+		return res
+	}
+	m, isObj := v.(map[string]any)
+	if t.special == "" {
+		if names := mcpIgnored(t, sent, v); len(names) > 0 {
+			res["content"] = append(res["content"].([]map[string]any), map[string]any{"type": "text", "text": mcpIgnoredNote(names)})
+			if isObj {
+				m["ignored"] = names
 			}
 		}
+	}
+	if isObj && !truncated { // a cut answer must not travel again, whole, as structuredContent
+		res["structuredContent"] = m
 	}
 	return res
 }
@@ -759,6 +777,10 @@ func mcpTruncate(text string, max int) (string, bool) {
 	}
 	return text[:cut] + "\n…(truncated; ask for fewer items with per_page / _fields)", true
 }
+
+// inProcessUser is the context key of the user a command-line request runs as (mcpDispatch, loadUser).
+// Only this process can set it: a request from the network brings no context values.
+type inProcessUser struct{}
 
 // mcpDispatch runs a REST request in-process with the caller's credentials.
 func (s *Server) mcpDispatch(c *gin.Context, method, route string, body []byte, contentType string) (int, []byte) {
@@ -779,9 +801,20 @@ func (s *Server) mcpDispatch(c *gin.Context, method, route string, body []byte, 
 	if strings.HasPrefix(route, "/web-builder/v2") {
 		req.Header.Set(webbuilder.APIHeader, strconv.Itoa(webbuilder.APIVersion)) // the editor handshake: the tool speaks the current contract
 	}
+	if u := currentUser(c); u != nil && len(c.Request.Cookies()) == 0 && c.GetHeader("Authorization") == "" {
+		req = req.WithContext(context.WithValue(req.Context(), inProcessUser{}, u)) // a CLI command: signed in without a session
+	}
 	req.Host = c.Request.Host
 	req.RemoteAddr = c.Request.RemoteAddr
 	rec := httptest.NewRecorder()
+	if s.engine == nil && s.newEngine != nil { // a command-line Server builds its routes when it first needs them
+		if err := s.newEngine(); err != nil {
+			slog.Error("command line: routes", "err", err)
+		}
+	}
+	if s.engine == nil {
+		return http.StatusInternalServerError, []byte(`{"code":"internal_error","message":"The request could not be handled."}`)
+	}
 	s.engine.ServeHTTP(rec, req)
 	// The in-process response never passed the outer nonce swap (csp_nonce.go): the placeholder must not
 	// reach the MCP client.
@@ -822,8 +855,8 @@ func (s *Server) mcpUploadBody(c *gin.Context, args map[string]any) ([]byte, str
 			_ = w.WriteField(k, v)
 		}
 	}
-	if v, ok := args["post"].(float64); ok && v > 0 {
-		_ = w.WriteField("post", strconv.FormatInt(int64(v), 10))
+	if id, ok := restInteger(args["post"]); ok && id > 0 {
+		_ = w.WriteField("post", strconv.FormatInt(id, 10))
 	}
 	_ = w.Close()
 	return buf.Bytes(), w.FormDataContentType(), nil

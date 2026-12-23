@@ -97,7 +97,7 @@
 		img.alt = alt;
 		var close = document.createElement('button');
 		close.type = 'button';
-		close.setAttribute('aria-label', 'Close');
+		close.setAttribute('aria-label', params.i18n_close || 'Close');
 		close.textContent = '×';
 		box.appendChild(img);
 		box.appendChild(close);

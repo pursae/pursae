@@ -296,7 +296,9 @@ Status: {{if .Configured}}<span class="gc-badge ok">Configured</span>{{else}}<sp
 	{{if .Lock "cloudflare-token"}}<span class="gc-badge ok">set in {{.EnvName}}</span>{{else}}
 	<input type="password" id="gc-token" name="cloudflare-token" class="regular-text code" value="" autocomplete="new-password" placeholder="{{if .TokenSaved}}•••••••• saved — type to replace{{end}}">
 	{{if .TokenSaved}}<span class="gc-badge ok">Saved</span> <label><input type="checkbox" name="cloudflare-token-clear" value="1"> Clear</label>{{end}}{{end}}</div>
-	<p class="description">A token with the <em>Zone › Cache Purge</em> permission. Stored encrypted, never shown again.</p></td></tr>
+	<p class="description">A token with the <em>Zone › Cache Purge</em> permission. Stored encrypted, never shown again.</p>
+	{{if .CFShared}}<p class="description">Pursae Cache is already connected to Cloudflare (<code translate="no">{{.CFShared}}</code>). Leave the zone ID and the token empty to use that connection.</p>
+	{{else}}<p class="description">Does Cloudflare also cache your pages? Connect it under <a href="/wp-admin/admin?page=wpgo-cache-cloudflare">Cache › Cloudflare</a> and leave both fields empty here.</p>{{end}}</td></tr>
 {{else if .Purger}}{{with .Purger}}
 <tr><th scope="row"><label for="gc-pzone">{{.ZoneLabel}}</label></th><td><input type="text" id="gc-pzone" name="purge-zone" class="regular-text code" value="{{$.Data.S.PurgeZone}}" translate="no"{{if $.Data.Lock "purge-zone"}} disabled{{end}}></td></tr>
 {{if .KeyIDLabel}}<tr><th scope="row"><label for="gc-pkey">{{.KeyIDLabel}}</label></th><td><input type="text" id="gc-pkey" name="purge-access-key-id" class="regular-text code" value="{{$.Data.S.PurgeKeyID}}" translate="no" autocomplete="off"{{if $.Data.Lock "purge-access-key-id"}} disabled{{end}}></td></tr>{{end}}

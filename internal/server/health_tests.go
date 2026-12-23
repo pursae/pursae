@@ -38,7 +38,10 @@ func (s *Server) healthTests(ctx context.Context) []healthTest {
 	var pgVersion string
 	pgVersion, _ = db.ServerVersion(ctx, s.store.Pool)
 	pgMajor, _ := strconv.Atoi(strings.SplitN(pgVersion, ".", 2)[0])
-	if pgMajor >= 15 {
+	if db.IsSQLite(s.store.Pool) { // SQLite is part of the binary: there is no server to update
+		add(healthTest{Label: "Your site uses the built-in SQLite database (" + pgVersion + ")", Status: "good", Badge: "Performance",
+			Description: "SQLite is compiled into Pursae and is updated together with it. For a busy site, PostgreSQL is the better choice."})
+	} else if pgMajor >= 15 {
 		add(healthTest{Label: "PostgreSQL " + pgVersion + " is supported", Status: "good", Badge: "Performance", Description: "The database server is a recent, supported release."})
 	} else {
 		add(healthTest{Label: "PostgreSQL " + pgVersion + " is old", Status: "recommended", Badge: "Performance", Description: "PostgreSQL 15 or newer is recommended."})
@@ -90,11 +93,21 @@ func (s *Server) healthTests(ctx context.Context) []healthTest {
 		add(healthTest{Label: "No privacy policy page is set", Status: "recommended", Badge: "Privacy", Action: `<a href="/wp-admin/options-privacy">Privacy Settings</a>`})
 	}
 
-	if s.cfg.SMTPHost == "" && !s.mailSMTPOn() {
-		add(healthTest{Label: "Email delivery is not configured", Status: "critical", Badge: "Performance",
+	if ready, _ := s.asMailReady(); !ready && !(s.mailSMTPOn() && s.msLoad().General.DoNotSend) { // Do Not Send has its own row (msHealthTest)
+		t := healthTest{Label: "Email delivery is not configured", Status: "critical", Badge: "Performance",
 			Description: "Without SMTP, every message (password resets, order and privacy confirmations) is only saved as an .eml file and never reaches the recipient. Set PURSAE_SMTP_HOST or activate Pursae SMTP.",
-			Action:      `<a href="/wp-admin/plugins">Manage plugins</a>`})
+			Action:      `<a href="/wp-admin/plugins">Manage plugins</a>`}
+		if s.mailSMTPOn() {
+			t.Description = "Pursae SMTP is active, but no mailer is set up. Every message (password resets, order and privacy confirmations) is only saved as an .eml file and never reaches the recipient."
+			t.Action = `<a href="` + msBase + `wp-mail-smtp">Set up a mailer</a>`
+		}
+		add(t)
 	}
+	if strings.TrimSpace(s.cfg.TrustedProxies) == "" && s.environmentType() != "local" {
+		add(healthTest{Label: "Visitor addresses are believed from every private network", Status: "recommended", Badge: "Security",
+			Description: "The login lockout, the firewall and the logs use the address in X-Forwarded-For when a request comes from this server or a private network, because a proxy usually sits there. Another machine on that network could send any address. Set PURSAE_TRUSTED_PROXIES to your proxy's address, or to none if there is no proxy."})
+	}
+	tests = append(tests, s.siteAddressHealthTests(ctx)...)     // site_address.go
 	tests = append(tests, s.privateEndpointHealthTests(ctx)...) // private_endpoint_notice.go
 	var failedJobs int
 	_ = s.store.Pool.QueryRow(ctx, `SELECT count(*) FROM jobs WHERE status = 'failed'`).Scan(&failedJobs)

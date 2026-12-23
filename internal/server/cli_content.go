@@ -612,8 +612,8 @@ func contentPostSaveFile(c *cli.Ctx, e *cliEnv, id int64, body *string) error {
 		} else if !ok {
 			return cli.Errorf("Invalid post type: '%s' (see '%s post-type list').", typ, c.Prog)
 		}
-		p = &store.Post{Type: typ, AuthorID: actor.ID, Status: "draft", Meta: map[string]any{},
-			CommentStatus: s.settings.String("default_comment_status"), PingStatus: s.settings.String("default_ping_status")}
+		p = &store.Post{Type: typ, AuthorID: actor.ID, Status: "draft", Meta: map[string]any{}}
+		p.CommentStatus, p.PingStatus = s.newPostDiscussion(typ)
 	} else {
 		if body == nil && !contentHasAnyFlag(c, postWriteFlags(false), "porcelain", "defer-term-counting") {
 			return cli.Usagef("need some fields to update")

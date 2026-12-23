@@ -117,6 +117,49 @@ func gcAmounts(p *gooProduct) []float64 {
 	return out
 }
 
+// gcAmountsJoin writes a list of amounts for the product's field: "25, 50" or, where the comma is the
+// decimal separator, "12,50; 25".
+func (s *Server) gcAmountsJoin(list []float64) string {
+	sep := ", "
+	if s.gooOptString("price_decimal_sep") == "," {
+		sep = "; "
+	}
+	parts := make([]string, len(list))
+	for i, a := range list {
+		parts[i] = s.gooAmountInput(a, -1)
+	}
+	return strings.Join(parts, sep)
+}
+
+func (s *Server) gcAmountsInput(p *gooProduct) string { return s.gcAmountsJoin(gcAmounts(p)) }
+
+// gcTypedAmounts reads the field. A semicolon, a bar, a line break or a space always separates; a comma
+// separates too unless it is the decimal separator inside a number ("12,50; 1.250,00" but "25, 50").
+func (s *Server) gcTypedAmounts(f *gooAmountForm, v string) []float64 {
+	comma := s.gooOptString("price_decimal_sep") == ","
+	var out []float64
+	for _, part := range strings.FieldsFunc(v, func(r rune) bool {
+		return r == ';' || r == ' ' || r == '|' || r == '\n' || r == '\r' || (r == ',' && !comma)
+	}) {
+		if part = strings.Trim(part, ","); part == "" {
+			continue
+		}
+		if comma && strings.Count(part, ",") > 1 { // "25,50,100": a list, as the comma was before
+			for _, one := range strings.Split(part, ",") {
+				if a := f.num("Amounts", one); a > 0 {
+					out = append(out, a)
+				}
+			}
+			continue
+		}
+		if a := f.num("Amounts", part); a > 0 {
+			out = append(out, a)
+		}
+	}
+	sort.Float64s(out)
+	return out
+}
+
 // Cards ------------------------------------------------------------------------------------------------
 
 type gcCard struct {

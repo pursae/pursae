@@ -264,7 +264,7 @@ func TestWBTemplatesAdminScreen(t *testing.T) {
 		t.Error("search")
 	}
 	// The plugins row describes the Theme Builder.
-	if _, b, _ := get(t, admin.c, base+"/wp-admin/plugins"); !strings.Contains(b, "Appearance &rsaquo; Theme Builder") {
+	if _, b, _ := get(t, admin.c, base+"/wp-admin/plugins"); !strings.Contains(b, "Web Builder &rsaquo; Theme Builder (Advanced)") {
 		t.Error("plugins row description")
 	}
 

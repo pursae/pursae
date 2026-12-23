@@ -40,12 +40,13 @@ import (
 var wbPrograms = webbuilder.NewProgramCache(webbuilder.CompiledCacheSize)
 
 // wbTrustSource is the stored snapshot of d, its stored scripts given the nonce placeholder when
-// trust (cspTrustContent).
-func wbTrustSource(d *store.WebBuilderDoc, trust bool) string {
+// trust (cspTrustContent) and its sample photos served from this site (webbuilder_photos.go).
+func (s *Server) wbTrustSource(d *store.WebBuilderDoc, trust bool) string {
+	src := s.wbLocalPhotos(d.HTML, "")
 	if trust {
-		return cspTrustScripts(d.HTML)
+		return cspTrustScripts(src)
 	}
-	return d.HTML
+	return src
 }
 
 // wbTrustedHTML is cspTrustContent(ctx, d.HTML): the text of the snapshot's compiled program
@@ -54,25 +55,26 @@ func wbTrustSource(d *store.WebBuilderDoc, trust bool) string {
 func (s *Server) wbTrustedHTML(ctx context.Context, d *store.WebBuilderDoc) string {
 	trust := s.cspTrustPage(ctx)
 	if wbDocKeyed(d) {
-		prog, err := wbPrograms.CompileFor(wbProgramKey(d, trust), func() string { return wbTrustSource(d, trust) })
+		prog, err := wbPrograms.CompileFor(wbProgramKey(d, trust), func() string { return s.wbTrustSource(d, trust) })
 		if err == nil {
 			if text, ok := prog.Static(); ok {
 				return text
 			}
 		}
 	}
-	return wbTrustSource(d, trust)
+	return s.wbTrustSource(d, trust)
 }
 
 // wbProgramKey identifies the snapshot wbFill compiles: the stored doc's revision (wbDocKey: a
 // publish changes the html with a new revision and update time) and whether its stored scripts
 // carry the nonce placeholder (the placeholder is the process's own, so the text is the same for
-// every request with the same answer).
+// every request with the same answer), and which sample photos were here (wbPhotoGen).
 func wbProgramKey(d *store.WebBuilderDoc, trust bool) string {
+	key := "fill:" + wbDocKey(d) + ":" + strconv.FormatInt(wbPhotoGen.Load(), 36)
 	if trust {
-		return "fill:" + wbDocKey(d) + ":trusted"
+		return key + ":trusted"
 	}
-	return "fill:" + wbDocKey(d)
+	return key
 }
 
 // --- loop specs ----------------------------------------------------------------------------------
@@ -398,7 +400,7 @@ func (r *wbSlotResolver) Text(slot webbuilder.SlotName, a webbuilder.SlotArgs) (
 		if f == "" {
 			f = e.s.settings.String("date_format")
 		}
-		out := wp.FormatDate(t.In(e.s.loc()), f)
+		out := e.s.siteDate(e.ctx, t.In(e.s.loc()), f)
 		return out, out != ""
 	case webbuilder.SlotPostAuthor:
 		if au := sp.authorOf(e); au != nil {
@@ -447,7 +449,7 @@ func (r *wbSlotResolver) HTML(slot webbuilder.SlotName, a webbuilder.SlotArgs) (
 		if sp.pv != nil {
 			return string(sp.pv.Title), sp.pv.Title != ""
 		}
-		t := theTitle(p)
+		t := e.s.theTitle(e.ctx, p)
 		return e.s.pluginTitle(e.ctx, e.s.pllUC(e.ctx, t, 0), p), t != "" // Multi Language user content, the_title
 	case webbuilder.SlotPostContent:
 		if sp.main && e.own {
@@ -833,12 +835,12 @@ func (e *wbSlotEnv) archiveTitle() string {
 		if v.Q.PostsPage != nil {
 			return wp.Texturize(wp.EscText(v.Q.PostsPage.Title))
 		}
-		return "Posts"
+		return e.s.frontE(e.ctx, "Posts")
 	}
 	if v.ArchiveTitle != "" {
 		return string(v.ArchiveTitle)
 	}
-	t, _ := v.Q.archiveTitle()
+	t, _ := e.s.archiveTitle(e.ctx, v.Q)
 	return t
 }
 
@@ -1315,7 +1317,7 @@ func (s *Server) wbFillDoc(c *gin.Context, v *siteView, d *store.WebBuilderDoc, 
 	// The stored snapshot, its html sections' scripts given the nonce placeholder when they get it
 	// (an unfiltered_html author's, csp_trusted.go), compiled once per doc revision.
 	trust := s.cspTrustPage(ctx)
-	src := func() string { return wbTrustSource(d, trust) }
+	src := func() string { return s.wbTrustSource(d, trust) }
 	var prog *webbuilder.Program
 	var err error
 	if wbDocKeyed(d) {

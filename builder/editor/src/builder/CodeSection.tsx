@@ -6,6 +6,7 @@ import { useLive } from './live/ctx'
 import { getHost } from './host'
 import { t } from './i18n'
 import { elementsSeam, type FrameGuard } from './elementsSeam'
+import { trackOpenEdit } from './openEdits'
 import { codeFrameDoc } from './codeFrameDoc'
 
 /*
@@ -373,7 +374,10 @@ function CodeFrame({ run }: { run: Section[] }) {
     const drawn = !fromSource && src !== null && norm(src) !== norm(before)
     el.contentEditable = drawn ? 'plaintext-only' : 'true'
     el.focus()
+    // Leaving the page ends the edit, which writes it (openEdits.ts).
+    const off = trackOpenEdit(() => el.blur())
     const done = () => {
+      off()
       el.removeEventListener('blur', done)
       el.removeEventListener('keydown', key)
       el.removeAttribute('contenteditable')

@@ -3802,6 +3802,7 @@
  "Closed": "닫힘",
  "Closed: members cannot start new topics here": "닫힘: 회원이 여기서 새 주제를 시작할 수 없습니다",
  "Confirm your email": "이메일 확인",
+ "[%s] Confirm your email": "[%s] 이메일 확인",
  "Confirmed the email address.": "이메일 주소를 확인했습니다.",
  "Connect Google": "Google 연결",
  "Connect your Google account to log in with one click.": "Google 계정을 연결하면 한 번의 클릭으로 로그인할 수 있습니다.",

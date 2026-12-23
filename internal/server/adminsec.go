@@ -270,7 +270,7 @@ func asAdminOpen(p string) bool {
 		}
 	}
 	switch strings.TrimSuffix(p, ".php") {
-	case "/wp-admin/admin-ajax", "/wp-admin/admin-post", "/wp-admin/install":
+	case "/wp-admin/admin-ajax", "/wp-admin/admin-post", "/wp-admin/install", adminL10nPath:
 		return true
 	}
 	return false
@@ -716,6 +716,15 @@ func (s *Server) asRoleNames(ctx context.Context) []store.Role {
 	if err != nil || len(roles) == 0 {
 		for _, r := range asRoles {
 			roles = append(roles, store.Role{Slug: r, Name: strings.ToUpper(r[:1]) + r[1:]})
+		}
+	}
+	if c, ok := ctx.(*gin.Context); ok { // a screen: the names as WordPress' packs have them
+		roles = append([]store.Role(nil), roles...)
+		for i := range roles {
+			name := roles[i].Name
+			if roles[i].Name = s.catalog(c).X(name, "User role"); roles[i].Name == name {
+				roles[i].Name = s.catalog(c).T(name) // Pursae's own roles
+			}
 		}
 	}
 	return roles

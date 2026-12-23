@@ -13,6 +13,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"wpgo/internal/i18n"
 	"wpgo/internal/links"
 	"wpgo/internal/store"
 	"wpgo/internal/wp"
@@ -183,7 +184,7 @@ func (s *Server) commentRow(c *gin.Context, cm *store.Comment, posts map[int64]*
 	}
 	r := commentRow{ID: cm.ID, PostID: cm.PostID, Status: cm.Status, AuthorName: defaultStr(cm.AuthorName, "Anonymous"), AuthorURL: cm.AuthorURL,
 		AuthorEmail: cm.AuthorEmail, AuthorIP: cm.AuthorIP, Content: template.HTML(wp.Autop(commentText(cm.Content))), RawContent: cm.Content,
-		Date:       wp.FormatDate(cm.CreatedAt.In(loc), "Y/m/d") + " at " + wp.FormatDate(cm.CreatedAt.In(loc), "g:i a"),
+		Date:       s.adminStamp(c, cm.CreatedAt.In(loc), "Y/m/d", "g:i a"),
 		Avatar:     template.HTML(s.avatarImg(ctx, cm.AuthorEmail, 32)),
 		StatusFlag: map[string]string{"approved": "1", "pending": "0", "spam": "spam", "trash": "trash"}[cm.Status],
 		CanEdit:    u.Can("moderate_comments", nil)}
@@ -351,12 +352,18 @@ func sendAjaxResponse(c *gin.Context, items ...ajaxResponse) {
 func (s *Server) commentCountSupplemental(c *gin.Context) [][2]string {
 	counts, _ := s.store.CommentCounts(c)
 	n := counts["pending"]
-	plural := "%s Comments in moderation"
+	cat, total := s.catalog(c), counts["approved"]+n
+	return [][2]string{{"in_moderation", strconv.Itoa(n)},
+		{"i18n_comments_text", i18n.Sprintf(cat.N("%s Comment", "%s Comments", total), strconv.Itoa(total))},
+		{"i18n_moderation_text", i18n.Sprintf(cat.N("%s Comment in moderation", "%s Comments in moderation", n), strconv.Itoa(n))}}
+}
+
+// moderationText is the counter screen readers get next to the moderation bubble.
+func moderationText(n int) string {
 	if n == 1 {
-		plural = "%s Comment in moderation"
+		return "1 Comment in moderation"
 	}
-	return [][2]string{{"in_moderation", strconv.Itoa(n)}, {"i18n_comments_text", fmt.Sprintf("%d Comments", counts["approved"]+n)},
-		{"i18n_moderation_text", fmt.Sprintf(plural, strconv.Itoa(n))}}
+	return strconv.Itoa(n) + " Comments in moderation"
 }
 
 // replyToCommentAjax is wp_ajax_replyto_comment(): the inline Reply box on edit-comments.php and the
@@ -637,6 +644,13 @@ func (s *Server) applyCommentAction(ctx context.Context, id int64, action string
 	return err
 }
 
+// commentConfirmData is the "are you sure" screen of comment?action=approve|trash|spam|delete.
+type commentConfirmData struct {
+	C                                          *store.Comment
+	Action, Lead, Button, Current, Nonce, Date string
+	PostTitle, PostURL                         string
+}
+
 type commentEditData struct {
 	C         *store.Comment
 	Nonce     string
@@ -716,6 +730,26 @@ func (s *Server) commentScreen(c *gin.Context) {
 		}
 		s.purgeTags("post:"+itoa64(cm.PostID), "feed", "widgets")
 		c.Redirect(http.StatusFound, "/wp-admin/edit-comments?updated=1")
+	case "approve", "trash", "spam", "delete": // the links of the moderation e-mail: nothing changes before a click
+		d := commentConfirmData{C: cm, Action: action + "comment", Current: cm.Status}
+		nonce := "delete-comment_"
+		switch action {
+		case "approve":
+			d.Lead, d.Button, nonce = "You are about to approve the following comment:", "Approve Comment", "approve-comment_"
+		case "trash":
+			d.Lead, d.Button = "You are about to move the following comment to the Trash:", "Move to Trash"
+		case "spam":
+			d.Lead, d.Button = "You are about to mark the following comment as spam:", "Mark as Spam"
+		default:
+			d.Lead, d.Button = "You are about to delete the following comment:", "Permanently Delete Comment"
+		}
+		d.Nonce = s.nonce(c, nonce+itoa64(id))
+		if p, err := s.store.GetPost(c, cm.PostID); err == nil {
+			d.PostTitle, d.PostURL = defaultStr(p.Title, "(no title)"), s.links(c).Permalink(p)
+		}
+		t := cm.CreatedAt.In(s.loc())
+		d.Date = wp.FormatDate(t, s.settings.String("date_format")) + " " + wp.FormatDate(t, s.settings.String("time_format"))
+		s.adminPage(c, "edit-comments", "Moderate Comment", "comment-php", "admin/comment-confirm", d)
 	default: // editcomment
 		d := commentEditData{C: cm, Nonce: s.nonce(c, "update-comment_"+itoa64(id)),
 			DeleteURL: "/wp-admin/comment?c=" + itoa64(id) + "&action=trashcomment&_wpnonce=" + s.nonce(c, "delete-comment_"+itoa64(id))}
@@ -723,7 +757,7 @@ func (s *Server) commentScreen(c *gin.Context) {
 			d.PostTitle, d.PostURL = defaultStr(p.Title, "(no title)"), s.links(c).Permalink(p)
 		}
 		t := cm.CreatedAt.In(s.loc())
-		d.DateLabel = "Submitted on: <b>" + wp.FormatDate(t, "M j, Y") + " at " + wp.FormatDate(t, "H:i") + "</b>"
+		d.DateLabel = "Submitted on: <b>" + s.adminStamp(c, t, "M j, Y", "H:i") + "</b>"
 		d.DateInput, d.TimeInput = t.Format("2006-01-02"), t.Format("15:04")
 		s.adminPage(c, "edit-comments", "Edit Comment", "comment-php", "admin/comment-edit", d)
 	}

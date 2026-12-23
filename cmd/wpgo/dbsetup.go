@@ -109,7 +109,8 @@ func runDatabaseSetup(ctx context.Context, cfg config.Config) (dbURL, token stri
 			serveErr <- err
 		}
 	}()
-	log.Printf("No database is configured (DATABASE_URL, %s) and no PostgreSQL answers at the default address.", config.DatabaseURLFile(cfg.UploadsDir))
+	log.Printf("No database is configured (DATABASE_URL, %s) and no PostgreSQL answers at the default address.", config.AbsPath(config.DatabaseURLFile(cfg.UploadsDir)))
+	log.Printf("If this machine already has a site, stop here and start Pursae in that site's folder or with its PURSAE_UPLOADS_DIR.")
 	if cfg.SetupToken != "" { // the operator's own secret: never in the log (as announceSetupToken)
 		log.Printf("To choose the site's database and install Pursae, open %s/wp-admin/install and enter PURSAE_SETUP_TOKEN.", cfg.SiteURL)
 	} else {

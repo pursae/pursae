@@ -1689,7 +1689,7 @@ func (s *Server) gsubRelatedOrders(ctx context.Context, sub *gooSubscription) []
 func (s *Server) gsubRelatedOrdersTable(ctx context.Context, sub *gooSubscription, link func(o *gooOrder) string) string {
 	var b strings.Builder
 	b.WriteString(`<table class="shop_table shop_table_responsive my_account_orders woocommerce-orders-table woocommerce-MyAccount-orders"><thead><tr>` +
-		`<th class="order-number"><span class="nobr">Order</span></th><th class="order-date"><span class="nobr">Date</span></th>` +
+		`<th class="order-number"><span class="nobr" data-l10n="woocommerce">Order</span></th><th class="order-date"><span class="nobr">Date</span></th>` +
 		`<th class="order-status"><span class="nobr">Status</span></th><th class="order-total"><span class="nobr">Total</span></th><th class="order-relationship">Relationship</th></tr></thead><tbody>`)
 	for _, o := range s.gsubRelatedOrders(ctx, sub) {
 		rel := "Renewal Order"
@@ -1884,9 +1884,9 @@ func (s *Server) gsubAdminEdit(c *gin.Context) {
 	b.WriteString(`<div class="postbox"><h2 class="hndle"><span>Items</span></h2><div class="inside"><table class="woocommerce_order_items widefat"><thead><tr><th class="item">Item</th><th class="item_cost">Cost</th><th class="quantity">Qty</th><th class="line_cost">Total</th><th class="line_tax">Tax</th><th class="remove">Remove</th></tr></thead><tbody>`)
 	for i, it := range sub.Items {
 		idx := strconv.Itoa(i)
-		b.WriteString(`<tr class="item"><td class="name">` + gooEsc(it.Name) + `</td><td class="item_cost"><input type="text" size="8" name="item_price[` + idx + `]" value="` + gooMoney(it.Price, s.gooDecimals()) + `"></td>` +
+		b.WriteString(`<tr class="item"><td class="name">` + gooEsc(it.Name) + `</td><td class="item_cost"><input type="text" size="8" name="item_price[` + idx + `]" value="` + s.gooAmountInput(it.Price, s.gooDecimals()) + `"></td>` +
 			`<td class="quantity">&times; <input type="number" min="1" class="small-text" name="item_qty[` + idx + `]" value="` + strconv.Itoa(it.Qty) + `"></td>` +
-			`<td class="line_cost">` + string(s.gooPriceIn(it.Total, sub.Currency)) + `</td><td class="line_tax"><input type="text" size="6" name="item_tax[` + idx + `]" value="` + gooMoney(it.Tax, s.gooDecimals()) + `"></td>` +
+			`<td class="line_cost">` + string(s.gooPriceIn(it.Total, sub.Currency)) + `</td><td class="line_tax"><input type="text" size="6" name="item_tax[` + idx + `]" value="` + s.gooAmountInput(it.Tax, s.gooDecimals()) + `"></td>` +
 			`<td class="remove"><input type="checkbox" name="item_remove[` + idx + `]" value="1" aria-label="Remove ` + gooEsc(it.Name) + `"></td></tr>`)
 	}
 	b.WriteString(`</tbody><tfoot><tr class="add-item"><td class="name"><label for="add_product">Add product (ID)</label> <input type="number" min="1" class="small-text" name="add_product" id="add_product"></td>` +

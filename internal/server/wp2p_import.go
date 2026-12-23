@@ -698,7 +698,7 @@ func (r *wp2pRun) importContent(ctx context.Context) error {
 		return err
 	}
 	r.rep.Content = rep
-	for k, v := range map[string]int{"posts": rep.Posts, "pages": rep.Pages, "patterns": rep.Blocks, "templates": rep.Templates, "terms": rep.Terms,
+	for k, v := range map[string]int{"posts": rep.Posts, "pages": rep.Pages, "patterns": rep.Blocks, "templates": rep.Templates, "forms": rep.Forms, "terms": rep.Terms,
 		"comments": rep.Comments, "media": rep.Attachments, "menu_items": rep.MenuItems, "products": rep.Products, "variations": rep.Variations} {
 		r.rep.Counts[k] += v
 	}

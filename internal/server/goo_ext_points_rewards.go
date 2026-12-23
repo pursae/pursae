@@ -92,24 +92,26 @@ func (s *Server) gptsPointsFor(amount float64) int {
 	return int(math.Ceil(amount*pts/val - 1e-9))
 }
 
+// gptsTyped is a typed points value ("1.250,5", "%5") as it is stored ("1250.5", "5%"); bad is what is
+// not a number.
+func (s *Server) gptsTyped(v string) (out, bad string) {
+	return s.gooFieldTyped(gooField{Num: gooNumPercent}, strings.TrimSpace(v))
+}
+
+// gptsInput is a stored points value as the form shows it.
+func (s *Server) gptsInput(v string) string { return s.gooFieldInput(gooField{Num: gooNumPercent}, v) }
+
 // gptsOverride reads a fixed / percentage points value ("10", "5%"): ok false when empty.
-func gptsOverride(v string, price float64) (float64, bool) {
-	v = strings.TrimSpace(v)
-	if v == "" {
+func (s *Server) gptsOverride(v string, price float64) (float64, bool) {
+	v, percent := gooSplitPercent(v)
+	n := s.gooStoredAmount(v)
+	if n == nil {
 		return 0, false
 	}
-	if strings.HasSuffix(v, "%") {
-		pct, err := strconv.ParseFloat(strings.TrimSpace(strings.TrimSuffix(v, "%")), 64)
-		if err != nil {
-			return 0, false
-		}
-		return price * pct / 100, true
+	if percent {
+		return price * *n / 100, true
 	}
-	n, err := strconv.ParseFloat(v, 64)
-	if err != nil {
-		return 0, false
-	}
-	return n, true
+	return *n, true
 }
 
 // gptsProductPoints are the points a unit of a product earns at a price: the product's override,
@@ -118,13 +120,13 @@ func (s *Server) gptsProductPoints(ctx context.Context, p *gooProduct, price flo
 	if p == nil {
 		return 0
 	}
-	if v, ok := gptsOverride(gxaStr(p.Meta, "_wc_points_earned"), price); ok {
+	if v, ok := s.gptsOverride(gxaStr(p.Meta, "_wc_points_earned"), price); ok {
 		return v
 	}
 	id := p.ID
 	if p.Type == gooTypeVariation && p.ParentID != 0 {
 		if parent := s.gooParent(ctx, p); parent != nil {
-			if v, ok := gptsOverride(gxaStr(parent.Meta, "_wc_points_earned"), price); ok {
+			if v, ok := s.gptsOverride(gxaStr(parent.Meta, "_wc_points_earned"), price); ok {
 				return v
 			}
 		}
@@ -135,7 +137,7 @@ func (s *Server) gptsProductPoints(ctx context.Context, p *gooProduct, price flo
 			if terms, err := s.store.TermsForPosts(ctx, []int64{id}, "product_cat"); err == nil {
 				best, found := 0.0, false
 				for _, t := range terms[id] {
-					if v, ok := gptsOverride(gxaStr(m, itoa64(t.ID)), price); ok && (!found || v > best) {
+					if v, ok := s.gptsOverride(gxaStr(m, itoa64(t.ID)), price); ok && (!found || v > best) {
 						best, found = v, true
 					}
 				}
@@ -441,7 +443,7 @@ func (s *Server) gptsRedeemable(ctx context.Context, cart *gooCart, userID int64
 		discount = min(discount, itemsCap)
 	}
 	// The cart maximum: a fixed amount or a percentage of the cart ("10%").
-	if maxD, ok := gptsOverride(s.gooExtString(gptsKey, "max_discount"), base); ok && maxD > 0 {
+	if maxD, ok := s.gptsOverride(s.gooExtString(gptsKey, "max_discount"), base); ok && maxD > 0 {
 		discount = min(discount, maxD)
 	}
 	if pct := s.gooExtFloat(gptsKey, "max_points_discount_percent"); pct > 0 {
@@ -629,7 +631,7 @@ func gptsFields() []gooField {
 		{ID: "redeem_points_amount", Title: "Redemption Conversion Rate: value", Type: "price", Default: "1", Desc: "…are worth this much discount (e.g. 100 points = $1)."},
 		{ID: "partial_redemption", Title: "Partial Redemption", Type: "checkbox", Default: false, Desc: "Enable partial redemption (lets users enter how many points they wish to apply to the order)"},
 		{ID: "min_discount", Title: "Minimum Points Discount", Type: "price", Default: "", Desc: "Set the minimum discount amount that can be redeemed on the cart. Leave blank for no minimum."},
-		{ID: "max_discount", Title: "Maximum Points Discount", Type: "text", Default: "", Desc: "Set the maximum discount that can be redeemed on the cart: a fixed amount or a percentage of the cart (e.g. 10%). Leave blank for no maximum."},
+		{ID: "max_discount", Title: "Maximum Points Discount", Type: "text", Num: gooNumPercent, Default: "", Desc: "Set the maximum discount that can be redeemed on the cart: a fixed amount or a percentage of the cart (e.g. 10%). Leave blank for no maximum."},
 		{ID: "max_points_discount_percent", Title: "Maximum Product Points Discount (%)", Type: "number", Default: "", Min: "0", Step: "any", Desc: "The maximum percentage of the order the points discount may cover. Leave blank for no limit."},
 		{ID: "points_label_singular", Title: "Points Label (singular)", Type: "text", Default: "Point"},
 		{ID: "points_label_plural", Title: "Points Label (plural)", Type: "text", Default: "Points"},
@@ -652,9 +654,9 @@ func gptsFields() []gooField {
 
 func gptsPanelRender(s *Server, c *gin.Context, p *gooProduct) template.HTML {
 	return template.HTML(`<div id="wc_points_rewards" class="options_group"><p class="form-field _wc_points_earned_field"><label for="_wc_points_earned">Points earned</label>` +
-		`<input type="text" class="short" name="_wc_points_earned" id="_wc_points_earned" value="` + gooEsc(gxaStr(p.Meta, "_wc_points_earned")) + `" placeholder="Default"> ` +
+		`<input type="text" class="short" name="_wc_points_earned" id="_wc_points_earned" value="` + gooEsc(s.gptsInput(gxaStr(p.Meta, "_wc_points_earned"))) + `" placeholder="Default"> ` +
 		`<span class="description">This can be either a fixed number of points earned for purchasing this product, or a percentage which assigns points based on the price. For example, if you want to award points equal to double the price of the product, enter 200%. This setting modifies the global Points Conversion Rate and overrides any category value. Leave blank to use the default.</span></p>` +
-		`<p class="form-field _wc_points_max_discount_field"><label for="_wc_points_max_discount">Maximum points discount</label><input type="text" class="short" name="_wc_points_max_discount" id="_wc_points_max_discount" value="` + gooEsc(gxaStr(p.Meta, "_wc_points_max_discount")) + `" placeholder="Default"> ` +
+		`<p class="form-field _wc_points_max_discount_field"><label for="_wc_points_max_discount">Maximum points discount</label><input type="text" class="short" name="_wc_points_max_discount" id="_wc_points_max_discount" value="` + gooEsc(s.gptsInput(gxaStr(p.Meta, "_wc_points_max_discount"))) + `" placeholder="Default"> ` +
 		`<span class="description">Enter either a fixed maximum discount amount or percentage which can be redeemed for this product. Leave blank to use the default.</span></p></div>`)
 }
 
@@ -662,9 +664,13 @@ func gptsPanelSave(s *Server, c *gin.Context, p *gooProduct) {
 	if p.Meta == nil {
 		p.Meta = map[string]any{}
 	}
-	for _, k := range []string{"_wc_points_earned", "_wc_points_max_discount"} {
-		v := strings.TrimSpace(c.PostForm(k))
-		if _, ok := gptsOverride(v, 0); ok {
+	f := s.gooPanelAmounts(c)
+	for k, label := range map[string]string{"_wc_points_earned": "Points earned", "_wc_points_max_discount": "Maximum points discount"} {
+		v, bad := s.gptsTyped(c.PostForm(k))
+		if bad != "" {
+			f.bad(label, bad)
+		}
+		if v != "" {
 			p.Meta[k] = v
 		} else {
 			delete(p.Meta, k)
@@ -886,12 +892,19 @@ func (s *Server) gptsAdmin(c *gin.Context) {
 			_ = s.gptsLog(ctx, uid, n, "admin-adjustment", 0, defaultStr(strings.TrimSpace(c.PostForm("note")), "by "+by))
 			gxaAdminRedirect(c, "points-and-rewards", "", "Points balance updated.", false)
 		case "categories":
-			m := map[string]any{}
+			m, typed := map[string]any{}, s.gooAmounts(c)
+			points := func(v string) string {
+				out, bad := s.gptsTyped(v)
+				if bad != "" {
+					typed.bad("Category points", bad)
+				}
+				return out
+			}
 			for k, v := range c.Request.PostForm {
 				if strings.HasPrefix(k, "cat_points[") && len(v) > 0 {
 					id := strings.TrimSuffix(strings.TrimPrefix(k, "cat_points["), "]")
-					if _, ok := gptsOverride(v[0], 0); ok {
-						m[id] = strings.TrimSpace(v[0])
+					if p := points(v[0]); p != "" {
+						m[id] = p
 					}
 				}
 			}
@@ -899,10 +912,14 @@ func (s *Server) gptsAdmin(c *gin.Context) {
 			for k, v := range c.Request.PostForm {
 				if strings.HasPrefix(k, "cat_max_discount[") && len(v) > 0 {
 					id := strings.TrimSuffix(strings.TrimPrefix(k, "cat_max_discount["), "]")
-					if _, ok := gptsOverride(v[0], 0); ok {
-						maxd[id] = strings.TrimSpace(v[0])
+					if p := points(v[0]); p != "" {
+						maxd[id] = p
 					}
 				}
+			}
+			if msg := typed.refused(); msg != "" {
+				gxaAdminRedirect(c, "points-and-rewards", "tab=categories", msg, true)
+				return
 			}
 			vals := s.gooExtSettings(gptsKey)
 			vals["category_points"] = m
@@ -941,7 +958,7 @@ func (s *Server) gptsAdmin(c *gin.Context) {
 		b.WriteString(`<form method="get" action="/wp-admin/goocommerce"><input type="hidden" name="page" value="points-and-rewards"><input type="hidden" name="tab" value="log">` +
 			`<div class="tablenav top"><div class="alignleft actions"><input type="number" name="customer" placeholder="Customer ID" value="` + map[bool]string{true: itoa64(customer), false: ""}[customer != 0] + `"> <input type="submit" class="button" value="Filter"></div>` +
 			gxaPagination(base, page, 20, total) + `</div></form>`)
-		b.WriteString(`<table class="wp-list-table widefat fixed striped"><thead><tr><th class="column-primary">Customer</th><th>Points</th><th>Event</th><th>Order</th><th>Date</th></tr></thead><tbody>`)
+		b.WriteString(`<table class="wp-list-table widefat fixed striped"><thead><tr><th class="column-primary">Customer</th><th>Points</th><th>Event</th><th data-l10n="woocommerce">Order</th><th>Date</th></tr></thead><tbody>`)
 		if len(entries) == 0 {
 			b.WriteString(`<tr class="no-items"><td colspan="5">No points log entries found.</td></tr>`)
 		}
@@ -961,8 +978,8 @@ func (s *Server) gptsAdmin(c *gin.Context) {
 			`<p>Maximum points discount: the most a product of the category may be discounted with points, a fixed amount or a percentage of its price (e.g. 50%).</p>` +
 			`<table class="wp-list-table widefat fixed striped"><thead><tr><th>Category</th><th>Points earned</th><th>Maximum points discount</th></tr></thead><tbody>`)
 		for _, t := range cats {
-			b.WriteString(`<tr><td>` + gooEsc(t.Name) + `</td><td><input type="text" name="cat_points[` + itoa64(t.ID) + `]" value="` + gooEsc(gxaStr(m, itoa64(t.ID))) + `" placeholder="Default"></td>` +
-				`<td><input type="text" name="cat_max_discount[` + itoa64(t.ID) + `]" value="` + gooEsc(gxaStr(md, itoa64(t.ID))) + `" placeholder="Default"></td></tr>`)
+			b.WriteString(`<tr><td>` + gooEsc(t.Name) + `</td><td><input type="text" name="cat_points[` + itoa64(t.ID) + `]" value="` + gooEsc(s.gptsInput(gxaStr(m, itoa64(t.ID)))) + `" placeholder="Default"></td>` +
+				`<td><input type="text" name="cat_max_discount[` + itoa64(t.ID) + `]" value="` + gooEsc(s.gptsInput(gxaStr(md, itoa64(t.ID)))) + `" placeholder="Default"></td></tr>`)
 		}
 		b.WriteString(`</tbody></table><p class="submit"><button type="submit" class="button button-primary">Save category points</button></p></form>`)
 	default:
@@ -1041,7 +1058,7 @@ func (s *Server) gptsProductMaxd(ctx context.Context, p *gooProduct) string {
 	for _, t := range terms[id] {
 		v := strings.TrimSpace(gxaStr(m, itoa64(t.ID)))
 		// compare on a 100 price: fixed amounts and percentages rank alike for typical prices
-		if n, ok := gptsOverride(v, 100); ok && n < bestVal {
+		if n, ok := s.gptsOverride(v, 100); ok && n < bestVal {
 			best, bestVal = v, n
 		}
 	}
@@ -1061,7 +1078,7 @@ func (s *Server) gptsItemsCapMaxd(ctx context.Context, cart *gooCart) (float64, 
 		}
 		qty := max(it.Quantity, 1)
 		v := s.gptsProductMaxd(ctx, it.Product())
-		capV, ok := gptsOverride(v, line/float64(qty))
+		capV, ok := s.gptsOverride(v, line/float64(qty))
 		if !ok {
 			total += line
 			continue

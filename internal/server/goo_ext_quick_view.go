@@ -62,7 +62,7 @@ func (s *Server) gooXCImageURL(ctx context.Context, id int64, size string) strin
 
 // gooXCPlaceholder is wc_placeholder_img_src().
 func (s *Server) gooXCPlaceholder(ctx context.Context) string {
-	return s.links(ctx).HomeURL(gooAssets + "/images/placeholder.png")
+	return s.links(ctx).HomeURL(gooAssets + "/images/placeholder.svg")
 }
 
 // gooXCThumb is a product's thumbnail <img> (woocommerce_get_product_thumbnail()).
@@ -214,7 +214,7 @@ func gooQVFooter(s *Server, c *gin.Context) template.HTML {
 		`<div id="goo-quick-view" class="goo-quick-view-modal" role="dialog" aria-modal="true" aria-labelledby="goo-quick-view-title" hidden` +
 		` data-endpoint="` + gooEsc(home+"?goo-ajax=quick_view") + `" data-lightbox="` + lightbox + `" data-mobile="` + mobile + `">` +
 		`<div class="goo-quick-view-overlay" data-goo-qv-close></div>` +
-		`<div class="goo-quick-view-dialog" role="document"><button type="button" class="goo-quick-view-close" data-goo-qv-close aria-label="Close quick view">&times;</button>` +
+		`<div class="goo-quick-view-dialog" role="document"><button type="button" class="goo-quick-view-close" data-goo-qv-close aria-label="` + gooEsc(s.gooL10nText(c, "Close quick view")) + `">&times;</button>` +
 		`<div class="goo-quick-view-content" aria-live="polite"></div></div></div>` +
 		`<script` + cspNonceAttr() + ` src="` + gooAssets + `/js/ext-quick-view.js?ver=` + gooAssetVer() + `" id="goo-ext-quick-view-js" defer></script>`)
 }

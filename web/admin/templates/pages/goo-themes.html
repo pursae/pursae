@@ -1,6 +1,10 @@
 {{define "admin/goo-themes"}}{{template "admin-header" .}}{{with .Data}}
 <style>
 .goo-themes-wrap .goo-themes-sub{color:#646970;margin:4px 0 18px;max-width:760px}
+.goo-themes-options{margin:0 0 18px;padding:12px 16px 14px;background:#fff;border:1px solid #dcdcde;border-radius:8px;max-width:760px;box-sizing:border-box}
+.goo-themes-options legend{font-weight:600;padding:0 4px}
+.goo-themes-options label{display:block;margin-top:6px}
+.goo-themes-options .description{margin:0 0 4px}
 .goo-themes-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:20px}
 .goo-theme-card{background:#fff;border:1px solid #dcdcde;border-radius:8px;overflow:hidden;display:flex;flex-direction:column;position:relative}
 .goo-theme-card.is-active{border-color:#7f54b3;box-shadow:0 0 0 1px #7f54b3}
@@ -34,6 +38,12 @@
 <hr class="wp-header-end">
 {{template "notices" $}}
 <p class="goo-themes-sub">Each theme comes with a complete demo store: products with images, categories, the shop, cart, checkout and account pages, menus and shipping. Pick one and it is installed, activated and filled with its demo in one step; installed themes are also listed in Appearance &rsaquo; Themes.{{if .Golylang}} Pursae Multi Language is active: the demo content gets the default language, ready to be translated.{{end}}</p>
+{{if .CanInstall}}<fieldset class="goo-themes-options">
+	<legend>What may the demo change on your site?</legend>
+	{{if .Own}}<p class="description">Your site already has content, so its title and front page stay unless you choose otherwise.</p>{{end}}
+	<label><input type="checkbox" data-demo-choice="demo_front"{{if not .Own}} checked{{end}}> Show the demo’s home page as your front page</label>
+	<label><input type="checkbox" data-demo-choice="demo_title"{{if not .Own}} checked{{end}}> Use the demo’s site title and tagline</label>
+</fieldset>{{end}}
 <div class="goo-themes-grid">
 {{range .Themes}}
 <div class="goo-theme-card{{if .Active}} is-active{{end}}" id="goo-theme-{{.Slug}}" data-theme="{{.Slug}}">
@@ -64,6 +74,8 @@
 				<input type="hidden" name="_wpnonce" value="{{$.Data.Nonce}}">
 				<input type="hidden" name="action" value="setup">
 				<input type="hidden" name="theme" value="{{.Slug}}">
+				<input type="hidden" name="demo_front" value="{{if not $.Data.Own}}1{{end}}">
+				<input type="hidden" name="demo_title" value="{{if not $.Data.Own}}1{{end}}">
 				<button type="submit" class="button button-primary">{{if .Update}}Update &amp; set up store{{else if .Active}}Import the demo store{{else if .Installed}}Activate &amp; set up store{{else}}Install &amp; set up store{{end}}</button>
 			</form>
 		{{end}}
@@ -79,6 +91,13 @@
 <script {{cspNonce}}>
 (function () {
 	var steps = ['install', 'activate', 'demo'];
+	document.querySelectorAll('[data-demo-choice]').forEach(function (box) {
+		var pass = function () {
+			document.querySelectorAll('.goo-theme-setup input[name="' + box.getAttribute('data-demo-choice') + '"]').forEach(function (i) { i.value = box.checked ? '1' : ''; });
+		};
+		box.addEventListener('change', pass);
+		pass(); // the browser may have kept a tick over a reload
+	});
 	document.querySelectorAll('form.goo-theme-setup').forEach(function (form) {
 		form.addEventListener('submit', function (e) {
 			if (!window.fetch || !window.FormData) { return; }

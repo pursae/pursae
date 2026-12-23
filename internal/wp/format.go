@@ -236,11 +236,32 @@ var (
 	texturizeOpenDouble = regexp.MustCompile(`(^|[\s(\[{])"`)
 )
 
+// texturizeKeepRe is what Texturize leaves alone: shortcodes, whose attributes need straight quotes, and
+// addresses ("--" in a video's address is no dash).
+var texturizeKeepRe = regexp.MustCompile(`\[/?[a-zA-Z][\w-]*(?:\s[^\[\]]*)?\]|https?://\S+`)
+
 // Texturize is a small subset of wptexturize(): curly quotes, dashes and ellipses in plain text.
 func Texturize(s string) string {
 	if strings.ContainsAny(s, "<>") {
 		return s
 	}
+	if strings.ContainsAny(s, "[:") {
+		if keep := texturizeKeepRe.FindAllStringIndex(s, -1); keep != nil {
+			var b strings.Builder
+			last := 0
+			for _, k := range keep {
+				b.WriteString(texturizeText(s[last:k[0]]))
+				b.WriteString(s[k[0]:k[1]])
+				last = k[1]
+			}
+			b.WriteString(texturizeText(s[last:]))
+			return b.String()
+		}
+	}
+	return texturizeText(s)
+}
+
+func texturizeText(s string) string {
 	s = texturizeDashes.Replace(s)
 	s = texturizeOpenSingle.ReplaceAllString(s, "$1&#8216;")
 	s = strings.ReplaceAll(s, "'", "&#8217;")

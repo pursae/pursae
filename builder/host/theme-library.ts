@@ -83,10 +83,20 @@ export interface ImportResponse {
   media: number
 }
 
+/** The links of one imported page or template that lead to "page not found". */
+export interface BrokenLinks {
+  title: string
+  /** Where the part is edited. */
+  edit: string
+  links: string[]
+}
+
 export interface FinishResponse {
   disabled: string[]
   menus: number
   pages: string[]
+  /** Absent from older servers. */
+  broken?: BrokenLinks[]
 }
 
 export const themeRoutes = {
@@ -129,7 +139,7 @@ export interface ThemeLibraryState {
   done: number
   total: number
   /** Done: what happened. */
-  result: { mode: ImportMode; published: number; kept: number; pages: number; disabled: string[]; menus: number; media: number; links: string[] } | null
+  result: { mode: ImportMode; published: number; kept: number; pages: number; disabled: string[]; menus: number; media: number; links: string[]; broken: BrokenLinks[] } | null
   /** Error: what went wrong. */
   message: string
 }
@@ -409,6 +419,7 @@ export class ThemeLibraryController {
           menus: fin.menus,
           media: imported.media,
           links: fin.pages,
+          broken: fin.broken ?? [],
         },
       })
     } catch (e) {

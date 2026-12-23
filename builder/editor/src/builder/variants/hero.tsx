@@ -567,7 +567,7 @@ export const HERO: KindVariants = {
     { key: 'issue', label: t('Issue / date line'), el: 'text', def: t('Issue 01 · November 2026') },
     { key: 'quote', label: t('Review'), el: 'text', def: "We cut three servers down to one binary. The dashboard stayed the same and our server bill dropped to a third.", multiline: true, group: t('Review') },
     { key: 'author', label: t('Reviewer'), el: 'text', def: t('Emily Stone'), group: t('Review') },
-    { key: 'role', label: t('Title'), el: 'text', def: t('Job title · Company'), group: t('Review') },
+    { key: 'role', label: t('Job title'), el: 'text', def: t('Job title · Company'), group: t('Review') },
     { key: 'ratingNote', label: t('Rating note'), el: 'text', def: '4.9 / 5 · 1,200+ developers', group: t('Review') },
     { key: 'store1', label: t('Store 1 name'), el: 'text', def: t('App Store'), group: t('Stores') },
     { key: 'store2', label: t('Store 2 name'), el: 'text', def: t('Google Play'), group: t('Stores') },

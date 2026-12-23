@@ -294,6 +294,18 @@ func bodyString(r *restRequest, c *gin.Context, key string) string {
 	return v
 }
 
+// seogoInLanguage gives the hints of an analysis in the language of the user who reads them.
+func (s *Server) seogoInLanguage(c *gin.Context, a seogoAnalysis) seogoAnalysis {
+	cat := s.catalog(c)
+	if cat.Empty() {
+		return a
+	}
+	for i := range a.Results {
+		a.Results[i].Text = cat.Text(a.Results[i].Text)
+	}
+	return a
+}
+
 // seogoRESTAnalyze analyzes unsaved editor values: the resolved snippet and both analyses.
 func (s *Server) seogoRESTAnalyze(c *gin.Context, r *restRequest) {
 	ctx := c.Request.Context()
@@ -349,8 +361,8 @@ func (s *Server) seogoRESTAnalyze(c *gin.Context, r *restRequest) {
 		out["description_fallback"] = sc.excerpt(false)
 	}
 	if s.seogoOpts().Modules["analysis"] {
-		out["seo"] = seogoAnalyzeSEO(in)
-		out["readability"] = seogoAnalyzeReadability(in)
+		out["seo"] = s.seogoInLanguage(c, seogoAnalyzeSEO(in))
+		out["readability"] = s.seogoInLanguage(c, seogoAnalyzeReadability(in))
 	}
 	out["og_image"] = ""
 	if img := sc.image("og_image"); img != nil {
@@ -434,7 +446,7 @@ func (s *Server) seogoRESTMeta(c *gin.Context, r *restRequest) {
 			restErr(c, http.StatusInternalServerError, "db_update_error", "Could not update the SEO data.")
 			return
 		}
-		s.purgeTags("post:" + itoa64(p.ID))
+		s.purgePost(ctx, p) // the sitemap and llms.txt too: a page may have become noindex
 	}
 	out := map[string]any{"id": p.ID, "fields": map[string]string{}, "product": map[string]string{}}
 	for f := range seogoEditFields {
@@ -505,7 +517,7 @@ func (s *Server) seogoSuggestions(ctx context.Context, postID int64, text string
 	rows, err := s.store.Pool.Query(ctx, `SELECT id FROM posts WHERE status = 'publish' AND type IN ('post','page') AND id <> $1 AND password = ''
 		AND `+db.MatchSQL("search", db.OrQuerySQL(store.FoldedArgSQL("$2")))+`
 		ORDER BY (coalesce(meta->>'_seogo_cornerstone', meta->>'_yoast_wpseo_is_cornerstone', '') = '1') DESC,
-			`+db.RankSQL("search", db.OrQuerySQL(store.FoldedArgSQL("$2")))+` DESC LIMIT $3`, postID, strings.Join(terms, " | "), limit) // folded like posts.search (0105)
+			`+db.RankSQL("search", db.OrQuerySQL(store.FoldedArgSQL("$2")))+` DESC LIMIT $3`, postID, strings.Join(terms, " | "), limit) // folded like posts.search (0122)
 	if err != nil {
 		return out
 	}

@@ -20,6 +20,7 @@ func registerMediaCLI(r *cli.Registry, e *cliEnv) {
 	registerMediaLibraryCLI(r, e)
 	registerMenuCLI(r, e)
 	registerImportCLI(r, e)
+	registerExportCLI(r, e)
 	registerWP2PCLI(r, e) // import wordpress (cli_wp2p.go)
 }
 
@@ -65,7 +66,7 @@ description, post_id, author, date, modified.`,
 		},
 		Run: func(c *cli.Ctx) error {
 			ctx := c.Context
-			s, err := e.Server(ctx)
+			s, err := e.FileServer(ctx)
 			if err != nil {
 				return err
 			}
@@ -124,7 +125,7 @@ description, post_id, author, date, modified.`,
 			if err != nil {
 				return err
 			}
-			s, err := e.Server(ctx)
+			s, err := e.FileServer(ctx)
 			if err != nil {
 				return err
 			}
@@ -204,7 +205,7 @@ copies). Media has no trash, so this cannot be undone: it asks for confirmation 
 			if err != nil {
 				return err
 			}
-			s, err := e.Server(ctx)
+			s, err := e.FileServer(ctx)
 			if err != nil {
 				return err
 			}
@@ -323,7 +324,7 @@ func cliMediaImport(c *cli.Ctx, e *cliEnv) error {
 	if postID < 0 {
 		return cli.Usagef("--post_id must be a post ID")
 	}
-	s, err := e.Server(ctx)
+	s, err := e.FileServer(ctx)
 	if err != nil {
 		return err
 	}
@@ -429,7 +430,7 @@ func cliMediaUpdate(c *cli.Ctx, e *cliEnv) error {
 	if order, err = c.Int64("menu_order", 0); err != nil {
 		return err
 	}
-	s, err := e.Server(ctx)
+	s, err := e.FileServer(ctx)
 	if err != nil {
 		return err
 	}
@@ -477,7 +478,7 @@ func cliMediaRegenerate(c *cli.Ctx, e *cliEnv) error {
 	if err != nil {
 		return err
 	}
-	s, err := e.Server(ctx)
+	s, err := e.FileServer(ctx)
 	if err != nil {
 		return err
 	}

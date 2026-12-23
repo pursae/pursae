@@ -37,7 +37,7 @@ func TestGooikeConsentLimiterIsPerIDAndAddress(t *testing.T) {
 }
 
 func TestGooikePolicyDocs(t *testing.T) {
-	for reg, title := range map[string]string{"gdpr": "Cookie Policy", "ccpa": "Cookie Policy", "kvkk": "Cerez Politikasi"} {
+	for reg, title := range map[string]string{"gdpr": "Cookie Policy", "ccpa": "Cookie Policy", "kvkk": "Çerez Politikası"} {
 		d := gooikeCookiePolicyDoc(reg, "My <Site>")
 		if d.Title != title || !strings.Contains(d.Content, "[gooike_cookie_table]") || !strings.Contains(d.Content, "[gooike_preferences") {
 			t.Errorf("%s policy: %q", reg, d.Title)
@@ -48,6 +48,12 @@ func TestGooikePolicyDocs(t *testing.T) {
 	}
 	if n := gooikeNoticeDoc("Acme"); !strings.Contains(n.Content, "KVKK") || !strings.Contains(n.Content, "madde 11") {
 		t.Error("the KVKK notice lacks the rights section")
+	}
+	// Legal pages in Turkish are written with Turkish letters.
+	for _, w := range []string{"cerez ", "kisisel", "acik riza", "icin", "Asagidaki", "Kanunu'nun 10. maddesi uyarinca"} {
+		if c := gooikeCookiePolicyDoc("kvkk", "Acme").Content + gooikeNoticeDoc("Acme").Content; strings.Contains(c, w) {
+			t.Errorf("the Turkish pages hold %q", w)
+		}
 	}
 	for k, p := range gooikeTextPresets {
 		tx := p.Texts()

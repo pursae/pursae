@@ -23,7 +23,12 @@ type taxLabels struct {
 	PostType string
 	// NoView: the taxonomy is not publicly queryable, so its terms have no archive to view.
 	NoView bool
+	// Own: somebody typed the name (a product attribute, an ACF taxonomy), so it is not translated.
+	Own bool
 }
+
+// coreTaxonomies are the taxonomies whose names are Pursae's own words.
+var coreTaxonomies = []string{"category", "post_tag", "wp_pattern_category", "nav_menu", "product_cat", "product_tag", "product_shipping_class", "product_brand"}
 
 func (s *Server) taxLabelsFor(ctx context.Context, tax string) (taxLabels, bool) {
 	switch tax {
@@ -44,9 +49,12 @@ func (s *Server) taxLabelsFor(ctx context.Context, tax string) (taxLabels, bool)
 			Screen:      "edit-tags?taxonomy=wp_pattern_category", FilterParam: "wp_pattern_category", PostType: "wp_block", NoView: true}, true
 	}
 	if l, ok := s.gooTaxLabels(ctx, tax); ok { // Goocommerce product taxonomies
+		l.Own = !containsStr(coreTaxonomies, tax)
 		return l, true
 	}
-	return acfgoTaxLabels(tax) // ACF-Go taxonomies
+	l, ok := acfgoTaxLabels(tax) // ACF-Go taxonomies
+	l.Own = true
+	return l, ok
 }
 
 // termsCap is the capability that manages a taxonomy's terms on these screens (its manage_terms,
@@ -171,6 +179,7 @@ func (s *Server) renderTerms(c *gin.Context, lab taxLabels, form *store.Term, no
 	s.setScreenOptions(c, screenOptions{Screen: "edit-" + lab.Tax, Columns: termListColumns, Hidden: d.Hidden,
 		PerPageOption: "edit_" + lab.Tax + "_per_page", PerPage: perPage})
 	s.pageAssets(c).Script("inline-edit-tax")
+	c.Set(ctxUserTitle, lab.Own)
 	s.adminPage(c, lab.Screen, lab.Name, "edit-tags-php taxonomy-"+lab.Tax, "admin/terms", d, notices...)
 }
 
@@ -229,7 +238,7 @@ func (s *Server) inlineSaveTax(c *gin.Context) {
 		c.String(http.StatusOK, "A name is required for this term.")
 		return
 	}
-	if err := s.store.UpdateTerm(ctx, t); err != nil {
+	if err := s.updateTerm(ctx, t); err != nil {
 		c.String(http.StatusOK, template.HTMLEscapeString(err.Error()))
 		return
 	}
@@ -249,6 +258,22 @@ func (s *Server) inlineSaveTax(c *gin.Context) {
 		return
 	}
 	s.adminHTML(c, http.StatusOK, buf.String())
+}
+
+// updateTerm saves a term and, when its address changed, has Pursae SEO redirect the old one. Every way
+// to edit a term goes through it (Quick Edit, REST, the store's REST); the full edit screen and the
+// command line do both steps themselves.
+func (s *Server) updateTerm(ctx context.Context, t *store.Term) error {
+	old, oerr := s.store.GetTerm(ctx, t.ID)
+	if err := s.store.UpdateTerm(ctx, t); err != nil {
+		return err
+	}
+	if oerr == nil {
+		if cur, err := s.store.GetTerm(ctx, t.ID); err == nil {
+			s.seogoTermMoved(ctx, old, cur)
+		}
+	}
+	return nil
 }
 
 // tagSearchAjax is wp_ajax_ajax_tag_search(): tags-suggest.js asks for term names matching the typed text.

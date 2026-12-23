@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"math"
 	"sort"
-	"strconv"
 	"strings"
 	"time"
 
@@ -200,6 +199,7 @@ func (s *Server) gooGetProduct(ctx context.Context, id int64) (*gooProduct, erro
 		return nil, err
 	}
 	p.attachPost(post)
+	noteUserNames(ctx, p.Name)
 	return p, nil
 }
 
@@ -237,6 +237,7 @@ func (s *Server) gooGetProducts(ctx context.Context, ids []int64) (map[int64]*go
 			p.ID = post.ID
 		}
 		p.attachPost(post)
+		noteUserNames(ctx, p.Name)
 		out[p.ID] = p
 	}
 	return out, nil
@@ -755,8 +756,7 @@ func (s *Server) gooWeightOf(ctx context.Context, p *gooProduct) float64 {
 			w = parent.Weight
 		}
 	}
-	f, _ := strconv.ParseFloat(strings.TrimSpace(w), 64)
-	return f
+	return s.gooStoredFloat(w)
 }
 
 // gooImageOf is the product image id: a variation's own image, else the parent's.
@@ -809,6 +809,7 @@ func (s *Server) gooAttrLabel(ctx context.Context, a gooProductAttr) string {
 		}
 		return strings.TrimPrefix(a.Taxonomy, "pa_")
 	}
+	noteUserNames(ctx, a.Name)
 	return a.Name
 }
 
@@ -816,9 +817,11 @@ func (s *Server) gooAttrLabel(ctx context.Context, a gooProductAttr) string {
 func (s *Server) gooAttrValueLabel(ctx context.Context, a gooProductAttr, v string) string {
 	if a.Taxonomy != "" {
 		if t, err := s.store.TermBySlug(ctx, a.Taxonomy, v); err == nil {
+			noteUserNames(ctx, t.Name)
 			return t.Name
 		}
 	}
+	noteUserNames(ctx, v)
 	return v
 }
 
@@ -1023,6 +1026,7 @@ func (s *Server) gooAttributeByTaxonomy(ctx context.Context, tax string) *gooAtt
 		strings.TrimPrefix(tax, "pa_")).Scan(&a.ID, &a.Name, &a.Slug, &a.Type, &a.OrderBy, &a.HasArchives); err != nil {
 		return nil
 	}
+	noteUserNames(ctx, a.Name)
 	return a
 }
 

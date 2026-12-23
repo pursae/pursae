@@ -251,6 +251,7 @@ func (s *Server) gooFooter(c *gin.Context, q *siteQuery) string {
 			wp.KsesPost(notice)+` <a role="button" href="#" class="woocommerce-store-notice__dismiss-link">Dismiss</a></p>`) + "\n")
 	}
 	b.WriteString(string(s.gooPageHTML(c, "footer")))
+	b.WriteString(s.gooAttributionScript(c)) // goo_privacy.go
 	// woocommerce-no-js → woocommerce-js
 	b.WriteString(`<script` + cspNonceAttr() + `>(function(){var c=document.body.className;c=c.replace(/woocommerce-no-js/,'woocommerce-js');document.body.className=c;})();</script>` + "\n")
 	// The AJAX endpoints sit on the language home (Multi Language: /de/, de.example.com/ or /?lang=de),
@@ -289,6 +290,7 @@ func (s *Server) gooFooter(c *gin.Context, q *siteQuery) string {
 		"i18n_checkout_error":              "There was an error processing your order. Please check for any charges in your payment method and review your order history before placing the order again.",
 	}
 	params["i18n_password_show"], params["i18n_password_hide"] = "Show password", "Hide password"
+	params["i18n_close"], params["i18n_image"], params["i18n_out_of_stock"] = "Close", "Image", "Out of stock"
 	for k, v := range params {
 		if str, ok := v.(string); ok && strings.HasPrefix(k, "i18n_") {
 			params[k] = s.gooL10nText(ctx, str)
@@ -450,7 +452,7 @@ func gooAtoi64(v string) int64 { n, _ := strconv.ParseInt(strings.TrimSpace(v), 
 // gooFrontRoute maps a GET to a store view.
 func (s *Server) gooFrontRoute(c *gin.Context, path string) bool {
 	ctx := c.Request.Context()
-	s.gooCaptureAttribution(c)
+	s.gooDropAttribution(c)
 	v := c.Request.URL.Query()
 	paged := 1
 	if n := gooAtoi(v.Get("paged")); n > 1 {
@@ -814,7 +816,7 @@ func (s *Server) gooServeProduct(c *gin.Context, id int64) bool {
 		// WooCommerce's single-product template prints get_the_password_form() instead of the product
 		// until the visitor entered the password (wp-postpass cookie).
 		c.Header("Cache-Control", "no-cache, must-revalidate, max-age=0")
-		body = `<div class="woocommerce">` + s.passwordForm(p.Post, s.links(ctx)) + `</div>`
+		body = `<div class="woocommerce">` + s.passwordForm(ctx, p.Post, s.links(ctx)) + `</div>`
 	} else {
 		body = s.gooSingleProductHTML(c, p)
 		post.Excerpt = wp.StripTags(p.Post.Excerpt)
@@ -923,6 +925,7 @@ func (s *Server) gooTermLink(ctx context.Context, t *store.Term) string {
 }
 
 func (s *Server) gooTermLinkIn(ctx context.Context, t *store.Term) string {
+	noteUserNames(ctx, t.Name)
 	lb := s.links(ctx)
 	switch {
 	case t.Taxonomy == "product_cat":
@@ -1003,7 +1006,7 @@ func (s *Server) gooTplFuncs() template.FuncMap {
 		"country": gooCountryName,
 		"inc":     func(i int) int { return i + 1 },
 		"fdate": func(t time.Time) string {
-			return s.siteDate(t.In(s.loc()), s.settings.String("date_format"))
+			return s.siteDate(context.Background(), t.In(s.loc()), s.settings.String("date_format"))
 		},
 		"iso": func(t time.Time) string { return t.Format(time.RFC3339) },
 	}
@@ -1179,16 +1182,18 @@ func (s *Server) gooImageURLOf(ctx context.Context, a *store.Attachment, size st
 }
 
 // gooFrontFormatAddress is WC_Countries::get_formatted_address() in the default format.
-func gooFrontFormatAddress(a map[string]string) string {
+func gooFrontFormatAddress(ctx context.Context, a map[string]string) string {
 	if len(a) == 0 {
 		return ""
 	}
 	var lines []string
 	if n := strings.TrimSpace(a["first_name"] + " " + a["last_name"]); n != "" {
+		noteUserNames(ctx, n)
 		lines = append(lines, gooEsc(n))
 	}
 	for _, k := range []string{"company", "address_1", "address_2", "city"} {
 		if v := strings.TrimSpace(a[k]); v != "" {
+			noteUserNames(ctx, v)
 			lines = append(lines, gooEsc(v))
 		}
 	}

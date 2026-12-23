@@ -678,3 +678,35 @@ func forgedKey(k string) string {
 	}
 	return "0" + k[1:]
 }
+
+// The forum search does not need whole words or accents.
+func TestForumSearchPartsAndAccents(t *testing.T) {
+	fx := forumFrontStart(t, false)
+	mk := func(title, text string) int64 {
+		t.Helper()
+		tp, err := fx.srv.forumCreateTopic(fx.ctx, forumNewTopic{ForumID: fx.forum.ID, AuthorID: 1, Title: title, Content: "<p>" + text + "</p>"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return tp.ID
+	}
+	friends := mk("Selam arkadaşlar", "Yarın gelirim.")
+	bikes := mk("Fahrräder", "Alles über Räder")
+	for term, want := range map[string]int64{"arkadaş": friends, "arkadas": friends, "gelir": friends, "Fahrrad": bikes, "fahrrader": bikes, "uber": bikes,
+		"über räd": bikes, `"alles uber"`: bikes, "xyz": 0, "ar": 0, `"arkadas"`: 0} {
+		list, n, err := fx.srv.forumTopics(fx.ctx, forumTopicQuery{Search: term})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if want == 0 && n != 0 || want != 0 && (n != 1 || list[0].ID != want) {
+			t.Errorf("forum search %q found %d topics", term, n)
+		}
+		hits, _, err := fx.srv.forumActivity(fx.ctx, nil, term, 0, 1, 10)
+		if err != nil || (want != 0) != (len(hits) > 0) {
+			t.Errorf("forum search page %q: %d hits, %v", term, len(hits), err)
+		}
+	}
+	if code, page, _ := get(t, fx.admin, fx.base+"/wp-admin/forum?tab=moderation&s=arkadas"); code != http.StatusOK || !strings.Contains(page, "Selam arkadaşlar") {
+		t.Errorf("the moderation search misses the topic (%d)", code)
+	}
+}

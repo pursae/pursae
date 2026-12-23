@@ -14,6 +14,7 @@ import (
 	"path"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -270,16 +271,18 @@ func (s *Server) asIntegrityDaily(ctx context.Context) {
 	}
 	site := s.settings.String("blogname")
 	var b strings.Builder
-	fmt.Fprintf(&b, "The daily file integrity scan of %s found %d new issue(s):\n\n", site, len(fresh))
+	to := s.asAlertTo(st)
+	t := s.mailTextTo(ctx, to)
+	b.WriteString(t.F("The daily file integrity scan of %1$s found %2$s new issue(s):", site, strconv.Itoa(len(fresh))) + "\n\n")
 	for i, f := range fresh {
 		if i == 20 {
-			fmt.Fprintf(&b, "… and %d more.\n", len(fresh)-20)
+			b.WriteString(t.F("… and %s more.", strconv.Itoa(len(fresh)-20)) + "\n")
 			break
 		}
 		fmt.Fprintf(&b, "- [%s, %s] %s: %s\n", f.Area, f.Kind, f.Path, f.Detail)
 	}
-	fmt.Fprintf(&b, "\nReview them in Pursae Security › Integrity:\n%s\n", strings.TrimRight(s.settings.String("home"), "/")+"/wp-admin/admin?page="+asSlug+"-integrity")
-	s.sendMail(ctx, mail.Message{To: []string{s.asAlertTo(st)}, Subject: "[" + site + "] File integrity scan: new findings", Body: b.String()})
+	fmt.Fprintf(&b, "\n%s\n%s\n", t.T("Review them in Pursae Security › Integrity:"), strings.TrimRight(s.settings.String("home"), "/")+"/wp-admin/admin?page="+asSlug+"-integrity")
+	s.sendMail(ctx, mail.Message{To: []string{to}, Subject: t.F("[%s] File integrity scan: new findings", site), Body: b.String()})
 }
 
 // asIntegrityPage is the Integrity screen: the last report and "Scan now".

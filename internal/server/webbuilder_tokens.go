@@ -95,16 +95,39 @@ func wbTokenValue(kind, v string) (string, bool) {
 var wbTokenVarRE = regexp.MustCompile(`^var\(--wb-color-[a-z][a-z0-9-]{0,31}\)$`)
 
 var (
-	wbTokenHexRE   = regexp.MustCompile(`^#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$`)
-	wbTokenFuncRE  = regexp.MustCompile(`^(?:rgb|rgba|hsl|hsla)\(\s*[0-9.]+(?:deg|%)?(?:\s*[,\s/]\s*[0-9.]+%?){2,3}\s*\)$`)
-	wbTokenFontRE  = regexp.MustCompile(`^[A-Za-z0-9 ,'"_-]{1,120}$`)
-	wbTokenNamedRE = regexp.MustCompile(`^[a-zA-Z]{3,24}$`)
+	wbTokenHexRE  = regexp.MustCompile(`^#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$`)
+	wbTokenFuncRE = regexp.MustCompile(`^(?:rgb|rgba|hsl|hsla)\(\s*[0-9.]+(?:deg|%)?(?:\s*[,\s/]\s*[0-9.]+%?){2,3}\s*\)$`)
+	wbTokenFontRE = regexp.MustCompile(`^[A-Za-z0-9 ,'"_-]{1,120}$`)
 )
 
-// wbTokenColor returns v when it is a safe CSS colour (hex, rgb/hsl function or a colour keyword).
+// wbColorNames are CSS's named colours, transparent and currentcolor.
+var wbColorNames = func() map[string]bool {
+	out := map[string]bool{}
+	for n := range strings.FieldsSeq(`
+	aliceblue antiquewhite aqua aquamarine azure beige bisque black blanchedalmond blue blueviolet brown
+	burlywood cadetblue chartreuse chocolate coral cornflowerblue cornsilk crimson cyan darkblue darkcyan
+	darkgoldenrod darkgray darkgreen darkgrey darkkhaki darkmagenta darkolivegreen darkorange darkorchid
+	darkred darksalmon darkseagreen darkslateblue darkslategray darkslategrey darkturquoise darkviolet deeppink
+	deepskyblue dimgray dimgrey dodgerblue firebrick floralwhite forestgreen fuchsia gainsboro ghostwhite gold
+	goldenrod gray green greenyellow grey honeydew hotpink indianred indigo ivory khaki lavender lavenderblush
+	lawngreen lemonchiffon lightblue lightcoral lightcyan lightgoldenrodyellow lightgray lightgreen lightgrey
+	lightpink lightsalmon lightseagreen lightskyblue lightslategray lightslategrey lightsteelblue lightyellow
+	lime limegreen linen magenta maroon mediumaquamarine mediumblue mediumorchid mediumpurple mediumseagreen
+	mediumslateblue mediumspringgreen mediumturquoise mediumvioletred midnightblue mintcream mistyrose moccasin
+	navajowhite navy oldlace olive olivedrab orange orangered orchid palegoldenrod palegreen paleturquoise
+	palevioletred papayawhip peachpuff peru pink plum powderblue purple rebeccapurple red rosybrown royalblue
+	saddlebrown salmon sandybrown seagreen seashell sienna silver skyblue slateblue slategray slategrey snow
+	springgreen steelblue tan teal thistle tomato turquoise violet wheat white whitesmoke yellow yellowgreen
+	transparent currentcolor`) {
+		out[n] = true
+	}
+	return out
+}()
+
+// wbTokenColor returns v when it is a safe CSS colour (hex, rgb/hsl function or a colour name).
 func wbTokenColor(v string) (string, bool) {
 	v = strings.TrimSpace(v)
-	if wbTokenHexRE.MatchString(v) || wbTokenFuncRE.MatchString(v) || wbTokenNamedRE.MatchString(v) {
+	if wbTokenHexRE.MatchString(v) || wbTokenFuncRE.MatchString(v) || wbColorNames[strings.ToLower(v)] {
 		return v, true
 	}
 	return "", false
@@ -145,6 +168,40 @@ func wbSanitizeTokens(in wbTokens) wbTokens {
 	return out
 }
 
+// wbTokenError is what is wrong with the values somebody wants to store: the first one that is not what its
+// field holds, with the field's name ("" for none). wbSanitizeTokens would drop it without a word.
+func wbTokenError(in wbTokens) (field, value string, color bool) {
+	for _, k := range wbTokenColors {
+		if v := strings.TrimSpace(in.Colors[k]); v != "" {
+			if _, ok := wbTokenColor(v); !ok {
+				return "--wb-color-" + k, v, true
+			}
+		}
+	}
+	for _, k := range slices.Sorted(maps.Keys(in.Palette)) {
+		if v := strings.TrimSpace(in.Palette[k]); v != "" {
+			if _, ok := wbTokenColor(v); !ok {
+				return "--wb-color-" + k, v, true
+			}
+		}
+	}
+	for _, k := range wbTokenFonts {
+		if v := strings.TrimSpace(in.Fonts[k]); v != "" {
+			if _, ok := wbTokenFont(v); !ok {
+				return "--wb-font-" + k, v, false
+			}
+		}
+	}
+	for _, d := range wbTokenSpecs {
+		if v := strings.TrimSpace(in.Values[d.Key]); v != "" {
+			if _, ok := wbTokenValue(d.Kind, v); !ok {
+				return "--wb-" + d.Key, v, d.Kind == "color"
+			}
+		}
+	}
+	return "", "", false
+}
+
 // wbSiteTokens is the stored tokens (always sanitized, never nil maps).
 func (s *Server) wbSiteTokens() wbTokens {
 	var t wbTokens
@@ -152,6 +209,18 @@ func (s *Server) wbSiteTokens() wbTokens {
 		_ = json.Unmarshal([]byte(raw), &t)
 	}
 	return wbSanitizeTokens(t)
+}
+
+// wbLiveTokens is what pages and the canvas get: the stored tokens, with the site style's brand colour
+// as Primary while Primary has no value of its own (one brand colour, not two).
+func (s *Server) wbLiveTokens() wbTokens {
+	t := s.wbSiteTokens()
+	if st := s.wbSiteStyle(); t.Colors["primary"] == "" && st != nil {
+		if v, ok := wbTokenColor(st.Brand); ok {
+			t.Colors["primary"] = v
+		}
+	}
+	return t
 }
 
 // wbTokenRules is the tokens' own CSS: the variables, the global text, link and button styles and the
@@ -353,7 +422,7 @@ const wbRegionCSS = `<style id="wb-regions">
 .wb-part-header.wb-part-sticky{position:sticky;top:0;z-index:40}
 .wb-part-header.wb-part-overlay{position:absolute;left:0;right:0;top:0;z-index:40}
 .wb-part-header.wb-part-overlay.wb-part-sticky{position:fixed}
-.wb-part-overlay>.wb-page>*{background-color:transparent!important;background-image:none!important;box-shadow:none!important}
+.wb-part-overlay>.wb-page>*,.wb-part-overlay>[data-wb-design]>.wb-page>*{background-color:transparent!important;background-image:none!important;box-shadow:none!important}
 .admin-bar .wb-part-sticky,.admin-bar .wb-part-overlay{top:32px}
 @media screen and (max-width:782px){.admin-bar .wb-part-sticky,.admin-bar .wb-part-overlay{top:46px}}
 body.wb-foot-bottom{min-height:100vh;display:flex;flex-direction:column}

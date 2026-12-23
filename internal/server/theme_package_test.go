@@ -6,6 +6,8 @@ import (
 	"context"
 	"errors"
 	"html"
+	"image"
+	"image/png"
 	"io"
 	"io/fs"
 	"mime/multipart"
@@ -651,5 +653,59 @@ func TestThemeUpdateNeedsUpdateThemes(t *testing.T) {
 	installer.Caps["update_themes"] = true
 	if _, err := s.installThemePackage(ctx, themeVersionArchive(t, "1.1.0")); err != nil {
 		t.Fatalf("update with update_themes: %v", err)
+	}
+}
+
+// TestThemeGuideExamples installs the theme of docs/developer/themes/your-first-theme.md, made from the
+// code blocks of the page, and reads the theme.json of theme-json.md.
+func TestThemeGuideExamples(t *testing.T) {
+	blocks := func(file, lang string) []string {
+		t.Helper()
+		page, err := os.ReadFile("../../docs/developer/themes/" + file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var out []string
+		for _, part := range strings.Split(string(page), "```"+lang+"\n")[1:] {
+			code, _, _ := strings.Cut(part, "```")
+			out = append(out, code)
+		}
+		if len(out) == 0 {
+			t.Fatalf("%s has no %s block", file, lang)
+		}
+		return out
+	}
+	html := blocks("your-first-theme.md", "html")
+	if len(html) < 2 {
+		t.Fatalf("the guide shows %d templates", len(html))
+	}
+	var shot bytes.Buffer
+	if err := png.Encode(&shot, image.NewRGBA(image.Rect(0, 0, 4, 3))); err != nil {
+		t.Fatal(err)
+	}
+	header, footer, ok := strings.Cut(html[1], `{{define "footer"}}`)
+	if !ok {
+		t.Fatal("the guide's second template block has no footer part")
+	}
+	files := map[string][]byte{
+		"theme.json": []byte(blocks("your-first-theme.md", "json")[0]), "templates/index.html": []byte(html[0]),
+		"templates/header.html": []byte(header), "templates/footer.html": []byte(`{{define "footer"}}` + footer),
+		"assets/style.css": []byte("body{margin:0}"), "assets/screenshot.png": shot.Bytes(),
+	}
+	t.Setenv("PURSAE_THEMES_DIR", t.TempDir())
+	ts, c, srv := testServerBuilderOff(t)
+	installAndLogin(t, ts, c)
+	th, err := srv.installThemePackage(context.Background(), zipFiles(t, files))
+	if err != nil {
+		t.Fatalf("the guide's theme does not install: %v", err)
+	}
+	if err := srv.switchTheme(context.Background(), th.Slug); err != nil {
+		t.Fatal(err)
+	}
+	if code, body, _ := get(t, c, ts.URL+"/"); code != http.StatusOK || !strings.Contains(body, `id="main" class="site-main"`) {
+		t.Fatalf("front page with the guide's theme: %d %s", code, body)
+	}
+	if _, err := parseThemeManifest([]byte(blocks("theme-json.md", "json")[0])); err != nil {
+		t.Errorf("the example of theme-json.md is refused: %v", err)
 	}
 }

@@ -16,7 +16,6 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/jackc/pgx/v5"
 
-	"wpgo/internal/db"
 	"wpgo/internal/store"
 	"wpgo/internal/wp"
 )
@@ -223,6 +222,7 @@ var forumAdminMessages = map[string]string{
 	"member_role":      "Forum role updated.",
 	"member_points":    "Points adjusted.",
 	"member_blocked":   "Member blocked.",
+	"member_spam_all":  "Member blocked. Their posts are in the spam.",
 	"member_unblocked": "Member unblocked.",
 	"member_verified":  "Email address marked as verified.",
 }
@@ -542,16 +542,25 @@ var forumAdminViews = []struct{ Key, Label string }{
 func forumAdminViewSQL(view string) string {
 	switch view {
 	case "pending":
-		return "p.status = 'pending' AND " + forumNotSpam("p")
+		return forumPendingSQL()
 	case "spam":
 		return "p.status = 'trash' AND coalesce(p.meta->>'" + forumMetaSpam + "','') = 'true'"
 	case "trash":
 		return "p.status = 'trash' AND " + forumNotSpam("p")
-	case "reported": // v0.2.5: members reported it and no moderator has dealt with it yet
-		return "p.status IN ('publish','pending') AND " + forumNotSpam("p") +
-			" AND EXISTS (SELECT 1 FROM forum_reports fr WHERE fr.post_id = p.id AND fr.status = 'open')"
+	case "reported":
+		return forumReportedSQL()
 	}
 	return "p.status IN ('publish','pending') AND " + forumNotSpam("p")
+}
+
+// forumPendingSQL is the condition of a post (alias p) that is held for approval.
+func forumPendingSQL() string { return "p.status = 'pending' AND " + forumNotSpam("p") }
+
+// forumReportedSQL is the condition of a post (alias p) that members reported and no moderator has dealt
+// with yet (v0.2.5).
+func forumReportedSQL() string {
+	return "p.status IN ('publish','pending') AND " + forumNotSpam("p") +
+		" AND EXISTS (SELECT 1 FROM forum_reports fr WHERE fr.post_id = p.id AND fr.status = 'open')"
 }
 
 // forumAdminBulk are the bulk actions offered in each filter.
@@ -730,8 +739,7 @@ func (s *Server) forumAdminModeration(c *gin.Context, d *forumAdminData, notices
 	args := []any{}
 	cond := "p.type IN ('topic','reply') AND " + forumAdminViewSQL(view)
 	if search != "" {
-		args = append(args, search)
-		cond += " AND " + db.MatchSQL("p.search", db.WebQuerySQL(store.FoldedArgSQL("$1"))) // folded like posts.search (migration 0105)
+		cond += " AND " + forumSearchSQL(search, func(v any) string { args = append(args, v); return "$" + strconv.Itoa(len(args)) })
 	}
 	var total int
 	if err := s.store.Pool.QueryRow(ctx, `SELECT count(*) FROM posts p WHERE `+cond, args...).Scan(&total); err != nil {
@@ -800,7 +808,7 @@ func (s *Server) forumAdminModeration(c *gin.Context, d *forumAdminData, notices
 	for _, r := range recs {
 		it := forumAdminItem{ID: r.id, IsTopic: r.typ == "topic", Status: r.status, Spam: r.spam, IP: r.ip, ForumTitle: r.forum,
 			Author: authors[r.author], ISO: r.at.UTC().Format(time.RFC3339),
-			Date: wp.FormatDate(r.at.In(loc), dateFmt) + " at " + wp.FormatDate(r.at.In(loc), timeFmt)}
+			Date: s.adminStamp(c, r.at.In(loc), dateFmt, timeFmt)}
 		if it.IsTopic {
 			it.Title = r.title
 			it.TopicID = r.id
@@ -902,6 +910,9 @@ func (s *Server) forumAdminSettings(c *gin.Context, d *forumAdminData) bool {
 			st.RequireRules = c.PostForm("require_rules") == "1"
 			st.OnlineMinutes, _ = strconv.Atoi(strings.TrimSpace(c.PostForm("online_minutes")))
 			st.Notify = c.PostForm("notify") == "1"
+			if c.PostForm("v090") != "" {
+				st.NotifyMods, st.Digest = c.PostForm("notify_mods") == "1", c.PostForm("digest") == "1"
+			}
 			st.OGImage = c.PostForm("og_image")
 		}
 		st.GoogleClientSecret = "" // keep the stored secret
@@ -1017,11 +1028,11 @@ func (s *Server) forumAdminOverview(c *gin.Context, d *forumAdminData) bool {
 	if top >= 2 {
 		d.ChartMid = top / 2
 	}
-	tip := s.__(c, "%s: %d new members, %d topics, %d replies")
+	cat, tip := s.catalog(c), s.__(c, "%s: %d new members, %d topics, %d replies")
 	for i, day := range o.Days {
 		d.Chart = append(d.Chart, forumAdminBar{
-			Label:   wp.FormatDate(day.Date, "M j"),
-			Title:   fmt.Sprintf(tip, wp.FormatDate(day.Date, "F j"), day.Members, day.Topics, day.Replies),
+			Label:   cat.Text(wp.FormatDate(day.Date, "M j")),
+			Title:   fmt.Sprintf(tip, cat.Text(wp.FormatDate(day.Date, "F j")), day.Members, day.Topics, day.Replies),
 			Members: day.Members, Topics: day.Topics, Replies: day.Replies,
 			MembersPct: forumAdminPct(day.Members, top), TopicsPct: forumAdminPct(day.Topics, top), RepliesPct: forumAdminPct(day.Replies, top),
 			Tick: (len(o.Days)-1-i)%7 == 0, Today: i == len(o.Days)-1,
@@ -1069,6 +1080,7 @@ var forumAdminMemberDone = map[string][2]string{
 	"verify":           {"%d member marked as verified.", "%d members marked as verified."},
 	"block":            {"%d member blocked.", "%d members blocked."},
 	"unblock":          {"%d member unblocked.", "%d members unblocked."},
+	"spam_all":         {"%d member blocked. Their posts are in the spam.", "%d members blocked. Their posts are in the spam."},
 	"award":            {"Badge awarded to %d member.", "Badges awarded to %d members."},
 	"revoke":           {"Badge taken back from %d member.", "Badges taken back from %d members."},
 	"role_participant": {"%d member is now a Forum Participant.", "%d members are now Forum Participants."},
@@ -1267,6 +1279,8 @@ func (s *Server) forumAdminMemberApply(ctx context.Context, actor *store.User, o
 		switch op {
 		case "block", "unblock":
 			err = s.forumSetBlocked(ctx, actor, id, op == "block")
+		case "spam_all":
+			err = s.forumSpamMember(ctx, actor, id)
 		case "role_participant":
 			err = s.forumSetForumRole(ctx, actor, id, forumRoleParticipant)
 		case "role_moderator":
@@ -1358,7 +1372,7 @@ func (s *Server) forumAdminMembers(c *gin.Context, d *forumAdminData, notices *[
 			return false
 		}
 		id, _ := strconv.ParseInt(c.Query("user"), 10, 64)
-		if (op != "verify" && op != "block" && op != "unblock") || id <= 0 {
+		if (op != "verify" && op != "block" && op != "unblock" && op != "spam_all") || id <= 0 {
 			back()
 			return false
 		}
@@ -1432,7 +1446,7 @@ func (s *Server) forumAdminMembers(c *gin.Context, d *forumAdminData, notices *[
 	for _, m := range list {
 		d.MemberRows = append(d.MemberRows, s.forumAdminMemberRowOf(c, d, m, names, state))
 	}
-	d.Bulk = []forumAdminOpt{{"verify", "Mark as verified"}, {"block", "Block"}, {"unblock", "Unblock"}}
+	d.Bulk = []forumAdminOpt{{"verify", "Mark as verified"}, {"block", "Block members"}, {"unblock", "Unblock"}, {"spam_all", "Block and remove all posts"}}
 	if d.IsAdmin {
 		d.Bulk = append(d.Bulk, forumAdminOpt{"award", "Award badge"}, forumAdminOpt{"revoke", "Take back badge"},
 			forumAdminOpt{"role_participant", "Set role: Forum Participant"}, forumAdminOpt{"role_moderator", "Set role: Forum Moderator"})
@@ -1510,8 +1524,13 @@ func (s *Server) forumAdminMemberRowOf(c *gin.Context, d *forumAdminData, m *for
 		if m.Blocked {
 			r.Actions = append(r.Actions, act("unblock", "Unblock"))
 		} else {
-			a := act("block", "Block")
+			a := act("block", "Block member")
 			a.Confirm = "Block this member? They can still read and sign in, but cannot post."
+			r.Actions = append(r.Actions, a)
+		}
+		if m.Topics+m.Replies > 0 {
+			a := act("spam_all", "Block and remove all posts")
+			a.Confirm = "Block this member and mark all their topics and replies as spam? You can bring posts back under Moderation › Spam."
 			r.Actions = append(r.Actions, a)
 		}
 	}
@@ -1597,6 +1616,9 @@ func (s *Server) forumAdminMemberPost(c *gin.Context, d *forumAdminData) {
 	case "block", "unblock":
 		err = s.forumSetBlocked(ctx, u, target.ID, do == "block")
 		msg = map[bool]string{true: "member_blocked", false: "member_unblocked"}[do == "block"]
+	case "spam_all":
+		err = s.forumSpamMember(ctx, u, target.ID)
+		msg = "member_spam_all"
 	case "verify":
 		err = s.forumVerifyMembers(ctx, target.ID)
 		msg = "member_verified"

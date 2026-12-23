@@ -171,6 +171,7 @@ func (s *Server) themesDir() string {
 // shared by every Server in the process, so the packages registered before are dropped first. A
 // broken package is logged and skipped.
 func (s *Server) loadThemePackages() {
+	s.themesUnread = false
 	if s.sandbox == nil { // a theme-preview sandbox keeps its packages to itself (theme_preview.go)
 		for _, t := range packageThemes() {
 			unregisterTheme(t.Slug)
@@ -426,6 +427,7 @@ type themeInstallCard struct {
 	// Library themes.
 	Library              bool
 	Style, CategoryLabel string
+	Builder              bool   // its pages and templates open in Pursae Web Builder
 	DemoURL              string // Install & Import Demo
 	UpdateURL            string // an older version is installed
 	NewVersion           string
@@ -531,7 +533,7 @@ func (s *Server) themeInstall(c *gin.Context) {
 			}
 			cd := themeInstallCard{Name: m.Name, Author: m.Author, Slug: m.Slug, Description: m.Description, Version: m.Version,
 				Screenshot: libraryScreenshotURL(m),
-				Library:    true, Style: m.Style, CategoryLabel: themeCategoryLabel(m.Category), Package: true}
+				Library:    true, Style: m.Style, CategoryLabel: themeCategoryLabel(m.Category), Package: true, Builder: m.WebBuilder != "" && s.wbOn()}
 			if canPreview(u, true) {
 				cd.DemoPreviewURL = previewURL(m.Slug, false)
 			}
@@ -625,7 +627,20 @@ func (s *Server) themeInstallAction(c *gin.Context) {
 		s.denyNonce(c)
 		return
 	}
-	res, err := s.installNativeTheme(c.Request.Context(), currentUser(c), slug, c.Query("demo") == "1")
+	// Install & Import Demo installs the theme and asks before it changes the site (themeDemoConfirm).
+	demo := c.Query("demo") == "1"
+	if demo {
+		if u := currentUser(c); !u.Can("switch_themes", nil) || !u.Can("import", nil) {
+			demo = false
+		} else if lt := s.libraryTheme(c.Request.Context(), slug); lt == nil || lt.Manifest.Demo == "" {
+			demo = false
+		}
+		if !demo {
+			c.Redirect(http.StatusFound, "/wp-admin/theme-install?error="+url.QueryEscape(errNativeThemeNoDemo.Error()))
+			return
+		}
+	}
+	res, err := s.installNativeTheme(c.Request.Context(), currentUser(c), slug, nil)
 	if err != nil {
 		msg := err.Error()
 		if !errors.Is(err, errNativeThemeNotFound) && !errors.Is(err, errNativeThemeNoDemo) {
@@ -635,10 +650,8 @@ func (s *Server) themeInstallAction(c *gin.Context) {
 		return
 	}
 	switch {
-	case res.DemoErr != nil:
-		c.Redirect(http.StatusFound, "/wp-admin/themes?activated=true&error="+url.QueryEscape("The demo content could not be imported: "+res.DemoErr.Error()))
-	case res.Demo != nil:
-		c.Redirect(http.StatusFound, "/wp-admin/themes?activated=true&"+res.Demo.query())
+	case demo:
+		c.Redirect(http.StatusFound, "/wp-admin/themes?action=import-demo&stylesheet="+url.QueryEscape(slug)+"&_wpnonce="+s.nonce(c, "import-demo_"+slug))
 	case res.Result == "updated":
 		c.Redirect(http.StatusFound, "/wp-admin/themes?updated="+url.QueryEscape(slug))
 	default:
@@ -664,8 +677,9 @@ type nativeThemeInstall struct {
 // (Pursae Manager, or PURSAE_THEME_LIBRARY_DIR) is downloaded by the site and installed or updated
 // through the package installer; with demo, the theme is then activated and given its demo content.
 // The caller checked install_themes; demo also needs switch_themes and import, checked here before
-// anything is installed.
-func (s *Server) installNativeTheme(ctx context.Context, u *store.User, slug string, demo bool) (*nativeThemeInstall, error) {
+// anything is installed. use is nil without demo.
+func (s *Server) installNativeTheme(ctx context.Context, u *store.User, slug string, use *demoChoices) (*nativeThemeInstall, error) {
+	demo := use != nil
 	if t := themeBySlug(slug); t != nil && t.Package == nil {
 		if demo {
 			return nil, errNativeThemeNoDemo // bundled themes carry no demo content
@@ -706,7 +720,7 @@ func (s *Server) installNativeTheme(ctx context.Context, u *store.User, slug str
 			return nil, err
 		}
 	}
-	res.Demo, res.DemoErr = s.importThemeDemo(ctx, u.ID, res.Theme)
+	res.Demo, res.DemoErr = s.importThemeDemoWith(ctx, u.ID, res.Theme, *use)
 	if res.DemoErr != nil {
 		res.Demo = nil
 	}

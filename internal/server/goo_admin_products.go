@@ -16,7 +16,6 @@ import (
 
 	"wpgo/internal/links"
 	"wpgo/internal/store"
-	"wpgo/internal/wp"
 )
 
 // Goocommerce's catalog admin screens: Products list, the product editor (Product data box with
@@ -406,7 +405,7 @@ func (s *Server) gooProductRows(c *gin.Context, products []*gooProduct) []gooPro
 			r.DateLabel = "Last Modified"
 			t = post.ModifiedAt.In(loc)
 		}
-		r.DateValue = wp.FormatDate(t, "Y/m/d") + " at " + wp.FormatDate(t, "g:i a")
+		r.DateValue = s.adminStamp(c, t, "Y/m/d", "g:i a")
 		classes := []string{"iedit", "level-0", "post-" + id, "type-product", "status-" + p.Status, "hentry", "product-type-" + p.Type}
 		for _, ct := range cats[p.ID] {
 			classes = append(classes, "product_cat-"+ct.Slug)
@@ -815,7 +814,18 @@ func (s *Server) gooProductsBulk(c *gin.Context, action string) {
 		if !gooCanProduct(u, "delete", p.Post) {
 			continue
 		}
-		if s.gooTrashAction(ctx, p, action) == nil {
+		act := action
+		if c.Query("doaction") == "undo" { // back as it was, not as a draft (untrash in admin_posts.go)
+			switch p.Post.TrashedStatus {
+			case "publish", "future", "private":
+				if u.Can("publish_products", nil) {
+					act = "undo"
+				}
+			default:
+				act = "undo"
+			}
+		}
+		if s.gooTrashAction(ctx, p, act) == nil {
 			n++
 			done = append(done, itoa64(id))
 		}
@@ -842,6 +852,8 @@ func (s *Server) gooTrashAction(ctx context.Context, p *gooProduct, action strin
 		err = s.store.TrashPost(ctx, p.ID)
 	case "untrash":
 		err = s.store.UntrashPost(ctx, p.ID)
+	case "undo":
+		err = s.store.UndoTrash(ctx, p.ID)
 	case "delete":
 		if gooSubsVariableLike(p.Type) {
 			if vars, verr := s.gooVariations(ctx, p.ID, true); verr == nil {
@@ -857,7 +869,7 @@ func (s *Server) gooTrashAction(ctx context.Context, p *gooProduct, action strin
 	if err == nil {
 		s.afterPostSave(ctx, p.Post)
 		s.gooPurgeProduct(ctx, p)
-		if action == "untrash" {
+		if action == "untrash" || action == "undo" {
 			s.gooWebhookProduct(ctx, "product.restored", p.ID)
 		} else {
 			s.gooWebhookFire(ctx, "product.deleted", p.ID, map[string]any{"id": p.ID})
@@ -895,10 +907,10 @@ func (s *Server) gooBulkEditProduct(c *gin.Context, p *gooProduct) error {
 		}
 	}
 	if val("change_weight") != "" {
-		p.Weight = val("_weight")
+		p.Weight = s.gooTypedPlain(val("_weight"), p.Weight)
 	}
 	if val("change_dimensions") != "" {
-		p.Length, p.Width, p.Height = val("_length"), val("_width"), val("_height")
+		p.Length, p.Width, p.Height = s.gooTypedPlain(val("_length"), p.Length), s.gooTypedPlain(val("_width"), p.Width), s.gooTypedPlain(val("_height"), p.Height)
 	}
 	if set("_shipping_class") && val("_shipping_class") != "_no_shipping_class" {
 		id, _ := strconv.ParseInt(val("_shipping_class"), 10, 64)

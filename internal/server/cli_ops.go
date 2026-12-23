@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 
 	"wpgo/internal/cli"
 	"wpgo/internal/coreupdate"
@@ -473,7 +474,7 @@ func cronRunFinished(status string, runAt, mark time.Time) (finished, ok bool) {
 // --- db -----------------------------------------------------------------------------
 
 func registerOpsDBCLI(r *cli.Registry, e *cliEnv) {
-	r.Noun("db", "Inspect the PostgreSQL database and apply migrations.")
+	r.Noun("db", "Inspect the database and apply migrations.")
 
 	r.Add(cli.Command{
 		Path:  "db migrate",
@@ -704,8 +705,10 @@ func registerOpsDBCLI(r *cli.Registry, e *cliEnv) {
 			}
 			defer rows.Close()
 			var names []string
+			var isDate []bool
 			for _, fd := range rows.FieldDescriptions() {
 				names = append(names, fd.Name)
+				isDate = append(isDate, fd.DataTypeOID == pgtype.DateOID)
 			}
 			names = uniqueColumnNames(names)
 			var out []cli.Row
@@ -717,6 +720,9 @@ func registerOpsDBCLI(r *cli.Registry, e *cliEnv) {
 				row := cli.Row{}
 				for i, v := range vals {
 					if i < len(names) {
+						if t, ok := v.(time.Time); ok && isDate[i] {
+							v = t.Format(time.DateOnly)
+						}
 						row[names[i]] = sqlCLIValue(v)
 					}
 				}
@@ -831,9 +837,12 @@ func uniqueColumnNames(names []string) []string {
 }
 
 // sqlCLIValue turns a pgx result value into something the formatters print well: bytea as \x…
-// hex like psql, UUIDs as text, numeric and interval through their SQL text.
+// hex like psql, UUIDs as text, numeric and interval through their SQL text, times with their zone
+// (RFC 3339) in every format: a bare clock reading does not say which moment the row holds.
 func sqlCLIValue(v any) any {
 	switch x := v.(type) {
+	case time.Time:
+		return x.Format(time.RFC3339Nano)
 	case []byte:
 		return `\x` + hex.EncodeToString(x)
 	case [16]byte:

@@ -66,9 +66,9 @@ func TestHelloPursaeRegistration(t *testing.T) {
 		t.Errorf("body classes with parts: %v", got)
 	}
 
-	// Assets: a small stylesheet, the editor style and a 1200x900 screenshot; no foreign brand.
+	// Assets: a small stylesheet (it also styles the site's own posts, pages, comments and search), the editor style and a 1200x900 screenshot; no foreign brand.
 	css, err := os.ReadFile("../../web/themes/hello-pursae/assets/style.css")
-	if err != nil || len(css) > 5000 || !bytes.Contains(css, []byte("Theme Name: Hello Pursae")) {
+	if err != nil || len(css) > 12000 || !bytes.Contains(css, []byte("Theme Name: Hello Pursae")) {
 		t.Errorf("style.css: %d bytes, %v", len(css), err)
 	}
 	// Every rule sits in the low "hello-pursae" layer, so the builder's layered Tailwind CSS (its
@@ -286,7 +286,7 @@ func TestHelloPursaeSwitching(t *testing.T) {
 	if code, b, _ := get(t, anon, purl); code != http.StatusOK || !strings.Contains(b, `<h1 class="entry-title">Hello Post</h1>`) {
 		t.Errorf("single post: %d", code)
 	}
-	if code, b, _ := get(t, anon, base+"/no-such-page-at-all/"); code != http.StatusNotFound || !strings.Contains(b, "The page can&rsquo;t be found.") {
+	if code, b, _ := get(t, anon, base+"/no-such-page-at-all/"); code != http.StatusNotFound || !strings.Contains(b, "The page can’t be found.") {
 		t.Errorf("404: %d", code)
 	}
 	// Appearance › Menus offers the theme's locations.

@@ -111,7 +111,11 @@
 </div>
 <div class="upd-card upd-card--translations">
 <h2>Translations</h2>
-<p>Your translations are all up to date.</p>
+{{if .MissingLanguages}}<form method="post" action="/wp-admin/update-core?action=do-translation-upgrade" name="upgrade-translations" class="upgrade">
+<input type="hidden" name="_wpnonce" value="{{.Nonce}}" />
+<p><span>The language pack is missing on this server, so part of the site and the admin is in English:</span> <strong translate="no">{{.MissingLanguages}}</strong></p>
+<p><input class="button button-primary" type="submit" value="Install Translations" name="upgrade" /></p>
+</form>{{else}}<p>Your translations are all up to date.</p>{{end}}
 </div>
 </div>
 {{end}}{{template "admin-footer" .}}{{end}}
@@ -173,8 +177,9 @@
 
 {{define "admin/options-security"}}{{template "admin-header" .}}{{with .Data}}
 <div class="wrap">
-<h1>Security Settings</h1>
+<h1>Script Security (Advanced)</h1>
 {{template "notices" $}}
+<p>Most sites can leave this screen as it is. Sign-in protection, passwords and two-factor codes are elsewhere: {{if .SecurityOn}}<a href="/wp-admin/admin?page=adminsecgo-settings">Pursae Security</a>{{else}}<a href="/wp-admin/plugin-install?tab=pursae">switch on the Pursae Security plugin</a>{{end}}.</p>
 <form method="post" action="/wp-admin/options-security" novalidate="novalidate">
 <input type="hidden" name="_wpnonce" value="{{.Nonce}}" />
 <h2 class="title">Script Content Security Policy</h2>
@@ -309,11 +314,11 @@
 <div class="wrap">
 <h1>Tools</h1>
 {{template "notices" .}}
-<div class="card"><h2 class="title">{{if not $.Theme.Modern}}<span class="dashicons dashicons-migrate" aria-hidden="true"></span>{{end}}Import and export</h2><p>Move content between WordPress sites and Pursae with the standard WordPress eXtended RSS (WXR) format.</p>
-<p><a class="button" href="/wp-admin/import">Import</a> <a class="button" href="/wp-admin/export">Export</a></p></div>
-<div class="card"><h2 class="title">{{if not $.Theme.Modern}}<span class="dashicons dashicons-heart" aria-hidden="true"></span>{{end}}Site Health</h2><p>Check the status of the binary, the database, uploads, cache and plugin sandbox.</p><p><a class="button" href="/wp-admin/site-health">Open Site Health</a></p></div>
+{{$import := $.User.Can "import" nil}}{{$export := $.User.Can "export" nil}}{{$manage := $.User.Can "manage_options" nil}}{{if or $import $export}}<div class="card"><h2 class="title">{{if not $.Theme.Modern}}<span class="dashicons dashicons-migrate" aria-hidden="true"></span>{{end}}Import and export</h2><p>Move content between WordPress sites and Pursae with the standard WordPress eXtended RSS (WXR) format.</p>
+<p>{{if $import}}<a class="button" href="/wp-admin/import">Import</a>{{end}} {{if $export}}<a class="button" href="/wp-admin/export">Export</a>{{end}}</p></div>{{end}}
+{{if $manage}}<div class="card"><h2 class="title">{{if not $.Theme.Modern}}<span class="dashicons dashicons-heart" aria-hidden="true"></span>{{end}}Site Health</h2><p>Check the status of the binary, the database, uploads, cache and plugin sandbox.</p><p><a class="button" href="/wp-admin/site-health">Open Site Health</a></p></div>
 <div class="card"><h2 class="title">{{if not $.Theme.Modern}}<span class="dashicons dashicons-clock" aria-hidden="true"></span>{{end}}Scheduled Actions</h2><p>See queued, running and failed background jobs (mail, cron events, imports) with their last error, and retry or delete them.</p><p><a class="button" href="/wp-admin/scheduled-actions">Open Scheduled Actions</a></p></div>
-<div class="card"><h2 class="title">{{if not $.Theme.Modern}}<span class="dashicons dashicons-performance" aria-hidden="true"></span>{{end}}Page cache</h2><p>Purge or warm the Pursae Cache.</p><p><a class="button" href="/wp-admin/admin?page=wpgo-cache-toolbox">Cache Toolbox</a></p></div>
+<div class="card"><h2 class="title">{{if not $.Theme.Modern}}<span class="dashicons dashicons-performance" aria-hidden="true"></span>{{end}}Page cache</h2><p>Purge or warm the Pursae Cache.</p><p><a class="button" href="/wp-admin/admin?page=wpgo-cache-toolbox">Cache Toolbox</a></p></div>{{end}}
 {{with .Data}}{{if .CanPrune}}<div class="card" id="revisions-cleanup"><h2 class="title">{{if not $.Theme.Modern}}<span class="dashicons dashicons-backup" aria-hidden="true"></span>{{end}}Revisions</h2>
 <p>{{.Total}} revision(s) are stored. {{if .Unlimited}}Posts keep every revision (PURSAE_POST_REVISIONS is negative).{{else}}Each post keeps its newest {{.Keep}} revisions when it is saved.{{end}} {{if .Excess}}{{.Excess}} older revision(s) can be deleted.{{else}}No post is over the number below.{{end}}</p>
 <form method="post" action="/wp-admin/tools"><input type="hidden" name="_wpnonce" value="{{.Nonce}}">
@@ -357,7 +362,7 @@
 			<td>
 				<form method="post" action="/wp-admin/options-privacy">
 					<input type="hidden" name="action" value="set-privacy-page" />
-					<select name="page_for_privacy_policy" id="page_for_privacy_policy"><option value="0">&mdash; Select &mdash;</option>{{$cur := .Current}}{{range .Pages}}<option class="level-0" value="{{.ID}}"{{if eq .ID $cur}} selected="selected"{{end}}>{{if .Title}}{{.Title}}{{else}}(no title){{end}}{{if ne .Status "publish"}} (Draft){{end}}</option>{{end}}</select>
+					<select name="page_for_privacy_policy" id="page_for_privacy_policy"><option value="0">&mdash; Select &mdash;</option>{{$cur := .Current}}{{range .Pages}}<option class="level-0" value="{{.ID}}"{{if eq .ID $cur}} selected="selected"{{end}}{{if .Title}} translate="no"{{end}}>{{if .Title}}{{.Title}}{{else}}(no title){{end}}{{if ne .Status "publish"}} (Draft){{end}}</option>{{end}}</select>
 					<input type="hidden" name="_wpnonce" value="{{.Nonce}}" />
 					<input type="submit" name="submit" id="set-page" class="button button-primary" value="Use This Page" />
 				</form>
@@ -426,7 +431,7 @@
 			{{if .Installed}}<a class="more-details" href="/wp-admin/themes?theme={{.Slug}}">Details &amp; Preview</a>{{else if .DemoPreviewURL}}<a class="more-details wpgo-live-preview" href="{{.DemoPreviewURL}}" aria-label="Live Preview {{.Name}} with its demo content">Live Preview</a>{{end}}
 			<div class="theme-author">By {{.Author}}</div>
 			<div class="theme-id-container">
-				<h3 class="theme-name" title="{{.Name}}">{{.Name}}{{if or .CategoryLabel .Style}}<span class="wpgo-theme-meta">{{.CategoryLabel}}{{if and .CategoryLabel .Style}} &middot; {{end}}{{.Style}}</span>{{end}}</h3>
+				<h3 class="theme-name" title="{{.Name}}">{{.Name}}{{if or .CategoryLabel .Style}}<span class="wpgo-theme-meta">{{.CategoryLabel}}{{if and .CategoryLabel .Style}} &middot; {{end}}{{.Style}}</span>{{end}}{{if .Builder}}<span class="wpgo-theme-meta wpgo-theme-builder">Editable with Web Builder</span>{{end}}</h3>
 				<div class="theme-actions">
 				{{if .InstallURL}}<a class="button button-primary button-compact theme-install" data-slug="{{.Slug}}" href="{{.InstallURL}}" aria-label="Install {{.Name}}">Install</a>
 					{{if .DemoURL}}<a class="button button-compact theme-install wpgo-install-demo" href="{{.DemoURL}}" aria-label="Install {{.Name}}, activate it and import its demo content">Install &amp; Import Demo</a>{{end}}
@@ -613,7 +618,11 @@
 <input type="hidden" name="_wpnonce" value="{{.Nonce}}" />
 <input type="hidden" name="download" value="true" />
 <p><label><input type="radio" name="content" value="all" checked="checked" aria-describedby="all-content-desc" /> All content</label></p>
-<p class="description" id="all-content-desc">This will contain all of your posts, pages, comments, custom fields, terms, navigation menus, and custom posts.</p>
+<p class="description" id="all-content-desc">This will contain all of your posts, pages, comments (without spam), custom fields, terms, navigation menus, contact forms, and custom posts. Media files are listed with their addresses: the importing site downloads them.</p>
+<p class="description">Not in the file: settings, plugins, themes, users who wrote nothing, form entries and the definitions of Custom Fields.</p>{{if .Shop}}
+<p class="description">Products, orders, customers and coupons are not in it either: <a href="/wp-admin/edit?post_type=product&amp;page=product_exporter">export products as CSV</a>.</p>{{end}}{{if .Forum}}
+<p class="description">Forum topics and replies are not in it.</p>{{end}}{{if .Backup}}
+<p class="description">For a complete copy of the site, <a href="/wp-admin/admin?page=backup-manager">make a backup</a>.</p>{{end}}
 
 <p><label><input type="radio" name="content" value="posts" /> Posts</label></p>
 <ul id="post-filters" class="export-filters">
@@ -621,7 +630,7 @@
 		<label><span class="label-responsive">Categories:</span>
 		<select name="cat" id="cat" class="postform">
 			<option value="0">All</option>
-			{{range .Categories}}<option class="level-{{.Depth}}" value="{{.ID}}">{{range seq 1 .Depth}}&nbsp;&nbsp;&nbsp;{{end}}{{.Name}}</option>
+			{{range .Categories}}<option class="level-{{.Depth}}" value="{{.ID}}" translate="no">{{range seq 1 .Depth}}&nbsp;&nbsp;&nbsp;{{end}}{{.Name}}</option>
 			{{end}}
 		</select>
 		</label>
@@ -630,7 +639,7 @@
 		<label><span class="label-responsive">Authors:</span>
 		<select name="post_author" id="post_author">
 			<option value="0">All</option>
-			{{range .Authors}}<option value="{{.ID}}">{{.DisplayName}} ({{.Login}})</option>
+			{{range .Authors}}<option value="{{.ID}}" translate="no">{{.DisplayName}} ({{.Login}})</option>
 			{{end}}
 		</select>
 		</label>
@@ -668,7 +677,7 @@
 		<label><span class="label-responsive">Authors:</span>
 		<select name="page_author" id="page_author">
 			<option value="0">All</option>
-			{{range .Authors}}<option value="{{.ID}}">{{.DisplayName}} ({{.Login}})</option>
+			{{range .Authors}}<option value="{{.ID}}" translate="no">{{.DisplayName}} ({{.Login}})</option>
 			{{end}}
 		</select>
 		</label>
@@ -734,7 +743,8 @@
 <div class="notice notice-info inline"><p><strong>{{if eq .State "running"}}Importing&hellip;{{else}}Waiting for the import to start&hellip;{{end}}</strong> The import runs in the background and this page refreshes on its own. You can leave it and come back to this address; the report stays available for a week.</p></div>{{end}}
 {{else if .Report}}{{with .Report}}
 <div class="notice notice-success"><p><strong>All done.</strong> Have fun!</p></div>
-<p>Imported {{.Posts}} posts, {{.Pages}} pages, {{.Blocks}} patterns, {{if .Templates}}{{.Templates}} Theme Builder templates, {{end}}{{.MenuItems}} menu items, {{.Attachments}} media files, {{.Comments}} comments and {{.Terms}} new categories and tags.{{if or .Products .Variations}} Imported {{.Products}} products and {{.Variations}} variations into Pursae Commerce.{{end}}{{if .Skipped}} {{.Skipped}} items were skipped.{{end}}{{if or .SkippedOrders .SkippedCoupons}} Skipped {{.SkippedOrders}} orders / {{.SkippedCoupons}} coupons.{{end}}</p>
+{{with .Counts}}<h2 class="screen-reader-text">Import report</h2>
+<table class="widefat striped" id="import-report" style="max-width:420px"><tbody>{{range .}}<tr><td>{{.Label}}</td><td>{{.N}}</td></tr>{{end}}</tbody></table>{{else}}<p>The file held nothing new.</p>{{end}}
 {{if .Navigations}}<p>{{.Navigations}} block theme navigation menus were imported as menus (Appearance › Menus).</p>{{end}}
 {{if .SiteEditor}}<div class="notice notice-success inline"><p>{{.SiteEditor}} Site Editor items (templates, template parts, global styles and navigation menus) were imported. They are used while their block theme is active: edit them in Appearance &rsaquo; Editor.</p></div>{{end}}{{if .SkippedSiteEditor}}<div class="notice notice-info inline"><p>{{.SkippedSiteEditor}} Font Library items (installed fonts) were not imported: install the fonts again from the Site Editor&#8217;s Styles &rsaquo; Typography.</p></div>{{end}}
 {{if .Log}}<ul>{{range .Log}}<li>{{.}}</li>{{end}}</ul>{{end}}
@@ -747,7 +757,7 @@
 <input type="hidden" name="_wpnonce" value="{{.ImportNonce}}" />
 <input type="hidden" name="import_id" value="{{.Token}}" />
 {{if .Authors}}<ol id="authors">
-{{range .Authors}}<li><input type="hidden" name="imported_authors" value="{{.Login}}" />Import author: <strong>{{.DisplayName}} ({{.Login}})</strong><br />
+{{range .Authors}}<li><input type="hidden" name="imported_authors" value="{{.Login}}" />Import author: <strong translate="no">{{.DisplayName}} ({{.Login}})</strong><br />
 <label for="user_map_{{.Index}}">Assign posts to an existing user:</label>
 <select id="user_map_{{.Index}}" name="user_map[{{.Index}}]">
 <option value="0"{{if eq .Selected ""}} selected{{end}}>&ndash; Select (the importer) &ndash;</option>
@@ -1049,7 +1059,7 @@
 <header class="cai-tray__head">
 <span class="cai-tray__icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M12 2.5c.5 4.6 2.9 7 7.5 7.5-4.6.5-7 2.9-7.5 7.5-.5-4.6-2.9-7-7.5-7.5 4.6-.5 7-2.9 7.5-7.5Zm6.5 11c.2 2 1.2 3 3 3.2-1.8.2-2.8 1.2-3 3.3-.2-2.1-1.2-3.1-3-3.3 1.8-.2 2.8-1.2 3-3.2Z"/></svg></span>
 <div><h2 id="cai-apps-title">Your AI apps</h2>
-<p>Open an app to connect it. Every app works as <strong>{{.Login}}</strong>, with your permissions.{{if .ConnectedCount}} <span class="cai-count">{{.ConnectedCount}} connected</span>{{end}}</p></div>
+<p>Open an app to connect it. Every app works as <strong translate="no">{{.Login}}</strong>, with your permissions.{{if .ConnectedCount}} <span class="cai-count">{{.ConnectedCount}} connected</span>{{end}}</p></div>
 </header>
 <div class="cai-list">
 {{range .Clients}}<details class="cai-app{{if .Connected}} is-connected{{end}}" id="cai-{{.Key}}"{{if .Open}} open{{end}}>
@@ -1130,14 +1140,14 @@
 <form method="post" action="/wp-admin/ai-access"><input type="hidden" name="_wpnonce" value="{{.Nonce}}" /><input type="hidden" name="do" value="connect" />
 <table class="form-table" role="presentation"><tbody>
 <tr><th scope="row"><label for="ai-app-name">Connection name</label></th><td><input type="text" id="ai-app-name" name="app_name" class="regular-text" value="Claude" />
-<p class="description">Creates a full-access Application Password for <strong>{{.Login}}</strong> with the <code>claude mcp add</code> command. For narrower access, create a password with scopes on your <a href="/wp-admin/profile#application-passwords-section">profile</a>.</p>
+<p class="description">Creates a full-access Application Password for <strong translate="no">{{.Login}}</strong> with the <code>claude mcp add</code> command. For narrower access, create a password with scopes on your <a href="/wp-admin/profile#application-passwords-section">profile</a>.</p>
 <p><input type="submit" class="button" value="Create password and command" /></p></td></tr>
 <tr><th scope="row">With OAuth instead</th><td><input type="text" class="large-text code" readonly value="{{.ConnectOAuth}}" data-select-on-focus />
 <p class="description">No password to copy: run it, then <code>/mcp</code> in Claude Code and choose Authenticate.</p></td></tr>
 <tr><th scope="row">MCP endpoint</th><td><input type="text" class="large-text code" readonly value="{{.Endpoint}}" data-select-on-focus /><p class="description">Streamable HTTP. Clients that support remote servers sign in with OAuth on their own.</p></td></tr>
 <tr><th scope="row">Remote server config</th><td><textarea class="large-text code" rows="8" readonly data-select-on-focus>{{.RemoteConfig}}</textarea></td></tr>
 <tr><th scope="row">Local bridge</th><td><p>For clients that only start local (stdio) servers, sign in once on this computer, then use the bridge:</p>
-<p><input type="text" class="large-text code" readonly value="wpgo mcp login --url {{.SiteURL}}" data-select-on-focus /></p>
+<p><input type="text" class="large-text code" readonly value="pursae mcp login --url {{.SiteURL}}" data-select-on-focus /></p>
 <textarea class="large-text code" rows="8" readonly data-select-on-focus>{{.BridgeConfig}}</textarea></td></tr>
 <tr><th scope="row">Resources</th><td><p class="description">MCP clients also find the skill as <code>pursae-skill://</code> resources and as the <code>build_site</code> prompt.</p></td></tr>
 </tbody></table>
@@ -1149,7 +1159,7 @@
 <form method="post" action="/wp-admin/ai-access"><input type="hidden" name="_wpnonce" value="{{.Nonce}}" /><input type="hidden" name="do" value="revoke" />
 <table class="wp-list-table widefat fixed striped table-view-list">
 <thead><tr><th scope="col" class="manage-column column-primary">Application</th><th scope="col">User</th><th scope="col">Authorized</th><th scope="col">Last used</th><th scope="col">Scopes</th><th scope="col">Actions</th></tr></thead>
-<tbody>{{range .Grants}}<tr><td class="column-primary"><strong>{{.Client}}</strong></td><td>{{.User}}</td><td>{{.Created}}</td><td>{{.Used}}</td><td>{{.Scopes}}</td>
+<tbody>{{range .Grants}}<tr><td class="column-primary"><strong>{{.Client}}</strong></td><td translate="no">{{.User}}</td><td>{{.Created}}</td><td>{{.Used}}</td><td>{{.Scopes}}</td>
 <td><button type="submit" name="grant" value="{{.ID}}" class="button button-small delete" aria-label="Revoke &#8220;{{.Client}}&#8221;">Revoke</button></td></tr>
 {{else}}<tr class="no-items"><td class="colspanchange" colspan="6">No application is connected.</td></tr>{{end}}</tbody></table>
 </form>
@@ -1180,7 +1190,7 @@
 </div>
 <table class="wp-list-table widefat fixed striped table-view-list">
 <thead><tr><th scope="col" class="manage-column column-primary">Tool</th><th scope="col">Date</th><th scope="col">User</th><th scope="col">Client</th><th scope="col">Request</th><th scope="col">Status</th><th scope="col">Time</th><th scope="col">IP</th></tr></thead>
-<tbody>{{range .Activity}}<tr><td class="column-primary"><strong>{{.Tool}}</strong></td><td>{{.At}}</td><td>{{.User}}</td><td>{{.Client}}</td><td><code>{{.Method}} {{.Route}}</code></td><td>{{if ge .Status 400}}<span style="color:#d63638">{{.Status}}</span>{{else}}{{.Status}}{{end}}</td><td>{{.Duration}} ms</td><td>{{.IP}}</td></tr>
+<tbody>{{range .Activity}}<tr><td class="column-primary"><strong>{{.Tool}}</strong></td><td>{{.At}}</td><td translate="no">{{.User}}</td><td>{{.Client}}</td><td><code>{{.Method}} {{.Route}}</code></td><td>{{if ge .Status 400}}<span style="color:#d63638">{{.Status}}</span>{{else}}{{.Status}}{{end}}</td><td>{{.Duration}} ms</td><td>{{.IP}}</td></tr>
 {{else}}<tr class="no-items"><td class="colspanchange" colspan="8">No activity recorded.</td></tr>{{end}}</tbody></table>
 </div>
 <script>document.addEventListener("click",function(e){var b=e.target.closest(".cai-copy");if(!b)return;var t=b.getAttribute("data-copy");if(t===null){var f=b.closest(".cai-line").querySelector("textarea,input");t=f.value;f.select()}navigator.clipboard.writeText(t).then(function(){var o=b.textContent;b.textContent="Copied";b.classList.add("is-copied");setTimeout(function(){b.textContent=o;b.classList.remove("is-copied")},1600)})});</script>

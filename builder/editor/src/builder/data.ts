@@ -40,7 +40,6 @@ import {
   TextCursorInput,
   Timer,
   Type,
-  Film,
   ChevronsUpDown,
   LetterText,
   Zap,
@@ -55,6 +54,7 @@ import {
   GalleryHorizontal,
   CircleDashed,
   Share2,
+  Paperclip,
 } from 'lucide-react'
 import type {
   BgSettings,
@@ -76,6 +76,7 @@ import type {
   Structure,
 } from './types'
 import { intlLocale, t } from './i18n'
+import type { FormFieldType } from './variants/form-fields'
 import { CARD_CELLS, DYN_CELL_TEXT, DYN_WIDGET_GROUPS, LOOP_DEFAULTS, type DynGroup } from './dynamic/model'
 
 export const uid = (p = 's') => `${p}_${Math.random().toString(36).slice(2, 9)}`
@@ -910,15 +911,25 @@ export interface Widget {
   payload: Payload
 }
 
-const CELL_FOR: Record<string, CellType> = { heading: 'heading', paragraph: 'text', button: 'button', image: 'image', svg: 'image', youtube: 'image', video: 'image', bgvideo: 'image' }
-
 const w = (id: string, label: string, icon: LucideIcon, kind: SectionKind, content?: Record<string, string>, isNew?: boolean, variant?: string): Widget => ({
   id,
   label,
   icon,
   isNew,
-  payload: { kind, label, content, cell: CELL_FOR[id], variant },
+  payload: { kind, label, content, variant },
 })
+/** One element: it fills the selected container cell, else a new one-cell container. */
+const el = (id: string, label: string, icon: LucideIcon, cell: CellType, isNew?: boolean): Widget => ({
+  id,
+  label,
+  icon,
+  isNew,
+  payload: { kind: 'layout', label, content: { type: 'flex', structure: 'col' }, cell },
+})
+/** One element drawn as a section (Payload.nest). */
+const one = (it: Widget): Widget => ({ ...it, payload: { ...it.payload, nest: true } })
+/** One field of the custom form design. */
+const field = (id: string, label: string, icon: LucideIcon, type: FormFieldType): Widget => ({ id, label, icon, payload: { kind: 'form', label, variant: 'custom', field: type } })
 /** A ready block: a library design of a section kind, added as its own section (patch 0030). */
 const block = (id: string, label: string, icon: LucideIcon, kind: SectionKind, variant: string, items?: Payload['items'], content?: Record<string, string>): Widget => {
   const it = w(id, label, icon, kind, content, true, variant)
@@ -933,27 +944,25 @@ export const WIDGET_GROUPS: { title: string; items: Widget[]; dynamic?: DynGroup
   {
     title: t('Structure'),
     items: [
-      w('div', t('Div block'), Box, 'layout', { type: 'flex', structure: 'col' }),
+      one(w('div', t('Div block'), Box, 'layout', { type: 'flex', structure: 'col' })),
       w('flex', 'Flexbox', Columns2, 'layout', { type: 'flex' }),
       w('grid', 'Grid', LayoutGrid, 'layout', { type: 'grid' }),
-      w('tabs', t('Tabs'), PanelsTopLeft, 'steps'),
-      w('list', t('List'), List, 'steps', undefined, true),
-      w('accordion', t('Accordion'), ListCollapse, 'faq', undefined, true),
-      w('bgvideo', t('Background video'), Film, 'image', { video: '1' }, true),
+      one(w('tabs', t('Tabs'), PanelsTopLeft, 'layout', { type: 'flex', structure: '50-50', view: 'tabs' })),
+      el('accordion', t('Accordion'), ListCollapse, 'toggle', true),
     ],
   },
   {
     title: t('Basic'),
     items: [
-      w('heading', t('Heading'), Heading, 'text'),
-      w('image', t('Image'), ImageIcon, 'image'),
-      w('paragraph', t('Paragraph'), Pilcrow, 'text'),
-      w('svg', 'SVG', Shapes, 'image'),
-      w('button', t('Button'), RectangleHorizontal, 'cta'),
-      w('youtube', 'YouTube', SquarePlay, 'image', { video: '1' }),
-      w('divider', t('Divider'), Minus, 'banner', undefined, undefined, 'line'),
-      w('spacer', t('Spacer'), MoveVertical, 'banner', undefined, true, 'spacer'),
-      w('video', 'Video', Play, 'image', { video: '1' }),
+      el('heading', t('Heading'), Heading, 'heading'),
+      el('image', t('Image'), ImageIcon, 'image'),
+      el('paragraph', t('Paragraph'), Pilcrow, 'text'),
+      el('svg', 'SVG', Shapes, 'image'),
+      el('button', t('Button'), RectangleHorizontal, 'button'),
+      one(w('youtube', 'YouTube', SquarePlay, 'image', { video: '1' })),
+      one(w('divider', t('Divider'), Minus, 'banner', undefined, undefined, 'line')),
+      one(w('spacer', t('Spacer'), MoveVertical, 'banner', undefined, true, 'spacer')),
+      one(w('video', 'Video', Play, 'image', { video: '1' })),
       w('html', 'HTML', CodeXml, 'html', undefined, true),
     ],
   },
@@ -961,6 +970,10 @@ export const WIDGET_GROUPS: { title: string; items: Widget[]; dynamic?: DynGroup
     // Elementor's everyday widgets (icon box, counter, testimonial, countdown…) as ready designs.
     title: t('Ready blocks'),
     items: [
+      w('text-section', t('Heading and text'), LetterText, 'text'),
+      w('image-section', t('Large image'), ImageIcon, 'image'),
+      block('steps', t('Steps'), List, 'steps', 'default'),
+      block('faq', t('FAQ'), ListCollapse, 'faq', 'default'),
       block('icon-boxes', t('Icon boxes'), LayoutGrid, 'features', 'default'),
       block('counters', t('Counters'), Gauge, 'features', 'metrics', [
         { title: '250+', text: t('Happy customers') },
@@ -1007,12 +1020,14 @@ export const WIDGET_GROUPS: { title: string; items: Widget[]; dynamic?: DynGroup
   {
     title: 'Form',
     items: [
-      w('form', 'Form', FormInput, 'form'),
-      w('input', t('Input'), TextCursorInput, 'form'),
-      w('textarea', t('Text area'), LetterText, 'form'),
-      w('select', t('Select'), ChevronsUpDown, 'form'),
-      w('checkbox', t('Checkbox'), SquareCheck, 'form'),
-      w('submit', t('Submit'), Send, 'form'),
+      w('form', t('Contact form'), FormInput, 'form'),
+      // Fields: into the selected custom form (which always has its own send button), else a new form.
+      field('input', t('Text field'), TextCursorInput, 'text'),
+      field('email', t('Email field'), Mail, 'email'),
+      field('textarea', t('Text area'), LetterText, 'textarea'),
+      field('select', t('Drop-down list'), ChevronsUpDown, 'select'),
+      field('checkbox', t('Checkboxes'), SquareCheck, 'checkbox'),
+      field('file', t('File upload'), Paperclip, 'file'),
     ],
   },
   ...DYN_WIDGET_GROUPS,

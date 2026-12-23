@@ -14,6 +14,7 @@ import (
 	"wpgo/internal/blocks"
 	"wpgo/internal/links"
 	"wpgo/internal/store"
+	"wpgo/internal/webbuilder"
 	"wpgo/internal/wp"
 )
 
@@ -86,6 +87,7 @@ type postView struct {
 	Class        string
 	Sticky       bool
 	ShowFeatured bool
+	FeaturedText string // the mark of a sticky post, in the page's language
 	EntryMeta    template.HTML
 	EditLink     template.HTML
 	Biography    template.HTML
@@ -182,7 +184,7 @@ func (s *Server) buildSiteView(c *gin.Context, q *siteQuery) (*siteView, error) 
 		}
 	}
 
-	archiveTitle, plainTitle := q.archiveTitle()
+	archiveTitle, plainTitle := s.archiveTitle(c, q)
 	bodyClasses := []string{}
 
 	rc.mainLoop = true // in_the_loop() && is_main_query(): the first content images are not lazy-loaded
@@ -238,6 +240,9 @@ func (s *Server) buildSiteView(c *gin.Context, q *siteQuery) (*siteView, error) 
 		for _, p := range posts {
 			pv := s.postView(ctx, c, p, false, lb, u)
 			pv.ShowFeatured = p.Sticky && q.Kind == "home" && q.Paged <= 1
+			if pv.ShowFeatured {
+				pv.FeaturedText = s.frontT(ctx, "Featured")
+			}
 			if p.Sticky && !pv.ShowFeatured {
 				pv.Class = strings.Replace(pv.Class, " sticky", "", 1) // only the blog's first page marks sticky posts
 			}
@@ -245,7 +250,7 @@ func (s *Server) buildSiteView(c *gin.Context, q *siteQuery) (*siteView, error) 
 		}
 		base := s.archiveBase(q, lb)
 		v.TotalPosts, v.TotalPages = total, (total+perPage-1)/perPage
-		v.Pagination = paginateLinks(lb, base, q.Paged, v.TotalPages)
+		v.Pagination = s.paginateLinks(c, lb, base, q.Paged, v.TotalPages)
 		switch q.Kind {
 		case "home":
 			v.Template = "index"
@@ -324,7 +329,7 @@ func (s *Server) buildSiteView(c *gin.Context, q *siteQuery) (*siteView, error) 
 	}
 	v.BodyClass = strings.Join(bodyClasses, " ")
 
-	v.DocumentTitle = template.HTML(s.documentTitle(q, plainTitle))
+	v.DocumentTitle = template.HTML(s.documentTitle(c, q, plainTitle))
 	if t := s.seogoDocumentTitle(c, q); t != "" { // Pursae SEO title (seogo_head.go)
 		v.DocumentTitle = t
 	}
@@ -369,14 +374,14 @@ func (s *Server) archiveBase(q *siteQuery, lb *links.Builder) string {
 }
 
 // paginateLinks is the_posts_pagination() with mid_size 1 and end_size 1 (theme packages print it).
-func paginateLinks(lb *links.Builder, base string, current, total int) template.HTML {
+func (s *Server) paginateLinks(ctx context.Context, lb *links.Builder, base string, current, total int) template.HTML {
 	if total < 2 {
 		return ""
 	}
-	pageNum := `<span class="meta-nav screen-reader-text">Page </span>`
+	pageNum := `<span class="meta-nav screen-reader-text">` + s.frontE(ctx, "Page") + ` </span>`
 	var out []string
 	if current > 1 {
-		out = append(out, fmt.Sprintf(`<a class="prev page-numbers" href="%s">Previous page</a>`, html.EscapeString(lb.Paged(base, current-1))))
+		out = append(out, fmt.Sprintf(`<a class="prev page-numbers" href="%s">%s</a>`, html.EscapeString(lb.Paged(base, current-1)), s.frontE(ctx, "Previous page")))
 	}
 	dots := false
 	for n := 1; n <= total; n++ {
@@ -393,11 +398,11 @@ func paginateLinks(lb *links.Builder, base string, current, total int) template.
 		}
 	}
 	if current < total {
-		out = append(out, fmt.Sprintf(`<a class="next page-numbers" href="%s">Next page</a>`, html.EscapeString(lb.Paged(base, current+1))))
+		out = append(out, fmt.Sprintf(`<a class="next page-numbers" href="%s">%s</a>`, html.EscapeString(lb.Paged(base, current+1)), s.frontE(ctx, "Next page")))
 	}
 	return template.HTML(`
-	<nav class="navigation pagination" aria-label="Posts pagination">
-		<h2 class="screen-reader-text">Posts pagination</h2>
+	<nav class="navigation pagination" aria-label="` + s.frontE(ctx, "Posts pagination") + `">
+		<h2 class="screen-reader-text">` + s.frontE(ctx, "Posts pagination") + `</h2>
 		<div class="nav-links">` + strings.Join(out, "\n") + `</div>
 	</nav>`)
 }
@@ -424,14 +429,14 @@ func (s *Server) postNavigation(ctx context.Context, p *store.Post, lb *links.Bu
 	</nav>`)
 }
 
-// theTitle is get_the_title(): texturized, with "Protected:"/"Private:" prefixes.
-func theTitle(p *store.Post) string {
+// theTitle is get_the_title(): texturized, with the "Protected:" / "Private:" prefix in the site's language.
+func (s *Server) theTitle(ctx context.Context, p *store.Post) string {
 	t := wp.Texturize(wp.EscText(p.Title))
 	switch {
 	case p.Password != "":
-		t = "Protected: " + t
+		return s.frontEf(ctx, "Protected: %s", t)
 	case p.Status == "private":
-		t = "Private: " + t
+		return s.frontEf(ctx, "Private: %s", t)
 	}
 	return t
 }
@@ -439,10 +444,7 @@ func theTitle(p *store.Post) string {
 // theContent is the_content(): the <!--more--> split, block rendering and the classic filters.
 func (s *Server) theContent(ctx context.Context, c *gin.Context, p *store.Post, singular bool, lb *links.Builder) string {
 	if s.passwordRequired(c, p) {
-		return fmt.Sprintf(`<form action="/wp-login?action=postpass" class="post-password-form" method="post"><input type="hidden" name="redirect_to" value="%s" /></p>
-<p>This content is password-protected. To view it please enter your password below.</p>
-<p><label for="pwbox-%d">Password: <input name="post_password" id="pwbox-%d" type="password" spellcheck="false" required size="20" /></label> <input type="submit" name="Submit" value="Enter" /></p></form>
-`, html.EscapeString(lb.Permalink(p)), p.ID, p.ID)
+		return s.passwordForm(ctx, p, lb)
 	}
 	if out, ok := s.wbContent(ctx, c, p, singular); ok { // Pursae Web Builder snapshot (webbuilder_front.go)
 		return out
@@ -468,7 +470,7 @@ func (s *Server) theContent(ctx context.Context, c *gin.Context, p *store.Post, 
 		} else {
 			teaser = strings.TrimSuffix(strings.TrimRight(teaser, " \n"), "<!-- wp:more -->")
 			if moreText == "" {
-				moreText = `Continue reading<span class="screen-reader-text"> "` + theTitle(p) + `"</span>`
+				moreText = s.frontE(ctx, "Continue reading") + `<span class="screen-reader-text"> "` + s.theTitle(ctx, p) + `"</span>`
 			} else {
 				moreText = html.EscapeString(moreText)
 			}
@@ -483,7 +485,10 @@ func (s *Server) theContent(ctx context.Context, c *gin.Context, p *store.Post, 
 	if blocks.HasBlocks(content) {
 		content = blocks.Render(ctx, content)
 	} else {
-		content = wp.Autop(wp.Texturize(content))
+		content = wp.Autop(wp.Texturize(s.embedOwnLines(ctx, content)))
+	}
+	if singular && !s.wbOn() {
+		content = strings.ReplaceAll(content, webbuilder.FallbackForm, wbFormNote) // a page built while the plugin was on
 	}
 	content = s.doShortcodes(ctx, content)      // plugin shortcodes (do_shortcode at priority 11)
 	content = s.gontactShortcodes(ctx, content) // Gontact Form's [contact-form-7]
@@ -496,7 +501,7 @@ func (s *Server) theContent(ctx context.Context, c *gin.Context, p *store.Post, 
 	content = s.convertSmilies(lb, content)     // convert_smilies (priority 20)
 	out, _ := s.applyFilters(ctx, "the_content", content, map[string]any{"id": p.ID, "type": p.Type, "is_single": singular}).(string)
 	if len(pages) > 1 && (rc == nil || !rc.feed) {
-		out += s.linkPages(p, page, len(pages), lb)
+		out += s.linkPages(ctx, p, page, len(pages), lb)
 	}
 	return out
 }
@@ -511,8 +516,8 @@ func (s *Server) convertSmilies(lb *links.Builder, content string) string {
 
 // linkPages is wp_link_pages() with the arguments the active theme passes (the WordPress defaults for
 // themes that do not override them).
-func (s *Server) linkPages(p *store.Post, page, numpages int, lb *links.Builder) string {
-	before, after, linkBefore, linkAfter, pagelink, separator := `<p class="post-nav-links">Pages:`, `</p>`, "", "", "%", " "
+func (s *Server) linkPages(ctx context.Context, p *store.Post, page, numpages int, lb *links.Builder) string {
+	before, after, linkBefore, linkAfter, pagelink, separator := `<p class="post-nav-links">`+s.frontE(ctx, "Pages:"), `</p>`, "", "", "%", " "
 	var sb strings.Builder
 	sb.WriteString(before)
 	for i := 1; i <= numpages; i++ {
@@ -534,21 +539,20 @@ func (s *Server) linkPages(p *store.Post, page, numpages int, lb *links.Builder)
 }
 
 // theExcerpt is the_excerpt() with a "Continue reading" more link.
-func (s *Server) theExcerpt(p *store.Post, lb *links.Builder) string {
+func (s *Server) theExcerpt(ctx context.Context, p *store.Post, lb *links.Builder) string {
 	if p.Password != "" {
-		return "<p>There is no excerpt because this is a protected post.</p>\n"
+		return "<p>" + s.frontE(ctx, "There is no excerpt because this is a protected post.") + "</p>\n"
 	}
 	if p.Excerpt != "" {
 		return s.convertSmilies(lb, wp.Autop(wp.Texturize(wp.KsesPost(p.Excerpt)))) // kses: excerpts stored before excerpt_save_pre
 	}
-	more := ` &hellip; <a href="` + html.EscapeString(lb.Permalink(p)) + `" class="more-link">Continue reading<span class="screen-reader-text"> "` + theTitle(p) + `"</span></a>`
-	text := stripBlocks(p.Content)
-	text, _, _, _ = wp.SplitMore(text)
+	more := ` &hellip; <a href="` + html.EscapeString(lb.Permalink(p)) + `" class="more-link">` + s.frontE(ctx, "Continue reading") + `<span class="screen-reader-text"> "` + s.theTitle(ctx, p) + `"</span></a>`
+	text, _, _, _ := wp.SplitMore(s.excerptSource(p.Content))
 	return s.convertSmilies(lb, wp.Autop(wp.TrimWords(text, 55, more)))
 }
 
 func (s *Server) postView(ctx context.Context, c *gin.Context, p *store.Post, singular bool, lb *links.Builder, u *store.User) *postView {
-	pv := &postView{ID: p.ID, Type: p.Type, Title: template.HTML(s.pluginTitle(ctx, s.pllUC(ctx, theTitle(p), 0), p)), Permalink: lb.Permalink(p), Sticky: p.Sticky}
+	pv := &postView{ID: p.ID, Type: p.Type, Title: template.HTML(s.pluginTitle(ctx, s.pllUC(ctx, s.theTitle(ctx, p), 0), p)), Permalink: lb.Permalink(p), Sticky: p.Sticky}
 	pv.Content = template.HTML(s.pllUC(ctx, s.theContent(ctx, c, p, singular, lb), p.ID)) // Multi Language user content (golylang_uc.go)
 	if rc := renderFrom(ctx); rc != nil && singular && rc.q != nil && rc.q.Post != nil && rc.q.Post.ID == p.ID {
 		if rc.mainContent == nil {
@@ -558,7 +562,7 @@ func (s *Server) postView(ctx context.Context, c *gin.Context, p *store.Post, si
 	}
 	pv.ShowExcerpt = p.Excerpt != "" || (renderFrom(ctx) != nil && renderFrom(ctx).search != "")
 	if pv.ShowExcerpt {
-		pv.Excerpt = template.HTML(s.pllUC(ctx, s.theExcerpt(p, lb), 0))
+		pv.Excerpt = template.HTML(s.pllUC(ctx, s.theExcerpt(ctx, p, lb), 0))
 		if msg, hidden := s.gmemListingExcerpt(ctx, u, p.ID); hidden && p.Password == "" {
 			pv.Excerpt = template.HTML(msg) // Memberships: no excerpt of restricted content (show_excerpts off)
 		}
@@ -597,8 +601,8 @@ func (s *Server) postView(ctx context.Context, c *gin.Context, p *store.Post, si
 	pv.EntryMeta = s.entryMeta(ctx, p, author, cats, tags, singular, lb)
 	s.fillPostView(ctx, pv, p, author, cats, tags, lb)
 	if u.Can("edit_post", p) {
-		pv.EditLink = template.HTML(fmt.Sprintf(`<a class="post-edit-link" href="%s">Edit<span class="screen-reader-text"> "%s"</span></a>`,
-			html.EscapeString(links.EditLink(p.ID)), theTitle(p)))
+		pv.EditLink = template.HTML(fmt.Sprintf(`<a class="post-edit-link" href="%s">%s<span class="screen-reader-text"> "%s"</span></a>`,
+			html.EscapeString(links.EditLink(p.ID)), s.frontE(ctx, "Edit"), s.theTitle(ctx, p)))
 	}
 	if singular && p.Type == "post" && author != nil && author.Profile["description"] != "" {
 		pv.Biography = template.HTML(fmt.Sprintf(`<div class="author-info">
@@ -631,29 +635,29 @@ func (s *Server) avatarImg(ctx context.Context, email string, size int) string {
 func (s *Server) entryMeta(ctx context.Context, p *store.Post, author *store.User, cats, tags []*store.Term, singular bool, lb *links.Builder) template.HTML {
 	var sb strings.Builder
 	if p.Type == "post" && author != nil {
-		fmt.Fprintf(&sb, `<span class="byline">%s<span class="screen-reader-text">Author </span><span class="author vcard"><a class="url fn n" href="%s">%s</a></span></span>`,
-			s.avatarImg(ctx, author.Email, 49), html.EscapeString(lb.AuthorLink(author.ID, author.Nicename)), html.EscapeString(author.DisplayName))
+		fmt.Fprintf(&sb, `<span class="byline">%s<span class="screen-reader-text">%s </span><span class="author vcard"><a class="url fn n" href="%s">%s</a></span></span>`,
+			s.avatarImg(ctx, author.Email, 49), s.frontE(ctx, "Author"), html.EscapeString(lb.AuthorLink(author.ID, author.Nicename)), html.EscapeString(author.DisplayName))
 	}
 	if p.Type == "post" {
 		loc := s.loc()
 		df := s.settings.String("date_format")
 		pub := p.Date().In(loc)
 		mod := p.ModifiedAt.In(loc)
-		timeStr := fmt.Sprintf(`<time class="entry-date published updated" datetime="%s">%s</time>`, pub.Format(time.RFC3339), s.siteDate(pub, df))
+		timeStr := fmt.Sprintf(`<time class="entry-date published updated" datetime="%s">%s</time>`, pub.Format(time.RFC3339), s.siteDate(ctx, pub, df))
 		if pub.Unix() != mod.Unix() {
 			timeStr = fmt.Sprintf(`<time class="entry-date published" datetime="%s">%s</time><time class="updated" datetime="%s">%s</time>`,
-				pub.Format(time.RFC3339), s.siteDate(pub, df), mod.Format(time.RFC3339), s.siteDate(mod, df))
+				pub.Format(time.RFC3339), s.siteDate(ctx, pub, df), mod.Format(time.RFC3339), s.siteDate(ctx, mod, df))
 		}
-		fmt.Fprintf(&sb, `<span class="posted-on"><span class="screen-reader-text">Posted on </span><a href="%s" rel="bookmark">%s</a></span>`,
-			html.EscapeString(lb.Permalink(p)), timeStr)
+		fmt.Fprintf(&sb, `<span class="posted-on"><span class="screen-reader-text">%s </span><a href="%s" rel="bookmark">%s</a></span>`,
+			s.frontE(ctx, "Posted on"), html.EscapeString(lb.Permalink(p)), timeStr)
 	}
 	if f := store.CanonicalPostFormat(p.Format); p.Type == "post" && f != "standard" {
-		fmt.Fprintf(&sb, `<span class="entry-format"><span class="screen-reader-text">Format </span><a href="%s">%s</a></span>`,
-			html.EscapeString(lb.TermLink(&store.Term{Taxonomy: "post_format", Slug: "post-format-" + f})), html.EscapeString(postFormatLabels[f]))
+		fmt.Fprintf(&sb, `<span class="entry-format"><span class="screen-reader-text">%s </span><a href="%s">%s</a></span>`,
+			s.frontE(ctx, "Format"), html.EscapeString(lb.TermLink(&store.Term{Taxonomy: "post_format", Slug: "post-format-" + f})), html.EscapeString(s.frontX(ctx, postFormatLabels[f], "Post format")))
 	}
 	if p.Type == "post" {
 		if len(cats) > 0 && s.categorizedBlog(ctx) {
-			sb.WriteString(`<span class="cat-links"><span class="screen-reader-text">Categories </span>`)
+			sb.WriteString(`<span class="cat-links"><span class="screen-reader-text">` + s.frontE(ctx, "Categories") + ` </span>`)
 			for i, t := range cats {
 				if i > 0 {
 					sb.WriteString(", ")
@@ -663,7 +667,7 @@ func (s *Server) entryMeta(ctx context.Context, p *store.Post, author *store.Use
 			sb.WriteString(`</span>`)
 		}
 		if len(tags) > 0 {
-			sb.WriteString(`<span class="tags-links"><span class="screen-reader-text">Tags </span>`)
+			sb.WriteString(`<span class="tags-links"><span class="screen-reader-text">` + s.frontE(ctx, "Tags") + ` </span>`)
 			for i, t := range tags {
 				if i > 0 {
 					sb.WriteString(", ")
@@ -678,11 +682,10 @@ func (s *Server) entryMeta(ctx context.Context, p *store.Post, author *store.Use
 		link := lb.Permalink(p)
 		switch {
 		case p.CommentCount == 0:
-			fmt.Fprintf(&sb, `<a href="%s#respond">Leave a comment<span class="screen-reader-text"> on %s</span></a>`, html.EscapeString(link), theTitle(p))
-		case p.CommentCount == 1:
-			fmt.Fprintf(&sb, `<a href="%s#comments">1 Comment<span class="screen-reader-text"> on %s</span></a>`, html.EscapeString(link), theTitle(p))
+			fmt.Fprintf(&sb, `<a href="%s#respond">%s</a>`, html.EscapeString(link), s.frontM(ctx, `Leave a comment<span class="screen-reader-text"> on %s</span>`, s.theTitle(ctx, p)))
 		default:
-			fmt.Fprintf(&sb, `<a href="%s#comments">%d Comments<span class="screen-reader-text"> on %s</span></a>`, html.EscapeString(link), p.CommentCount, theTitle(p))
+			fmt.Fprintf(&sb, `<a href="%s#comments">%s</a>`, html.EscapeString(link), s.frontMN(ctx, `%1$s Comment<span class="screen-reader-text"> on %2$s</span>`,
+				`%1$s Comments<span class="screen-reader-text"> on %2$s</span>`, p.CommentCount, strconv.Itoa(p.CommentCount), s.theTitle(ctx, p)))
 		}
 		sb.WriteString(`</span>`)
 	}

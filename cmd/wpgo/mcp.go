@@ -17,7 +17,7 @@ import (
 	"time"
 )
 
-// runMCP is `wpgo mcp`: a stdio MCP server for clients that start a local command (Claude Desktop,
+// runMCP is `pursae mcp`: a stdio MCP server for clients that start a local command (Claude Desktop,
 // Claude Code, Cursor). It forwards each JSON-RPC message to the site's streamable HTTP endpoint
 // /wp-json/pursae/v1/mcp, signed in with an Application Password, so the tools run on the site with
 // that password's capabilities and scopes. The site can be local or remote.
@@ -34,13 +34,13 @@ func runMCP(ctx context.Context, args []string, stdin io.Reader, stdout, stderr 
 		return err
 	}
 	if *pass != "" {
-		fmt.Fprintln(stderr, "wpgo mcp: warning: --password is visible in the process list; set PURSAE_APP_PASSWORD instead")
+		fmt.Fprintln(stderr, "pursae mcp: warning: --password is visible in the process list; set PURSAE_APP_PASSWORD instead")
 	} else {
 		*pass = os.Getenv("PURSAE_APP_PASSWORD")
 	}
 	var tok *mcpToken
 	tokPath := ""
-	if *site != "" && *user == "" && *pass == "" { // no Application Password: use the token from `wpgo mcp login`
+	if *site != "" && *user == "" && *pass == "" { // no Application Password: use the token from `pursae mcp login`
 		if p, err := mcpTokenPath(strings.TrimRight(*site, "/")); err == nil {
 			if t, err := loadMCPToken(p); err == nil {
 				tok, tokPath = t, p
@@ -48,12 +48,12 @@ func runMCP(ctx context.Context, args []string, stdin io.Reader, stdout, stderr 
 		}
 	}
 	if *site == "" || (tok == nil && (*user == "" || *pass == "")) {
-		return errors.New("wpgo mcp needs --url and either `wpgo mcp login` first, or --user and PURSAE_APP_PASSWORD (or PURSAE_URL, PURSAE_USER; --password also works)")
+		return errors.New("pursae mcp needs --url and either `pursae mcp login` first, or --user and PURSAE_APP_PASSWORD (or PURSAE_URL, PURSAE_USER; --password also works)")
 	}
 	auth := &mcpAuth{user: *user, pass: *pass, tok: tok, path: tokPath}
 	u, err := url.Parse(strings.TrimRight(*site, "/"))
 	if err != nil || u.Host == "" {
-		return fmt.Errorf("wpgo mcp: invalid --url %q", *site)
+		return fmt.Errorf("pursae mcp: invalid --url %q", *site)
 	}
 	if err := mcpURLAllowed(u); err != nil {
 		return err
@@ -121,7 +121,7 @@ func runMCP(ctx context.Context, args []string, stdin io.Reader, stdout, stderr 
 	}
 }
 
-// mcpBridge is the state of one `wpgo mcp` run: the HTTP session the site opened at initialize
+// mcpBridge is the state of one `pursae mcp` run: the HTTP session the site opened at initialize
 // (Mcp-Session-Id) and the stdout both the answers and the server's notifications are written to.
 type mcpBridge struct {
 	client, streamClient *http.Client
@@ -269,9 +269,9 @@ func mcpURLAllowed(u *url.URL) error {
 				return nil
 			}
 		}
-		return fmt.Errorf("wpgo mcp: refusing to send the password over plain http to %s; use https (http is allowed for localhost only)", u.Host)
+		return fmt.Errorf("pursae mcp: refusing to send the password over plain http to %s; use https (http is allowed for localhost only)", u.Host)
 	}
-	return fmt.Errorf("wpgo mcp: unsupported URL scheme %q", u.Scheme)
+	return fmt.Errorf("pursae mcp: unsupported URL scheme %q", u.Scheme)
 }
 
 // forward posts one message and returns the answer to print (nil for notifications), and whether the
@@ -287,7 +287,7 @@ func (b *mcpBridge) forward(ctx context.Context, msg []byte) (json.RawMessage, b
 	isRequest := len(probe.ID) > 0 && string(probe.ID) != "null"
 	fail := func(text string) (json.RawMessage, bool) {
 		if !isRequest {
-			fmt.Fprintln(b.stderr, "wpgo mcp:", text)
+			fmt.Fprintln(b.stderr, "pursae mcp:", text)
 			return nil, false
 		}
 		out, _ := json.Marshal(map[string]any{"jsonrpc": "2.0", "id": probe.ID, "error": map[string]any{"code": -32000, "message": text}})

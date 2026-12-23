@@ -15,8 +15,8 @@
 </tbody></table>
 <p><a href="/wp-admin/goocommerce?page=analytics">View detailed stats</a></p></div></div>
 <div class="postbox"><div class="postbox-header"><h2 class="hndle">Recent orders</h2></div><div class="inside">
-<table class="widefat striped"><thead><tr><th>Order</th><th>Date</th><th>Status</th><th>Total</th></tr></thead><tbody>
-{{range .Recent}}<tr><td><a href="{{.EditURL}}">#{{.Number}} {{.Name}}</a></td><td>{{.Date}}</td><td>{{template "goo-store-status-mark" .}}</td><td>{{.Total}}</td></tr>{{else}}<tr><td colspan="4">No orders yet.</td></tr>{{end}}
+<table class="widefat striped"><thead><tr><th data-l10n="woocommerce">Order</th><th>Date</th><th>Status</th><th>Total</th></tr></thead><tbody>
+{{range .Recent}}<tr><td><a href="{{.EditURL}}" translate="no">#{{.Number}} {{.Name}}</a></td><td>{{.Date}}</td><td>{{template "goo-store-status-mark" .}}</td><td>{{.Total}}</td></tr>{{else}}<tr><td colspan="4">No orders yet.</td></tr>{{end}}
 </tbody></table>
 <p><a href="/wp-admin/goocommerce?page=orders">View all orders</a></p></div></div>
 </div>
@@ -29,7 +29,7 @@
 <li><a href="/wp-admin/goocommerce?page=reports&amp;tab=stock&amp;report=out_of_stock"><strong>{{.OutOfStock}}</strong> products out of stock</a></li>
 </ul></div></div>
 <div class="postbox"><div class="postbox-header"><h2 class="hndle">Low in stock</h2></div><div class="inside">
-{{if .LowStock}}<ul class="goo-activity">{{range .LowStock}}<li><a href="{{.EditURL}}">{{.Name}}</a> &mdash; {{safe .Qty}} in stock</li>{{end}}</ul>
+{{if .LowStock}}<ul class="goo-activity">{{range .LowStock}}<li><a href="{{.EditURL}}" translate="no">{{.Name}}</a> &mdash; {{safe .Qty}} in stock</li>{{end}}</ul>
 <p><a href="/wp-admin/goocommerce?page=reports&amp;tab=stock&amp;report=low_in_stock">View all low stock products</a></p>{{else}}<p>No products are low in stock.</p>{{end}}
 </div></div>
 </div>

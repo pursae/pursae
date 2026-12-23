@@ -35,7 +35,7 @@ import (
 // Version is shown in the admin footer and the generator meta tag, sent to Pursae Manager and compared
 // with its core releases. It is a variable so release builds set it:
 // go build -ldflags "-X wpgo/internal/server.Version=0.2.0" ./cmd/wpgo
-var Version = "0.8.9"
+var Version = "0.9.0"
 
 type Server struct {
 	cfg      config.Config
@@ -52,6 +52,7 @@ type Server struct {
 	// package directory per slug. Nil: the library comes from Pursae Manager (theme_library.go).
 	themeLibrary fs.FS
 	library      libraryState
+	themesUnread bool              // a command line run that has not read the theme packages yet (cli.go, activeTheme)
 	themeRestore themeRestoreState // reinstalling theme packages missing on this instance (theme_restore.go)
 	// brandStock caches whether the logo is the stock Pursae mark (brand_mascot.go).
 	brandStock  brandStockState
@@ -67,12 +68,14 @@ type Server struct {
 	// onPostSaved runs after any post or comment change (cache purge, plugin hooks).
 	onPostSaved func(ctx context.Context, p *store.Post)
 	onPurgeAll  func(ctx context.Context)
+	newEngine   func() error // builds engine on demand (a command-line Server, cli.go); nil on a running server
 
 	cfSeen  cfTraffic // requests of the last minute, by how they arrived (wpgocache_cloudflare.go)
 	cfStats cfStatsCache
 
 	cache        atomic.Pointer[pageCache] // wpgo-cache, rebuilt when its options change
 	cacheBuildMu sync.Mutex                // orders retirement and installation of caches
+	langRetryAt  time.Time                 // when the scheduler looks for missing language packs again (data_dirs.go)
 	longJobs     sync.WaitGroup            // long jobs running beside the scheduler loop (scheduler.go)
 	longBusy     atomic.Bool               // a long job is running in this process
 	// maintStartPurged is the scheduled maintenance start whose arrival purged the cache (maintenance.go).
@@ -183,7 +186,8 @@ func newServer(ctx context.Context, cfg config.Config, d db.DB, sb *sandboxInfo)
 		s.acfgoStart(ctx) // ACF-Go: content types, post types and taxonomies
 	}
 	s.startPlugins(ctx)
-	s.bmgrRegisterSchedule() // Backup Manager: the scheduled-backup job action (backup_schedule.go)
+	s.categorizeOldPosts(ctx) // once: posts older versions saved without a category (post_defaults.go)
+	s.bmgrRegisterSchedule()  // Backup Manager: the scheduled-backup job action (backup_schedule.go)
 	s.adminsecStart()
 	s.gocdnStartHousekeeping()
 	s.regenerateResume()    // Media: continue an interrupted "Regenerate all" run
@@ -283,7 +287,7 @@ func (s *Server) routes() *gin.Engine {
 		s.trustedNets = nil
 	} else {
 		s.trustedNets, _ = trustedProxyNets(s.cfg.TrustedProxies) // parsed the same way, so it cannot fail here
-		if strings.TrimSpace(s.cfg.TrustedProxies) == "" && strings.HasPrefix(s.cfg.SiteURL, "https://") {
+		if strings.TrimSpace(s.cfg.TrustedProxies) == "" && s.cfg.SiteURL != "" && !isLocalHost(hostOf(s.cfg.SiteURL)) {
 			log.Printf("wpgo: PURSAE_TRUSTED_PROXIES is not set: X-Forwarded-For is believed from loopback and private networks; " +
 				"set it to your proxy's address, or \"none\" (docs: operations/reverse-proxy-and-tls)")
 		}
@@ -318,6 +322,10 @@ func (s *Server) routes() *gin.Engine {
 		}
 		if rel := strings.TrimPrefix(path.Clean(c.Request.URL.Path), "/wp-content/uploads/"); strings.HasPrefix(rel, wbKitsDir+"/") {
 			wbKitFilePolicy(c.Writer.Header(), rel) // a design kit's scripts may start Web Workers (webbuilder_kits.go)
+			c.Header("Cache-Control", s.uploadCacheControl(c))
+			if s.wbServeScopedKit(c, rel) { // a design's CSS for its header on other pages (webbuilder_designscope.go)
+				return
+			}
 		}
 		c.Header("Cache-Control", s.uploadCacheControl(c))
 		uploads.ServeHTTP(c.Writer, c.Request)
@@ -332,6 +340,7 @@ func (s *Server) routes() *gin.Engine {
 	s.registerWebBuilderLiveFrame(r) // the element editor's live frame at the page's path (webbuilder_liveframe.go; a middleware)
 
 	r.GET("/wp-admin/install", s.installForm)
+	r.GET(adminL10nPath, s.adminL10nScript) // translations of the admin scripts, for the login and install screens too (i18n_adminjs.go)
 	r.POST("/wp-admin/install", s.installSubmit)
 	r.POST(cspReportPath, s.cspReport) // CSP violation reports (csp_report.go)
 	r.GET("/wp-login", s.login)
@@ -343,7 +352,6 @@ func (s *Server) routes() *gin.Engine {
 	admin := r.Group("/wp-admin", s.requireLogin(), s.acfgoMiddleware())
 	admin.GET("/", s.dashboard)
 	admin.GET("/pm-dismiss", s.adminDismissNotice) // Pursae Modern: dismiss a notice for good (admin_themes.go)
-	admin.GET("/wpgo-l10n.js", s.adminL10nScript)  // translations of the admin scripts (i18n_adminjs.go)
 	admin.GET("/index", s.dashboard)
 	admin.POST("/index", s.quickDraft)
 	admin.GET("/edit", s.postsList)
@@ -404,7 +412,7 @@ func (s *Server) routes() *gin.Engine {
 	admin.POST("/options-privacy", s.optionsPrivacy)
 	admin.GET("/options-license", s.optionsLicense) // Settings › License (license.go)
 	admin.POST("/options-license", s.optionsLicense)
-	admin.GET("/options-security", s.optionsSecurity) // Settings › Security: the script CSP (csp_admin.go)
+	admin.GET("/options-security", s.optionsSecurity) // Settings › Script Security: the script CSP (csp_admin.go)
 	admin.POST("/options-security", s.optionsSecurity)
 	admin.GET("/theme-install", s.themeInstall)
 	admin.GET("/theme-build", s.themeBuild)
@@ -418,7 +426,7 @@ func (s *Server) routes() *gin.Engine {
 	admin.GET("/site-health", s.siteHealth)
 	admin.GET("/scheduled-actions", s.scheduledActionsScreen)
 	admin.POST("/scheduled-actions", s.scheduledActionsScreen)
-	admin.GET("/ai-access", s.aiAccessScreen) // Tools › AI Access: connect, grants, MCP activity (admin_ai_activity.go)
+	admin.GET("/ai-access", s.aiAccessScreen) // Connect AI: connect, grants, MCP activity (admin_ai_activity.go)
 	admin.POST("/ai-access", s.aiAccessScreen)
 	admin.GET("/export", s.exportScreen)
 	admin.GET("/theme-editor", s.themeEditor)
@@ -461,7 +469,7 @@ func (s *Server) routes() *gin.Engine {
 	admin.GET("/site-editor", s.siteEditor) // site_editor.go
 	admin.GET("/customize", s.customizeScreen)
 	admin.POST("/customize", s.customizeSave)
-	admin.GET("/:screen", s.notYet)
+	admin.GET("/:screen", s.noAdminScreen)
 
 	s.rest = s.restRoutes()
 	s.registerGontactREST()
@@ -604,6 +612,10 @@ func (s *Server) loadUser() gin.HandlerFunc {
 				}
 			}
 		}
+		if cli, ok := c.Request.Context().Value(inProcessUser{}).(*store.User); ok && u == nil { // a command (mcpDispatch)
+			u = cli
+			c.Set(ctxUser, u)
+		}
 		if u == nil && !s.anonBoundBody(c) {
 			return
 		}
@@ -618,27 +630,28 @@ func (s *Server) loadUser() gin.HandlerFunc {
 // heartbeat (action in the query or, as heartbeat.js sends it, the POST body) and the Headless
 // entry lock heartbeat.
 func isBackgroundPoll(c *gin.Context) bool {
-	p := strings.TrimSuffix(c.Request.URL.Path, ".php")
-	switch p {
-	case "/wp-admin/admin-ajax":
-		action := c.Query("action")
-		if action == "" && c.Request.Method == http.MethodPost {
-			// Runs before the session is known: only a URL-encoded body (what heartbeat.js sends) is
-			// read, never a multipart one, which would spool its files to disk.
-			_ = c.Request.ParseForm()
-			action = c.Request.PostForm.Get("action")
-		}
-		return action == "heartbeat"
-	case "/wp-admin/headlessgo/lock":
-		return true
+	return isHeartbeat(c) || strings.TrimSuffix(c.Request.URL.Path, ".php") == "/wp-admin/headlessgo/lock"
+}
+
+// isHeartbeat reports the admin heartbeat alone (isBackgroundPoll).
+func isHeartbeat(c *gin.Context) bool {
+	if strings.TrimSuffix(c.Request.URL.Path, ".php") != "/wp-admin/admin-ajax" {
+		return false
 	}
-	return false
+	action := c.Query("action")
+	if action == "" && c.Request.Method == http.MethodPost {
+		// Runs before the session is known: only a URL-encoded body (what heartbeat.js sends) is
+		// read, never a multipart one, which would spool its files to disk.
+		_ = c.Request.ParseForm()
+		action = c.Request.PostForm.Get("action")
+	}
+	return action == "heartbeat"
 }
 
 func (s *Server) requireInstall() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		p := c.Request.URL.Path
-		if s.settings.Installed() || p == "/wp-admin/install" ||
+		if s.settings.Installed() || p == "/wp-admin/install" || p == adminL10nPath ||
 			strings.HasPrefix(p, "/wp-admin/assets/") || strings.HasPrefix(p, "/wp-includes/") ||
 			strings.HasPrefix(p, "/wp-admin/js/") || strings.HasPrefix(p, "/wp-admin/css/") || strings.HasPrefix(p, "/wp-admin/images/") {
 			c.Next()
@@ -653,6 +666,13 @@ func (s *Server) requireInstall() gin.HandlerFunc {
 func (s *Server) requireLogin() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		u := currentUser(c)
+		if u == nil && isHeartbeat(c) { // wp_ajax_nopriv_heartbeat(): an open editor learns that its session ended
+			c.AbortWithStatusJSON(http.StatusOK, gin.H{"wp-auth-check": false, "server_time": time.Now().Unix()})
+			return
+		}
+		if u == nil && s.bmgrSignedOutStatus(c) { // a restore replaced the users: its page still shows the end
+			return
+		}
 		if u == nil {
 			// "/wp-login", not loginPath(): the hide-login writer (asWriter.finalize) points it at the secret slug
 			// except on the wp-admin endpoints visitors may reach (admin-post, admin-ajax, install), which must not
@@ -1065,7 +1085,7 @@ func (s *Server) requestOrigin() gin.HandlerFunc {
 		if s.requestHTTPS(c.Request) {
 			scheme = "https"
 		}
-		c.Request = c.Request.WithContext(context.WithValue(c.Request.Context(), originKey{}, scheme+"://"+c.Request.Host))
+		c.Request = c.Request.WithContext(withUserNames(context.WithValue(c.Request.Context(), originKey{}, scheme+"://"+c.Request.Host)))
 		c.Next()
 	}
 }

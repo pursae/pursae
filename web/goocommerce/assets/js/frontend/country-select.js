@@ -101,9 +101,28 @@
 		}
 	}
 
+	// Fields of one country or one kind of invoice (goo_invoice_fields.go). The server skips the hidden ones.
+	function invoiceFields() {
+		var country = document.getElementById('billing_country');
+		var type = document.getElementById('billing_invoice_type');
+		document.querySelectorAll('[data-goo-country], [data-goo-when]').forEach(function (row) {
+			var hide = row.dataset.gooCountry && (!country || country.value !== row.dataset.gooCountry) ||
+				row.dataset.gooWhen && (!type || type.value !== row.dataset.gooWhen);
+			row.style.display = hide ? 'none' : '';
+		});
+	}
+
 	document.addEventListener('change', function (e) {
 		if (e.target.matches && e.target.matches('select.country_to_state, input.country_to_state')) {
 			swap(e.target);
 		}
+		if (e.target.id === 'billing_country' || e.target.id === 'billing_invoice_type') {
+			invoiceFields();
+		}
 	});
+	if (document.readyState === 'loading') {
+		document.addEventListener('DOMContentLoaded', invoiceFields);
+	} else {
+		invoiceFields();
+	}
 })();

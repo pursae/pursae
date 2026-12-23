@@ -3,7 +3,6 @@ package server
 import (
 	"encoding/json"
 	"net/http"
-	"strings"
 
 	"github.com/gin-gonic/gin"
 
@@ -65,12 +64,7 @@ func (s *Server) widgetsEditorSettings(c *gin.Context, categories []map[string]a
 	lb := s.links(c)
 	theme := s.activeTheme()
 	themeURI := lb.HomeURL(theme.URI() + "/")
-	var editorStyle string
-	for _, f := range theme.EditorStyles {
-		if strings.HasSuffix(f, ".css") && !strings.HasPrefix(f, "fonts/") {
-			editorStyle += s.webFile("themes/"+theme.Slug+"/assets/"+f) + "\n"
-		}
-	}
+	themeStyles := s.themeEditorStyles(theme, themeURI)
 	resolved := ""
 	for _, href := range []string{
 		"/wp-includes/css/dist/block-library/style.min.css", "/wp-includes/css/dist/block-library/theme.min.css",
@@ -110,11 +104,10 @@ func (s *Server) widgetsEditorSettings(c *gin.Context, categories []map[string]a
 		"colors":                           theme.Palette,
 		"disableCustomColors":              false, "disableCustomFontSizes": false, "disableCustomGradients": false,
 		"disableLayoutStyles": false, "enableCustomLineHeight": true, "enableCustomSpacing": false, "enableCustomUnits": true,
-		"styles": []map[string]any{
+		"styles": append([]map[string]any{
 			{"css": s.webFile("wp-includes/css/global-styles-classic.css"), "__unstableType": "presets", "isGlobalStyles": true},
 			{"css": ".is-layout-flow > * + *{margin-block-start:1.2rem}body .is-layout-flex{display:flex}.is-layout-flex{flex-wrap:wrap;align-items:center}.is-layout-flex > :is(*, div){margin:0}", "__unstableType": "base-layout", "isGlobalStyles": true},
-			{"css": editorStyle, "baseURL": themeURI + "css/", "__unstableType": "theme", "isGlobalStyles": false},
-		},
+		}, themeStyles...),
 		"__unstableResolvedAssets":                       map[string]string{"styles": resolved, "scripts": ""},
 		"__unstableIsBlockBasedTheme":                    false,
 		"__experimentalDashboardLink":                    "/wp-admin/",

@@ -326,7 +326,7 @@ func gprePanelRender(s *Server, c *gin.Context, p *gooProduct) template.HTML {
 		fee = gooFormatDecimal(po.Fee, s.gooDecimals())
 	}
 	var b strings.Builder
-	b.WriteString(`<div id="wc_pre_orders_data" class="panel woocommerce_options_panel"><div class="options_group">`)
+	b.WriteString(`<div id="wc_pre_orders_data"><div class="options_group">`) // no "panel" class: the product screen prints the panel around it
 	b.WriteString(`<p class="form-field _wc_pre_orders_enabled_field"><label for="_wc_pre_orders_enabled">Enable pre-orders</label><input type="checkbox" class="checkbox" name="_wc_pre_orders_enabled" id="_wc_pre_orders_enabled" value="yes"` + checked + `> <span class="description">Enable pre-orders for this product.</span></p>`)
 	b.WriteString(`<p class="form-field _wc_pre_orders_availability_datetime_field"><label for="_wc_pre_orders_availability_datetime">Availability date/time</label><input type="datetime-local" class="short" name="_wc_pre_orders_availability_datetime" id="_wc_pre_orders_availability_datetime" value="` + s.gxaInputDate(po.Availability, true) + `"> <span class="description">Set the date and time when pre-orders will be completed. Leave blank to complete them manually.</span></p>`)
 	b.WriteString(`<p class="form-field _wc_pre_orders_fee_field"><label for="_wc_pre_orders_fee">Pre-order fee (` + gooCurrencySymbol(s.gooCurrency()) + `)</label><input type="text" class="short wc_input_price" name="_wc_pre_orders_fee" id="_wc_pre_orders_fee" value="` + gooEsc(fee) + `"> <span class="description">Set a fee to be charged when a pre-order is placed. Leave blank to not charge a pre-order fee.</span></p>`)
@@ -610,7 +610,7 @@ func (s *Server) gpreAdmin(c *gin.Context) {
 			`<td>` + s.gxaDateTime(po.Availability) + `</td><td>` + map[string]string{"upfront": "Upfront", "upon_release": "Upon release"}[po.WhenToCharge] + `</td>` +
 			`<td>` + strconv.Itoa(len(byProduct[id])) + `</td><td><a class="button" href="/wp-admin/goocommerce?page=pre-orders&amp;tab=actions&amp;product_id=` + itoa64(id) + `">Actions</a></td></tr>`)
 	}
-	b.WriteString(`</tbody></table><h2>Pre-orders</h2><table class="wp-list-table widefat fixed striped"><thead><tr><th class="column-primary">Order</th><th>Customer</th><th>Product</th><th>Status</th><th>Release date</th><th>Total</th></tr></thead><tbody>`)
+	b.WriteString(`</tbody></table><h2>Pre-orders</h2><table class="wp-list-table widefat fixed striped"><thead><tr><th class="column-primary" data-l10n="woocommerce">Order</th><th>Customer</th><th>Product</th><th>Status</th><th>Release date</th><th>Total</th></tr></thead><tbody>`)
 	if len(all) == 0 {
 		b.WriteString(`<tr class="no-items"><td colspan="6">No pre-orders found.</td></tr>`)
 	}

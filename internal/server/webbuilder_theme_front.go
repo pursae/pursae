@@ -28,7 +28,8 @@ import (
 //
 //   - Main: the singular post's own builder doc (layout canvas: no header and footer part), else
 //     the main template that matched, else none.
-//   - Assets: the builder's base CSS, the merged fonts and one <style id="wb-css-<postID>"> (or
+//   - Assets: the builder's base CSS (a copy that reaches only the parts when the page has other
+//     content too, webbuilder_partscss.go), the merged fonts and one <style id="wb-css-<postID>"> (or
 //     stylesheet link) per part are added to the head; the .wb-js class script goes first and the
 //     runtime is loaded once, deferred, before </body>, when some part needs it.
 //   - Cache: wb-theme on every page with a part, wb-loop when a part runs a post loop (purged when
@@ -44,6 +45,7 @@ type wbPart struct {
 	filled   wbFilled
 	codeHead string // head markup of its code sections (lifted out of filled.html)
 	codePage bool   // made of code sections only
+	scoped   bool   // its design's CSS reaches only its own markup (webbuilder_designscope.go)
 	// draftNewer: a preview of the page by a user whose autosave is newer than the published doc.
 	draftNewer bool
 	// layout: a region of a site layout (loc says which): its snapshot is cut at the slot.
@@ -78,7 +80,7 @@ func (s *Server) wbThemeParts(c *gin.Context, v *siteView) *wbThemeParts {
 	// The singular post's own builder doc.
 	if main == nil && q.Post != nil && (v.Template == "page" || v.Template == "single") {
 		if fp := s.wbFrontFor(c, q, q.Post); fp != nil {
-			main = &wbPart{loc: webbuilder.LocationMain, id: q.Post.ID, doc: fp.doc, draftNewer: fp.preview && fp.draftNewer}
+			main = &wbPart{loc: webbuilder.LocationMain, id: q.Post.ID, doc: fp.doc, draftNewer: fp.preview && (fp.draftNewer || fp.doc.Draft)}
 			own = wbDocPageOf(fp.doc)
 			out.canvas = own.canvas
 		}
@@ -196,7 +198,7 @@ func (s *Server) wbThemeParts(c *gin.Context, v *siteView) *wbThemeParts {
 				h = template.HTML(s.wbArchiveNotices(c, string(h)))
 			}
 			if p.draftNewer {
-				h = template.HTML(wbDraftNotice(s, c)) + h
+				h = template.HTML(wbDraftNotice(s, c, p.doc)) + h
 			}
 			out.view.Main, out.view.MainCode = h, p.codePage
 			out.view.HasMain = wbHasMainLandmark(p.filled.html)
@@ -322,6 +324,15 @@ func (s *Server) wbRenderTheme(c *gin.Context, v *siteView, status int) bool {
 	wasStore := s.gooIsStorePage(c, v.Q) // the head and footer already carry the store assets
 	tp := s.wbThemeParts(c, v)
 	popups := s.wbPopups(c, v)
+	{
+		markups := []string{wbPostMarkup(v)}
+		if tp != nil {
+			for _, p := range tp.parts {
+				markups = append(markups, p.filled.html)
+			}
+		}
+		popups = s.wbLinkedPopups(c, v, popups, markups...)
+	}
 	if tp == nil {
 		if len(popups) == 0 {
 			return false
@@ -330,6 +341,16 @@ func (s *Server) wbRenderTheme(c *gin.Context, v *siteView, status int) bool {
 	}
 	v.Data[wbThemePartsKey] = tp.view
 	v.BodyClass = strings.TrimSpace(v.BodyClass + " wb-site " + tp.bodyClass)
+
+	foreign := len(popups) > 0
+	for _, p := range tp.parts {
+		foreign = foreign || p.loc != webbuilder.LocationMain && (!p.codePage || p.scoped)
+	}
+	for _, p := range tp.parts {
+		if foreign && p.loc == webbuilder.LocationMain && p.codePage && p.codeHead != "" {
+			p.codeHead, p.scoped = s.wbScopePage(p.codeHead), true
+		}
+	}
 
 	var fonts []webbuilder.FontNeed
 	feats := map[string]bool{}
@@ -408,6 +429,8 @@ func (s *Server) wbRenderTheme(c *gin.Context, v *siteView, status int) bool {
 	lb := s.links(c)
 	if allCode && len(popups) == 0 { // code sections only: the design's own CSS, no builder reset
 		site.CSS = ""
+	} else if !tp.view.wbOnlyParts() { // theme content or a design beside the parts: they keep their own look
+		site.CSS = s.wbPartsCSS(site.CSS)
 	}
 	// Every part of the page is a design's own markup (no theme header, main or footer is left):
 	// the theme's base stylesheet would only change the design.
@@ -435,7 +458,7 @@ func (s *Server) wbRenderTheme(c *gin.Context, v *siteView, status int) bool {
 			head.WriteString(s.wbFontLinks(c, raw))
 		}
 	}
-	head.WriteString(wbTokenCSS(s.wbSiteTokens()))
+	head.WriteString(wbTokenCSS(s.wbLiveTokens()))
 	{
 		var markups []string
 		for _, p := range tp.parts {
@@ -447,9 +470,14 @@ func (s *Server) wbRenderTheme(c *gin.Context, v *siteView, status int) bool {
 		head.WriteString(wbRegionCSS)
 	}
 	head.WriteString(css.String())
-	codeHead := webbuilder.MergeHeads(heads...)
-	head.WriteString(codeHead)
-	head.WriteString(s.wbKitOverrideStyles(codeHead))
+	head.WriteString(webbuilder.MergeHeads(heads...))
+	var own []string // the scoped parts brought their kit's changes themselves (wbScopeDesign, wbScopePage)
+	for _, p := range tp.parts {
+		if !p.scoped {
+			own = append(own, p.codeHead)
+		}
+	}
+	head.WriteString(s.wbKitOverrideStyles(strings.Join(own, "\n")))
 	v.Head = template.HTML(head.String())
 	if storeAssets {
 		v.Footer += template.HTML(s.gooStoreScripts(c, v.Q))

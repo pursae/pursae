@@ -76,7 +76,7 @@ func (s *Server) aiAccessSkillZip(c *gin.Context) {
 	c.Data(http.StatusOK, "application/zip", buf.Bytes())
 }
 
-// Tools › AI Access is the admin side of the MCP server (mcp.go): how to connect an AI tool, every
+// Connect AI is the admin side of the MCP server (mcp.go): how to connect an AI tool, every
 // OAuth grant on the site with Revoke (each user also sees their own on the profile), and the
 // activity log of tool calls that wrote (mcp_audit.go), filterable by tool and client.
 
@@ -243,7 +243,7 @@ func (s *Server) aiAccessScreen(c *gin.Context) {
 
 	endpoint := s.oauthIssuer(c) + oauthMCPPath
 	remote, _ := json.MarshalIndent(map[string]any{"mcpServers": map[string]any{"pursae": map[string]any{"type": "http", "url": endpoint}}}, "", "  ")
-	bridge, _ := json.MarshalIndent(map[string]any{"mcpServers": map[string]any{"pursae": map[string]any{"command": "wpgo", "args": []string{"mcp", "--url", s.oauthIssuer(c)}}}}, "", "  ")
+	bridge, _ := json.MarshalIndent(map[string]any{"mcpServers": map[string]any{"pursae": map[string]any{"command": "pursae", "args": []string{"mcp", "--url", s.oauthIssuer(c)}}}}, "", "  ")
 	pages := (total + aiActivityPerPage - 1) / aiActivityPerPage
 	pageURL := func(p int) string {
 		q := url.Values{}

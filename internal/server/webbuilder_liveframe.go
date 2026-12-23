@@ -417,13 +417,6 @@ func (s *Server) wbLiveRender(c *gin.Context, postID int64, path string, b *wbLi
 	if b.Shell == "theme" {
 		header, footer = wbLiveFill(0, b.Header), wbLiveFill(0, b.Footer)
 	}
-	var heads []string
-	for _, p := range []*wbLivePart{main, header, footer} { // the page's own head first (wbRenderTheme)
-		if p != nil {
-			heads = append(heads, p.head)
-		}
-	}
-	codeHead := s.wbKitVersioned(webbuilder.MergeHeads(heads...))
 	str := func(p *wbLivePart) string {
 		if p == nil {
 			return ""
@@ -445,6 +438,24 @@ func (s *Server) wbLiveRender(c *gin.Context, postID int64, path string, b *wbLi
 		out := wbCodePartsOf(wbCodePartsIn{header: headerHTML, main: mainHTML, footer: footerHTML, current: path,
 			hi: info(header), mi: info(main), fi: info(footer), kits: s.wbKitVersionRef()})
 		headerHTML, mainHTML, footerHTML = out.header, out.main, out.footer
+		part := func(key string, p *wbLivePart, markup string) *wbDesignPart {
+			if p == nil {
+				return nil
+			}
+			return &wbDesignPart{key: key, head: s.wbKitVersioned(p.head), html: markup, info: p.info}
+		}
+		h, f := part("header", header, headerHTML), part("footer", footer, footerHTML)
+		if main != nil {
+			s.wbScopeDesigns(s.wbKitVersioned(main.head), true, out.shell, h, f)
+		} else {
+			s.wbScopeDesigns("", false, out.shell, h, f)
+		}
+		if h != nil {
+			header.head, headerHTML = h.head, h.html
+		}
+		if f != nil {
+			footer.head, footerHTML = f.head, f.html
+		}
 		lang, htmlAttrs, bodyAttrs, bodyClass = out.lang, strings.TrimSpace(out.htmlAttrs), strings.TrimSpace(out.bodyAttrs), out.bodyClass
 		if lang == "" {
 			lang = "en-US"
@@ -471,6 +482,14 @@ func (s *Server) wbLiveRender(c *gin.Context, postID int64, path string, b *wbLi
 			}
 		}
 	}
+
+	var heads []string
+	for _, p := range []*wbLivePart{main, header, footer} { // the page's own head first (wbRenderTheme)
+		if p != nil {
+			heads = append(heads, p.head)
+		}
+	}
+	codeHead := s.wbKitVersioned(webbuilder.MergeHeads(heads...))
 
 	var sb strings.Builder
 	sb.Grow(len(mainHTML) + len(headerHTML) + len(footerHTML) + len(codeHead) + 4096)

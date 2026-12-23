@@ -42,7 +42,7 @@ func (s *Server) gontactAdmin(c *gin.Context) bool {
 			s.gontactSaveScreen(c, nil)
 			return true
 		}
-		f := s.gontactDefaultForm()
+		f := s.gontactDefaultFormIn(s.gontactLocale(c.Request.Context(), c.Query("locale")))
 		f.AuthorID = u.ID
 		s.gontactEditor(c, f, true)
 	default:
@@ -82,6 +82,10 @@ func (s *Server) gontactFormsScreen(c *gin.Context) {
 		cp.Messages = map[string]string{}
 		for k, v := range f.Messages {
 			cp.Messages[k] = v
+		}
+		if loc := c.Query("locale"); loc != "" && s.gontactLocale(c.Request.Context(), loc) == loc && loc != f.Locale {
+			cp = *s.gontactInLocale(&cp, loc, true)
+			cp.Title = f.Title + " (" + loc + ")"
 		}
 		// The copy is a new template stored for the copying user, so its markup passes the same
 		// filter as a template that user saves; the source form keeps its own template.
@@ -196,8 +200,7 @@ func (s *Server) gontactList(c *gin.Context) {
 	names := map[int64]string{}
 	for _, f := range forms {
 		row := gfListRow{ID: f.ID, Title: f.Title, Shortcode: f.Shortcode(), CanEdit: u.Can("publish_pages", nil),
-			Date: f.Date.In(s.loc()).Format("2006/01/02 at 3:04 pm"), ISODate: f.Date.Format("2006-01-02T15:04:05Z07:00")}
-		row.Date = f.Date.In(s.loc()).Format("2006/01/02") + " at " + f.Date.In(s.loc()).Format("3:04 pm")
+			Date: s.adminStamp(c, f.Date.In(s.loc()), "Y/m/d", "g:i a"), ISODate: f.Date.Format("2006-01-02T15:04:05Z07:00")}
 		if n, ok := names[f.AuthorID]; ok {
 			row.Author = n
 		} else if a, err := s.store.UserByID(c, f.AuthorID); err == nil {
@@ -213,7 +216,7 @@ func (s *Server) gontactList(c *gin.Context) {
 }
 
 func (s *Server) gontactNotices(c *gin.Context) []notice {
-	var extra []notice
+	extra := s.gontactMailNotice(c)
 	if c.Query("page") == "wpcf7" {
 		if n := s.gontactFailedMails(c); n > 0 {
 			extra = append(extra, notice{Type: "warning", Message: template.HTML(fmt.Sprintf("%d form submission(s) in the last 7 days could not be delivered by e-mail. See <a href=\"%s\">Entries</a>.", n, gontactAdminURL(gontactEntriesPage, nil)))})
@@ -251,6 +254,7 @@ type gfEditorData struct {
 	ActiveTab     string
 	SettingsCount int
 	TagGenerators []gfTagGen
+	Languages     []gfLanguage // with more than one language
 }
 
 type gfTagGen struct{ Type, Label string }
@@ -262,6 +266,9 @@ var gfTagGenerators = []gfTagGen{{"text", "text"}, {"email", "email"}, {"url", "
 
 func (s *Server) gontactEditor(c *gin.Context, f *gfForm, isNew bool) {
 	d := gfEditorData{Form: f, New: isNew, ActiveTab: c.Query("active-tab"), TagGenerators: gfTagGenerators}
+	if l := s.gontactLanguages(c.Request.Context(), f.Locale); len(l) > 1 {
+		d.Languages = l
+	}
 	if isNew {
 		d.Action = gontactAdminURL("wpcf7-new", nil)
 		d.Nonce = s.nonce(c, "wpcf7-save-contact-form_-1")
@@ -319,7 +326,7 @@ func (s *Server) gontactSaveScreen(c *gin.Context, f *gfForm) {
 		f.AuthorID = u.ID
 	}
 	if c.PostForm("wpcf7-copy") != "" && !isNew {
-		c.Redirect(http.StatusFound, gontactAdminURL("wpcf7", url.Values{"post": {itoa64(f.ID)}, "action": {"copy"}, "_wpnonce": {s.nonce(c, "wpcf7-copy-contact-form_"+itoa64(f.ID))}}))
+		c.Redirect(http.StatusFound, gontactAdminURL("wpcf7", url.Values{"post": {itoa64(f.ID)}, "action": {"copy"}, "locale": {c.PostForm("wpcf7-copy-locale")}, "_wpnonce": {s.nonce(c, "wpcf7-copy-contact-form_"+itoa64(f.ID))}}))
 		return
 	}
 	f.Title = strings.TrimSpace(c.PostForm("post_title"))

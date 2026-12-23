@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -254,6 +255,8 @@ type PostQuery struct {
 	ParentID                 *int64
 	Search                   string
 	searchArg, searchLikeArg string  // placeholders where() bound for Search, reused by the relevance order
+	searchStemArg            string  // Search for search_stem, accents kept
+	searchSpelledArg         string  // searchLikeArg, accents kept: titles spelled like the term come first
 	searched                 bool    // where() saw a search (positive or exclusion terms)
 	broadSearch              bool    // the count found more than SearchRankLimit matches: no content ranking
 	TermIDs                  []int64 // posts in any of these terms
@@ -353,12 +356,20 @@ func (q *PostQuery) where(args *[]any) string {
 		}
 	}
 	if q.Search != "" {
-		// The term and the searched text are folded alike by the database (lower(), then ı, İ → i; migration
-		// 0105), so "IŞIK" finds "ışık" whatever the database collation lower-cases I to.
-		q.searchArg, q.searchLikeArg = FoldedArgSQL(add(q.Search)), FoldedArgSQL(add(likeContains(q.Search)))
+		// The term and the searched text are folded alike by the database (lower(), then no accents; migration
+		// 0122), so "cicek" finds "çiçek", and "IŞIK" "ışık" whatever the database collation lower-cases I to.
+		ph, like := add(q.Search), add(likeContains(q.Search))
+		q.searchArg, q.searchLikeArg = FoldedArgSQL(ph), FoldedArgSQL(like)
+		q.searchStemArg, q.searchSpelledArg = db.FoldCaseArgSQL(ph), db.FoldCaseArgSQL(like)
 		// search_stem is the same text through the site language's stemmer (migration 0101, NULL when none).
-		conds = append(conds, "("+db.MatchSQL("search", SimpleTSQuerySQL(q.searchArg))+" OR "+db.MatchSQL("search_stem", StemTSQuerySQL(q.searchArg))+
-			" OR "+FoldedTitleSQL("title")+" LIKE "+q.searchLikeArg+")")
+		// The last word also matches as the beginning of a word: "çiçek" finds "çiçekler" in the text.
+		matches := []string{db.MatchSQL("search", SimpleTSQuerySQL(q.searchArg)), db.MatchSQL("search_stem", StemTSQuerySQL(q.searchStemArg)),
+			FoldedTitleSQL("title") + " LIKE " + q.searchLikeArg}
+		if t := db.PrefixQueryText(q.Search); t != "" {
+			matches = append(matches, db.MatchSQL("search", db.PrefixQuerySQL(FoldedArgSQL(add(t)))))
+		}
+		// One subquery per match, so each uses its own index: with ORs PostgreSQL reads every post of the list.
+		conds = append(conds, "id IN (SELECT id FROM posts WHERE "+strings.Join(matches, " UNION ALL SELECT id FROM posts WHERE ")+")")
 	}
 	if q.ExcludePassworded {
 		conds = append(conds, "coalesce(password, '') = ''")
@@ -519,16 +530,14 @@ func localDayBoundary(day time.Time, loc *time.Location) (time.Time, bool) {
 	return v, vy == y && vm == m && vd == d
 }
 
-// FoldedTitleSQL is the text column col lower-cased by the database and then i-folded: ı and İ become
-// i and a combining dot above (U+0307, left after the i of İ by some lower-casings) is dropped. The fold
-// runs after lower() so it holds whatever the database collation lower-cases I to (ı under a Turkish
-// one). It matches the expression of the posts_title_trgm index (migration 0105) when col is a posts
-// title. Compare it with LIKE against FoldedArgSQL of the term: both sides are folded by the same
+// FoldedTitleSQL is the text column col folded for searching: lower case, no accents, ı and İ as i
+// (db.FoldSQL). It matches the expression of the posts_title_trgm index (migration 0122) when col is a
+// posts title. Compare it with LIKE against FoldedArgSQL of the term: both sides are folded by the same
 // expression, in the same collation.
 func FoldedTitleSQL(col string) string { return db.FoldSQL(col) }
 
 // FoldedArgSQL is a text query parameter (a placeholder such as $2) folded the same way as
-// FoldedTitleSQL, for search terms matched against folded text or the folded search vectors.
+// FoldedTitleSQL, for search terms matched against folded text or the folded search vector.
 func FoldedArgSQL(ph string) string { return db.FoldArgSQL(ph) }
 
 // SimpleTSQuerySQL is the tsquery of a search term (a folded placeholder, FoldedArgSQL) against the
@@ -538,7 +547,7 @@ func FoldedArgSQL(ph string) string { return db.FoldArgSQL(ph) }
 func SimpleTSQuerySQL(arg string) string { return db.PlainQuerySQL(arg) }
 
 // StemTSQuerySQL is SimpleTSQuerySQL for search_stem, through the site language's stemmer (migration
-// 0101). wpgo_search_stem_config() reads search_stem_state; here it runs once per statement too.
+// 0101); arg keeps its accents (db.FoldCaseArgSQL). wpgo_search_stem_config() reads search_stem_state; here it runs once per statement too.
 func StemTSQuerySQL(arg string) string { return db.StemQuerySQL(arg) }
 
 func (q *PostQuery) orderBy() string {
@@ -550,14 +559,16 @@ func (q *PostQuery) orderBy() string {
 	if q.datedOnly() {
 		col = "published_at" // published, private and scheduled posts always have a date (migration 0032)
 	}
+	// Titles that hold the term come first, those that spell it the same way before the others.
+	titles := "CASE WHEN " + db.FoldCaseSQL("title") + " LIKE " + q.searchSpelledArg + " THEN 0 WHEN " + FoldedTitleSQL("title") + " LIKE " + q.searchLikeArg + " THEN 1 ELSE 2 END, "
 	if q.Search != "" && q.OrderBy == "relevance" && q.broadSearch {
 		// A term found in most posts: ranking every match by content would read and score each post's
 		// two search vectors on every page view. Order like WordPress does for every search instead.
-		return "(" + FoldedTitleSQL("title") + " LIKE " + q.searchLikeArg + ") DESC, " + col + " " + dir + ", id " + dir
+		return titles + col + " " + dir + ", id " + dir
 	}
 	if q.Search != "" && q.OrderBy == "relevance" {
 		// WordPress 6.x puts title matches first; ts_rank uses the A/B/C weights of the search vector.
-		return "(" + FoldedTitleSQL("title") + " LIKE " + q.searchLikeArg + ") DESC, (" + db.RankSQL("search", SimpleTSQuerySQL(q.searchArg)) + " + coalesce(" + db.RankSQL("search_stem", StemTSQuerySQL(q.searchArg)) + ", 0)) DESC, " + col + " " + dir + ", id " + dir
+		return titles + "(" + db.RankSQL("search", SimpleTSQuerySQL(q.searchArg)) + " + coalesce(" + db.RankSQL("search_stem", StemTSQuerySQL(q.searchStemArg)) + ", 0)) DESC, " + col + " " + dir + ", id " + dir
 	}
 	switch q.OrderBy {
 	case "title":
@@ -728,6 +739,14 @@ func uniqueSlug(ctx context.Context, q DBTX, typ string, parentID int64, slug st
 	}
 	cand := slug
 	for i := 2; ; i++ {
+		if i == 2 && typ == "post" && allDigits(slug) {
+			if clash, err := dateSlugClash(ctx, q, slug, excludeID); err != nil {
+				return "", err
+			} else if clash {
+				cand = slug + "-2"
+				continue
+			}
+		}
 		// Lock every candidate, including the -2, -3, … suffixes. Locking only the requested slug
 		// lets one transaction take "hello-2" directly while another, having found "hello" taken,
 		// also chooses "hello-2".
@@ -747,6 +766,49 @@ func uniqueSlug(ctx context.Context, q DBTX, typ string, parentID int64, slug st
 		}
 		cand = slug + "-" + strconv.Itoa(i)
 	}
+}
+
+func allDigits(s string) bool {
+	for _, r := range s {
+		if r < '0' || r > '9' {
+			return false
+		}
+	}
+	return s != ""
+}
+
+// dateSlugClash reports whether a post with this numeric slug would answer at the address of a date
+// archive: "2025" below /%postname%/, "7" below /%year%/%postname%/ (wp_unique_post_slug()). A post that
+// has the slug already keeps it.
+func dateSlugClash(ctx context.Context, q DBTX, slug string, id int64) (bool, error) {
+	var keeps bool
+	if err := q.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM posts WHERE id = $1 AND slug = $2)`, id, slug).Scan(&keeps); err != nil || keeps {
+		return false, err
+	}
+	structure := "/%year%/%monthnum%/%day%/%postname%/" // settings.Defaults
+	var stored []byte
+	err := q.QueryRow(ctx, `SELECT value FROM settings WHERE key = 'permalink_structure'`).Scan(&stored)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return false, err
+	}
+	if err == nil {
+		_ = json.Unmarshal(stored, &structure)
+	}
+	parts := strings.Split(strings.Trim(structure, "/"), "/")
+	at := slices.Index(parts, "%postname%")
+	if at < 0 {
+		return false, nil
+	}
+	n, _ := strconv.Atoi(slug)
+	switch {
+	case at == 0:
+		return true, nil
+	case parts[at-1] == "%year%":
+		return n > 0 && n < 13, nil
+	case parts[at-1] == "%monthnum%":
+		return n > 0 && n < 32, nil
+	}
+	return false, nil
 }
 
 func nullable(id int64) any {
@@ -795,11 +857,15 @@ func prepareIn(ctx context.Context, q DBTX, p *Post) ([]byte, error) {
 	if p.Status == "future" && !p.PublishedAt.After(time.Now()) {
 		p.Status = "publish"
 	}
+	discussion := "open"
+	if p.Type == "page" { // get_default_comment_status(): pages start closed
+		discussion = "closed"
+	}
 	if p.CommentStatus == "" {
-		p.CommentStatus = "open"
+		p.CommentStatus = discussion
 	}
 	if p.PingStatus == "" {
-		p.PingStatus = "open"
+		p.PingStatus = discussion
 	}
 	p.Format = CanonicalPostFormat(p.Format)
 	if p.Meta == nil {
@@ -1072,6 +1138,94 @@ func (s *Store) PostByOldSlug(ctx context.Context, slug string, year, month, day
 	return scanPost(s.Pool.QueryRow(ctx, sql+` ORDER BY id LIMIT 1`, args...))
 }
 
+// PublishedBySlug returns the published items of the given types with the slug (at most ten). A date
+// (year, month, day; 0 for unknown) must be the item's own in loc. Every 404 runs it, so it has the terms
+// of the partial index posts_type_slug, and asks once per type (SQLite uses no index for ANY).
+func (s *Store) PublishedBySlug(ctx context.Context, types []string, slug string, date []int, loc *time.Location) ([]int64, error) {
+	if slug == "" {
+		return nil, nil
+	}
+	sql, args := `SELECT id FROM posts WHERE type = $1 AND slug = $2 AND status = 'publish' AND slug <> '' AND status NOT IN ('auto-draft','trash')`, []any{"", slug}
+	if len(date) == 3 && date[0] != 0 {
+		from, to, ok := DateArchiveRange(date[0], date[1], date[2], loc)
+		if !ok {
+			return nil, nil
+		}
+		args = append(args, from, to)
+		sql += ` AND published_at >= $3 AND published_at < $4`
+	}
+	var out []int64
+	for _, typ := range types {
+		args[0] = typ
+		found, err := s.ids(ctx, sql+` LIMIT 10`, args...)
+		if err != nil {
+			return nil, err
+		}
+		if out = append(out, found...); len(out) >= 10 {
+			break
+		}
+	}
+	return out, nil
+}
+
+// PagesBySlugOrOld returns the pages below one of the parents whose slug is, or once was, slug (at most
+// ten); pages with the slug now win over pages that had it. With published only published pages count.
+func (s *Store) PagesBySlugOrOld(ctx context.Context, parents []int64, slug string, published bool) ([]int64, error) {
+	// slug <> '' and the status list are the terms of the partial index posts_type_parent_slug_lookup.
+	var out []int64
+	for _, parent := range parents {
+		now, err := s.ids(ctx, `SELECT id FROM posts WHERE type = 'page' AND coalesce(parent_id,0) = $1 AND slug = $2
+			AND slug <> '' AND status NOT IN ('auto-draft','trash') AND (status = 'publish' OR NOT $3::boolean) LIMIT 10`, parent, slug, published)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, now...)
+	}
+	if published && len(out) > 0 {
+		return out, nil
+	}
+	probe, _ := json.Marshal(map[string]any{OldSlugMeta: []string{slug}})
+	for _, parent := range parents {
+		old, err := s.ids(ctx, `SELECT id FROM posts WHERE type = 'page' AND meta ? '_wp_old_slug' AND meta @> $3::jsonb AND coalesce(parent_id,0) = $1 AND slug <> $2
+			AND slug <> '' AND status NOT IN ('auto-draft','trash') AND (status = 'publish' OR NOT $4::boolean) LIMIT 10`,
+			parent, slug, string(probe), published)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, old...)
+	}
+	return out[:min(len(out), 10)], nil
+}
+
+// OwnLanguage narrows items to those of the request's language (QueryFilter).
+func (s *Store) OwnLanguage(ctx context.Context, ids []int64) []int64 {
+	args := []any{ids}
+	out, err := s.ids(ctx, `SELECT id FROM posts WHERE id = ANY($1)`+QueryFilter.cond(ctx, "post", &args), args...)
+	if err != nil {
+		return nil
+	}
+	return out
+}
+
+// ids runs a query for a few ids and returns them in order.
+func (s *Store) ids(ctx context.Context, sql string, args ...any) ([]int64, error) {
+	rows, err := s.Pool.Query(ctx, sql, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []int64
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		out = append(out, id)
+	}
+	slices.Sort(out)
+	return out, rows.Err()
+}
+
 // HasPublishedPosts reports whether any post of the type is published (block_core_calendar_has_published_posts()).
 func (s *Store) HasPublishedPosts(ctx context.Context, typ string) (bool, error) {
 	var ok bool
@@ -1141,6 +1295,17 @@ func (s *Store) TrashPost(ctx context.Context, id int64) error {
 	return err
 }
 
+// UndoTrash restores a trashed post with the status it had (the "Undo" of a trash notice,
+// wp_untrash_post_set_previous_status()).
+func (s *Store) UndoTrash(ctx context.Context, id int64) error {
+	_, err := s.Pool.Exec(ctx, `UPDATE posts SET status = coalesce(nullif(trashed_status, ''), 'draft'),
+		trashed_status = NULL, deleted_at = NULL WHERE id = $1 AND status = 'trash'`, id)
+	if err == nil {
+		err = s.recountPostTerms(ctx, id)
+	}
+	return err
+}
+
 // UntrashPost restores a trashed post; like WordPress 5.6+ it comes back as a draft.
 func (s *Store) UntrashPost(ctx context.Context, id int64) error {
 	_, err := s.Pool.Exec(ctx, `UPDATE posts SET status = 'draft',
@@ -1183,21 +1348,28 @@ func (s *Store) Revisions(ctx context.Context, postID int64) (int, error) {
 	return n, err
 }
 
-// RevisionCounts is Revisions for many posts in one query; posts without revisions are absent.
-func (s *Store) RevisionCounts(ctx context.Context, postIDs []int64) (map[int64]int, error) {
-	out := map[int64]int{}
+// RevisionStats is wp_get_latest_revision_id_and_total_count(): how many revisions a post has, autosaves
+// aside, and the newest one.
+type RevisionStats struct {
+	Count  int
+	Latest int64
+}
+
+// RevisionCounts is RevisionStats for many posts in one query; posts without revisions are absent.
+func (s *Store) RevisionCounts(ctx context.Context, postIDs []int64) (map[int64]RevisionStats, error) {
+	out := map[int64]RevisionStats{}
 	if len(postIDs) == 0 {
 		return out, nil
 	}
-	rows, err := s.Pool.Query(ctx, `SELECT post_id, count(*) FROM post_revisions WHERE post_id = ANY($1) AND NOT is_autosave GROUP BY post_id`, postIDs)
+	rows, err := s.Pool.Query(ctx, `SELECT post_id, count(*), max(id) FROM post_revisions WHERE post_id = ANY($1) AND NOT is_autosave GROUP BY post_id`, postIDs)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
 	for rows.Next() {
 		var id int64
-		var n int
-		if err := rows.Scan(&id, &n); err != nil {
+		var n RevisionStats
+		if err := rows.Scan(&id, &n.Count, &n.Latest); err != nil {
 			return nil, err
 		}
 		out[id] = n

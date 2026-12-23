@@ -14,6 +14,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"wpgo/internal/i18n"
 	"wpgo/internal/links"
 	"wpgo/internal/store"
 	"wpgo/internal/wp"
@@ -117,6 +118,7 @@ type gooEditData struct {
 	CatalogLbl  string
 	Symbol      template.HTML
 	WeightUnit  string
+	Dec         func(string) string // a weight or dimension with the store's decimal separator
 	DimUnit     string
 	ManageStock bool // the store's "Enable stock management"
 
@@ -249,9 +251,9 @@ func (s *Server) gooRenderEditor(c *gin.Context, p *gooProduct, isNew bool) {
 		CanPublish: u.Can("publish_products", nil), Checked: map[int64]bool{},
 		TrashURL: "/wp-admin/post?post=" + itoa64(p.ID) + "&action=trash&_wpnonce=" + s.nonce(c, "trash-post_"+itoa64(p.ID)),
 		Types:    s.gooProductTypeOptions(), TaxClasses: s.gooTaxClasses(), Symbol: template.HTML(gooCurrencySymbol(s.gooCurrency())),
-		WeightUnit: defaultStr(s.gooOptString("weight_unit"), "kg"), DimUnit: defaultStr(s.gooOptString("dimension_unit"), "cm"),
+		Dec: s.gooLocalAmount, WeightUnit: defaultStr(s.gooOptString("weight_unit"), "kg"), DimUnit: defaultStr(s.gooOptString("dimension_unit"), "cm"),
 		ManageStock: s.gooManageStock(), SearchURL: "/wp-admin/edit?post_type=product", Tab: c.Query("goo_tab"),
-		Regular: gooAmount(p.RegularPrice), Sale: gooAmount(p.SalePrice), SaleFrom: s.gooDateInput(p.SaleFrom), SaleTo: s.gooDateInput(p.SaleTo),
+		Regular: s.gooAmountPtrInput(p.RegularPrice), Sale: s.gooAmountPtrInput(p.SalePrice), SaleFrom: s.gooDateInput(p.SaleFrom), SaleTo: s.gooDateInput(p.SaleTo),
 		Stock: gooIntStr(p.StockQuantity), LowStock: gooIntStr(p.LowStockAmount),
 		DownloadLimit: gooLimitStr(p.DownloadLimit), DownloadExpiry: gooLimitStr(p.DownloadExpiry)}
 	d.LangBox = s.golylangPostBox(c, post) // Golylang: language and translations
@@ -381,7 +383,7 @@ func (s *Server) gooRenderEditor(c *gin.Context, p *gooProduct, isNew bool) {
 	d.ProductBase = s.gooProductBaseURL(ctx)
 	if post.PublishedAt != nil {
 		t := post.PublishedAt.In(loc)
-		stamp := wp.FormatDate(t, "M j, Y") + " at " + wp.FormatDate(t, "H:i")
+		stamp := s.adminStamp(c, t, "M j, Y", "H:i")
 		switch post.Status {
 		case "future":
 			d.DateLabel = "Scheduled for: <b>" + stamp + "</b>"
@@ -413,7 +415,7 @@ func (s *Server) gooRenderEditor(c *gin.Context, p *gooProduct, isNew bool) {
 		d.TS.Months = append(d.TS.Months, monthChoice{Value: v, Label: v + "-" + time.Month(m).String()[:3], Selected: v == d.TS.MM})
 	}
 	if !isNew {
-		d.LastEdit = "Last edited on " + wp.FormatDate(post.ModifiedAt.In(loc), "F j, Y") + " at " + wp.FormatDate(post.ModifiedAt.In(loc), "g:i a")
+		d.LastEdit = i18n.Sprintf(s.__(c, "Last edited on %1$s at %2$s"), s.adminDate(c, post.ModifiedAt.In(loc), "F j, Y"), s.adminDate(c, post.ModifiedAt.In(loc), "g:i a"))
 	}
 
 	editorPost := *post
@@ -514,7 +516,7 @@ func (s *Server) gooAttrRowFor(ctx context.Context, a gooProductAttr, index stri
 
 func (s *Server) gooVariationRowFor(ctx context.Context, attrs []gooAttrRow, v *gooProduct, i int) gooVariationRow {
 	r := gooVariationRow{Index: i, ID: v.ID, V: v, Enabled: v.Status == "publish",
-		Regular: gooAmount(v.RegularPrice), Sale: gooAmount(v.SalePrice), SaleFrom: s.gooDateInput(v.SaleFrom), SaleTo: s.gooDateInput(v.SaleTo),
+		Regular: s.gooAmountPtrInput(v.RegularPrice), Sale: s.gooAmountPtrInput(v.SalePrice), SaleFrom: s.gooDateInput(v.SaleFrom), SaleTo: s.gooDateInput(v.SaleTo),
 		Stock: gooIntStr(v.StockQuantity), LowStock: gooIntStr(v.LowStockAmount), Downloads: v.Downloads,
 		DownloadLimit: gooLimitStr(v.DownloadLimit), DownloadExpiry: gooLimitStr(v.DownloadExpiry), ShipClass: v.ShippingClassID,
 		TaxClass: v.TaxClass, MenuOrder: v.Post.MenuOrder}
@@ -557,6 +559,11 @@ func (s *Server) gooEditNotices(c *gin.Context, view string) []notice {
 			text = "No variations added"
 		}
 		out = append(out, notice{Type: "success", Message: template.HTML(text), Dismissible: true})
+	}
+	for _, msg := range strings.Split(c.Query("goo_amount"), "\n") {
+		if msg != "" {
+			out = append(out, notice{Type: "error", Message: template.HTML(template.HTMLEscapeString(msg)), Dismissible: true})
+		}
 	}
 	for _, code := range strings.Split(c.Query("goo_error"), ",") {
 		switch {
@@ -810,8 +817,9 @@ func (s *Server) gooProductSave(c *gin.Context, id int64) {
 	}
 
 	// General.
-	p.RegularPrice = s.gooParseAmount(f.str("_regular_price"))
-	p.SalePrice = s.gooParseAmount(f.str("_sale_price"))
+	amounts := s.gooAmounts(c)
+	p.RegularPrice = amounts.keep("Regular price", f.str("_regular_price"), p.RegularPrice)
+	p.SalePrice = amounts.keep("Sale price", f.str("_sale_price"), p.SalePrice)
 	p.SaleFrom = s.gooSaleDate(f.str("_sale_price_dates_from"), false)
 	p.SaleTo = s.gooSaleDate(f.str("_sale_price_dates_to"), true)
 	if p.SaleTo != nil && p.SaleFrom == nil {
@@ -862,7 +870,10 @@ func (s *Server) gooProductSave(c *gin.Context, id int64) {
 	p.SoldIndividually = f.on("_sold_individually")
 
 	// Shipping.
-	p.Weight, p.Length, p.Width, p.Height = f.str("_weight"), f.str("_length"), f.str("_width"), f.str("_height")
+	p.Weight = amounts.keepPlain("Weight", f.str("_weight"), p.Weight)
+	p.Length = amounts.keepPlain("Length", f.str("_length"), p.Length)
+	p.Width = amounts.keepPlain("Width", f.str("_width"), p.Width)
+	p.Height = amounts.keepPlain("Height", f.str("_height"), p.Height)
 	if sc, _ := strconv.ParseInt(f.str("product_shipping_class"), 10, 64); sc > 0 {
 		p.ShippingClassID = sc
 	} else {
@@ -900,6 +911,10 @@ func (s *Server) gooProductSave(c *gin.Context, id int64) {
 	}
 
 	// Module panels save their fields (into p.Meta and the like).
+	var amountMsgs []string
+	if amounts.msg != "" {
+		amountMsgs = append(amountMsgs, amounts.msg+" "+s.__(c, "The old value was kept."))
+	}
 	for _, pn := range gooProductPanels {
 		if pn.Save == nil || (pn.Module != "" && !s.gooExtOn(pn.Module)) {
 			continue
@@ -907,7 +922,9 @@ func (s *Server) gooProductSave(c *gin.Context, id int64) {
 		if len(pn.ShowFor) > 0 && !containsStr(pn.ShowFor, p.Type) {
 			continue
 		}
-		pn.Save(s, c, p)
+		if msg := s.gooSavePanel(c, pn, p); msg != "" {
+			amountMsgs = append(amountMsgs, msg)
+		}
 	}
 
 	s.seogoClassicSave(c, post) // Pursae SEO box fields
@@ -959,6 +976,9 @@ func (s *Server) gooProductSave(c *gin.Context, id int64) {
 	}
 	if gooSubsVariableLike(p.Type) {
 		errs = append(errs, s.gooSaveVariationsForm(c, f, p)...)
+		if msg := c.GetString(gooVariationAmountKey); msg != "" {
+			amountMsgs = append(amountMsgs, msg)
+		}
 		switch {
 		case f.str("goo_generate_variations") != "":
 			tab = "variations"
@@ -1003,6 +1023,9 @@ func (s *Server) gooProductSave(c *gin.Context, id int64) {
 	}
 	if len(errs) > 0 {
 		target += "&goo_error=" + url.QueryEscape(strings.Join(errs, ","))
+	}
+	if len(amountMsgs) > 0 {
+		target += "&goo_amount=" + url.QueryEscape(strings.Join(amountMsgs, "\n"))
 	}
 	if tab != "" {
 		target += "&goo_tab=" + tab
@@ -1145,6 +1168,7 @@ func (s *Server) gooSaveVariationsForm(c *gin.Context, f gooForm, parent *gooPro
 	if !f.has("goo_variations_loaded") {
 		return nil
 	}
+	amounts := s.gooAmounts(c)
 	existing, _ := s.gooVariations(ctx, parent.ID, true)
 	byID := map[int64]*gooProduct{}
 	for _, v := range existing {
@@ -1187,8 +1211,8 @@ func (s *Server) gooSaveVariationsForm(c *gin.Context, f gooForm, parent *gooPro
 		v.Downloadable = f.on(k("variable_is_downloadable"))
 		v.Virtual = f.on(k("variable_is_virtual"))
 		v.ManageStock = f.on(k("variable_manage_stock"))
-		v.RegularPrice = s.gooParseAmount(f.str(k("variable_regular_price")))
-		v.SalePrice = s.gooParseAmount(f.str(k("variable_sale_price")))
+		v.RegularPrice = amounts.keep("Regular price", f.str(k("variable_regular_price")), v.RegularPrice)
+		v.SalePrice = amounts.keep("Sale price", f.str(k("variable_sale_price")), v.SalePrice)
 		v.SaleFrom = s.gooSaleDate(f.str(k("variable_sale_price_dates_from")), false)
 		v.SaleTo = s.gooSaleDate(f.str(k("variable_sale_price_dates_to")), true)
 		if v.ManageStock {
@@ -1205,7 +1229,10 @@ func (s *Server) gooSaveVariationsForm(c *gin.Context, f gooForm, parent *gooPro
 		if st := f.str(k("variable_stock_status")); st != "" {
 			v.StockStatus = st
 		}
-		v.Weight, v.Length, v.Width, v.Height = f.str(k("variable_weight")), f.str(k("variable_length")), f.str(k("variable_width")), f.str(k("variable_height"))
+		v.Weight = amounts.keepPlain("Weight", f.str(k("variable_weight")), v.Weight)
+		v.Length = amounts.keepPlain("Length", f.str(k("variable_length")), v.Length)
+		v.Width = amounts.keepPlain("Width", f.str(k("variable_width")), v.Width)
+		v.Height = amounts.keepPlain("Height", f.str(k("variable_height")), v.Height)
 		if sc, _ := strconv.ParseInt(f.str(k("variable_shipping_class")), 10, 64); sc > 0 {
 			v.ShippingClassID = sc
 		} else {
@@ -1235,6 +1262,9 @@ func (s *Server) gooSaveVariationsForm(c *gin.Context, f gooForm, parent *gooPro
 		if err := s.gooSaveProduct(ctx, v, u.ID); err != nil {
 			errs = append(errs, "vsave"+itoa64(v.ID))
 		}
+	}
+	if amounts.msg != "" {
+		c.Set(gooVariationAmountKey, amounts.msg+" "+s.__(c, "The old value was kept."))
 	}
 	for _, v := range existing {
 		if !kept[v.ID] || removed[v.ID] {
@@ -1407,13 +1437,13 @@ func (s *Server) gooVariationBulk(ctx context.Context, p *gooProduct, action, va
 				v.StockStatus = strings.TrimPrefix(action, "variable_stock_status_")
 			}
 		case "variable_weight":
-			v.Weight = value
+			v.Weight = s.gooTypedPlain(value, v.Weight)
 		case "variable_length":
-			v.Length = value
+			v.Length = s.gooTypedPlain(value, v.Length)
 		case "variable_width":
-			v.Width = value
+			v.Width = s.gooTypedPlain(value, v.Width)
 		case "variable_height":
-			v.Height = value
+			v.Height = s.gooTypedPlain(value, v.Height)
 		case "variable_download_limit":
 			v.DownloadLimit = gooLimitFrom(value)
 		case "variable_download_expiry":

@@ -11,6 +11,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"wpgo/internal/cache"
+	"wpgo/internal/settings"
 	"wpgo/internal/store"
 )
 
@@ -58,7 +59,7 @@ func TestSiteViewableType(t *testing.T) {
 		t.Errorf("search types = %s", got)
 	}
 	q := &siteQuery{Kind: "post-type-archive", PostType: "book"}
-	if full, plain := q.archiveTitle(); full != "Archives: <span>book</span>" || plain != "book" {
+	if full, plain := (&Server{settings: settings.New(nil)}).archiveTitle(context.Background(), q); full != "Archives: <span>book</span>" || plain != "book" {
 		t.Errorf("archive title without labels = %q %q", full, plain)
 	}
 }
@@ -156,8 +157,9 @@ func TestFrontCustomPostTypes(t *testing.T) {
 	if code, _, _ := get(t, anon, base+"/chapter/part-one/"); code != http.StatusOK {
 		t.Errorf("/chapter/part-one/: %d", code)
 	}
-	if code, _, _ := get(t, anon, base+"/chapter/intro/"); code != http.StatusNotFound {
-		t.Errorf("/chapter/intro/ (child without parent): %d", code)
+	// Without its parent the address is not the entry's; there is only one "intro", so visitors are sent to it.
+	if code, _, loc := get(t, anon, base+"/chapter/intro/"); code != http.StatusMovedPermanently || loc != base+"/chapter/part-one/intro/" {
+		t.Errorf("/chapter/intro/ (child without parent): %d %s", code, loc)
 	}
 	if code, _, loc := get(t, anon, base+"/?p="+itoa64(intro.ID)); code != http.StatusMovedPermanently || loc != base+"/chapter/part-one/intro/" {
 		t.Errorf("?p=intro: %d %s", code, loc)

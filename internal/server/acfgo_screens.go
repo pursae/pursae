@@ -388,7 +388,7 @@ func acfgoKeepGroupFields(in map[string]any, groups []*acfGroup) map[string]any 
 func (s *Server) acfgoValidationDie(c *gin.Context, errs []acfgoError) {
 	var li strings.Builder
 	for _, e := range errs {
-		li.WriteString("<li>" + template.HTMLEscapeString(e.Message) + "</li>")
+		li.WriteString(`<li translate="no">` + template.HTMLEscapeString(e.Message) + "</li>")
 	}
 	s.adminHTML(c, http.StatusUnprocessableEntity, `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Validation failed</title>`+
 		`<link rel="stylesheet" href="/wp-admin/assets/css/wp/install.min.css"></head><body id="error-page">`+
@@ -521,22 +521,38 @@ func acfgoEmpty(v any) bool {
 	return false
 }
 
+// acfgoSay is a message of Custom Fields in the language of the person at the screen (the site's language
+// outside a request): these messages also reach the browser as JSON, which is not translated afterwards.
+func (s *Server) acfgoSay(ctx context.Context, msgid string, args ...any) string {
+	if c, ok := ctx.(*gin.Context); ok {
+		msgid = s.__(c, msgid)
+	} else {
+		msgid = s.packGettext(ctx, msgid)
+	}
+	if len(args) == 0 {
+		return msgid
+	}
+	return fmt.Sprintf(msgid, args...)
+}
+
 func (s *Server) acfgoValidateField(ctx context.Context, f acfField, v any, input string) []acfgoError {
 	var errs []acfgoError
 	label := acfgoStr(f["label"])
-	add := func(msg string) { errs = append(errs, acfgoError{input, msg}) }
+	add := func(msgid string, args ...any) {
+		errs = append(errs, acfgoError{input, s.acfgoSay(ctx, msgid, args...)})
+	}
 	typ := acfgoStr(f["type"])
 	switch typ {
 	case "repeater", "flexible_content":
 		rows := acfgoRows(v)
 		if acfgoBool(f["required"]) && len(rows) == 0 {
-			add(label + " value is required")
+			add("%s value is required", label)
 		}
 		if min := acfgoInt(f["min"]); min > 0 && len(rows) < int(min) && (len(rows) > 0 || acfgoBool(f["required"])) {
-			add(fmt.Sprintf("Minimum rows not reached (%d rows)", min))
+			add("Minimum rows not reached (%d rows)", min)
 		}
 		if max := acfgoInt(f["max"]); max > 0 && len(rows) > int(max) {
-			add(fmt.Sprintf("Maximum rows reached (%d rows)", max))
+			add("Maximum rows reached (%d rows)", max)
 		}
 		m, _ := v.(map[string]any)
 		rowKeys := make([]string, 0, len(m))
@@ -574,13 +590,13 @@ func (s *Server) acfgoValidateField(ctx context.Context, f acfField, v any, inpu
 	}
 	if typ == "true_false" {
 		if acfgoBool(f["required"]) && !acfgoBool(acfgoScalar(v)) {
-			add(label + " value is required")
+			add("%s value is required", label)
 		}
 		return errs
 	}
 	if acfgoEmpty(v) {
 		if acfgoBool(f["required"]) {
-			add(label + " value is required")
+			add("%s value is required", label)
 		}
 		return errs
 	}
@@ -588,7 +604,7 @@ func (s *Server) acfgoValidateField(ctx context.Context, f acfField, v any, inpu
 	switch typ {
 	case "text", "textarea":
 		if n := acfgoInt(f["maxlength"]); n > 0 && utf8.RuneCountInString(sv) > int(n) {
-			add(fmt.Sprintf("Value must not exceed %d characters", n))
+			add("Value must not exceed %d characters", n)
 		}
 	case "number", "range":
 		n, err := strconv.ParseFloat(strings.TrimSpace(sv), 64)
@@ -598,12 +614,12 @@ func (s *Server) acfgoValidateField(ctx context.Context, f acfField, v any, inpu
 		}
 		if min := acfgoStr(f["min"]); min != "" {
 			if m, _ := strconv.ParseFloat(min, 64); n < m {
-				add("Value must be equal to or higher than " + min)
+				add("Value must be equal to or higher than %s", min)
 			}
 		}
 		if max := acfgoStr(f["max"]); max != "" {
 			if m, _ := strconv.ParseFloat(max, 64); n > m {
-				add("Value must be equal to or lower than " + max)
+				add("Value must be equal to or lower than %s", max)
 			}
 		}
 	case "email":
@@ -617,10 +633,10 @@ func (s *Server) acfgoValidateField(ctx context.Context, f acfField, v any, inpu
 	case "relationship", "gallery", "checkbox", "select", "post_object", "user":
 		n := len(acfgoList(v))
 		if min := acfgoInt(f["min"]); min > 0 && n < int(min) {
-			add(fmt.Sprintf("%s requires at least %d selection%s", label, min, map[bool]string{true: "", false: "s"}[min == 1]))
+			add(map[bool]string{true: "%s requires at least %d selection", false: "%s requires at least %d selections"}[min == 1], label, min)
 		}
 		if max := acfgoInt(f["max"]); max > 0 && n > int(max) {
-			add(fmt.Sprintf("%s allows a maximum of %d selection%s", label, max, map[bool]string{true: "", false: "s"}[max == 1]))
+			add(map[bool]string{true: "%s allows a maximum of %d selection", false: "%s allows a maximum of %d selections"}[max == 1], label, max)
 		}
 	case "image", "file":
 		a, err := s.store.GetAttachment(ctx, acfgoInt(sv))
@@ -630,16 +646,16 @@ func (s *Server) acfgoValidateField(ctx context.Context, f acfField, v any, inpu
 		}
 		if typ == "image" {
 			if n := acfgoInt(f["min_width"]); n > 0 && a.Width < int(n) {
-				add(fmt.Sprintf("Image width must be at least %dpx.", n))
+				add("Image width must be at least %dpx.", n)
 			}
 			if n := acfgoInt(f["min_height"]); n > 0 && a.Height < int(n) {
-				add(fmt.Sprintf("Image height must be at least %dpx.", n))
+				add("Image height must be at least %dpx.", n)
 			}
 			if n := acfgoInt(f["max_width"]); n > 0 && a.Width > int(n) {
-				add(fmt.Sprintf("Image width must not exceed %dpx.", n))
+				add("Image width must not exceed %dpx.", n)
 			}
 			if n := acfgoInt(f["max_height"]); n > 0 && a.Height > int(n) {
-				add(fmt.Sprintf("Image height must not exceed %dpx.", n))
+				add("Image height must not exceed %dpx.", n)
 			}
 		}
 		if types := acfgoStr(f["mime_types"]); types != "" {
@@ -651,7 +667,7 @@ func (s *Server) acfgoValidateField(ctx context.Context, f acfField, v any, inpu
 				}
 			}
 			if !ok {
-				add("File type must be " + types + ".")
+				add("File type must be %s.", types)
 			}
 		}
 	}
@@ -801,7 +817,7 @@ func (s *Server) acfgoAdminPage(c *gin.Context) bool {
 			for _, e := range errs {
 				msgs = append(msgs, template.HTMLEscapeString(e.Message))
 			}
-			notices = append(notices, notice{Type: "error", Message: template.HTML("<strong>Validation failed.</strong> " + strings.Join(msgs, "; "))})
+			notices = append(notices, notice{Type: "error", Message: template.HTML("<strong>Validation failed.</strong> <span translate=\"no\">" + strings.Join(msgs, "; ") + "</span>")})
 		} else {
 			if err := s.acfgoSaveInput(acfgoWithEditor(ctx, u), o, in, u.Can("unfiltered_html", nil)); err != nil {
 				notices = append(notices, notice{Type: "error", Message: template.HTML(template.HTMLEscapeString(err.Error()))})

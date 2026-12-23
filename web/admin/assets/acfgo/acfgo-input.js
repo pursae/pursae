@@ -126,8 +126,11 @@
 		if ( ! savePost || savePost.acfgoWrapped ) {
 			return;
 		}
+		// The editor moves the forms out of #metaboxes into its own meta box areas (and back while an area
+		// is closed), so they are remembered here, wherever they are; forms added later are looked up.
+		var $own = $meta.find( 'form' );
 		var forms = function () {
-			return $meta.find( 'form' ).has( '.acf-field' );
+			return $own.add( 'form.metabox-location-normal, form.metabox-location-side, form.metabox-location-advanced' ).has( '.acf-field' );
 		};
 		var wrapped = function ( options ) {
 			var self = this, args = arguments;
@@ -147,10 +150,24 @@
 				data.push( { name: 'action', value: 'acfgo/validate_save_post' }, { name: '_acfnonce', value: nonce } );
 				$.post( ajaxurl, $.param( data ), function ( r ) {
 					if ( r && r.data && r.data.valid === false ) {
+						var $first = $();
 						forms().each( function () {
-							showErrors( this, r.data.errors );
+							$first = $first.add( markErrors( this, r.data.errors ) );
 						} );
-						notices.createErrorNotice( __( 'Validation failed. {n} field(s) require attention.', { n: r.data.errors.length } ), { id: 'acfgo-validation' } );
+						// The notice names the fields: their box may be closed or out of sight.
+						notices.createErrorNotice( __( 'Validation failed. {n} field(s) require attention.', { n: r.data.errors.length } ) + ' ' +
+							r.data.errors.map( function ( e ) {
+								return String( e.message ).replace( /\.?$/, '.' );
+							} ).join( ' ' ), { id: 'acfgo-validation' } );
+						// Nothing was saved: the button says Publish again, not Update.
+						var select = wp.data.select( 'core/editor' ), saved = select.getCurrentPost();
+						if ( saved && saved.status && select.getEditedPostAttribute( 'status' ) !== saved.status ) {
+							editor.editPost( { status: saved.status } );
+						}
+						if ( editor.closePublishSidebar ) {
+							editor.closePublishSidebar();
+						}
+						revealInEditor( $first.first() );
 						resolve();
 						return;
 					}
@@ -172,6 +189,22 @@
 				return p;
 			} );
 		}
+	}
+
+	// revealInEditor opens what a field is in (the meta box pane or the sidebar, its box, its tab) and goes to it.
+	function revealInEditor( $field ) {
+		if ( ! $field.length ) {
+			return;
+		}
+		if ( $field.closest( 'form' ).hasClass( 'metabox-location-side' ) ) {
+			wp.data.dispatch( 'core/edit-post' ).openGeneralSidebar( 'edit-post/document' );
+		} else {
+			wp.data.dispatch( 'core/preferences' ).set( 'core/edit-post', 'metaBoxesMainIsOpen', true );
+		}
+		$field.closest( '.postbox' ).removeClass( 'closed' ).find( '.handlediv' ).first().attr( 'aria-expanded', 'true' );
+		window.setTimeout( function () { // the pane is open now
+			showField( $field );
+		}, 300 );
 	}
 
 	/* Field values --------------------------------------------------------------------------- */
@@ -274,6 +307,9 @@
 			return;
 		}
 		$field.toggleClass( 'acf-hidden', ! show );
+		if ( $field.data( 'acf-li' ) ) { // a Tab field: its button in the tab bar
+			$field.data( 'acf-li' ).toggleClass( 'acf-hidden', ! show );
+		}
 		// Hidden fields are not submitted, so their stored values stay (ACF's behaviour).
 		$field.find( 'input, select, textarea' ).each( function () {
 			if ( ! show ) {
@@ -305,8 +341,10 @@
 					groups.push( cur );
 					cur.$nav.insertBefore( $t );
 				}
+				$t.addClass( 'acf-tab-hidden' ); // its name is on the tab now
 				var $li = $( '<li><a href="#" class="acf-tab-button">' + $( '<span>' ).text( $t.find( '.acf-tab-label' ).text() ).html() + '</a></li>' );
-				$li.data( 'tab', $t );
+				$li.data( 'tab', $t ).toggleClass( 'acf-hidden', $t.hasClass( 'acf-hidden' ) );
+				$t.data( 'acf-li', $li );
 				cur.$nav.append( $li );
 				cur.tabs.push( $t );
 			} );
@@ -920,7 +958,27 @@
 		}
 	}
 
-	function showErrors( form, errors ) {
+	// showTabOf opens the tab or accordion a field is in.
+	function showTabOf( $field ) {
+		$field.parents( '.acf-field' ).addBack().each( function () {
+			var $f = $( this ), $li = $f.prevAll( '.acf-field-tab' ).first().data( 'acf-li' );
+			if ( $f.hasClass( 'acf-tab-hidden' ) && $li ) {
+				$li.find( '.acf-tab-button' ).trigger( 'click' );
+			}
+			if ( $f.hasClass( 'acf-accordion-hidden' ) ) {
+				setAccordion( $f.prevAll( '.acf-field-accordion' ).first(), true );
+			}
+		} );
+	}
+
+	function showField( $field ) {
+		showTabOf( $field );
+		$field[ 0 ].scrollIntoView( { block: 'center', behavior: 'smooth' } );
+		$field.find( 'input, select, textarea' ).filter( ':visible' ).first().trigger( 'focus' );
+	}
+
+	// markErrors writes the messages above the fields of a form and returns its first field with one.
+	function markErrors( form, errors ) {
 		var $form = $( form );
 		$form.find( '.acf-error-message' ).remove();
 		$form.find( '.acf-field.acf-error' ).removeClass( 'acf-error' );
@@ -934,11 +992,15 @@
 			$field.addClass( 'acf-error' );
 			$field.children( '.acf-input' ).prepend( $( '<div class="acf-notice -error acf-error-message"><p></p></div>' ).find( 'p' ).text( err.message ).end() );
 		} );
-		var $notice = $( '<div class="notice notice-error acf-error-message is-dismissible"><p><strong>Validation failed.</strong> ' + errors.length + ' field' + ( errors.length === 1 ? ' requires' : 's require' ) + ' attention.</p></div>' );
-		$form.prepend( $notice );
-		var $first = $form.find( '.acf-error' ).first();
+		return $form.find( '.acf-error' ).first();
+	}
+
+	function showErrors( form, errors ) {
+		var $first = markErrors( form, errors );
+		$( '<div class="notice notice-error acf-error-message is-dismissible"><p></p></div>' ).prependTo( form )
+			.find( 'p' ).text( __( 'Validation failed. {n} field(s) require attention.', { n: errors.length } ) );
 		if ( $first.length ) {
-			$( 'html, body' ).animate( { scrollTop: $first.offset().top - 80 }, 200 );
+			showField( $first );
 		}
 	}
 

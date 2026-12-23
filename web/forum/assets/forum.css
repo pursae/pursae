@@ -618,8 +618,10 @@ a.pf-page:hover { border-color: var(--pf-accent); color: var(--pf-accent); text-
 .pf-solution-callout { padding: 14px 18px; border: 1px solid color-mix(in srgb, var(--pf-success) 40%, transparent); border-radius: var(--pf-radius);
 	background: color-mix(in srgb, var(--pf-success) 6%, var(--pf-surface)); }
 .pf-solution-label { margin: 0 0 6px; font-weight: 600; color: var(--pf-success); display: flex; align-items: center; gap: 6px; }
-.pf-report { display: inline-block; position: relative; }
-.pf-report[open] > form { position: absolute; z-index: 5; inset-inline-end: 0; margin-top: 6px; width: min(20rem, 80vw); padding: 14px;
+/* The report form opens under the row of buttons and is never wider than the post, so it stays on a phone's screen. */
+.pf-post-tools { position: relative; }
+.pf-report { display: inline-block; }
+.pf-report[open] > form { position: absolute; z-index: 5; inset-inline-start: 0; top: 100%; margin-top: 6px; width: min(20rem, 100%); box-sizing: border-box; padding: 14px;
 	background: var(--pf-surface); border: 1px solid var(--pf-border); border-radius: var(--pf-radius); box-shadow: var(--pf-shadow); }
 .pf-report fieldset { border: 0; padding: 0; margin: 0 0 8px; display: grid; gap: 4px; }
 .pf-check { display: flex; align-items: flex-start; gap: 8px; font-size: 0.9375rem; }
@@ -634,7 +636,7 @@ a.pf-page:hover { border-color: var(--pf-accent); color: var(--pf-accent); text-
 .pf-tips { margin: 0; padding-inline-start: 1.2em; display: grid; gap: 6px; }
 .pf-member-mini { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
 .pf-member-mini li { display: flex; align-items: center; gap: 10px; }
-.pf-member-mini span { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.pf-member-mini li > span:not(.pf-avatar) { display: flex; flex-direction: column; flex: 1; min-width: 0; }
 .pf-member-mini small { color: var(--pf-muted); }
 .pf-member-mini em { font-style: normal; color: var(--pf-success); font-weight: 600; }
 .pf-similar-list, .pf-tag-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }

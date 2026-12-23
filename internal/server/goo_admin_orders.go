@@ -7,6 +7,7 @@ import (
 	"html/template"
 	"log"
 	"net/http"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -14,6 +15,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"wpgo/internal/i18n"
 	"wpgo/internal/store"
 	"wpgo/internal/wp"
 )
@@ -35,6 +37,8 @@ type gooOrderRow struct {
 	Billing     template.HTML
 	ShipTo      template.HTML
 	ShipVia     string
+	ViaText     string // "via <method>" in the user's language
+	ShipViaText string
 	Total       template.HTML
 	Via         string
 	Email       string
@@ -59,9 +63,9 @@ func gooFormatAddress(a map[string]string) template.HTML {
 		return ""
 	}
 	var lines []string
-	add := func(v string) {
+	add := func(v string) { // what the customer typed is never translated, the country is
 		if v = strings.TrimSpace(v); v != "" {
-			lines = append(lines, template.HTMLEscapeString(v))
+			lines = append(lines, string(gooUserH(v)))
 		}
 	}
 	add(strings.TrimSpace(a["first_name"] + " " + a["last_name"]))
@@ -78,7 +82,7 @@ func gooFormatAddress(a map[string]string) template.HTML {
 	}
 	add(cityLine)
 	if c := a["country"]; c != "" {
-		add(gooCountryName(c))
+		lines = append(lines, template.HTMLEscapeString(gooCountryName(c)))
 	}
 	return template.HTML(strings.Join(lines, "<br/>"))
 }
@@ -268,7 +272,14 @@ func (s *Server) gooAdminOrders(c *gin.Context) {
 	}
 	refunded := s.gooTotalsRefunded(ctx, gooOrderIDs(orders))
 	for _, o := range orders {
-		d.Rows = append(d.Rows, s.gooOrderRowOf(ctx, o, refunded[o.ID]))
+		r := s.gooOrderRowOf(ctx, o, refunded[o.ID])
+		if r.Via != "" {
+			r.ViaText = i18n.Sprintf(s.__(c, "via %s"), s.__(c, r.Via))
+		}
+		if r.ShipVia != "" {
+			r.ShipViaText = i18n.Sprintf(s.__(c, "via %s"), r.ShipVia) // the shop owner named it: never translated
+		}
+		d.Rows = append(d.Rows, r)
 	}
 	d.BaseURL = gooAdminURL("orders", "status", c.Query("status"), "s", d.Search, "m", d.Month, "_customer_user", d.Customer)
 	d.Pager = newGooPager(d.BaseURL, q.Page, q.PerPage, total)
@@ -316,7 +327,7 @@ func (s *Server) gooAdminOrders(c *gin.Context) {
 		rows.Close()
 	}
 	d.Customers = s.gooCustomerOptions(ctx)
-	s.gooStoreRender(c, "goocommerce?page=orders", "wc-orders", "Orders", "admin/goo-orders", d)
+	s.gooStoreRender(c, "goocommerce?page=orders", "wc-orders", "Orders", "admin/goo-orders", d, s.gooGuestLimitNotice()...)
 }
 
 // gooCustomerOptions lists the registered users for the customer selects (customers first).
@@ -641,33 +652,35 @@ func (s *Server) gooProductOptionsMatching(ctx context.Context, downloadable boo
 // Order editor ----------------------------------------------------------------------------------------------
 
 type gooOrderEditData struct {
-	O           *gooOrder
-	Attribution []gooOpt // Order attribution box (Value = label, Label = value)
-	New         bool
-	Nonce       string
-	Title       string
-	Statuses    []gooOpt
-	Status      string
-	Date        string
-	Hour        string
-	Minute      string
-	Second      string
-	Customer    string
-	CustLabel   string
-	ProfileURL  string
-	OrdersURL   string
-	Customers   []gooOpt
-	BillingF    []gooAddrField
-	ShippingF   []gooAddrField
-	BillingHTML template.HTML
-	ShipHTML    template.HTML
-	Gateways    []gooOpt
-	PayMethod   string
-	PaidLine    string
-	IP          string
-	ViaLine     string
-	PaymentURL  string
-	PayInfo     template.HTML // hosted-payment attempts (goo_gateway_pay_admin.go)
+	O            *gooOrder
+	Tracking     gooTrackingBox
+	Attribution  []gooOpt // Order attribution box (Value = label, Label = value)
+	New          bool
+	Nonce        string
+	Title        string
+	Statuses     []gooOpt
+	Status       string
+	Date         string
+	Hour         string
+	Minute       string
+	Second       string
+	Customer     string
+	CustLabel    string
+	ProfileURL   string
+	OrdersURL    string
+	Customers    []gooOpt
+	BillingF     []gooAddrField
+	ContractsURL string
+	ShippingF    []gooAddrField
+	BillingHTML  template.HTML
+	ShipHTML     template.HTML
+	Gateways     []gooOpt
+	PayMethod    string
+	PaidLine     string
+	IP           string
+	ViaLine      string
+	PaymentURL   string
+	PayInfo      template.HTML // hosted-payment attempts (goo_gateway_pay_admin.go)
 
 	Lines     []*gooItemRow
 	Shipping  []*gooItemRow
@@ -694,7 +707,11 @@ type gooOrderEditData struct {
 	DlProducts []gooOpt
 	TrashURL   string
 	Currency   string
-	Symbol     string
+
+	DecSep      string // the store's number format, for the script (admin/amount.js)
+	ThousandSep string
+	Decimals    int
+	RefundZero  template.HTML // the refund buttons' amount before anything is typed
 }
 
 type gooAddrField struct {
@@ -755,6 +772,30 @@ type gooTotalLine struct {
 	Label string
 	Value template.HTML
 	Class string
+}
+
+// gooStatusNoteRe finds the status names in a note of the store itself, which is stored in English.
+var gooStatusNoteRe = regexp.MustCompile(`^((?s).*?)\s*Order status changed from ([\p{L}\p{N} -]+) to ([\p{L}\p{N} -]+)\.$`)
+
+// gooNoteText is an order note in the language of the user who reads it, as far as the note is one
+// sentence about a new status: the page translation cannot see the status names inside it.
+func (s *Server) gooNoteText(c *gin.Context, note string) string {
+	m := gooStatusNoteRe.FindStringSubmatch(note)
+	cat := s.catalog(c)
+	if m == nil || cat.Empty() {
+		return note
+	}
+	name := func(status string) string {
+		if t := cat.X(status, "Order status"); t != status {
+			return t
+		}
+		return cat.T(status)
+	}
+	out := i18n.Sprintf(cat.T("Order status changed from %1$s to %2$s."), name(m[2]), name(m[3]))
+	if m[1] != "" {
+		out = cat.Text(m[1]) + " " + out
+	}
+	return out
 }
 
 type gooNoteRow struct {
@@ -883,8 +924,11 @@ func gooOrderTaxRateIDs(o *gooOrder) []string {
 func (s *Server) gooOrderEditView(c *gin.Context, o *gooOrder) *gooOrderEditData {
 	ctx := c.Request.Context()
 	cur := o.Currency
-	d := &gooOrderEditData{O: o, Nonce: s.nonce(c, gooStoreNonce), Currency: cur, Symbol: gooCurrencySymbol(cur)}
+	d := &gooOrderEditData{O: o, Nonce: s.nonce(c, gooStoreNonce), Currency: cur, DecSep: s.gooOptString("price_decimal_sep"),
+		ThousandSep: html.UnescapeString(s.gooOptString("price_thousand_sep")), Decimals: s.gooDecimals()}
+	d.RefundZero = template.HTML(strings.NewReplacer("%1$s", gooCurrencySymbol(cur), "%2$s", `<span class="amount">`+gooSepText(s.gooNumberFormat(0, d.Decimals))+`</span>`).Replace(s.gooPriceFormat()))
 	d.New, _ = o.Meta["_admin_draft"].(bool)
+	d.Tracking = s.gooTrackingBoxOf(o)
 	d.Attribution = gooAttributionRows(o)
 	d.Title = "Order #" + o.Number() + " details"
 	for _, st := range gooOrderStatuses {
@@ -907,9 +951,9 @@ func (s *Server) gooOrderEditView(c *gin.Context, o *gooOrder) *gooOrderEditData
 		d.OrdersURL = gooAdminURL("orders", "_customer_user", itoa64(o.CustomerID))
 	}
 	d.Customers = s.gooCustomerOptions(ctx)
-	d.BillingF = s.gooAddrFields("billing", o.Billing)
+	d.BillingF = append(s.gooAddrFields("billing", o.Billing), s.gooInvoiceAddrFields(o)...)
 	d.ShippingF = s.gooAddrFields("shipping", o.Shipping)
-	d.BillingHTML = gooFormatAddress(o.Billing)
+	d.BillingHTML = gooFormatAddress(o.Billing) + template.HTML(gooOrderInvoiceHTML(o, true)) //nolint:gosec // G203: built from escaped values
 	d.ShipHTML = gooFormatAddress(o.Shipping)
 	d.Gateways = []gooOpt{{"", "N/A"}}
 	for _, g := range s.gooGatewaysOrdered() {
@@ -922,20 +966,20 @@ func (s *Server) gooOrderEditView(c *gin.Context, o *gooOrder) *gooOrderEditData
 	d.PayMethod = o.PaymentMethod
 	var meta []string
 	if o.PaymentMethodTitle != "" {
-		line := "Payment via " + o.PaymentMethodTitle
+		line := i18n.Sprintf(s.__(c, "Payment via %s"), o.PaymentMethodTitle)
 		if o.TransactionID != "" {
 			line += " (" + o.TransactionID + ")"
 		}
 		meta = append(meta, line)
 	}
 	if o.DatePaid != nil {
-		meta = append(meta, "Paid on "+o.DatePaid.In(s.loc()).Format("January 2, 2006 @ 3:04 pm"))
+		meta = append(meta, i18n.Sprintf(s.__(c, "Paid on %1$s at %2$s"), s.adminDate(c, o.DatePaid.In(s.loc()), "F j, Y"), s.adminDate(c, o.DatePaid.In(s.loc()), "g:i a")))
 	}
 	d.PaidLine = strings.Join(meta, ". ")
 	if d.PaidLine != "" {
 		d.PaidLine += "."
 	}
-	d.IP = o.CustomerIP
+	d.IP, d.ContractsURL = o.CustomerIP, gooContractsURL(o)
 	d.PayInfo = s.gooPayOrderInfo(ctx, o)
 	if o.Status == "pending" || o.Status == "failed" {
 		d.PaymentURL = s.gooOrderPayURL(ctx, o)
@@ -982,7 +1026,7 @@ func (s *Server) gooOrderEditView(c *gin.Context, o *gooOrder) *gooOrderEditData
 	d.Methods = methodOpts
 	rowOf := func(it *gooOrderItem) *gooItemRow {
 		r := &gooItemRow{ID: it.ID, Type: it.Type, Name: it.Name, VariationID: it.VariationID, Meta: gooItemDisplayMeta(it), QtyRaw: it.Qty(),
-			Qty: strconv.FormatFloat(it.Quantity, 'f', -1, 64), Subtotal: s.gooFmtDec(it.Subtotal), Total: s.gooFmtDec(it.Total),
+			Qty: strconv.FormatFloat(it.Quantity, 'f', -1, 64), Subtotal: s.gooAmountInput(it.Subtotal, d.Decimals), Total: s.gooAmountInput(it.Total, d.Decimals),
 			SubtotalFmt: s.gooPriceIn(it.Subtotal, cur), TotalFmt: s.gooPriceIn(it.Total, cur), RefundedQty: refQty[it.ID]}
 		if it.Type == "line_item" {
 			unit := 0.0
@@ -1021,11 +1065,11 @@ func (s *Server) gooOrderEditView(c *gin.Context, o *gooOrder) *gooOrderEditData
 		for _, col := range d.TaxCols {
 			t := gooItemTax{RateID: col.RateID}
 			if v, ok := it.Taxes.Total[col.RateID]; ok {
-				t.Total = s.gooFmtDec(v)
+				t.Total = s.gooAmountInput(v, d.Decimals)
 				t.TotalFmt = s.gooPriceIn(v, cur)
 			}
 			if v, ok := it.Taxes.Subtotal[col.RateID]; ok {
-				t.Subtotal = s.gooFmtDec(v)
+				t.Subtotal = s.gooAmountInput(v, d.Decimals)
 			}
 			if v := refTax[it.ID][col.RateID]; v != 0 {
 				t.RefundedFmt = s.gooPriceIn(-v, cur)
@@ -1052,10 +1096,10 @@ func (s *Server) gooOrderEditView(c *gin.Context, o *gooOrder) *gooOrderEditData
 	}
 	for _, r := range refunds {
 		row := gooRefundRow{ID: r.ID, Amount: s.gooPriceIn(r.Total, cur), Reason: r.RefundReason,
-			Label: "Refund #" + itoa64(r.ID) + " – " + r.DateCreated.In(s.loc()).Format("January 2, 2006 @ 3:04 pm")}
+			Label: i18n.Sprintf(s.__(c, "Refund #%1$s – %2$s"), itoa64(r.ID), s.adminStamp(c, r.DateCreated.In(s.loc()), "F j, Y", "g:i a"))}
 		if r.RefundedBy != 0 {
 			if u, err := s.store.UserByID(ctx, r.RefundedBy); err == nil {
-				row.Label += " by " + u.DisplayName
+				row.Label += " " + i18n.Sprintf(s.__(c, "by %s"), u.DisplayName)
 			}
 		}
 		d.Refunds = append(d.Refunds, row)
@@ -1111,8 +1155,11 @@ func (s *Server) gooOrderEditView(c *gin.Context, o *gooOrder) *gooOrderEditData
 	// Notes.
 	notes, _ := s.gooOrderNotes(ctx, o.ID, false)
 	for _, n := range notes {
-		row := gooNoteRow{ID: n.ID, Content: template.HTML(wp.KsesPost(n.Content)), Customer: n.IsCustomer,
-			Date: "added on " + n.CreatedAt.In(s.loc()).Format("January 2, 2006 at 3:04 pm"), By: n.AddedBy}
+		row := gooNoteRow{ID: n.ID, Content: template.HTML(wp.KsesPost(s.gooNoteText(c, n.Content))), Customer: n.IsCustomer,
+			Date: i18n.Sprintf(s.__(c, "added on %s"), s.adminStamp(c, n.CreatedAt.In(s.loc()), "F j, Y", "g:i a"))}
+		if n.AddedBy != "" {
+			row.By = i18n.Sprintf(s.__(c, "by %s"), n.AddedBy)
+		}
 		row.Class = "note"
 		if n.IsCustomer {
 			row.Class += " customer-note"
@@ -1199,6 +1246,19 @@ func (s *Server) gooOrderEditPost(c *gin.Context, o *gooOrder) (string, string) 
 		id, _ := strconv.ParseInt(strings.TrimPrefix(do, "delete_note:"), 10, 64)
 		_, _ = s.store.Pool.Exec(ctx, `DELETE FROM goo_order_notes WHERE id = $1 AND order_id = $2`, id, o.ID)
 		return "Note deleted.", ""
+	case do == "add_tracking":
+		if err := s.gooAddTracking(c, o, by); err != nil {
+			return "", err.Error()
+		}
+		if c.PostForm("tracking_notify") != "" {
+			return "Tracking number added and sent to the customer.", ""
+		}
+		return "Tracking number added.", ""
+	case strings.HasPrefix(do, "delete_tracking:"):
+		if err := s.gooDeleteTracking(ctx, o, strings.TrimPrefix(do, "delete_tracking:")); err != nil {
+			return "", err.Error()
+		}
+		return "Tracking number removed.", ""
 	case do == "refund" || do == "refund_api":
 		return s.gooOrderRefundPost(c, o, do == "refund_api", uid)
 	case strings.HasPrefix(do, "delete_refund:"):
@@ -1229,6 +1289,9 @@ func (s *Server) gooOrderEditPost(c *gin.Context, o *gooOrder) (string, string) 
 	}
 
 	// Everything else saves the posted details and items first.
+	if msg := s.gooCheckItemAmounts(c, o); msg != "" {
+		return "", msg
+	}
 	before := gooSnapOrderEdit(o)
 	s.gooApplyOrderForm(c, o)
 	s.gooApplyItemEdits(c, o)
@@ -1245,23 +1308,25 @@ func (s *Server) gooOrderEditPost(c *gin.Context, o *gooOrder) (string, string) 
 		}
 	case do == "add_fee":
 		raw := strings.TrimSpace(c.PostForm("add_fee_amount"))
-		amt := 0.0
-		name := ""
-		if strings.HasSuffix(raw, "%") {
-			pct := s.gooFloat(strings.TrimSuffix(raw, "%"))
+		num, percent := gooSplitPercent(raw)
+		if num == "" {
+			errMsg = "Enter a fixed amount or percentage to apply as a fee."
+			break
+		}
+		fee := s.gooParseAmount(num)
+		if fee == nil {
+			errMsg = s.gooAmountMsg(c, "Fee", raw)
+			break
+		}
+		amt := *fee
+		name := s.gooPricePlain(amt, o.Currency) + " fee"
+		if percent {
 			var base float64
 			for _, it := range o.ItemsOf("line_item") {
 				base += it.Total
 			}
-			amt = gooRound(base*pct/100, s.gooDecimals())
-			name = strings.TrimSuffix(raw, "%") + "% fee"
-		} else {
-			amt = s.gooFloat(raw)
-			name = s.gooPricePlain(amt, o.Currency) + " fee"
-		}
-		if raw == "" {
-			errMsg = "Enter a fixed amount or percentage to apply as a fee."
-			break
+			amt = gooRound(base*amt/100, s.gooDecimals())
+			name = raw + " fee" // as typed, "10%" or "%10"
 		}
 		o.Items = append(o.Items, &gooOrderItem{Type: "fee", Name: name, Quantity: 1, Total: amt, Subtotal: amt, Meta: map[string]any{}})
 		s.gooOrderCalcTaxes(ctx, o)
@@ -1415,6 +1480,7 @@ func (s *Server) gooApplyOrderForm(c *gin.Context, o *gooOrder) {
 			o.Shipping[f.Key] = strings.TrimSpace(v)
 		}
 	}
+	gooApplyInvoiceForm(c, o)
 	for _, m := range []map[string]string{o.Billing, o.Shipping} {
 		for k, v := range m {
 			if v == "" {
@@ -1441,6 +1507,60 @@ func (s *Server) gooApplyOrderForm(c *gin.Context, o *gooOrder) {
 	}
 }
 
+// gooItemAmountKeys are the amount fields the items box posts for one item; tax fields are prefixes, the
+// tax rate follows in brackets.
+func gooItemAmountKeys(it *gooOrderItem) (total, tax string) {
+	id := itoa64(it.ID)
+	if it.Type == "shipping" {
+		return "shipping_cost[" + id + "]", "shipping_taxes[" + id + "]["
+	}
+	return "line_total[" + id + "]", "line_tax[" + id + "]["
+}
+
+// gooCheckItemAmounts reads every posted item amount before anything of the order form is applied: a
+// total that is not a number must not be saved as 0.
+func (s *Server) gooCheckItemAmounts(c *gin.Context, o *gooOrder) string {
+	form, f := c.Request.PostForm, s.gooAmounts(c)
+	for _, it := range o.Items {
+		id := itoa64(it.ID)
+		if !containsStr(form["order_item_id[]"], id) {
+			continue
+		}
+		total, tax := gooItemAmountKeys(it)
+		for k, v := range form {
+			if k == total || k == "line_subtotal["+id+"]" || strings.HasPrefix(k, tax) || strings.HasPrefix(k, "line_subtotal_tax["+id+"][") {
+				f.num(it.Name, v[0])
+			}
+		}
+	}
+	return f.refused()
+}
+
+// gooItemScale is what an edited quantity multiplies the line's amounts with: the editor's script does
+// it while the quantity is typed and says so (order_item_scaled); without the script the server does,
+// unless one of the amounts was edited too. 1 leaves the posted amounts alone.
+func (s *Server) gooItemScale(c *gin.Context, it *gooOrderItem, qty float64) float64 {
+	form, id, dp := c.Request.PostForm, itoa64(it.ID), s.gooDecimals()
+	if it.Type != "line_item" || it.Quantity <= 0 || qty < 0 || qty == it.Quantity || c.PostForm("order_item_scaled["+id+"]") != "" {
+		return 1
+	}
+	same := func(key string, stored float64) bool {
+		v, ok := form[key]
+		return !ok || gooRound(s.gooFloat(v[0]), dp) == gooRound(stored, dp)
+	}
+	ok := same("line_total["+id+"]", it.Total) && same("line_subtotal["+id+"]", it.Subtotal)
+	for rate, v := range it.Taxes.Total {
+		ok = ok && same("line_tax["+id+"]["+rate+"]", v)
+	}
+	for rate, v := range it.Taxes.Subtotal {
+		ok = ok && same("line_subtotal_tax["+id+"]["+rate+"]", v)
+	}
+	if !ok {
+		return 1
+	}
+	return qty / it.Quantity
+}
+
 // gooApplyItemEdits reads the editable item fields of the items box (quantities, costs, taxes, names).
 func (s *Server) gooApplyItemEdits(c *gin.Context, o *gooOrder) {
 	form := c.Request.PostForm
@@ -1456,14 +1576,15 @@ func (s *Server) gooApplyItemEdits(c *gin.Context, o *gooOrder) {
 		if v, ok := form["order_item_name["+id+"]"]; ok && it.Type != "line_item" {
 			it.Name = strings.TrimSpace(v[0])
 		}
+		scale := 1.0
 		if v, ok := form["order_item_qty["+id+"]"]; ok {
 			if q, err := strconv.ParseFloat(strings.TrimSpace(v[0]), 64); err == nil {
+				scale = s.gooItemScale(c, it, q)
 				it.Quantity = q
 			}
 		}
-		total := "line_total[" + id + "]"
+		total, taxKey := gooItemAmountKeys(it)
 		if it.Type == "shipping" {
-			total = "shipping_cost[" + id + "]"
 			if v, ok := form["shipping_method["+id+"]"]; ok {
 				it.Meta["method_id"] = v[0]
 			}
@@ -1472,16 +1593,12 @@ func (s *Server) gooApplyItemEdits(c *gin.Context, o *gooOrder) {
 			}
 		}
 		if v, ok := form[total]; ok {
-			it.Total = gooRound(s.gooFloat(v[0]), dp)
+			it.Total = gooRound(s.gooFloat(v[0])*scale, dp)
 		}
 		if v, ok := form["line_subtotal["+id+"]"]; ok {
-			it.Subtotal = gooRound(s.gooFloat(v[0]), dp)
+			it.Subtotal = gooRound(s.gooFloat(v[0])*scale, dp)
 		} else if it.Type != "line_item" {
 			it.Subtotal = it.Total
-		}
-		taxKey := "line_tax[" + id + "]["
-		if it.Type == "shipping" {
-			taxKey = "shipping_taxes[" + id + "]["
 		}
 		for k, v := range form {
 			if rate, ok := strings.CutPrefix(k, taxKey); ok {
@@ -1492,7 +1609,7 @@ func (s *Server) gooApplyItemEdits(c *gin.Context, o *gooOrder) {
 				if strings.TrimSpace(v[0]) == "" {
 					delete(it.Taxes.Total, rate)
 				} else {
-					it.Taxes.Total[rate] = gooRound(s.gooFloat(v[0]), dp)
+					it.Taxes.Total[rate] = gooRound(s.gooFloat(v[0])*scale, dp)
 				}
 			}
 			if rate, ok := strings.CutPrefix(k, "line_subtotal_tax["+id+"]["); ok {
@@ -1500,7 +1617,7 @@ func (s *Server) gooApplyItemEdits(c *gin.Context, o *gooOrder) {
 				if it.Taxes.Subtotal == nil {
 					it.Taxes.Subtotal = map[string]float64{}
 				}
-				it.Taxes.Subtotal[rate] = gooRound(s.gooFloat(v[0]), dp)
+				it.Taxes.Subtotal[rate] = gooRound(s.gooFloat(v[0])*scale, dp)
 			}
 		}
 		it.TotalTax, it.SubtotalTax = 0, 0
@@ -2010,16 +2127,17 @@ func gooRefundSource(o *gooOrder, ri *gooOrderItem) int64 {
 func (s *Server) gooOrderRefundPost(c *gin.Context, o *gooOrder, api bool, uid int64) (string, string) {
 	ctx := c.Request.Context()
 	form := c.Request.PostForm
+	f := s.gooAmounts(c)
 	var lines []gooRefundLine
 	var sum float64
 	for _, it := range o.Items {
 		id := itoa64(it.ID)
 		l := gooRefundLine{ItemID: it.ID, TaxTotal: map[string]float64{}}
 		l.Qty, _ = strconv.Atoi(strings.TrimSpace(c.PostForm("refund_order_item_qty[" + id + "]")))
-		l.Total = s.gooFloat(c.PostForm("refund_line_total[" + id + "]"))
+		l.Total = f.num(it.Name, c.PostForm("refund_line_total["+id+"]"))
 		for k, v := range form {
 			if rate, ok := strings.CutPrefix(k, "refund_line_tax["+id+"]["); ok {
-				if amt := s.gooFloat(v[0]); amt != 0 {
+				if amt := f.num(it.Name, v[0]); amt != 0 {
 					l.TaxTotal[strings.TrimSuffix(rate, "]")] = amt
 				}
 			}
@@ -2034,8 +2152,11 @@ func (s *Server) gooOrderRefundPost(c *gin.Context, o *gooOrder, api bool, uid i
 		lines = append(lines, l)
 	}
 	amount := sum
-	if raw := strings.TrimSpace(c.PostForm("refund_amount")); raw != "" {
-		amount = s.gooFloat(raw)
+	if v := f.ptr("Refund amount", c.PostForm("refund_amount")); v != nil {
+		amount = *v
+	}
+	if msg := f.refused(); msg != "" {
+		return "", msg
 	}
 	_, err := s.gooCreateRefund(ctx, o, amount, strings.TrimSpace(c.PostForm("refund_reason")), lines, c.PostForm("restock_refunded_items") != "", api, uid)
 	if err != nil {

@@ -170,17 +170,26 @@ func (s *Server) bmgrNextRun(ctx context.Context) time.Time {
 	return t
 }
 
+// bmgrJobRuns reports whether the scheduler is running the backup's row of the job queue.
+func (s *Server) bmgrJobRuns(ctx context.Context) bool {
+	var runs bool
+	_ = s.store.Pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM jobs WHERE name = $1 AND status = 'running')`, bmgrScheduleJob).Scan(&runs)
+	return runs
+}
+
 // bmgrScheduledRun is one scheduled backup: run, record the result, prune old scheduled archives.
 func (s *Server) bmgrScheduledRun(ctx context.Context) error {
 	o := s.bmgrSchedule()
 	if !s.bmgrOn() || o.Freq == "off" {
 		return nil
 	}
-	// The action is reachable through the hook registry, so a repeat call right after a run is ignored.
+	// The action is reachable through the hook registry, so a repeat call right after a run is ignored,
+	// unless the scheduler runs the job itself: it was due, or somebody asked for it ("cron event run").
 	// The window is shorter than the hourly slot: the run records when it finished, which is after its
 	// slot, so the next hourly slot finds the record a little less than an hour old.
 	if last, ok := s.settings.Get(bmgrOptLast).(map[string]any); ok {
-		if t, err := time.Parse(time.RFC3339, strAny(last["time"])); err == nil && time.Since(t) < bmgrRepeatGuard {
+		if t, err := time.Parse(time.RFC3339, strAny(last["time"])); err == nil && time.Since(t) < bmgrRepeatGuard && !s.bmgrJobRuns(ctx) {
+			slog.Info("scheduled backup skipped: the last one has just run", "last", t)
 			return nil
 		}
 	}
@@ -242,7 +251,7 @@ func (s *Server) bmgrNotify(ctx context.Context, file string, runErr error) {
 	name := s.settings.String("blogname")
 	subject, body := "["+name+"] Scheduled backup finished", "The scheduled backup finished: "+file+"\n"
 	if runErr != nil {
-		subject, body = "["+name+"] Scheduled backup FAILED", "The scheduled backup of "+name+" failed:\n\n"+runErr.Error()+"\n\nSee Tools > Backup Manager > Schedule."
+		subject, body = "["+name+"] Scheduled backup FAILED", "The scheduled backup of "+name+" failed:\n\n"+runErr.Error()+"\n\nThe schedule and the last result: "+bmgrSiteURL(s)+"/wp-admin/admin?page=backup-manager&tab=schedule\n"
 	}
 	if err := s.mailer().Send(ctx, mail.Message{To: []string{to}, Subject: subject, Body: body}); err != nil {
 		slog.Warn("scheduled backup: notification mail", "err", err)

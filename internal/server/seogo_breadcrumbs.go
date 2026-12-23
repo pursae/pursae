@@ -29,7 +29,7 @@ func (sc *seogoCtx) crumbName(metaTitle, fallback string) string {
 func (sc *seogoCtx) breadcrumbs() []seogoCrumb {
 	o := sc.s.seogoOpts()
 	lb := sc.lb
-	tr := func(v string) string { return sc.s.seogoTr(sc.ctx, v) }
+	tr := func(v string) string { return sc.s.seogoText(sc.ctx, v) }
 	home := tr(o.BCHome)
 	if home == "" {
 		home = "Home"

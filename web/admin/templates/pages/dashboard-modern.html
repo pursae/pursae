@@ -14,7 +14,7 @@
 	{{template "pursae-tour" .}}
 	{{end}}
 
-	{{with .News}}{{if .Newer}}
+	{{with .News}}{{if .CanUpdate}}
 	<a class="pm-card pm-home-notice" href="/wp-admin/update-core">
 		<span class="pm-ring" aria-hidden="true"></span>
 		<span class="pm-home-notice__text"><strong>Update available</strong> <span>· Pursae {{.Version}} is available. You’re on {{version}}.</span></span>
@@ -27,7 +27,7 @@
 		<div class="pm-tray__panel">
 			<dl class="pm-stats">
 				{{range $h.Overview}}<div class="pm-stat">
-					<dt><span class="dashicons {{.Icon}}" aria-hidden="true"></span><a href="{{.URL}}">{{.Label}}</a></dt>
+					<dt><span class="dashicons {{.Icon}}" aria-hidden="true"></span>{{if .URL}}<a href="{{.URL}}">{{.Label}}</a>{{else}}{{.Label}}{{end}}</dt>
 					<dd class="pm-stat__value">{{if .Text}}<span class="pm-stat__num pm-stat__word">{{.Text}}</span>{{else}}<span class="pm-stat__num">{{num .Value}}</span>{{if .Unit}}<span class="pm-stat__unit">{{.Unit}}</span>{{end}}{{end}}</dd>
 					<dd class="pm-stat__note">{{if .Dot}}<span class="pm-dot pm-dot--{{.Dot}}" aria-hidden="true"></span>{{end}}<span>{{if .Note}}{{.Note}}{{else}}&nbsp;{{end}}</span></dd>
 				</div>{{end}}
@@ -64,7 +64,7 @@
 			<header class="pm-tray__head"><span class="dashicons dashicons-admin-post" aria-hidden="true"></span><h2 id="pm-tray-recent">Recently published</h2><span class="pm-grow"></span><a class="pm-tray__link" href="/wp-admin/edit">View all <span class="pm-chev" aria-hidden="true"></span></a></header>
 			<div class="pm-tray__panel">
 				{{if .Published}}<ul class="pm-rows">
-					{{range .Published}}<li><a href="{{.EditURL}}" translate="no">{{.Title}}</a><span>{{.When}}</span></li>{{end}}
+					{{range .Published}}<li><a href="{{if .EditURL}}{{.EditURL}}{{else}}{{.ViewURL}}{{end}}" translate="no">{{.Title}}</a><span>{{.When}}</span></li>{{end}}
 				</ul>{{else}}<p class="pm-empty">No posts yet.</p>{{end}}
 				{{if .Future}}<div class="pm-rows__foot">{{plural (len .Future) "%s post scheduled" "%s posts scheduled"}}</div>{{end}}
 			</div>

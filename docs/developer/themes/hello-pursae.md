@@ -68,10 +68,43 @@ set to **This page only (canvas)** gets no header or footer part: only its own d
 between Hello Pursae's `<head>` and the footer hooks.
 
 The core, not the theme, does the rest: it merges the fonts of all parts, prints each part's CSS
-as `<style id="wb-css-<post id>">`, adds the builder's base CSS and the runtime script once, adds
+as `<style id="wb-css-<post id>">`, adds the builder's base CSS and the runtime script once (see
+[below](#two-stylesheets-on-one-page)), adds
 **Edit Header / Edit Template / Edit Footer** to the admin bar, and tags the cached page so a
 template change or a post save refreshes it. `wp_head`, body classes, the admin bar and every
 plugin's head and footer output work as on any theme.
+
+## Two stylesheets on one page
+
+The builder's base CSS (`/wp-content/web-builder/site/wb.<hash>.css`) starts with a reset of the
+whole document: no margins, no heading sizes, no list marks, bare inputs and buttons. That is right
+for a page made of builder parts only, and such a page links that file.
+
+Every other page has content the builder did not make: a post, an archive, a form, the search
+results or the 404 page between a header and a footer template, the theme's own header above a
+builder page, an imported design, or a popup on any of them. Those pages link
+`wb-parts.<hash>.css`, a copy the server derives from the same file on first use
+(`webbuilder_partscss.go`, `webbuilder.ScopeCSS`). Each selector of the copy ends with
+`:where(.wb-page, .wb-page *, .wb-popup, …)`, so its rules reach only the builder's own markup.
+`:where()` adds no specificity and the cascade layers stay, so a part looks the same with either
+file.
+
+**A design's header and footer on other pages.** An HTML design imported with its header and footer
+as templates shows them on every page, and its CSS (`header{…}`, `.grid{…}`, `body{…}`) was written
+for the design's own pages. On those it loads as it is. On every other page (a builder page, a post, the
+search results, another design) the parts sit in `<div data-wb-design="…">`, an element without a
+box, and bring copies of their CSS that reach only their own markup (`webbuilder_designscope.go`,
+`webbuilder.ScopeMarkup`): `<style>` elements in place, a kit's stylesheets as
+`…/style.css?v=3&wb-scope=1`, served scoped by the uploads route. The font, colors and custom
+properties of the design's `html` and `body` rules go to the part, and so do their classes. A
+stylesheet on another host cannot be scoped and still reaches the whole page, so upload it with the
+design. The other way round, a design's page under a header, footer or popup made in the builder
+loads its CSS with a guard that passes those parts by (`wb-scope=page`).
+
+Hello Pursae's stylesheet sits in the lowest cascade layer (`hello-pursae`): inside a part the
+builder's rules win, outside of it the theme's are the only ones. It sets posts, pages, archives,
+comments and search in a column of 840 px like the block editor's canvas; store and forum pages
+keep the width of 1140 px, and wide and full-width blocks leave the column.
 
 ## Editing Hello Pursae
 

@@ -342,23 +342,19 @@ func (g *gooOfflineGateway) ProcessPayment(s *Server, c *gin.Context, o *gooOrde
 
 // gooBACSDetails prints the bank accounts of the direct bank transfer gateway.
 func (s *Server) gooBACSDetails() string {
-	accounts, _ := s.gooGatewaySettings("bacs")["accounts"].([]any)
+	accounts := s.gooBACSAccounts()
 	if len(accounts) == 0 {
 		return ""
 	}
 	var b strings.Builder
 	b.WriteString(`<section class="woocommerce-bacs-bank-details"><h2 class="wc-bacs-bank-details-heading">Our bank details</h2>`)
 	for _, a := range accounts {
-		m, _ := a.(map[string]any)
-		str := func(k string) string { v, _ := m[k].(string); return v }
-		if name := str("account_name"); name != "" {
-			b.WriteString(`<h3 class="wc-bacs-bank-details-account-name">` + gooEsc(name) + `:</h3>`)
+		if a.Name != "" {
+			b.WriteString(`<h3 class="wc-bacs-bank-details-account-name">` + gooEsc(a.Name) + `:</h3>`)
 		}
 		b.WriteString(`<ul class="wc-bacs-bank-details order_details bacs_details">`)
-		for _, f := range [][2]string{{"bank_name", "Bank"}, {"account_number", "Account number"}, {"sort_code", "Sort code"}, {"iban", "IBAN"}, {"bic", "BIC"}} {
-			if v := str(f[0]); v != "" {
-				b.WriteString(`<li class="` + f[0] + `">` + f[1] + `: <strong>` + gooEsc(v) + `</strong></li>`)
-			}
+		for _, f := range a.Rows {
+			b.WriteString(`<li class="` + f[0] + `">` + f[1] + `: <strong>` + gooEsc(f[2]) + `</strong></li>`)
 		}
 		b.WriteString(`</ul>`)
 	}
@@ -436,6 +432,8 @@ func init() {
 		extra: []gooField{
 			{ID: "enable_for_methods", Title: "Enable for shipping methods", Type: "multiselect", Desc: "If COD is only available for certain methods, set it up here. Leave blank to enable for all methods."},
 			{ID: "enable_for_virtual", Title: "Accept for virtual orders", Type: "checkbox", Default: "yes", Desc: "Accept COD if the order is virtual"},
+			{ID: "fee", Title: "Extra fee", Type: "price", Default: "", Desc: "Added to the total while this method is chosen at checkout, without tax. Leave empty for no fee. An order paid later through its payment link gets no fee."},
+			{ID: "fee_taxable", Title: "Tax on the fee", Type: "checkbox", Default: "no", Desc: "Charge the standard tax rate on the fee"},
 		}})
 	gooRegisterGateway(gooTestGateway{})
 }

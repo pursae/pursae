@@ -14,6 +14,7 @@
  *    something else was done in between, the original value is written instead).
  */
 import { useEffect, useRef } from 'react'
+import { trackOpenEdit } from '@/builder/openEdits'
 import { useB } from '@/builder/store'
 import { markupReadOnly } from './trust'
 import { withKey } from './actions'
@@ -45,6 +46,8 @@ export interface LiveOptions<V> {
   /** The value the field had when the session began (for a revert that cannot step the history back). */
   original: () => V
   delay?: number
+  /** A write every `delay` ms while the typing goes on (instead of one after a pause). */
+  steady?: boolean
 }
 
 let seq = 0
@@ -57,6 +60,7 @@ export function createLiveEdit<V>(o: LiveOptions<V>): LiveEdit<V> {
   let start = 0
   let wrote = false
   let lastWritten: { v: V } | null = null
+  let untrack: (() => void) | null = null
 
   const stop = () => {
     if (timer !== null) clearTimeout(timer)
@@ -64,6 +68,8 @@ export function createLiveEdit<V>(o: LiveOptions<V>): LiveEdit<V> {
   }
   const reset = () => {
     stop()
+    untrack?.()
+    untrack = null
     key = null
     get = null
     wrote = false
@@ -83,8 +89,13 @@ export function createLiveEdit<V>(o: LiveOptions<V>): LiveEdit<V> {
       if (key === null) {
         key = `field:${++seq}`
         start = o.builder().history.cursor
+        untrack = trackOpenEdit(() => {
+          stop()
+          write(true)
+        })
       }
       get = g
+      if (o.steady && timer !== null) return
       stop()
       timer = setTimeout(() => {
         timer = null

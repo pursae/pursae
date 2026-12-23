@@ -3802,6 +3802,7 @@
  "Closed": "Suljettu",
  "Closed: members cannot start new topics here": "Suljettu: jäsenet eivät voi aloittaa uusia aiheita täällä",
  "Confirm your email": "Vahvista sähköpostisi",
+ "[%s] Confirm your email": "[%s] Vahvista sähköpostisi",
  "Confirmed the email address.": "Sähköpostiosoite vahvistettu.",
  "Connect Google": "Yhdistä Google",
  "Connect your Google account to log in with one click.": "Yhdistä Google-tilisi kirjautuaksesi yhdellä napsautuksella.",

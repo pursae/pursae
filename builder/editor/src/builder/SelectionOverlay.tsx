@@ -5,6 +5,8 @@ import { useB } from './store'
 import { useScale } from './view'
 import type { Box4, Section } from './types'
 import { cn } from './ui'
+import { toLocal } from './DeviceEl'
+import { esAt } from './deviceStyle'
 import { t } from './i18n'
 
 /* Selection overlay: spacing / gap pills and resize handles, laid out around the selection so they never cover it. */
@@ -238,6 +240,9 @@ function ElementLayer({ s, el, page }: { s: Section; el: string; page: RefObject
   const M = scaled(m.m, k)
   const content = box(E.x + P.l, E.y + P.t, Math.max(0, E.w - P.l - P.r), Math.max(0, E.h - P.t - P.b))
 
+  // The handles change what the shown device has (DeviceEl.tsx).
+  const bp = toLocal(b.device)
+  const es = esAt(s, el, bp, card ? 'card' : kind)
   const startSpace = (e: RPointerEvent, key: SpaceKey) => {
     const pad = key[0] === 'p'
     const side = key[1] as Side
@@ -253,16 +258,15 @@ function ElementLayer({ s, el, page }: { s: Section; el: string; page: RefObject
       (d, fine) => {
         const step = fine ? 1 : 2
         const v = Math.max(pad ? 0 : -200, Math.min(400, Math.round((start + d * dir) / step) * step))
-        if (!pad) b.dispatch({ type: 'elStyle', id: s.id, el, patch: { [`m${side}`]: v }, key: `drag-${key}` })
+        if (!pad) b.dispatch({ type: 'elStyle', id: s.id, el, patch: { [`m${side}`]: v }, key: `drag-${key}`, bp })
         else if (item) b.dispatch({ type: 'cellBox', id: s.id, itemId: item.id, patch: { padding: { ...(item.box?.padding ?? base), [side]: v } }, key: `drag-${key}` })
-        else b.dispatch({ type: 'elStyle', id: s.id, el, patch: { padding: { ...(s.els?.[el]?.padding ?? base), [side]: v } }, key: `drag-${key}` })
+        else b.dispatch({ type: 'elStyle', id: s.id, el, patch: { padding: { ...(es.padding ?? base), [side]: v } }, key: `drag-${key}`, bp })
       },
       () => setLive(null),
     )
   }
 
   const startResize = (e: RPointerEvent, axis: 'w' | 'h') => {
-    const es = s.els?.[el] ?? {}
     const node = page.current?.querySelector<HTMLElement>(`[data-el="${s.id}:${el}"]`)
     const parent = node?.parentElement
     const pcs = parent ? getComputedStyle(parent) : null
@@ -278,15 +282,14 @@ function ElementLayer({ s, el, page }: { s: Section; el: string; page: RefObject
         const px = Math.max(axis === 'w' ? 20 : 0, start + d)
         const step = fine ? 1 : 4
         const v = unit === 'px' ? Math.min(axis === 'w' ? 1600 : 1000, Math.round(px / step) * step) : Math.max(1, Math.min(100, Math.round((px / base) * 100)))
-        b.dispatch({ type: 'elStyle', id: s.id, el, patch: axis === 'w' ? { width: v, widthUnit: unit as 'px' | '%' | 'vw' } : { height: v, heightUnit: unit as 'px' | 'vh' }, key: `drag-${axis}` })
+        b.dispatch({ type: 'elStyle', id: s.id, el, patch: axis === 'w' ? { width: v, widthUnit: unit as 'px' | '%' | 'vw' } : { height: v, heightUnit: unit as 'px' | 'vh' }, key: `drag-${axis}`, bp })
       },
       () => setLive(null),
     )
   }
 
-  const es = s.els?.[el]
   const sizeLabel = (axis: 'w' | 'h') =>
-    axis === 'w' ? (es?.width !== undefined ? `${es.width}${es.widthUnit ?? 'px'}` : `${Math.round(E.w / k)}px`) : es?.height !== undefined ? `${es.height}${es.heightUnit ?? 'px'}` : `${Math.round(E.h / k)}px`
+    axis === 'w' ? (es.width !== undefined ? `${es.width}${es.widthUnit ?? 'px'}` : `${Math.round(E.w / k)}px`) : es.height !== undefined ? `${es.height}${es.heightUnit ?? 'px'}` : `${Math.round(E.h / k)}px`
   const resizer = (axis: 'w' | 'h') => {
     const c = axis === 'w' ? hw : hh
     return (

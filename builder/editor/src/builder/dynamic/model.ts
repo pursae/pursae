@@ -188,7 +188,8 @@ function contentSeed(w: DynWidget): DynSettings {
     case 'dual-heading':
       return { text: t('Design that'), accent: t('works for you'), sub: t('A short line that supports the heading.') }
     case 'dual-button':
-      return { rows: [{ title: t('Get started'), href: '#' }, { title: t('Learn more'), href: '#' }] }
+      // No address yet: the editor asks for one before publishing (publish.ts, confirmLinks).
+      return { rows: [{ title: t('Get started') }, { title: t('Learn more') }] }
     case 'team':
       return { rows: [1, 2, 3].map((n) => ({ title: t('Team member {n}', { n }), text: t('Role') })) }
     case 'counter':
@@ -245,6 +246,10 @@ const entry = (w: DynWidget): DynWidgetEntry => ({
   payload: { kind: 'layout', label: DYN_DEFS[w].label, content: { type: 'flex', structure: 'col' }, cell: w },
 })
 
+/** Posts on a page: a page lists no posts of its own, so the loop starts with a query of the newest ones. */
+export const PAGE_LOOP_ID = 'posts'
+const PAGE_LOOP_ENTRY: DynWidgetEntry = { id: PAGE_LOOP_ID, label: t('Posts'), icon: Repeat, payload: { kind: 'loop', label: t('Posts'), content: { source: 'query' } } }
+
 const LOOP_ENTRY: DynWidgetEntry = { id: 'loop', label: t('Posts'), icon: Repeat, payload: { kind: 'loop', label: t('Posts') } }
 
 export const DYN_GROUP_LABELS: Record<DynGroup, string> = {
@@ -265,6 +270,7 @@ export const DYN_WIDGET_GROUPS: { title: string; dynamic: DynGroup; items: DynWi
   dynamic: g,
   items: [
     ...DYN_WIDGETS.filter((w) => DYN_DEFS[w].group === g).map(entry),
+    ...(g === 'content' ? [PAGE_LOOP_ENTRY] : []),
     ...(g === 'archive' || g === 'search' ? [LOOP_ENTRY] : []),
     ...(g === 'search' ? [entry('search-form'), entry('pagination')] : []),
   ],

@@ -1,0 +1,156 @@
+A note has been added to your order
+A shipping zone consists of the region(s) you'd like to ship to and the shipping method(s) offered. A shopper can only be matched to one zone, and we'll use their shipping address to show them the methods available in their area.
+Accept COD if the order is virtual
+Activate languages and translations for custom post types.
+Activate languages and translations for custom taxonomies.
+Activate languages and translations for media only if you need to translate the text attached to the media: the title, the alternative text, the caption, the description... Note that the file is not duplicated.
+Activate languages and translations management for the custom post types and the taxonomies.
+Add the shipping methods you'd like to make available to customers in this zone.
+Always show quantity remaining in stock e.g. "12 in stock"
+Apply to all qualifying items in cart
+Attributes let you define extra product data, such as size or color. You can use these attributes in the shop sidebar using the "layered nav" widgets.
+By default, TLS encryption is automatically used if the server supports it (recommended). In some cases, due to server misconfigurations, this can cause issues and may need to be disabled.
+Change of User Email or Password
+Check this box if the coupon cannot be used in conjunction with other coupons.
+Check this box if the coupon should not apply to items on sale. Per-item coupons will only work if the item is not on sale. Per-cart coupons will only work if there are items in the cart that are not on sale.
+Choose how long to retain personal data when it's no longer needed for processing. Leave the following options blank to retain this data indefinitely.
+Choose payment providers and enable payment methods at checkout.
+Choose the text direction for the language
+Choose which countries you want to ship to, or choose to ship to all locations you sell to.
+Choose which format of email to send.
+Close and exit the Setup Wizard
+Configure at least one of these integrations to receive notifications when email fails to send from your site. Alert notifications will contain the following important data: email subject, email Send To address, the error message, and helpful links to help you fix the issue.
+Coupons can be applied from the cart and checkout pages.
+Create additional connections to set a backup for your Primary Connection or to configure Smart Routing.
+Customer note emails are sent when you add a note to an order.
+Date format that the sender entered is invalid
+Date is earlier than minimum limit
+Date is later than maximum limit
+Decide how your URLs will look like.
+Determines the sort order of the terms on the frontend shop product pages. If using custom ordering, you can drag and drop the terms in this attribute.
+Display prices during cart and checkout
+Email address that the sender entered is invalid
+Enable AJAX add to cart buttons on archives
+Enable the shipping calculator on the cart page
+Enable the use of coupon codes
+Enable this feature to track and credit channels and campaigns that contribute to orders on your site
+Enable this if you want this attribute to have product archives in your store.
+Endpoints are appended to your page URLs to handle specific actions during the checkout process. They should be unique.
+Endpoints are appended to your page URLs to handle specific actions on the accounts pages. They should be unique and can be left blank to disable the endpoint.
+Enter a coupon code to apply. Discounts are applied to line totals, before taxes.
+Enter a fixed amount or percentage to apply as a fee.
+Enter email address where test email will be sent.
+Enter recipients (comma separated) that will receive this notification.
+Failed order emails are sent to chosen recipient(s) when orders have been marked failed (if they were previously pending or on-hold).
+Follow this link to get a Domain Name from Mailgun: Get a Domain Name.
+Follow this link to get a Sender Name from SMTP.com: Get Sender Name.
+Follow this link to get an API Key from Elastic Email: Get API Key.
+Follow this link to get an API Key from MailerSend: Get API Key.
+Follow this link to get an API Key from Mandrill: Get API Key.
+Follow this link to get an API Key from SMTP.com: Get API Key.
+Follow this link to get an API Key from SendLayer: Get API Key.
+Follow this link to get an API Key: Get v3 API Key.
+For most servers TLS is the recommended option. If your SMTP provider offers both SSL and TLS options, we recommend using TLS.
+Force shipping to the customer billing address
+Give your zone a name! E.g. Local, or Worldwide.
+Hide URL language information for default language
+Hide out of stock items from the catalog
+Hide shipping costs until an address is entered
+Hide warnings alerting of email delivery errors.
+Hold stock (for unpaid orders) for x minutes. When this limit is reached, the pending order will be cancelled. Leave blank to disable.
+How many times this coupon can be used before it is void.
+How many times this coupon can be used by an individual user. Uses billing email for guests, and user ID for logged in users.
+If COD is only available for certain methods, set it up here. Leave blank to enable for all methods.
+If checked, the From Name setting above will be used for all emails, ignoring values set by other plugins.
+If you define a "Terms" page the customer will be asked if they accept them when checking out.
+Instructions that will be added to the thank you page and emails.
+List additional tax classes you need below (1 per line, e.g. Reduced Rates). These are in addition to "Standard rate" which exists by default.
+List of allowed billing emails to check against when an order is placed. Separate email addresses with commas. You can also use an asterisk (*) to match parts of an email. For example "*@gmail.com" would match all gmail addresses.
+List the regions you'd like to include in your shipping zone. Customers will be matched against these regions.
+Locations not covered by your other zones
+Mail (2) is an additional mail template often used as an autoresponder.
+Name for the attribute (shown on the front-end).
+Never show quantity remaining in stock
+New order emails are sent to chosen recipient(s) when a new order is received.
+No shipping classes have been created.
+No shipping methods offered to this zone.
+No, I will enter prices exclusive of tax
+Number format that the sender entered is invalid
+Number is larger than maximum limit
+Number is smaller than minimum limit
+Only show quantity remaining in stock when low e.g. "Only 2 left in stock"
+Optionally control which tax class shipping gets, or leave it so shipping tax is based on the cart items themselves.
+Order complete emails are sent to customers when their orders are marked completed and usually indicate that their orders have been shipped.
+Order detail emails can be sent to customers containing their order information and payment links.
+Order refunded emails are sent to customers when their orders are refunded.
+Payment method description that the customer will see on your checkout.
+Please copy and paste this information in your ticket when contacting support:
+Position of the language in the language switcher
+Posts, pages, categories and tags URLs will not be modified.
+Product categories that the coupon will be applied to, or that need to be in the cart in order for the "Fixed cart discount" to be applied.
+Product categories that the coupon will not be applied to, or that cannot be in the cart in order for the "Fixed cart discount" to be applied.
+Products that the coupon will be applied to, or that need to be in the cart in order for the "Fixed cart discount" to be applied.
+Products that the coupon will not be applied to, or that cannot be in the cart in order for the "Fixed cart discount" to be applied.
+Rates will be configurable and taxes will be calculated during checkout.
+Redirect to the cart page after successful addition
+Remove access to downloads on request
+Remove personal data from orders on request
+Reviews can only be left by "verified owners"
+Round tax at subtotal level, instead of rounding per line
+Send emails from different additional connections based on your configured conditions. Emails that do not match any of the conditions below will be sent via your Primary Connection.
+Send this email in HTML or in plain text format.
+Sender does not enter the correct answer to the quiz
+Set the name and email address you'd like your outgoing emails to use.
+Ship to all countries you sell to
+Shipping tax class based on cart items
+Show "verified owner" label on customer reviews
+Some themes or plugins may not be fully compatible with the language defined by the content or by domains.
+Star ratings should be required, not optional
+Start using new features that are being progressively rolled out to improve the store management experience.
+Submission was referred to as spam
+Take payments in person via checks. This offline gateway can also be useful to test purchases.
+Telephone number that the sender entered is invalid
+The Pursae Commerce REST API allows external apps to view and manage store data. Access is granted only to those with valid API keys.
+The code that sender entered does not match the CAPTCHA
+The country and state or province, if any, in which your business is located.
+The coupon will expire at 00:00:00 of this date.
+The following options affect how prices are displayed on the frontend.
+The language is set from content
+The language is set from different domains
+The language is set from the directory name in pretty permalinks
+The language is set from the subdomain name in pretty permalinks
+The maximum number of individual items this coupon can apply to when using product discounts. Leave blank to apply to all qualifying items in cart.
+The name is how it is displayed on your site (for example: English).
+The synchronization options allow to maintain exact same values (or translations in the case of taxonomies and page parent) of meta content between the translations of a post or page.
+There are currently no logs to view.
+There are terms that the sender must accept
+There is a field that the sender must fill in
+There is a field with input that is longer than the maximum allowed length
+There is a field with input that is shorter than the minimum allowed length
+This controls the title which the user sees during checkout.
+This controls what unit you will define lengths in.
+This controls what unit you will define weights in.
+This field allows you to set the maximum spend (subtotal) allowed when using the coupon.
+This field allows you to set the minimum spend (subtotal) allowed to use the coupon.
+This is an order notification sent to customers containing order details after an order is placed on-hold from Pending, Cancelled or Failed order status.
+This is an order notification sent to customers containing order details after payment.
+This is the attachment ID, or image URL, used for placeholder images in the product catalog. Products with no image will use this.
+This is where your business is located. Tax rates and shipping rates will use this address.
+This option lets you limit which countries you are willing to sell to.
+This tool will clear ALL expired transients from Pursae.
+This tool will clear the product/shop transients cache.
+This tool will delete all customer session data from the database, including current carts and saved carts in the database.
+This tool will delete all variations which have no parent.
+This tool will recount product terms - useful when changing your settings in a way which hides products from the catalog.
+This tool will reset the admin, customer and shop_manager roles to default. Use this if your users cannot access all of the Pursae Commerce admin pages.
+URL that the sender entered is invalid
+Uploaded file is not allowed for file type
+Uploading a file fails for PHP error
+Uploading a file fails for any reason
+Webhooks are event notifications sent to URLs of your choice. They can be used to integrate with third-party services which support them.
+When applying multiple coupons, apply the first coupon to the full price and the second coupon to the discounted price and so on.
+WordPress Locale for the language (for example: en_US).
+Yes, I will enter prices inclusive of tax
+You can add multiple shipping methods within this zone. Only customers within the zone will see them.
+You can choose a language in the list or directly edit it below.
+You need to save settings with Client ID and Client Secret before you can proceed.

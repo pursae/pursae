@@ -44,7 +44,9 @@ import { boxIn, dropAt, frameEl, isLocked, union, type Box, type Drop } from './
 import { attr, decode, escText, ownText } from './html'
 import { KIND_ICON, elementName, kindLabel, kindOf, namesOf } from './kinds'
 import { childIds, locate, movable, parentId, tree, type Page } from './ops'
+import { createLiveEdit, type LiveBuilder } from './livefield'
 import { format, mapSource, startTextEdit, writeBack, type TextEdit } from './richtext'
+import { TYPING_DELAY } from '@/builder/openEdits'
 import { sweep } from './neutral'
 import { embedCss, embedTarget } from './embeds'
 import { bumpFrame, clipboard, getElState, setElState, toggleIn, useElState } from './state'
@@ -181,6 +183,9 @@ export function ElementsCanvas() {
   const [loaded, setLoaded] = useState(0)
   /** Markup an in-frame text edit (live mode) already shows: no reload for it. */
   const expect = useRef<Record<string, string>>({})
+  const [editing, setEditing] = useState<TextEdit | null>(null)
+  /** The section whose text is being typed in the frame, as last written to the document. */
+  const typed = useRef<{ sec: string; html: string } | null>(null)
 
   const fdoc = () => frame.current?.contentDocument ?? null
   const fwin = () => frame.current?.contentWindow ?? null
@@ -214,8 +219,10 @@ export function ElementsCanvas() {
 
   useLayoutEffect(() => {
     if (structKey !== shownKey.current) return rebuild()
-    const changed = Object.keys(htmlNow).some((k) => htmlNow[k] !== shown.current[k])
-    if (!changed) return
+    const changed = Object.keys(htmlNow).filter((k) => htmlNow[k] !== shown.current[k])
+    if (!changed.length) return
+    // A text being typed in the frame: drawn from the document once the edit is over.
+    if (cur.current.editing && changed.every((k) => k === typed.current?.sec && htmlNow[k] === typed.current.html)) return
     if (fmode === 'static' && sync.current) {
       if (sync.current.update(shown.current, htmlNow)) {
         shown.current = htmlNow
@@ -250,7 +257,7 @@ export function ElementsCanvas() {
       return
     }
     rebuild()
-  }, [htmlNow, structKey]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [htmlNow, structKey, editing]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // A frame with the design's scripts: its document from live.ts (a new element, or reloaded in place).
   useEffect(() => {
@@ -361,7 +368,6 @@ export function ElementsCanvas() {
   const textBarRef = useRef<HTMLDivElement>(null)
   const [partHover, setPartHover] = useState<'header' | 'footer' | null>(null)
   const [menu, setMenu] = useState<Menu | null>(null)
-  const [editing, setEditing] = useState<TextEdit | null>(null)
   const [hiddenNow, setHiddenNow] = useState(false)
   /** A trust request in flight / its error (the prompt, the revoke button). */
   const [trustBusy, setTrustBusy] = useState(false)
@@ -514,20 +520,39 @@ export function ElementsCanvas() {
     // mode the element is watched while it is edited: if the design changes it meanwhile (not the
     // user's typing), nothing is saved and the source text is edited in the popover instead (K5).
     const map = mapSource(el, at.tree, at.el)
-    const session = startTextEdit(el, false, point ?? null, (e) => writeBack(e, at.tree, map), (html, _text, foreign) => {
+    // What is typed reaches the document (and the autosave) while the typing goes on. The frame shows
+    // it already: `typed` keeps the canvas from drawing the element again under the caret.
+    const put = (html: string): boolean => {
+      const a = locate(cur.current.page, id)
+      if (!a) return false
+      typed.current = { sec: a.sec, html: a.tree.src.slice(0, a.el.openEnd) + html + a.tree.src.slice(a.el.closeStart) }
+      if (cur.current.mode === 'live') expect.current[a.sec] = typed.current.html
+      return act.setInner(cur.current.b, id, html)
+    }
+    const drafts = createLiveEdit<string>({
+      builder: () => cur.current.b as unknown as LiveBuilder,
+      apply: (html, isLive) => (isLive && (session.foreign() || !session.el.textContent?.trim()) ? false : put(html)),
+      original: () => at.tree.src.slice(at.el.openEnd, at.el.closeStart),
+      delay: TYPING_DELAY,
+      steady: true,
+    })
+    const session: TextEdit = startTextEdit(el, false, point ?? null, (e) => writeBack(e, at.tree, map), (html, _text, foreign) => {
       setEditing(null)
       setElState({ editing: null })
-      const { b, page } = cur.current
+      const { b } = cur.current
       if (foreign) {
+        drafts.revert()
         b.notify(tc('The design’s script changed this text while you edited it, so it was not saved. Edit the stored text here instead.'))
         popover()
         return
       }
-      if (html === null) return
-      const a = locate(page, id)
-      if (a && cur.current.mode === 'live') expect.current[a.sec] = a.tree.src.slice(0, a.el.openEnd) + html + a.tree.src.slice(a.el.closeStart)
-      act.setInner(b, id, html)
-    }, live)
+      if (html === null) {
+        drafts.revert()
+        return
+      }
+      drafts.touch(() => html)
+      drafts.commit()
+    }, live, (read) => drafts.touch(read))
     setEditing(session)
     setElState({ editing: id, sel: id })
     return true

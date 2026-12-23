@@ -1,7 +1,8 @@
 /* Pursae Commerce store admin behaviour (no dependencies): order preview modal, order editor toggles
    (address editing, item editing, refunds, inline modals, Load / copy addresses), coupon data tabs and
    code generator, settings helpers (show_if_checked, select all, tax rows, row reordering, toggles),
-   confirmations and copy buttons. Every screen works without it: forms post normally. */
+   and copy buttons. Every screen works without it: forms post normally. Confirmations (data-confirm)
+   are csp-actions.js's, on every admin screen. */
 (function () {
 	'use strict';
 	var $ = function (sel, root) { return (root || document).querySelector(sel); };
@@ -12,11 +13,6 @@
 			if (t) { fn.call(t, e, t); }
 		});
 	};
-
-	// Confirmations (data-confirm on buttons and links).
-	on('[data-confirm]', 'click', function (e, el) {
-		if (!window.confirm(el.getAttribute('data-confirm'))) { e.preventDefault(); e.stopPropagation(); }
-	});
 
 	// Orders list: preview modal.
 	on('.order-preview', 'click', function (e, el) {
@@ -141,36 +137,53 @@
 	});
 	on('.goo-inline-modal .modal-close', 'click', function (e, el) { el.closest('.goo-inline-modal').hidden = true; });
 
+	// The amounts are typed and shown in the store's number format (amount.js); text that is not an
+	// amount counts as 0 here and is refused by the server.
+	var fmt = items && window.gooAmount(items.getAttribute('data-decimal-sep'), items.getAttribute('data-thousand-sep'), parseInt(items.getAttribute('data-decimals'), 10));
+	function money(v) { return fmt.parse(v) || 0; }
+
+	// Editing a quantity scales the line's amounts from the ones it was saved with (data-qty).
+	function scaleLine(tr, input) {
+		var was = parseFloat(input.getAttribute('data-qty')), qty = parseFloat(input.value);
+		if (!(was > 0) || !(qty >= 0)) { return; }
+		$$('input.line_subtotal, input.line_total, input.line_subtotal_tax, input.line_tax', tr).forEach(function (i) {
+			if (fmt.parse(i.defaultValue) !== null) { i.value = fmt.input(money(i.defaultValue) / was * qty); }
+		});
+		var done = $('input.line_scaled', tr); // tells the server that the amounts belong to this quantity
+		if (done) { done.value = '1'; }
+	}
+
 	// Refund amounts: line totals from quantities, then the refund amount.
-	function money(v) { v = parseFloat(String(v || '').replace(',', '.')); return isNaN(v) ? 0 : v; }
+	function showRefund(n) {
+		$$('.wc-order-refund-amount .amount', items).forEach(function (s) { s.textContent = fmt.format(n); });
+	}
 	function sumRefund() {
 		var total = 0;
 		$$('.refund_line_total, .refund_line_tax', items).forEach(function (i) { total += money(i.value); });
 		var amount = $('#refund_amount');
-		if (amount) { amount.value = total ? total.toFixed(2) : ''; }
-		$$('.wc-order-refund-amount .amount').forEach(function (s) { s.textContent = (amount && money(amount.value) || 0).toFixed(2); });
+		if (amount) { amount.value = total ? fmt.input(total) : ''; }
+		showRefund(total);
 	}
 	document.addEventListener('change', function (e) {
 		var t = e.target;
 		if (!items || !items.contains(t)) { return; }
+		if (t.matches('.edit input.quantity')) { scaleLine(t.closest('tr'), t); }
 		if (t.classList.contains('refund_order_item_qty')) {
 			var tr = t.closest('tr');
 			var qtyInput = $('input.quantity', tr);
-			var qty = qtyInput ? money(qtyInput.getAttribute('data-qty')) : 0;
-			var n = money(t.value);
+			var qty = qtyInput ? parseFloat(qtyInput.getAttribute('data-qty')) : 0;
+			var n = parseFloat(t.value) || 0;
 			var line = $('input.line_total', tr);
-			if (qty > 0 && line) { $('.refund_line_total', tr).value = (money(line.value) / qty * n).toFixed(2); }
+			if (qty > 0 && line) { $('.refund_line_total', tr).value = fmt.input(money(line.defaultValue) / qty * n); }
 			$$('input.line_tax', tr).forEach(function (tax) {
 				var td = tax.closest('td');
 				var r = $('.refund_line_tax', td);
-				if (r && qty > 0) { r.value = (money(tax.value) / qty * n).toFixed(2); }
+				if (r && qty > 0) { r.value = fmt.input(money(tax.defaultValue) / qty * n); }
 			});
 			sumRefund();
 		}
 		if (t.classList.contains('refund_line_total') || t.classList.contains('refund_line_tax')) { sumRefund(); }
-		if (t.id === 'refund_amount') {
-			$$('.wc-order-refund-amount .amount').forEach(function (s) { s.textContent = money(t.value).toFixed(2); });
-		}
+		if (t.id === 'refund_amount') { showRefund(money(t.value)); }
 	});
 	on('.do-api-refund, .do-manual-refund', 'click', function (e) {
 		var amount = $('#refund_amount');

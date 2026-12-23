@@ -10,7 +10,6 @@ import (
 
 	"wpgo/internal/links"
 	"wpgo/internal/store"
-	"wpgo/internal/wp"
 )
 
 // The Patterns screen: edit.php?post_type=wp_block, WP_Posts_List_Table for synced and unsynced
@@ -209,7 +208,7 @@ func (s *Server) patternRows(c *gin.Context, d *patternsListData, posts []*store
 		}
 		r.Categories = termLinksHTML(cats[p.ID], base+"&wp_pattern_category=")
 		t := p.Date().In(loc)
-		stamp := wp.FormatDate(t, "Y/m/d") + " at " + wp.FormatDate(t, "g:i a")
+		stamp := s.adminStamp(c, t, "Y/m/d", "g:i a")
 		switch p.Status {
 		case "publish", "private":
 			r.DateLabel = "Published"
@@ -218,7 +217,7 @@ func (s *Server) patternRows(c *gin.Context, d *patternsListData, posts []*store
 		default:
 			r.DateLabel = "Last Modified"
 			m := p.ModifiedAt.In(loc)
-			stamp = wp.FormatDate(m, "Y/m/d") + " at " + wp.FormatDate(m, "g:i a")
+			stamp = s.adminStamp(c, m, "Y/m/d", "g:i a")
 		}
 		r.DateValue = stamp
 		classes := []string{"iedit", "level-0", "post-" + id, "type-wp_block", "status-" + p.Status}

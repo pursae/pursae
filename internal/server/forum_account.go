@@ -1,6 +1,7 @@
 package server
 
 import (
+	"context"
 	"crypto/sha256"
 	"crypto/subtle"
 	"encoding/hex"
@@ -11,6 +12,7 @@ import (
 	"net/http"
 	"net/mail"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -155,7 +157,7 @@ func (s *Server) forumAuthPage(c *gin.Context, view, redirect string) *forumPage
 	}
 	// v0.2.5: the rules checkbox, the community's totals ("2,140 members, 86 new topics this week")
 	// and, while waiting for the email, a few popular topics to read.
-	p.Extra["require_rules"] = s.forumLoad().RequireRules
+	p.Extra["require_rules"], p.Extra["digest"] = s.forumLoad().RequireRules, s.forumLoad().Digest
 	if st, err := s.forumStatsOf(c.Request.Context()); err == nil {
 		p.Stats = st
 	}
@@ -593,8 +595,12 @@ func (s *Server) forumAccountPage(c *gin.Context) *forumPage {
 	p.Form["bio"] = u.Profile["description"]
 	p.Form["email"] = u.Email
 	p.Form["login"] = u.Login
+	p.Extra["digest"] = s.forumLoad().Digest
 	if forumMetaBool(u.Meta, forumUMetaDigest) {
 		p.Form["digest"] = "1"
+	}
+	if l := s.forumMemberLanguages(c.Request.Context(), forumMetaStr(u.Meta, "locale")); len(l) > 1 {
+		p.Extra["languages"] = l
 	}
 	if sub := forumMetaStr(u.Meta, forumUMetaGoogleSub); sub != "" {
 		p.Extra["google_linked"] = true
@@ -607,6 +613,22 @@ func (s *Server) forumAccountPage(c *gin.Context) *forumPage {
 		_ = s.forumGamifyFill(c.Request.Context(), p.User) // the level and progress of the photo card
 	}
 	return p
+}
+
+// forumMemberLanguages are the languages a member can get the site's e-mails in: those of Pursae Multi
+// Language, the default one selected when the account has none.
+func (s *Server) forumMemberLanguages(ctx context.Context, selected string) []gfLanguage {
+	if !s.golylangOn() {
+		return nil
+	}
+	if def := s.pllDefault(ctx); selected == "" && def != nil {
+		selected = def.Locale
+	}
+	var out []gfLanguage
+	for _, l := range s.pllLanguages(ctx) {
+		out = append(out, gfLanguage{Locale: l.Locale, Name: l.Name, Selected: l.Locale == selected})
+	}
+	return out
 }
 
 // forumAvatarErrors are the avatar errors whose text is shown to the member (translated).
@@ -760,6 +782,9 @@ func (s *Server) forumAccountFormPost(c *gin.Context, action string) {
 		}
 		if c.PostForm("digest_shown") != "" { // v0.2.5: only a form that shows the checkbox changes it
 			_ = s.forumSetUserMeta(ctx, u.ID, map[string]any{forumUMetaDigest: c.PostForm("digest") != ""})
+		}
+		if loc, ok := c.GetPostForm("locale"); ok && slices.ContainsFunc(s.forumMemberLanguages(ctx, ""), func(l gfLanguage) bool { return l.Locale == loc }) {
+			_ = s.forumSetUserMeta(ctx, u.ID, map[string]any{"locale": loc})
 		}
 		s.forumPurge(ctx) // names show on cached forum pages
 		c.Redirect(http.StatusFound, account+"?forum_msg=saved")

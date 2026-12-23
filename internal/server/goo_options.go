@@ -28,6 +28,7 @@ type gooField struct {
 	Step    string
 	Class   string // wc-enhanced-select, short, …
 	Holder  string // placeholder
+	Num     string // the numbers in a text setting: gooNumAmount, gooNumPercent, gooNumCost or gooNumRates
 }
 
 type gooOpt struct{ Value, Label string }
@@ -158,6 +159,9 @@ func gooSettingsTabs() []gooTab {
 				{ID: "ship_to_destination", Title: "Shipping destination", Type: "radio", Default: "billing",
 					Options: []gooOpt{{"shipping", "Default to customer shipping address"}, {"billing", "Default to customer billing address"}, {"billing_only", "Force shipping to the customer billing address"}}},
 				{ID: "shipping_options_end", Type: "sectionend"},
+				{ID: "tracking_options", Title: "Shipment tracking", Type: "title", Desc: "The carriers offered in the Shipment tracking box of an order."},
+				{ID: "tracking_carriers", Title: "Carriers", Type: "textarea", Default: gooDefaultCarriers, Desc: "One per line: the name, a | and the address of the tracking page with {number} where the number goes (without it the link only opens the page). Check the addresses of the carriers you use with a real number: carriers change them."},
+				{ID: "tracking_options_end", Type: "sectionend"},
 			}},
 			{ID: "classes", Title: "Classes"},
 		}},
@@ -170,7 +174,13 @@ func gooSettingsTabs() []gooTab {
 			{ID: "enable_myaccount_registration", Type: "checkbox", Default: false, Desc: "Allow customers to create an account on the \"My account\" page"},
 			{ID: "registration_generate_username", Type: "checkbox", Default: true, Desc: "When creating an account, automatically generate an account username for the customer based on their name, surname or email"},
 			{ID: "registration_generate_password", Type: "checkbox", Default: true, Desc: "When creating an account, send the new user a link to set their password", Group: "end"},
+			{ID: "guest_checkout_limit", Title: "Guest orders per address", Type: "number", Default: 30, Min: "1", Step: "1", Class: "short", Desc: "How many orders guests can place from one network address (IP) in 10 minutes. Customers of a mobile network or an office share one. After 10 failed attempts the address waits as well."},
 			{ID: "account_registration_options_end", Type: "sectionend"},
+			{ID: "invoice_fields_options", Title: "Invoice fields", Type: "title", Desc: "What an invoice in Turkey needs besides the address. The fields are shown when the billing country is Turkey."},
+			{ID: gooInvoiceFieldsOption, Title: "Turkish invoice fields", Type: "select", Default: "no",
+				Options: []gooOpt{{"no", "Do not ask"}, {"optional", "Ask; the identity number is optional"}, {"required", "Ask; the identity number is required"}},
+				Desc:    "Individual or company, the identity number of a person, the tax office and tax number of a company. Numbers are checked by their check digits."},
+			{ID: "invoice_fields_options_end", Type: "sectionend"},
 			{ID: "account_erasure_options", Title: "Account erasure requests", Type: "title"},
 			{ID: "erasure_request_removes_order_data", Title: "Account erasure requests", Type: "checkbox", Default: false, Desc: "Remove personal data from orders on request", Group: "start"},
 			{ID: "erasure_request_removes_download_data", Type: "checkbox", Default: false, Desc: "Remove access to downloads on request", Group: "end"},
@@ -178,6 +188,8 @@ func gooSettingsTabs() []gooTab {
 			{ID: "privacy_policy_options", Title: "Privacy policy", Type: "title", Desc: "This section controls the display of your website privacy policy. The privacy notices below will not show up unless a privacy page is set."},
 			{ID: "registration_privacy_policy_text", Title: "Registration privacy policy", Type: "textarea", Default: "Your personal data will be used to support your experience throughout this website, to manage access to your account, and for other purposes described in our [privacy_policy]."},
 			{ID: "checkout_privacy_policy_text", Title: "Checkout privacy policy", Type: "textarea", Default: "Your personal data will be used to process your order, support your experience throughout this website, and for other purposes described in our [privacy_policy]."},
+			{ID: "checkout_terms_and_conditions_checkbox_text", Title: "Terms and conditions checkbox", Type: "textarea", Default: gooTermsCheckbox,
+				Desc: "The text beside the box at the checkout. [terms] is the link to the page. The box is shown when a terms page is set."},
 			{ID: "privacy_policy_options_end", Type: "sectionend"},
 			{ID: "personal_data_retention", Title: "Personal data retention", Type: "title", Desc: "Choose how long to retain personal data when it's no longer needed for processing. Leave the following options blank to retain this data indefinitely."},
 			{ID: "delete_inactive_accounts", Title: "Retain inactive accounts", Type: "number", Default: 0, Min: "0", Desc: "months (0 = keep)"},

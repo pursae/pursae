@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -18,7 +19,6 @@ import (
 	"wpgo/internal/mail"
 	"wpgo/internal/settings"
 	"wpgo/internal/store"
-	"wpgo/internal/wp"
 )
 
 //go:embed defaults/timezones.txt
@@ -37,7 +37,7 @@ var optionPages = map[string][]string{
 		"show_avatars", "avatar_rating", "avatar_default"},
 	"media": {"thumbnail_size_w", "thumbnail_size_h", "thumbnail_crop", "medium_size_w", "medium_size_h", "large_size_w", "large_size_h",
 		"uploads_use_yearmonth_folders", "image_output_format", "pursae_strip_exif"},
-	"permalink": {"permalink_structure", "category_base", "tag_base"},
+	"permalink": {"permalink_structure", "category_base", "tag_base", "redirect_guess_404"},
 }
 
 var optionTitles = map[string]string{
@@ -57,6 +57,7 @@ type optionsData struct {
 	TZ                       string // timezone_string, or "UTC+3" style for manual offsets
 	DateFormats, TimeFormats []choice
 	DateCustom, TimeCustom   bool
+	DateNow, TimeNow         string // the previews, in the site's language like the choices
 	Weekdays                 []string
 	Categories               []*store.Term
 	Pages                    []*store.Post
@@ -106,14 +107,22 @@ func (s *Server) optionsScreen(page string) gin.HandlerFunc {
 			df, tf := s.settings.String("date_format"), s.settings.String("time_format")
 			now := time.Now().In(loc)
 			d.DateCustom, d.TimeCustom = true, true
-			for _, f := range []string{"F j, Y", "Y-m-d", "m/d/Y", "d/m/Y"} {
-				d.DateFormats = append(d.DateFormats, choice{Value: f, Label: wp.FormatDate(now, f), Checked: f == df})
+			site := s.siteLocale()
+			d.DateNow, d.TimeNow = s.localeDate(site, now, df), s.localeDate(site, now, tf)
+			for _, f := range []string{s.usualFormat(site, "F j, Y"), "Y-m-d", "m/d/Y", "d/m/Y"} { // the first as the site's language writes dates
+				if slices.ContainsFunc(d.DateFormats, func(o choice) bool { return o.Value == f }) {
+					continue
+				}
+				d.DateFormats = append(d.DateFormats, choice{Value: f, Label: s.localeDate(site, now, f), Checked: f == df})
 				if f == df {
 					d.DateCustom = false
 				}
 			}
-			for _, f := range []string{"g:i a", "g:i A", "H:i"} {
-				d.TimeFormats = append(d.TimeFormats, choice{Value: f, Label: wp.FormatDate(now, f), Checked: f == tf})
+			for _, f := range []string{s.usualFormat(site, "g:i a"), "g:i A", "H:i"} {
+				if slices.ContainsFunc(d.TimeFormats, func(o choice) bool { return o.Value == f }) {
+					continue
+				}
+				d.TimeFormats = append(d.TimeFormats, choice{Value: f, Label: s.localeDate(site, now, f), Checked: f == tf})
 				if f == tf {
 					d.TimeCustom = false
 				}
@@ -309,6 +318,7 @@ func (s *Server) optionsSave(c *gin.Context) {
 		values["permalink_structure"] = sel
 		values["category_base"] = strings.Trim(c.PostForm("category_base"), "/ ")
 		values["tag_base"] = strings.Trim(c.PostForm("tag_base"), "/ ")
+		rememberTermBases(s.settings, values)
 	}
 
 	if err := s.settings.Set(c, values); err != nil {
@@ -318,6 +328,9 @@ func (s *Server) optionsSave(c *gin.Context) {
 	s.purgeAll(c)
 	if _, ok := values["WPLANG"]; ok {
 		s.syncSearchStemAsync() // the search stemmer follows the site language
+		if s.acfgoOn() {
+			s.acfgoRegisterTypes(c) // and so do the generated labels of custom types
+		}
 	}
 	target := "/wp-admin/options-" + page + "?settings-updated=true"
 	if langFailed {
@@ -336,10 +349,11 @@ func (s *Server) sendNewAdminEmail(c *gin.Context, email string) {
 	body := "Howdy ###USERNAME###,\n\nSomeone with administrator capabilities recently requested to have the\nadministration email address changed on this site:\n###SITEURL###\n\n" +
 		"To confirm this change, please click on the following link:\n###ADMIN_URL###\n\n" +
 		"You can safely ignore and delete this email if you do not want to\ntake this action.\n\n" +
-		"This email has been sent to ###EMAIL###\n\nRegards,\nAll at ###SITENAME###\n###SITEURL###\n"
-	body = strings.NewReplacer("###USERNAME###", currentUser(c).Login, "###ADMIN_URL###", s.configuredLinks(c).HomeURL("/wp-admin/options?adminhash="+hash),
-		"###EMAIL###", email, "###SITENAME###", site, "###SITEURL###", s.links(c).HomeURL("/")).Replace(body)
-	s.sendMail(c, mail.Message{Kind: "admin_email_change", To: []string{email}, Subject: "[" + site + "] New Admin Email Address", Body: body})
+		"This email has been sent to ###EMAIL###\n\nRegards,\nAll at ###SITENAME###\n###SITEURL###"
+	t := s.mailTextFor(currentUser(c)) // the person who asked for the change reads it
+	body = t.Fill(body, "###USERNAME###", currentUser(c).Login, "###ADMIN_URL###", s.configuredLinks(c).HomeURL("/wp-admin/options?adminhash="+hash),
+		"###EMAIL###", email, "###SITENAME###", site, "###SITEURL###", s.links(c).HomeURL("/")) + "\n"
+	s.sendMail(c, mail.Message{Kind: "admin_email_change", To: []string{email}, Subject: t.F("[%s] New Admin Email Address", site), Body: body})
 }
 
 // optionsConfirm is options.php's GET side: ?adminhash= confirms the pending admin e-mail, ?dismiss=new_admin_email cancels it.

@@ -16,8 +16,8 @@
 <thead><tr>{{range .Cols}}<th scope="col" class="manage-column column-{{.Key}} {{.Class}}"><a href="{{.URL}}"><span>{{.Label}}</span><span class="sorting-indicators"><span class="sorting-indicator asc" aria-hidden="true"></span><span class="sorting-indicator desc" aria-hidden="true"></span></span></a></th>{{end}}</tr></thead>
 <tbody>
 {{range .Rows}}<tr>
-<td class="column-name">{{if .ProfileURL}}<a href="{{.ProfileURL}}">{{if .Name}}{{.Name}}{{else}}{{.Username}}{{end}}</a>{{else}}{{.Name}}{{end}}</td>
-<td class="column-username">{{if .Username}}{{.Username}}{{else}}&mdash;{{end}}</td>
+<td class="column-name">{{if .ProfileURL}}<a href="{{.ProfileURL}}" translate="no">{{if .Name}}{{.Name}}{{else}}{{.Username}}{{end}}</a>{{else}}<span translate="no">{{.Name}}</span>{{end}}</td>
+<td class="column-username" translate="no">{{if .Username}}{{.Username}}{{else}}&mdash;{{end}}</td>
 <td class="column-date_last_active">{{if .LastFmt}}{{.LastFmt}}{{else}}&mdash;{{end}}</td>
 <td class="column-date_registered">{{if .RegFmt}}{{.RegFmt}}{{else}}&mdash;{{end}}</td>
 <td class="column-email"><a href="mailto:{{.Email}}">{{.Email}}</a></td>
@@ -25,7 +25,7 @@
 <td class="column-total_spend">{{.SpendFmt}}</td>
 <td class="column-avg_order_value">{{.AOVFmt}}</td>
 <td class="column-country">{{if .Country}}{{.CountryName}}{{else}}&mdash;{{end}}</td>
-<td class="column-city">{{if .City}}{{.City}}{{else}}&mdash;{{end}}</td>
+<td class="column-city" translate="no">{{if .City}}{{.City}}{{else}}&mdash;{{end}}</td>
 <td class="column-state">{{if .Region}}{{.Region}}{{else}}&mdash;{{end}}</td>
 <td class="column-postcode">{{if .Postcode}}{{.Postcode}}{{else}}&mdash;{{end}}</td>
 </tr>{{else}}<tr class="no-items"><td colspan="12">No data for the selected date range</td></tr>{{end}}

@@ -3802,6 +3802,7 @@
  "Closed": "დახურული",
  "Closed: members cannot start new topics here": "დახურული: წევრებს აქ ახალი თემების დაწყება არ შეუძლიათ",
  "Confirm your email": "დაადასტურეთ ელფოსტა",
+ "[%s] Confirm your email": "[%s] დაადასტურეთ ელფოსტა",
  "Confirmed the email address.": "ელფოსტის მისამართი დადასტურდა.",
  "Connect Google": "Google-ის დაკავშირება",
  "Connect your Google account to log in with one click.": "დააკავშირეთ Google-ის ანგარიში, რომ ერთი დაწკაპუნებით შეხვიდეთ.",

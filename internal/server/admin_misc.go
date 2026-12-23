@@ -20,10 +20,27 @@ import (
 	"wpgo/internal/coreupdate"
 
 	"wpgo/internal/db"
+	"wpgo/internal/i18n"
 	"wpgo/internal/media"
 	"wpgo/internal/store"
 	"wpgo/internal/wp"
 )
+
+// updateTranslations is Dashboard › Updates › Install Translations (update-core.php?action=do-translation-upgrade).
+func (s *Server) updateTranslations(c *gin.Context) {
+	if !s.checkNonce(c, "upgrade-core") {
+		s.denyNonce(c)
+		return
+	}
+	for _, l := range s.missingLanguages(c) {
+		if err := s.installLanguage(c, l); err != nil {
+			c.Redirect(http.StatusFound, "/wp-admin/update-core?error="+url.QueryEscape("The language pack could not be downloaded: "+err.Error()))
+			return
+		}
+	}
+	s.purgeAll(c)
+	c.Redirect(http.StatusFound, "/wp-admin/update-core?translations-updated=1")
+}
 
 // updateCore is update-core.php. WordPress Go ships as one binary, so updates mean replacing it.
 func (s *Server) updateCore(c *gin.Context) {
@@ -41,6 +58,8 @@ func (s *Server) updateCore(c *gin.Context) {
 			s.upgradeCore(c)
 		case "do-core-reinstall": // core_update.go
 			s.reinstallCore(c)
+		case "do-translation-upgrade":
+			s.updateTranslations(c)
 		case "core-auto-update": // core_update_auto.go
 			s.coreAutoUpdateToggle(c)
 		default:
@@ -97,7 +116,17 @@ func (s *Server) updateCore(c *gin.Context) {
 		d["NotesURL"] = notesSafeURL(idx.Core.NotesURL)
 	}
 	d["AutoUpdate"] = s.coreAutoUpdateView(c)
+	var missing []string // chosen languages without their pack, by name
+	for _, l := range s.missingLanguages(c) {
+		if lang, ok := i18n.LanguageByLocale(l); ok {
+			missing = append(missing, lang.Native)
+		}
+	}
+	d["MissingLanguages"] = strings.Join(missing, ", ")
 	var notices []notice
+	if c.Query("translations-updated") != "" {
+		notices = append(notices, notice{Type: "success", Message: "Translations installed.", Dismissible: true})
+	}
 	switch c.Query("auto-update") {
 	case "enabled":
 		notices = append(notices, notice{Type: "success", Message: "Automatic updates are on. New Pursae versions are installed during the daily update check.", Dismissible: true})

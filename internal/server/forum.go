@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"html/template"
 	"net/http"
 	"regexp"
@@ -150,6 +151,8 @@ type forumSettings struct {
 	RequireRules  bool   `json:"require_rules"`  // sign-up needs the rules accepted
 	OnlineMinutes int    `json:"online_minutes"` // the "online" window, 5 (1..60)
 	Notify        bool   `json:"notify"`         // topic subscriptions email new replies (default true)
+	NotifyMods    bool   `json:"notify_mods"`    // moderators get an email about held and reported posts (default true)
+	Digest        bool   `json:"digest"`         // members may ask for the weekly digest (default true)
 	// OGImage is the social-share image of the public forum pages ("" = Pursae SEO's default image):
 	// a site path (/wp-content/uploads/…) or an http(s) address.
 	OGImage string `json:"og_image"`
@@ -158,7 +161,7 @@ type forumSettings struct {
 func forumDefaults() forumSettings {
 	return forumSettings{Base: "forums", Title: "Forums", TopicsPerPage: 20, RepliesPerPage: 20, Registration: true,
 		RequireVerify: true, DefaultRole: forumRoleParticipant, EditWindow: 30, FloodSeconds: 15, ShowMembers: true,
-		OnlineMinutes: 5, Notify: true}
+		OnlineMinutes: 5, Notify: true, NotifyMods: true, Digest: true}
 }
 
 var forumBaseRe = regexp.MustCompile(`^[a-z0-9-]{1,40}$`)
@@ -377,11 +380,18 @@ func (s *Server) forumPluginAction(c *gin.Context, action string) {
 // forumMenu adds the Forums menu after Comments while the plugin is active, for moderators. Its
 // submenu is the admin screen's tabs (forumAdminTabs) the user may open: Overview, Moderation and
 // Members for moderators, every tab for administrators (manage_options).
-func (s *Server) forumMenu(menu []*menuTop, u *store.User, screen string) []*menuTop {
+func (s *Server) forumMenu(c *gin.Context, menu []*menuTop, u *store.User, screen string) []*menuTop {
 	if !s.forumOn() || u == nil || !u.Can(capForumModerate, nil) {
 		return menu
 	}
-	top := &menuTop{Slug: "forum?tab=" + forumTabOverview, Title: "Forums", ID: "toplevel_page_pursae-forum", Icon: "dashicons-format-chat"}
+	bubble := template.HTML("")
+	if pending, reported := s.forumWaiting(c); pending+reported > 0 {
+		n := pending + reported
+		say := fmt.Sprintf(s.catalog(c).N("%d post waits for a moderator", "%d posts wait for a moderator", n), n)
+		bubble = template.HTML(fmt.Sprintf(` <span class="awaiting-mod count-%d"><span class="pending-count" aria-hidden="true">%d</span><span class="screen-reader-text" translate="no">%s</span></span>`,
+			n, n, template.HTMLEscapeString(say)))
+	}
+	top := &menuTop{Slug: "forum?tab=" + forumTabOverview, Title: "Forums" + bubble, ID: "toplevel_page_pursae-forum", Icon: "dashicons-format-chat"}
 	for _, t := range forumAdminTabs {
 		if !u.Can(t.Cap, nil) {
 			continue
@@ -389,6 +399,9 @@ func (s *Server) forumMenu(menu []*menuTop, u *store.User, screen string) []*men
 		slug := "forum?tab=" + t.Key
 		cur := slug == screen || (screen == "forum" && slug == top.Slug)
 		ms := &menuSub{Slug: slug, Title: template.HTML(template.HTMLEscapeString(t.Label)), First: len(top.Sub) == 0, Current: cur}
+		if t.Key == forumTabModeration {
+			ms.Title += bubble
+		}
 		top.Current = top.Current || ms.Current
 		top.Sub = append(top.Sub, ms)
 	}

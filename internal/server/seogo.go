@@ -247,6 +247,7 @@ type seogoRuntime struct {
 	rev  uint64 // settings.Revision when raw was last compared: equal means no setting changed since
 	opts *seogoOptions
 	llms seogoLLMSCache // the built llms.txt and llms-full.txt
+	miss seogoMisses    // 404s answered by the page cache, waiting to be counted
 }
 
 var seogoState sync.Map // *Server → *seogoRuntime

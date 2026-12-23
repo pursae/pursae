@@ -65,6 +65,7 @@ type MenuItem struct {
 	// from one row, such as the Language switcher's item per language, need distinct ids ("4-en").
 	Key      string
 	Children []*MenuItem
+	Lang     string // lang and hreflang of a link to another language ("de-DE")
 	// Current and CurrentAncestor are set by the core for the page being viewed (current-menu-item).
 	Current, CurrentAncestor bool
 }
