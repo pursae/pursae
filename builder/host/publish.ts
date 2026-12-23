@@ -95,13 +95,14 @@ export function buildPublishRequest(input: { doc: DocState; page: PageSettings }
 const byteLength = (s: string) => new TextEncoder().encode(s).length
 
 /** What the server removed, in plain language (keys: contract Stripped). */
-export function strippedText(k: Stripped | string): string {
+export function strippedText(k: Stripped | string, removed?: string[]): string {
   switch (k) {
     case 'html-sections':
       return tn("Your account can't publish custom code, so code sections were removed. An administrator can publish them for you.")
     case 'custom-css':
       return tn("Your account can't publish custom code, so your custom styles were removed. An administrator can publish them for you.")
     case 'markup':
+      if (removed?.length) return tn('For safety, this was taken out of the published page: {names}. Check the page.', { names: removed.join(', ') })
       return tn('Some content was tidied up for safety. Check the published page.')
     case 'css':
       return tn('Some styles were removed for safety. If something looks broken, ask your administrator.')
@@ -230,7 +231,7 @@ export async function publishDocument(ctx: PublishContext, input: { doc: DocStat
       const permalink = (isTemplate && ctx.previewUrl?.()) || out.permalink
       const stripped = Array.isArray(out.stripped) ? out.stripped : []
       if (stripped.length) {
-        ui.notify({ tone: 'warning', title: message, message: [...new Set(stripped.map(strippedText))].join(' ') })
+        ui.notify({ tone: 'warning', title: message, message: [...new Set(stripped.map((k) => strippedText(k, out.removed)))].join(' ') })
       }
       if (permalink) {
         ui.notify({ tone: 'success', message: `${message}.`, actions: [{ id: 'view', label: isTemplate ? t('Preview on the site') : tn('View page'), href: permalink, external: true }], timeout: 8000 })

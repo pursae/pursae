@@ -560,6 +560,7 @@ type wbSnapshot struct {
 	html, css string
 	features  []string
 	stripped  []string
+	removed   []string // names for StrippedMarkup
 }
 
 // wbSanitizeRender cleans the snapshot and CSS of a publish (contract steps 4 and 5). Without
@@ -585,6 +586,7 @@ func (s *Server) wbSanitizeRender(c *gin.Context, p *store.Post, body *wbPublish
 		FormActionPrefix: lb.HomeURL("/wp-json/" + webbuilder.RESTNamespace + "/forms/" + itoa64(p.ID) + "/"),
 		EmbedHTML:        unfiltered,
 		SearchAction:     lb.HomeURL("/"),
+		Removed:          &out.removed,
 	})
 	switch {
 	case errors.Is(err, webbuilder.ErrSnapshotTooLarge):
@@ -987,7 +989,7 @@ func (s *Server) wbRESTPublish(c *gin.Context, r *restRequest) {
 		}
 	}
 	c.JSON(http.StatusOK, webbuilder.PublishResponse{Rev: d.Rev, Status: fresh.Status, Date: wbPostDate(fresh), Permalink: permalink,
-		RevisionID: revisionID, Modified: wbTime(fresh.ModifiedAt), Stripped: snap.stripped})
+		RevisionID: revisionID, Modified: wbTime(fresh.ModifiedAt), Stripped: snap.stripped, Removed: snap.removed})
 }
 
 // wbPageObject is the client's page object ({} when it is not one).

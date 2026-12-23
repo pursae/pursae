@@ -211,6 +211,18 @@ func (s *Server) wbSiteTokens() wbTokens {
 	return wbSanitizeTokens(t)
 }
 
+// wbLiveTokens is what pages and the canvas get: the stored tokens, with the site style's brand colour
+// as Primary while Primary has no value of its own (one brand colour, not two).
+func (s *Server) wbLiveTokens() wbTokens {
+	t := s.wbSiteTokens()
+	if st := s.wbSiteStyle(); t.Colors["primary"] == "" && st != nil {
+		if v, ok := wbTokenColor(st.Brand); ok {
+			t.Colors["primary"] = v
+		}
+	}
+	return t
+}
+
 // wbTokenRules is the tokens' own CSS: the variables, the global text, link and button styles and the
 // device visibility at custom breakpoints. The editor puts the same rules on its canvas, so the
 // selectors go through .cv (the page root there and in a snapshot). "" while nothing is set.

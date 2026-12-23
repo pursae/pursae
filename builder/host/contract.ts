@@ -298,6 +298,8 @@ export interface PublishResponse {
   revisionId: number
   modified: string
   stripped: Stripped[]
+  /** What 'markup' took out: "<script>", "onclick", "href=javascript:…". */
+  removed?: string[]
 }
 
 export interface LockRequest {

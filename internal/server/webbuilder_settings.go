@@ -411,6 +411,7 @@ type wbSettingsData struct {
 	FormLists          []wbFormListRow
 	RegenerateURL      string
 	TokenFields        []wbTokenField
+	Brand              string // the site style's brand colour, what Primary is while it is empty
 	Submissions        []wbSubmissionRow
 	SubmissionTotal    int
 	SubmissionMore     bool
@@ -456,6 +457,9 @@ func (s *Server) wbSettingsScreen(c *gin.Context) {
 	}
 	d.RegenerateURL = wbSettingsURL + "&regenerate-frame=1"
 	d.TokenFields = s.wbTokenFields()
+	if st := s.wbSiteStyle(); st != nil {
+		d.Brand = st.Brand
+	}
 	s.wbLoadSubmissions(c, &d)
 	var err error
 	if d.Outdated, d.OutdatedTotal, err = s.wbOutdatedPages(ctx); err != nil {

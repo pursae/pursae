@@ -67,7 +67,7 @@ func (s *Server) wbSiteSettingsView(c *gin.Context, u *store.User) wbSiteSetting
 		PageForPosts:    int64(s.settings.Int("page_for_posts")),
 		CustomCSS:       modString(mods, "custom_css", ""),
 		Tokens:          s.wbSiteTokens(),
-		TokensView:      wbTokensView(s.wbSiteTokens()),
+		TokensView:      wbTokensView(s.wbLiveTokens()),
 		SiteStyle:       s.wbSiteStyle(),
 		StyleOutdated:   s.wbSiteStyleFollowers(c),
 		Pages:           []wbSitePage{},

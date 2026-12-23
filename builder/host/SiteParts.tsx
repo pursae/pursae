@@ -66,7 +66,7 @@ export function SiteParts({ parts, currentId }: { parts: SitePart[]; currentId: 
   if (!parts.length) return null
   const all = missing === 0
   return (
-    <div ref={box} className="pointer-events-auto fixed right-4 bottom-4 z-[60] flex flex-col items-end gap-2 text-ink-100">
+    <div ref={box} className="pointer-events-auto fixed right-4 bottom-4 z-[60] flex flex-col items-end gap-2 text-ink-100 max-md:hidden">
       {open && (
         <div role="dialog" aria-label={t('Site parts')} className="w-[min(340px,calc(100vw-32px))] overflow-hidden rounded-xl border border-white/10 bg-ink-850 shadow-[0_20px_60px_-12px_rgba(0,0,0,.7)]">
           <div className="border-b border-white/10 px-4 py-3">

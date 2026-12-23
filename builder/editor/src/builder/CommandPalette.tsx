@@ -1,17 +1,22 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Bookmark, CornerDownLeft, Eye, Globe, History, Keyboard, Layers, Monitor, Redo2, RotateCcw, Rocket, Search, SlidersHorizontal, Smartphone, Sparkles, Tablet, Undo2, Columns2, LayoutGrid, LayoutTemplate, type LucideIcon } from 'lucide-react'
+import { Bookmark, Contrast, CornerDownLeft, Eye, Globe, History, Keyboard, Layers, Monitor, Redo2, RotateCcw, Rocket, Search, SlidersHorizontal, Smartphone, Sparkles, Tablet, Undo2, Columns2, LayoutGrid, LayoutTemplate, type LucideIcon } from 'lucide-react'
 import { KINDS, TEMPLATES } from './data'
 import { openLibrary } from './variants/libraryState'
 import { Modal } from './Dialogs'
 import { insertBounds, useB } from './store'
 import { cn } from './ui'
-import { intlLocale, t } from './i18n'
+import { useDynamic } from './dynamic/ctx'
+import { getHost, hostTemplate } from './host'
+import { t } from './i18n'
+import { matchScore, offeredGroups, widgetWords } from './widgetSearch'
 
 interface Cmd {
   id: string
   group: string
   label: string
   hint?: string
+  /** Other names it is found by. */
+  words?: string
   icon: LucideIcon
   run: () => void
 }
@@ -21,6 +26,7 @@ export function CommandPalette() {
   const [q, setQ] = useState('')
   const [active, setActive] = useState(0)
   const list = useRef<HTMLDivElement>(null)
+  const shop = !!useDynamic().shop
 
   useEffect(() => {
     if (b.paletteOpen) {
@@ -39,30 +45,42 @@ export function CommandPalette() {
     out.push({ id: 'add-grid', group: t('Add'), label: t('Grid container'), hint: t('Choose a structure'), icon: LayoutGrid, run: () => b.setPicker({ index: max, step: 'grid' }) })
     out.push({ id: 'library', group: t('Add'), label: t('Design library'), hint: t('Ready-made headers, heroes, footers…'), icon: LayoutTemplate, run: () => openLibrary({ mode: 'add' }) })
     TEMPLATES.forEach((tv) => out.push({ id: `add-${tv.kind}`, group: t('Add'), label: tv.label, hint: KINDS[tv.kind].blurb, icon: KINDS[tv.kind].icon, run: () => b.add(tv) }))
+    // Every widget of the Studio panel, by its other names too; the containers are above, with their structures.
+    if (b.paletteOpen)
+      for (const g of offeredGroups({ template: !!hostTemplate(), shop }))
+        for (const w of g.items) if (w.id !== 'flex' && w.id !== 'grid') out.push({ id: `widget-${g.title}-${w.id}`, group: t('Add'), label: w.label, hint: g.title, words: widgetWords(w.id), icon: w.icon, run: () => b.add(w.payload) })
     b.saved.forEach((c) => out.push({ id: `saved-${c.id}`, group: t('Saved by me'), label: c.name, icon: Bookmark, run: () => b.add({ kind: c.section.kind, label: c.name, section: c.section }) }))
-    const act = (id: string, label: string, icon: LucideIcon, run: () => void, hint?: string) => out.push({ id, group: t('Actions'), label, icon, run, hint })
-    act('mode', b.mode === 'basic' ? t('Switch to Studio') : t('Switch to Simple mode'), b.mode === 'basic' ? SlidersHorizontal : Sparkles, () => b.setMode(b.mode === 'basic' ? 'studio' : 'basic'))
+    const act = (id: string, label: string, icon: LucideIcon, run: () => void, hint?: string, words?: string) => out.push({ id, group: t('Actions'), label, icon, run, hint, words })
+    act('mode', b.mode === 'basic' ? t('Switch to Studio') : t('Switch to Simple mode'), b.mode === 'basic' ? SlidersHorizontal : Sparkles, () => b.setMode(b.mode === 'basic' ? 'studio' : 'basic'), undefined, 'mode simple studio')
     act('preview', b.preview ? t('Exit preview') : t('Preview'), Eye, () => b.setPreview(!b.preview), 'P')
     act('desktop', t('Desktop view'), Monitor, () => b.setDevice('desktop'))
     act('tablet', t('Tablet view'), Tablet, () => b.setDevice('tablet'))
     act('mobile', t('Mobile view'), Smartphone, () => b.setDevice('mobile'))
     act('undo', t('Undo'), Undo2, () => b.dispatch({ type: 'undo' }), '⌘Z')
     act('redo', t('Redo'), Redo2, () => b.dispatch({ type: 'redo' }), '⇧⌘Z')
-    act('publish', t('Publish'), Rocket, b.publish)
-    act('settings', t('Page settings and SEO'), Globe, () => b.setDialog('settings'))
+    act('publish', t('Publish'), Rocket, b.publish, undefined, `save update ${t('save update')}`)
+    act('settings', t('Page settings and SEO'), Globe, () => b.setDialog('settings'), undefined, `title description url slug seo ${t('title description address search engines')}`)
+    act('globals', t('Brand color, fonts and corners'), Contrast, () => {
+      b.setMode('studio')
+      b.select(null)
+      b.setStudioTab('globals')
+    }, t('Globals'), `globals theme style color typography ${t('site style theme typography')}`)
+    for (const c of b.paletteOpen ? getHost().commands?.() ?? [] : []) out.push({ ...c, id: `host-${c.id}`, group: t('Actions') })
     act('structure', t('Toggle the structure panel'), Layers, () => {
       b.setMode('studio')
       b.setStructureOpen(!b.structureOpen)
     })
     act('history', t('History: last change'), History, () => b.notify(t('Last change: {label}', { label: b.history.entries[b.history.cursor].label })))
-    act('shortcuts', t('Keyboard shortcuts'), Keyboard, () => b.setDialog('shortcuts'), '?')
+    act('shortcuts', t('Keyboard shortcuts'), Keyboard, () => b.setDialog('shortcuts'), '?', `help hotkeys ${t('help')}`)
     // Destructive: asks first (Dialogs › ResetDialog), and Simple mode does not offer it at all.
     if (b.mode !== 'basic') act('reset', t('Empty the page and start again'), RotateCcw, () => b.setDialog('reset'))
     return out
-  }, [b])
+  }, [b, shop])
 
-  const query = q.trim().toLocaleLowerCase(intlLocale())
-  const filtered = query ? cmds.filter((c) => `${c.label} ${c.group} ${c.hint ?? ''}`.toLocaleLowerCase(intlLocale()).includes(query)) : cmds
+  // Best matches first: a name that starts with the query stands before one that only mentions it.
+  const query = q.trim()
+  const score = new Map(cmds.map((c) => [c, matchScore(query, c.label, `${c.group} ${c.hint ?? ''} ${c.words ?? ''}`)]))
+  const filtered = query ? cmds.filter((c) => score.get(c)).sort((x, y) => score.get(y)! - score.get(x)!) : cmds
   const groups = [...new Set(filtered.map((c) => c.group))]
   const ordered = groups.flatMap((g) => filtered.filter((c) => c.group === g))
 

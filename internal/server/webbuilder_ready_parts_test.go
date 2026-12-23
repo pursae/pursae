@@ -67,7 +67,7 @@ func TestWBAddNewPurposes(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, body, _ := get(t, admin.c, base+wbThemeBuilderURL())
-	for _, want := range []string{`class="web-builder-purposes"`, `name="type" value="header" checked="checked"`, `value="footer"`, `value="single-post"`,
+	for _, want := range []string{`class="web-builder-purposes"`, `name="type" value="header" checked="checked"`, `value="footer"`, `value="single-post"`, `name="type" value="popup"`, `name="type" value="error-404"`,
 		"Top of the site", `name="starter" value="blank"`, "More template types", `<details class="web-builder-advanced"><summary>Advanced</summary>`} {
 		if !strings.Contains(body, want) {
 			t.Errorf("Add New lacks %q", want)

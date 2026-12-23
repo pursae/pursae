@@ -458,7 +458,7 @@ func (s *Server) wbRenderTheme(c *gin.Context, v *siteView, status int) bool {
 			head.WriteString(s.wbFontLinks(c, raw))
 		}
 	}
-	head.WriteString(wbTokenCSS(s.wbSiteTokens()))
+	head.WriteString(wbTokenCSS(s.wbLiveTokens()))
 	{
 		var markups []string
 		for _, p := range tp.parts {

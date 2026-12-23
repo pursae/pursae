@@ -214,6 +214,7 @@ function Form({ c }: { c: SiteSettingsController }) {
   if (s.loading && !data) return <p className="p-8 text-center text-[13px] text-ink-400">{t('Loading settings…')}</p>
   if (!data || !draft) return <p role="alert" className="p-8 text-center text-[13px] text-ink-300">{s.error}</p>
   const staticFront = draft.show_on_front === 'page'
+  const brand = String(data.site_style?.brand ?? '')
   return (
     <div>
       <section className={SECTION} aria-labelledby="wb-site-identity">
@@ -303,8 +304,16 @@ function Form({ c }: { c: SiteSettingsController }) {
 
       <section className={SECTION} aria-labelledby="wb-site-tokens">
         <h3 id="wb-site-tokens" className="text-[13px] font-semibold uppercase tracking-wide text-ink-400">
-          {t('Global colors and fonts')}
+          {t('Color and font variables (CSS)')}
         </h3>
+        <p className={HINT}>
+          {t('Variables for your own CSS and for color and font fields. Ready-made sections do not use them: their color is the brand color in Studio › Globals.')}
+          {brand && (
+            <span className="mt-1 flex items-center gap-1.5">
+              <span aria-hidden className="size-3 rounded-full border border-white/20" style={{ background: brand }} /> {t('Brand color of the site: {color}', { color: brand })}
+            </span>
+          )}
+        </p>
         <div className="grid gap-3 sm:grid-cols-2">
           {TOKEN_COLORS.map((k) => {
             const v = draft.tokens.colors[k] ?? ''
@@ -315,8 +324,8 @@ function Form({ c }: { c: SiteSettingsController }) {
                   {COLOR_LABEL()[k]} <code className="font-mono text-[11px] text-ink-500">--wb-color-{k}</code>
                 </label>
                 <div className="flex gap-2">
-                  <input type="color" aria-label={COLOR_LABEL()[k]} className="h-9 w-10 shrink-0 cursor-pointer rounded-lg border border-white/12 bg-ink-900" value={HEX6.test(v) ? v : '#000000'} onChange={(e) => setColor(e.target.value)} />
-                  <input id={`wb-token-${k}`} className={FIELD} value={v} placeholder="#2271b1" spellCheck={false} aria-invalid={(!!v.trim() && !isTokenColor(v)) || undefined} onChange={(e) => setColor(e.target.value)} />
+                  <input type="color" aria-label={COLOR_LABEL()[k]} className="h-9 w-10 shrink-0 cursor-pointer rounded-lg border border-white/12 bg-ink-900" value={HEX6.test(v) ? v : k === 'primary' && HEX6.test(brand) ? brand : '#000000'} onChange={(e) => setColor(e.target.value)} />
+                  <input id={`wb-token-${k}`} className={FIELD} value={v} placeholder={k === 'primary' && brand ? t('Empty: the brand color') : '#2271b1'} spellCheck={false} aria-invalid={(!!v.trim() && !isTokenColor(v)) || undefined} onChange={(e) => setColor(e.target.value)} />
                 </div>
               </div>
             )
@@ -338,7 +347,7 @@ function Form({ c }: { c: SiteSettingsController }) {
           ))}
         </div>
         {draft.tokens.values && <TokenGroups tokens={draft.tokens} edit={(tokens) => c.edit({ tokens })} />}
-        <p className={HINT}>{t('Use them in any color, font or CSS field as var(--wb-color-primary) or var(--wb-font-heading); changing a value here updates every page.')}</p>
+        <p className={HINT}>{t('Use them in any color, font or CSS field as var(--wb-color-primary) or var(--wb-font-heading); changing a value here updates every place that uses the variable.')}</p>
       </section>
 
       <section className={SECTION} aria-labelledby="wb-site-css">
@@ -397,8 +406,8 @@ export function SiteSettingsDialog({ controller: c }: { controller: SiteSettings
           <Form c={c} />
         </div>
         <footer className="flex shrink-0 items-center gap-3 border-t border-white/10 px-5 py-3">
-          <p role={s.error ? 'alert' : 'status'} className={'min-w-0 flex-1 text-[12.5px] ' + (s.error ? '' : 'truncate ') + (s.error ? 'text-red-300' : 'text-emerald-300')}>
-            {s.data && s.error ? s.error : s.saved ? t('Saved. The changes are live.') : ''}
+          <p role={s.error ? 'alert' : 'status'} className={'min-w-0 flex-1 text-[12.5px] ' + (s.error ? 'text-red-300' : 'text-emerald-300')}>
+            {s.data && s.error ? s.error : s.saved ? (s.savedTokens ? t('Saved. Every place that uses the variables has changed; ready-made sections keep the brand color.') : t('Saved. The changes are live.')) : ''}
           </p>
           <button type="button" className={SECONDARY} onClick={c.close} disabled={s.saving}>
             {t('Close')}

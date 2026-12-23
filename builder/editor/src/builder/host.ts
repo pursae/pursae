@@ -12,6 +12,7 @@
 import type { ReactNode } from 'react'
 import type { LocalStyles } from './localStyles'
 import type { DocState, PageSettings, PartChoice } from './types'
+import type { LucideIcon } from 'lucide-react'
 import type { DynContext, PluginWidgetInfo, TemplateBoot } from './dynamic/types'
 
 /* ---------- Local persistence (used by the standalone host) ---------- */
@@ -137,6 +138,16 @@ export interface PopupChoice {
 
 /* ---------- The host ---------- */
 
+/** An entry of the command search that belongs to the host. words: other names it is found by. */
+export interface HostCommand {
+  id: string
+  label: string
+  hint?: string
+  words?: string
+  icon: LucideIcon
+  run: () => void
+}
+
 export interface BuilderHost {
   /** The stored document, unvalidated (the builder runs it through normalizeDoc); null = start fresh. */
   loadDoc(): unknown
@@ -224,6 +235,8 @@ export interface BuilderHost {
    * the host's site settings. close() closes the menu.
    */
   menuExtra?(close: () => void): ReactNode
+  /** The host's commands for the command search (⌘K): what its menu rows open, read when the search opens. */
+  commands?(): HostCommand[]
   /**
    * WordPress status of the document when the editor opened (publish, future, pending, private,
    * draft, auto-draft). Absent = unknown: the top bar labels the page by unpublished changes only.

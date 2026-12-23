@@ -154,3 +154,70 @@ func TestWBTokenHeadingColorOnDark(t *testing.T) {
 		}
 	}
 }
+
+// One brand colour, not two: Primary is the site style's brand colour on the pages and on
+// the canvas while it has no value of its own; what is stored, and shown in its field, stays empty.
+func TestWBTokenPrimaryIsBrand(t *testing.T) {
+	srv, base, admin := wbrStart(t)
+	doc := `{"site":{"brand":"#4058e3","fontPair":"modern","corners":"soft"},"sections":[]}`
+	wbtfPage(t, srv, "page", "Brand", `<section>x</section>`, doc, `{"layout":"site"}`)
+	page := func() string {
+		t.Helper()
+		_, out, _ := get(t, gooFrontClient(), base+"/brand/")
+		return out
+	}
+	if strings.Contains(page(), "--wb-color-primary:") {
+		t.Fatal("a primary colour without a site style")
+	}
+	put := func(body map[string]any) map[string]any {
+		t.Helper()
+		code, v, _ := admin.do(http.MethodPut, "/web-builder/v2/site-settings", body, nil)
+		if code != http.StatusOK {
+			t.Fatalf("put: %d %v", code, v)
+		}
+		return wbrObj(v)
+	}
+	v := put(map[string]any{"site_style": map[string]any{"brand": "#aa2255", "fontPair": "modern", "corners": "soft"}})
+	if css := wbrObj(v["tokens_view"])["css"].(string); !strings.Contains(css, "--wb-color-primary:#aa2255") || srv.wbSiteTokens().Colors["primary"] != "" {
+		t.Errorf("canvas: %s, stored %v", css, srv.wbSiteTokens().Colors)
+	}
+	if !strings.Contains(page(), "--wb-color-primary:#aa2255") {
+		t.Error("the page does not have the brand colour as primary")
+	}
+	if _, body, _ := get(t, admin.c, base+wbSettingsURL); !strings.Contains(body, "Primary is the brand color, <code>#aa2255</code>") {
+		t.Error("the settings screen does not say what Primary is")
+	}
+	put(map[string]any{"tokens": map[string]any{"colors": map[string]string{"primary": "#112233"}}})
+	if out := page(); !strings.Contains(out, "--wb-color-primary:#112233") || strings.Contains(out, "--wb-color-primary:#aa2255") {
+		t.Error("an own primary colour does not win")
+	}
+}
+
+// What the publish took out for safety is named; a link without an address is no such thing.
+func TestWBPublishNamesRemoved(t *testing.T) {
+	srv, _, admin := wbrStart(t)
+	p := wbrPost(t, srv, "page", "Removed", "draft", 1)
+	doc, render := wbrFixture(t, "initial")
+	send := func(rev int, extra string) map[string]any {
+		t.Helper()
+		r := map[string]any{}
+		for k, v := range wbrObj(render) {
+			r[k] = v
+		}
+		h := r["html"].(string)
+		r["html"] = h[:strings.LastIndex(h, "</div>")] + extra + "</div>"
+		code, v, _ := admin.do(http.MethodPost, wbrDocPath(p.ID, "/publish"), wbrPublishBody(doc, r, rev, "publish", map[string]any{}), nil)
+		if code != http.StatusOK {
+			t.Fatalf("publish: %d %v", code, v)
+		}
+		return wbrObj(v)
+	}
+	v := send(0, `<a href="#">Start</a>`)
+	if l, _ := v["stripped"].([]any); len(l) != 0 || v["removed"] != nil {
+		t.Errorf("an empty link is reported: %v %v", v["stripped"], v["removed"])
+	}
+	v = send(int(v["rev"].(float64)), `<b onclick="x()">x</b><script>1</script>`)
+	if got, _ := json.Marshal(v["removed"]); !strings.Contains(string(got), "onclick") || !strings.Contains(string(got), "script") {
+		t.Errorf("removed = %s, stripped %v", got, v["stripped"])
+	}
+}

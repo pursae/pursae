@@ -97,7 +97,7 @@ function mapIn(list: Section[], id: string, fn: (s: Section) => Section): Sectio
   return hit ? out : null
 }
 
-const mapSection = (doc: DocState, id: string, fn: (s: Section) => Section): DocState => {
+export const mapSection = (doc: DocState, id: string, fn: (s: Section) => Section): DocState => {
   const sections = mapIn(doc.sections, id, fn)
   return sections ? { ...doc, sections } : doc
 }
@@ -497,6 +497,11 @@ export interface BuilderApi extends BuilderExtras {
   setBasicView: (v: BasicView) => void
   studioTab: StudioTab
   setStudioTab: (t: StudioTab) => void
+  /** What was selected when the widget panel was opened over it: the next element goes there. */
+  target: Selection | null
+  setTarget: (s: Selection | null) => void
+  /** Shows the widget panel for the current selection. */
+  openWidgets: () => void
   picker: PickerState | null
   boxHint: 'margin' | 'padding' | null
   setBoxHint: (h: 'margin' | 'padding' | null) => void

@@ -399,7 +399,7 @@ func (s *Server) wbPopupAssets(c *gin.Context, popups []*wbPopup, haveSiteCSS, h
 			h.WriteString(s.wbFontLinks(c, raw))
 		}
 	}
-	h.WriteString(wbTokenCSS(s.wbSiteTokens()))
+	h.WriteString(wbTokenCSS(s.wbLiveTokens()))
 	{
 		var markups []string
 		for _, p := range popups {

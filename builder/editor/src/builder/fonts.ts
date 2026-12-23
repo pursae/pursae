@@ -371,11 +371,11 @@ export const FONT_PRESETS: FontPreset[] = [
   { id: 'editorial', name: t('Editorial'), pair: 'elegant', heading: 'Playfair Display', weight: 500, body: 'Source Sans 3' },
   { id: 'classic', name: t('Classic'), pair: 'elegant', heading: 'Cormorant Garamond', weight: 600, body: 'Montserrat' },
   { id: 'warm', name: t('Warm'), pair: 'elegant', heading: 'Lora', weight: 600, body: 'Lato' },
-  { id: 'literary', name: 'Edebi', pair: 'elegant', heading: 'Fraunces', weight: 500, body: 'Figtree' },
-  { id: 'tech', name: 'Teknoloji', pair: 'modern', heading: 'Manrope', weight: 700, body: 'Inter' },
-  { id: 'geometric', name: 'Geometrik', pair: 'modern', heading: 'Poppins', weight: 600, body: 'DM Sans' },
+  { id: 'literary', name: t('Literary'), pair: 'elegant', heading: 'Fraunces', weight: 500, body: 'Figtree' },
+  { id: 'tech', name: t('Tech'), pair: 'modern', heading: 'Manrope', weight: 700, body: 'Inter' },
+  { id: 'geometric', name: t('Geometric'), pair: 'modern', heading: 'Poppins', weight: 600, body: 'DM Sans' },
   { id: 'startup', name: t('Startup'), pair: 'modern', heading: 'Plus Jakarta Sans', weight: 700, body: 'Plus Jakarta Sans' },
-  { id: 'friendly', name: 'Dostane', pair: 'modern', heading: 'Nunito', weight: 800, body: 'Nunito' },
+  { id: 'friendly', name: t('Friendly'), pair: 'modern', heading: 'Nunito', weight: 800, body: 'Nunito' },
   { id: 'bold', name: t('Powerful'), pair: 'plain', heading: 'Oswald', weight: 600, body: 'Roboto' },
 ]
 

@@ -4,6 +4,7 @@ import { AnimatePresence, motion } from 'motion/react'
 import { ArrowRight, Check, ChevronDown, Columns3, Copy, CornerLeftUp, Heading, Image as ImageIcon, LayoutGrid, Menu, Pilcrow, Play, Plus, RectangleHorizontal, Square, X } from 'lucide-react'
 import { CARD_NOUN, EL_NAMES, FONT_PAIRS, KINDS, MAX_CELLS, MAX_DEPTH, SHADOWS, WIDGET_KINDS, createLayout, createSection, getGrid, paletteVars, repeatCols, box4, cardCss, cellWidth, elCss, fieldLabel, getBox, getStructure, getValue, sized } from './data'
 import { useB } from './store'
+import { placeInSelection } from './addWidget'
 import { TYPING_DELAY, trackOpenEdit } from './openEdits'
 import { siteFonts } from './fonts'
 import type { CellType, ElKind, ElStyle, GridSettings, Item, LayoutType, Section, SectionKind } from './types'
@@ -1004,7 +1005,8 @@ function Cell({ s, item, tall, dashed }: { s: Section; item: Item; tall: boolean
   const drag = b.dragging
   const dragLayout = !!drag && drag.kind === 'layout' && !drag.section && canNest
   // Cells holding a nested container leave drops to the inner cells.
-  const accepts = !b.preview && type !== 'layout' && (!!drag?.cell || (dragLayout && !type))
+  const dragNest = !!drag?.nest && canNest
+  const accepts = !b.preview && type !== 'layout' && (!!drag?.cell || dragNest || (dragLayout && !type))
   // A widget dropped on a filled cell becomes a new child right after it (patch 0026, Elementor-style).
   const appends = !!type && !!drag?.cell
   const set = (cell: CellType) => {
@@ -1076,7 +1078,13 @@ function Cell({ s, item, tall, dashed }: { s: Section; item: Item; tall: boolean
         if (drag.cell && appends) {
           b.dispatch({ type: 'appendCell', id: s.id, cell: drag.cell, after: item.id, dyn: drag.dyn })
         } else if (drag.cell) set(drag.cell)
-        else {
+        else if (drag.nest) {
+          const placed = placeInSelection(b.doc, { sectionId: s.id, el }, drag)
+          if (placed) {
+            b.dispatch({ type: 'replace', doc: placed.doc, label: t('{label} added', { label: drag.label }) })
+            window.setTimeout(() => b.select(placed.select), 30)
+          }
+        } else {
           const t = drag.content?.type === 'grid' ? 'grid' : 'flex'
           if (drag.content?.structure) nest(t, drag.content.structure)
           else setMenu(drag.content?.type ? t : 'type')

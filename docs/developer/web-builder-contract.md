@@ -270,8 +270,8 @@ committing, so a gone client never leaves a revision or a new `rev` behind. A re
 while the request has ended answers the same, and so does the kept branch's own render. The site's
 engine is `gin.New()` without `ContextWithFallback`, so this is `c.Request.Context()`, not `c.Err()`.
 
-PublishResponse: `{rev, status, permalink, revisionId, modified, stripped}` (for a template
-`permalink` is `template.preview.url`, §11.7); `stripped` lists
+PublishResponse: `{rev, status, permalink, revisionId, modified, stripped, removed?}` (for a template
+`permalink` is `template.preview.url`, §11.7); `removed` names what `markup` took out (at most 8); `stripped` lists
 what the server removed: `html-sections`, `custom-css`, `markup` (sanitizer changed the
 snapshot), `css` (CSS rules dropped). The editor shows a notice when it is not empty.
 

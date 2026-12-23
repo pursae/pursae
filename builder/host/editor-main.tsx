@@ -12,6 +12,7 @@ import { setHost } from '@/builder/host'
 import { setThemeLibrarySeam } from '@/builder/themeLibraryHost'
 import { setDesignTokens } from '@/builder/designTokens'
 import { setSiteStyleSeam } from '@/builder/siteStyleHost'
+import { hostCommands } from './commands'
 import { createSiteStyleSeam } from './site-style'
 import { createCmsHost, fontsBase, readBoot, type CmsHost } from './cms-host'
 import { HostLayer, isolateHostKeys } from './HostLayer'
@@ -131,10 +132,11 @@ async function boot() {
       <UiThemeMenuRow close={close} />
     </>
   )
+  host.commands = () => hostCommands({ host, siteSettings: siteRow ? siteSettings : null, pageTools, revisions, popup })
   setHost(host)
   window.__WEB_BUILDER_HOST__ = host
   // Site style (patch 0022): the Globals panel follows / saves it; new designs start with it.
-  setSiteStyleSeam(createSiteStyleSeam(host.rest, host.boot, (s) => setSiteStyleSeam({ ...s })))
+  setSiteStyleSeam(createSiteStyleSeam(host.rest, host.boot, (s) => setSiteStyleSeam({ ...s }), setDesignTokens))
   setDesignTokens(host.boot.site?.tokens)
   // Pages of code sections: the element editor's canvas and navigator branch (patch 0020).
   installElements()

@@ -92,6 +92,10 @@ Archive template, and match its display conditions. A published page at the same
    library, and switch between desktop, tablet and mobile views. Images come from the Media
    Library (uploads go through `/wp/v2/media`); Google Fonts are downloaded once and served from
    the site.
+   A click on a widget adds that one element: into the selected container cell (after it when the cell is
+   filled), into a new one-cell container when nothing is selected. A form field goes into the selected
+   custom form, else it starts a new one. Whole sections (FAQ, pricing, call to action …) are under **Ready
+   blocks** and **Components**. The panel says where the next element goes.
 3. Changes **autosave** every few seconds as your own draft. The live page is untouched; reopening
    the editor offers the draft when it is newer than what is published.
 4. **Publish** renders the page in the browser, sends the document plus the snapshot to the
@@ -124,6 +128,16 @@ Editing a built page somewhere else (block or classic editor, Quick Edit, REST) 
 site then shows that edited content inside the theme, and the builder warns "Edited outside the
 builder" with two choices — publish again from the builder (discarding the outside edits) or leave
 the page to the other editor.
+
+**Search everything** (Cmd / Ctrl + K) finds sections of the page, every widget, the rows of the builder
+menu (Site settings, Revisions, Schedule publish, Light mode …) and settings, also by other names: "photo"
+finds Image, "carousel" finds Slider, and accents do not matter. The editor opens in the mode (Simple or
+Studio) you used last; the choice is kept per user (`mode`).
+
+**On a phone** (narrower than 768 px) the page and the panel take turns, with a switch at the bottom of the
+screen, and Publish stays in the top bar. The page starts at phone width, where style changes apply to phones
+only, as the switch says; **Desktop** next to it shows the wide page. The structure panel, the list of
+site parts and dragging are for larger screens.
 
 The editor UI is English; Turkish is included, picked from the user's language. Other languages
 follow later.
@@ -216,6 +230,10 @@ with the place **Only from a button or link** has no display condition at all. A
 not published does nothing, and the field says so.
 
 ### Design tokens
+
+Variables for your own CSS and for the color and font fields. Ready-made sections do not read them: their
+color is the design's brand color (**Studio › Globals**, see Site style). While `primary` has no value of its
+own, `--wb-color-primary` is the site style's brand color, so a site has one brand color and not two.
 
 Settings › Web Builder › Design tokens (and `tokens` in `web-builder/v2/site-settings`) define five
 colours (`primary`, `secondary`, `accent`, `text`, `background`) and two fonts (`heading`, `body`) as CSS
@@ -444,7 +462,8 @@ header, `edit_post`, the post lock and the revision (`baseRev`, else 409); valid
 `unfiltered_html`; sanitizes the snapshot HTML (allowlist, one `div.wb-page` root, `data-wb-*`
 attributes, restricted iframes) and the CSS (no `@import`, `expression()`, unsafe `url()`); writes
 the fallback HTML to `posts.content` (a core revision); upserts the docs row; and purges the page
-cache. The response lists what was stripped.
+cache. The response lists what was stripped, and `removed` names the markup taken out for safety
+(`<script>`, `onclick`, …), which the editor shows. A link without an address (`#`) is dropped without a report.
 
 ### REST: `web-builder/v2`
 

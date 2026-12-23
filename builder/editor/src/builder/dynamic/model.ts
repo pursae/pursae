@@ -188,7 +188,8 @@ function contentSeed(w: DynWidget): DynSettings {
     case 'dual-heading':
       return { text: t('Design that'), accent: t('works for you'), sub: t('A short line that supports the heading.') }
     case 'dual-button':
-      return { rows: [{ title: t('Get started'), href: '#' }, { title: t('Learn more'), href: '#' }] }
+      // No address yet: the editor asks for one before publishing (publish.ts, confirmLinks).
+      return { rows: [{ title: t('Get started') }, { title: t('Learn more') }] }
     case 'team':
       return { rows: [1, 2, 3].map((n) => ({ title: t('Team member {n}', { n }), text: t('Role') })) }
     case 'counter':

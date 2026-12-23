@@ -742,6 +742,8 @@ type PublishResponse struct {
 	RevisionID int64    `json:"revisionId"`
 	Modified   string   `json:"modified"`
 	Stripped   []string `json:"stripped"`
+	// Removed names what StrippedMarkup took out: "<script>", "onclick", "href=javascript:…".
+	Removed []string `json:"removed,omitempty"`
 }
 
 type LockRequest struct {

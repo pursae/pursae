@@ -272,8 +272,6 @@ const tr: Record<string, string> = {
   "Wait until the visitor answered the cookie banner": "Ziyaretçi çerez bildirimini yanıtlayana kadar bekle", // i18n-ignore
   "Show again to everyone": "Herkese yeniden göster", // i18n-ignore
   "Visitors who already saw this popup see it again after you save.": "Bu açılır pencereyi daha önce görmüş ziyaretçiler, kaydettikten sonra onu yeniden görür.", // i18n-ignore
-  "Global colors and fonts": "Genel renkler ve yazı tipleri", // i18n-ignore
-  "Use them in any color, font or CSS field as var(--wb-color-primary) or var(--wb-font-heading); changing a value here updates every page.": "Bunları herhangi bir renk, yazı tipi veya CSS alanında var(--wb-color-primary) ya da var(--wb-font-heading) olarak kullanın; burada bir değeri değiştirmek tüm sayfaları günceller.", // i18n-ignore
   "Visitor": "Ziyaretçi", // i18n-ignore
   "Logged-in Users": "Oturum açmış kullanıcılar", // i18n-ignore
   "Logged-out Visitors": "Oturum açmamış ziyaretçiler", // i18n-ignore
@@ -764,6 +762,19 @@ const tr: Record<string, string> = {
   "This theme needs Pursae {v} or newer. Update Pursae first.": "Bu tema Pursae {v} veya daha yenisini gerektirir. Önce Pursae'yi güncelleyin.", // i18n-ignore
   "“{value}” is not a color. Use #2271b1, rgb(34, 113, 177) or a CSS color name.": "“{value}” bir renk değil. #2271b1, rgb(34, 113, 177) gibi bir değer ya da İngilizce bir CSS renk adı yazın.", // i18n-ignore
   "None of your published templates is replaced. Your posts, pages and settings stay as they are.": "Yayındaki şablonlarınızın hiçbiri değiştirilmez. Yazılarınız, sayfalarınız ve ayarlarınız olduğu gibi kalır.", // i18n-ignore
+  "Color and font variables (CSS)": "Renk ve yazı tipi değişkenleri (CSS)", // i18n-ignore
+  "Variables for your own CSS and for color and font fields. Ready-made sections do not use them: their color is the brand color in Studio › Globals.": "Kendi CSS'iniz ve renk, yazı tipi alanları için değişkenler. Hazır bölümler bunları kullanmaz: onların rengi Studio › Globaller'deki marka rengidir.", // i18n-ignore
+  "Brand color of the site: {color}": "Sitenin marka rengi: {color}", // i18n-ignore
+  "Empty: the brand color": "Boş: marka rengi", // i18n-ignore
+  "Use them in any color, font or CSS field as var(--wb-color-primary) or var(--wb-font-heading); changing a value here updates every place that uses the variable.": "Bunları herhangi bir renk, yazı tipi veya CSS alanında var(--wb-color-primary) ya da var(--wb-font-heading) olarak kullanın; burada bir değeri değiştirmek o değişkeni kullanan her yeri günceller.", // i18n-ignore
+  "Saved. Every place that uses the variables has changed; ready-made sections keep the brand color.": "Kaydedildi. Değişkenleri kullanan her yer değişti; hazır bölümler marka rengini korur.", // i18n-ignore
+  "title logo icon homepage css colors fonts variables": "başlık logo simge ana sayfa css renkler yazı tipleri değişkenler", // i18n-ignore
+  "seo languages translation": "seo diller çeviri", // i18n-ignore
+  "trigger delay": "açılır pencere tetikleyici gecikme", // i18n-ignore
+  "where it shows": "nerede görünür koşullar", // i18n-ignore
+  "date time later": "tarih saat zamanla ileri", // i18n-ignore
+  "history versions restore": "geçmiş sürümler eski geri yükle", // i18n-ignore
+  "dark light theme night": "koyu açık tema gece", // i18n-ignore
 }
 
 export default tr

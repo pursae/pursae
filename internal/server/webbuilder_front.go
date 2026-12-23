@@ -325,7 +325,7 @@ func (s *Server) wbCanvas(c *gin.Context, v *siteView, fp *wbFrontPage, body str
 		sb.WriteString(s.wbFontLinks(c, wbLocalFontNeeds(d.Fonts, codeHead[i:])))
 	}
 	if len(fp.popups) == 0 { // wbPopupAssets prints them otherwise
-		sb.WriteString(wbTokenCSS(s.wbSiteTokens()))
+		sb.WriteString(wbTokenCSS(s.wbLiveTokens()))
 	}
 	sb.WriteString(s.wbClassesStyle(body)) // before the page's own CSS: an element's own styles win
 	sb.WriteString(s.wbPageCSS(c, v.Q.Post, d))

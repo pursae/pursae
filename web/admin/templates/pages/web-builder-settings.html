@@ -19,6 +19,10 @@
 <td><input name="web_builder_revisions_keep" type="number" step="1" min="0" max="1000" id="web_builder_revisions_keep" value="{{.RevisionsKeep}}" class="small-text" />
 <p class="description">The newest builder revisions kept for each page; older ones are removed when a page is published. 0 keeps every revision.</p></td>
 </tr>
+<tr>
+<th scope="row">Color and font variables</th>
+<td><p class="description">For your own CSS and the color and font fields of the editor. Ready-made sections do not use them: their color is the brand color (editor: Studio &rsaquo; Globals).{{if .Brand}} Primary is the brand color, <code>{{.Brand}}</code>, while it is empty.{{end}}</p></td>
+</tr>
 {{range .TokenFields}}<tr>
 <th scope="row"><label for="{{.Name}}">{{.Label}}</label></th>
 <td><input name="{{.Name}}" type="text" id="{{.Name}}" value="{{.Value}}" class="regular-text code" placeholder="{{if .Color}}#2271b1{{else}}Inter, sans-serif{{end}}" />

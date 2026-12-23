@@ -76,6 +76,12 @@ describe('publish payload', () => {
     expect(n.message).not.toMatch(/HTML|CSS|server/)
   })
 
+  it('names what was taken out', async () => {
+    const { host } = setup(ok({ stripped: ['markup'], removed: ['<script>', 'onclick'] }))
+    await host.publish({ doc: makeDoc(), page: PAGE })
+    expect(host.ui.getState().notices.find((x) => x.tone === 'warning')!.message).toBe('For safety, this was taken out of the published page: <script>, onclick. Check the page.')
+  })
+
   it('refuses a snapshot from another renderer version without posting', async () => {
     const { m, host } = setup(ok(), makeBoot(), { renderer: 2 })
     await expect(host.publish({ doc: makeDoc(), page: PAGE })).rejects.toThrow(/out of date/)

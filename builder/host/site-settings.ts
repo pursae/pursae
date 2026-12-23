@@ -143,6 +143,8 @@ export interface SiteSettingsState {
   error: string
   /** Shown after a successful save. */
   saved: boolean
+  /** The last save changed color or font variables. */
+  savedTokens?: boolean
   data: SiteSettings | null
   draft: SiteDraft | null
 }
@@ -284,7 +286,7 @@ export class SiteSettingsController {
           if (latest[key] !== draft[key]) Object.assign(next, { [key]: latest[key] })
         }
       }
-      this.set({ saving: false, saved: true, data: r.data, draft: next })
+      this.set({ saving: false, saved: true, savedTokens: !!body.tokens, data: r.data, draft: next })
     } catch (e) {
       this.set({ saving: false, error: errorText(e, t('The site settings could not be saved.')) })
     }

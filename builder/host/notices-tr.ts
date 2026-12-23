@@ -70,6 +70,7 @@ export const NOTICES_TR: Readonly<Record<string, string>> = {
   "Retry": "Tekrar dene", // i18n-ignore
   "Search images": "Görsel ara", // i18n-ignore
   "Some content was removed for safety. Check the published page.": "Güvenlik için bazı içerikler kaldırıldı. Yayındaki sayfayı kontrol edin.", // i18n-ignore
+  "For safety, this was taken out of the published page: {names}. Check the page.": "Güvenlik için yayındaki sayfadan şunlar çıkarıldı: {names}. Sayfayı kontrol edin.", // i18n-ignore
   "Some content was tidied up for safety. Check the published page.": "Güvenlik için bazı içerikler düzenlendi. Yayındaki sayfayı kontrol edin.", // i18n-ignore
   "Some styles were removed for safety. If something looks broken, ask your administrator.": "Güvenlik için bazı stiller kaldırıldı. Bir şey bozuk görünürse yöneticinize sorun.", // i18n-ignore
   "Your account can't publish custom code, so code sections were removed. An administrator can publish them for you.": "Hesabınız özel kod yayınlayamıyor; kod bölümleri kaldırıldı. Bir yönetici sizin için yayınlayabilir.", // i18n-ignore

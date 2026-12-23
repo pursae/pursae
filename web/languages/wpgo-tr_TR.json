@@ -6807,5 +6807,10 @@
  "Write a message…": "Mesaj yazın…",
  "Write your message…": "Mesajınızı yazın…",
  "Allergies, a high chair, a special occasion…": "Alerji, mama sandalyesi, özel bir gün…",
- "A few lines about your situation…": "Durumunuzu birkaç satırla anlatın…"
+ "A few lines about your situation…": "Durumunuzu birkaç satırla anlatın…",
+ "A window that opens over a page: an offer, a sign-up form, an announcement.": "Sayfanın üzerinde açılan pencere: kampanya, kayıt formu, duyuru.",
+ "What visitors see when an address does not exist (404).": "Adres bulunamadığında ziyaretçinin gördüğü sayfa (404).",
+ "Color and font variables": "Renk ve yazı tipi değişkenleri",
+ "For your own CSS and the color and font fields of the editor. Ready-made sections do not use them: their color is the brand color (editor: Studio › Globals).": "Kendi CSS'iniz ve düzenleyicinin renk ve yazı tipi alanları için. Hazır bölümler bunları kullanmaz: onların rengi marka rengidir (düzenleyicide Studio › Globaller).",
+ "For your own CSS and the color and font fields of the editor. Ready-made sections do not use them: their color is the brand color (editor: Studio › Globals). Primary is the brand color, <code>%s</code>, while it is empty.": "Kendi CSS'iniz ve düzenleyicinin renk ve yazı tipi alanları için. Hazır bölümler bunları kullanmaz: onların rengi marka rengidir (düzenleyicide Studio › Globaller). Birincil renk boş bırakılırsa marka rengi olur: <code>%s</code>."
 }

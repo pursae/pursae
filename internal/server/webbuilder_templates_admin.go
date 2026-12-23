@@ -214,7 +214,7 @@ type wbTBPurpose struct {
 }
 
 // wbTBPurposes are Add New's cards; the store ones only while Pursae Commerce is on. Every other type
-// (front page, 404, Single for a custom post type, popups) is under "More template types".
+// (front page, Single for a custom post type) is under "More template types".
 var wbTBPurposes = []struct {
 	Type                     webbuilder.TemplateType
 	Label, Description, Icon string
@@ -226,6 +226,8 @@ var wbTBPurposes = []struct {
 	{webbuilder.TemplateSinglePage, "Pages", "How your pages look, such as About or Contact.", "dashicons-admin-page"},
 	{webbuilder.TemplateArchive, "Blog list", "The list of posts: the blog, categories and tags.", "dashicons-list-view"},
 	{webbuilder.TemplateSearch, "Search results", "The page that shows what a search found.", "dashicons-search"},
+	{webbuilder.TemplatePopup, "Popup", "A window that opens over a page: an offer, a sign-up form, an announcement.", "dashicons-megaphone"},
+	{webbuilder.Template404, "Page not found", "What visitors see when an address does not exist (404).", "dashicons-warning"},
 	{webbuilder.TemplateSingleProduct, "Product page", "How each product of your shop looks.", "dashicons-cart"},
 	{webbuilder.TemplateProductArchive, "Shop", "The shop page that lists your products.", "dashicons-store"},
 }

@@ -90,7 +90,8 @@ function dismiss() {
     // A Theme Builder page has several roots (header, main, footer): the key is per document.
     const post = el.closest<HTMLElement>('[data-wb-root]')?.dataset.wbPost ?? ''
     const key = `wb-dismiss:${post}:${el.dataset.wbDismiss}`
-    const host = el.closest<HTMLElement>('section') ?? el
+    // A banner inside a container cell closes itself, not the section around it.
+    const host = el.closest<HTMLElement>(`[id="${CSS.escape(el.dataset.wbDismiss ?? '')}"]`) ?? el.closest<HTMLElement>('section') ?? el
     try {
       if (sessionStorage.getItem(key)) host.hidden = true
     } catch {

@@ -23,7 +23,7 @@ import {
   Tablet,
   X,
 } from 'lucide-react'
-import { BRANDS, CARD_NOUN, CELL_TYPES, CORNERS, EL_NAMES, isCardEl, getBox, FONT_PAIRS, IMAGES, KINDS, PALETTES, TEMPLATES, WIDGET_GROUPS, fieldKind, fieldLabel, findSection, getValue, sectionPath, sized } from './data'
+import { BRANDS, CARD_NOUN, CELL_TYPES, CORNERS, EL_NAMES, isCardEl, getBox, FONT_PAIRS, IMAGES, KINDS, PALETTES, TEMPLATES, fieldKind, fieldLabel, findSection, getValue, sectionPath, sized } from './data'
 import { CellAdvancedTab, CellLayoutTab, CellStyleTab, ContainerAdvancedTab, ContainerLayoutTab, ContainerStyleTab, ElAdvancedTab, ElStyleTab } from './ContainerInspector'
 import { SectionMotionPanel } from './MotionPanel'
 import { WeightSelect } from './FontPicker'
@@ -35,7 +35,6 @@ import { LinkField } from './LinkField'
 import { RichField, richKind } from './RichText'
 import { isRich } from './rich'
 import { parentSelection, restoreEl, toggleHideSelection } from './selectionActions'
-import type { PluginWidgetInfo } from './dynamic/types'
 import { getHost, hostTemplate } from './host'
 import { useDynamic } from './dynamic/ctx'
 import { CardContentTab } from './CardInspector'
@@ -45,9 +44,11 @@ import { useB } from './store'
 import { SlotNote } from './BasicPanel'
 import type { CellType, CornerId, Device, Payload, Section, Selection } from './types'
 import { Toggle, cn, ease, spring } from './ui'
-import { intlLocale, t } from './i18n'
+import { t } from './i18n'
 import { DynSectionPanel, ShowIfPanel } from './dynamic/inspector'
-import { PAGE_LOOP_ID, cellTypeOptions, isDynWidget, pluginWidgetEntries, showsAnywhere } from './dynamic/model'
+import { cellTypeOptions, isDynWidget } from './dynamic/model'
+import { selectedCell } from './addWidget'
+import { matchScore, offeredGroups, widgetWords } from './widgetSearch'
 import { elementsSeam } from './elementsSeam'
 import { pickerHex, tokenRef, useDesignTokens } from './designTokens'
 import { OwnBadge, type OwnMark } from './DeviceEl'
@@ -110,6 +111,7 @@ function Browser() {
             </button>
           </div>
         )}
+        {b.insertAt == null && b.studioTab === 'widgets' && <TargetNote />}
         {b.studioTab === 'widgets' && <Widgets />}
         {b.studioTab === 'components' && <Components />}
         {b.studioTab === 'globals' && <Globals />}
@@ -135,6 +137,23 @@ function useDragAdd() {
   })
 }
 
+/** Where a clicked widget goes, while it is not the end of the page. */
+function TargetNote() {
+  const b = useB()
+  const cell = selectedCell(b.doc, b.target)
+  const s = cell?.s ?? findSection(b.doc, b.target?.sectionId)
+  if (!s) return null
+  const n = cell ? cell.s.items.indexOf(cell.item) + 1 : 0
+  return (
+    <div className="mx-3 mt-3 flex items-center justify-between gap-2 rounded-md bg-accent/12 px-2.5 py-2 text-[11.5px] leading-snug text-accent-soft">
+      <span>{cell ? (cell.item.title ? t('Elements go after cell {n} of “{name}”.', { n, name: s.name }) : t('Elements go into cell {n} of “{name}”.', { n, name: s.name })) : t('Elements go below “{name}”.', { name: s.name })}</span>
+      <button type="button" aria-label={t('Add at the end of the page')} title={t('Add at the end of the page')} onClick={() => b.setTarget(null)} className="shrink-0 opacity-70 hover:opacity-100">
+        <X size={13} />
+      </button>
+    </div>
+  )
+}
+
 function Widgets() {
   // Post, Archive and Search widgets need a template's view to mean anything; Site widgets fit any page.
   const template = !!hostTemplate()
@@ -142,23 +161,9 @@ function Widgets() {
   const [q, setQ] = useState('')
   const [closed, setClosed] = useState<string[]>([])
   const drag = useDragAdd()
-  const plugins = useMemo(() => {
-    const by = new Map<string, PluginWidgetInfo[]>()
-    for (const p of getHost().pluginWidgets ?? []) by.set(p.category ?? '', [...(by.get(p.category ?? '') ?? []), p])
-    return [...by].sort(([a], [z]) => a.localeCompare(z)).map(([title, list]) => ({ title, items: pluginWidgetEntries(list) }))
-  }, [])
-  const query = q.trim().toLocaleLowerCase(intlLocale())
-  const groups = WIDGET_GROUPS.flatMap((g) => (g.dynamic === 'plugin' ? plugins.map((p) => ({ ...g, title: p.title || g.title, items: p.items as typeof g.items })) : [g]))
-    .filter((g) => {
-      // Shop and Product widgets need Pursae Commerce (a product widget can show a chosen product on any page);
-      // Product archive widgets, like Post / Archive / Search, a template's view.
-      if (!g.dynamic || showsAnywhere(g.dynamic)) return true
-      if (g.dynamic === 'shop' || g.dynamic === 'product') return shop
-      if (g.dynamic === 'shop-archive') return shop && template
-      return template
-    })
-    // A template has the Posts widget of its own view (Archive, Search).
-    .map((g) => ({ g, items: g.items.filter((w) => !(template && w.id === PAGE_LOOP_ID) && w.label.toLocaleLowerCase(intlLocale()).includes(query)) }))
+  const query = q.trim()
+  const groups = useMemo(() => offeredGroups({ template, shop }), [template, shop])
+    .map((g) => ({ g, items: g.items.filter((w) => matchScore(query, w.label, widgetWords(w.id)) > 0) }))
     .filter((x) => x.items.length > 0)
   return (
     <div className="pb-6">
@@ -211,7 +216,7 @@ function Widgets() {
         )
       })}
       {groups.length > 0 ? (
-        <p className="px-4 pt-4 text-[11px] leading-relaxed text-ink-500">{t('Drag a widget onto the page, or click it to add it below the selected container.')}</p>
+        <p className="px-4 pt-4 text-[11px] leading-relaxed text-ink-500">{t('Drag a widget onto the page, or click it: it goes into the selected container cell, else below the selected section.')}</p>
       ) : (
         <div role="status" className="px-4 pt-2 text-[12px] leading-relaxed text-ink-400">
           <p>{t('No widget is called “{q}”.', { q: q.trim() })}</p>
@@ -455,7 +460,7 @@ function SectionInspector({ s, el }: { s: Section; el?: string }) {
   return (
     <>
       <div className="flex h-11 shrink-0 items-center gap-2 border-b border-white/[0.07] px-2">
-        <button type="button" aria-label={t('Back to elements')} onClick={() => b.select(null)} className="grid size-7 place-items-center rounded text-ink-400 hover:bg-white/[0.06] hover:text-white">
+        <button type="button" aria-label={t('Back to elements')} onClick={b.openWidgets} className="grid size-7 place-items-center rounded text-ink-400 hover:bg-white/[0.06] hover:text-white">
           <ArrowLeft size={15} />
         </button>
         <div className="min-w-0 flex-1 text-center">
