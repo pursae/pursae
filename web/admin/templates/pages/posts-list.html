@@ -91,10 +91,11 @@
 	<div class="post_password">{{.Inline.Password}}</div>
 	{{if eq $d.Labels.Type "page"}}<div class="post_parent">{{.Inline.Parent}}</div>
 	<div class="page_template">{{.Inline.Template}}</div>
-	<div class="menu_order">{{.Inline.MenuOrder}}</div>{{else}}<div class="post_category" id="category_{{.ID}}">{{.Inline.Categories}}</div>
+	<div class="menu_order">{{.Inline.MenuOrder}}</div>{{else}}{{if eq $d.Labels.Type "post"}}<div class="post_category" id="category_{{.ID}}">{{.Inline.Categories}}</div>
 	<div class="tags_input" id="post_tag_{{.ID}}">{{.Inline.Tags}}</div>
-	<div class="sticky">{{.Inline.Sticky}}</div>
-	<div class="post_format">{{.Inline.Format}}</div>{{end}}
+	{{end}}<div class="sticky">{{.Inline.Sticky}}</div>
+	<div class="post_format">{{.Inline.Format}}</div>{{end}}{{$id := .ID}}{{range .Inline.Taxes}}
+	<div class="{{if .Hierarchical}}post_category{{else}}tags_input{{end}}" id="{{.Tax}}_{{$id}}" translate="no">{{.Value}}</div>{{end}}
 </div>
 			<div class="row-actions">{{if .IsTrash}}<span class="untrash"><a href="{{.RestoreURL}}" aria-label="Restore &#8220;{{.Title}}&#8221; from the Trash">Restore</a> | </span><span class="delete"><a href="{{.DeleteURL}}" class="submitdelete" aria-label="Delete &#8220;{{.Title}}&#8221; permanently">Delete Permanently</a></span>{{else}}{{if .CanEdit}}{{if $d.EditorSwitch}}<span class="edit"><a href="{{.EditURL}}&amp;classic-editor__forget" aria-label="Edit &#8220;{{.Title}}&#8221; in Pursae Editor">Edit (Pursae Editor)</a> | </span><span class="classic"><a href="{{.EditURL}}&amp;classic-editor" aria-label="Edit &#8220;{{.Title}}&#8221; in the classic editor">Edit (classic editor)</a> | </span>{{else}}<span class="edit"><a href="{{.EditURL}}" aria-label="Edit &#8220;{{.Title}}&#8221;">Edit</a> | </span>{{end}}<span class="inline hide-if-no-js"><button type="button" class="button-link editinline" aria-label="Quick edit &#8220;{{.Title}}&#8221; inline" aria-expanded="false">Quick&nbsp;Edit</button> | </span>{{end}}{{if .DuplicateURL}}<span class="duplicate"><a href="{{.DuplicateURL}}" aria-label="Duplicate &#8220;{{.Title}}&#8221; as a new draft">Duplicate</a> | </span>{{end}}{{if .BuilderURL}}<span class="edit_with_web_builder"><a href="{{.BuilderURL}}" aria-label="Edit &#8220;{{.Title}}&#8221; with Pursae Web Builder">Edit with Pursae Web Builder</a> | </span>{{end}}{{if .TranslateURL}}<span class="pll_translate_visually"><a href="{{.TranslateURL}}" aria-label="Translate &#8220;{{.Title}}&#8221; visually">Translate visually</a> | </span>{{end}}{{if .CanDelete}}<span class="trash"><a href="{{.TrashURL}}" class="submitdelete" aria-label="Move &#8220;{{.Title}}&#8221; to the Trash">Trash</a>{{if .ViewURL}} | {{end}}</span>{{end}}{{if .ViewURL}}<span class="view"><a href="{{.ViewURL}}" rel="bookmark" aria-label="{{.ViewLabel}} &#8220;{{.Title}}&#8221;">{{.ViewLabel}}</a></span>{{end}}{{end}}</div>
 			<button type="button" class="toggle-row"><span class="screen-reader-text">Show more details</span></button>
@@ -102,7 +103,8 @@
 		<td class="author column-author{{if index $d.Hidden "author"}} hidden{{end}}" data-colname="Author">{{if .Author}}<a href="{{.AuthorFilterURL}}" translate="no">{{.Author}}</a>{{end}}</td>
 		{{if $d.ShowCatCols}}<td class="categories column-categories{{if index $d.Hidden "categories"}} hidden{{end}}" data-colname="Categories">{{if .Categories}}{{.Categories}}{{else}}<span aria-hidden="true">&#8212;</span><span class="screen-reader-text">Uncategorized</span>{{end}}</td>
 		<td class="tags column-tags{{if index $d.Hidden "tags"}} hidden{{end}}" data-colname="Tags">{{if .Tags}}{{.Tags}}{{else}}<span aria-hidden="true">&#8212;</span><span class="screen-reader-text">No tags</span>{{end}}</td>{{end}}
-		{{range .PluginCols}}{{.}}{{end}}
+		{{range .TaxCols}}<td class="{{.ID}} column-{{.ID}}{{if .Hidden}} hidden{{end}}" data-colname="{{.Label}}">{{if .Terms}}{{.Terms}}{{else}}<span aria-hidden="true">&#8212;</span><span class="screen-reader-text">{{.None}}</span>{{end}}</td>
+		{{end}}{{range .PluginCols}}{{.}}{{end}}
 		<td class="comments column-comments{{if index $d.Hidden "comments"}} hidden{{end}}" data-colname="Comments"><div class="post-com-count-wrapper">{{if .Comments}}<a href="/wp-admin/edit-comments?p={{.ID}}&amp;comment_status=approved" class="post-com-count post-com-count-approved"><span class="comment-count-approved" aria-hidden="true">{{.Comments}}</span><span class="screen-reader-text">{{plural .Comments "%s comment" "%s comments"}}</span></a>{{else}}<span aria-hidden="true">&#8212;</span><span class="screen-reader-text">No comments</span>{{end}}<span class="post-com-count post-com-count-pending post-com-count-no-pending"><span class="comment-count comment-count-no-pending" aria-hidden="true">0</span><span class="screen-reader-text">No pending comments</span></span></div></td>
 		<td class="date column-date{{if index $d.Hidden "date"}} hidden{{end}}" data-colname="Date">{{.DateLabel}}<br />{{.DateValue}}</td>
 	</tr>{{end}}{{end}}
@@ -126,7 +128,8 @@
 		{{template "sort-th" dict "ID" (or (and .Top "author") "") "Col" "author" "Label" "Author" "Link" (index .D.SortLinks "author") "Hidden" (index .D.Hidden "author")}}
 		{{if .D.ShowCatCols}}<th scope="col"{{if .Top}} id="categories"{{end}} class="manage-column column-categories{{if index .D.Hidden "categories"}} hidden{{end}}">Categories</th>
 		<th scope="col"{{if .Top}} id="tags"{{end}} class="manage-column column-tags{{if index .D.Hidden "tags"}} hidden{{end}}">Tags</th>{{end}}
-		{{range .D.PluginHeads}}{{.}}{{end}}
+		{{$top := .Top}}{{range .D.TaxHeads}}<th scope="col"{{if $top}} id="{{.ID}}"{{end}} class="manage-column column-{{.ID}}{{if .Hidden}} hidden{{end}}"{{if .Own}} translate="no"{{end}}>{{.Label}}</th>
+		{{end}}{{range .D.PluginHeads}}{{.}}{{end}}
 		{{template "sort-th" dict "ID" (or (and .Top "comments") "") "Col" "comments" "Num" true "Bubble" true "Label" "Comments" "Link" (index .D.SortLinks "comment_count") "Hidden" (index .D.Hidden "comments")}}
 		{{template "sort-th" dict "ID" (or (and .Top "date") "") "Col" "date" "Label" "Date" "Link" (index .D.SortLinks "date") "Hidden" (index .D.Hidden "date")}}
 	</tr>{{end}}
@@ -191,7 +194,16 @@
 {{end}}		</ul>
 	</div>
 </fieldset>{{end}}
-<fieldset class="inline-edit-col-right">
+{{range $d.TaxFields}}{{if .Hierarchical}}{{$tax := .Tax}}<fieldset class="inline-edit-col-center inline-edit-categories">
+	<div class="inline-edit-col">
+		<span class="title inline-edit-categories-label"{{if .Own}} translate="no"{{end}}>{{.Label}}</span>
+		<input type="hidden" name="tax_input[{{$tax}}][]" value="0" />
+		<ul class="cat-checklist {{$tax}}-checklist">
+{{range .Terms}}			<li id="{{$tax}}-{{.ID}}"><label class="selectit">{{repeat "&nbsp;&nbsp;&nbsp;" .Depth | safe}}<input value="{{.ID}}" type="checkbox" name="tax_input[{{$tax}}][]" id="in-{{$tax}}-{{.ID}}" /> <span translate="no">{{.Name}}</span></label></li>
+{{end}}		</ul>
+	</div>
+</fieldset>
+{{end}}{{end}}<fieldset class="inline-edit-col-right">
 	<div class="inline-edit-col">
 {{if and $bulk $d.Authors}}		<label class="inline-edit-author">
 			<span class="title">Author</span>
@@ -220,12 +232,17 @@
 {{range $d.Templates}}				<option value="{{.Value}}">{{.Label}}</option>
 {{end}}			</select>
 		</label>
-{{end}}{{else}}		<label class="inline-edit-tags">
+{{end}}{{end}}{{if eq $t "post"}}		<label class="inline-edit-tags">
 			<span class="title">Tags</span>
 			<textarea data-wp-taxonomy="post_tag" cols="22" rows="1" name="tax_input[post_tag]" class="tax_input_post_tag" aria-describedby="inline-edit-post_tag-desc"></textarea>
 		</label>
 		<p class="howto" id="inline-edit-post_tag-desc">Separate tags with commas</p>
-{{end}}{{if $bulk}}		<div class="inline-edit-group wp-clearfix">
+{{end}}{{range $d.TaxFields}}{{if not .Hierarchical}}		<label class="inline-edit-tags">
+			<span class="title"{{if .Own}} translate="no"{{end}}>{{.Label}}</span>
+			<textarea data-wp-taxonomy="{{.Tax}}" cols="22" rows="1" name="tax_input[{{.Tax}}]" class="tax_input_{{.Tax}}" aria-describedby="inline-edit-{{.Tax}}-desc"></textarea>
+		</label>
+		<p class="howto" id="inline-edit-{{.Tax}}-desc">{{.Help}}</p>
+{{end}}{{end}}{{if $bulk}}		<div class="inline-edit-group wp-clearfix">
 			<label class="alignleft">
 				<span class="title">Comments</span>
 				<select name="comment_status">

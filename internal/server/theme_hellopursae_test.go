@@ -286,7 +286,7 @@ func TestHelloPursaeSwitching(t *testing.T) {
 	if code, b, _ := get(t, anon, purl); code != http.StatusOK || !strings.Contains(b, `<h1 class="entry-title">Hello Post</h1>`) {
 		t.Errorf("single post: %d", code)
 	}
-	if code, b, _ := get(t, anon, base+"/no-such-page-at-all/"); code != http.StatusNotFound || !strings.Contains(b, "The page can&rsquo;t be found.") {
+	if code, b, _ := get(t, anon, base+"/no-such-page-at-all/"); code != http.StatusNotFound || !strings.Contains(b, "The page can’t be found.") {
 		t.Errorf("404: %d", code)
 	}
 	// Appearance › Menus offers the theme's locations.

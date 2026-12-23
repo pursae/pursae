@@ -42,6 +42,9 @@ func viewConfigCap(kind, name string) string {
 		case "nav_menu":
 			return "edit_theme_options"
 		}
+		if tx := acfgoTaxDef(name); tx != nil && tx.ShowInREST {
+			return "manage_categories"
+		}
 		return ""
 	case "root":
 		return "manage_options"

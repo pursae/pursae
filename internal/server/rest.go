@@ -15,6 +15,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"unicode"
 	"unicode/utf8"
 
@@ -252,8 +253,11 @@ func restInteger(v any) (int64, bool) {
 }
 
 type restAPI struct {
-	s      *Server
-	routes []*restRoute
+	s        *Server
+	routes   []*restRoute
+	reserved sync.Map // REST base → bool, what acfgoRESTReserved found (the core's routes do not change)
+
+	acfgoRoutes acfgoRESTRouteCache // the routes of Custom Fields types and taxonomies
 }
 
 func (api *restAPI) register(namespace, pattern string, methods map[string]restHandler, args map[string]any) {

@@ -72,7 +72,7 @@ func TestWXRExport(t *testing.T) {
 		t.Fatalf("export screen: %d", code)
 	}
 	for _, want := range []string{`<ul id="post-filters" class="export-filters">`, `<ul id="page-filters" class="export-filters">`, `<ul id="attachment-filters" class="export-filters">`,
-		`<select name="cat" id="cat" class="postform">`, `<select name="post_author" id="post_author">`, `<option value="` + itoa64(admin.ID) + `">admin (admin)</option>`,
+		`<select name="cat" id="cat" class="postform">`, `<select name="post_author" id="post_author">`, `<option value="` + itoa64(admin.ID) + `" translate="no">admin (admin)</option>`,
 		`<select name="post_start_date" id="post-start-date">`, `<option value="2020-01">January 2020</option>`, `<select name="post_status" id="post-status">`,
 		`<option value="publish">Published</option>`, `<option value="future">Scheduled</option>`, `<select name="page_author" id="page_author">`,
 		`<select name="page_end_date" id="page-end-date">`, `<select name="attachment_start_date" id="attachment-start-date">`,

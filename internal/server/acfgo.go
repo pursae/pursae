@@ -91,6 +91,10 @@ func (s *Server) acfgoDeactivate(ctx context.Context) error {
 	if err := s.settings.Set(ctx, map[string]any{acfgoOption: false}); err != nil {
 		return err
 	}
+	// Its post types and taxonomies leave the process registry now, not at the next start: their pages,
+	// REST routes and sitemaps answer 404 like their menus are gone (deactivating a WordPress plugin
+	// that registers types does the same). Posts and terms stay in the database.
+	s.acfgoRegisterTypes(ctx)
 	s.purgeAll(ctx)
 	return nil
 }
@@ -228,16 +232,22 @@ func (s *Server) acfgoMenu(c *gin.Context, menu []*menuTop, screen string) []*me
 	ctx := c.Request.Context()
 	// Post types created in ACF › Post Types.
 	for _, pt := range s.acfgoPostTypes(ctx) {
-		if !pt.ShowUI || !u.Can("edit_posts", nil) {
+		if !pt.ShowInMenu || !u.Can("edit_posts", nil) {
 			continue
 		}
 		list := "edit?post_type=" + pt.Name
 		top := &menuTop{Slug: list, Title: template.HTML(template.HTMLEscapeString(pt.label("menu_name"))), ID: "menu-posts-" + pt.Name, Icon: pt.MenuIcon}
 		top.Sub = []*menuSub{sub(list, pt.label("all_items"), "post?post_type="+pt.Name), sub("post-new?post_type="+pt.Name, pt.label("add_new_item"))}
 		top.Sub[0].First = true
-		for _, tx := range s.acfgoTaxonomies(ctx) {
-			if tx.ShowUI && tx.forType(pt.Name) {
-				top.Sub = append(top.Sub, sub("edit-tags?taxonomy="+tx.Name+"&post_type="+pt.Name, tx.label("menu_name"), "term?taxonomy="+tx.Name))
+		for _, tx := range acfgoTaxesFor(pt.Name) {
+			if !tx.ShowInMenu {
+				continue
+			}
+			list := "edit-tags?taxonomy=" + tx.Name + "&post_type=" + pt.Name
+			if acfgoCoreTaxes[tx.Name] != nil { // their edit screens belong to Posts
+				top.Sub = append(top.Sub, sub(list, tx.label("name")))
+			} else {
+				top.Sub = append(top.Sub, sub(list, tx.label("menu_name"), "term?taxonomy="+tx.Name))
 			}
 		}
 		pos := pt.MenuPosition
@@ -248,7 +258,7 @@ func (s *Server) acfgoMenu(c *gin.Context, menu []*menuTop, screen string) []*me
 	}
 	// Taxonomies created in ACF for posts and pages go under their menus.
 	for _, tx := range s.acfgoTaxonomies(ctx) {
-		if !tx.ShowUI {
+		if !tx.ShowInMenu {
 			continue
 		}
 		for _, m := range menu {

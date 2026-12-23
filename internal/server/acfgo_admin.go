@@ -859,11 +859,21 @@ func (s *Server) acfgoTypeFromForm(c *gin.Context, kind string, old map[string]a
 		d["advanced_configuration"] = b("advanced_configuration")
 		d["public"] = b("public")
 		d["hierarchical"] = b("hierarchical")
-		d["show_ui"] = c.PostForm("show_ui") != "0"
-		d["show_in_menu"] = c.PostForm("show_in_menu") != "0"
+		// A hidden 0 stands before each of the two checkboxes: the last value is the box.
+		last := func(k string) string { v := c.PostFormArray(k); return append([]string{""}, v...)[len(v)] }
+		d["show_ui"] = last("show_ui") != "0"
+		d["show_in_menu"] = last("show_in_menu") != "0"
 		d["show_in_rest"] = b("show_in_rest")
 		d["rest_base"] = acfgoSlugRe(f("rest_base"))
-		d["rewrite"] = map[string]any{"slug": acfgoSlugRe(defaultStr(f("rewrite_slug"), "")), "with_front": "1"}
+		rewrite := map[string]any{"slug": acfgoSlugRe(f("rewrite_slug")), "with_front": "1", "permalink_rewrite": "custom_permalink"}
+		if rewrite["slug"] == "" {
+			rewrite["permalink_rewrite"] = map[string]string{acfgoPostType: "post_type_key", acfgoTaxType: "taxonomy_key"}[kind]
+			// An imported item without permalinks stays without them: the form has no field for it.
+			if rw, ok := old["rewrite"].(map[string]any); ok && acfgoStr(rw["permalink_rewrite"]) == "no_permalink" {
+				rewrite["permalink_rewrite"] = "no_permalink"
+			}
+		}
+		d["rewrite"] = rewrite
 		if kind == acfgoPostType {
 			d["taxonomies"] = c.PostFormArray("taxonomies[]")
 			d["supports"] = c.PostFormArray("supports[]")

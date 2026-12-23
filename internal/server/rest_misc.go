@@ -197,6 +197,7 @@ func (api *restAPI) taxonomies(c *gin.Context, r *restRequest) {
 		"post_tag":            mk("post_tag", "Tags", "Tag", "tags", false),
 		"wp_pattern_category": patternCategoryTaxonomy(home, edit),
 	}
+	api.acfgoRESTTaxObjects(home, edit, all) // Custom Fields taxonomies with Show in REST
 	if t := r.Params["taxonomy"]; t != "" {
 		o, ok := all[t]
 		if !ok {
@@ -588,8 +589,17 @@ func (s *Server) restTerm(c *gin.Context, t *store.Term, ctxName string) map[str
 		"name": t.Name, "slug": t.Slug, "taxonomy": t.Taxonomy, "meta": []any{},
 		"_links": restLinks(home+"/wp-json/wp/v2/"+base+"/"+itoa64(t.ID), home+"/wp-json/wp/v2/"+base,
 			map[string]any{"about": []map[string]string{{"href": home + "/wp-json/wp/v2/taxonomies/" + t.Taxonomy}}})}
-	if t.Taxonomy == "category" {
+	if restHierarchicalTax(t.Taxonomy) {
 		out["parent"] = t.ParentID
+	}
+	if acfgoTaxDef(t.Taxonomy) != nil {
+		var types []map[string]string
+		for _, typ := range s.rest.acfgoRESTTypesOf(t.Taxonomy) {
+			types = append(types, map[string]string{"href": home + "/wp-json/wp/v2/" + restBaseFor(typ) + "?" + base + "=" + itoa64(t.ID)})
+		}
+		if types != nil {
+			out["_links"].(map[string]any)["wp:post_type"] = types
+		}
 	}
 	if t.Taxonomy == "wp_pattern_category" {
 		out["_links"].(map[string]any)["wp:post_type"] = []map[string]string{{"href": home + "/wp-json/wp/v2/blocks?wp_pattern_category=" + itoa64(t.ID)}}
@@ -610,35 +620,46 @@ func restTermBase(tax string) string {
 	case "wp_pattern_category":
 		return "wp_pattern_category"
 	}
+	if tx := acfgoTaxDef(tax); tx != nil && tx.RestBase != "" {
+		return tx.RestBase
+	}
 	return "categories"
 }
 
 // restCanCreateTerm is WP_REST_Terms_Controller::create_item_permissions_check(): edit_terms
 // (manage_categories), or for a flat taxonomy (tags, pattern categories) assign_terms (edit_posts).
 func restCanCreateTerm(u *store.User, tax string) bool {
-	return u.Can("manage_categories", nil) || ((tax == "post_tag" || tax == "wp_pattern_category") && u.Can("edit_posts", nil))
+	return u.Can("manage_categories", nil) || (!restHierarchicalTax(tax) && u.Can("edit_posts", nil))
 }
 
 func (api *restAPI) registerTerms() {
 	for _, tax := range []string{"category", "post_tag", "wp_pattern_category"} {
 		base := restTermBase(tax)
-		api.register("wp/v2", "/wp/v2/"+base, map[string]restHandler{
-			http.MethodGet:  func(c *gin.Context, r *restRequest) { api.listTerms(c, r, tax) },
-			http.MethodPost: func(c *gin.Context, r *restRequest) { api.saveTerm(c, r, tax, 0) },
-		}, nil)
-		api.register("wp/v2", "/wp/v2/"+base+`/(?P<id>[\d]+)`, map[string]restHandler{
-			http.MethodGet: func(c *gin.Context, r *restRequest) {
-				t, err := api.s.store.GetTerm(c, r.ID())
-				if err != nil || t.Taxonomy != tax {
-					restErr(c, http.StatusNotFound, "rest_term_invalid", "Term does not exist.")
-					return
-				}
-				restJSON(c, http.StatusOK, api.s.restTerm(c, t, restContext(c)))
-			},
-			http.MethodPost:   func(c *gin.Context, r *restRequest) { api.saveTerm(c, r, tax, r.ID()) },
-			http.MethodDelete: func(c *gin.Context, r *restRequest) { api.deleteTerm(c, r, tax) },
-		}, nil)
+		list, item := api.termRoutes(tax)
+		api.register("wp/v2", "/wp/v2/"+base, list, nil)
+		api.register("wp/v2", "/wp/v2/"+base+`/(?P<id>[\d]+)`, item, nil)
 	}
+}
+
+// termRoutes are the handlers of a taxonomy's two routes, the list and one term.
+func (api *restAPI) termRoutes(tax string) (list, item map[string]restHandler) {
+	list = map[string]restHandler{
+		http.MethodGet:  func(c *gin.Context, r *restRequest) { api.listTerms(c, r, tax) },
+		http.MethodPost: func(c *gin.Context, r *restRequest) { api.saveTerm(c, r, tax, 0) },
+	}
+	item = map[string]restHandler{
+		http.MethodGet: func(c *gin.Context, r *restRequest) {
+			t, err := api.s.store.GetTerm(c, r.ID())
+			if err != nil || t.Taxonomy != tax {
+				restErr(c, http.StatusNotFound, "rest_term_invalid", "Term does not exist.")
+				return
+			}
+			restJSON(c, http.StatusOK, api.s.restTerm(c, t, restContext(c)))
+		},
+		http.MethodPost:   func(c *gin.Context, r *restRequest) { api.saveTerm(c, r, tax, r.ID()) },
+		http.MethodDelete: func(c *gin.Context, r *restRequest) { api.deleteTerm(c, r, tax) },
+	}
+	return list, item
 }
 
 func (api *restAPI) listTerms(c *gin.Context, r *restRequest, tax string) {
@@ -685,7 +706,7 @@ func (api *restAPI) listTerms(c *gin.Context, r *restRequest, tax string) {
 			return
 		}
 	}
-	if p := c.Query("parent"); p != "" && tax == "category" {
+	if p := c.Query("parent"); p != "" && restHierarchicalTax(tax) {
 		pid, _ := strconv.ParseInt(p, 10, 64)
 		var f []*store.Term
 		for _, t := range terms {
@@ -734,7 +755,7 @@ func (api *restAPI) saveTerm(c *gin.Context, r *restRequest, tax string, id int6
 	if v, ok := r.Str(c, "description"); ok {
 		t.Description = v
 	}
-	if v, ok := r.Int(c, "parent"); ok && tax == "category" {
+	if v, ok := r.Int(c, "parent"); ok && restHierarchicalTax(tax) {
 		// WP_REST_Terms_Controller: an unknown parent is a 400, not a foreign-key 500.
 		if v != 0 {
 			if par, err := s.store.GetTerm(c, v); err != nil || par.Taxonomy != tax {

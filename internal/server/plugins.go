@@ -1060,6 +1060,9 @@ func (s *Server) pluginsScreen(c *gin.Context) {
 		notices = append(notices, notice{Type: "success", Message: "Plugin activated.", Dismissible: true})
 	case c.Query("deactivate") == "true":
 		notices = append(notices, notice{Type: "success", Message: "Plugin deactivated.", Dismissible: true})
+		if n := s.acfgoOffNotice(c); n != nil {
+			notices = append(notices, *n)
+		}
 	case c.Query("activate-multi") != "":
 		notices = append(notices, notice{Type: "success", Message: "Selected plugins activated.", Dismissible: true})
 	case c.Query("deactivate-multi") != "":
@@ -1185,7 +1188,11 @@ func (s *Server) pluginAction(c *gin.Context, action, slug string) {
 			fail(err)
 			return
 		}
-		c.Redirect(http.StatusFound, "/wp-admin/plugins?"+action+"=true")
+		off := ""
+		if action == "deactivate" && len(s.acfgoPostTypes(c))+len(s.acfgoTaxonomies(c)) > 0 {
+			off = "&acf-types=off" // the Plugins screen names what left the site with it
+		}
+		c.Redirect(http.StatusFound, "/wp-admin/plugins?"+action+"=true"+off)
 		return
 	case golylangSlug:
 		if err := s.golylangSwitch(c, action == "activate"); err != nil {

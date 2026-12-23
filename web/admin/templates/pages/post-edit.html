@@ -149,7 +149,8 @@
 	</div>
 	{{template "edit-postbox-end"}}
 	{{.PluginBoxes}}
-
+	{{range .TaxFields}}{{template "edit-taxonomy-box" dict "T" . "Class" (index $.Data.BoxClass .BoxID)}}
+	{{end}}
 	{{if eq $p.Type "post"}}
 	{{template "edit-postbox-start" dict "ID" "formatdiv" "Title" "Format" "Class" (index .BoxClass "formatdiv")}}
 		<div id="post-formats-select">
@@ -187,7 +188,7 @@
 		{{.Thumbnail}}
 	{{template "edit-postbox-end"}}
 	{{else}}
-	{{template "edit-postbox-start" dict "ID" "pageparentdiv" "Title" "Page Attributes" "Class" (index .BoxClass "pageparentdiv")}}
+	{{if .HasParent}}{{template "edit-postbox-start" dict "ID" "pageparentdiv" "Title" "Page Attributes" "Class" (index .BoxClass "pageparentdiv")}}
 		<p class="post-attributes-label-wrapper parent-id-label-wrapper"><label class="post-attributes-label" for="parent_id">Parent</label></p>
 		<select name="parent_id" id="parent_id">
 			<option value="">(no parent)</option>
@@ -201,7 +202,7 @@
 		<p class="post-attributes-label-wrapper menu-order-label-wrapper"><label class="post-attributes-label" for="menu_order">Order</label></p>
 		<input name="menu_order" type="text" size="4" id="menu_order" value="{{$p.MenuOrder}}" />
 		<p class="post-attributes-help-text">Need help? Use the Help tab above the screen title.</p>
-	{{template "edit-postbox-end"}}
+	{{template "edit-postbox-end"}}{{end}}
 	{{template "edit-postbox-start" dict "ID" "postimagediv" "Title" "Featured image" "Class" (index .BoxClass "postimagediv")}}
 		{{.Thumbnail}}
 	{{template "edit-postbox-end"}}
@@ -283,7 +284,7 @@
 	{{template "edit-postbox-start" dict "ID" "authordiv" "Title" "Author" "Class" (index .BoxClass "authordiv")}}
 		<label class="screen-reader-text" for="post_author_override">Author</label>
 		<select name="post_author_override" id="post_author_override">
-			{{range .Authors}}<option value="{{.ID}}"{{if eq .ID $p.AuthorID}} selected="selected"{{end}}>{{.DisplayName}} ({{.Login}})</option>{{end}}
+			{{range .Authors}}<option value="{{.ID}}"{{if eq .ID $p.AuthorID}} selected="selected"{{end}} translate="no">{{.DisplayName}} ({{.Login}})</option>{{end}}
 		</select>
 	{{template "edit-postbox-end"}}
 	{{end}}
@@ -300,6 +301,30 @@
 </form>
 </div>
 {{end}}{{template "admin-footer" .}}{{end}}
+
+{{/* The box of a Custom Fields taxonomy: a check list, or names between commas (acfgo_taxonomies.go). */}}
+{{define "edit-taxonomy-box"}}{{with .T}}{{$tax := .Tax}}{{$checked := .Checked}}<div id="{{.BoxID}}" class="postbox{{$.Class}}">
+<div class="postbox-header"><h2 class="hndle ui-sortable-handle"{{if .Own}} translate="no"{{end}}>{{.Label}}</h2>
+<div class="handle-actions hide-if-no-js"><button type="button" class="handlediv" aria-expanded="true"><span class="screen-reader-text">Toggle panel: {{.Label}}</span><span class="toggle-indicator" aria-hidden="true"></span></button></div></div>
+<div class="inside">
+	{{if .Hierarchical}}<div id="taxonomy-{{$tax}}" class="categorydiv">
+		<div id="{{$tax}}-all" class="tabs-panel">
+			<input type="hidden" name="tax_input[{{$tax}}][]" value="0" />
+			<ul id="{{$tax}}checklist" data-wp-lists="list:{{$tax}}" class="categorychecklist form-no-clear">
+			{{range .Terms}}<li id="{{$tax}}-{{.ID}}"><label class="selectit">{{repeat "&nbsp;&nbsp;&nbsp;" .Depth | safe}}<input value="{{.ID}}" type="checkbox" name="tax_input[{{$tax}}][]" id="in-{{$tax}}-{{.ID}}"{{if index $checked .ID}} checked="checked"{{end}} /> <span translate="no">{{.Name}}</span></label></li>
+			{{end}}</ul>
+		</div>
+		<div id="{{$tax}}-adder" class="wp-hidden-children"><a href="{{.AddURL}}" class="taxonomy-add-new">+ {{.AddLabel}}</a></div>
+	</div>{{else}}<div class="tagsdiv" id="{{$tax}}">
+		<div class="jaxtag">
+			<div class="ajaxtag hide-if-no-js">
+				<label class="screen-reader-text" for="new-tag-{{$tax}}">{{.AddLabel}}</label>
+				<input type="text" id="new-tag-{{$tax}}" name="tax_input[{{$tax}}]" class="newtag form-input-tip" size="16" autocomplete="off" value="{{.Names}}" style="width: 100%;" aria-describedby="new-tag-{{$tax}}-desc" />
+			</div>
+			<p class="howto" id="new-tag-{{$tax}}-desc">{{.Help}}</p>
+		</div>
+	</div>{{end}}
+</div></div>{{end}}{{end}}
 
 {{define "edit-postbox-start"}}<div id="{{.ID}}" class="postbox{{.Class}}">
 <div class="postbox-header"><h2 class="hndle ui-sortable-handle">{{.Title}}</h2>

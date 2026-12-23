@@ -325,6 +325,9 @@ func (s *Server) optionsSave(c *gin.Context) {
 	s.purgeAll(c)
 	if _, ok := values["WPLANG"]; ok {
 		s.syncSearchStemAsync() // the search stemmer follows the site language
+		if s.acfgoOn() {
+			s.acfgoRegisterTypes(c) // and so do the generated labels of custom types
+		}
 	}
 	target := "/wp-admin/options-" + page + "?settings-updated=true"
 	if langFailed {

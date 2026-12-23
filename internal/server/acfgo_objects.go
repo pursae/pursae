@@ -4,11 +4,15 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"html/template"
 	"log"
 	"sort"
 	"strings"
 	"sync"
 	"time"
+	"unicode"
+
+	"github.com/gin-gonic/gin"
 
 	"wpgo/internal/wp"
 )
@@ -45,7 +49,8 @@ type acfgoPostTypeDef struct {
 	Labels               map[string]string
 	MenuPosition         float64
 	Public, Hierarchical bool
-	ShowUI, ShowInREST   bool
+	ShowUI, ShowInMenu   bool
+	ShowInREST           bool
 	RestBase             string
 	Supports             []string
 	DeleteWithUser       *bool // nil = the WordPress default (delete when the type supports author)
@@ -67,7 +72,10 @@ type acfgoTaxonomyDef struct {
 	Labels               map[string]string
 	ObjectTypes          []string
 	Public, Hierarchical bool
-	ShowUI, ShowInREST   bool
+	ShowUI, ShowInMenu   bool
+	ShowInREST           bool
+	ShowAdminColumn      bool // a column in the lists of its post types
+	ShowInQuickEdit      bool
 	RestBase             string
 	Slug                 string // rewrite slug of the term archives; "" = no pretty permalinks
 }
@@ -125,6 +133,9 @@ func (s *Server) acfgoItems(ctx context.Context, typ string, withTrash bool) []*
 		_ = json.Unmarshal([]byte(content), &it.Data)
 		if it.Data == nil {
 			it.Data = map[string]any{}
+		}
+		if typ == acfgoPostType || typ == acfgoTaxType {
+			acfgoRepairMenuFlags(it.Data)
 		}
 		out = append(out, it)
 	}
@@ -190,6 +201,32 @@ func (s *Server) acfgoSetObjectStatus(ctx context.Context, it *acfgoItem, status
 	return s.acfgoSaveObject(ctx, it.Type, it.Data)
 }
 
+// acfgoRepairMenuFlags undoes what the form did up to 0.8.9: it stored show_ui and show_in_menu as
+// off whatever was ticked, so a new content type never got its menu. An item that has both off and
+// none of the keys the form writes since then (rewrite.permalink_rewrite, which ACF's own exports
+// carry too) was saved by that form, not switched off by anyone.
+func acfgoRepairMenuFlags(d map[string]any) {
+	ui, hasUI := d["show_ui"]
+	menu, hasMenu := d["show_in_menu"]
+	rw, _ := d["rewrite"].(map[string]any)
+	if _, set := rw["permalink_rewrite"]; rw == nil || set || !hasUI || !hasMenu || acfgoBool(ui) || acfgoBool(menu) {
+		return
+	}
+	d["show_ui"], d["show_in_menu"] = true, true
+}
+
+// acfgoShowInMenu reads show_in_menu: on when missing, and on for the menu slug ACF allows there.
+func acfgoShowInMenu(d map[string]any) bool {
+	v, ok := d["show_in_menu"]
+	if !ok {
+		return true
+	}
+	if str, isStr := v.(string); isStr && str != "" && str != "0" && str != "false" {
+		return true
+	}
+	return acfgoBool(v)
+}
+
 // Definitions ---------------------------------------------------------------------------------
 
 func acfgoStrMap(v any) map[string]string {
@@ -224,6 +261,7 @@ func acfgoPostTypeFrom(d map[string]any) *acfgoPostTypeDef {
 	if v, ok := d["show_ui"]; ok {
 		pt.ShowUI = acfgoBool(v)
 	}
+	pt.ShowInMenu = pt.ShowUI && acfgoShowInMenu(d)
 	if v, ok := d["show_in_rest"]; ok {
 		pt.ShowInREST = acfgoBool(v)
 	}
@@ -258,6 +296,12 @@ func acfgoTaxonomyFrom(d map[string]any) *acfgoTaxonomyDef {
 		Public: acfgoBool(d["public"]), Hierarchical: acfgoBool(d["hierarchical"]), ShowUI: true, ShowInREST: true, RestBase: acfgoStr(d["rest_base"])}
 	if v, ok := d["show_ui"]; ok {
 		tx.ShowUI = acfgoBool(v)
+	}
+	tx.ShowInMenu = tx.ShowUI && acfgoShowInMenu(d)
+	tx.ShowAdminColumn = acfgoBool(d["show_admin_column"])
+	tx.ShowInQuickEdit = tx.ShowUI
+	if v, ok := d["show_in_quick_edit"]; ok {
+		tx.ShowInQuickEdit = acfgoBool(v)
 	}
 	if v, ok := d["show_in_rest"]; ok {
 		tx.ShowInREST = acfgoBool(v)
@@ -330,6 +374,7 @@ func (s *Server) acfgoPostTypes(ctx context.Context) []*acfgoPostTypeDef {
 		if it.Active() {
 			// A reserved key (an import is not checked like the form) never replaces a core type.
 			if pt := acfgoPostTypeFrom(it.Data); pt.Name != "" && !acfgoReservedTypes[pt.Name] {
+				s.acfgoSiteLabels(ctx, false, pt.Labels)
 				out = append(out, pt)
 			}
 		}
@@ -342,6 +387,7 @@ func (s *Server) acfgoTaxonomies(ctx context.Context) []*acfgoTaxonomyDef {
 	for _, it := range s.acfgoItems(ctx, acfgoTaxType, false) {
 		if it.Active() {
 			if tx := acfgoTaxonomyFrom(it.Data); tx.Name != "" && !acfgoReservedTypes[tx.Name] {
+				s.acfgoSiteLabels(ctx, true, tx.Labels)
 				out = append(out, tx)
 			}
 		}
@@ -428,6 +474,26 @@ func (s *Server) acfgoRegisterTypes(ctx context.Context) {
 	acfgoRegistry.Unlock()
 }
 
+// acfgoOffNotice tells, after Custom Fields was deactivated, which content types and taxonomies are no
+// longer on the site; nil when there are none.
+func (s *Server) acfgoOffNotice(c *gin.Context) *notice {
+	if c.Query("acf-types") != "off" || s.acfgoOn() {
+		return nil
+	}
+	var names []string
+	for _, pt := range s.acfgoPostTypes(c) {
+		names = append(names, template.HTMLEscapeString(pt.label("name")))
+	}
+	for _, tx := range s.acfgoTaxonomies(c) {
+		names = append(names, template.HTMLEscapeString(tx.label("name")))
+	}
+	if len(names) == 0 {
+		return nil
+	}
+	return &notice{Type: "warning", Dismissible: true, Message: template.HTML("These content types and taxonomies came from Pursae Custom Fields, so their pages and menus are off now: " +
+		`<strong translate="no">` + strings.Join(names, ", ") + "</strong>. Nothing was deleted: their entries and terms come back when you activate the plugin again.")}
+}
+
 // acfgoTypeLabels is labelsFor for a post type registered in ACF › Post Types.
 func acfgoTypeLabels(typ string) (typeLabels, bool) {
 	acfgoRegistry.RLock()
@@ -464,6 +530,18 @@ func acfgoIsPostType(typ string) bool {
 	return acfgoRegistry.types[typ] != nil
 }
 
+// hierarchicalPostType reports whether the entries of a type have parents: pages, and the types of Custom
+// Fields that say so.
+func hierarchicalPostType(typ string) bool {
+	if typ == "page" {
+		return true
+	}
+	acfgoRegistry.RLock()
+	defer acfgoRegistry.RUnlock()
+	pt := acfgoRegistry.types[typ]
+	return pt != nil && pt.Hierarchical
+}
+
 // acfgoTypeSupports is what a custom post type supports (post_type_supports()); ok is false for other types.
 func acfgoTypeSupports(typ string) (supports map[string]bool, ok bool) {
 	acfgoRegistry.RLock()
@@ -478,6 +556,48 @@ func acfgoTypeSupports(typ string) (supports map[string]bool, ok bool) {
 	}
 	return supports, true
 }
+
+// acfgoSiteLabels puts the labels nobody typed (the generated ones, stored in English like Advanced Custom
+// Fields does) into the site's language: "All Etkinlikler" is "Tüm Etkinlikler" on a Turkish site.
+func (s *Server) acfgoSiteLabels(ctx context.Context, isTax bool, labels map[string]string) {
+	loc := s.siteLocale()
+	if loc == "" || strings.HasPrefix(loc, "en_") {
+		return
+	}
+	name, singular := labels["name"], defaultStr(labels["singular_name"], labels["name"])
+	own := map[string]any{}
+	for k, v := range acfgoGenerateLabels(isTax, "\x01", "\x02") { // the two names as marks: "All \x02"
+		msg := acfgoStr(v)
+		mark := "\x01"
+		if strings.Contains(msg, "\x02") {
+			mark = "\x02"
+		}
+		if msg == mark {
+			continue
+		}
+		msgid := strings.Replace(msg, mark, "%s", 1)
+		tr := s.packGettext(ctx, msgid)
+		if tr == msgid || strings.Count(tr, "%s") != 1 {
+			continue
+		}
+		word := map[string]string{"\x01": singular, "\x02": name}[mark]
+		if low := !strings.HasPrefix(tr, "%s") && acfgoLowerLabels[k]; low && !strings.HasPrefix(loc, "de") {
+			if word = strings.ToLower(word); strings.HasPrefix(loc, "tr") || strings.HasPrefix(loc, "az") {
+				word = strings.ToLowerSpecial(unicode.TurkishCase, map[string]string{"\x01": singular, "\x02": name}[mark])
+			}
+		}
+		own[k] = strings.Replace(tr, "%s", word, 1)
+	}
+	for k, en := range acfgoGenerateLabels(isTax, singular, name) {
+		if tr := acfgoStr(own[k]); tr != "" && (labels[k] == "" || labels[k] == acfgoStr(en)) {
+			labels[k] = tr
+		}
+	}
+}
+
+// acfgoLowerLabels are the generated labels with the name in lower case inside the sentence.
+var acfgoLowerLabels = map[string]bool{"separate_items_with_commas": true, "add_or_remove_items": true, "choose_from_most_used": true, "not_found": true, "no_terms": true,
+	"back_to_items": true, "item_link_description": true, "not_found_in_trash": true, "insert_into_item": true, "uploaded_to_this_item": true, "filter_items_list": true, "filter_by_date": true}
 
 // acfgoGenerateLabels fills every label of a post type or taxonomy from singular and plural,
 // like ACF's label generator.

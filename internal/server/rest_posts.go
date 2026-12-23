@@ -155,9 +155,11 @@ func (s *Server) restPost(c *gin.Context, p *store.Post, ctxName string) map[str
 		out["categories"] = termIDs(s.postTerms(ctx, p.ID, "category"))
 		out["tags"] = termIDs(s.postTerms(ctx, p.ID, "post_tag"))
 	}
-	if p.Type == "page" {
+	if hierarchicalPostType(p.Type) {
 		out["parent"] = p.ParentID
 		out["menu_order"] = p.MenuOrder
+	}
+	if p.Type == "page" {
 		if tpl, _ := p.Meta["_wp_page_template"].(string); tpl != "default" {
 			out["template"] = tpl
 		}
@@ -168,6 +170,10 @@ func (s *Server) restPost(c *gin.Context, p *store.Post, ctxName string) map[str
 		// (WP_REST_Blocks_Controller::filter_response_by_context()).
 		out["wp_pattern_sync_status"] = metaString(p.Meta, "wp_pattern_sync_status")
 		out["wp_pattern_category"] = termIDs(s.postTerms(c.Request.Context(), p.ID, "wp_pattern_category"))
+	}
+	taxes := s.rest.acfgoRESTTaxesFor(p.Type) // the taxonomies of Custom Fields: term ids under their REST base
+	for _, tx := range taxes {
+		out[tx.RestBase] = termIDs(s.postTerms(c.Request.Context(), p.ID, tx.Name))
 	}
 	s.golylangRESTFields(c, pllPost, p.ID, p.Type, out) // Golylang: lang and translations
 	if ctxName == "edit" {
@@ -228,6 +234,13 @@ func (s *Server) restPost(c *gin.Context, p *store.Post, ctxName string) map[str
 			{"taxonomy": "wp_pattern_category", "embeddable": true, "href": home + "/wp-json/wp/v2/wp_pattern_category?post=" + itoa64(p.ID)},
 		}
 	}
+	if len(taxes) > 0 {
+		list, _ := extra["wp:term"].([]map[string]any)
+		for _, tx := range taxes {
+			list = append(list, map[string]any{"taxonomy": tx.Name, "embeddable": true, "href": home + "/wp-json/wp/v2/" + tx.RestBase + "?post=" + itoa64(p.ID)})
+		}
+		extra["wp:term"] = list
+	}
 	if ctxName == "edit" && u != nil {
 		plural := "posts"
 		switch p.Type {
@@ -261,6 +274,14 @@ func (s *Server) restPost(c *gin.Context, p *store.Post, ctxName string) map[str
 				extra["wp:action-assign-categories"] = []map[string]any{{"href": self}}
 				extra["wp:action-create-tags"] = []map[string]any{{"href": self}}
 				extra["wp:action-assign-tags"] = []map[string]any{{"href": self}}
+			}
+		}
+		for _, tx := range taxes {
+			if restCanCreateTerm(u, tx.Name) {
+				extra["wp:action-create-"+tx.RestBase] = []map[string]any{{"href": self}}
+			}
+			if u.Can("edit_posts", nil) {
+				extra["wp:action-assign-"+tx.RestBase] = []map[string]any{{"href": self}}
 			}
 		}
 	}
@@ -428,6 +449,14 @@ func (api *restAPI) embedPost(c *gin.Context, p *store.Post, item map[string]any
 		}
 		emb["wp:term"] = []any{pc}
 	}
+	for _, tx := range api.acfgoRESTTaxesFor(p.Type) {
+		list, _ := emb["wp:term"].([]any)
+		terms := []any{}
+		for _, t := range api.s.postTerms(ctx, p.ID, tx.Name) {
+			terms = append(terms, api.s.restTerm(c, t, "embed"))
+		}
+		emb["wp:term"] = append(list, any(terms))
+	}
 	item["_embedded"] = emb
 	return item
 }
@@ -476,7 +505,7 @@ func (api *restAPI) listPosts(c *gin.Context, r *restRequest, typ string) {
 		q.ExcludeID = ids
 	}
 	q.ExcludeID = append(q.ExcludeID, s.gooListingExclude(withPluginUser(c.Request.Context(), u), gooPostListingKind(c.Query("search")))...) // Goocommerce Memberships
-	if !restCollectionFilters(c, r, s.loc(), &q) {
+	if !restCollectionFilters(c, r, s.loc(), &q, api.acfgoRESTTaxesFor(typ)...) {
 		return
 	}
 	if typ == "wp_block" { // the wp_pattern_category taxonomy's collection parameters
@@ -540,8 +569,9 @@ func (api *restAPI) listPosts(c *gin.Context, r *restRequest, typ string) {
 // restCollectionFilters reads the WP_REST_Posts_Controller collection parameters that map to SQL
 // (author, author_exclude, parent, parent_exclude, slug, categories/tags with *_exclude and
 // tax_relation, after/before, modified_after/modified_before, offset) into q. It answers
-// 400 rest_invalid_param and returns false for a malformed value.
-func restCollectionFilters(c *gin.Context, r *restRequest, loc *time.Location, q *store.PostQuery) bool {
+// 400 rest_invalid_param and returns false for a malformed value. taxes are the type's taxonomies of
+// Custom Fields, filtered by their REST base like categories and tags.
+func restCollectionFilters(c *gin.Context, r *restRequest, loc *time.Location, q *store.PostQuery, taxes ...*acfgoTaxonomyDef) bool {
 	invalid := func(param, msg string) bool {
 		restErr(c, http.StatusBadRequest, "rest_invalid_param", "Invalid parameter(s): "+param,
 			map[string]any{"params": map[string]string{param: msg}})
@@ -570,7 +600,13 @@ func restCollectionFilters(c *gin.Context, r *restRequest, loc *time.Location, q
 			q.Slugs = append(q.Slugs, wp.SanitizeTitle(sl))
 		}
 	}
-	for _, tax := range []string{"categories", "tags"} {
+	bases := []string{"categories", "tags"}
+	for _, tx := range taxes {
+		if !slices.Contains(bases, tx.RestBase) {
+			bases = append(bases, tx.RestBase)
+		}
+	}
+	for _, tax := range bases {
 		if ids, ok := r.IDs(c, tax); ok && len(ids) > 0 {
 			q.TermClauses = append(q.TermClauses, store.TermClause{IDs: ids})
 		}
@@ -610,14 +646,18 @@ func restCollectionFilters(c *gin.Context, r *restRequest, loc *time.Location, q
 }
 
 // restPostTaxonomies are the taxonomy fields of a wp/v2 post type's writes: REST field → taxonomy.
-func restPostTaxonomies(typ string) map[string]string {
+func (api *restAPI) restPostTaxonomies(typ string) map[string]string {
+	out := map[string]string{}
 	switch typ {
 	case "post":
-		return map[string]string{"categories": "category", "tags": "post_tag"}
+		out["categories"], out["tags"] = "category", "post_tag"
 	case "wp_block":
-		return map[string]string{"wp_pattern_category": "wp_pattern_category"}
+		out["wp_pattern_category"] = "wp_pattern_category"
 	}
-	return nil
+	for _, tx := range api.acfgoRESTTaxesFor(typ) { // the taxonomies of Custom Fields
+		out[tx.RestBase] = tx.Name
+	}
+	return out
 }
 
 // restPostTerms reads the taxonomy fields of a post write as taxonomy → term IDs, before anything is
@@ -626,7 +666,7 @@ func restPostTaxonomies(typ string) map[string]string {
 // exist are skipped, as in WordPress; a list in which none exists is refused for the same reason.
 func (api *restAPI) restPostTerms(c *gin.Context, r *restRequest, typ string) (map[string][]int64, bool) {
 	out, bad := map[string][]int64{}, map[string]string{}
-	for field, tax := range restPostTaxonomies(typ) {
+	for field, tax := range api.restPostTaxonomies(typ) {
 		ids, sent, problem := r.idList(c, field)
 		if !sent {
 			continue
@@ -744,7 +784,7 @@ func (api *restAPI) savePost(c *gin.Context, r *restRequest, typ string, id int6
 		}
 		p.FeaturedMediaID = v
 	}
-	if v, ok := r.Int(c, "parent"); ok && typ == "page" {
+	if v, ok := r.Int(c, "parent"); ok && hierarchicalPostType(typ) {
 		if v != 0 {
 			if _, err := s.store.GetPost(c, v); err != nil {
 				restErr(c, http.StatusBadRequest, "rest_post_invalid_id", "Invalid post parent ID.")

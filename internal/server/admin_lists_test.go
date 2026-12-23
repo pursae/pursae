@@ -352,9 +352,9 @@ func TestRevisionsAndEditorMetaboxes(t *testing.T) {
 
 	// revision.php: the diff of the latest revision against the one before it.
 	_, rev, _ := get(t, c, base+"/wp-admin/revision?revision="+latest)
-	for _, want := range []string{`Compare Revisions of &#8220;<a href="/wp-admin/post?post=` + id + `&amp;action=edit">Draft three</a>&#8221;`, `&larr; Go to editor`,
+	for _, want := range []string{`Compare Revisions of &#8220;<a href="/wp-admin/post?post=` + id + `&amp;action=edit" translate="no">Draft three</a>&#8221;`, `&larr; Go to editor`,
 		`<table class="diff is-split-view">`, `<td class="diff-deletedline">`, `<td class="diff-addedline">`, `<td class="diff-context">`, `<del>two</del>`, `<ins>three</ins>`,
-		`<h3>Title</h3>`, `<h3>Content</h3>`, `Current Revision by <span class="author-name">admin</span>`, `disabled="disabled" class="restore-revision button button-primary"`} {
+		`<h3>Title</h3>`, `<h3>Content</h3>`, `Current Revision by <span class="author-name" translate="no">admin</span>`, `disabled="disabled" class="restore-revision button button-primary"`} {
 		if !strings.Contains(rev, want) {
 			t.Errorf("revision.php misses %q", want)
 		}

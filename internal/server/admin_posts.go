@@ -73,6 +73,7 @@ type postRow struct {
 	TranslateURL         string // "Translate visually" (golylang_visual.go)
 	Excerpt              string // shown in the Extended view
 	Inline               inlineData
+	TaxCols              []taxColumn     // cells of the taxonomies of Custom Fields (acfgo_taxonomies.go)
 	PluginCols           []template.HTML // cells of plugin columns (Golylang's languages), before Comments
 	Thumb                string          // Pursae Modern: the featured image's small variant (postThumbs)
 }
@@ -83,6 +84,7 @@ type inlineData struct {
 	JJ, MM, AA, HH, MN, SS                            string
 	Password, Parent, Template, MenuOrder             string
 	Categories, Tags, Sticky, Format                  string
+	Taxes                                             []acfgoTaxInline // taxonomies of Custom Fields
 }
 
 type postsListData struct {
@@ -112,6 +114,8 @@ type postsListData struct {
 	Sticky        bool // the "Sticky" view
 	ColCount      int  // visible columns, for the inline editor's colspan
 
+	TaxHeads    []taxColumn     // headers of the taxonomy columns of Custom Fields
+	TaxFields   []acfgoTaxField // their fields in Quick Edit and Bulk Edit
 	PluginHeads []template.HTML // headers of plugin columns (Golylang's languages), before Comments
 	Thumbs      bool            // Pursae Modern: rows start with a featured-image tile (postThumbs)
 	BulkExtra   []pllBulkOption // bulk actions of Pursae Multi Language ("Translate to…", XLIFF export)
@@ -143,6 +147,7 @@ func postListColumns(typ string) []screenColumn {
 	if typ == "post" {
 		cols = append(cols, screenColumn{"categories", "Categories"}, screenColumn{"tags", "Tags"})
 	}
+	cols = append(cols, acfgoTaxColumns(typ)...)
 	return append(cols, screenColumn{"comments", "Comments"}, screenColumn{"date", "Date"})
 }
 
@@ -286,6 +291,7 @@ func (s *Server) postsList(c *gin.Context) {
 			}
 		}
 	}
+	s.acfgoListFilter(c, typ, &q)                 // Custom Fields: ?genre=jazz
 	seoFilter := s.seogoListFilter(c, typ, &q)    // Pursae SEO: "No focus keyphrase", "SEO: Needs improvement" …
 	pllFilter := s.golylangListFilter(c, typ, &q) // Pursae Multi Language: "Untranslated", "Outdated translations"
 	// Rows print titles and meta; only the Extended view of posts shows an excerpt (from the body when the
@@ -398,7 +404,7 @@ func (s *Server) inlineEditData(c *gin.Context, d *postsListData) {
 	d.CanOthers = u.Can("edit_others_"+typ+"s", nil)
 	if typ == "post" {
 		d.Categories, _ = s.store.HierarchicalTerms(ctx, "category", false)
-	} else {
+	} else if typ == "page" {
 		d.Pages, _, _ = s.store.QueryPosts(ctx, store.PostQuery{Types: []string{"page"}, Statuses: []string{"publish", "private", "draft", "pending", "future"},
 			OrderBy: "menu_order", Order: "asc", PerPage: -1, NoContent: true}) // the Quick Edit parent select: titles only
 		d.Templates = s.pageTemplates()
@@ -411,6 +417,7 @@ func (s *Server) inlineEditData(c *gin.Context, d *postsListData) {
 	if d.CanOthers {
 		d.Authors, _ = s.store.Authors(ctx)
 	}
+	d.TaxFields = s.acfgoTaxFields(ctx, typ, nil, true)
 	d.ColCount = 2 // cb + title
 	for _, col := range postListColumns(typ) {
 		if !d.Hidden[col.ID] {
@@ -434,6 +441,11 @@ func (s *Server) postRows(c *gin.Context, d *postsListData, posts []*store.Post,
 	authors, _ := s.store.UserNames(ctx, authorIDs)
 	cats, _ := s.store.TermsForPosts(ctx, ids, "category")
 	tags, _ := s.store.TermsForPosts(ctx, ids, "post_tag")
+	taxes, allTerms := acfgoTaxesFor(typ), map[int64][]*store.Term{} // the taxonomies of Custom Fields
+	if len(taxes) > 0 {
+		allTerms, _ = s.store.TermsForPosts(ctx, ids, "")
+		d.TaxHeads = acfgoTaxHeads(typ, d.Hidden)
+	}
 	loc := s.loc()
 	frontID := int64(s.settings.Int("page_on_front"))
 	postsPageID := int64(s.settings.Int("page_for_posts"))
@@ -508,6 +520,7 @@ func (s *Server) postRows(c *gin.Context, d *postsListData, posts []*store.Post,
 		}
 		r.Categories = termLinksHTML(cats[p.ID], "/wp-admin/edit?category_name=")
 		r.Tags = termLinksHTML(tags[p.ID], "/wp-admin/edit?tag=")
+		acfgoTaxRow(&r, typ, taxes, allTerms[p.ID], d.Hidden)
 
 		t := p.Date().In(loc)
 		stamp := wp.FormatDate(t, "Y/m/d") + " at " + wp.FormatDate(t, "g:i a")
@@ -1016,6 +1029,7 @@ func (s *Server) bulkEditPosts(c *gin.Context, typ string) {
 				_ = s.store.SetPostTerms(ctx, p.ID, "post_tag", ids)
 			}
 		}
+		s.acfgoSaveTaxInput(c, p, q, true) // the taxonomies of Custom Fields
 		s.afterPostSave(ctx, p)
 		updated++
 	}
@@ -1136,6 +1150,7 @@ func (s *Server) inlineSave(c *gin.Context) {
 		tagIDs := s.postTermIDsByNames(ctx, p, "post_tag", strings.Split(c.PostForm("tax_input[post_tag]"), ","))
 		_ = s.store.SetPostTerms(ctx, p.ID, "post_tag", tagIDs)
 	}
+	s.acfgoSaveTaxInput(c, p, c.Request.PostForm, false) // the taxonomies of Custom Fields
 	s.afterPostSave(ctx, p)
 	p, _ = s.store.GetPost(ctx, p.ID)
 	// Pages show their depth in the tree like the list does.
@@ -1418,8 +1433,10 @@ type editData struct {
 	Categories   []*store.Term
 	Checked      map[int64]bool
 	TagNames     string
+	TaxFields    []acfgoTaxField // boxes of the taxonomies of Custom Fields
 	Authors      []*store.User
 	Pages        []*store.Post
+	HasParent    bool // Page Attributes: pages and hierarchical custom types
 	CanPublish   bool
 	CanAuthor    bool
 	Permalink    string
@@ -1526,9 +1543,10 @@ func editBoxes(typ string, revisions, author bool) []screenColumn {
 	var boxes []screenColumn
 	if typ == "post" {
 		boxes = append(boxes, screenColumn{"formatdiv", "Format"}, screenColumn{"categorydiv", "Categories"}, screenColumn{"tagsdiv-post_tag", "Tags"})
-	} else {
+	} else if hierarchicalPostType(typ) {
 		boxes = append(boxes, screenColumn{"pageparentdiv", "Page Attributes"})
 	}
+	boxes = append(boxes, acfgoTaxBoxes(typ)...)
 	boxes = append(boxes, screenColumn{"postimagediv", "Featured image"})
 	if typ == "post" {
 		boxes = append(boxes, screenColumn{"postexcerpt", "Excerpt"}, screenColumn{"trackbacksdiv", "Send Trackbacks"})
@@ -1885,9 +1903,10 @@ func (s *Server) renderClassicEdit(c *gin.Context, p *store.Post, isNew bool) {
 			names = append(names, t.Name)
 		}
 		d.TagNames = strings.Join(names, ", ")
-	} else {
-		d.Pages, _, _ = s.store.QueryPosts(ctx, store.PostQuery{Types: []string{"page"}, Statuses: []string{"publish", "private", "draft", "pending", "future"}, ExcludeID: []int64{p.ID}, OrderBy: "title", Order: "asc", PerPage: -1, NoContent: true}) // the Parent select: titles only
+	} else if d.HasParent = hierarchicalPostType(p.Type); d.HasParent {
+		d.Pages, _, _ = s.store.QueryPosts(ctx, store.PostQuery{Types: []string{p.Type}, Statuses: []string{"publish", "private", "draft", "pending", "future"}, ExcludeID: []int64{p.ID}, OrderBy: "title", Order: "asc", PerPage: -1, NoContent: true}) // the Parent select: titles only
 	}
+	d.TaxFields = s.acfgoTaxFields(ctx, p.Type, p, false)
 	if d.CanAuthor {
 		d.Authors, _ = s.store.Authors(ctx)
 	}
@@ -2158,6 +2177,10 @@ func (s *Server) postSave(c *gin.Context) {
 	p.Slug = strings.TrimSpace(c.PostForm("post_name"))
 	p.CommentStatus = map[bool]string{true: "open", false: "closed"}[c.PostForm("comment_status") == "open"]
 	p.PingStatus = map[bool]string{true: "open", false: "closed"}[c.PostForm("ping_status") == "open"]
+	if _, sent := c.GetPostForm("parent_id"); sent && p.Type != "page" && hierarchicalPostType(p.Type) {
+		p.ParentID, _ = strconv.ParseInt(c.PostForm("parent_id"), 10, 64)
+		p.MenuOrder, _ = strconv.Atoi(c.PostForm("menu_order"))
+	}
 	if p.Type == "page" {
 		p.ParentID, _ = strconv.ParseInt(c.PostForm("parent_id"), 10, 64)
 		p.MenuOrder, _ = strconv.Atoi(c.PostForm("menu_order"))
@@ -2257,6 +2280,7 @@ func (s *Server) postSave(c *gin.Context) {
 		tagIDs := s.postTermIDsByNames(ctx, p, "post_tag", strings.Split(c.PostForm("tax_input[post_tag]"), ","))
 		_ = s.store.SetPostTerms(ctx, p.ID, "post_tag", tagIDs)
 	}
+	s.acfgoSaveTaxInput(c, p, c.Request.PostForm, false) // the taxonomies of Custom Fields
 
 	msg := "1"
 	switch {
