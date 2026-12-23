@@ -6,7 +6,7 @@
 				<legend>Screen elements</legend>
 				<p>Some screen elements can be shown or hidden by using the checkboxes. Expand or collapse the elements by clicking on their headings, and arrange them by dragging their headings or by clicking on the up and down arrows.</p>
 				<div class="metabox-prefs-container">
-					<label for="dashboard_site_health-hide"><input class="hide-postbox-tog" type="checkbox" id="dashboard_site_health-hide" checked="checked" />Site Health Status</label>
+					{{if $.User.Can "manage_options" nil}}<label for="dashboard_site_health-hide"><input class="hide-postbox-tog" type="checkbox" id="dashboard_site_health-hide" checked="checked" />Site Health Status</label>{{end}}
 					<label for="dashboard_right_now-hide"><input class="hide-postbox-tog" type="checkbox" id="dashboard_right_now-hide" checked="checked" />At a Glance</label>
 					<label for="dashboard_activity-hide"><input class="hide-postbox-tog" type="checkbox" id="dashboard_activity-hide" checked="checked" />Activity</label>
 					<label for="dashboard_quick_press-hide"><input class="hide-postbox-tog" type="checkbox" id="dashboard_quick_press-hide" checked="checked" /><span class="hide-if-no-js">Quick Draft</span> <span class="hide-if-js">Your Recent Drafts</span></label>
@@ -97,12 +97,12 @@
 			<div class="main">
 				<ul>
 					{{if .Posts}}<li class="post-count"><a href="/wp-admin/edit?post_type=post">{{plural .Posts "%s Post" "%s Posts"}}</a></li>{{end}}
-					{{if .Pages}}<li class="page-count"><a href="/wp-admin/edit?post_type=page">{{plural .Pages "%s Page" "%s Pages"}}</a></li>{{end}}
+					{{if .Pages}}<li class="page-count">{{if .Can.edit_pages}}<a href="/wp-admin/edit?post_type=page">{{plural .Pages "%s Page" "%s Pages"}}</a>{{else}}<span>{{plural .Pages "%s Page" "%s Pages"}}</span>{{end}}</li>{{end}}
 					{{if .Comments}}<li class="comment-count"><a href="/wp-admin/edit-comments">{{plural .Comments "%s Comment" "%s Comments"}}</a></li>{{end}}
 					<li class="comment-mod-count{{if not .Pending}} hidden{{end}}"><a href="/wp-admin/edit-comments?comment_status=moderated" class="comments-in-moderation-text">{{plural .Pending "%s Comment in moderation" "%s Comments in moderation"}}</a></li>
 				</ul>
-				<p id="wp-version-message"><span id="wp-version">Pursae {{version}} running <a href="/wp-admin/themes">{{.ThemeName}}</a> theme.</span></p>
-				{{if .Discouraged}}<p class="search-engines-info"><a href="/wp-admin/options-reading">Search engines discouraged</a></p>{{end}}
+				<p id="wp-version-message"><span id="wp-version">Pursae {{version}} running {{if .Can.themes}}<a href="/wp-admin/themes">{{.ThemeName}}</a>{{else}}<span>{{.ThemeName}}</span>{{end}} theme.</span></p>
+				{{if and .Discouraged .Can.manage_options}}<p class="search-engines-info"><a href="/wp-admin/options-reading">Search engines discouraged</a></p>{{end}}
 			</div>
 		{{template "dashboard-postbox-end"}}{{end}}
 {{define "dw-dashboard_activity"}}{{template "dashboard-postbox-start" dict "ID" "dashboard_activity" "Title" "Activity" "Closed" (index .Closed "dashboard_activity")}}
@@ -113,7 +113,7 @@
 				</div>{{end}}
 				{{if .Published}}<div id="published-posts" class="activity-block">
 					<h3>Recently Published</h3>
-					<ul>{{range .Published}}<li><span>{{.When}}</span> <a href="{{.EditURL}}" aria-label="Edit &#8220;{{.Title}}&#8221;" translate="no">{{.Title}}</a></li>{{end}}</ul>
+					<ul>{{range .Published}}<li><span>{{.When}}</span> {{if .EditURL}}<a href="{{.EditURL}}" aria-label="Edit &#8220;{{.Title}}&#8221;" translate="no">{{.Title}}</a>{{else}}<a href="{{.ViewURL}}" translate="no">{{.Title}}</a>{{end}}</li>{{end}}</ul>
 				</div>{{end}}
 				{{if .RecentComments}}<div id="latest-comments" class="activity-block table-view-list">
 					<h3>Recent Comments</h3>
@@ -121,9 +121,9 @@
 					{{range .RecentComments}}<li id="comment-{{.ID}}" class="comment even thread-even depth-1 comment-item {{.Status}}">
 						<img alt="" src="{{.Avatar}}" class="avatar avatar-50 photo" height="50" width="50" loading="lazy" decoding="async"/>
 						<div class="dashboard-comment-wrap has-row-actions has-avatar">
-							<p class="comment-meta">From <cite class="comment-author">{{if .AuthorURL}}<a href="{{.AuthorURL}}" class="url" rel="ugc external nofollow" translate="no">{{.Author}}</a>{{else}}<span translate="no">{{.Author}}</span>{{end}}</cite> on <a href="{{.PostEditURL}}" translate="no">{{.PostTitle}}</a>{{if eq .Status "unapproved"}} <span class="approve">[Pending]</span>{{end}}</p>
+							<p class="comment-meta">From <cite class="comment-author">{{if .AuthorURL}}<a href="{{.AuthorURL}}" class="url" rel="ugc external nofollow" translate="no">{{.Author}}</a>{{else}}<span translate="no">{{.Author}}</span>{{end}}</cite> on <a href="{{if .PostEditURL}}{{.PostEditURL}}{{else}}{{.PostURL}}{{end}}" translate="no">{{.PostTitle}}</a>{{if eq .Status "unapproved"}} <span class="approve">[Pending]</span>{{end}}</p>
 							<blockquote><p translate="no">{{.Excerpt}}</p></blockquote>
-							<p class="row-actions"><span class="edit"><a href="/wp-admin/comment?action=editcomment&amp;c={{.ID}}" aria-label="Edit this comment">Edit</a></span><span class="view"> | <a class="comment-link" href="{{.Link}}">View</a></span></p>
+							<p class="row-actions">{{if $.Can.moderate}}<span class="edit"><a href="/wp-admin/comment?action=editcomment&amp;c={{.ID}}" aria-label="Edit this comment">Edit</a> | </span>{{end}}<span class="view"><a class="comment-link" href="{{.Link}}">View</a></span></p>
 						</div>
 					</li>{{end}}
 					</ul>
@@ -166,7 +166,8 @@
 {{define "dw-dashboard_primary"}}{{template "dashboard-postbox-start" dict "ID" "dashboard_primary" "Title" "Pursae News" "Closed" (index .Closed "dashboard_primary")}}
 			<div class="pursae-news">{{with .News}}
 				<div class="pursae-news-head">
-					<a class="pursae-news-title" href="{{.NotesURL}}"{{if .External}} target="_blank" rel="noopener noreferrer"{{end}} translate="no">Pursae {{.Version}}</a>{{if .Newer}}
+					{{if .NotesURL}}<a class="pursae-news-title" href="{{.NotesURL}}"{{if .External}} target="_blank" rel="noopener noreferrer"{{end}} translate="no">Pursae {{.Version}}</a>{{else}}<span class="pursae-news-title" translate="no">Pursae {{.Version}}</span>{{end}}{{if .Behind}}
+					<span class="pursae-news-badge">Up to date</span>{{else if .Newer}}
 					<span class="pursae-news-badge is-update">Update available</span>{{else if .Fresh}}
 					<span class="pursae-news-badge is-new">New</span>{{end}}
 				</div>{{if .Released}}
@@ -178,10 +179,10 @@
 				<p class="pursae-news-more">{{if eq .More 1}}1 more change{{else}}{{.More}} more changes{{end}}</p>{{end}}{{end}}{{else}}
 				<p class="pursae-news-empty">Release news from Pursae Hub appears here once this site has checked for updates.</p>{{end}}
 			</div>
-			<p class="community-events-footer pursae-news-footer">{{with .News}}
+			<p class="community-events-footer pursae-news-footer">{{with .News}}{{if .NotesURL}}
 				<a href="{{.NotesURL}}"{{if .External}} target="_blank" rel="noopener noreferrer"{{end}}>Read the full release notes{{if .External}}<span class="screen-reader-text"> (opens in a new tab)</span><span aria-hidden="true" class="dashicons dashicons-external"></span>{{end}}</a>
-				<span aria-hidden="true">|</span>{{end}}
-				<a href="/wp-admin/update-core">Updates</a>{{with .News}}{{if .CanUpdate}}
+				{{if $.Can.update_core}}<span aria-hidden="true">|</span>{{end}}{{end}}{{end}}
+				{{if .Can.update_core}}<a href="/wp-admin/update-core">Updates</a>{{end}}{{with .News}}{{if .CanUpdate}}
 				<a class="button button-primary button-small pursae-news-update" href="/wp-admin/update-core">Update now</a>{{end}}{{end}}
 			</p>
 		{{template "dashboard-postbox-end"}}{{end}}

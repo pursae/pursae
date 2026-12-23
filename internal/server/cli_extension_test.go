@@ -60,6 +60,13 @@ func TestFindPluginRowAlias(t *testing.T) {
 	if r, ok := findPluginRow(rows, "web-builder"); !ok || r.Slug != webbuilder.PluginSlug {
 		t.Errorf("web-builder alias not resolved: %v %v", r, ok)
 	}
+	if r, ok := findPluginRow(rows, "pursae-web-builder"); !ok || r.Slug != webbuilder.PluginSlug {
+		t.Errorf("visible name not resolved: %v %v", r, ok)
+	}
+	// An installed package that carries a visible name comes first.
+	if r, ok := findPluginRow([]pluginRow{{Slug: gooSlug}, {Slug: "pursae-commerce"}}, "pursae-commerce"); !ok || r.Slug != "pursae-commerce" {
+		t.Errorf("a package named pursae-commerce: %v %v", r, ok)
+	}
 	if _, ok := findPluginRow(rows, "nope"); ok {
 		t.Error("unknown slug found")
 	}

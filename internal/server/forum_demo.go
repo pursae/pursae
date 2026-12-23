@@ -524,7 +524,7 @@ func (s *Server) forumDemoMember(ctx context.Context, slug string, m forumDemoMe
 // site's own is kept and loses its demo mark, so the generic remover leaves it alone too. Members go
 // only when no post of any kind still names them as author (posts.author_id is ON DELETE SET NULL,
 // so deleting them would silently orphan the site's own content).
-func (s *Server) forumRemoveDemo(ctx context.Context, slug string) {
+func (s *Server) forumRemoveDemo(ctx context.Context, slug string, d *demoChanges, res *demoRemoval) {
 	ids := func(q string, args ...any) []int64 {
 		rows, err := s.store.Pool.Query(ctx, q, args...)
 		if err != nil {
@@ -542,6 +542,32 @@ func (s *Server) forumRemoveDemo(ctx context.Context, slug string) {
 	}
 	mark := `meta->>'` + demoMetaKey + `' = $1`
 	touched := map[int64]bool{} // forums to recount
+	keep := func(id int64) {
+		_ = s.demoUnmark(ctx, "posts", id)
+		if p, err := s.store.GetPost(ctx, id); err == nil {
+			res.Kept = append(res.Kept, demoKept{ID: id, Type: p.Type, Title: p.Title})
+		}
+	}
+	// A topic somebody else has answered, or whose text was changed, stays with the whole conversation.
+	for _, id := range ids(`SELECT id FROM posts WHERE type = 'topic' AND `+mark, slug) {
+		var parent int64
+		var answered bool
+		_ = s.store.Pool.QueryRow(ctx, `SELECT coalesce(t.parent_id, 0), EXISTS (SELECT 1 FROM posts r WHERE r.parent_id = t.id AND r.type = 'reply'
+			AND r.status <> 'trash' AND coalesce(r.meta->>$2, '') = '') FROM posts t WHERE t.id = $1`, id, demoMetaKey).Scan(&parent, &answered)
+		replies := ids(`SELECT id FROM posts WHERE type = 'reply' AND parent_id = $1`, id)
+		stays := answered || d.changed("post", id)
+		for _, r := range replies {
+			stays = stays || d.changed("post", r)
+		}
+		if !stays {
+			continue
+		}
+		keep(id)
+		for _, r := range replies {
+			_ = s.demoUnmark(ctx, "posts", r)
+		}
+		touched[parent] = true
+	}
 	for _, id := range ids(`SELECT DISTINCT coalesce(parent_id,0) FROM posts WHERE type = 'topic' AND `+mark, slug) {
 		touched[id] = true
 	}
@@ -556,8 +582,8 @@ func (s *Server) forumRemoveDemo(ctx context.Context, slug string) {
 		for _, id := range ids(`SELECT id FROM posts WHERE type = 'forum' AND `+mark+` AND `+cond, slug) {
 			var held bool
 			_ = s.store.Pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM posts WHERE parent_id = $1 AND type IN ('topic','forum'))`, id).Scan(&held)
-			if held {
-				_, _ = s.store.Pool.Exec(ctx, `UPDATE posts SET meta = meta - '`+demoMetaKey+`' - '`+demoMetaRef+`' WHERE id = $1`, id)
+			if held || d.changed("post", id) {
+				keep(id)
 				touched[id] = true
 				continue
 			}

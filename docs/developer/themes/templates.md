@@ -185,7 +185,7 @@ the fields and templates above; prefer the fields, which work in every theme.
 
 ## Scripts and the CSP nonce
 
-With **Enforce** on (Settings › Security) browsers run only scripts that carry the response's
+With **Enforce** on (Settings › Script Security) browsers run only scripts that carry the response's
 nonce, and what those scripts load (`'strict-dynamic'`). In a theme package you rarely have to do
 anything for it:
 

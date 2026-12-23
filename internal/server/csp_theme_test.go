@@ -280,7 +280,7 @@ func TestCSPAdsAnalyticsPolicy(t *testing.T) {
 	checkOld("report mode after enforce")
 }
 
-// Settings › Security: the allowance is saved only with Enforce, and every change of the policy
+// Settings › Script Security: the allowance is saved only with Enforce, and every change of the policy
 // settings is logged.
 func TestCSPAdsAnalyticsAdminForm(t *testing.T) {
 	ts, c, srv := testServerBuilderOff(t)

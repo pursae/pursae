@@ -85,6 +85,9 @@ An unknown `--field` or `--fields` name is an error. Machine formats (`json`, `c
 Exit codes: `0` success, `1` failure (or "no" for checks such as `post exists`), `2` invalid command line.
 An unknown command or flag gets a "did you mean" suggestion.
 
+Built-in plugins answer to their stored slug (`goocommerce`) and to their visible name in small letters
+(`pursae-commerce`, `pursae-seo`, `pursae-web-builder`): `pursae plugin activate pursae-commerce`.
+
 ### What a running site sees
 
 Changes reach a running server without a restart:

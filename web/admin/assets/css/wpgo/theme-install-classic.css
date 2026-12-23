@@ -21,9 +21,11 @@
 .wpgo-ti-body.has-cats .theme-browser .themes::before,
 .wpgo-ti-body.has-cats .theme-browser .themes::after { display: none; }
 .wpgo-ti-body.has-cats .theme-browser .theme { float: none; width: auto; margin: 0; }
-/* On hover the buttons cover the name row: they span the card's footer from edge to edge and shrink
- * (text cut with an ellipsis) instead of running out past the card's left edge on narrow cards. */
-.wpgo-ti-body.has-cats .theme-browser .theme .theme-actions { left: 0; right: 0; display: flex; align-items: center; justify-content: flex-end; gap: 6px; box-sizing: border-box; padding-left: 12px; padding-right: 12px; background: #fff; border-left: 0; }
+/* The name has its own line; the buttons take the line below it (they used to share one line, which
+ * left the name of a theme with two buttons room for a single letter). */
+.wpgo-ti-body.has-cats .theme-browser .theme .theme-id-container { flex-wrap: wrap; }
+.wpgo-ti-body.has-cats .theme-browser .theme .theme-name { flex: 1 1 100%; min-width: 0; padding-bottom: 6px; }
+.wpgo-ti-body.has-cats .theme-browser .theme .theme-actions { flex: 1 1 100%; display: flex; align-items: center; gap: 6px; box-sizing: border-box; min-width: 0; padding: 0 15px 12px; opacity: 1; background: transparent; border: 0; }
 .wpgo-ti-body.has-cats .theme-browser .theme .theme-actions .button { flex: 0 1 auto; min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 @media screen and (max-width: 782px) {
@@ -34,7 +36,4 @@
 	.wpgo-ti-cats ul.wpgo-theme-categories li { flex: none; }
 	.wpgo-ti-cats ul.wpgo-theme-categories a { white-space: nowrap; padding: 10px 12px; }
 	.wpgo-ti-body.has-cats .theme-browser .themes { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
-	/* Narrow screens show the buttons all the time: the name takes its own line above them. */
-	.wpgo-ti-body.has-cats .theme-browser .theme .theme-id-container { flex-wrap: wrap; }
-	.wpgo-ti-body.has-cats .theme-browser .theme .theme-name { flex: 1 1 100%; min-width: 0; }
 }

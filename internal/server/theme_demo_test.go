@@ -256,7 +256,24 @@ func TestThemeLibraryAndDemoContent(t *testing.T) {
 	_, body, _ = get(t, c, base+"/wp-admin/theme-install")
 	code, body, loc = get(t, c, link(body, `/wp-admin/theme-install\?action=install-theme&amp;theme=wpgo-fixture&amp;_wpnonce=[^"&]+&amp;demo=1`))
 	must("install and import", code, http.StatusFound, body)
-	if !strings.HasPrefix(loc, "/wp-admin/themes?activated=true&counts=4.3.2.4.1.1.2&demo=imported") {
+	if !strings.HasPrefix(loc, "/wp-admin/themes?action=import-demo&stylesheet=wpgo-fixture&_wpnonce=") {
+		t.Fatalf("install and import redirect %q", loc)
+	}
+	// It asks first: the theme is not active and nothing is imported until the form is sent.
+	confirm := base + loc
+	code, body, _ = get(t, c, confirm)
+	must("confirm screen", code, http.StatusOK, body)
+	for _, want := range []string{"4 pages", "3 posts", "2 images", "Activate and import", beforeName + " &rarr; ", `name="demo_front" value="1" checked`} {
+		if !strings.Contains(strings.ReplaceAll(body, "→", "&rarr;"), want) {
+			t.Errorf("the confirm screen lacks %q", want)
+		}
+	}
+	if srv.activeTheme().Slug == "wpgo-fixture" || srv.demoImported("wpgo-fixture") || srv.settings.String("blogname") != beforeName {
+		t.Fatal("something changed before the owner agreed")
+	}
+	code, body, loc = post(t, c, confirm, url.Values{"demo_title": {"1"}, "demo_front": {"1"}})
+	must("import", code, http.StatusFound, body)
+	if !strings.HasPrefix(loc, "/wp-admin/themes?counts=4.3.2.4.1.1.2&demo=imported") {
 		t.Fatalf("import redirect %q", loc)
 	}
 	th := themeBySlug("wpgo-fixture")
@@ -411,7 +428,7 @@ func TestThemeLibraryAndDemoContent(t *testing.T) {
 		t.Fatalf("second import created items: %v", got)
 	}
 
-	// A post the user wrote in a demo category survives removal (in the default category).
+	// A post the user wrote in a demo category survives removal, and so does the category.
 	own := &store.Post{Type: "post", AuthorID: 1, Title: "Mine", Status: "publish", CommentStatus: "open", PingStatus: "open", Format: "standard", Meta: map[string]any{}}
 	if err := srv.store.InsertPost(ctx, own); err != nil {
 		t.Fatal(err)
@@ -436,7 +453,7 @@ func TestThemeLibraryAndDemoContent(t *testing.T) {
 	removeURL := base + strings.ReplaceAll(m[1], `\u0026`, "&")
 	code, body, loc = get(t, c, removeURL)
 	must("remove", code, http.StatusFound, body)
-	if loc != "/wp-admin/themes?demo=removed" {
+	if !strings.HasPrefix(loc, "/wp-admin/themes?demo=removed&trashed=") {
 		t.Fatalf("remove redirect %q", loc)
 	}
 	if got := demoCounts(); got != [4]int{1, 0, 0, 0} {
@@ -445,8 +462,11 @@ func TestThemeLibraryAndDemoContent(t *testing.T) {
 	if _, err := srv.store.GetPost(ctx, copied.ID); err != nil {
 		t.Fatal("the user's copy of a demo page was deleted")
 	}
-	if _, err := srv.store.GetPost(ctx, about); err == nil {
-		t.Fatal("the demo page itself was not deleted")
+	if p := mustPost(t, srv, about); p.Status != "trash" {
+		t.Fatalf("the demo page itself is %s, want the trash", p.Status)
+	}
+	if _, err := srv.store.TermBySlug(ctx, "category", travel.Slug); err != nil {
+		t.Error("the category of the user's own post was deleted")
 	}
 	if count(`SELECT count(*) FROM posts WHERE slug IN ('hello-world','sample-page') AND status = 'publish'`) != 2 {
 		t.Error("Remove Demo Content did not bring the install samples back")

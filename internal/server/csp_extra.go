@@ -1,7 +1,7 @@
 package server
 
 // Allowed external sources: origins the site owner adds to a few directives of the front-end
-// Content-Security-Policy (Settings › Security, GET/POST /pursae/v1/csp, the csp_* MCP tools).
+// Content-Security-Policy (Settings › Script Security, GET/POST /pursae/v1/csp, the csp_* MCP tools).
 //
 // The front-end policy keeps connect-src, font-src and style-src on 'self' (connect-src through
 // default-src), so a theme's script cannot fetch https://api.github.com and a stylesheet cannot load

@@ -587,18 +587,23 @@ func (s *Server) themesScreen(c *gin.Context) {
 			return
 		}
 		if a == "remove-demo" {
-			if err := s.removeThemeDemo(c.Request.Context(), slug); err != nil {
+			res, err := s.removeDemo(c.Request.Context(), slug)
+			if err != nil {
 				c.Redirect(http.StatusFound, "/wp-admin/themes?error="+url.QueryEscape("The demo content could not be removed: "+err.Error()))
 				return
 			}
-			c.Redirect(http.StatusFound, "/wp-admin/themes?demo=removed")
+			c.Redirect(http.StatusFound, "/wp-admin/themes?"+res.query())
 			return
 		}
-		if s.activeTheme().Slug != slug {
-			c.String(http.StatusBadRequest, "Activate the theme before importing its demo content.")
+		if c.Request.Method != http.MethodPost { // what comes with it, and what may change (theme_demo_confirm.go)
+			s.themeDemoConfirm(c, t, nil)
 			return
 		}
-		rep, err := s.importThemeDemo(c.Request.Context(), u.ID, t)
+		if err := s.demoActivate(c, t); err != nil {
+			c.Redirect(http.StatusFound, "/wp-admin/themes?error="+url.QueryEscape(err.Error()))
+			return
+		}
+		rep, err := s.importThemeDemoWith(c.Request.Context(), u.ID, t, demoFormChoices(c))
 		if err != nil {
 			c.Redirect(http.StatusFound, "/wp-admin/themes?error="+url.QueryEscape("The demo content could not be imported: "+err.Error()))
 			return
@@ -684,7 +689,7 @@ func (s *Server) themesScreen(c *gin.Context) {
 	settings, _ := json.Marshal(map[string]any{
 		"themes": js,
 		"settings": map[string]any{"canInstall": u.Can("install_themes", nil), "installURI": "/wp-admin/theme-install",
-			"confirmDelete": "Are you sure you want to delete this theme?\n\nClick 'Cancel' to go back, 'OK' to confirm the delete.", "confirmRemoveDemo": "Remove the demo content? The pages, posts, images, categories, tags, menus and widgets it added are deleted permanently, and the settings it changed get their previous values back.", "adminUrl": "/wp-admin/"},
+			"confirmDelete": "Are you sure you want to delete this theme?\n\nClick 'Cancel' to go back, 'OK' to confirm the delete.", "confirmRemoveDemo": "Remove the demo content? Everything you changed stays. The other pages, posts and products go to the Trash; demo images, categories, menus and widgets that nothing uses are deleted permanently. Settings you have not changed since get their previous values back.", "adminUrl": "/wp-admin/"},
 		"l10n": themesL10n(func(m string) string { return s.__(c, m) }),
 	})
 	d.Settings = template.JS(settings)
@@ -705,10 +710,10 @@ func (s *Server) themesScreen(c *gin.Context) {
 	}
 	switch c.Query("demo") {
 	case "imported":
-		notices = append(notices, notice{Type: "success", Message: template.HTML(template.HTMLEscapeString(demoReportFromQuery(c.Query("counts")).summary()) +
+		notices = append(notices, notice{Type: "success", Message: template.HTML(template.HTMLEscapeString(demoReportFromQuery(c.Query("counts")).summary(s.catalog(c))) +
 			` <a href="/">Visit site</a>`), Dismissible: true})
 	case "removed":
-		notices = append(notices, notice{Type: "success", Message: "Demo content removed.", Dismissible: true})
+		notices = append(notices, s.demoRemovedNotices(c)...)
 	}
 	if t := themeBySlug(c.Query("updated")); t != nil && t.Package != nil {
 		notices = append(notices, notice{Type: "success", Message: template.HTML(template.HTMLEscapeString(t.Name) + " has been updated to version " +

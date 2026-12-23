@@ -49,3 +49,19 @@
 .pi-empty__text { display: block; max-width: 560px; font-size: 14px; }
 .pi-empty__actions { display: flex; gap: 8px; margin-top: 6px; }
 .pi-empty__icon { opacity: .6; }
+
+/* Add Plugins > Pursae: the cards under what they are for, with one plain sentence each. */
+.plugin-install #the-list.is-grouped { display: block; }
+.plugin-install .wpgo-plugin-group { margin: 28px 0 12px; font-size: 15px; font-weight: 600; }
+.plugin-install .wpgo-plugin-group:first-child { margin-top: 8px; }
+.plugin-install .wpgo-plugin-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(340px, 100%), 1fr)); gap: 16px; }
+.plugin-install .wpgo-plugin-cards .plugin-card { display: flex; flex-direction: column; float: none; width: auto; margin: 0 !important; }
+.plugin-install .wpgo-plugin-cards .plugin-card-top { flex: 1; }
+.plugin-install .wpgo-plugin-cards .plugin-icon { width: 56px; height: 56px; }
+.plugin-install .wpgo-plugin-cards .wpgo-plugin-icon .dashicons { width: 32px; height: 32px; font-size: 32px; }
+.plugin-install .wpgo-plugin-cards .plugin-card :is(.name, .desc) { margin-left: 72px; }
+.plugin-install .wpgo-plugin-cards .plugin-card .desc { margin-right: 0; }
+.plugin-install .wpgo-plugin-cards .plugin-card .desc > :is(p, details) { margin-left: 0; margin-right: 0; }
+.plugin-install .wpgo-plugin-brief { font-size: 14px; line-height: 1.5; }
+.plugin-install .wpgo-plugin-more summary { cursor: pointer; color: #2271b1; }
+.plugin-install .wpgo-plugin-more p { margin: 6px 0 8px; }

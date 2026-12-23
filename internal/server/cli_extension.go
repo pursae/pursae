@@ -283,19 +283,15 @@ func pluginCLIRow(r pluginRow) cli.Row {
 	row["missing_permissions"] = append([]string{}, r.MissingPerms...)
 	if u := pluginURLSlug(r.Slug); u != r.Slug {
 		row["alias"] = u
+	} else if a := pluginAlias(r.Slug); a != "" {
+		row["alias"] = a
 	}
 	return row
 }
 
-// findPluginRow finds a plugin by slug or by its Plugins screen alias (web-builder).
+// findPluginRow finds a plugin by slug or by its visible name (web-builder, pursae-commerce).
 func findPluginRow(rows []pluginRow, slug string) (pluginRow, bool) {
-	slug = pluginSlugFromURL(strings.TrimSpace(slug))
-	for _, r := range rows {
-		if r.Slug == slug {
-			return r, true
-		}
-	}
-	return pluginRow{}, false
+	return pluginNamed(rows, slug)
 }
 
 // pluginNotFound is the error for an unknown slug, with a suggestion when one is close.
@@ -436,7 +432,7 @@ func pluginTargets(c *cli.Ctx, rows []pluginRow, all bool, keep func(pluginRow) 
 }
 
 func registerPluginCLI(r *cli.Registry, e *cliEnv) {
-	pluginFields := []string{"name", "status", "version", "source"}
+	pluginFields := []string{"name", "status", "version", "source", "title"}
 	r.Add(cli.Command{
 		Path:  "plugin list",
 		Short: "List built-in plugins and installed plugin packages.",

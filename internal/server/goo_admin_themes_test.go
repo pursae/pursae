@@ -12,7 +12,7 @@ import (
 func gooThemeStepPost(t *testing.T, c *http.Client, base, nonce, theme, step string) gooThemeStep {
 	t.Helper()
 	code, body, _ := post(t, c, base+"/wp-admin/goocommerce?page=themes", url.Values{"_wpnonce": {nonce}, "action": {"step"},
-		"theme": {theme}, "step": {step}})
+		"theme": {theme}, "step": {step}, "demo_front": {"1"}, "demo_title": {"1"}})
 	var res gooThemeStep
 	if err := json.Unmarshal([]byte(body), &res); err != nil {
 		t.Fatalf("step %s: %d %s", step, code, body)

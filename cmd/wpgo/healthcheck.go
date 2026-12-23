@@ -10,7 +10,7 @@ import (
 
 // healthcheck asks the local server's /healthz (or /readyz with "ready") and fails unless it
 // answers 200 within three seconds. The image has no curl or wget worth relying on, so the
-// container HEALTHCHECK runs the binary itself: `wpgo healthcheck`.
+// container HEALTHCHECK runs the binary itself: `pursae healthcheck`.
 func healthcheck(addr string, args []string) error {
 	path := "/healthz"
 	if len(args) > 0 && args[0] == "ready" {

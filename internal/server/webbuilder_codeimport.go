@@ -374,7 +374,7 @@ func (s *Server) wbCodeScriptsWarning(res *webbuilder.CodeImport) string {
 	}
 	if s.cspMode() == cspModeEnforce {
 		return "the site enforces its Content Security Policy and does not trust stored administrator scripts (csp_admin_scripts is off): " +
-			"the design's scripts get no nonce and do not run; turn csp_admin_scripts on (Settings › Security) or the design works without its JavaScript"
+			"the design's scripts get no nonce and do not run; turn csp_admin_scripts on (Settings › Script Security) or the design works without its JavaScript"
 	}
 	return "the site does not trust stored administrator scripts (csp_admin_scripts is off): the design's scripts get no nonce, " +
 		"so the report-only Content Security Policy reports them and enforcing it would block them"

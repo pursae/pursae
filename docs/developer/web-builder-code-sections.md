@@ -137,7 +137,7 @@ Code sections work under the site's nonce policy (`csp_mode` `report` and `enfor
   Pursae adds neither `'unsafe-inline'` nor `'unsafe-hashes'` for them. The importer counts them
   and warns (`ConvertCode` → `warnings`, per attribute and element); move them into the design's
   scripts (`addEventListener`). Under the report-only policy they run and are reported.
-- **`csp_admin_scripts` off** (Settings › Security):
+- **`csp_admin_scripts` off** (Settings › Script Security):
   stored administrator scripts, the code sections' included, get no nonce. Under the enforced policy
   the design's scripts are then blocked (the page shows its markup and CSS without its JavaScript);
   under the report-only policy they run and are reported. `web_builder_import_html` warns when it
@@ -923,7 +923,7 @@ URLs needing a `<base>`) but a same-origin document at the page's own address:
    refused with 413 `wb_too_large`. A restart expires them and the canvas asks for a new one.
 3. The response carries the **front end's** Content Security Policy for that path, with the origins the
    design names (`wbCodeCSP`, `wbEmbedCSP`) and, when stored administrator scripts get the nonce
-   (Settings › Security `csp_admin_scripts`), the nonce on every script, as the published page gives the
+   (Settings › Script Security `csp_admin_scripts`), the nonce on every script, as the published page gives the
    code sections' scripts (`cspTrustScripts`); `Cache-Control: no-store, private`,
    `X-Robots-Tag: noindex` and `Referrer-Policy: no-referrer` (the token in the frame's address is not
    sent on with the design's requests). Under the enforced policy with `csp_admin_scripts` off the design's scripts

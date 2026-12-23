@@ -46,7 +46,7 @@ section: operations
   `X-Frame-Options: SAMEORIGIN`, `Referrer-Policy: strict-origin-when-cross-origin`, a
   `Content-Security-Policy` (front end: `script-src 'self' 'unsafe-inline'`, no remote scripts;
   admin: what the block editor needs), and `Strict-Transport-Security` behind TLS.
-- **Script nonces** (Settings › Security): every script Pursae, its themes and plugins write carries
+- **Script nonces** (Settings › Script Security): every script Pursae, its themes and plugins write carries
   a nonce that changes with each response, and a second policy, `script-src 'nonce-…'
   'strict-dynamic'`, allows only those. By default it is sent as `Report-Only`: browsers report what
   it would block to `/wpgo-csp-report`, and the screen lists the reports. **Enforce** makes it the
@@ -65,7 +65,7 @@ section: operations
   `<script>` tags written in a theme package's template files get the nonce like the theme's
   `theme.json` scripts ([Templates](../themes/templates.md#scripts-and-the-csp-nonce)); markup a
   template prints at run time (post content, comments) does not.
-- **Ad and analytics scripts** (Settings › Security, "Allow third-party ad and analytics scripts
+- **Ad and analytics scripts** (Settings › Script Security, "Allow third-party ad and analytics scripts
   (AdSense, Tag Manager)", option `csp_ads_analytics`, **off** by default, available with Enforce
   only): AdSense and Google Tag Manager load further scripts and send measurement and ad
   verification requests to Google hosts that change over time, so no list of addresses keeps up.
@@ -82,7 +82,7 @@ section: operations
   they were stored under (the option is part of that state), so a change needs no purge. Changes to
   the mode, Administrator scripts and this option go to the server log and, with Pursae Security on,
   its activity log (`csp_policy_changed`).
-- **Allowed external sources** (Settings › Security, `GET`/`POST /wp-json/pursae/v1/csp`, the MCP
+- **Allowed external sources** (Settings › Script Security, `GET`/`POST /wp-json/pursae/v1/csp`, the MCP
   tools `csp_get_settings` / `csp_update_settings`): the front-end policy keeps `connect-src`,
   `font-src` and `style-src` on the site itself. The site owner may add named origins to those three
   directives, e.g. `connect-src https://api.github.com` for a theme script that reads the GitHub API.

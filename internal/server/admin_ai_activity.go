@@ -243,7 +243,7 @@ func (s *Server) aiAccessScreen(c *gin.Context) {
 
 	endpoint := s.oauthIssuer(c) + oauthMCPPath
 	remote, _ := json.MarshalIndent(map[string]any{"mcpServers": map[string]any{"pursae": map[string]any{"type": "http", "url": endpoint}}}, "", "  ")
-	bridge, _ := json.MarshalIndent(map[string]any{"mcpServers": map[string]any{"pursae": map[string]any{"command": "wpgo", "args": []string{"mcp", "--url", s.oauthIssuer(c)}}}}, "", "  ")
+	bridge, _ := json.MarshalIndent(map[string]any{"mcpServers": map[string]any{"pursae": map[string]any{"command": "pursae", "args": []string{"mcp", "--url", s.oauthIssuer(c)}}}}, "", "  ")
 	pages := (total + aiActivityPerPage - 1) / aiActivityPerPage
 	pageURL := func(p int) string {
 		q := url.Values{}

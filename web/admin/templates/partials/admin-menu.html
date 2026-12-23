@@ -20,8 +20,12 @@
 		<input type="text" class="pm-palette__input" placeholder="Search pages, settings and tools…" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="true" aria-controls="pm-palette-list" aria-autocomplete="list" aria-label="Search the admin">
 		<kbd aria-hidden="true">esc</kbd>
 	</div>
+	<p class="pm-palette__empty" hidden>No matches. You may be looking for one of these:</p>
 	<ul class="pm-palette__list" id="pm-palette-list" role="listbox" aria-label="Pages"></ul>
-	<p class="pm-palette__empty" hidden>No matches.</p>
+	{{/* Everyday tasks and settings under the words people search for (admin_search.go). */}}
+	<ul id="pm-palette-tasks" hidden>{{range .Tasks}}
+		<li data-in="{{.In}}"><a href="/wp-admin/{{.Slug}}">{{.Label}}</a><span>{{.Words}}</span></li>{{end}}
+	</ul>
 	<span class="pm-palette__go" hidden>Navigate</span>
 </dialog>
 <ul id="adminmenu">
@@ -80,7 +84,9 @@
 	   type; arrows move, Enter opens, Esc or a click outside closes; Cmd/Ctrl+K or the menu's Search opens it. */
 	var dlg=document.getElementById('pm-palette'),btn=document.getElementById('pm-palette-open'),menu=document.getElementById('adminmenu');
 	if(!dlg||!menu||!dlg.showModal)return;
-	var input=dlg.querySelector('input'),list=dlg.querySelector('ul'),empty=dlg.querySelector('.pm-palette__empty'),items=[],shown=[],active=0;
+	var input=dlg.querySelector('input'),list=dlg.querySelector('ul'),empty=dlg.querySelector('.pm-palette__empty'),tasks=document.getElementById('pm-palette-tasks'),items=[],shown=[],active=0;
+	/* Case, accents and the Turkish dotless i do not matter: "anasayfa" and "ana sayfa" are the same word. */
+	function fold(s){return s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\u0131/g,'i').replace(/[\s\-\u2019']+/g,'');}
 	var mac=/Mac|iPhone|iPad/.test(navigator.platform);if(!mac&&btn){var k=btn.querySelector('kbd');if(k)k.textContent='Ctrl K';}
 	function txt(el){var c=el.cloneNode(true);c.querySelectorAll('.awaiting-mod,.update-plugins,.count,.plugin-count,.screen-reader-text').forEach(function(x){x.remove();});return c.textContent.replace(/\s+/g,' ').trim();}
 	var goEl=dlg.querySelector('.pm-palette__go'),go=goEl?goEl.textContent:'Navigate';
@@ -91,12 +97,18 @@
 		var title=txt(name);items.push({label:title,hint:go,href:a.href,li:li});
 		li.querySelectorAll('.wp-submenu li:not(.wp-submenu-head) > a').forEach(function(s){if(s.href===a.href)return;items.push({label:txt(s),hint:title,href:s.href,li:li,sub:true});});});
 		/* A sub-page named like another entry (Products under Products and under Commerce Analytics) carries its menu's name. */
-		var seen={};items.forEach(function(it){seen[it.label]=(seen[it.label]||0)+1;});items.forEach(function(it){if(it.sub&&seen[it.label]>1)it.label=it.hint+' › '+it.label;});}
-	function render(){var v=input.value.toLocaleLowerCase().trim();list.textContent='';shown=items.filter(function(it){return !v||(it.label+' '+it.hint).toLocaleLowerCase().indexOf(v)>-1;});
+		var seen={};items.forEach(function(it){seen[it.label]=(seen[it.label]||0)+1;});items.forEach(function(it){if(it.sub&&seen[it.label]>1)it.label=it.hint+' › '+it.label;});
+		var names={};if(tasks)tasks.querySelectorAll('li').forEach(function(t){var a=t.querySelector('a'),m=[].slice.call(menu.querySelectorAll('a[href]')).filter(function(x){return x.getAttribute('href')==='/wp-admin/'+t.getAttribute('data-in');}).pop(),n=a.textContent;
+			if(!m||names[n])return;names[n]=1;var top=m.closest('li.menu-top'),own=txt(m),head=txt(top.querySelector('.wp-menu-name'));
+			items.push({label:n,hint:head===own?head:head+' › '+own,href:a.href,li:top,task:true,words:t.querySelector('span').textContent});});
+		items.forEach(function(it){it.key=fold(it.label+' '+it.hint);it.first=it.label.split(/\s+/).map(fold);it.words=(it.words||'').split(',').map(fold);});}
+	function render(){var v=fold(input.value);list.textContent='';shown=items.filter(function(it){return v?it.key.indexOf(v)>-1||it.words.some(function(w){return w.indexOf(v)>-1;}):!it.task;});
+		if(v){var rank=function(it){return it.first.concat(it.words).some(function(w){return w.indexOf(v)===0;})?0:1;};shown=shown.filter(function(it){return !rank(it);}).concat(shown.filter(rank));}
+		var none=!shown.length;if(none)shown=items.filter(function(it){return it.task;}).slice(0,12);
 		shown.forEach(function(it,i){var li=document.createElement('li'),a=document.createElement('a');li.setAttribute('role','presentation');a.href=it.href;a.id='pm-pal-'+i;a.setAttribute('role','option');a.className='pm-palette__item';
 			var l=document.createElement('span');l.className='pm-palette__label';l.textContent=it.label;var h=document.createElement('span');h.className='pm-palette__hint';h.textContent=it.hint;
 			a.appendChild(icon(it.li));a.appendChild(l);a.appendChild(h);a.addEventListener('mousemove',function(){if(active!==i)setActive(i,false);});li.appendChild(a);list.appendChild(li);});
-		empty.hidden=shown.length>0;setActive(0,true);}
+		empty.hidden=!none;if(none)active=-1;else setActive(0,true);}
 	function setActive(i,scroll){var els=list.querySelectorAll('.pm-palette__item');if(!els.length){input.removeAttribute('aria-activedescendant');return;}active=Math.max(0,Math.min(i,els.length-1));
 		els.forEach(function(e,j){var on=j===active;e.classList.toggle('is-active',on);e.setAttribute('aria-selected',on?'true':'false');});input.setAttribute('aria-activedescendant','pm-pal-'+active);if(scroll)els[active].scrollIntoView({block:'nearest'});}
 	function open(){build();input.value='';render();dlg.showModal();input.focus();}
@@ -104,7 +116,7 @@
 	if(btn)btn.addEventListener('click',open);
 	input.addEventListener('input',render);
 	input.addEventListener('keydown',function(e){if(e.key==='ArrowDown'){e.preventDefault();setActive(active+1,true);}else if(e.key==='ArrowUp'){e.preventDefault();setActive(active-1,true);}
-		else if(e.key==='Enter'){var el=list.querySelectorAll('.pm-palette__item')[active];if(el){e.preventDefault();location.href=el.href;}}});
+		else if(e.key==='Enter'){var el=list.querySelectorAll('.pm-palette__item')[active];if(el&&active>-1){e.preventDefault();location.href=el.href;}}});
 	dlg.addEventListener('click',function(e){if(e.target===dlg)dlg.close();});
 	document.addEventListener('keydown',function(e){if((e.metaKey||e.ctrlKey)&&!e.altKey&&e.key.toLowerCase()==='k'){e.preventDefault();if(dlg.open)dlg.close();else open();}});
 })();

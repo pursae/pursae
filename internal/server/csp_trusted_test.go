@@ -95,14 +95,14 @@ func TestCSPTrustWebBuilderSrcdoc(t *testing.T) {
 	}
 }
 
-// Settings › Security saves the mode and the administrator-scripts switch and clears the reports.
+// Settings › Script Security saves the mode and the administrator-scripts switch and clears the reports.
 func TestCSPSecurityScreen(t *testing.T) {
 	ts, c, srv := testServerBuilderOff(t)
 	installAndLogin(t, ts, c)
 	cspReportLog.clear()
 	cspReportLog.add("test", cspViolationOf("script-src-elem", "inline", "", 0, "/probe-page", ""), time.Now())
 	code, body, _ := get(t, c, ts.URL+"/wp-admin/options-security")
-	if code != http.StatusOK || !strings.Contains(body, "Security Settings") || !strings.Contains(body, "/probe-page") ||
+	if code != http.StatusOK || !strings.Contains(body, "Script Security (Advanced)") || !strings.Contains(body, "/probe-page") ||
 		!strings.Contains(body, `value="report" checked="checked"`) || !strings.Contains(body, `id="csp_admin_scripts" value="1" checked="checked"`) {
 		t.Fatalf("screen: %d", code)
 	}

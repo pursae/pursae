@@ -21,7 +21,7 @@ func TestGooDemoImportLeavesTestGatewayOff(t *testing.T) {
 	if v := srv.gooOptMap("cod_settings")["enabled"]; v != "yes" {
 		t.Fatalf("cash on delivery not enabled by the demo: %v", v)
 	}
-	srv.gooRemoveDemo(ctx, "demo-gw")
+	srv.gooRemoveDemo(ctx, "demo-gw", &demoRecord{}, &demoChanges{}, &demoRemoval{})
 	if v := srv.gooOptMap("cod_settings")["enabled"]; v == "yes" {
 		t.Fatal("Remove Demo Content left cash on delivery on")
 	}

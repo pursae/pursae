@@ -180,7 +180,7 @@ func adminMenu(pending int, cache bool) []menuDef {
 			{slug: "options-media", title: "Media", cap: "manage_options"},
 			{slug: "options-permalink", title: "Permalinks", cap: "manage_options"},
 			{slug: "options-privacy", title: "Privacy", cap: "manage_privacy_options"},
-			{slug: "options-security", title: "Security", cap: "manage_options"},
+			{slug: "options-security", title: "Script Security", cap: "manage_options"},
 			{slug: "options-license", title: "License", cap: "manage_options"},
 		}},
 	}
@@ -216,6 +216,10 @@ func buildMenu(u *store.User, screen string, pending int, cache bool) []*menuTop
 			cap = "manage_options"
 		}
 		if !u.Can(cap, nil) {
+			continue
+		}
+		// Tools has nothing of its own: it is there for those who may open one of its screens.
+		if d.slug == "tools" && !u.Can("import", nil) && !u.Can("export", nil) && !u.Can("manage_options", nil) {
 			continue
 		}
 		top := &menuTop{Slug: d.slug, Title: template.HTML(d.title), ID: d.id, Icon: d.icon}

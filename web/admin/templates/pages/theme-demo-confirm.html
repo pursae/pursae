@@ -1,0 +1,41 @@
+{{define "admin/theme-demo-confirm"}}{{template "admin-header" .}}{{with .Data}}
+<style>
+.wpgo-demo-form{max-width:680px;background:#fff;border:1px solid #dcdcde;box-shadow:0 1px 1px rgba(0,0,0,.04);padding:8px 24px 20px;margin-top:20px}
+.wpgo-demo-form h2{font-size:15px;margin:20px 0 8px}
+.wpgo-demo-parts{display:flex;flex-wrap:wrap;gap:8px;margin:0;padding:0;list-style:none}
+.wpgo-demo-parts li{margin:0;padding:4px 10px;background:#f0f0f1;border-radius:2px}
+.wpgo-demo-choice{margin:0 0 14px}
+.wpgo-demo-choice .description{margin:4px 0 0 24px}
+.wpgo-demo-form ul.notes{list-style:disc;margin:0 0 0 20px}
+.wpgo-demo-form .submit{padding-bottom:0}
+</style>
+<div class="wrap">
+	<h1 class="wp-heading-inline">Import Demo Content</h1>
+	<a href="{{.BackURL}}" class="page-title-action">Back to Themes</a>
+	<hr class="wp-header-end">
+{{template "notices" $}}
+	<form method="post" action="{{.Action}}" class="wpgo-demo-form">
+		<h2>What comes with <span translate="no">{{if .Set}}{{.Set}}{{else}}{{.Theme.Name}}{{end}}</span></h2>
+		<ul class="wpgo-demo-parts">{{range .Parts}}<li translate="no">{{.Text}}</li>{{end}}</ul>
+		{{if or .HasTitle .HasFront}}<h2>What may it change on your site?</h2>
+		{{if .Own}}<p class="description">Your site already has content, so its title and front page stay unless you choose otherwise.</p>{{end}}
+		{{if .HasTitle}}<div class="wpgo-demo-choice">
+			<label><input type="checkbox" name="demo_title" value="1"{{if .Default.Title}} checked{{end}}> Use the demo’s site title and tagline</label>
+			<p class="description" translate="no">{{.Title}}{{if .Tagline}} – {{.Tagline}}{{end}} &rarr; {{.NewTitle}}{{if .NewTag}} – {{.NewTag}}{{end}}</p>
+		</div>{{end}}
+		{{if .HasFront}}<div class="wpgo-demo-choice">
+			<label><input type="checkbox" name="demo_front" value="1"{{if .Default.Front}} checked{{end}}> {{if .Home}}Show the demo’s home page as your front page{{else}}Show the latest posts on your front page{{end}}</label>
+			{{if .Home}}<p class="description" translate="no">{{.Home}}</p>{{end}}
+		</div>{{end}}{{end}}
+		<h2>Good to know</h2>
+		<ul class="notes">
+			{{if .Activates}}<li>The theme is activated: your site takes on its look.</li>{{end}}
+			{{if .Replaces}}<li>The demo on your site now goes first; what you changed in it stays.</li>{{end}}
+			<li>The theme’s menus and widgets take their places; yours are kept.</li>
+			<li>Your own pages, posts and images stay as they are.</li>
+			<li>You can take the demo away again with Remove Demo Content.</li>
+		</ul>
+		<p class="submit"><button type="submit" class="button button-primary">{{if .Activates}}Activate and import{{else}}Import Demo Content{{end}}</button> <a class="button" href="{{.BackURL}}">Cancel</a></p>
+	</form>
+</div>
+{{end}}{{template "admin-footer" .}}{{end}}

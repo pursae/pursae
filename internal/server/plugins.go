@@ -780,6 +780,7 @@ type pluginsData struct {
 	Running          []pluginRow   // every active plugin, whatever the filter
 	Idle             []pluginRow   // every inactive plugin, whatever the filter: Pursae Modern's side list
 	AddLabel         template.HTML // "Add Plugin (N)": N built-in plugins are off (pursaeAddable)
+	NativeOff        int           // that N: the list says where they are
 }
 
 // installedPlugins are the rows of the Plugins screen: every plugin with its action links.
@@ -1033,6 +1034,7 @@ func (s *Server) pluginsScreen(c *gin.Context) {
 		}
 	}
 	d.AddLabel = addPluginLabel(nativeOff)
+	d.NativeOff = nativeOff
 	if pluginSlugFromURL(c.Query("confirm")) == webbuilder.PluginSlug {
 		d.Builder = s.wbAskFor(c)
 	}
@@ -1725,6 +1727,15 @@ type marketItem struct {
 	Native      bool   // a Pursae plugin that ships with the core and is off (Pursae tab)
 	ActivateURL string // switches it on; it then shows under Installed Plugins
 	Like        string // the WordPress plugin it does the job of ("Like Contact Form 7")
+	Brief       string // what it is for in one sentence (plugins_groups.go); the description is under "Details"
+}
+
+// Cards are the listed plugins in their groups: one group without a title where nothing groups them.
+func (d pluginInstallData) Cards() []marketGroup {
+	if len(d.Groups) > 0 || len(d.Items) == 0 {
+		return d.Groups
+	}
+	return []marketGroup{{Items: d.Items}}
 }
 
 // hubIncompatible reports whether a listing that requires core version req cannot run on this build.
@@ -1742,6 +1753,7 @@ type pluginInstallData struct {
 	Tab         string
 	Search      string
 	Items       []marketItem
+	Groups      []marketGroup // the Pursae tab's cards by purpose
 	Counts      map[string]int
 	UploadNonce string
 	HubEnabled  bool // this build talks to a Pursae Hub (drives the empty-marketplace message)
@@ -1929,6 +1941,7 @@ func (s *Server) pluginInstall(c *gin.Context) {
 	switch d.Tab {
 	case "pursae":
 		d.Items = native
+		d.Groups = s.groupPursaePlugins(c, native)
 	case "search":
 		q := d.Search
 		for _, it := range append(append([]marketItem{}, featured...), native...) {

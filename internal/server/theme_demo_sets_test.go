@@ -4,6 +4,7 @@ import (
 	"context"
 	"html"
 	"net/http"
+	"net/url"
 	"regexp"
 	"strings"
 	"testing"
@@ -46,8 +47,24 @@ func TestTwentyTwentyFiveDemoSets(t *testing.T) {
 		t.Errorf("bad nonce: %d", code)
 	}
 
+	// The Import link asks first: what comes, and what may change. Nothing is imported yet.
+	send := func(set string, choices url.Values) (int, string) {
+		t.Helper()
+		u := importURL(set)
+		code, body, _ := get(t, c, u)
+		if code != http.StatusOK || !strings.Contains(body, `name="demo_title" value="1"`) || !strings.Contains(body, `name="demo_front" value="1"`) {
+			t.Fatalf("confirm screen of %s: %d", set, code)
+		}
+		if srv.importedDemoSet(themeBySlug("twentytwentyfive")) == nil && !strings.Contains(body, `name="demo_title" value="1" checked`) {
+			t.Error("a new site is not offered the demo's title")
+		}
+		code, _, loc := post(t, c, u, choices)
+		return code, loc
+	}
+	all := url.Values{"demo_title": {"1"}, "demo_front": {"1"}}
+
 	// Botanica: a static homepage without its title, the menu, the Afternoon colors, the images.
-	code, _, loc := get(t, c, importURL("botanica"))
+	code, loc := send("botanica", all)
 	if code != http.StatusFound || !strings.Contains(loc, "demo=imported") {
 		t.Fatalf("import botanica: %d %s", code, loc)
 	}
@@ -78,7 +95,7 @@ func TestTwentyTwentyFiveDemoSets(t *testing.T) {
 	}
 
 	// Slow Seasons replaces it: Botanica's pages, posts and front page are gone.
-	if code, _, loc := get(t, c, importURL("slow-seasons")); code != http.StatusFound || !strings.Contains(loc, "demo=imported") {
+	if code, loc := send("slow-seasons", all); code != http.StatusFound || !strings.Contains(loc, "demo=imported") {
 		t.Fatalf("import slow-seasons: %d %s", code, loc)
 	}
 	_ = srv.store.Pool.QueryRow(ctx, `SELECT count(*) FROM posts WHERE meta->>'_wpgo_demo' = 'twentytwentyfive-botanica'`).Scan(&posts)

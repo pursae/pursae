@@ -136,7 +136,8 @@ shipping state given by name ("California") is turned into its code ("CA") befor
 are calculated.
 
 A store theme may also ship demo content with a `goocommerce` section in `demo/demo.json` (products,
-reviews, coupons, shipping), imported with the rest of the demo. The package format is in
+reviews, coupons, shipping), imported with the rest of the demo. Removing the demo moves its products and
+coupons to the Trash and keeps every one you changed. The package format is in
 `docs/theme-package.md`.
 
 ## REST APIs

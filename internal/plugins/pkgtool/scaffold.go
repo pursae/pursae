@@ -122,7 +122,7 @@ func scaffold(args []string) error {
 	if out, err := tidy.CombinedOutput(); err != nil {
 		fmt.Fprintf(os.Stderr, "warning: go mod tidy failed (run it yourself): %v\n%s", err, out)
 	}
-	fmt.Printf("created %s (edit plugin.json permissions, then: wpgo plugin build -dir %s)\n", *dir, *dir)
+	fmt.Printf("created %s (edit plugin.json permissions, then: pursae plugin build -dir %s)\n", *dir, *dir)
 	return nil
 }
 

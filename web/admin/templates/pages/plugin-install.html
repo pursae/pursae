@@ -39,8 +39,9 @@
 <form id="plugin-filter" method="post">
 <div class="wp-list-table widefat plugin-install">
 	<h2 class="screen-reader-text">Plugins list</h2>
-	<div id="the-list">
-	{{range .Items}}
+	<div id="the-list"{{if .Groups}} class="is-grouped"{{end}}>
+	{{range .Cards}}{{with .Title}}<h3 class="wpgo-plugin-group">{{.}}</h3>{{end}}
+	{{if $.Data.Groups}}<div class="wpgo-plugin-cards">{{end}}{{range .Items}}
 	<div class="plugin-card plugin-card-{{.Slug}}{{if .Native}} wpgo-plugin-card-pursae{{end}}">
 		<div class="plugin-card-top">
 			<div class="name column-name">
@@ -59,7 +60,8 @@
 				</ul>
 			</div>
 			<div class="desc column-description">
-				<p>{{if .Native}}{{safe .Description}}{{else}}{{.Description}}{{end}}</p>
+				{{if .Brief}}<p class="wpgo-plugin-brief">{{.Brief}}</p>
+				<details class="wpgo-plugin-more"><summary>Details</summary><p>{{safe .Description}}</p></details>{{else}}<p>{{if .Native}}{{safe .Description}}{{else}}{{.Description}}{{end}}</p>{{end}}
 				<p class="authors"> <cite>By {{if .Native}}<a href="https://pursae.com/" target="_blank" rel="noopener">{{.Author}}</a>{{else}}{{.Author}}{{end}}</cite></p>
 			</div>
 		</div>
@@ -77,7 +79,8 @@
 		{{end}}
 		</div>
 	</div>
-	{{else}}
+	{{end}}{{if $.Data.Groups}}</div>{{end}}
+	{{end}}{{if not .Items}}
 	{{if eq $.Data.Tab "search"}}<div class="no-plugin-results">No plugins found. Try a different search.</div>
 	{{else if eq $.Data.Tab "pursae"}}<div class="no-plugin-results">Every Pursae plugin is already active on this site. Manage them under <a href="/wp-admin/plugins">Installed Plugins</a>.</div>
 	{{else}}<div class="no-plugin-results pi-empty">

@@ -89,6 +89,10 @@ type wbStartData struct {
 
 // wbStartPost is POST /wp-admin/themes: only Get Started posts there.
 func (s *Server) wbStartPost(c *gin.Context) {
+	if c.Query("action") == "import-demo" { // Themes › Import Demo Content (theme_demo_confirm.go)
+		s.themesScreen(c)
+		return
+	}
 	if !s.wbStartPage(c) {
 		c.Status(http.StatusNotFound)
 	}

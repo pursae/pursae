@@ -583,15 +583,46 @@ func (s *Server) gooImportDemo(ctx context.Context, uid int64, slug string, raw 
 	return count, nil
 }
 
-// gooRemoveDemo deletes what gooImportDemo created besides posts and terms (coupons, shipping methods).
-func (s *Server) gooRemoveDemo(ctx context.Context, slug string) {
+// gooRemoveDemo removes what gooImportDemo created besides posts and terms: untouched coupons go to the
+// trash, untouched shipping methods and the demo's reviews are deleted, and store settings nobody changed
+// since get their previous values back.
+func (s *Server) gooRemoveDemo(ctx context.Context, slug string, rec *demoRecord, d *demoChanges, res *demoRemoval) {
 	prevKey := gooOptPrefix + "demo_prev_" + slug
 	if prev, ok := s.settings.Get(prevKey).(map[string]any); ok && len(prev) > 0 {
-		_ = s.gooSetOpts(ctx, prev)
+		back, own := map[string]any{}, false
+		for k, v := range prev {
+			cur := s.gooOpt(k)
+			if set, known := rec.Set["goo:"+k]; known && !demoSame(cur, set) {
+				own = own || !demoSame(cur, v)
+				continue
+			}
+			back[k] = v
+		}
+		if own {
+			res.Settings = append(res.Settings, "Pursae Commerce settings")
+		}
+		_ = s.gooSetOpts(ctx, back)
 		_ = s.settings.Set(ctx, map[string]any{prevKey: map[string]any{}})
 	}
-	_, _ = s.store.Pool.Exec(ctx, `DELETE FROM goo_coupons WHERE meta->>$1 = $2`, demoMetaKey, slug)
-	_, _ = s.store.Pool.Exec(ctx, `DELETE FROM goo_shipping_methods WHERE settings->>$1 = $2`, demoMetaKey, slug)
+	coupons, _ := s.demoIDs(ctx, `SELECT id FROM goo_coupons WHERE meta->>$2 = $1`, slug, demoMetaKey)
+	for _, id := range coupons {
+		status := "trash"
+		if d.changed("coupon", id) {
+			status = "publish"
+			res.Other++
+		}
+		_, _ = s.store.Pool.Exec(ctx, `UPDATE goo_coupons SET meta = meta - $2::text - $3::text, status = CASE WHEN $4 = 'trash' THEN 'trash' ELSE status END
+			WHERE id = $1`, id, demoMetaKey, demoMetaRef, status)
+	}
+	methods, _ := s.demoIDs(ctx, `SELECT instance_id FROM goo_shipping_methods WHERE settings->>$2 = $1`, slug, demoMetaKey)
+	for _, id := range methods {
+		if d.changed("shipping", id) {
+			res.Other++
+			_, _ = s.store.Pool.Exec(ctx, `UPDATE goo_shipping_methods SET settings = settings - $2::text WHERE instance_id = $1`, id, demoMetaKey)
+			continue
+		}
+		_, _ = s.store.Pool.Exec(ctx, `DELETE FROM goo_shipping_methods WHERE instance_id = $1`, id)
+	}
 	_, _ = s.store.Pool.Exec(ctx, `DELETE FROM comments WHERE meta->>$1 = $2`, demoMetaKey, slug)
 }
 

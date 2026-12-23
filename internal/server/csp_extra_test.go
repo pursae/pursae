@@ -249,7 +249,7 @@ func TestCSPExtraRESTAndMCP(t *testing.T) {
 	}
 }
 
-// Settings › Security: the sources save with the form; an invalid line saves nothing and is shown
+// Settings › Script Security: the sources save with the form; an invalid line saves nothing and is shown
 // beside its field.
 func TestCSPExtraAdminForm(t *testing.T) {
 	ts, c, srv := testServerBuilderOff(t)

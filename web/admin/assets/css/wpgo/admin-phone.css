@@ -1,0 +1,48 @@
+/* Every admin screen on a phone: nothing may be wider than the screen (the browser would shrink the
+ * whole page to fit it). Form fields take the width there is; a table with many columns scrolls inside
+ * its own box. wp-list-table folds its columns by itself. Loaded on all screens (admin-header). */
+@media screen and (max-width: 782px) {
+	#wpbody-content .form-table,
+	#wpbody-content .form-table > tbody,
+	#wpbody-content .form-table > tbody > tr {
+		display: block;
+		width: 100%;
+	}
+	#wpbody-content .form-table > tbody > tr > :is(th, td) {
+		display: block;
+		width: auto;
+		min-width: 0;
+		box-sizing: border-box;
+	}
+	#wpbody-content :is(.form-table, .wrap) :is(select, textarea, input:not([type="checkbox"], [type="radio"], [type="submit"], [type="button"], [type="hidden"])) {
+		max-width: 100%;
+		box-sizing: border-box;
+	}
+	#wpbody-content table:is(.widefat, .wc_status_table, .wc-shipping-zones, .wc_emails, .goo-table):not(.wp-list-table, .form-table) {
+		display: block;
+		max-width: 100%;
+		overflow-x: auto;
+		-webkit-overflow-scrolling: touch;
+	}
+	#wpbody-content .wrap form label {
+		min-width: 0;
+	}
+	#wpbody-content .button {
+		max-width: 100%;
+		white-space: normal;
+		box-sizing: border-box;
+	}
+	#wpbody-content table .button {
+		height: auto;
+		padding-block: 8px;
+		line-height: 1.5;
+	}
+	#wpbody-content .goo-leaders {
+		grid-template-columns: minmax(0, 1fr);
+	}
+	#wpbody-content :is(.postbox, .card, .inside) {
+		min-width: 0;
+		max-width: 100%;
+		box-sizing: border-box;
+	}
+}

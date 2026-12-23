@@ -381,7 +381,9 @@ var mcpTools = func() []*mcpTool {
 	add(&mcpTool{Name: "install_theme", Desc: "Install or update a theme. A native theme by slug (see list_theme_library): the site fetches it from the Pursae theme library itself, or puts a deleted bundled theme back; with demo it is also activated and its demo content imported. Or your own theme package: a zip with theme.json, base64 (see the theme-package docs). Give slug or package.",
 		Method: http.MethodPost, Path: "/pursae/v1/themes",
 		Props: map[string]any{"slug": str("A native theme's slug from list_theme_library."), "package": str("Your own theme zip, base64 (instead of slug)."),
-			"activate": flag("Activate after installing."), "demo": flag("With slug: activate the theme and import its demo content (pages, posts, media, menus, widgets). Only for themes list_theme_library shows with has_demo.")}})
+			"activate": flag("Activate after installing."), "demo": flag("With slug: activate the theme and import its demo content (pages, posts, media, menus, widgets). Only for themes list_theme_library shows with has_demo."),
+			"demo_title":      flag("With demo: take over the demo's site title and tagline. Default: only on a site without content of its own; ask the user first."),
+			"demo_front_page": flag("With demo: show the demo's home page as the front page. Default: only on a site without content of its own; ask the user first.")}})
 	add(&mcpTool{Name: "list_theme_files", Desc: "List a theme's editable files (CSS, JS, JSON, SVG, Go templates).", Method: http.MethodGet, Path: "/pursae/v1/themes/{slug}/files",
 		Props: map[string]any{"slug": theme}, Required: []string{"slug"}})
 	add(&mcpTool{Name: "read_theme_file", Desc: "Read a theme file.", Method: http.MethodGet, Path: "/pursae/v1/themes/{slug}/file",

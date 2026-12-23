@@ -46,6 +46,7 @@
 	<span class="pm-plugins__count">{{.Active}} of {{add .Active .Inactive}} active</span>
 </div>
 
+{{template "plugins-off-note" $}}
 <div class="pm-plugins__cols">
 	<div class="pm-plugins__main">
 	{{if eq .Status "all"}}
