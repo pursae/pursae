@@ -357,7 +357,8 @@ var mcpTools = func() []*mcpTool {
 	add(&mcpTool{Name: "seo_create_redirect", Desc: "Create (or, with id, update) a redirect.", Method: http.MethodPost, Path: "/pursae/v1/seo/redirects",
 		Props: map[string]any{"id": num("Existing redirect ID to update."), "source": str("Source path, e.g. /old-page."), "target": str("Target URL or path."),
 			"code": num("301 (default), 302, 307, 410 or 451."), "match_type": str("exact (default), contains, start, end or regex."),
-			"status": str("active or inactive."), "category": str("Category label.")}, Required: []string{"source"}})
+			"status": str("active or inactive."), "category": str("Category label."),
+			"keep_query": flag("Pass the query string of the old address (utm_source, …) on to the target (default true).")}, Required: []string{"source"}})
 	add(&mcpTool{Name: "seo_delete_redirect", Desc: "Delete a redirect.", Method: http.MethodDelete, Path: "/pursae/v1/seo/redirects/{id}",
 		Props: map[string]any{"id": num("Redirect ID.")}, Required: []string{"id"}})
 

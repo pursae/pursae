@@ -9,6 +9,7 @@ purged by tags, and annotated with headers so a front proxy can cache them too.
 ```go
 c := cache.New(cfg, cache.Options{LoginCookie: auth.CookieName})
 go c.RunJanitor(ctx, 10*time.Minute)         // drop expired entries
+// Options.OnNotFound is told about every 404 answered from the cache (the 404 monitor counts them)
 
 handler := c.Middleware(srv.Handler())        // wrap the whole public-site handler
 ```

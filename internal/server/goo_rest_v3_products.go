@@ -1430,7 +1430,7 @@ func (s *Server) gooV3TermUpdate(c *gin.Context, tax string, id int64, b map[str
 	if aerr := s.gooV3ApplyTerm(ctx, t, b); aerr != nil {
 		return nil, aerr
 	}
-	if err := s.store.UpdateTerm(ctx, t); err != nil {
+	if err := s.updateTerm(ctx, t); err != nil {
 		return nil, gooErr(500, "woocommerce_rest_cannot_edit", err.Error())
 	}
 	t, _ = s.store.GetTerm(ctx, t.ID)

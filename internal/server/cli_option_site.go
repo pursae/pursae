@@ -492,6 +492,7 @@ func registerRewriteCLI(r *cli.Registry, e *cliEnv) {
 			if c.Has("tag-base") {
 				values["tag_base"] = strings.Trim(c.Flag("tag-base"), "/ ")
 			}
+			rememberTermBases(set, values)
 			if err := set.Set(ctx, values); err != nil {
 				return err
 			}

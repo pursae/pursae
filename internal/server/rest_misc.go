@@ -785,7 +785,7 @@ func (api *restAPI) saveTerm(c *gin.Context, r *restRequest, tax string, id int6
 			return
 		}
 	} else {
-		err = s.store.UpdateTerm(c, t)
+		err = s.updateTerm(c, t)
 	}
 	if err != nil {
 		restErr(c, http.StatusInternalServerError, "rest_term_error", err.Error())

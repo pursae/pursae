@@ -119,12 +119,14 @@ gets comes from `GET web-builder/v2/documents/{id}/plugins` (docs/developer/web-
 |---|---|---|---|
 | Redirect types | 301, 302, 307, 410, 451 | 301, 302, 307, 410, 451 | ✓ |
 | Matching | Plain, regex | Exact, contains, starts with, ends with, regex | ✓ All five; regex targets may use `$1`, `$2`… |
-| Manager | List, add, edit, delete, filter | Same, plus categories, active/inactive, hit counter | ✓ Status filter, bulk activate/deactivate/delete, category, hits, last accessed, origin (manual, auto, import). |
-| Import/export | CSV | CSV / Redirection plugin | ✓ CSV import (file or pasted) and CSV export. |
+| Manager | List, add, edit, delete, filter | Same, plus categories, active/inactive, hit counter | ✓ Status filter, bulk activate/deactivate/delete, the same actions below each redirect, category, hits, last accessed, origin (manual, auto, import). |
+| Query string | — | — | ✓ Parameters of the old address (`utm_source`, …) are added to the destination; one the destination has already keeps its value. Each redirect has a checkbox for it (`keep_query` in REST, MCP and the CSV). A rule whose source looks at the query string itself has used it, so nothing is added. |
+| 410 and 451 pages | — | — | ✓ 410 shows the theme's "not found" page with status 410; 451 a short page in the site's language. |
+| Import/export | CSV | CSV / Redirection plugin | ✓ CSV import (file or pasted) and CSV export. The import of an export keeps the status and the query string choice. |
 | Automatic redirect on slug change | Premium | Auto post redirect | ✓ For published posts and pages. A redirect away from the post's current address is removed, and none is written for an old address that another published post has taken since. |
-| 404 monitor | — | Simple and advanced mode | ✓ URI, hits, last referer and user agent, last seen. Search, delete, clear, "Redirect" button that prefills the form, size limit, ignore list. |
+| 404 monitor | — | Simple and advanced mode | ✓ URI, hits, last referer and user agent, last seen. Search, delete, clear, "Redirect" button that prefills the form, size limit, ignore list. Visits the page cache answers count too: they are collected in memory and written every 20 seconds and when the screen opens (each server process counts its own; a restart loses at most the last 20 seconds). |
 | Fallback for 404s | — | Redirect all 404s | ✓ An optional URL that every 404 is sent to. When that page is not found itself, it answers a plain 404 (no redirect loop). |
-| Loops and the page cache | — | — | ✓ A redirect whose destination is the requested URL itself (same path up to slashes, same query) is skipped. Adding, changing, importing or removing redirects purges the page cache, so a cached page at a source does not hide a new redirect. |
+| Loops and the page cache | — | — | ✓ The screen, REST and MCP refuse a redirect whose destination is its source, one that closes a circle with other active redirects (followed over up to 10 steps), and a destination that is neither a path nor an http(s) address. Circles that exist all the same (an import, pattern rules) are not followed: the address answers itself. Adding, changing, importing or removing redirects purges the page cache, so a cached page at a source does not hide a new redirect. |
 
 ### Links and bulk editing
 
@@ -147,9 +149,9 @@ gets comes from `GET web-builder/v2/documents/{id}/plugins` (docs/developer/web-
 
 - **Posts list:** SEO and Readability traffic-light columns (from the stored `_seogo_seo_score` / `_seogo_read_score`) and filter views (`?seo_filter=nofocus|seo_bad|seo_good|read_bad|noindex`) on every sitemap post type.
 - **Product schema:** a Pursae Commerce product page gets one `@graph` whose Product node is built from the store (real price, stock, reviews, `@id` `<url>#product`); the store's separate JSON-LD block is not printed while the schema module is on. The hand-filled Schema tab Product prints `aggregateRating` only when a rating and a real review count are both set.
-- **Automatic redirects** also cover a changed term slug or parent (category, tag, custom taxonomies), next to the post slug redirect. Trashed or deleted content is not covered.
+- **Automatic redirects** also cover a changed term slug or parent (category, tag, custom taxonomies) however it is saved (edit screen, Quick Edit, REST, command line), next to the post slug redirect. Pages below a renamed parent page and addresses of an earlier permalink structure need no redirect: the core finds them ([Pretty permalinks](developer/getting-started/first-site.md#pretty-permalinks)). Trashed or deleted content is not covered.
 - **Search Console** (Pursae SEO › Search Console): connects with the site owner's own Google OAuth client (Web application; the screen shows the redirect URI to register), read-only scope `webmasters.readonly`, state checked once per user with a 10-minute expiry. The client secret and the tokens are stored encrypted in their own option `seogo_search_console`, never in the settings export. The connected account's properties are listed (this site's URL-prefix or domain property is preselected); the report shows clicks, impressions, CTR and position of the last 28 days (ending two days ago), top 10 queries and pages, cached for an hour. Disconnect revokes the grant at Google. Needs the General Settings capability.
-- **Redirections export:** `seogo?page=redirections&action=export` downloads a CSV (`source,target,code,match_type,status,hits`) that the CSV import reads back.
+- **Redirections export:** `seogo?page=redirections&action=export` downloads a CSV (`source,target,code,match_type,status,hits,keep_query`) that the CSV import reads back.
 
 ## Left out (and why)
 

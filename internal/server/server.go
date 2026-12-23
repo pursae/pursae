@@ -469,7 +469,7 @@ func (s *Server) routes() *gin.Engine {
 	admin.GET("/site-editor", s.siteEditor) // site_editor.go
 	admin.GET("/customize", s.customizeScreen)
 	admin.POST("/customize", s.customizeSave)
-	admin.GET("/:screen", s.notYet)
+	admin.GET("/:screen", s.noAdminScreen)
 
 	s.rest = s.restRoutes()
 	s.registerGontactREST()

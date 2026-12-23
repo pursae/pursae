@@ -434,7 +434,7 @@ func (s *Server) seogoRESTMeta(c *gin.Context, r *restRequest) {
 			restErr(c, http.StatusInternalServerError, "db_update_error", "Could not update the SEO data.")
 			return
 		}
-		s.purgeTags("post:" + itoa64(p.ID))
+		s.purgePost(ctx, p) // the sitemap and llms.txt too: a page may have become noindex
 	}
 	out := map[string]any{"id": p.ID, "fields": map[string]string{}, "product": map[string]string{}}
 	for f := range seogoEditFields {

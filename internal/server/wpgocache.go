@@ -163,7 +163,7 @@ func (s *Server) configureCache() {
 		}
 	}
 	c := cache.New(s.cacheConfig(), cache.Options{LoginCookie: auth.CookieName, Logger: slog.Default(),
-		OnPurge: s.onCachePurge, TrustForwarded: s.protoTrusted, CSPMode: s.cspCacheState}) // the other instances purge too (wpgocache_sync.go)
+		OnPurge: s.onCachePurge, TrustForwarded: s.protoTrusted, CSPMode: s.cspCacheState, OnNotFound: s.seogoCached404}) // the other instances purge too (wpgocache_sync.go)
 	s.dropCacheOfOtherCore(c)
 	s.cache.Store(&pageCache{c: c, h: c.Middleware(s.appHandler())})
 	s.cfSyncRule() // the Cloudflare rule lists the same exclusions (wpgocache_cloudflare.go)

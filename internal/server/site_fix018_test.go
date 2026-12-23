@@ -238,7 +238,11 @@ func TestFrontRelease018(t *testing.T) {
 		t.Fatal(err)
 	}
 	srv.purgeAll(ctx)
-	if _, body, _ := get(t, anon, base+"/feed/?taxonomy=genre&term=fiction"); !strings.Contains(body, "<title>Dune</title>") || strings.Contains(body, "Chicken Feed") {
+	code, _, feedURL := get(t, anon, base+"/feed/?taxonomy=genre&term=fiction")
+	if code != http.StatusMovedPermanently || feedURL != base+"/genre/fiction/feed/" {
+		t.Errorf("the plain feed address of a genre: %d %q", code, feedURL)
+	}
+	if _, body, _ := get(t, anon, feedURL); !strings.Contains(body, "<title>Dune</title>") || strings.Contains(body, "Chicken Feed") {
 		t.Error("the genre feed should list the genre's books only")
 	}
 	if code, _, _ := get(t, anon, base+"/?taxonomy=genre&term=nope"); code != http.StatusNotFound {

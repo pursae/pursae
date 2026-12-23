@@ -403,7 +403,7 @@ var screenStyles = map[string][]string{
 	"admin/term-edit":            {},
 	"admin/options":              {},
 	"admin/profile":              {},
-	"admin/not-yet":              {},
+	"admin/not-found":            {},
 	"admin/media-grid":           {"pages/media.css"},
 	"admin/media-list":           {"pages/media.css"},
 	"admin/media-new":            {"pages/media.css"},
@@ -577,7 +577,11 @@ func (s *Server) adminPage(c *gin.Context, screen, title, bodyClass, tmpl string
 	}
 	s.golylangAdminView(c, v) // Golylang: Languages menu and admin bar language filter
 	s.themePanelView(c, v)    // the theme's panel: its cards and the short menu (theme_admin_panel.go)
-	s.renderAdminTemplate(c, http.StatusOK, tmpl, v)
+	status := http.StatusOK
+	if n := c.GetInt(ctxSiteStatus); n != 0 { // a screen that does not exist
+		status = n
+	}
+	s.renderAdminTemplate(c, status, tmpl, v)
 }
 
 // flashNotices turns WordPress-style query flags (?message=1, ?updated=1, ...) into notices.
@@ -598,8 +602,9 @@ func flashNotices(c *gin.Context) []notice {
 	return out
 }
 
-// notYet keeps every wp-admin URL inside the chrome while its screen is still being ported.
-func (s *Server) notYet(c *gin.Context) {
+// noAdminScreen answers an admin address without a screen: a 404 inside the admin, so the menu and the
+// search are there to go on with.
+func (s *Server) noAdminScreen(c *gin.Context) {
 	screen := c.Param("screen")
 	if screen == "" { // admin?page=… of a plugin that isn't there
 		screen = c.Query("page")
@@ -608,9 +613,8 @@ func (s *Server) notYet(c *gin.Context) {
 		c.Status(http.StatusNotFound)
 		return
 	}
-	title := screen
-	title = strings.ToUpper(title[:1]) + strings.ReplaceAll(title[1:], "-", " ")
-	s.adminPage(c, screen, title, "", "admin/not-yet", map[string]string{"Screen": screen})
+	c.Set(ctxSiteStatus, http.StatusNotFound)
+	s.adminPage(c, "not-found", "Page not found", "", "admin/not-found", map[string]string{"Screen": screen})
 }
 
 // adminAjax answers the admin-ajax.php actions the editor and screens rely on.

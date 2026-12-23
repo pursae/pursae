@@ -253,6 +253,12 @@ Discourage search engines from indexing this site</label>
 </div>
 </fieldset></td></tr>
 </table>
+<h2 class="title">Old addresses</h2>
+<table class="form-table" role="presentation">
+<tr><th scope="row">When an address changes</th>
+<td><label for="redirect_guess_404"><input name="redirect_guess_404" type="checkbox" id="redirect_guess_404" value="1"{{if settingBool "redirect_guess_404"}} checked{{end}} /> Send visitors of the old address to the new one</label>
+<p class="description">Links on other sites and in search engines keep working after you change the structure above, a category base or the slug of a parent page. It works when exactly one published page or post has the last part of the old address.</p></td></tr>
+</table>
 <h2 class="title">Optional</h2>
 <p>If you like, you may enter custom structures for your category and tag URLs here. For example, using <code>topics</code> as your category base would make your category links like <code>{{.Home}}topics/uncategorized/</code>. If you leave these blank the defaults will be used.</p>
 <table class="form-table" role="presentation">

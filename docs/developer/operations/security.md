@@ -133,7 +133,12 @@ section: operations
     `User-Agent`, never a request body (post content, block markup and theme code are legitimate
     input there): path traversal, null bytes, probes for `.env`, `.git`, `wp-config.php` and similar
     files, `/etc/passwd`, script and SQL injection patterns, `${jndi:` and shellshock. A match is
-    answered with `403`.
+    answered with `403`: browsers get a short page in the site's language that says why (a search text that
+    looks like program code, or the address), other clients plain text. One exception: the search box of an
+    admin screen (`GET /wp-admin/…?s=`) may look for SQL words such as `union select`, when the browser says
+    the request comes from the site itself (`Sec-Fetch-Site: same-origin`), the user may `manage_options`,
+    nothing else in the request matches, and the text holds no markup, script address, event handler or
+    `%` encoding. Searches of visitors and other users stay blocked.
   - Blocks are logged once per address, event and minute (`firewall` in the server log and, with
     Pursae Security on, its activity log). Pursae Security's **Firewall** tab changes the limit (0
     switches it off) and switches the rules off; addresses on its allow list (**Lockouts & IPs**) skip

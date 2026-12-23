@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -738,6 +739,14 @@ func uniqueSlug(ctx context.Context, q DBTX, typ string, parentID int64, slug st
 	}
 	cand := slug
 	for i := 2; ; i++ {
+		if i == 2 && typ == "post" && allDigits(slug) {
+			if clash, err := dateSlugClash(ctx, q, slug, excludeID); err != nil {
+				return "", err
+			} else if clash {
+				cand = slug + "-2"
+				continue
+			}
+		}
 		// Lock every candidate, including the -2, -3, … suffixes. Locking only the requested slug
 		// lets one transaction take "hello-2" directly while another, having found "hello" taken,
 		// also chooses "hello-2".
@@ -757,6 +766,49 @@ func uniqueSlug(ctx context.Context, q DBTX, typ string, parentID int64, slug st
 		}
 		cand = slug + "-" + strconv.Itoa(i)
 	}
+}
+
+func allDigits(s string) bool {
+	for _, r := range s {
+		if r < '0' || r > '9' {
+			return false
+		}
+	}
+	return s != ""
+}
+
+// dateSlugClash reports whether a post with this numeric slug would answer at the address of a date
+// archive: "2025" below /%postname%/, "7" below /%year%/%postname%/ (wp_unique_post_slug()). A post that
+// has the slug already keeps it.
+func dateSlugClash(ctx context.Context, q DBTX, slug string, id int64) (bool, error) {
+	var keeps bool
+	if err := q.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM posts WHERE id = $1 AND slug = $2)`, id, slug).Scan(&keeps); err != nil || keeps {
+		return false, err
+	}
+	structure := "/%year%/%monthnum%/%day%/%postname%/" // settings.Defaults
+	var stored []byte
+	err := q.QueryRow(ctx, `SELECT value FROM settings WHERE key = 'permalink_structure'`).Scan(&stored)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return false, err
+	}
+	if err == nil {
+		_ = json.Unmarshal(stored, &structure)
+	}
+	parts := strings.Split(strings.Trim(structure, "/"), "/")
+	at := slices.Index(parts, "%postname%")
+	if at < 0 {
+		return false, nil
+	}
+	n, _ := strconv.Atoi(slug)
+	switch {
+	case at == 0:
+		return true, nil
+	case parts[at-1] == "%year%":
+		return n > 0 && n < 13, nil
+	case parts[at-1] == "%monthnum%":
+		return n > 0 && n < 32, nil
+	}
+	return false, nil
 }
 
 func nullable(id int64) any {
@@ -1084,6 +1136,95 @@ func (s *Store) PostByOldSlug(ctx context.Context, slug string, year, month, day
 		}
 	}
 	return scanPost(s.Pool.QueryRow(ctx, sql+` ORDER BY id LIMIT 1`, args...))
+}
+
+// PublishedBySlug returns the published items of the given types with the slug (at most ten). A date
+// (year, month, day; 0 for unknown) must be the item's own in loc. Every 404 runs it, so it has the terms
+// of the partial index posts_type_slug, and asks once per type (SQLite uses no index for ANY).
+func (s *Store) PublishedBySlug(ctx context.Context, types []string, slug string, date []int, loc *time.Location) ([]int64, error) {
+	if slug == "" {
+		return nil, nil
+	}
+	sql, args := `SELECT id FROM posts WHERE type = $1 AND slug = $2 AND status = 'publish' AND slug <> '' AND status NOT IN ('auto-draft','trash')`, []any{"", slug}
+	if len(date) == 3 && date[0] != 0 {
+		from, to, ok := DateArchiveRange(date[0], date[1], date[2], loc)
+		if !ok {
+			return nil, nil
+		}
+		args = append(args, from, to)
+		sql += ` AND published_at >= $3 AND published_at < $4`
+	}
+	var out []int64
+	for _, typ := range types {
+		args[0] = typ
+		found, err := s.ids(ctx, sql+` LIMIT 10`, args...)
+		if err != nil {
+			return nil, err
+		}
+		if out = append(out, found...); len(out) >= 10 {
+			break
+		}
+	}
+	return out, nil
+}
+
+// PagesBySlugOrOld returns the pages below one of the parents whose slug is, or once was, slug (at most
+// ten); pages with the slug now win over pages that had it. With published only published pages count.
+func (s *Store) PagesBySlugOrOld(ctx context.Context, parents []int64, slug string, published bool) ([]int64, error) {
+	status := ` AND slug <> '' AND status NOT IN ('auto-draft','trash')` // the terms of posts_type_parent_slug_lookup
+	if published {
+		status += ` AND status = 'publish'`
+	}
+	var out []int64
+	for _, parent := range parents {
+		now, err := s.ids(ctx, `SELECT id FROM posts WHERE type = 'page' AND coalesce(parent_id,0) = $1 AND slug = $2`+status+` LIMIT 10`, parent, slug)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, now...)
+	}
+	if published && len(out) > 0 {
+		return out, nil
+	}
+	probe, _ := json.Marshal(map[string]any{OldSlugMeta: []string{slug}})
+	for _, parent := range parents {
+		old, err := s.ids(ctx, `SELECT id FROM posts WHERE type = 'page' AND meta ? '_wp_old_slug' AND meta @> $3::jsonb AND coalesce(parent_id,0) = $1 AND slug <> $2`+status+` LIMIT 10`,
+			parent, slug, string(probe))
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, old...)
+	}
+	return out[:min(len(out), 10)], nil
+}
+
+// OwnLanguage narrows items to those of the request's language (QueryFilter).
+func (s *Store) OwnLanguage(ctx context.Context, ids []int64) []int64 {
+	args := []any{ids}
+	out, err := s.ids(ctx, `SELECT id FROM posts WHERE id = ANY($1)`+QueryFilter.cond(ctx, "post", &args), args...)
+	if err != nil {
+		return nil
+	}
+	return out
+}
+
+// ids runs a query for a few ids and returns them in order.
+func (s *Store) ids(ctx context.Context, sql string, args ...any) ([]int64, error) {
+	rows, err := s.Pool.Query(ctx, sql, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []int64
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		out = append(out, id)
+	}
+	slices.Sort(out)
+	return out, rows.Err()
 }
 
 // HasPublishedPosts reports whether any post of the type is published (block_core_calendar_has_published_posts()).

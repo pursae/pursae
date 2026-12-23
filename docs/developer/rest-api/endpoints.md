@@ -127,7 +127,7 @@ The routes AI agents and scripts use to run a site. Each checks the capability o
 | `/pursae/v1/headless/entries/{uid}` | GET, POST | list (`status`, `locale`, `page`, `per_page`) or create `{"data": {...}, "publish": true}` |
 | `/pursae/v1/headless/entries/{uid}/{doc}` | GET, POST, DELETE | read, update (merge) or delete (`force=true`) an entry; `/publish` and `/unpublish` POST |
 | `/pursae/v1/seo/settings` | GET, POST | Pursae SEO site-wide settings; `POST {"settings": {…}}` merges a partial object |
-| `/pursae/v1/seo/redirects` | GET, POST | list; create or update (`id`) with `source`, `target`, `code` (301, 302, 307, 410, 451), `match_type`, `status` |
+| `/pursae/v1/seo/redirects` | GET, POST | list; create or update (`id`) with `source`, `target`, `code` (301, 302, 307, 410, 451), `match_type`, `status`, `keep_query` (default true: pass the query string on). **400** `rest_invalid_param` when the target is no path or http(s) address, or the redirect would send visitors in a circle |
 | `/pursae/v1/seo/redirects/{id}` | DELETE | |
 | `/pursae/v1/analytics` | GET | Pursae Analytics overview for `?range=today\|7d\|30d\|month\|90d\|12m`: `summary`, `reports` (pages, entry, sources, campaigns, countries, devices, browsers, os, goals, outbound, downloads, notfound), `web_vitals` p75 (`manage_options`, plugin active, scope `settings`) |
 | `/pursae/v1/csp` | GET, POST | allowed external sources of the front-end Content Security Policy (see [Security](../operations/security.md)) |

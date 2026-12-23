@@ -37,7 +37,7 @@ var optionPages = map[string][]string{
 		"show_avatars", "avatar_rating", "avatar_default"},
 	"media": {"thumbnail_size_w", "thumbnail_size_h", "thumbnail_crop", "medium_size_w", "medium_size_h", "large_size_w", "large_size_h",
 		"uploads_use_yearmonth_folders", "image_output_format", "pursae_strip_exif"},
-	"permalink": {"permalink_structure", "category_base", "tag_base"},
+	"permalink": {"permalink_structure", "category_base", "tag_base", "redirect_guess_404"},
 }
 
 var optionTitles = map[string]string{
@@ -316,6 +316,7 @@ func (s *Server) optionsSave(c *gin.Context) {
 		values["permalink_structure"] = sel
 		values["category_base"] = strings.Trim(c.PostForm("category_base"), "/ ")
 		values["tag_base"] = strings.Trim(c.PostForm("tag_base"), "/ ")
+		rememberTermBases(s.settings, values)
 	}
 
 	if err := s.settings.Set(c, values); err != nil {

@@ -221,6 +221,7 @@ func registerOptionCommands(r *cli.Registry, e *cliEnv) {
 			c.Success("Value passed for '%s' option is unchanged.", key)
 			return nil
 		}
+		rememberTermBases(set, values)
 		if err := set.Set(ctx, values); err != nil {
 			return err
 		}

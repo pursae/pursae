@@ -396,7 +396,7 @@ func allMasked(v any) bool {
 
 func redirectJSON(r *seogoRedirectRow) map[string]any {
 	return map[string]any{"id": r.ID, "source": r.Source, "target": r.Target, "code": r.Code, "match_type": r.MatchType,
-		"status": r.Status, "category": r.Category, "hits": r.Hits}
+		"status": r.Status, "category": r.Category, "keep_query": !r.DropQuery, "hits": r.Hits}
 }
 
 func (s *Server) pursaeRedirectsList(c *gin.Context, _ *restRequest) {
@@ -442,8 +442,15 @@ func (s *Server) pursaeRedirectCreate(c *gin.Context, r *restRequest) {
 	if st, _ := r.Str(c, "status"); st == "inactive" {
 		row.Status = "inactive"
 	}
+	if keep, ok := r.Bool(c, "keep_query"); ok {
+		row.DropQuery = !keep
+	}
 	if row.Source == "" {
 		restErr(c, http.StatusBadRequest, "rest_missing_callback_param", "Missing parameter(s): source")
+		return
+	}
+	if err := s.seogoCheckRedirect(c.Request.Context(), row, func(t string) string { return t }); err != nil {
+		restErr(c, http.StatusBadRequest, "rest_invalid_param", err.Error())
 		return
 	}
 	if err := s.seogoAddRedirect(c.Request.Context(), row); err != nil {

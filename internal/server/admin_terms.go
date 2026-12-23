@@ -238,7 +238,7 @@ func (s *Server) inlineSaveTax(c *gin.Context) {
 		c.String(http.StatusOK, "A name is required for this term.")
 		return
 	}
-	if err := s.store.UpdateTerm(ctx, t); err != nil {
+	if err := s.updateTerm(ctx, t); err != nil {
 		c.String(http.StatusOK, template.HTMLEscapeString(err.Error()))
 		return
 	}
@@ -258,6 +258,22 @@ func (s *Server) inlineSaveTax(c *gin.Context) {
 		return
 	}
 	s.adminHTML(c, http.StatusOK, buf.String())
+}
+
+// updateTerm saves a term and, when its address changed, has Pursae SEO redirect the old one. Every way
+// to edit a term goes through it (Quick Edit, REST, the store's REST); the full edit screen and the
+// command line do both steps themselves.
+func (s *Server) updateTerm(ctx context.Context, t *store.Term) error {
+	old, oerr := s.store.GetTerm(ctx, t.ID)
+	if err := s.store.UpdateTerm(ctx, t); err != nil {
+		return err
+	}
+	if oerr == nil {
+		if cur, err := s.store.GetTerm(ctx, t.ID); err == nil {
+			s.seogoTermMoved(ctx, old, cur)
+		}
+	}
+	return nil
 }
 
 // tagSearchAjax is wp_ajax_ajax_tag_search(): tags-suggest.js asks for term names matching the typed text.

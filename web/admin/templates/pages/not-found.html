@@ -1,0 +1,8 @@
+{{define "admin/not-found"}}{{template "admin-header" .}}
+<div class="wrap">
+<h1>{{.Title}}</h1>
+{{template "notices" .}}
+<p>There is no admin page at this address. It may belong to a plugin that is switched off, or the address may be mistyped.</p>
+<p><a class="button button-primary" href="/wp-admin/">Go to the Dashboard</a> <a class="button" href="/wp-admin/plugins">Go to Plugins</a></p>
+</div>
+{{template "admin-footer" .}}{{end}}

@@ -217,28 +217,57 @@ func (s *Server) firewallServe(w http.ResponseWriter, r *http.Request) bool {
 		return false
 	}
 	if cfg.Rules {
-		if rule := fwMatch(r); rule != "" {
+		if rule := fwMatch(r); rule != "" && !s.fwAdminSearch(r) {
 			s.fwLog(r, ip, "firewall_blocked", "Request blocked by the firewall ("+rule+"): "+r.Method+" "+fwTrim(r.URL.RequestURI(), 300))
-			w.Header().Set("Content-Type", "text/plain; charset=utf-8")
-			w.Header().Set("Cache-Control", "no-store")
-			w.WriteHeader(http.StatusForbidden)
-			_, _ = w.Write([]byte("403 Forbidden: the request was blocked by the site's firewall.\n"))
+			why := "The address you opened looks like an attack on the site, so its firewall stopped it."
+			if q := r.URL.Query(); q.Has("s") && fwMatch(fwWithoutSearch(r)) == "" {
+				why = "Your search contains text that looks like program code, so the site's firewall stopped it. Search for other words, without code or special characters."
+			}
+			s.siteMessage(w, r, http.StatusForbidden, "Request blocked", why, "If you think this is a mistake, tell the owner of the site what you were doing and at what time.")
 			return true
 		}
 	}
 	if cfg.RateLimit > 0 && !fwStaticRequest(r) && r.URL.Path != cspReportPath && !s.fwExempt(ip) { // CSP reports have their own limit
 		if n := s.fwLimiter().hit(ip, time.Now()); n > cfg.RateLimit {
 			s.fwLog(r, ip, "rate_limited", "More than "+strconv.Itoa(cfg.RateLimit)+" requests a minute from this IP address; answering 429 until the minute ends.")
-			w.Header().Set("Content-Type", "text/plain; charset=utf-8")
-			w.Header().Set("Cache-Control", "no-store")
 			w.Header().Set("Retry-After", strconv.Itoa(int(60-time.Now().Unix()%60)))
-			w.WriteHeader(http.StatusTooManyRequests)
-			_, _ = w.Write([]byte("429 Too Many Requests: please slow down and try again in a minute.\n"))
+			s.siteMessage(w, r, http.StatusTooManyRequests, "Too many requests", "Too many requests came from your address in a short time. Wait a minute, then try again.")
 			return true
 		}
 	}
 	return false
 }
+
+// fwWithoutSearch is the request without its search text (the s parameter).
+func fwWithoutSearch(r *http.Request) *http.Request {
+	q := r.URL.Query()
+	q.Del("s")
+	u := *r.URL
+	u.RawQuery = q.Encode()
+	out := *r
+	out.URL = &u
+	return &out
+}
+
+// fwAdminSearch lets an administrator search their own posts, users or orders for text the rules look
+// for ("union select", "eval("). All of this must hold: the search box of an admin screen sent it (the
+// browser says the request came from this site itself, so a link or form elsewhere cannot do it), only the
+// search text broke a rule, and the login cookie belongs to a user who may manage the site. Script tags
+// stay blocked for everyone.
+func (s *Server) fwAdminSearch(r *http.Request) bool {
+	if r.Method != http.MethodGet || !strings.HasPrefix(r.URL.Path, "/wp-admin/") || r.Header.Get("Sec-Fetch-Site") != "same-origin" {
+		return false
+	}
+	q, err := url.ParseQuery(r.URL.RawQuery)
+	if err != nil || len(q["s"]) != 1 || fwScriptRe.MatchString(q.Get("s")) || strings.ContainsAny(q.Get("s"), "\x00%") || fwMatch(fwWithoutSearch(r)) != "" {
+		return false
+	}
+	u := s.maintUser(r)
+	return u != nil && u.Can("manage_options", nil)
+}
+
+// fwScriptRe is any markup or script address in a search text.
+var fwScriptRe = regexp.MustCompile(`(?i)<\s*[a-z/!?]|(java|vb)script\s*:|\bon[a-z]+\s*=`)
 
 // fwExempt: loopback and trusted proxies are infrastructure, not visitors.
 func (s *Server) fwExempt(ip string) bool {

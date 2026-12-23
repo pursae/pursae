@@ -29,6 +29,8 @@
 .seogo-tag { display: inline-block; font-size: 11px; line-height: 1.6; padding: 0 6px; border-radius: 3px; background: #f0f0f1; color: #50575e; }
 .seogo-inactive td, .seogo-inactive th { opacity: .65; }
 .seogo-inline { display: inline-block; margin-left: 16px; }
+.form-table td fieldset label.seogo-inline { margin-left: 16px !important; }
+.seogo-page-redirections .postbox-header .hndle { padding: 8px 12px; }
 .seogo-inline-form { display: inline-block; margin-left: 8px; }
 .seogo-ellipsis { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .seogo-star { color: #dba617; font-size: 16px; }

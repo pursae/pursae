@@ -80,6 +80,10 @@ const ctxSiteQuery = "wpgo.siteQuery"
 // re-rendered with a validation error answers 422); renderSite uses it unless the view is a 404.
 const ctxSiteStatus = "wpgo.siteStatus"
 
+// ctxSiteGone marks a 404 view of an address that is gone for good (a 410 redirect rule): the theme's
+// "not found" page is sent with 410, and the 404 monitor and its fallback redirect leave it alone.
+const ctxSiteGone = "wpgo.siteGone"
+
 // siteQueryFrom returns the main query of the request, if the front end resolved one.
 func siteQueryFrom(c *gin.Context) *siteQuery {
 	if v, ok := c.Get(ctxSiteQuery); ok {
@@ -194,7 +198,7 @@ func (s *Server) site(c *gin.Context) {
 		return
 	}
 	if errors.Is(err, errNotFound) || q == nil {
-		if target := s.oldSlugRedirect(c, path); target != "" { // wp_old_slug_redirect()
+		if target := s.movedRedirect(c, path); target != "" { // the address the content has now (site_guess.go)
 			c.Redirect(http.StatusMovedPermanently, target)
 			return
 		}
@@ -1016,7 +1020,9 @@ func (s *Server) renderSite(c *gin.Context, q *siteQuery) {
 	}
 	if q.Kind == "404" {
 		status = http.StatusNotFound
-		if s.seogo404(c) { // Pursae SEO: 404 monitor and fallback redirect
+		if c.GetBool(ctxSiteGone) {
+			status = http.StatusGone
+		} else if s.seogo404(c) { // Pursae SEO: 404 monitor and fallback redirect
 			return
 		}
 	}
