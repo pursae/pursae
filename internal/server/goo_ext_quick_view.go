@@ -62,7 +62,7 @@ func (s *Server) gooXCImageURL(ctx context.Context, id int64, size string) strin
 
 // gooXCPlaceholder is wc_placeholder_img_src().
 func (s *Server) gooXCPlaceholder(ctx context.Context) string {
-	return s.links(ctx).HomeURL(gooAssets + "/images/placeholder.png")
+	return s.links(ctx).HomeURL(gooAssets + "/images/placeholder.svg")
 }
 
 // gooXCThumb is a product's thumbnail <img> (woocommerce_get_product_thumbnail()).

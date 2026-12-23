@@ -233,6 +233,19 @@
 </ul>
 </div></div>
 
+{{if not .New}}<div id="woocommerce-shipment-tracking" class="postbox"><div class="postbox-header"><h2 class="hndle">Shipment tracking</h2></div><div class="inside">
+{{range .Tracking.Items}}<p class="goo-tracking-item"><strong translate="no">{{.Carrier}}</strong><br><span translate="no">{{if .URL}}<a href="{{.URL}}" target="_blank" rel="noopener">{{.Number}}</a>{{else}}{{.Number}}{{end}}</span>{{if not .Date.IsZero}} <span class="description">{{.Date.Format "2006-01-02"}}</span>{{end}}
+<button type="submit" class="button-link button-link-delete" name="goo_do" value="delete_tracking:{{.ID}}">Remove</button></p>
+{{end}}<p><label for="tracking_provider">Carrier</label><br><select name="tracking_provider" id="tracking_provider" style="width:100%">{{range .Tracking.Carriers}}<option value="{{.Slug}}" translate="no">{{.Name}}</option>{{end}}<option value="">Other carrier</option></select></p>
+<p class="goo-tracking-custom"{{if .Tracking.Carriers}} hidden{{end}}><label for="custom_tracking_provider">Name of the carrier</label><br><input type="text" name="custom_tracking_provider" id="custom_tracking_provider" maxlength="80" style="width:100%"><br>
+<label for="custom_tracking_link">Tracking link</label><br><input type="url" name="custom_tracking_link" id="custom_tracking_link" placeholder="https://" style="width:100%"></p>
+<p><label for="tracking_number">Tracking number</label><br><input type="text" name="tracking_number" id="tracking_number" maxlength="100" autocomplete="off" style="width:100%"></p>
+<p><label for="tracking_date">Shipped on</label><br><input type="date" name="tracking_date" id="tracking_date" value="{{.Tracking.Today}}" style="width:100%"></p>
+<p><label><input type="checkbox" name="tracking_notify" value="1" checked> E-mail the number to the customer</label></p>
+<p><button type="submit" class="button" name="goo_do" value="add_tracking">Add tracking number</button></p>
+<script {{cspNonce}}>(function(){var s=document.getElementById('tracking_provider'),c=document.querySelector('.goo-tracking-custom');if(s&&c){var f=function(){c.hidden=s.value!=='';};s.addEventListener('change',f);f();}})();</script>
+</div></div>
+{{end}}
 {{if .Attribution}}<div id="woocommerce-order-source-data" class="postbox"><div class="postbox-header"><h2 class="hndle">Order attribution</h2></div><div class="inside">
 <div class="order-attribution-metabox">{{range .Attribution}}<h4>{{.Value}}</h4><span class="order-attribution-{{.Value}}">{{.Label}}</span>{{end}}</div>
 </div></div>

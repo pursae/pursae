@@ -34,7 +34,7 @@ func gooSite(t *testing.T) (string, *http.Client, *Server) {
 	}
 	// Tests check out and try codes from one address many times: the per-IP limits are raised here
 	// and tested on their own (gooRealThrottles).
-	gooGuestCheckoutThrottles.Store(srv, newGooThrottle(1<<30, 10*time.Minute))
+	gooGuestCheckoutThrottles.Store(srv, &gooGuestLimits{placed: newGooThrottle(1<<30, gooGuestWindow), failed: newGooThrottle(1<<30, gooGuestWindow), fixed: true})
 	gooGiftCardThrottles.Store(srv, newGooThrottle(1<<30, 10*time.Minute))
 	return ts.URL, c, srv
 }

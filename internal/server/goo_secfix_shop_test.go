@@ -93,11 +93,14 @@ func TestGooCheckoutSingleUseCouponRace(t *testing.T) {
 	}
 }
 
-// #19: guests place at most 10 orders in 10 minutes per IP.
+// #19: guests place a limited number of orders in 10 minutes per IP (a setting; 10 here).
 func TestGooGuestCheckoutRateLimit(t *testing.T) {
 	_, _, srv := gooSite(t)
 	gooRealThrottles(srv)
 	gxaEnableGateways(t, srv)
+	if err := srv.gooSetOpts(context.Background(), map[string]any{"guest_checkout_limit": float64(10)}); err != nil {
+		t.Fatal(err)
+	}
 	p := gooMakeSimple(t, srv, "Flood Pen", 5, func(p *gooProduct) { p.Virtual = true })
 	for i := 0; i < 11; i++ {
 		c := gxaCtx(nil, http.MethodPost, "/", nil)

@@ -433,12 +433,18 @@ func (s *Server) gooEmailOrderDetails(ctx context.Context, o *gooOrder, admin bo
 		title = `<a class="link" href="` + gooEsc(s.links(ctx).HomeURL("/wp-admin/goocommerce?page=orders&action=edit&id="+itoa64(o.ID))) + `" style="color:` + c.Base + `;font-weight:normal;text-decoration:underline;">` + title + `</a>`
 	}
 	var b strings.Builder
+	trackH, trackP := "", ""
+	if !admin {
+		trackH, trackP = s.gooEmailTracking(ctx, o)
+	}
+	b.WriteString(trackH)
 	b.WriteString(`<h2 style="color:` + c.Base + `;display:block;font-family:` + gooEmailFont + `;font-size:18px;font-weight:bold;line-height:130%;margin:0 0 18px;text-align:left;">` +
 		title + ` (<time datetime="` + o.DateCreated.Format("2006-01-02T15:04:05Z07:00") + `">` + gooEsc(date) + `</time>)</h2>`)
 	b.WriteString(`<div style="margin-bottom:40px;"><table class="td" cellspacing="0" cellpadding="6" border="1" style="color:` + c.TextLighter20 +
 		`;border:1px solid #e5e5e5;vertical-align:middle;width:100%;font-family:` + gooEmailFont + `;">`)
 	b.WriteString(`<thead><tr><th class="td" scope="col" style="` + td + `">` + gooET(ctx, "Product") + `</th><th class="td" scope="col" style="` + td + `">` + gooET(ctx, "Quantity") + `</th><th class="td" scope="col" style="` + td + `">` + gooET(ctx, "Price") + `</th></tr></thead><tbody>`)
 	var p strings.Builder
+	p.WriteString(trackP)
 	p.WriteString(gooPlainMsg(gooET(ctx, "[Order #%s]", o.Number())) + " (" + date + ")\n\n")
 	incl := s.gooOptString("tax_display_cart") == "incl"
 	for _, it := range o.ItemsOf("line_item") {

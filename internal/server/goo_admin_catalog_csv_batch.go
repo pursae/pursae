@@ -62,7 +62,7 @@ func gooSaveImportState(token string, st *gooImportState) error {
 // gooImportBatch runs the next batch and writes the progress as JSON. The first call (no state file yet)
 // takes the column mapping from the form.
 func (s *Server) gooImportBatch(c *gin.Context, d *gooImportData) {
-	fail := func(code int, msg string) { c.JSON(code, gin.H{"error": msg}) }
+	fail := func(code int, msg string) { c.JSON(code, gin.H{"error": s.__(c, msg)}) }
 	token := c.PostForm("file")
 	if !gooImportTokenRe.MatchString(token) {
 		fail(http.StatusBadRequest, "Invalid file.")
@@ -73,6 +73,7 @@ func (s *Server) gooImportBatch(c *gin.Context, d *gooImportData) {
 		fail(http.StatusNotFound, "The file does not exist, please try again.")
 		return
 	}
+	d.Delimiter = s.gooCSVDelimiterArg(d.Delimiter, data)
 	rows, err := gooReadCSV(data, d.Delimiter)
 	if err != nil || len(rows) == 0 {
 		fail(http.StatusBadRequest, "The file is empty or using a different encoding than UTF-8, please try again with a new file.")
@@ -113,7 +114,7 @@ func (s *Server) gooImportBatch(c *gin.Context, d *gooImportData) {
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"done": done, "position": to, "total": len(body), "imported": st.Result.Imported, "updated": st.Result.Updated,
-		"skipped": st.Result.Skipped, "failed": st.Result.Failed, "log": st.Result.Log})
+		"skipped": st.Result.Skipped, "failed": st.Result.Failed, "log": s.gooImportLog(c, st.Result.Log)})
 }
 
 // gooImportCleanup deletes uploads (and state files) of imports nobody finished: the mapping screen

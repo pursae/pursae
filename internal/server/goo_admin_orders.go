@@ -316,7 +316,7 @@ func (s *Server) gooAdminOrders(c *gin.Context) {
 		rows.Close()
 	}
 	d.Customers = s.gooCustomerOptions(ctx)
-	s.gooStoreRender(c, "goocommerce?page=orders", "wc-orders", "Orders", "admin/goo-orders", d)
+	s.gooStoreRender(c, "goocommerce?page=orders", "wc-orders", "Orders", "admin/goo-orders", d, s.gooGuestLimitNotice()...)
 }
 
 // gooCustomerOptions lists the registered users for the customer selects (customers first).
@@ -642,6 +642,7 @@ func (s *Server) gooProductOptionsMatching(ctx context.Context, downloadable boo
 
 type gooOrderEditData struct {
 	O           *gooOrder
+	Tracking    gooTrackingBox
 	Attribution []gooOpt // Order attribution box (Value = label, Label = value)
 	New         bool
 	Nonce       string
@@ -891,6 +892,7 @@ func (s *Server) gooOrderEditView(c *gin.Context, o *gooOrder) *gooOrderEditData
 		ThousandSep: html.UnescapeString(s.gooOptString("price_thousand_sep")), Decimals: s.gooDecimals()}
 	d.RefundZero = template.HTML(strings.NewReplacer("%1$s", gooCurrencySymbol(cur), "%2$s", `<span class="amount">`+gooSepText(s.gooNumberFormat(0, d.Decimals))+`</span>`).Replace(s.gooPriceFormat()))
 	d.New, _ = o.Meta["_admin_draft"].(bool)
+	d.Tracking = s.gooTrackingBoxOf(o)
 	d.Attribution = gooAttributionRows(o)
 	d.Title = "Order #" + o.Number() + " details"
 	for _, st := range gooOrderStatuses {
@@ -1205,6 +1207,19 @@ func (s *Server) gooOrderEditPost(c *gin.Context, o *gooOrder) (string, string) 
 		id, _ := strconv.ParseInt(strings.TrimPrefix(do, "delete_note:"), 10, 64)
 		_, _ = s.store.Pool.Exec(ctx, `DELETE FROM goo_order_notes WHERE id = $1 AND order_id = $2`, id, o.ID)
 		return "Note deleted.", ""
+	case do == "add_tracking":
+		if err := s.gooAddTracking(c, o, by); err != nil {
+			return "", err.Error()
+		}
+		if c.PostForm("tracking_notify") != "" {
+			return "Tracking number added and sent to the customer.", ""
+		}
+		return "Tracking number added.", ""
+	case strings.HasPrefix(do, "delete_tracking:"):
+		if err := s.gooDeleteTracking(ctx, o, strings.TrimPrefix(do, "delete_tracking:")); err != nil {
+			return "", err.Error()
+		}
+		return "Tracking number removed.", ""
 	case do == "refund" || do == "refund_api":
 		return s.gooOrderRefundPost(c, o, do == "refund_api", uid)
 	case strings.HasPrefix(do, "delete_refund:"):

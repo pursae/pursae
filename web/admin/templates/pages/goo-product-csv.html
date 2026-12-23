@@ -80,7 +80,7 @@
 					</tr>
 					<tr class="woocommerce-importer-advanced">
 						<th><label for="woocommerce-importer-delimiter">CSV Delimiter</label><br /></th>
-						<td><input type="text" name="delimiter" id="woocommerce-importer-delimiter" placeholder="," size="2" value="{{.Delimiter}}" /></td>
+						<td><input type="text" name="delimiter" id="woocommerce-importer-delimiter" placeholder="auto" size="4" value="{{.Delimiter}}" /> <span class="description">Leave empty to detect it.</span></td>
 					</tr>
 				</tbody>
 			</table>
@@ -96,6 +96,7 @@
 		<header>
 			<h2>Map CSV fields to products</h2>
 			<p>Select fields from your CSV file to map against products fields, or to ignore during import.</p>
+			{{if not .Known}}<div class="notice notice-warning inline"><p>None of the column titles was recognised. Choose the fields below, or check the delimiter.</p></div>{{end}}
 		</header>
 		<section class="wc-importer-mapping-table-wrapper">
 			<table class="widefat wc-importer-mapping-table">
@@ -129,6 +130,7 @@
 			<progress id="goo-importer-bar" class="woocommerce-importer-progress" max="100" value="0" style="width:100%"></progress>
 			<p id="goo-importer-status" class="description" aria-live="polite"></p>
 			<div id="goo-importer-error" class="error inline" hidden><p></p></div>
+			<div id="goo-importer-texts" hidden><span data-k="ok">Import complete!</span><span data-k="none">No product was imported.</span><span data-k="imported">Imported</span><span data-k="updated">Updated</span><span data-k="skipped">Skipped</span><span data-k="failed">Failed</span><span data-k="rows">rows processed</span><span data-k="stopped">The import stopped:</span><span data-k="again">You can run the importer again; rows already imported are skipped.</span><span data-k="view">View products</span></div>
 		</section>
 	</div>
 	<script {{cspNonce}}>
@@ -140,14 +142,16 @@
 			var box = document.getElementById('goo-importer-progress'), bar = document.getElementById('goo-importer-bar'),
 				status = document.getElementById('goo-importer-status'), err = document.getElementById('goo-importer-error');
 			form.hidden = true; box.hidden = false;
+			var T = {}; // the texts of the page, already in the user's language
+			document.querySelectorAll('#goo-importer-texts [data-k]').forEach(function (x) { T[x.dataset.k] = x.textContent; });
 			function fail(msg) { err.hidden = false; err.firstElementChild.textContent = msg; }
 			function done(r) {
 				var h = document.createElement('div'), s = document.createElement('section'), p = document.createElement('p');
-				p.textContent = 'Import complete! ' + [[r.imported, 'imported'], [r.updated, 'updated'], [r.skipped, 'skipped'], [r.failed, 'failed']]
-					.filter(function (x) { return x[0]; }).map(function (x) { return x[0] + ' ' + x[1]; }).join(', ');
+				p.textContent = (r.imported + r.updated ? T.ok : T.none) + ' ' + ['imported', 'updated', 'skipped', 'failed']
+					.filter(function (k) { return r[k]; }).map(function (k) { return T[k] + ': ' + r[k]; }).join(', ');
 				s.appendChild(p);
 				(r.log || []).forEach(function (l) { var q = document.createElement('p'); q.textContent = l; s.appendChild(q); });
-				var a = document.createElement('a'); a.className = 'button button-primary'; a.href = '/wp-admin/edit?post_type=product'; a.textContent = 'View products';
+				var a = document.createElement('a'); a.className = 'button button-primary'; a.href = '/wp-admin/edit?post_type=product'; a.textContent = T.view;
 				s.appendChild(a); h.appendChild(s); box.replaceChildren(h);
 			}
 			function step() {
@@ -156,10 +160,10 @@
 					.then(function (res) { return res.json().then(function (j) { if (!res.ok) { throw new Error(j.error || res.statusText); } return j; }); })
 					.then(function (r) {
 						bar.value = r.total ? Math.round(100 * r.position / r.total) : 100;
-						status.textContent = r.position + ' / ' + r.total + ' rows processed';
+						status.textContent = r.position + ' / ' + r.total + ' ' + T.rows;
 						if (r.done) { done(r); } else { step(); }
 					})
-					.catch(function (ex) { fail('The import stopped: ' + ex.message + ' You can run the importer again; rows already imported are skipped.'); });
+					.catch(function (ex) { fail(T.stopped + ' ' + ex.message + ' ' + T.again); });
 			}
 			step();
 		});
@@ -168,8 +172,8 @@
 	{{else if eq .Step "done"}}{{with .Result}}
 	<div class="wc-progress-form-content woocommerce-importer">
 		<section class="woocommerce-importer-done">
-			<span class="dashicons dashicons-yes-alt"></span>
-			Import complete!
+			<span class="dashicons {{if or .Imported .Updated}}dashicons-yes-alt{{else}}dashicons-warning{{end}}"></span>
+			{{if or .Imported .Updated}}Import complete!{{else}}No product was imported.{{end}}
 			{{if .Imported}}<strong class="goo-imported">{{plural .Imported "%s product imported" "%s products imported"}}</strong>{{end}}
 			{{if .Updated}}<strong class="goo-updated">{{plural .Updated "%s product updated" "%s products updated"}}</strong>{{end}}
 			{{if .Skipped}}<strong class="goo-skipped">{{plural .Skipped "%s product was skipped" "%s products were skipped"}}</strong>{{end}}
@@ -177,7 +181,7 @@
 		</section>
 		{{if .Log}}<section class="wc-importer-error-log">
 			<table class="widefat wc-importer-error-log-table"><thead><tr><th>Product</th></tr></thead><tbody>
-			{{range .Log}}<tr><td>{{.}}</td></tr>{{end}}
+			{{range .Log}}<tr><td translate="no">{{.}}</td></tr>{{end}}
 			</tbody></table>
 		</section>{{end}}
 		<div class="wc-actions">

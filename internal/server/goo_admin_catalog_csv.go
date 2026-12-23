@@ -82,7 +82,7 @@ func (s *Server) gooCSVHeaderKey(header string) string {
 	if strings.HasPrefix(h, "meta: ") {
 		return "meta:" + strings.TrimSpace(strings.TrimSpace(strings.TrimPrefix(header, "\ufeff"))[len("meta: "):])
 	}
-	return ""
+	return s.gooCSVLocalKey(header)
 }
 
 // gooCSVEscape is WC_CSV_Exporter::escape_data(): cells starting with = + - @ get a leading quote.
@@ -523,6 +523,7 @@ type gooImportData struct {
 	Update    bool
 	Delimiter string
 	Map       []gooImportMapRow
+	Known     int // columns that were recognised
 	Fields    []gooOpt
 	Result    *gooImportResult
 	Error     string
@@ -555,14 +556,14 @@ func (s *Server) gooProductImporter(c *gin.Context) {
 		c.String(http.StatusForbidden, "Sorry, you are not allowed to import products.")
 		return
 	}
-	d := gooImportData{Step: "upload", Nonce: s.nonce(c, "woocommerce-csv-importer"), Delimiter: ","}
+	d := gooImportData{Step: "upload", Nonce: s.nonce(c, "woocommerce-csv-importer")}
 	if c.Request.Method == http.MethodPost {
 		if !s.checkNonce(c, "woocommerce-csv-importer") {
 			s.denyNonce(c)
 			return
 		}
 		d.Update = c.PostForm("update_existing") == "1"
-		d.Delimiter = defaultStr(c.PostForm("delimiter"), ",")
+		d.Delimiter = c.PostForm("delimiter")
 		switch c.PostForm("step") {
 		case "mapping":
 			s.gooImportMapping(c, &d)
@@ -611,6 +612,11 @@ func (s *Server) gooImportMapping(c *gin.Context, d *gooImportData) {
 		d.Error = err.Error()
 		return
 	}
+	if data, err = s.gooCSVText(data); err != nil {
+		d.Error = "The file is empty or using a different encoding than UTF-8, please try again with a new file."
+		return
+	}
+	d.Delimiter = s.gooCSVDelimiterArg(d.Delimiter, data)
 	rows, err := gooReadCSV(data, d.Delimiter)
 	if err != nil || len(rows) == 0 {
 		d.Error = "The file is empty or using a different encoding than UTF-8, please try again with a new file."
@@ -654,6 +660,9 @@ func (s *Server) gooImportMapping(c *gin.Context, d *gooImportData) {
 		if len(rows) > 1 && i < len(rows[1]) {
 			row.Sample = rows[1][i]
 		}
+		if row.Selected != "" {
+			d.Known++
+		}
 		d.Map = append(d.Map, row)
 	}
 }
@@ -670,6 +679,7 @@ func (s *Server) gooImportRun(c *gin.Context, d *gooImportData) {
 		d.Error = "The file does not exist, please try again."
 		return
 	}
+	d.Delimiter = s.gooCSVDelimiterArg(d.Delimiter, data)
 	rows, err := gooReadCSV(data, d.Delimiter)
 	if err != nil || len(rows) == 0 {
 		d.Error = "The file is empty or using a different encoding than UTF-8, please try again with a new file."
@@ -686,6 +696,7 @@ func (s *Server) gooImportRun(c *gin.Context, d *gooImportData) {
 	}
 	res := s.gooImportRows(c.Request.Context(), rows[1:], mapping, d.Update, currentUser(c).ID)
 	_ = os.Remove(path)
+	res.Log = s.gooImportLog(c, res.Log)
 	d.Step = "done"
 	d.Result = res
 }
@@ -715,6 +726,11 @@ func (s *Server) gooImportRowsRange(ctx context.Context, all [][]string, offset 
 			}
 		}
 		if empty {
+			continue
+		}
+		if fields["name"] == "" && fields["sku"] == "" && fields["id"] == "" {
+			res.Skipped++
+			res.Log = append(res.Log, fmt.Sprintf("Row %d: %s", n+2, "no name, SKU or ID in the mapped columns."))
 			continue
 		}
 		created, err := s.gooImportRow(ctx, fields, update, idMap, editorID)
@@ -789,7 +805,7 @@ func (s *Server) gooCSVAmount(v string) *float64 {
 	if v == "" {
 		return nil
 	}
-	if f, err := strconv.ParseFloat(v, 64); err == nil {
+	if f, err := strconv.ParseFloat(v, 64); err == nil && !gooCSVThousands(v, s.gooOptString("price_thousand_sep"), s.gooDecimals()) {
 		return &f
 	}
 	return s.gooParseAmount(v)

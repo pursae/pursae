@@ -409,7 +409,7 @@ func gooStateNames(country string) string {
 
 // gooProcessCheckout is WC_Checkout::process_checkout(). It returns the payment result (redirect)
 // or the error notices.
-func (s *Server) gooProcessCheckout(c *gin.Context, form map[string][]string) (*gooPaymentResult, *gooOrder, []string) {
+func (s *Server) gooProcessCheckout(c *gin.Context, form map[string][]string) (result *gooPaymentResult, order *gooOrder, problems []string) {
 	ctx := c.Request.Context()
 	cart := s.gooCartFor(c)
 	d := gooPostedCheckout(form)
@@ -431,12 +431,12 @@ func (s *Server) gooProcessCheckout(c *gin.Context, form map[string][]string) (*
 	}
 	u := currentUser(c)
 	if u == nil {
-		// Guests place at most 10 orders in 10 minutes per IP (an account created below counts too).
-		th := s.gooGuestCheckoutThrottle()
-		if th.Blocked(clientIP(c)) {
+		// Guests: limits per IP on orders and on failed attempts (an account created below counts too).
+		done, ok := s.gooGuestCheckoutStart(ctx, clientIP(c))
+		if !ok {
 			return nil, nil, []string{gooThrottledMsg}
 		}
-		th.Fail(clientIP(c))
+		defer func() { done(len(problems) == 0) }()
 	}
 	customerID := int64(0)
 	if u != nil {

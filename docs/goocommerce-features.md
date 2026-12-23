@@ -107,7 +107,10 @@ is unpaid ends the subscription at once and cancels that order; reactivating a p
 payment back. An automatic renewal whose charge did not finish (the hourly job was cut off) is charged again on a
 later run.
 
-Guest checkout places at most 10 orders per 10 minutes from one address, and wrong gift card codes
+Guest checkout places at most 30 orders per 10 minutes from one address (Settings › Accounts & Privacy › Guest
+orders per address) and, whatever that setting says, waits after 10 failed attempts (a refused payment, sold out, a
+used-up coupon); attempts in progress count for both. When guests are refused, the Orders screen shows it for a day.
+Wrong gift card codes
 (balance check or applying one) are limited to 10 per 10 minutes per address (0.6.3+). A billing or
 shipping state given by name ("California") is turned into its code ("CA") before shipping and tax
 are calculated.
@@ -198,6 +201,23 @@ The cookie is `goo_order_attribution`. With Pursae Cookie active it belongs to *
 the visitor accepts that category (a source is remembered only if the visitor decides on the page they landed on),
 deleted when it is refused or withdrawn, and listed in the cookie declaration. An order placed without that consent
 takes no source. Without a consent plugin it is written at once, as in WooCommerce.
+
+## Shipment tracking
+
+The order screen has a **Shipment tracking** box: carrier, tracking number, shipping date, and a checkbox that e-mails the
+number to the customer as a customer note. An order can have several parcels. The customer sees them on the order page
+(order received, My account) and in the order e-mails, with a link to the carrier's page. The data is kept in the order meta
+`_wc_shipment_tracking_items` in the shape of WooCommerce Shipment Tracking, so it is readable and writable as `meta_data`
+in `wc/v3/orders`; links other than http(s) are never shown.
+
+The carriers are a setting (Settings › Shipping › Shipping settings › Carriers), one per line: `Name | https://…{number}`.
+The default list has Turkish and international carriers. Their addresses were opened but **not** tested with real
+tracking numbers, and carriers change them: check the ones you use. PTT has no address that takes the number, so its link only
+opens the page.
+
+**Cash on delivery** can have an extra fee, with or without tax (Payments › Cash on delivery). It is added while the method
+is chosen at checkout. An order whose fee the customer has not seen yet is refused once, naming the new total. An order
+paid later through its payment link gets no fee.
 
 ## Known limits
 
@@ -322,6 +342,11 @@ outstanding balance) tabs appear in the Analytics menu while the module is switc
   every product meta key (subscription, booking, gift card and add-on settings, ...) is written as a `Meta: <key>` column
   (strings as they are, numbers, booleans, lists and objects as JSON); the importer maps `Meta: ` columns back (an empty cell
   leaves the stored value alone).
+- The importer reads WooCommerce's Turkish column titles as well as the English ones, and the site language's translations of
+  them. It finds the delimiter (comma, semicolon, tab, `|`) by itself unless one is typed, reads files saved in the Windows
+  character set of the country (windows-1254 on a Turkish site, else windows-1252), and takes `1.249` as 1249 where the store's
+  thousands separator is a dot. The mapping screen warns when no title was recognised; when no product was saved the
+  result says so instead of "Import complete!".
 - The importer downloads remote image URLs (http/https, public addresses only) into the Media Library; the source URL is kept
   in the attachment meta `_wc_attachment_source_url`, so the same URL is downloaded once. A URL that cannot be fetched or is
   not an image fails its row.

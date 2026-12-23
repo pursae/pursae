@@ -436,6 +436,8 @@ func init() {
 		extra: []gooField{
 			{ID: "enable_for_methods", Title: "Enable for shipping methods", Type: "multiselect", Desc: "If COD is only available for certain methods, set it up here. Leave blank to enable for all methods."},
 			{ID: "enable_for_virtual", Title: "Accept for virtual orders", Type: "checkbox", Default: "yes", Desc: "Accept COD if the order is virtual"},
+			{ID: "fee", Title: "Extra fee", Type: "price", Default: "", Desc: "Added to the total while this method is chosen at checkout, without tax. Leave empty for no fee. An order paid later through its payment link gets no fee."},
+			{ID: "fee_taxable", Title: "Tax on the fee", Type: "checkbox", Default: "no", Desc: "Charge the standard tax rate on the fee"},
 		}})
 	gooRegisterGateway(gooTestGateway{})
 }

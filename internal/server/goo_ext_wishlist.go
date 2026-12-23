@@ -624,11 +624,9 @@ func gooWLShortcode(s *Server, ctx context.Context, content string) string {
 	if !strings.Contains(content, "[goocommerce_wishlist") || !s.gooExtOn(gooWLKey) {
 		return content
 	}
-	c, ok := ctx.(*gin.Context)
-	if !ok || c.Request == nil {
-		return content
-	}
-	out := `<div class="woocommerce goo-wishlist">` + string(s.gooWLView(c, c.Query("goo-wishlist"))) + `</div>`
+	c := gooCtxGin(ctx)
+	c.Header(cache.HeaderControl, "no-store") // the visitor's own list
+	out := s.gooL10n(c, `<div class="woocommerce goo-wishlist">`+string(s.gooWLView(c, c.Query("goo-wishlist")))+`</div>`)
 	for _, tag := range []string{"<p>[goocommerce_wishlist]</p>", "[goocommerce_wishlist]"} {
 		content = strings.ReplaceAll(content, tag, out)
 	}
@@ -667,7 +665,7 @@ func (s *Server) gooWLTable(c *gin.Context, w *gooWishlist, owner bool) template
 			`<input type="hidden" name="wishlist" value="` + gooEsc(w.Token) + `"><input type="hidden" name="_wpnonce" value="` + gooEsc(nonce) + `">`
 	}
 	var b strings.Builder
-	b.WriteString(`<h2 class="goo-wishlist-title">` + gooEsc(w.Title) + `</h2>`)
+	b.WriteString(`<h2 class="goo-wishlist-title">` + gooEsc(w.Title) + `</h2>`) // translated while it is the default "Wishlist"
 	if len(items) == 0 {
 		b.WriteString(`<p class="cart-empty woocommerce-info">This wishlist is currently empty.</p><p class="return-to-shop"><a class="button wc-backward" href="` +
 			gooEsc(s.gooShopURL(ctx)) + `">Return to shop</a></p>`)
@@ -707,7 +705,7 @@ func (s *Server) gooWLTable(c *gin.Context, w *gooWishlist, owner bool) template
 			}
 			link := s.gooPermalink(ctx, buy)
 			b.WriteString(`<td class="product-thumbnail"><a href="` + gooEsc(link) + `">` + string(s.gooXCThumb(ctx, buy, "woocommerce_thumbnail")) + `</a></td>`)
-			b.WriteString(`<td class="product-name" data-title="Product"><a href="` + gooEsc(link) + `">` + gooEsc(name) + `</a>`)
+			b.WriteString(`<td class="product-name" data-title="Product"><a href="` + gooEsc(link) + `">` + s.gooKeep(c, gooEsc(name)) + `</a>`)
 			cur := s.gooDisplayPrice(ctx, buy)
 			dropped := it.PriceAtAdd != nil && buy.HasPrice() && cur < *it.PriceAtAdd-0.005
 			if dropped {
@@ -721,7 +719,7 @@ func (s *Server) gooWLTable(c *gin.Context, w *gooWishlist, owner bool) template
 			b.WriteString(string(s.gooXCPriceHTML(ctx, buy)) + `</td>`)
 			avail, cls := s.gooXCAvailability(ctx, buy)
 			b.WriteString(`<td class="product-stock-status" data-title="Stock status"><span class="stock ` + cls + `">` + gooEsc(avail) + `</span></td>`)
-			b.WriteString(`<td class="product-date" data-title="Added"><time datetime="` + it.Added.Format(time.RFC3339) + `">` + gooEsc(it.Added.Format("January 2, 2006")) + `</time></td>`)
+			b.WriteString(`<td class="product-date" data-title="Added"><time datetime="` + it.Added.Format(time.RFC3339) + `">` + gooEsc(s.gooEmailDate(ctx, it.Added)) + `</time></td>`)
 			b.WriteString(`<td class="product-add-to-cart">`)
 			purchasable := s.gooIsPurchasable(ctx, buy) && s.gooIsInStock(ctx, buy) && (buy.Type == gooTypeSimple || buy.Type == gooTypeVariation)
 			switch {

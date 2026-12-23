@@ -285,6 +285,17 @@ func gooPayInstForm(c *gin.Context) url.Values {
 	return nil
 }
 
+// gooReviewKey marks an order review refresh (gin context key). The checkout script sends the whole form
+// with it, the nonce of the order submission included.
+const gooReviewKey = "goo_order_review" //nolint:gosec // G101: a request-context key, not a credential
+
+// gooTotalsShown reports whether the customer sees the totals calculated now: always, except when the
+// request is the order submission itself.
+func gooTotalsShown(cart *gooCart) bool {
+	f := gooPayInstForm(cart.c)
+	return f == nil || cart.c.GetBool(gooReviewKey) || !f.Has("woocommerce-process-checkout-nonce")
+}
+
 // gooPayInstChoice is the gateway and count the customer chose: from the checkout form posted in this
 // request (stored in the session for later calculations), else from the session.
 func gooPayInstChoice(cart *gooCart) (string, int) {
@@ -337,7 +348,7 @@ func gooPayInstallmentFee(s *Server, ctx context.Context, cart *gooCart) {
 	}
 	// Any calculation other than the order submission itself is what the customer is shown (the
 	// checkout page, its order review refresh): remember which surcharge it included.
-	if f := gooPayInstForm(cart.c); f == nil || !f.Has("woocommerce-process-checkout-nonce") {
+	if gooTotalsShown(cart) {
 		if cart.sess.Data.Extra == nil {
 			cart.sess.Data.Extra = map[string]any{}
 		}

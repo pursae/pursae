@@ -178,6 +178,7 @@ func (s *Server) gooCheckoutPageView(c *gin.Context, v gooCheckoutView) string {
 		b.WriteString(`<p class="return-to-shop"><a class="button wc-backward" href="` + gooEsc(s.gooShopURL(ctx)) + `">Return to shop</a></p></div>`)
 		return b.String()
 	}
+	s.gooDefaultPayment(c, cart)
 	checkoutURL := s.gooPageURL(ctx, "checkout")
 	if u == nil && s.gooOptBool("enable_checkout_login_reminder") && v.LoginReminder {
 		b.WriteString(`<div class="woocommerce-form-login-toggle"><div class="woocommerce-info" role="status">Returning customer? <a href="#" class="showlogin">Click here to login</a></div></div>`)
@@ -286,6 +287,29 @@ func (s *Server) gooReviewOrderHTML(c *gin.Context, cart *gooCart) string {
 	return b.String()
 }
 
+// gooDefaultPayment makes the method the page preselects the chosen one, so the totals on the page have
+// its fee (cash on delivery).
+func (s *Server) gooDefaultPayment(c *gin.Context, cart *gooCart) {
+	if !cart.NeedsPayment() {
+		return
+	}
+	sess, gws := s.gooSessionFor(c), s.gooAvailableGateways(c, cart)
+	for _, g := range gws {
+		if g.ID() == sess.Data.ChosenPayment {
+			return
+		}
+	}
+	if len(gws) == 0 {
+		return
+	}
+	old := sess.Data.ChosenPayment
+	sess.Data.ChosenPayment = gws[0].ID()
+	sess.touch()
+	if old == "cod" || sess.Data.ChosenPayment == "cod" {
+		cart.Calculate()
+	}
+}
+
 // gooPaymentHTML is payment.php with the place order button.
 func (s *Server) gooPaymentHTML(c *gin.Context, cart *gooCart) string {
 	ctx := c.Request.Context()
@@ -383,6 +407,7 @@ func gooCheckoutForm(c *gin.Context) url.Values {
 
 // gooUpdateOrderReview is WC_AJAX::update_order_review().
 func (s *Server) gooUpdateOrderReview(c *gin.Context) {
+	c.Set(gooReviewKey, true)
 	form := gooCheckoutForm(c)
 	if !s.checkNonceValue(c, form.Get("security"), "update-order-review") {
 		c.JSON(http.StatusOK, gin.H{"result": "failure", "messages": s.gooL10n(c, gooErrorList([]string{"Your session has expired. Please reload the page and try again."})), "reload": true})
@@ -602,6 +627,7 @@ func (s *Server) gooOrderDetailsHTML(c *gin.Context, o *gooOrder, account bool) 
 			b.WriteString(`<section class="woocommerce-order-downloads"><h2 class="woocommerce-order-downloads__title">Downloads</h2>` + dl + `</section>`)
 		}
 	}
+	b.WriteString(s.gooTrackingHTML(ctx, o))
 	b.WriteString(`<section class="woocommerce-order-details"><h2 class="woocommerce-order-details__title">Order details</h2>`)
 	b.WriteString(`<table class="woocommerce-table woocommerce-table--order-details shop_table order_details"><thead><tr><th class="woocommerce-table__product-name product-name">Product</th><th class="woocommerce-table__product-table product-total">Total</th></tr></thead><tbody>`)
 	incl := s.gooOptString("tax_display_cart") == "incl"

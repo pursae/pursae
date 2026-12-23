@@ -10,6 +10,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"wpgo/internal/cache"
 	"wpgo/internal/store"
 	"wpgo/internal/wp"
 )
@@ -79,7 +80,7 @@ func (s *Server) gooXCEnsurePage(ctx context.Context, key, slug, title, shortcod
 		if author == 0 {
 			_ = s.store.Pool.QueryRow(ctx, `SELECT id FROM users ORDER BY id LIMIT 1`).Scan(&author)
 		}
-		p := &store.Post{Type: "page", Slug: slug, Title: title, Content: "<!-- wp:shortcode -->" + shortcode + "<!-- /wp:shortcode -->", Status: "publish",
+		p := &store.Post{Type: "page", Slug: slug, Title: s.gooL10nText(ctx, title), Content: "<!-- wp:shortcode -->" + shortcode + "<!-- /wp:shortcode -->", Status: "publish",
 			AuthorID: author, CommentStatus: "closed", PingStatus: "closed", Meta: map[string]any{}}
 		if err := s.store.InsertPost(ctx, p); err != nil {
 			return 0, err
@@ -341,11 +342,9 @@ func gooCmpShortcode(s *Server, ctx context.Context, content string) string {
 	if !strings.Contains(content, "[goocommerce_compare") || !s.gooExtOn(gooCmpKey) {
 		return content
 	}
-	c, ok := ctx.(*gin.Context)
-	if !ok || c.Request == nil {
-		return content
-	}
-	table := string(s.gooCmpTable(c))
+	c := gooCtxGin(ctx)
+	c.Header(cache.HeaderControl, "no-store") // the visitor's own list
+	table := s.gooL10n(c, string(s.gooCmpTable(c)))
 	for _, tag := range []string{"<p>[goocommerce_compare]</p>", "[goocommerce_compare]"} {
 		content = strings.ReplaceAll(content, tag, table)
 	}
@@ -392,7 +391,7 @@ func (s *Server) gooCmpTable(c *gin.Context) template.HTML {
 			})
 		case "title":
 			row(f, "Product", func(p *gooProduct) string {
-				return `<a href="` + gooEsc(s.gooPermalink(ctx, p)) + `" class="goo-compare-title">` + gooEsc(p.Name) + `</a>`
+				return `<a href="` + gooEsc(s.gooPermalink(ctx, p)) + `" class="goo-compare-title">` + s.gooKeep(c, gooEsc(p.Name)) + `</a>`
 			})
 		case "price":
 			row(f, "Price", func(p *gooProduct) string {
@@ -458,7 +457,7 @@ func (s *Server) gooCmpTable(c *gin.Context) template.HTML {
 							for _, o := range a.Options {
 								vals = append(vals, s.gooAttrValueLabel(ctx, a, o))
 							}
-							return gooEsc(strings.Join(vals, ", "))
+							return s.gooKeep(c, gooEsc(strings.Join(vals, ", ")))
 						}
 					}
 					return "&ndash;"

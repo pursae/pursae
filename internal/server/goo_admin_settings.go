@@ -560,9 +560,24 @@ func gooNum(v any) float64 {
 // gooCountryStateOptions is WC_Countries::country_dropdown_options(): states as optgroups.
 func gooCountryStateOptions(cur string) string {
 	var b strings.Builder
+	// A stored value the list does not have stays selected as it is: the browser would otherwise show the
+	// first country, and saving any other setting would store that one.
+	cc, st, _ := strings.Cut(cur, ":")
+	if known := gooCountryKnown(cc) && (st == "" || gooStateKnown(cc, st)); !known {
+		label := "Select a country / region&hellip;"
+		if cur != "" {
+			label = gooAttr(cur)
+		}
+		fmt.Fprintf(&b, `<option value="%s" selected="selected">%s</option>`, gooAttr(cur), label)
+	}
 	for _, cn := range gooCountryOrder {
 		if states := gooStates[cn.Code]; len(states) > 0 {
 			fmt.Fprintf(&b, `<optgroup label="%s">`, gooAttr(cn.Name))
+			sel := ""
+			if cn.Code == cur {
+				sel = ` selected="selected"`
+			}
+			fmt.Fprintf(&b, `<option value="%s"%s>%s</option>`, gooAttr(cn.Code), sel, gooAttr(cn.Name)) // without a province
 			for _, st := range states {
 				v := cn.Code + ":" + st.Code
 				sel := ""
@@ -581,6 +596,24 @@ func gooCountryStateOptions(cur string) string {
 		fmt.Fprintf(&b, `<option value="%s"%s>%s</option>`, gooAttr(cn.Code), sel, gooAttr(cn.Name))
 	}
 	return b.String()
+}
+
+func gooCountryKnown(code string) bool {
+	for _, cn := range gooCountryOrder {
+		if cn.Code == code {
+			return true
+		}
+	}
+	return false
+}
+
+func gooStateKnown(country, state string) bool {
+	for _, st := range gooStates[country] {
+		if st.Code == state {
+			return true
+		}
+	}
+	return false
 }
 
 // gooPagesList are the published pages for single_select_page.

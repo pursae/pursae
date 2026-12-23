@@ -123,7 +123,7 @@ func fillProcessState(t *testing.T, s *Server) {
 	s.hgEngine()
 	s.seogoRT()
 	s.wbFormLimiter()
-	s.gooGuestCheckoutThrottle()
+	s.gooGuestCheckoutLimits()
 	s.gooGiftCardThrottle()
 	s.wbTemplateState()
 	s.gooTemplates()
