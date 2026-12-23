@@ -28,7 +28,8 @@ import (
 //
 //   - Main: the singular post's own builder doc (layout canvas: no header and footer part), else
 //     the main template that matched, else none.
-//   - Assets: the builder's base CSS, the merged fonts and one <style id="wb-css-<postID>"> (or
+//   - Assets: the builder's base CSS (a copy that reaches only the parts when the page has other
+//     content too, webbuilder_partscss.go), the merged fonts and one <style id="wb-css-<postID>"> (or
 //     stylesheet link) per part are added to the head; the .wb-js class script goes first and the
 //     runtime is loaded once, deferred, before </body>, when some part needs it.
 //   - Cache: wb-theme on every page with a part, wb-loop when a part runs a post loop (purged when
@@ -408,6 +409,8 @@ func (s *Server) wbRenderTheme(c *gin.Context, v *siteView, status int) bool {
 	lb := s.links(c)
 	if allCode && len(popups) == 0 { // code sections only: the design's own CSS, no builder reset
 		site.CSS = ""
+	} else if !tp.view.wbOnlyParts() { // theme content or a design beside the parts: they keep their own look
+		site.CSS = s.wbPartsCSS(site.CSS)
 	}
 	// Every part of the page is a design's own markup (no theme header, main or footer is left):
 	// the theme's base stylesheet would only change the design.

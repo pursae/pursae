@@ -260,7 +260,8 @@ func (s *Server) wbRESTPopupPut(c *gin.Context, r *restRequest) {
 }
 
 // wbPopupAssets is what popups need outside Hello Pursae (any other theme, or the canvas of a built
-// page): the head (the site stylesheet unless the page already links it, fonts, design tokens,
+// page): the head (the site stylesheet unless the page already links it, in the copy that reaches
+// only the popups (webbuilder_partscss.go), fonts, design tokens,
 // each popup's CSS, the popup rules) and the footer (the hidden dialogs, their script and, when a
 // popup uses interactive features, the runtime unless the page already loads it).
 func (s *Server) wbPopupAssets(c *gin.Context, popups []*wbPopup, haveSiteCSS, haveRuntime bool) (head, foot string) {
@@ -274,7 +275,7 @@ func (s *Server) wbPopupAssets(c *gin.Context, popups []*wbPopup, haveSiteCSS, h
 	lb := s.links(c)
 	var h, f strings.Builder
 	if !haveSiteCSS && site.CSS != "" {
-		h.WriteString("<link rel='stylesheet' id='web-builder-css' href='" + html.EscapeString(lb.HomeURL(webbuilder.SiteAssetsPath+site.CSS)) + "' media='all' />\n")
+		h.WriteString("<link rel='stylesheet' id='web-builder-css' href='" + html.EscapeString(lb.HomeURL(webbuilder.SiteAssetsPath+s.wbPartsCSS(site.CSS))) + "' media='all' />\n")
 	}
 	var fonts []webbuilder.FontNeed
 	feats := false

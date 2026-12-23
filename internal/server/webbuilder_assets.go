@@ -23,7 +23,7 @@ import (
 //
 //	/wp-content/plugins/web-builder/dist/editor/        web/web-builder/editor/
 //	/wp-content/plugins/web-builder/dist/editor-noai/   web/web-builder/editor-noai/ (when built)
-//	/wp-content/web-builder/site/                       web/web-builder/site/ (runtime + base CSS)
+//	/wp-content/web-builder/site/                       web/web-builder/site/ (runtime + base CSS, wbPartsAsset)
 //
 // None of them overlaps the old builder's /wp-content/plugins/web-builder/assets/ or the
 // /wp-content/plugins/:slug/assets/ and /wp-content/uploads/ catch-alls.
@@ -34,7 +34,11 @@ func (s *Server) wbRegisterAssets(r *gin.Engine) {
 		{webbuilder.EditorNoAIAssetsPath, webbuilder.BundleEditorNoAI},
 		{webbuilder.SiteAssetsPath, webbuilder.BundleSite},
 	} {
-		s.static(r, strings.TrimSuffix(a.prefix, "/"), webbuilder.EmbedDir+"/"+a.dir, s.wbOnly(), wbAssetHeaders)
+		guards := []gin.HandlerFunc{s.wbOnly(), wbAssetHeaders}
+		if a.dir == webbuilder.BundleSite {
+			guards = append(guards, s.wbPartsAsset)
+		}
+		s.static(r, strings.TrimSuffix(a.prefix, "/"), webbuilder.EmbedDir+"/"+a.dir, guards...)
 	}
 }
 
