@@ -3,12 +3,14 @@ package server
 import (
 	"context"
 	"html/template"
+	"maps"
 	"sort"
 	"strconv"
 	"strings"
 
 	"github.com/gin-gonic/gin"
 
+	"wpgo/internal/i18n"
 	"wpgo/internal/store"
 )
 
@@ -287,7 +289,7 @@ func (s *Server) gooMethodFields(ctx context.Context, def *gooShippingMethodDef)
 		out = append(out, f)
 		if def.ID == "flat_rate" && f.ID == "class_costs" {
 			for _, t := range s.gooShippingClassTerms(ctx) {
-				out = append(out, gooField{ID: "class_cost_" + itoa64(t.ID), Title: `"` + gooEsc(t.Name) + `" shipping class cost`, Type: "text", Holder: "N/A",
+				out = append(out, gooField{ID: "class_cost_" + itoa64(t.ID), Title: `"` + gooEsc(t.Name) + `" shipping class cost`, Type: "text", Holder: "N/A", Num: gooNumCost,
 					Desc: "See \"Cost\" option for more information on how to use this field."})
 			}
 		}
@@ -313,7 +315,7 @@ func (s *Server) gooShippingMethodView(c *gin.Context, d *gooSettingsData) {
 	d.BackURL, d.BackText = gooAdminURL("settings", "tab", "shipping", "zone_id", itoa64(m.ZoneID)), zoneName
 	d.Intro = template.HTML(`<p>` + gooEsc(def.Description) + `</p>`)
 	prefix := "woocommerce_" + m.MethodID + "_"
-	d.Body = s.gooFieldsHTML(ctx, s.gooMethodFields(ctx, def), func(id string) string { return prefix + id }, gooMapValue(m.Settings), nil)
+	d.Body = s.gooFieldsHTML(ctx, s.gooMethodFields(ctx, def), func(id string) string { return prefix + id }, s.gooNumValue(gooMapValue(m.Settings)), nil)
 }
 
 func (s *Server) gooMethodInstance(ctx context.Context, id int64) *gooMethodInstance {
@@ -333,13 +335,18 @@ func (s *Server) gooShippingMethodPost(c *gin.Context) (string, string, string) 
 	if m == nil || gooShippingMethods[m.MethodID] == nil {
 		return gooAdminURL("settings", "tab", "shipping"), "", "Invalid shipping method."
 	}
-	prefix := "woocommerce_" + m.MethodID + "_"
-	s.gooReadMapFields(c, s.gooMethodFields(ctx, gooShippingMethods[m.MethodID]), func(id string) string { return prefix + id }, m.Settings)
+	prefix, back := "woocommerce_"+m.MethodID+"_", gooAdminURL("settings", "tab", "shipping", "instance_id", itoa64(id))
+	fields, old := s.gooMethodFields(ctx, gooShippingMethods[m.MethodID]), maps.Clone(m.Settings)
+	s.gooReadMapFields(c, fields, func(id string) string { return prefix + id }, m.Settings)
+	bad := s.gooFieldsStored(c, fields, m.Settings, old)
 	if err := s.gooSaveMethod(ctx, m); err != nil {
-		return gooAdminURL("settings", "tab", "shipping", "instance_id", itoa64(id)), "", err.Error()
+		return back, "", err.Error()
 	}
 	s.purgeAll(ctx)
-	return gooAdminURL("settings", "tab", "shipping", "instance_id", itoa64(id)), "Your settings have been saved.", ""
+	if bad != "" {
+		return back, "", i18n.Sprintf(s.__(c, "Settings saved, except: %s"), bad)
+	}
+	return back, "Your settings have been saved.", ""
 }
 
 // Classes ---------------------------------------------------------------------------------------------------

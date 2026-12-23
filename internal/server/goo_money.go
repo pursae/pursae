@@ -54,9 +54,24 @@ func (s *Server) gooParseAmount(v string) *float64 {
 
 // gooParseAmountSep is gooParseAmount with explicit separators.
 func gooParseAmountSep(v, dec, thousand string) *float64 {
+	plain, ok := gooPlainAmountSep(v, dec, thousand)
+	if !ok {
+		return nil
+	}
+	f, _ := strconv.ParseFloat(plain, 64)
+	return &f
+}
+
+// gooPlainAmount is a typed amount as the plain decimal that is stored ("1.250,00" with a comma as the
+// decimal separator is "1250.00"), read like gooParseAmount; ok is false for text that is not a number.
+func (s *Server) gooPlainAmount(v string) (string, bool) {
+	return gooPlainAmountSep(v, s.gooOptString("price_decimal_sep"), s.gooOptString("price_thousand_sep"))
+}
+
+func gooPlainAmountSep(v, dec, thousand string) (string, bool) {
 	v = strings.TrimSpace(v)
 	if v == "" {
-		return nil
+		return "", false
 	}
 	if dec == "" {
 		dec = "."
@@ -73,15 +88,21 @@ func gooParseAmountSep(v, dec, thousand string) *float64 {
 		if dec == "," {
 			other = "."
 		}
-		neg := strings.HasPrefix(v, "-")
-		body := strings.TrimPrefix(v, "-")
+		sign, body := "", v
+		if strings.HasPrefix(v, "-") || strings.HasPrefix(v, "+") {
+			sign, body = strings.TrimPrefix(v[:1], "+"), v[1:]
+		}
+		if strings.ContainsAny(body, "+-") {
+			return "", false
+		}
 		intPart, frac, hasDec := strings.Cut(body, dec)
 		if hasDec && strings.Contains(frac, dec) {
-			return nil // two decimal marks
+			return "", false // two decimal marks
 		}
 		if strings.Contains(intPart, other) {
 			groups := strings.Split(intPart, other)
-			grouping := len(groups[0]) >= 1 && len(groups[0]) <= 3
+			// "0.125" is not 125: digits are never grouped after a leading zero.
+			grouping := len(groups[0]) >= 1 && len(groups[0]) <= 3 && groups[0][0] != '0'
 			for _, g := range groups[1:] {
 				grouping = grouping && len(g) == 3
 			}
@@ -91,30 +112,86 @@ func gooParseAmountSep(v, dec, thousand string) *float64 {
 			case !hasDec && len(groups) == 2:
 				intPart, frac, hasDec = groups[0], groups[1], true // "12,50": the other mark as the decimal point
 			default:
-				return nil
+				return "", false
 			}
 		}
 		if strings.Contains(frac, other) {
-			return nil
+			return "", false
 		}
-		v = intPart
+		v = sign + intPart
 		if hasDec {
 			v += "." + frac
 		}
-		if neg {
-			v = "-" + v
-		}
 	}
+	if !gooIsPlainAmount(v) {
+		return "", false
+	}
+	return v, true
+}
+
+// gooIsPlainAmount reports whether v is a plain decimal ("1250.5"): no grouping, exponent, NaN or Inf.
+func gooIsPlainAmount(v string) bool {
 	for _, r := range v {
 		if (r < '0' || r > '9') && r != '.' && r != '-' && r != '+' {
-			return nil
+			return false
 		}
 	}
 	f, err := strconv.ParseFloat(v, 64)
-	if err != nil || math.IsNaN(f) || math.IsInf(f, 0) {
+	return err == nil && !math.IsInf(f, 0)
+}
+
+// gooStoredPlain is a number kept as text (a setting, a product's weight, a REST value) as a plain
+// decimal. A plain decimal stands for itself in every store; anything else ("7,5", "1.250,00": saved as
+// typed by an older version) is read in the store's format.
+func (s *Server) gooStoredPlain(v string) (string, bool) {
+	if v = strings.TrimSpace(v); gooIsPlainAmount(v) {
+		return v, true
+	}
+	return s.gooPlainAmount(v)
+}
+
+// gooStoredAmount is the value of a number kept as text, nil when there is none (see gooStoredPlain).
+func (s *Server) gooStoredAmount(v string) *float64 {
+	plain, ok := s.gooStoredPlain(v)
+	if !ok {
 		return nil
 	}
+	f, _ := strconv.ParseFloat(plain, 64)
 	return &f
+}
+
+// gooStoredFloat is gooStoredAmount with 0 for none.
+func (s *Server) gooStoredFloat(v string) float64 {
+	if f := s.gooStoredAmount(v); f != nil {
+		return *f
+	}
+	return 0
+}
+
+// gooAmountInput is an amount for a form field that gooParseAmount reads back: the store's decimal
+// separator and no grouping, "1250,50" (dp < 0 trims zeros). wc_format_localized_price().
+func (s *Server) gooAmountInput(v float64, dp int) string {
+	return s.gooLocalAmount(gooFormatDecimal(v, dp))
+}
+
+// gooAmountPtrInput is gooAmountInput for an optional amount: "" when there is none.
+func (s *Server) gooAmountPtrInput(v *float64) string {
+	if v == nil {
+		return ""
+	}
+	return s.gooAmountInput(*v, -1)
+}
+
+// gooLocalAmount writes a number kept as text with the store's decimal separator; other text stays.
+func (s *Server) gooLocalAmount(v string) string {
+	plain, ok := s.gooStoredPlain(v)
+	if !ok {
+		return v
+	}
+	if dec := s.gooOptString("price_decimal_sep"); gooPriceDecimalSepValid(dec) {
+		plain = strings.Replace(plain, ".", dec, 1)
+	}
+	return plain
 }
 
 // gooPriceSepEntities are the entity spellings of a space a store may keep as its thousand

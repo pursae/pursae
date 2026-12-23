@@ -85,7 +85,11 @@ func gooPlainTitle(v string) string { return strings.ReplaceAll(v, "&amp;", "&")
 
 func (s *Server) gooSettingsShell(c *gin.Context, tabs []gooTab, cur *gooTab, section string) *gooSettingsData {
 	d := &gooSettingsData{Tab: cur.ID, Section: section, Nonce: s.nonce(c, gooNonce), Title: gooPlainTitle(cur.Title), SaveText: "Save changes"}
-	d.Action = gooAdminURL("settings", "tab", cur.ID, "section", section)
+	action := []string{"tab", cur.ID, "section", section}
+	if cur.ID == "shipping" { // a zone and a method instance have their own screens
+		action = append(action, "zone_id", c.Query("zone_id"), "instance_id", c.Query("instance_id"))
+	}
+	d.Action = gooAdminURL("settings", action...)
 	for _, t := range tabs {
 		d.Tabs = append(d.Tabs, gooOpt{t.ID, t.Title})
 	}

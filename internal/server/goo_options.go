@@ -28,6 +28,7 @@ type gooField struct {
 	Step    string
 	Class   string // wc-enhanced-select, short, …
 	Holder  string // placeholder
+	Num     string // the numbers in a text setting: gooNumAmount, gooNumPercent, gooNumCost or gooNumRates
 }
 
 type gooOpt struct{ Value, Label string }

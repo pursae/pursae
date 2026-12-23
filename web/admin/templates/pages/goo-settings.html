@@ -1,6 +1,7 @@
 {{define "admin/goo-settings"}}{{template "admin-header" .}}{{template "goo-store-assets"}}{{with .Data}}
 <div class="wrap woocommerce">
 <form method="post" id="mainform" action="{{.Action}}" enctype="multipart/form-data">
+{{/* The Return key presses a form's first submit button: this one, not a row's Delete button. */}}{{if not .HideSave}}<button name="save" type="submit" value="{{.SaveText}}" hidden tabindex="-1"></button>{{end}}
 <nav class="nav-tab-wrapper woo-nav-tab-wrapper">
 {{range .Tabs}}<a href="/wp-admin/goocommerce?page=settings&amp;tab={{.Value}}" class="nav-tab{{if eq .Value $.Data.Tab}} nav-tab-active{{end}}">{{safe .Label}}</a>{{end}}
 </nav>
@@ -124,7 +125,7 @@
 <td class="wc-shipping-zone-method-title"><a class="wc-shipping-zone-method-settings" href="{{$m.EditURL}}">{{$m.Title}}</a></td>
 <td width="1%" class="wc-shipping-zone-method-enabled"><label class="goo-toggle"><input type="checkbox" name="method_enabled[{{$m.InstanceID}}]" value="1"{{if $m.Enabled}} checked="checked"{{end}}><span class="woocommerce-input-toggle{{if $m.Enabled}} woocommerce-input-toggle--enabled{{else}} woocommerce-input-toggle--disabled{{end}}">{{if $m.Enabled}}Yes{{else}}No{{end}}</span></label></td>
 <td class="wc-shipping-zone-method-description"><strong class="wc-shipping-zone-method-type">{{$m.MethodID}}</strong> {{$m.Desc}}</td>
-<td class="wc-shipping-zone-method-actions"><a class="wc-shipping-zone-method-settings" href="{{$m.EditURL}}">Edit</a> | <button type="submit" class="button-link wc-shipping-zone-method-delete" name="goo_do" value="delete_method:{{$m.InstanceID}}">Delete</button></td>
+<td class="wc-shipping-zone-method-actions"><a class="wc-shipping-zone-method-settings" href="{{$m.EditURL}}">Edit</a> | <button type="submit" class="button-link wc-shipping-zone-method-delete" name="goo_do" value="delete_method:{{$m.InstanceID}}" data-confirm="Are you sure you want to delete this shipping method?">Delete</button></td>
 </tr>{{else}}<tr><td class="wc-shipping-zone-method-blank-state" colspan="5"><p>You can add multiple shipping methods within this zone. Only customers within the zone will see them.</p></td></tr>{{end}}
 </tbody>
 <tfoot><tr><td colspan="5"><select name="add_method_id" id="add_method_id">{{template "goo-store-options" (dict "Opts" .Types "Sel" "")}}</select>

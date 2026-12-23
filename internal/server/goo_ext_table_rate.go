@@ -53,10 +53,10 @@ func init() {
 				{"line", "Calculated rates per line item"},
 				{"class", "Calculated rates per shipping class"}}},
 			{ID: "calculate_all", Title: "Calculate all matching rates", Type: "checkbox", Default: "no", Desc: "Add up every matching rate instead of using the first one"},
-			{ID: "handling_fee", Title: "Handling fee", Type: "text", Default: "", Holder: "0", Desc: "Added to the total: a fixed amount (2.50) or a percentage of the contents (5%)."},
-			{ID: "min_cost", Title: "Minimum cost", Type: "text", Default: "", Holder: "n/a", Desc: "The shipping cost will never be lower than this."},
-			{ID: "max_cost", Title: "Maximum cost", Type: "text", Default: "", Holder: "n/a", Desc: "The shipping cost will never be higher than this."},
-			{ID: "rates", Title: "Rates", Type: "textarea", Default: "",
+			{ID: "handling_fee", Title: "Handling fee", Type: "text", Default: "", Holder: "0", Num: gooNumPercent, Desc: "Added to the total: a fixed amount (2.50) or a percentage of the contents (5%)."},
+			{ID: "min_cost", Title: "Minimum cost", Type: "text", Default: "", Holder: "n/a", Num: gooNumAmount, Desc: "The shipping cost will never be lower than this."},
+			{ID: "max_cost", Title: "Maximum cost", Type: "text", Default: "", Holder: "n/a", Num: gooNumAmount, Desc: "The shipping cost will never be higher than this."},
+			{ID: "rates", Title: "Rates", Type: "textarea", Default: "", Num: gooNumRates,
 				Desc: "One rate per line: <code>condition|min|max|shipping_class_slug|row_cost|item_cost|cost_per_weight_unit|percent_cost|label|abort</code>. " +
 					"Condition: <code>none</code>, <code>price</code>, <code>weight</code>, <code>items</code> or <code>items_in_class</code>; min / max empty for no limit. " +
 					"Shipping class: empty or <code>*</code> for any, <code>none</code> for products without a class, else the class slug. " +
@@ -85,6 +85,37 @@ func gooTRParseFloat(v string) (float64, bool) {
 		return 0, false
 	}
 	return f, true
+}
+
+// gooTRNumbers rewrites the numbers of the rates field (min, max and the costs) with read, keeping
+// currency and percent signs; bad is the first one that is not a number, with its line.
+func gooTRNumbers(raw string, read func(string) (string, bool)) (out, bad string) {
+	lines := strings.Split(strings.ReplaceAll(raw, "\r\n", "\n"), "\n")
+	for n, line := range lines {
+		if t := strings.TrimSpace(line); t == "" || strings.HasPrefix(t, "#") || strings.HasPrefix(t, "//") {
+			continue
+		}
+		f := strings.Split(line, "|")
+		for _, i := range []int{1, 2, 4, 5, 6, 7} {
+			if i >= len(f) {
+				break
+			}
+			num := strings.TrimSpace(strings.Trim(strings.TrimSpace(f[i]), "$€£₺% "))
+			if num == "" {
+				continue
+			}
+			v, ok := read(num)
+			if !ok {
+				if bad == "" {
+					bad = strconv.Itoa(n+1) + ": " + strings.TrimSpace(f[i])
+				}
+				continue
+			}
+			f[i] = strings.Replace(f[i], num, v, 1)
+		}
+		lines[n] = strings.Join(f, "|")
+	}
+	return strings.Join(lines, "\n"), bad
 }
 
 // gooTRParseRates parses the rates field; malformed parts are read as empty / zero.
@@ -226,7 +257,8 @@ func gooTableRate(s *Server, ctx context.Context, m *gooMethodInstance, pkg *goo
 	if !s.gooExtOn(gooTRKey) || len(pkg.Items) == 0 {
 		return nil
 	}
-	rates := gooTRParseRates(m.Setting("rates"))
+	table, _ := gooTRNumbers(m.Setting("rates"), s.gooStoredPlain)
+	rates := gooTRParseRates(table)
 	if len(rates) == 0 {
 		return nil
 	}
@@ -366,13 +398,17 @@ func gooTableRate(s *Server, ctx context.Context, m *gooMethodInstance, pkg *goo
 			return nil // a unit without a rate: the method is not available
 		}
 	}
-	if v, ok := gooTRParseFloat(m.Setting("min_cost")); ok && v > 0 && total < v {
+	setting := func(key, kind string) string {
+		v, _ := gooFieldNumbers(kind, strings.TrimSpace(m.Setting(key)), s.gooStoredPlain)
+		return v
+	}
+	if v, ok := gooTRParseFloat(setting("min_cost", gooNumAmount)); ok && v > 0 && total < v {
 		total = v
 	}
-	if v, ok := gooTRParseFloat(m.Setting("max_cost")); ok && v > 0 && total > v {
+	if v, ok := gooTRParseFloat(setting("max_cost", gooNumAmount)); ok && v > 0 && total > v {
 		total = v
 	}
-	if fee := strings.TrimSpace(m.Setting("handling_fee")); fee != "" {
+	if fee := setting("handling_fee", gooNumPercent); fee != "" {
 		if v, ok := gooTRParseFloat(fee); ok {
 			if strings.HasSuffix(fee, "%") {
 				contents := pkg.Contents
