@@ -515,7 +515,6 @@ const tr: Record<string, string> = {
   "Address": "Adres", // i18n-ignore
   "Link changed": "Bağlantı değiştirildi", // i18n-ignore
   "Link to a page of the site": "Sitenin bir sayfasına bağla", // i18n-ignore
-  "Search pages and posts": "Sayfa ve yazılarda ara", // i18n-ignore
   "Open in a new tab": "Yeni sekmede aç", // i18n-ignore
   "Image replaced": "Görsel değiştirildi", // i18n-ignore
   "Replace from the media library": "Ortam kütüphanesinden değiştir", // i18n-ignore
@@ -643,6 +642,9 @@ const tr: Record<string, string> = {
   "{ready} of {total}": "{ready}/{total}", // i18n-ignore
   "About, Contact, Services and the other pages.": "Hakkımızda, İletişim, Hizmetler ve diğer sayfalar.", // i18n-ignore
   "Advanced: include, exclude and priority": "Gelişmiş: dahil et, hariç tut ve öncelik", // i18n-ignore
+  "Only from a button or link": "Yalnız bir düğmeden ya da bağlantıdan", // i18n-ignore
+  "It opens when a visitor clicks a button that links to it.": "Ziyaretçi ona bağlı bir düğmeye tıklayınca açılır.", // i18n-ignore
+  "This popup opens only from a button or link. Select a button in a page and choose this popup as its link.": "Bu popup yalnız bir düğmeden ya da bağlantıdan açılır. Bir sayfada düğmeyi seçin ve bağlantı olarak bu popup'ı seçin.", // i18n-ignore
   "All blog posts": "Tüm blog yazıları", // i18n-ignore
   "All lists of posts": "Tüm yazı listeleri", // i18n-ignore
   "All pages": "Tüm sayfalar", // i18n-ignore

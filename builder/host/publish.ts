@@ -152,6 +152,45 @@ async function confirmReattach(ctx: PublishContext): Promise<void> {
   ctx.session.reattach = true
 }
 
+/**
+ * Buttons and links that go nowhere, by their text, in the order they appear. A dynamic one gets its
+ * address on the server (data-wb-*), an empty one is a named anchor.
+ */
+export function linksWithoutAddress(html: string): string[] {
+  const out = new Set<string>()
+  for (const m of html.matchAll(/<a(?=[\s>])([^>]*)>([\s\S]*?)<\/a>/g)) {
+    // A new widget's "#" is a link to nowhere too.
+    if (/\s(?:href(?!="#")|data-wb-(?!el\b)[\w-]+)(?:=|\s|$)/.test(m[1])) continue
+    const text = m[2]
+      .replace(/<[^>]*>/g, '')
+      .replace(/&(amp|lt|gt|quot|nbsp|#x27|#39);/g, (_, e: string) => ({ amp: '&', lt: '<', gt: '>', quot: '"', nbsp: ' ' })[e] ?? "'")
+      .replace(/\s+/g, ' ')
+      .trim()
+    if (text) out.add(text.length > 40 ? `${text.slice(0, 39)}…` : text)
+  }
+  return [...out]
+}
+
+/** Names the buttons that have no link before they go live; asks again only when the list changes. */
+async function confirmLinks(ctx: PublishContext, html: string): Promise<void> {
+  const names = linksWithoutAddress(html)
+  const key = names.join('\n')
+  if (!names.length || key === ctx.session.noLinks) return
+  const shown = names.slice(0, 5).map((n) => `“${n}”`).join(', ') + (names.length > 5 ? ' …' : '')
+  const choice = await ctx.ui.ask({
+    key: 'no-links',
+    tone: 'warning',
+    title: tn('Some buttons have no link'),
+    message: tn('Nothing happens when a visitor clicks these: {names}. Select a button and choose where it goes, or publish the page as it is.', { names: shown }),
+    actions: [
+      { id: 'back', label: tn('Go back and add links'), primary: true },
+      { id: 'publish', label: tn('Publish anyway') },
+    ],
+  })
+  if (choice !== 'publish') throw new PublishCancelled()
+  ctx.session.noLinks = key
+}
+
 export async function publishDocument(ctx: PublishContext, input: { doc: DocState; page: PageSettings }): Promise<PublishOutcome> {
   const { boot, rest, ui, session } = ctx
   if (session.stopped) {
@@ -173,6 +212,7 @@ export async function publishDocument(ctx: PublishContext, input: { doc: DocStat
     ui.showReload(tn('This editor is out of date. Reload it to publish; your changes are kept as a draft.'))
     throw new Error(tn('The editor is out of date. Reload it to publish.'))
   }
+  await confirmLinks(ctx, render.html)
 
   const scheduleAt = ctx.scheduleAt?.() ?? ''
   const status = publishStatus(boot, scheduleAt)

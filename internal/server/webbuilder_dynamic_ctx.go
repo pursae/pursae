@@ -781,6 +781,9 @@ func (s *Server) wbSiteBoot(c *gin.Context, dyn *webbuilder.DynContext) webbuild
 	if out.ThemeParts {
 		out.PartChoices = s.wbPartChoices(c)
 	}
+	if s.wbOn() {
+		out.Popups = s.wbPopupChoices(c)
+	}
 	if dyn != nil && len(dyn.Locations) > 0 {
 		out.Locations, out.Menus = dyn.Locations, dyn.Menus
 	} else if th != nil {

@@ -10,6 +10,8 @@ import { ColorInput, Ctl, Panel, Select, Slider } from './StudioPanel'
 import type { Box4, ContainerBox, ElStyle, Section } from './types'
 import { Toggle, cn } from './ui'
 import { t } from './i18n'
+import { DeviceNote, useDeviceEl } from './DeviceEl'
+import { applyDecls, clearOwn, pickOwn } from './deviceStyle'
 
 /* Card boxes of ready-made sections ("items.<id>.card"): per-card overrides over the section's card defaults (Kartlar panel). */
 
@@ -45,14 +47,13 @@ function parseBorder(v?: string): { style: BorderStyle; w: number; color?: strin
 
 export function CardStyleTab({ s, el }: { s: Section; el: string }) {
   const b = useB()
-  const es: ElStyle = s.els?.[el] ?? {}
+  const { bp, es, own, set, reset: resetDevice, mark, has } = useDeviceEl(s, el)
   const g = getGrid(s)
   const cur = readCard(s, el)
   const swatches = useSwatches(s)
   const noun = CARD_NOUN[s.kind] ?? t('Card')
-  const set = (patch: Partial<ElStyle>, key?: string) => b.dispatch({ type: 'elStyle', id: s.id, el, patch, key })
   const siblings = s.items.map((i) => `items.${i.id}.card`).filter((k) => k !== el)
-  const custom = CARD_KEYS.some((k) => es[k] !== undefined)
+  const custom = bp ? own.size > 0 : CARD_KEYS.some((k) => es[k] !== undefined)
 
   const border = parseBorder(es.border) ?? { style: (cur.bw && ['solid', 'dashed', 'dotted'].includes(cur.bs) ? cur.bs : 'none') as BorderStyle, w: cur.bw || g.borderW || 1, color: cur.bc }
   const borderColor = hex(border.color ?? g.borderColor, '#e6e7ea')
@@ -64,32 +65,37 @@ export function CardStyleTab({ s, el }: { s: Section; el: string }) {
   const margin: Box4 = { t: es.mt ?? es.margin?.t ?? cur.margin.t, r: es.mr ?? es.margin?.r ?? cur.margin.r, b: es.mb ?? es.margin?.b ?? cur.margin.b, l: es.ml ?? es.margin?.l ?? cur.margin.l }
 
   const applyAll = () => {
-    const picked = Object.fromEntries(CARD_KEYS.map((k) => [k, es[k]]))
+    const base = s.els?.[el] ?? {}
+    const picked = Object.fromEntries(CARD_KEYS.map((k) => [k, base[k]]))
     const els = { ...s.els }
+    let local = s.local
     for (const k of siblings) {
+      // The tablet's and the phone's own values go along.
+      for (const d of ['tablet', 'mobile'] as const) local = applyDecls(local, k, d, { ...clearOwn(local, k, d, 'card'), ...pickOwn(s.local, el, d, 'card') })
       const next = Object.fromEntries(Object.entries({ ...els[k], ...picked }).filter(([, v]) => v !== undefined)) as ElStyle
       if (Object.keys(next).length) els[k] = next
       else delete els[k]
     }
-    b.dispatch({ type: 'replace', doc: { ...b.doc, sections: b.doc.sections.map((x) => (x.id === s.id ? { ...x, els } : x)) }, label: t('{noun} style applied to all', { noun }) })
+    b.dispatch({ type: 'replace', doc: { ...b.doc, sections: b.doc.sections.map((x) => (x.id === s.id ? { ...x, els, local } : x)) }, label: t('{noun} style applied to all', { noun }) })
     b.notify(t('{noun} style applied to {v} cards', { noun, v: siblings.length + 1 }))
   }
-  const reset = () => set(Object.fromEntries(CARD_KEYS.map((k) => [k, undefined])) as Partial<ElStyle>)
+  const reset = () => (bp ? resetDevice() : set(Object.fromEntries(CARD_KEYS.map((k) => [k, undefined])) as Partial<ElStyle>))
 
   return (
     <>
+      <DeviceNote />
       <Panel title={t('This card · {v}', { v: fieldLabel(s, el) })}>
         <Ctl label={t('Show')}>
           <Toggle label={t('Show card')} on={!es.hide} onChange={(v) => set({ hide: v ? undefined : true })} />
         </Ctl>
-        <Ctl label={t('Background')}>
-          <ColorInput value={colorRef(es.bg) ?? hex(es.bg ?? cur.bg ?? g.bg, '#ffffff')} onChange={(v) => set({ bg: v }, 'cbg')} onReset={es.bg ? () => set({ bg: undefined }) : undefined} />
+        <Ctl label={t('Background')} own={mark('bg')}>
+          <ColorInput value={colorRef(es.bg) ?? hex(es.bg ?? cur.bg ?? g.bg, '#ffffff')} onChange={(v) => set({ bg: v }, 'cbg')} onReset={has('bg') ? () => set({ bg: undefined }) : undefined} />
         </Ctl>
         <Swatches colors={swatches} value={es.bg} onPick={(c) => set({ bg: c })} />
-        <Ctl label={t('Corner radius')}>
+        <Ctl label={t('Corner radius')} own={mark('radius')}>
           <Slider value={es.radius ?? cur.radius} min={0} max={80} onChange={(v) => set({ radius: v }, 'cr')} />
         </Ctl>
-        <Ctl label={t('Shadow')}>
+        <Ctl label={t('Shadow')} own={mark('shadow')}>
           <Select
             value={shadowKey}
             w={110}
@@ -104,7 +110,7 @@ export function CardStyleTab({ s, el }: { s: Section; el: string }) {
         </Ctl>
       </Panel>
       <Panel title={t('Border')}>
-        <Ctl label={t('Style')}>
+        <Ctl label={t('Style')} own={mark('border')}>
           <Select
             value={border.style}
             w={110}
@@ -127,16 +133,16 @@ export function CardStyleTab({ s, el }: { s: Section; el: string }) {
             </Ctl>
           </>
         )}
-        {es.border !== undefined && (
+        {has('border') && (
           <button type="button" onClick={() => set({ border: undefined })} className="text-[11px] text-ink-500 hover:text-ink-200">
             {t('↺ Back to the section default')}
           </button>
         )}
       </Panel>
       <Panel title={t('Spacing and size')}>
-        <Box4Control label={t('Padding')} value={es.padding ?? cur.padding} max={200} onChange={(v) => set({ padding: v }, 'cp')} />
-        <Box4Control label={t('Margin')} value={margin} max={200} onChange={(v) => set({ margin: v, mt: undefined, mb: undefined, ml: undefined, mr: undefined }, 'cm')} />
-        <Ctl label={t('Min. height')}>
+        <Box4Control label={t('Padding')} own={mark('padding')} value={es.padding ?? cur.padding} max={200} onChange={(v) => set({ padding: v }, 'cp')} />
+        <Box4Control label={t('Margin')} own={mark('margin', 'mt', 'mr', 'mb', 'ml')} value={margin} max={200} onChange={(v) => set({ margin: v, mt: undefined, mb: undefined, ml: undefined, mr: undefined }, 'cm')} />
+        <Ctl label={t('Min. height')} own={mark('height')}>
           <Slider value={es.height ?? 0} min={0} max={800} onChange={(v) => set(v ? { height: v, heightUnit: 'px' } : { height: undefined, heightUnit: undefined }, 'ch')} />
         </Ctl>
         <p className="text-[11px] leading-relaxed text-ink-500">{t('You can also drag the green (padding) and orange (margin) handles on the canvas.')}</p>
@@ -149,7 +155,7 @@ export function CardStyleTab({ s, el }: { s: Section; el: string }) {
         )}
         {custom && (
           <button type="button" onClick={reset} className="h-7 w-full rounded-[5px] bg-white/[0.06] text-[11.5px] font-medium text-ink-200 hover:bg-white/10">
-            {t('Reset this card\'s settings')}
+            {bp ? t('Remove this device\'s own values') : t('Reset this card\'s settings')}
           </button>
         )}
         <button type="button" onClick={() => b.select({ sectionId: s.id })} className="h-7 w-full rounded-[5px] bg-white/[0.06] text-[11.5px] font-medium text-ink-200 hover:bg-white/10">

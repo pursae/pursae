@@ -36,6 +36,16 @@ describe('coverage', () => {
   })
 })
 
+describe('a popup only links open', () => {
+  it('is a place of its own, without rules', () => {
+    expect(matchPlace('popup', [])?.place.id).toBe('link')
+    expect(placeRules(placesFor('popup').find((p) => p.id === 'link')!)).toEqual([])
+    expect(matchPlace('header', [])).toBeNull()
+    expect(summary(SITE, [], {}, 'popup')).toMatch(/opens only from a button or link/)
+    expect(summary(SITE, [], {}, 'header')).toMatch(/not shown anywhere yet/)
+  })
+})
+
 describe('summary', () => {
   it('says it in one sentence', () => {
     expect(summary(SITE, ['include/general', 'exclude/singular/front_page'])).toBe('This design is shown on: Entire Site. Not on: Front Page.')

@@ -204,6 +204,7 @@ func (s *Server) wbRenderPage(c *gin.Context, v *siteView, status int) bool {
 	// the theme's head and footer, or to the canvas below.
 	popups := s.wbPopups(c, v)
 	themeRenders := func() bool {
+		popups = s.wbLinkedPopups(c, v, popups, wbPostMarkup(v))
 		if len(popups) > 0 {
 			head, foot := s.wbPopupAssets(c, popups, false, false)
 			v.Head += template.HTML(head)
@@ -218,8 +219,8 @@ func (s *Server) wbRenderPage(c *gin.Context, v *siteView, status int) bool {
 	if fp == nil {
 		return themeRenders()
 	}
-	fp.popups = popups
 	filled := s.wbFill(c, v, fp.doc, true)
+	fp.popups = s.wbLinkedPopups(c, v, popups, filled.html)
 	wbAddCacheTags(c, false, filled.loops)
 	if filled.catalog {
 		wbAddTags(c, "goo:shop")

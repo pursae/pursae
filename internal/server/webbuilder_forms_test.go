@@ -329,6 +329,11 @@ func TestWebBuilderFormInvalid(t *testing.T) {
 	if fields["email"] != webbuilder.FormInvalid || fields["name"] != webbuilder.FormTooLong || fields["message"] != webbuilder.FormRequired {
 		t.Fatalf("fields: %v", fields)
 	}
+	// Each one says what is wrong with it, for the text under the field.
+	errs, _ := data["errors"].(map[string]any)
+	if errs["email"] != "Please enter a valid email address." || errs["name"] != "Please use at most "+itoa(webbuilder.FormNameMax)+" characters." || errs["message"] != "Please fill in this field." {
+		t.Fatalf("errors: %v", errs)
+	}
 	// No JavaScript: back to the page with ?wb_form=error.
 	code, _, hdr := w.submit(t, nil, w.page.ID, wbfContact, v, false)
 	if code != http.StatusSeeOther || !strings.Contains(hdr.Get("Location"), "wb_form=error") {
@@ -516,7 +521,7 @@ func TestWebBuilderFormCaptcha(t *testing.T) {
 		}
 		data, _ := out["data"].(map[string]any)
 		fields, _ := data["fields"].(map[string]any)
-		if code != http.StatusUnprocessableEntity || fields["captcha"] != want {
+		if code != http.StatusUnprocessableEntity || fields["captcha"] != want || out["message"] != "Please confirm that you are not a robot." {
 			t.Fatalf("token %q: %d %v", token, code, out)
 		}
 	}

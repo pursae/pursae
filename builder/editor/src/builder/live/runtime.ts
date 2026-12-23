@@ -108,6 +108,7 @@ function dismiss() {
 }
 
 /* ---------- form ---------- */
+let errorId = 0
 function forms() {
   const t0 = Date.now()
   for (const f of $$<HTMLFormElement>('form[data-wb-form]')) {
@@ -117,17 +118,55 @@ function forms() {
       f.dataset.wbState = state
       if (status) status.textContent = msg
     }
-    // 422 wb_form_invalid names the rejected fields (data.fields): mark them and focus the first.
-    const mark = (fields?: Record<string, unknown>) => {
+    // 422 wb_form_invalid names the rejected fields (data.fields) and says what is wrong with each
+    // (data.errors): mark them, write the text under the field and focus the first.
+    const mark = (fields?: Record<string, unknown>, errors?: Record<string, unknown>) => {
       for (const el of f.querySelectorAll('[data-wb-invalid]')) {
         el.removeAttribute('data-wb-invalid')
         el.removeAttribute('aria-invalid')
+        const d = el.getAttribute('data-wb-desc')
+        if (d === null) continue
+        if (d) el.setAttribute('aria-describedby', d)
+        else el.removeAttribute('aria-describedby')
+        el.removeAttribute('data-wb-desc')
+      }
+      for (const el of f.querySelectorAll('[data-wb-error]')) {
+        const box = el.parentElement
+        el.remove()
+        if (box?.matches('[data-wb-error-box]')) box.replaceWith(...box.childNodes)
       }
       let first: HTMLElement | null = null
       for (const name of Object.keys(fields || {})) {
-        for (const el of f.querySelectorAll<HTMLElement>(`[name="${CSS.escape(name)}"]`)) {
+        const els = [...f.querySelectorAll<HTMLElement>(`[name="${CSS.escape(name)}"]`)]
+        const text = errors?.[name]
+        let note: HTMLElement | undefined
+        if (els.length && typeof text === 'string' && text) {
+          note = document.createElement('p')
+          note.id = `wb-err-${++errorId}`
+          note.setAttribute('data-wb-error', '')
+          note.textContent = text
+          // After the whole field: a choice's fieldset, else the control (a select sits in a box with its arrow).
+          const last = els[els.length - 1]
+          const at = last.closest('fieldset') ?? (last.matches('[type=checkbox],[type=radio]') ? last.closest('label') : null) ?? (last.tagName === 'SELECT' && last.parentElement !== f && last.parentElement?.querySelector('svg') ? last.parentElement : last)
+          // A field that is itself a cell of the form's grid or row shares its place with the text.
+          const cs = getComputedStyle(at.parentElement!)
+          if (cs.display.endsWith('grid') || (cs.display.endsWith('flex') && !cs.flexDirection.startsWith('column'))) {
+            const own = getComputedStyle(at)
+            const box = document.createElement('div')
+            box.setAttribute('data-wb-error-box', '')
+            box.style.cssText = `min-width:0;grid-column:${own.gridColumn};flex:${own.flex}`
+            at.replaceWith(box)
+            box.append(at, note)
+          } else at.after(note)
+        }
+        for (const el of els) {
           el.setAttribute('aria-invalid', 'true')
           el.setAttribute('data-wb-invalid', '')
+          if (note) {
+            const d = el.getAttribute('aria-describedby') ?? ''
+            el.setAttribute('data-wb-desc', d)
+            el.setAttribute('aria-describedby', `${d} ${note.id}`.trim())
+          }
           first ??= el
         }
       }
@@ -159,10 +198,10 @@ function forms() {
       mark()
       try {
         const r = await fetch(f.action, { method: 'POST', body: files ? new FormData(f) : new URLSearchParams(new FormData(f) as unknown as Record<string, string>), headers: { Accept: 'application/json' }, credentials: 'same-origin' })
-        const j = (await r.json().catch(() => ({}))) as { ok?: boolean; message?: string; data?: { fields?: Record<string, unknown> } }
+        const j = (await r.json().catch(() => ({}))) as { ok?: boolean; message?: string; data?: { fields?: Record<string, unknown>; errors?: Record<string, unknown> } }
         const ok = r.ok && j.ok !== false
         say(ok ? 'sent' : 'error', j.message || (ok ? 'Thank you, your message was sent.' : 'Sorry, the message could not be sent.'))
-        if (!ok) mark(j.data?.fields)
+        if (!ok) mark(j.data?.fields, j.data?.errors)
         if (ok) f.reset()
       } catch {
         say('error', 'Sorry, the message could not be sent.')

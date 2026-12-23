@@ -33,6 +33,8 @@ export interface FormFieldDef {
 const STANDARD = new Set(['name', 'email', 'phone', 'message', 'date', 'choice', 'company', 'subject'])
 const ID = /^[a-z0-9_]{1,34}$/
 export const FILE_ACCEPT = 'pdf, doc, docx, odt, xls, xlsx, txt, csv, jpg, jpeg, png, gif, webp'
+/** All files of one message together (FormFilesMax). */
+export const FORM_FILES_MB = 8
 export const hasOptions = (type: FormFieldType) => type === 'select' || type === 'radio' || type === 'checkbox'
 export const inputName = (id: string) => (STANDARD.has(id) ? id : `field_${id}`)
 export const acceptAttr = (v?: string) =>

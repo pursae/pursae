@@ -642,4 +642,6 @@ export interface ElStyle {
  */
 export interface ElStyle {
   removed?: boolean
+  /** Links and buttons: the link opens in a new tab. */
+  blank?: boolean
 }

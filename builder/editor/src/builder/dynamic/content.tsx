@@ -92,6 +92,9 @@ function BoxIcon({ icon }: { icon: string | undefined }) {
 const perView = (v: number | undefined, d: number) => Math.min(6, Math.max(1, Math.round(num(v, d))))
 const seconds = (v: number | undefined) => Math.min(60, Math.max(0, Math.round(num(v))))
 
+/** The tag of a team member's name or a box's title: a heading, so it follows the site's heading style. */
+const titleTag = (d: DynSettings) => (d.tag && /^(h[1-6]|p|div)$/.test(d.tag) ? d.tag : 'h3')
+
 export function ContentWidget({ w, d, m, id }: { w: DynWidget; d: DynSettings; m: DynMode; id: string }) {
   const label = useId()
   const rows = d.rows ?? []
@@ -121,7 +124,7 @@ export function ContentWidget({ w, d, m, id }: { w: DynWidget; d: DynSettings; m
           {rows.map((r, i) => (
             <li key={i} className="text-center">
               <Photo row={r} className="mx-auto size-28 rounded-full" />
-              <p className="mt-4 text-[18px] leading-tight" style={HEAD}>{r.href ? <a href={liveHref(r.href)} className="hover:underline">{r.title}</a> : r.title}</p>
+              {createElement(titleTag(d), { className: 'mt-4 text-[18px] leading-tight', style: HEAD }, r.href ? <a href={liveHref(r.href)} className="hover:underline">{r.title}</a> : r.title)}
               {r.text && <p className="mt-1 text-[15px] leading-[1.5]" style={MUTED}>{r.text}</p>}
             </li>
           ))}
@@ -250,7 +253,7 @@ export function ContentWidget({ w, d, m, id }: { w: DynWidget; d: DynSettings; m
       const body = (
         <>
           <BoxIcon icon={d.icon} />
-          <p className="text-[20px] leading-tight" style={HEAD}>{r.title}</p>
+          {createElement(titleTag(d), { className: 'text-[20px] leading-tight', style: HEAD }, r.title)}
           {r.text && <p className="mt-2 text-[15.5px] leading-[1.6] text-(--muted)">{r.text}</p>}
         </>
       )
@@ -289,7 +292,7 @@ export function ContentWidget({ w, d, m, id }: { w: DynWidget; d: DynSettings; m
             <div key={i} className="min-w-0 overflow-hidden" style={{ border: '1px solid var(--line)', borderRadius: 'var(--r-card)', background: 'var(--card)' }}>
               {r.image && <img src={r.image} alt="" loading="lazy" className="aspect-[3/2] w-full object-cover" />}
               <div className="p-6">
-                <p className="text-[19px] leading-tight" style={HEAD}>{r.href ? <a href={liveHref(r.href)} className="hover:underline">{r.title}</a> : r.title}</p>
+                {createElement(titleTag(d), { className: 'text-[19px] leading-tight', style: HEAD }, r.href ? <a href={liveHref(r.href)} className="hover:underline">{r.title}</a> : r.title)}
                 {r.text && <p className="mt-2 text-[15.5px] leading-[1.6]" style={MUTED}>{r.text}</p>}
               </div>
             </div>

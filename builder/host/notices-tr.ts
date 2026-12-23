@@ -14,6 +14,10 @@ export const NOTICES_TR: Readonly<Record<string, string>> = {
   "{n} images": "{n} görsel", // i18n-ignore
   "Another user": "Başka bir kullanıcı", // i18n-ignore
   "Cancel": "Vazgeç", // i18n-ignore
+  "Some buttons have no link": "Bazı düğmelerin bağlantısı yok", // i18n-ignore
+  "Nothing happens when a visitor clicks these: {names}. Select a button and choose where it goes, or publish the page as it is.": "Ziyaretçi şunlara tıklayınca hiçbir şey olmaz: {names}. Düğmeyi seçip nereye gideceğini belirleyin ya da sayfayı bu haliyle yayınlayın.", // i18n-ignore
+  "Go back and add links": "Dön ve bağlantı ekle", // i18n-ignore
+  "Publish anyway": "Yine de yayınla", // i18n-ignore
   "The classes could not be saved: {m}": "Class'lar kaydedilemedi: {m}", // i18n-ignore
   "Close": "Kapat", // i18n-ignore
   "Changes could not be saved": "Değişiklikler kaydedilemedi", // i18n-ignore

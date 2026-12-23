@@ -2586,6 +2586,18 @@ const tr: Record<string, string> = {
   "Fill with color": "Renkle doldur", // i18n-ignore
   "Visible at once": "Aynı anda görünen", // i18n-ignore
   "Moves every (seconds)": "Geçiş süresi (saniye)", // i18n-ignore
+  "Remove this device's own values": 'Bu cihaza özel değerleri kaldır',
+  'Only on {device} · click to use the value of the wider screens': 'Yalnız {device} için · geniş ekranların değerini kullanmak için tıkla',
+  'These settings are the same on every screen size.': 'Bu ayarlar her ekran boyutunda aynıdır.',
+  'These settings are the same on every screen size. Values for one device: Advanced › Device and state styles.': 'Bu ayarlar her ekran boyutunda aynıdır. Tek bir cihaza özel değerler: Gelişmiş › Cihaz ve durum stilleri.',
+  'Size, color and spacing changed here apply to phones only. The font family, the icon and the section’s settings are the same on every screen size.': 'Burada değişen boyut, renk ve boşluklar yalnız telefonda geçerlidir. Yazı tipi, simge ve bölüm ayarları her ekran boyutunda aynıdır.',
+  'Size, color and spacing changed here apply to tablets and phones. The font family, the icon and the section’s settings are the same on every screen size.': 'Burada değişen boyut, renk ve boşluklar tablet ve telefonda geçerlidir. Yazı tipi, simge ve bölüm ayarları her ekran boyutunda aynıdır.',
+  'Page or post…': 'Sayfa ya da yazı…',
+  'Open a popup': 'Popup aç',
+  'This popup is not published, so the link does nothing. Choose another one.': 'Bu popup yayında değil, bağlantı bir şey yapmaz. Başka birini seç.',
+  'Open in a new tab': 'Yeni sekmede aç',
+  'Search pages and posts': 'Sayfa ve yazılarda ara',
+  'Nothing found. Try another word.': 'Bir şey bulunamadı. Başka bir kelime dene.',
 }
 
 export default tr

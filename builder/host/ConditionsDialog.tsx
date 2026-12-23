@@ -310,7 +310,7 @@ export function ConditionsDialog({ rest, site, type, mode, conditions, priority,
             <div className="min-w-[220px] flex-1">
               <p className="text-[11px] font-semibold uppercase tracking-[.06em] text-[#646970]">{current ? t('Your choice') : t('Custom rules')}</p>
               <p className="mt-1 text-[14px] leading-snug" role="status">
-                {pending ? (pending.pick === 'posts' ? t('Choose the post above.') : t('Choose the page above.')) : summary(site, rules, labels)}
+                {pending ? (pending.pick === 'posts' ? t('Choose the post above.') : t('Choose the page above.')) : summary(site, rules, labels, type)}
               </p>
             </div>
           </div>

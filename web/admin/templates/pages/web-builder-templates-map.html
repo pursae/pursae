@@ -15,7 +15,7 @@
 		<div class="wbm-info">
 			<a class="wbm-title" translate="no" href="{{.EditURL}}">{{.Title}}</a>
 			<span class="wbm-state">{{if eq .State "live"}}<span class="dashicons dashicons-yes-alt" aria-hidden="true"></span> On the site{{else if eq .State "covered"}}Another design is shown instead{{else if eq .State "empty"}}Not published yet{{else}}Alternative{{end}}</span>
-			{{if .Where}}<span class="wbm-where">{{range .Conditions}}<span class="web-builder-condition{{if .Exclude}} is-exclude{{end}}">{{.Label}}</span> {{else}}Not shown anywhere{{end}}</span>{{end}}
+			{{if .Where}}<span class="wbm-where">{{range .Conditions}}<span class="web-builder-condition{{if .Exclude}} is-exclude{{end}}">{{.Label}}</span> {{else}}{{if eq .Type "popup"}}Only from a button or link{{else}}Not shown anywhere{{end}}{{end}}</span>{{end}}
 		</div>
 		<div class="wbm-actions">{{if .UseURL}}<a class="button button-primary button-compact" href="{{.UseURL}}" aria-label="Use &#8220;{{.Title}}&#8221; on the site">Use this one</a>{{end}}
 			<a class="button button-compact" href="{{.EditURL}}" aria-label="Edit &#8220;{{.Title}}&#8221;">Edit</a>

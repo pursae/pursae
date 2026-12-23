@@ -123,6 +123,18 @@ export interface NavItem {
   disabled?: boolean
 }
 
+/** A page or post a link can go to; `url` is a path on this site, or the full address of another one. */
+export interface LinkTarget {
+  title: string
+  url: string
+}
+
+/** A published popup a link can open. */
+export interface PopupChoice {
+  id: number
+  title: string
+}
+
 /* ---------- The host ---------- */
 
 export interface BuilderHost {
@@ -176,6 +188,10 @@ export interface BuilderHost {
   themeParts?: boolean
   /** The published header and footer templates a page may pick instead of the conditions' winner (patch 0047). */
   partChoices?: PartChoice[]
+  /** Pages and posts of the site by name, for the link fields; absent = no search is offered. */
+  searchContent?(query: string): Promise<LinkTarget[]>
+  /** The site's published popups, which a link can open. */
+  popups?: PopupChoice[]
   /**
    * Whether this user may change the site's global classes (patch 0049); applying an existing class
    * to an element needs no more than editing the page.

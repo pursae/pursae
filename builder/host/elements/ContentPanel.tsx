@@ -10,7 +10,8 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
 import { createRoot } from 'react-dom/client'
-import { Bold, ExternalLink, Image as ImageIcon, Italic, Link2, Plus, RemoveFormatting, Search, Upload, X } from 'lucide-react'
+import { Bold, ExternalLink, Image as ImageIcon, Italic, Link2, Plus, RemoveFormatting, Upload, X } from 'lucide-react'
+import { PagePicker } from '@/builder/PagePicker'
 import { Ctl, Panel, inputCls } from '@/builder/StudioPanel'
 import { useB } from '@/builder/store'
 import type { Section } from '@/builder/types'
@@ -279,73 +280,6 @@ function RichPanel({ b, id, html, tr, el }: { b: B; id: string; html: string; tr
 }
 
 /* ---------- Link ---------- */
-
-interface SearchHit {
-  id: number
-  title: string
-  url: string
-  subtype?: string
-}
-
-/** A site address as the link stores it: a path on this site, else the full URL. */
-function localUrl(url: string): string {
-  try {
-    const u = new URL(url, location.href)
-    return u.origin === location.origin ? u.pathname + u.search + u.hash : url
-  } catch {
-    return url
-  }
-}
-
-/**
- * Pages and posts of the site by name (core search), so a link can point at one: the Link panel
- * (Studio) and Basic mode's address fields share it. `big` is Basic mode's larger box.
- */
-export function PagePicker({ onPick, big, autoFocus }: { onPick: (url: string) => void; big?: boolean; autoFocus?: boolean }) {
-  const [q, setQ] = useState('')
-  const [hits, setHits] = useState<SearchHit[]>([])
-  useEffect(() => {
-    const h = host()
-    if (!h || q.trim().length < 2) return setHits([])
-    let off = false
-    const tm = setTimeout(() => {
-      h.rest
-        .request<SearchHit[]>('GET', 'wp/v2/search', { query: { search: q.trim(), per_page: 8, type: 'post' } })
-        .then((r) => !off && setHits(Array.isArray(r.data) ? r.data : []))
-        .catch(() => !off && setHits([]))
-    }, 250)
-    return () => {
-      off = true
-      clearTimeout(tm)
-    }
-  }, [q])
-  return (
-    <div className={big ? 'mt-1.5 space-y-1.5' : 'space-y-1'}>
-      <label className="relative block">
-        <Search size={big ? 13 : 12} className={big ? 'absolute left-2.5 top-2.5 text-ink-500' : 'absolute left-2 top-2 text-ink-500'} />
-        <input autoFocus={autoFocus} value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => e.stopPropagation()} placeholder={t('Search pages and posts')} className={cn(inputCls, big ? 'h-9 w-full rounded-lg pl-8' : 'w-full pl-6')} data-wb-link-search="" />
-      </label>
-      {hits.length > 0 && (
-        <div className={cn('overflow-y-auto border border-white/[0.08]', big ? 'max-h-44 rounded-lg' : 'max-h-48 rounded-md')}>
-          {hits.map((h) => (
-            <button
-              key={h.id + h.url}
-              type="button"
-              onClick={() => {
-                onPick(localUrl(h.url))
-                setQ('')
-              }}
-              className="flex w-full items-center justify-between gap-2 px-2 py-1.5 text-left text-[11.5px] hover:bg-white/[0.06]"
-            >
-              <span className="truncate text-ink-100">{h.title || localUrl(h.url)}</span>
-              <span className="shrink-0 font-mono text-[10px] text-ink-500">{localUrl(h.url)}</span>
-            </button>
-          ))}
-        </div>
-      )}
-    </div>
-  )
-}
 
 function LinkPanel({ b, id, el }: { b: B; id: string; el: El }) {
   const href = attr(el, 'href') ?? ''

@@ -101,7 +101,7 @@
 			<button type="button" class="toggle-row"><span class="screen-reader-text">Show more details</span></button>
 		</td>
 		<td class="template_type column-template_type" data-colname="Type">{{.TypeLabel}}</td>
-		<td class="conditions column-conditions" data-colname="Display Conditions">{{range .Conditions}}<span class="web-builder-condition{{if .Exclude}} is-exclude{{end}}">{{.Label}}</span> {{else}}<span class="description">Not shown anywhere</span>{{end}}</td>
+		<td class="conditions column-conditions" data-colname="Display Conditions">{{range .Conditions}}<span class="web-builder-condition{{if .Exclude}} is-exclude{{end}}">{{.Label}}</span> {{else}}<span class="description">{{if eq .Type "popup"}}Only from a button or link{{else}}Not shown anywhere{{end}}</span>{{end}}</td>
 		<td class="priority column-priority num" data-colname="Priority">{{.Priority}}</td>
 		<td class="author column-author" data-colname="Author">{{if .Author}}<span translate="no">{{.Author}}</span>{{else}}<span aria-hidden="true">&#8212;</span>{{end}}</td>
 		<td class="date column-date" data-colname="Date">{{.DateLabel}}<br />{{.DateValue}}</td>

@@ -135,7 +135,9 @@ export function createRest(opts: RestOptions): RestClient {
     let res: Response
     try {
       const init: RequestInit = { method, headers, body, credentials: 'same-origin', cache: 'no-store', signal: o.signal }
-      if (o.keepalive) init.keepalive = true
+      // Browsers refuse a keepalive body over 64 KB: a larger one goes as a plain request, which at
+      // least the time the "Leave site?" question stands gives a chance to arrive.
+      if (o.keepalive && (typeof body !== 'string' || new Blob([body]).size < 60_000)) init.keepalive = true
       res = await doFetch(url(route, o.query), init)
     } catch (e) {
       if (e instanceof DOMException && e.name === 'AbortError') throw e

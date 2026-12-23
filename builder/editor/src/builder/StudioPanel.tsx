@@ -50,6 +50,7 @@ import { DynSectionPanel, ShowIfPanel } from './dynamic/inspector'
 import { PAGE_LOOP_ID, cellTypeOptions, isDynWidget, pluginWidgetEntries, showsAnywhere } from './dynamic/model'
 import { elementsSeam } from './elementsSeam'
 import { pickerHex, tokenRef, useDesignTokens } from './designTokens'
+import { OwnBadge, type OwnMark } from './DeviceEl'
 import { followStyle, sameStyle, styleOf, useSiteStyleSeam } from './siteStyleHost'
 
 export function StudioPanel() {
@@ -291,10 +292,13 @@ export function Panel({ title, children, open: initial = true }: { title: string
   )
 }
 
-export function Ctl({ label, children, stack }: { label: string; children: ReactNode; stack?: boolean }) {
+export function Ctl({ label, children, stack, own }: { label: string; children: ReactNode; stack?: boolean; own?: OwnMark }) {
   return (
     <div className={cn(stack ? 'space-y-1.5' : 'flex items-center justify-between gap-3')}>
-      <span className="text-[11.5px] text-ink-400">{label}</span>
+      <span className="text-[11.5px] text-ink-400">
+        {label}
+        <OwnBadge own={own} />
+      </span>
       {children}
     </div>
   )

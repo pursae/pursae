@@ -205,6 +205,12 @@ printed hidden before `</body>` with one inline script, and the visitor's choice
 on Esc and gives focus back; a notification is not modal, so it takes no focus and the page stays usable. A click trigger always opens the popup. While previewing a popup
 (`?wb_template_preview=<id>`) only that popup shows, at once.
 
+A link can open a popup too: the link field of a button lists the published popups and stores
+`#wb-popup-<id>`. A page with such a link prints the popup even when its display conditions name other
+pages (up to five more, in the order of the links); there it opens only from the link. A popup published
+with the place **Only from a button or link** has no display condition at all. A link to a popup that is
+not published does nothing, and the field says so.
+
 ### Design tokens
 
 Settings › Web Builder › Design tokens (and `tokens` in `web-builder/v2/site-settings`) define five
@@ -297,7 +303,11 @@ single and several choices, consent and newsletter boxes, and file uploads. Each
 width, carry help text and its own error message, and be shown only while an earlier field matches. The server
 checks every value against the stored page, so a hidden field is never required or kept. Files (8 MB per message
 in all) are checked by name and content and attached to the notification email; the submissions list keeps their
-names only.
+names only. The allowed types and the size limit are printed under a file field.
+
+When the server refuses a message, the published page writes under each field what is wrong with it (the field's own
+error message, else a text for the reason in the page's language) and ties the text to the field with
+`aria-describedby`.
 
 **After sending** in every form section sets its recipients, messages and the page to open. A Pursae Commerce
 product ID there sends the visitor to the checkout with that product in the cart.
@@ -336,6 +346,10 @@ Not in the builder (yet):
   AI request leaves the site. The design for a server-side proxy is in the contract (§9).
 - **Forms**: only the Custom form design has a field editor; the others keep their designed fields. There are no
   auto-replies, and a payment goes through the store's checkout, not the form itself.
+- The Style tab works per device: in the tablet or phone view a change of size, colour, spacing or alignment is
+  stored as that device's local style (`Section.local`), marked in the panel and removable there. The font family,
+  icons and the settings of a section or cell have one value for every screen. A text size over 32 px set on the
+  desktop shrinks with the page's width until a narrower device gets its own.
 - The ready-made layouts change at their own fixed widths: custom breakpoints apply to device styles, classes and
   device visibility.
 

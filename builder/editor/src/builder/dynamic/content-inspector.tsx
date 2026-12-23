@@ -94,6 +94,11 @@ export function ContentPanel({ w, d, set }: { w: DynWidget; d: DynSettings; set:
     </Ctl>
   )
   const ratio = <Num label={t('Width / height')} value={d.ratio} min={0.2} max={5} step={0.1} onChange={(v) => v >= 0.2 && v <= 5 && set({ ratio: v }, 'ratio')} />
+  const tag = (def: 'h2' | 'h3') => (
+    <Ctl label={t('HTML tag')}>
+      <Select value={d.tag ?? def} w={90} onChange={(v) => set({ tag: v })} options={(['h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'p', 'div'] as const).map((v) => ({ value: v, label: v.toUpperCase() }))} />
+    </Ctl>
+  )
   const nets = d.networks ?? []
   return (
     <Panel title={DYN_DEFS[w].label}>
@@ -102,13 +107,16 @@ export function ContentPanel({ w, d, set }: { w: DynWidget; d: DynSettings; set:
           {text(t('Text'), 2)}
           <Field label={t('Highlighted text')} value={d.accent} max={300} rows={2} onChange={(v) => set({ accent: v }, 'accent')} />
           <Field label={t('Subtitle')} value={d.sub} max={1000} rows={2} onChange={(v) => set({ sub: v }, 'sub')} />
-          <Ctl label={t('HTML tag')}>
-            <Select value={d.tag ?? 'h2'} w={90} onChange={(v) => set({ tag: v })} options={(['h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'p', 'div'] as const).map((v) => ({ value: v, label: v.toUpperCase() }))} />
-          </Ctl>
+          {tag('h2')}
         </>
       )}
       {w === 'dual-button' && <Rows d={d} set={set} fixed={2} link name={(i) => t('Button {n}', { n: i + 1 })} />}
-      {w === 'team' && <Rows d={d} set={set} photo text link name={(i) => t('Team member {n}', { n: i + 1 })} />}
+      {w === 'team' && (
+        <>
+          <Rows d={d} set={set} photo text link name={(i) => t('Team member {n}', { n: i + 1 })} />
+          {tag('h3')}
+        </>
+      )}
       {w === 'counter' && (
         <>
           <Num label={t('Number')} value={d.value} onChange={(v) => set({ value: v }, 'value')} />
@@ -166,6 +174,7 @@ export function ContentPanel({ w, d, set }: { w: DynWidget; d: DynSettings; set:
             <Select value={d.hover ?? 'none'} w={120} onChange={(v) => set({ hover: v })} options={[{ value: 'none', label: t('None') }, { value: 'lift', label: t('Lift') }, { value: 'border', label: t('Border color') }, { value: 'fill', label: t('Fill with color') }]} />
           </Ctl>
           <Rows d={d} set={set} fixed={1} text link name={() => t('Text')} />
+          {tag('h3')}
         </>
       )}
       {w === 'toggle' && <Rows d={d} set={set} text name={(i) => t('Question {n}', { n: i + 1 })} />}
@@ -174,6 +183,7 @@ export function ContentPanel({ w, d, set }: { w: DynWidget; d: DynSettings; set:
           <Num label={t('Visible at once')} value={d.columns} min={1} max={6} step={1} onChange={(v) => v >= 1 && v <= 6 && set({ columns: Math.round(v) }, 'columns')} />
           <Num label={t('Moves every (seconds)')} value={d.autoplay} min={0} max={60} step={1} onChange={(v) => v >= 0 && v <= 60 && set({ autoplay: Math.round(v) }, 'autoplay')} />
           <Rows d={d} set={set} photo text={w === 'content-carousel'} link name={(i) => (w === 'logo-carousel' ? t('Logo {n}', { n: i + 1 }) : t('Slide {n}', { n: i + 1 }))} />
+          {w === 'content-carousel' && tag('h3')}
         </>
       )}
       {w === 'toc' && (

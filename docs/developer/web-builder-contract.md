@@ -339,7 +339,8 @@ are stored and mailed under the field names with the inputs' labels.
 Body is `application/x-www-form-urlencoded` or `multipart/form-data` at most 64 KiB; only a form with
 a `file` field takes files, 8 MiB more in all.
 Per-IP rate limit → **429** `wb_rate_limited` with `Retry-After`. Invalid → **422**
-`wb_form_invalid`, `data.fields: {field: "required"|"invalid"|"too_long"}` (a code form's fields by the design's input names). Mail goes through the
+`wb_form_invalid`, `data.fields: {field: "required"|"invalid"|"too_long"}` (a code form's fields by the design's input names)
+and `data.errors: {field: text}`, what to show under each field in the page's language. Mail goes through the
 core mailer to the form's recipients: its own `formTo` / `formCc` section content keys, else Settings ›
 Web Builder (Form recipients, Form copies), else the admin email. When the page was last published by a
 user without `manage_options` or `unfiltered_html`, the form's own addresses are used only when they are the
@@ -595,6 +596,8 @@ Two ways turn an HTML page into free-form (`custom`) sections:
 Patch 0017 (`import-fidelity`) adds what 1:1 needs to the free-form model: `NodeLayout.colsT` /
 `colsM` (grid columns on tablets / phones), `NodeLayout.ratioM`, `ElStyle.m = {fontSize, lineHeight,
 padding}` (phone sizes; unset = the automatic scaling), and colored `span`s in rich text.
+`ElStyle.blank` on a link or button prints `target="_blank" rel="noopener noreferrer"` (never for an address on the
+same page, an e-mail address or a phone number). `Boot.site.popups` lists the published popups a link can open.
 
 ## 5. `data-wb-*` runtime
 

@@ -324,6 +324,15 @@ func (s *Server) wbRenderTheme(c *gin.Context, v *siteView, status int) bool {
 	wasStore := s.gooIsStorePage(c, v.Q) // the head and footer already carry the store assets
 	tp := s.wbThemeParts(c, v)
 	popups := s.wbPopups(c, v)
+	{
+		markups := []string{wbPostMarkup(v)}
+		if tp != nil {
+			for _, p := range tp.parts {
+				markups = append(markups, p.filled.html)
+			}
+		}
+		popups = s.wbLinkedPopups(c, v, popups, markups...)
+	}
 	if tp == nil {
 		if len(popups) == 0 {
 			return false

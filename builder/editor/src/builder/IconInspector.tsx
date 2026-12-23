@@ -12,6 +12,7 @@ import { cleanSvgCode, prettySvg, svgSrc, useSvgMarkup } from './svgTint'
 import type { ElStyle, Section } from './types'
 import { Toggle, cn } from './ui'
 import { intlLocale, t } from './i18n'
+import { DeviceNote } from './DeviceEl'
 
 const isSvgFile = (f: File) => f.type === 'image/svg+xml' || /\.svg$/i.test(f.name)
 
@@ -231,6 +232,7 @@ export function IconStyleTab({ s, el }: { s: Section; el: string }) {
 
   return (
     <>
+      <DeviceNote shared="element" />
       <Panel title={t('This icon · {v}', { v: fieldLabel(s, el) })}>
         <Ctl label={t('Show')}>
           <Toggle label={t('Show icon')} on={!es.hide} onChange={(v) => set({ hide: v ? undefined : true })} />

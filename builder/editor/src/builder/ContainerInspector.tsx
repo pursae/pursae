@@ -44,6 +44,7 @@ import { Toggle, cn } from './ui'
 import { AdvancedTab, ColorInput, Ctl, IconSeg, Panel, Select, Slider, StyleTab, inputCls } from './StudioPanel'
 import { ElMotionPanel } from './MotionPanel'
 import { LocalStylesPanel } from './LocalStylesPanel'
+import { DeviceNote, OwnBadge, useDeviceEl, type OwnMark } from './DeviceEl'
 import { ElFontFamily, ElFontWeight, ElTextStyle } from './TypographyControls'
 import { t } from './i18n'
 import { DynCellPanel } from './dynamic/inspector'
@@ -52,7 +53,7 @@ import { cellTypeOptions, isDynWidget } from './dynamic/model'
 const ZERO: Box4 = { t: 0, r: 0, b: 0, l: 0 }
 
 /** Elementor-style 4-side input with link toggle. */
-export function Box4Control({ label, value, onChange, hint, max = 400 }: { label: string; value: Box4; onChange: (v: Box4) => void; hint?: 'margin' | 'padding'; max?: number }) {
+export function Box4Control({ label, value, onChange, hint, max = 400, own }: { own?: OwnMark; label: string; value: Box4; onChange: (v: Box4) => void; hint?: 'margin' | 'padding'; max?: number }) {
   const b = useB()
   const [linked, setLinked] = useState(value.t === value.r && value.r === value.b && value.b === value.l)
   const sides: [keyof Box4, string][] = [
@@ -69,7 +70,10 @@ export function Box4Control({ label, value, onChange, hint, max = 400 }: { label
       onBlurCapture={() => hint && b.setBoxHint(null)}
     >
       <div className="mb-1.5 flex items-center justify-between">
-        <span className="text-[11.5px] text-ink-400">{label}</span>
+        <span className="text-[11.5px] text-ink-400">
+          {label}
+          <OwnBadge own={own} />
+        </span>
         <span className="rounded bg-white/[0.06] px-1.5 py-px font-mono text-[10px] text-ink-400">px</span>
       </div>
       <div className="flex">
@@ -318,6 +322,7 @@ export function ContainerStyleTab({ s }: { s: Section }) {
   const { bx, set } = useBox(s)
   return (
     <>
+      <DeviceNote shared="section" />
       {GRID_CAPS[s.kind] && <GridPanel s={s} />}
       <StyleTab s={s} />
       <BackgroundPanels s={s} />
@@ -518,6 +523,7 @@ export function CellStyleTab({ s, el }: { s: Section; el: string }) {
   if (!item) return null
   return (
     <>
+      <DeviceNote shared="element" />
       <Panel title={t('Cell background')}>
         <Ctl label={t('Color')}>
           <ColorInput value={item.box?.bg ?? '#ffffff'} onChange={(v) => set({ bg: v }, 'bg')} onReset={item.box?.bg ? () => set({ bg: undefined }) : undefined} />
@@ -549,15 +555,13 @@ export function CellAdvancedTab({ s, el }: { s: Section; el: string }) {
 
 
 /* ---------- Any element inside a ready-made section ---------- */
-function useEl(s: Section, el: string) {
-  const b = useB()
-  const es: ElStyle = s.els?.[el] ?? {}
-  const set = (patch: Partial<ElStyle>, key?: string) => b.dispatch({ type: 'elStyle', id: s.id, el, patch, key })
-  const reset = () => b.dispatch({ type: 'elStyle', id: s.id, el, patch: null })
-  return { b, es, set, reset }
-}
-
 const DEFAULT_SIZE: Record<string, number> = { heading: 48, text: 17, button: 15, badge: 13, link: 15, image: 16, code: 12.5 }
+
+/** The size the element's text has on the canvas now (a heading shrinks with the page's width). */
+function computedFont(s: Section, el: string) {
+  const node = document.querySelector<HTMLElement>(`[data-el="${s.id}:${el}"]`)
+  return node ? Math.round(parseFloat(getComputedStyle(node).fontSize)) || undefined : undefined
+}
 
 /** Current computed margin of an element on the canvas (for slider defaults). */
 function computedMargin(s: Section, el: string, side: 'top' | 'bottom') {
@@ -566,32 +570,33 @@ function computedMargin(s: Section, el: string, side: 'top' | 'bottom') {
 }
 
 export function ElStyleTab({ s, el }: { s: Section; el: string }) {
-  const { es, set, reset } = useEl(s, el)
+  const { bp, es, own, set, reset, mark, has } = useDeviceEl(s, el)
   const kind = fieldKind(s, el)
   if (kind === 'icon') return <IconStyleTab s={s} el={el} />
   if (isCardEl(el) && CARD_NOUN[s.kind]) return <CardStyleTab s={s} el={el} />
   const isImg = kind === 'image'
-  const custom = Object.keys(es).length > 0
+  const custom = bp ? own.size > 0 : Object.keys(es).length > 0
   return (
     <>
+      <DeviceNote />
       <Panel title={t('This element · {v}', { v: fieldLabel(s, el) })}>
         {!isImg && (
           <>
             <ElFontFamily s={s} el={el} es={es} set={set} />
-            <Ctl label={t('Font size')}>
-              <Slider value={es.fontSize ?? (kind === 'heading' ? Math.min(s.style.titleSize, 120) : DEFAULT_SIZE[kind])} min={8} max={160} onChange={(v) => set({ fontSize: v }, 'fs')} />
+            <Ctl label={t('Font size')} own={mark('fontSize')}>
+              <Slider value={es.fontSize ?? (bp ? computedFont(s, el) : undefined) ?? (kind === 'heading' ? Math.min(s.style.titleSize, 120) : DEFAULT_SIZE[kind])} min={8} max={160} onChange={(v) => set({ fontSize: v }, 'fs')} />
             </Ctl>
-            <Ctl label={t('Weight')}>
+            <Ctl label={t('Weight')} own={mark('fontWeight')}>
               <ElFontWeight s={s} el={el} es={es} set={set} />
             </Ctl>
-            <Ctl label={t('Line height')}>
+            <Ctl label={t('Line height')} own={mark('lineHeight')}>
               <Slider value={es.lineHeight ?? 1.4} min={0.8} max={2.4} step={0.05} unit="" onChange={(v) => set({ lineHeight: v }, 'lh')} />
             </Ctl>
-            <Ctl label={t('Letter spacing')}>
+            <Ctl label={t('Letter spacing')} own={mark('letterSpacing')}>
               <Slider value={es.letterSpacing ?? 0} min={-0.1} max={0.3} step={0.005} unit="em" onChange={(v) => set({ letterSpacing: v }, 'ls')} />
             </Ctl>
-            <ElTextStyle es={es} set={set} />
-            <Ctl label={t('Alignment')}>
+            <ElTextStyle es={es} set={set} mark={mark} />
+            <Ctl label={t('Alignment')} own={mark('align')}>
               <IconSeg
                 value={es.align ?? 'left'}
                 onChange={(v) => set({ align: v })}
@@ -602,20 +607,20 @@ export function ElStyleTab({ s, el }: { s: Section; el: string }) {
                 ]}
               />
             </Ctl>
-            <Ctl label={t('Text color')}>
-              <ColorInput value={es.color ?? '#121418'} onChange={(v) => set({ color: v }, 'c')} onReset={es.color ? () => set({ color: undefined }) : undefined} />
+            <Ctl label={t('Text color')} own={mark('color')}>
+              <ColorInput value={es.color ?? '#121418'} onChange={(v) => set({ color: v }, 'c')} onReset={has('color') ? () => set({ color: undefined }) : undefined} />
             </Ctl>
-            <Ctl label={t('Background')}>
-              <ColorInput value={es.bg ?? '#ffffff'} onChange={(v) => set({ bg: v }, 'bg')} onReset={es.bg ? () => set({ bg: undefined }) : undefined} />
+            <Ctl label={t('Background')} own={mark('bg')}>
+              <ColorInput value={es.bg ?? '#ffffff'} onChange={(v) => set({ bg: v }, 'bg')} onReset={has('bg') ? () => set({ bg: undefined }) : undefined} />
             </Ctl>
           </>
         )}
-        <Ctl label={t('Corner radius')}>
+        <Ctl label={t('Corner radius')} own={mark('radius')}>
           <Slider value={es.radius ?? 0} min={0} max={80} onChange={(v) => set({ radius: v }, 'r')} />
         </Ctl>
         {custom && (
           <button type="button" onClick={reset} className="h-7 w-full rounded-[5px] bg-white/[0.06] text-[11.5px] font-medium text-ink-200 hover:bg-white/10">
-            {t('Reset this element\'s settings')}
+            {bp ? t('Remove this device\'s own values') : t('Reset this element\'s settings')}
           </button>
         )}
       </Panel>
@@ -669,7 +674,7 @@ function GridIconColor({ s, value, onChange }: { s: Section; value?: string; onC
 export const hex = (c: string | undefined, fallback: string) => (c && normColor(c)?.hex) || fallback
 
 function IconColorPanel({ s, el }: { s: Section; el: string }) {
-  const { es, set } = useEl(s, el)
+  const { es, set } = useDeviceEl(s, el)
   const markup = useSvgMarkup(getValue(s, el))
   const colors = useMemo(() => (markup ? svgPalette(markup).slice(0, 8) : []), [markup])
   const swatches = useSwatches(s, colors)
@@ -722,10 +727,13 @@ function computedSize(s: Section, el: string, dim: 'width' | 'height') {
   return node ? Math.round(node.getBoundingClientRect()[dim]) : dim === 'width' ? 200 : 48
 }
 
-function SizeLabel({ label, onReset }: { label: string; onReset?: () => void }) {
+function SizeLabel({ label, onReset, own }: { label: string; onReset?: () => void; own?: OwnMark }) {
   return (
     <div className="flex items-center justify-between">
-      <span className="text-[11.5px] text-ink-400">{label}</span>
+      <span className="text-[11.5px] text-ink-400">
+        {label}
+        <OwnBadge own={own} />
+      </span>
       {onReset && (
         <button type="button" title={t('Back to auto')} onClick={onReset} className="text-[10.5px] text-ink-500 hover:text-ink-200">
           {t('↺ Auto')}
@@ -736,14 +744,14 @@ function SizeLabel({ label, onReset }: { label: string; onReset?: () => void }) 
 }
 
 function ElSizePanel({ s, el }: { s: Section; el: string }) {
-  const { es, set } = useEl(s, el)
+  const { es, set, mark, has } = useDeviceEl(s, el)
   const kind = fieldKind(s, el)
   const soft = kind === 'heading' || kind === 'text' || kind === 'link'
   const wMode = es.width === undefined ? 'auto' : es.width === 100 && es.widthUnit === '%' ? 'full' : 'custom'
   return (
     <Panel title={t('Size')}>
       <div className="space-y-1.5">
-        <SizeLabel label={t('Width')} />
+        <SizeLabel label={t('Width')} own={mark('width')} />
         <IconlessSeg
           value={wMode}
           onChange={(v) => set(v === 'auto' ? { width: undefined, widthUnit: undefined } : v === 'full' ? { width: 100, widthUnit: '%' } : { width: Math.min(1600, computedSize(s, el, 'width')), widthUnit: 'px' })}
@@ -767,7 +775,7 @@ function ElSizePanel({ s, el }: { s: Section; el: string }) {
         )}
       </div>
       <div className="space-y-1.5">
-        <SizeLabel label={t('Max. width')} onReset={es.maxWidth !== undefined ? () => set({ maxWidth: undefined, maxWidthUnit: undefined }) : undefined} />
+        <SizeLabel label={t('Max. width')} own={mark('maxWidth')} onReset={has('maxWidth') ? () => set({ maxWidth: undefined, maxWidthUnit: undefined }) : undefined} />
         <UnitSlider
           value={es.maxWidth ?? 100}
           unit={es.maxWidthUnit ?? '%'}
@@ -779,7 +787,7 @@ function ElSizePanel({ s, el }: { s: Section; el: string }) {
         />
       </div>
       <div className="space-y-1.5">
-        <SizeLabel label={soft ? t('Min. height') : t('Height')} />
+        <SizeLabel label={soft ? t('Min. height') : t('Height')} own={mark('height')} />
         <IconlessSeg
           value={es.height === undefined ? 'auto' : 'custom'}
           onChange={(v) => set(v === 'auto' ? { height: undefined, heightUnit: undefined } : { height: Math.min(1000, computedSize(s, el, 'height')), heightUnit: 'px' })}
@@ -818,18 +826,19 @@ function ElSizePanel({ s, el }: { s: Section; el: string }) {
 }
 
 export function ElAdvancedTab({ s, el }: { s: Section; el: string }) {
-  const { b, es, set } = useEl(s, el)
+  const { b, es, set, mark } = useDeviceEl(s, el)
   return (
     <>
+      <DeviceNote />
       <Panel title={t('Spacing · {v}', { v: EL_NAMES[fieldKind(s, el)] })}>
-        <Ctl label={t('Space above')}>
+        <Ctl label={t('Space above')} own={mark('mt')}>
           <Slider value={es.mt ?? computedMargin(s, el, 'top')} min={-200} max={400} onChange={(v) => set({ mt: v }, 'mt')} />
         </Ctl>
-        <Ctl label={t('Space below')}>
+        <Ctl label={t('Space below')} own={mark('mb')}>
           <Slider value={es.mb ?? computedMargin(s, el, 'bottom')} min={-200} max={400} onChange={(v) => set({ mb: v }, 'mb')} />
         </Ctl>
-        <Box4Control label={t('Margin')} value={es.margin ?? ZERO} max={400} onChange={(v) => set({ margin: v, mt: undefined, mb: undefined }, 'm')} />
-        {fieldKind(s, el) !== 'image' && fieldKind(s, el) !== 'icon' && <Box4Control label={t('Padding')} value={es.padding ?? ZERO} onChange={(v) => set({ padding: v }, 'p')} />}
+        <Box4Control label={t('Margin')} own={mark('margin')} value={es.margin ?? ZERO} max={400} onChange={(v) => set({ margin: v, mt: undefined, mb: undefined }, 'm')} />
+        {fieldKind(s, el) !== 'image' && fieldKind(s, el) !== 'icon' && <Box4Control label={t('Padding')} own={mark('padding')} value={es.padding ?? ZERO} onChange={(v) => set({ padding: v }, 'p')} />}
         <p className="text-[11px] leading-relaxed text-ink-500">{t('Negative margins work too. Select the container for the section\'s own spacing.')}</p>
       </Panel>
       <ElMotionPanel s={s} el={el} />

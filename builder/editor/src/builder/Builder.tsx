@@ -17,6 +17,7 @@ import { allPicks, livePicks, rangePicks, runPicks, togglePick } from './picks'
 import { PickBar } from './CanvasBars'
 import { DEFAULT_VIEW, readView, type CanvasView } from './view'
 import { elementsSeam } from './elementsSeam'
+import { setHandOver } from './openEdits'
 import { Dialogs } from './Dialogs'
 import { LibraryHost } from './variants/LibraryHost'
 import { applyVariant } from './variants'
@@ -261,11 +262,12 @@ export default function Builder() {
   useEffect(() => {
     if (history.rev === 0 && page === initialPage.current) return
     setSaveState('saving')
-    const tv = window.setTimeout(() => {
+    let sent = false
+    const send = () => {
+      if (sent) return
+      sent = true
       const seq = ++saveSeq.current
-      Promise.resolve()
-        .then(() => host.saveDraft(doc, page))
-        .then(
+      new Promise<void>((resolve) => resolve(host.saveDraft(doc, page))).then(
           () => {
             if (seq === saveSeq.current) setSaveState('saved')
           },
@@ -276,7 +278,10 @@ export default function Builder() {
             notify(e instanceof Error && e.message ? e.message : t('Changes could not be saved'))
           },
         )
-    }, host.autosaveDelay ?? 500)
+    }
+    // Leaving the page does not wait for the timer (openEdits.ts).
+    setHandOver(send)
+    const tv = window.setTimeout(send, host.autosaveDelay ?? 500)
     return () => window.clearTimeout(tv)
   }, [host, history.rev, doc, page, notify])
   useEffect(() => host.storage.set('saved', saved), [host, saved])

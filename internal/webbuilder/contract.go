@@ -374,6 +374,7 @@ type ElStyle struct {
 	Hide          *bool             `json:"hide,omitempty"`
 	Motion        *MotionSettings   `json:"motion,omitempty"`
 	Removed       *bool             `json:"removed,omitempty"`
+	Blank         *bool             `json:"blank,omitempty"` // links and buttons: open in a new tab
 }
 
 type NodeLayout struct {
@@ -2150,6 +2151,8 @@ type SiteBoot struct {
 	// PartChoices: the published header and footer templates a page may pick instead of the
 	// conditions' winner (PageSettings.Header / Footer); only while ThemeParts.
 	PartChoices []PartChoice `json:"partChoices,omitempty"`
+	// Popups: the published popups a link can open ("#wb-popup-<id>"), for every editor user.
+	Popups []PopupChoice `json:"popups,omitempty"`
 	// Classes: the site's global classes (classes.go), for every editor user; ClassesEditable: the
 	// user may change them (edit_theme_options, PUT web-builder/v2/classes).
 	Classes         LocalStyles `json:"classes,omitempty"`
@@ -2163,6 +2166,12 @@ type PartChoice struct {
 	ID    int64        `json:"id"`
 	Title string       `json:"title"`
 	Type  TemplateType `json:"type"` // TemplateHeader or TemplateFooter
+}
+
+// PopupChoice is a published popup as the editor's link field lists it.
+type PopupChoice struct {
+	ID    int64  `json:"id"`
+	Title string `json:"title"`
 }
 
 // SitePart is one Theme Builder template type as the editor's "Site parts" checklist shows it.

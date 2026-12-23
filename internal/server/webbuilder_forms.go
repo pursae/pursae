@@ -657,7 +657,12 @@ func (s *Server) wbFormRespond(c *gin.Context, p *store.Post, schema webbuilder.
 	if wantJSON {
 		switch o {
 		case wbFormInvalid:
-			restErr(c, http.StatusUnprocessableEntity, webbuilder.ErrFormInvalid, defaultStr(wbFormFieldMessage(schema, fields), s.frontT(ctx, wbFormBadMsg)), map[string]any{"fields": fields})
+			errs := s.wbFormFieldErrors(ctx, schema, fields)
+			msg := defaultStr(wbFormFieldMessage(schema, fields), s.frontT(ctx, wbFormBadMsg))
+			if errs["captcha"] != "" { // no field to highlight
+				msg = errs["captcha"]
+			}
+			restErr(c, http.StatusUnprocessableEntity, webbuilder.ErrFormInvalid, msg, map[string]any{"fields": fields, "errors": errs})
 		case wbFormFailed:
 			restErr(c, http.StatusInternalServerError, "wb_form_failed", s.wbFormMessage(ctx, schema.Failure, wbFormFailureOption, wbFormFailMsg))
 		default:
@@ -674,6 +679,72 @@ func (s *Server) wbFormRespond(c *gin.Context, p *store.Post, schema webbuilder.
 		state = "error"
 	}
 	c.Redirect(http.StatusSeeOther, wbFormBackURL(s.wbFormPageURL(c, p), state, schema.SectionID))
+}
+
+// wbFormFieldErrors says for each rejected input what is wrong with it: the field's own message, else a
+// text for the reason, in the page's language. The keys are those of fields (a code form's input names).
+func (s *Server) wbFormFieldErrors(ctx context.Context, schema webbuilder.FormSchema, fields map[string]string) map[string]string {
+	out := make(map[string]string, len(fields))
+	for _, f := range schema.Fields {
+		name := f.Name
+		if schema.Variant == "code" && f.Input != "" {
+			name = f.Input
+		}
+		reason := fields[name]
+		if reason == "" {
+			continue
+		}
+		out[name] = defaultStr(wbFormLine(f.Error), s.wbFormReason(ctx, f, reason))
+	}
+	if fields["captcha"] != "" {
+		out["captcha"] = s.frontT(ctx, "Please confirm that you are not a robot.")
+	}
+	return out
+}
+
+// wbFormReason is the text for a rejected value of field f.
+func (s *Server) wbFormReason(ctx context.Context, f webbuilder.FormField, reason string) string {
+	switch reason {
+	case webbuilder.FormTooLong:
+		return i18n.Sprintf(s.frontT(ctx, "Please use at most %s characters."), strconv.Itoa(f.Max))
+	case webbuilder.FormTooLarge:
+		return i18n.Sprintf(s.frontT(ctx, "This file is too large. All files together can be at most %s MB."), strconv.Itoa(webbuilder.FormFilesMax>>20))
+	case webbuilder.FormRequired:
+		switch f.Type {
+		case "consent", "checkbox", "optin":
+			return s.frontT(ctx, "Please tick this box.")
+		case "select", "radio":
+			return s.frontT(ctx, "Please choose one.")
+		case "file":
+			return s.frontT(ctx, "Please choose a file.")
+		}
+		return s.frontT(ctx, "Please fill in this field.")
+	}
+	switch f.Type {
+	case "email":
+		return s.frontT(ctx, "Please enter a valid email address.")
+	case "tel":
+		return s.frontT(ctx, "Please enter a valid phone number.")
+	case "url":
+		return s.frontT(ctx, "Please enter a valid web address (https://…).")
+	case "date":
+		return s.frontT(ctx, "Please enter a valid date.")
+	case "number":
+		lo, hi := f.MinValue, f.MaxValue
+		num := func(v float64) string { return strconv.FormatFloat(v, 'f', -1, 64) }
+		switch {
+		case lo != nil && hi != nil:
+			return i18n.Sprintf(s.frontT(ctx, "Please enter a number from %1$s to %2$s."), num(*lo), num(*hi))
+		case lo != nil:
+			return i18n.Sprintf(s.frontT(ctx, "Please enter a number of at least %s."), num(*lo))
+		case hi != nil:
+			return i18n.Sprintf(s.frontT(ctx, "Please enter a number of at most %s."), num(*hi))
+		}
+		return s.frontT(ctx, "Please enter a number.")
+	case "file":
+		return i18n.Sprintf(s.frontT(ctx, "This file cannot be sent. Allowed file types: %s"), strings.ToUpper(strings.Join(f.Accept, ", ")))
+	}
+	return s.frontT(ctx, "Please check this field.")
 }
 
 // wbFormFieldMessage is the own message of the first rejected field that has one.
