@@ -50,7 +50,7 @@ under a new `## [x.y.z] - YYYY-MM-DD` heading, which `tools/release.sh` publishe
 - The Accordion and Tabs blocks and "Enlarge on click" work on the site, with the keyboard too.
 - Search finds words typed without their accents: "cicek" finds "çiçek", "cafe" finds "café". The last word also
   matches as the beginning of a word, in the forum search as well. **Migration `0122` writes the search index of
-  every post again** (about 15 seconds for 10,000 long posts on PostgreSQL); the posts table is locked meanwhile,
+  every post again** (about 9 seconds for 10,000 long posts on PostgreSQL); the posts table is locked meanwhile,
   so update a large site at a quiet hour.
 - Pursae Multi Language: the Language switcher block shows the languages on one line, and there is one for the
   Navigation block, with an optional submenu; both are also in the Site Editor.
