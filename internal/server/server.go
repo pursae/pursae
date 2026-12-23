@@ -183,7 +183,8 @@ func newServer(ctx context.Context, cfg config.Config, d db.DB, sb *sandboxInfo)
 		s.acfgoStart(ctx) // ACF-Go: content types, post types and taxonomies
 	}
 	s.startPlugins(ctx)
-	s.bmgrRegisterSchedule() // Backup Manager: the scheduled-backup job action (backup_schedule.go)
+	s.categorizeOldPosts(ctx) // once: posts older versions saved without a category (post_defaults.go)
+	s.bmgrRegisterSchedule()  // Backup Manager: the scheduled-backup job action (backup_schedule.go)
 	s.adminsecStart()
 	s.gocdnStartHousekeeping()
 	s.regenerateResume()    // Media: continue an interrupted "Regenerate all" run

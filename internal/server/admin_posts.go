@@ -1702,16 +1702,16 @@ func (s *Server) postNew(c *gin.Context) {
 		c.String(http.StatusForbidden, "Sorry, you are not allowed to create posts as this user.")
 		return
 	}
-	p, err := s.store.CreateAutoDraft(c, typ, u.ID)
-	if err != nil {
-		c.String(http.StatusInternalServerError, internalError(c, err))
-		return
-	}
+	p := &store.Post{Type: typ, AuthorID: u.ID, Status: "auto-draft", Title: "Auto Draft"}
+	p.CommentStatus, p.PingStatus = s.newPostDiscussion(typ)
 	if typ == "post" { // Settings > Writing > Default Post Format
 		if f := s.settings.String("default_post_format"); f != "" && f != "0" && postFormatLabels[f] != "" {
 			p.Format = f
-			_ = s.store.UpdatePost(c, p, u.ID)
 		}
+	}
+	if err := s.store.InsertPost(c, p); err != nil {
+		c.String(http.StatusInternalServerError, internalError(c, err))
+		return
 	}
 	p.Title = c.Query("post_title")
 	p.Content = c.Query("content")

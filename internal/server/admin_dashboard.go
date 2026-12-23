@@ -249,6 +249,7 @@ func (s *Server) quickDraft(c *gin.Context) {
 			content = wp.KsesPost(content)
 		}
 		p := &store.Post{Type: "post", AuthorID: u.ID, Status: "draft", Title: title, Content: content}
+		p.CommentStatus, p.PingStatus = s.newPostDiscussion(p.Type)
 		if err := s.store.InsertPost(c, p); err != nil {
 			c.String(http.StatusInternalServerError, "Could not save draft.")
 			return

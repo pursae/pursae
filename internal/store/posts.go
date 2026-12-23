@@ -795,11 +795,15 @@ func prepareIn(ctx context.Context, q DBTX, p *Post) ([]byte, error) {
 	if p.Status == "future" && !p.PublishedAt.After(time.Now()) {
 		p.Status = "publish"
 	}
+	discussion := "open"
+	if p.Type == "page" { // get_default_comment_status(): pages start closed
+		discussion = "closed"
+	}
 	if p.CommentStatus == "" {
-		p.CommentStatus = "open"
+		p.CommentStatus = discussion
 	}
 	if p.PingStatus == "" {
-		p.PingStatus = "open"
+		p.PingStatus = discussion
 	}
 	p.Format = CanonicalPostFormat(p.Format)
 	if p.Meta == nil {

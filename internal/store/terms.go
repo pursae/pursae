@@ -467,6 +467,28 @@ func (s *Store) SetPostTerms(ctx context.Context, postID int64, taxonomy string,
 	return s.RecountTerms(ctx, append(before, termIDs...))
 }
 
+// AddMissingCategory puts posts that have no category (auto-drafts aside) into one and returns how many
+// there were: the post postID, or with 0 every post, of the language lang when one is given.
+func (s *Store) AddMissingCategory(ctx context.Context, categoryID, postID int64, lang string) (int64, error) {
+	q := `INSERT INTO post_terms(post_id, term_id) SELECT p.id, t.id FROM posts p JOIN terms t ON t.id = $1 AND t.taxonomy = 'category'
+		WHERE p.type = 'post' AND p.status <> 'auto-draft' AND NOT EXISTS
+			(SELECT 1 FROM post_terms pt JOIN terms c ON c.id = pt.term_id WHERE pt.post_id = p.id AND c.taxonomy = 'category')`
+	args := []any{categoryID}
+	if postID != 0 {
+		args = append(args, postID)
+		q += ` AND p.id = $` + strconv.Itoa(len(args))
+	}
+	if lang != "" {
+		args = append(args, lang)
+		q += ` AND p.id IN (SELECT post_id FROM pll_post_langs WHERE lang = $` + strconv.Itoa(len(args)) + `)`
+	}
+	tag, err := s.Pool.Exec(ctx, q+` ON CONFLICT DO NOTHING`, args...)
+	if err != nil || tag.RowsAffected() == 0 {
+		return 0, err
+	}
+	return tag.RowsAffected(), s.RecountTerms(ctx, []int64{categoryID})
+}
+
 func (s *Store) postTermIDs(ctx context.Context, postID int64) ([]int64, error) {
 	rows, err := s.Pool.Query(ctx, `SELECT term_id FROM post_terms WHERE post_id = $1`, postID)
 	if err != nil {

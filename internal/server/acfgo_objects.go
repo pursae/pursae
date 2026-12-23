@@ -464,6 +464,21 @@ func acfgoIsPostType(typ string) bool {
 	return acfgoRegistry.types[typ] != nil
 }
 
+// acfgoTypeSupports is what a custom post type supports (post_type_supports()); ok is false for other types.
+func acfgoTypeSupports(typ string) (supports map[string]bool, ok bool) {
+	acfgoRegistry.RLock()
+	defer acfgoRegistry.RUnlock()
+	d := acfgoRegistry.types[typ]
+	if d == nil {
+		return nil, false
+	}
+	supports = map[string]bool{}
+	for _, f := range d.Supports {
+		supports[f] = true
+	}
+	return supports, true
+}
+
 // acfgoGenerateLabels fills every label of a post type or taxonomy from singular and plural,
 // like ACF's label generator.
 func acfgoGenerateLabels(isTax bool, singular, plural string) map[string]any {

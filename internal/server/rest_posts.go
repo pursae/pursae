@@ -668,7 +668,8 @@ func (api *restAPI) savePost(c *gin.Context, r *restRequest, typ string, id int6
 			restErr(c, http.StatusForbidden, "rest_cannot_create", "Sorry, you are not allowed to create posts as this user.")
 			return
 		}
-		p = &store.Post{Type: typ, AuthorID: u.ID, Status: "draft", Meta: map[string]any{}, CommentStatus: s.settings.String("default_comment_status"), PingStatus: s.settings.String("default_ping_status")}
+		p = &store.Post{Type: typ, AuthorID: u.ID, Status: "draft", Meta: map[string]any{}}
+		p.CommentStatus, p.PingStatus = s.newPostDiscussion(typ)
 	} else {
 		var err error
 		p, err = s.store.GetPost(c, id)
@@ -911,7 +912,8 @@ func restPatternFields(c *gin.Context, r *restRequest, u *store.User, p *store.P
 // afterPostSave runs the save_post-time side effects (cache purge, hooks).
 func (s *Server) afterPostSave(ctx context.Context, p *store.Post) {
 	s.autoAddPage(ctx, p)
-	s.golylangSaved(ctx, p)  // Golylang: language of new posts, REST lang/translations, synchronization
+	s.golylangSaved(ctx, p) // Golylang: language of new posts, REST lang/translations, synchronization
+	s.ensureDefaultCategory(ctx, p)
 	s.seogoAfterSave(ctx, p) // Pursae SEO: slug-change redirect, IndexNow
 	// Pursae Web Builder: detach the doc when posts.content was edited outside the builder.
 	s.wbAfterPostSave(ctx, p)
@@ -1112,11 +1114,15 @@ func (s *Server) saveAutosave(c *gin.Context, p *store.Post, u *store.User, titl
 	draftLike := p.Status == "draft" || p.Status == "auto-draft"
 	if draftLike && p.AuthorID == u.ID && !wbLockedByOther(p, u.ID) {
 		p.Title, p.Content, p.Excerpt = title, content, excerpt
-		if p.Status == "auto-draft" {
+		first := p.Status == "auto-draft"
+		if first {
 			p.Status = "draft"
 		}
 		if err := s.store.UpdatePost(store.AsAutosave(c), p, u.ID); err != nil {
 			return rv, true, err
+		}
+		if first {
+			s.ensureDefaultCategory(c, p)
 		}
 		// Pursae Web Builder drift: this autosave writes posts.content. Only the drift check: the
 		// post stays a draft or pending, so no loop or template a visitor sees changes (purging

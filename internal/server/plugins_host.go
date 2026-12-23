@@ -258,13 +258,14 @@ func applyPostInput(p *store.Post, in plugins.PostInput) error {
 }
 
 func (h *pluginHost) InsertPost(ctx context.Context, _ string, in plugins.PostInput) (*plugins.PostData, error) {
-	p := &store.Post{Type: "post", Status: "draft", CommentStatus: h.s.settings.String("default_comment_status"), PingStatus: h.s.settings.String("default_ping_status")}
+	p := &store.Post{Type: "post", Status: "draft"}
 	if u := pluginUserFrom(ctx); u != nil {
 		p.AuthorID = u.ID
 	}
 	if err := applyPostInput(p, in); err != nil {
 		return nil, err
 	}
+	p.CommentStatus, p.PingStatus = h.s.newPostDiscussion(p.Type)
 	if err := h.authorizePostWrite(ctx, nil, p); err != nil {
 		return nil, err
 	}
