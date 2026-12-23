@@ -178,10 +178,19 @@ and give `pursae backup restore` its path. Without Pursae at hand, download the 
 
 ## Content export
 
-Tools › Export writes a WXR file with posts, pages, media references, comments and terms; "All
-content" also carries the posts and terms of Pursae Custom Fields post types and taxonomies. Tools ›
-Import reads one; items of a post type not registered on the site are skipped and listed in the
-report. WooCommerce products and variations in the file are imported into Pursae Commerce
+Tools › Export, or `pursae export` on the command line, writes a WXR file. "All content" holds posts, pages,
+patterns, templates, navigation menus, contact forms and the posts of Pursae Custom Fields types, with their
+custom fields, terms and comments (approved, pending and trashed; no spam). Media files are listed with their
+addresses: the importing site downloads them.
+
+Not in the file: products (use the CSV export of the Products screen), orders, customers, coupons, forum topics,
+form entries, the definitions of Pursae Custom Fields (ACF › Tools exports them), users who wrote nothing,
+settings, plugins and themes.
+
+Tools › Import, or `pursae import`, reads such a file. Dates keep their moment: when the two sites are in
+different time zones a post shows another time of day until the zone under Settings › General is the same, and the
+report says so. Custom fields that hold a list or a map come back as such. Items of a post type not registered on
+the site are skipped and listed in the report. WooCommerce products and variations in the file are imported into Pursae Commerce
 ([details](../../goocommerce-features.md#wordpress-import-wxr)); WooCommerce orders, refunds and coupons are
-counted ("Skipped N orders / M coupons") and not imported. It is a content transfer, not a backup: it does not carry users' passwords,
-settings, plugins or themes.
+counted ("Skipped N orders / M coupons") and not imported. It is a content transfer, not a backup: users'
+passwords are not in it either.

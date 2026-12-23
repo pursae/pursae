@@ -80,7 +80,7 @@ General settings on every field: Label, Name, Key, Type, Instructions, Required,
 Value storage is exactly ACF's: post meta `name` → value and `_name` → field key; repeater rows as
 `name` = row count and `name_{i}_{sub}`; flexible content `name` = array of layout names; group
 `name_{sub}`; options as `options_{name}` / `_options_{name}`; users in user meta, terms in term
-meta, comments in comment meta. Values written by ACF export tools (WXR with ACF meta) read back the same way.
+meta, comments in comment meta. Values written by ACF export tools (WXR with ACF meta) read back the same way; check boxes, galleries, relationships and other lists travel in PHP's serialize() form in both directions.
 
 ## 3. Location rules
 

@@ -171,6 +171,7 @@ func (s *Server) themesDir() string {
 // shared by every Server in the process, so the packages registered before are dropped first. A
 // broken package is logged and skipped.
 func (s *Server) loadThemePackages() {
+	s.themesUnread = false
 	if s.sandbox == nil { // a theme-preview sandbox keeps its packages to itself (theme_preview.go)
 		for _, t := range packageThemes() {
 			unregisterTheme(t.Slug)

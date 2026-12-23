@@ -107,6 +107,7 @@ func (s *Server) healthTests(ctx context.Context) []healthTest {
 		add(healthTest{Label: "Visitor addresses are believed from every private network", Status: "recommended", Badge: "Security",
 			Description: "The login lockout, the firewall and the logs use the address in X-Forwarded-For when a request comes from this server or a private network, because a proxy usually sits there. Another machine on that network could send any address. Set PURSAE_TRUSTED_PROXIES to your proxy's address, or to none if there is no proxy."})
 	}
+	tests = append(tests, s.siteAddressHealthTests(ctx)...)     // site_address.go
 	tests = append(tests, s.privateEndpointHealthTests(ctx)...) // private_endpoint_notice.go
 	var failedJobs int
 	_ = s.store.Pool.QueryRow(ctx, `SELECT count(*) FROM jobs WHERE status = 'failed'`).Scan(&failedJobs)

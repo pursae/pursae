@@ -20,6 +20,7 @@ func registerMediaCLI(r *cli.Registry, e *cliEnv) {
 	registerMediaLibraryCLI(r, e)
 	registerMenuCLI(r, e)
 	registerImportCLI(r, e)
+	registerExportCLI(r, e)
 	registerWP2PCLI(r, e) // import wordpress (cli_wp2p.go)
 }
 

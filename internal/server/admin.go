@@ -529,6 +529,7 @@ func (s *Server) adminPage(c *gin.Context, screen, title, bodyClass, tmpl string
 	v.Menu = s.bmgrMenu(v.Menu, u, screen)
 	v.Menu = s.mailSMTPMenu(c, v.Menu, screen)
 	v.Notices = append(v.Notices, trayNotices(s.mailSMTPNotices(c))...)
+	v.Notices = append(v.Notices, trayNotices(s.siteAddressNotices(c))...)     // PURSAE_SITE_URL and the stored address differ (site_address.go)
 	v.Notices = append(v.Notices, trayNotices(s.privateEndpointNotices(c))...) // private SMTP host / purge URL (private_endpoint_notice.go)
 	// ACF-Go: its menu, options pages and post types (acfgo.go)
 	v.Menu = s.acfgoMenu(c, v.Menu, screen)

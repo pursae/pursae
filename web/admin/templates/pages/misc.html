@@ -617,7 +617,11 @@
 <input type="hidden" name="_wpnonce" value="{{.Nonce}}" />
 <input type="hidden" name="download" value="true" />
 <p><label><input type="radio" name="content" value="all" checked="checked" aria-describedby="all-content-desc" /> All content</label></p>
-<p class="description" id="all-content-desc">This will contain all of your posts, pages, comments, custom fields, terms, navigation menus, and custom posts.</p>
+<p class="description" id="all-content-desc">This will contain all of your posts, pages, comments (without spam), custom fields, terms, navigation menus, contact forms, and custom posts. Media files are listed with their addresses: the importing site downloads them.</p>
+<p class="description">Not in the file: settings, plugins, themes, users who wrote nothing, form entries and the definitions of Custom Fields.</p>{{if .Shop}}
+<p class="description">Products, orders, customers and coupons are not in it either: <a href="/wp-admin/edit?post_type=product&amp;page=product_exporter">export products as CSV</a>.</p>{{end}}{{if .Forum}}
+<p class="description">Forum topics and replies are not in it.</p>{{end}}{{if .Backup}}
+<p class="description">For a complete copy of the site, <a href="/wp-admin/admin?page=backup-manager">make a backup</a>.</p>{{end}}
 
 <p><label><input type="radio" name="content" value="posts" /> Posts</label></p>
 <ul id="post-filters" class="export-filters">
@@ -738,7 +742,8 @@
 <div class="notice notice-info inline"><p><strong>{{if eq .State "running"}}Importing&hellip;{{else}}Waiting for the import to start&hellip;{{end}}</strong> The import runs in the background and this page refreshes on its own. You can leave it and come back to this address; the report stays available for a week.</p></div>{{end}}
 {{else if .Report}}{{with .Report}}
 <div class="notice notice-success"><p><strong>All done.</strong> Have fun!</p></div>
-<p>Imported {{.Posts}} posts, {{.Pages}} pages, {{.Blocks}} patterns, {{if .Templates}}{{.Templates}} Theme Builder templates, {{end}}{{.MenuItems}} menu items, {{.Attachments}} media files, {{.Comments}} comments and {{.Terms}} new categories and tags.{{if or .Products .Variations}} Imported {{.Products}} products and {{.Variations}} variations into Pursae Commerce.{{end}}{{if .Skipped}} {{.Skipped}} items were skipped.{{end}}{{if or .SkippedOrders .SkippedCoupons}} Skipped {{.SkippedOrders}} orders / {{.SkippedCoupons}} coupons.{{end}}</p>
+{{with .Counts}}<h2 class="screen-reader-text">Import report</h2>
+<table class="widefat striped" id="import-report" style="max-width:420px"><tbody>{{range .}}<tr><td>{{.Label}}</td><td>{{.N}}</td></tr>{{end}}</tbody></table>{{else}}<p>The file held nothing new.</p>{{end}}
 {{if .Navigations}}<p>{{.Navigations}} block theme navigation menus were imported as menus (Appearance › Menus).</p>{{end}}
 {{if .SiteEditor}}<div class="notice notice-success inline"><p>{{.SiteEditor}} Site Editor items (templates, template parts, global styles and navigation menus) were imported. They are used while their block theme is active: edit them in Appearance &rsaquo; Editor.</p></div>{{end}}{{if .SkippedSiteEditor}}<div class="notice notice-info inline"><p>{{.SkippedSiteEditor}} Font Library items (installed fonts) were not imported: install the fonts again from the Site Editor&#8217;s Styles &rsaquo; Typography.</p></div>{{end}}
 {{if .Log}}<ul>{{range .Log}}<li>{{.}}</li>{{end}}</ul>{{end}}

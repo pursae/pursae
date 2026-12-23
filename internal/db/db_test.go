@@ -485,3 +485,33 @@ func tempDatabase(t *testing.T, prefix string) string {
 	u.Path = "/" + name
 	return u.String()
 }
+
+// An answer that waiting does not change (no such database, a wrong password) ends Connect at once; an address
+// that is neither form names the variable and both forms.
+func TestConnectRefusedAtOnce(t *testing.T) {
+	if _, err := Connect(context.Background(), "site.db"); err == nil || !strings.Contains(err.Error(), "DATABASE_URL") || !strings.Contains(err.Error(), "sqlite:///") {
+		t.Errorf("an address without a form: %v", err)
+	}
+	for code, want := range map[string]bool{"28P01": true, "28000": true, "3D000": true, "42501": true, "57P03": false, "53300": false} {
+		if got := refused(fmt.Errorf("ping: %w", &pgconn.PgError{Code: code})); got != want {
+			t.Errorf("refused(%s) = %v", code, got)
+		}
+	}
+	if refused(errors.New("dial tcp: connection refused")) {
+		t.Error("a closed port is waited for: the server may be starting")
+	}
+	u, err := url.Parse(tempDatabase(t, "wpgo_refused"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	u.Path = "/no_such_database_here"
+	start := time.Now()
+	pool, err := Connect(context.Background(), u.String())
+	if err == nil {
+		pool.Close()
+		t.Fatal("connected to a database that does not exist")
+	}
+	if d := time.Since(start); d > 5*time.Second || !strings.Contains(err.Error(), "refused the connection") {
+		t.Errorf("after %v: %v", d, err)
+	}
+}

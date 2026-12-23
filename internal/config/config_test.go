@@ -144,3 +144,18 @@ func TestDatabaseURLUnpooled(t *testing.T) {
 		t.Errorf("DatabaseURL = %q, want DATABASE_URL", got)
 	}
 }
+
+// Without PURSAE_SITE_URL the install link in the log leads to the port the server listens on.
+func TestLocalSiteURLFollowsPort(t *testing.T) {
+	t.Setenv("PURSAE_SITE_URL", "")
+	for addr, want := range map[string]string{
+		":8251": "http://localhost:8251", "127.0.0.1:8251": "http://localhost:8251", "[::1]:9000": "http://localhost:9000",
+		"0.0.0.0:80": "http://localhost", "": "http://localhost:8080", "nonsense": "http://localhost:8080", "127.0.0.1:0": "http://localhost:8080",
+	} {
+		t.Setenv("PORT", "")
+		t.Setenv("PURSAE_ADDR", addr)
+		if c := Load(); c.SiteURL != want || !c.SiteURLFromRequest {
+			t.Errorf("PURSAE_ADDR=%q: %q, want %q", addr, c.SiteURL, want)
+		}
+	}
+}

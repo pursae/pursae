@@ -460,6 +460,18 @@ func (s *Server) acfgoRegisterTypes(ctx context.Context) {
 			log.Printf("acf-go: register taxonomy %s: %v", tx.Name, err)
 		}
 	}
+	s.acfgoFillRegistry(types, taxes)
+}
+
+// acfgoLoadRegistry makes the types known to this process without writing anything: a command line run beside
+// the server, which registered them.
+func (s *Server) acfgoLoadRegistry(ctx context.Context) {
+	if s.acfgoOn() {
+		s.acfgoFillRegistry(s.acfgoPostTypes(ctx), s.acfgoTaxonomies(ctx))
+	}
+}
+
+func (s *Server) acfgoFillRegistry(types []*acfgoPostTypeDef, taxes []*acfgoTaxonomyDef) {
 	acfgoRegistry.Lock()
 	acfgoRegistry.types = map[string]*acfgoPostTypeDef{}
 	acfgoRegistry.taxes = map[string]*acfgoTaxonomyDef{}

@@ -63,7 +63,9 @@ Running the script again upgrades the binary to the latest (or `--version`) rele
 `/etc/pursae/pursae.env` and the data. The port stays the one in that file (`--port` only applies to a first
 install; Caddy is pointed at the file's port). A `--domain` given later moves `PURSAE_ADDR` to `127.0.0.1` behind
 Caddy and adds `PURSAE_SITE_URL=https://<domain>` when the file has none; the previous file is kept as
-`pursae.env.bak`. Day to day:
+`pursae.env.bak`. On an installed site it also moves the stored address (`siteurl` and `home`) from an `http://`
+address to `https://<domain>`, so links in e-mails and feeds lead there; an address that already is `https://` is
+left alone, with a warning. Addresses inside posts stay as written (`pursae search-replace`). Day to day:
 
 ```bash
 journalctl -u pursae -f                       # the log

@@ -554,3 +554,17 @@ func TestCancelledBeginKeepsNoLock(t *testing.T) {
 		}
 	}
 }
+
+// The folder of a new database file is made with it, readable by its owner only.
+func TestOpenCreatesFolder(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "data", "db", "site.db")
+	d, err := Open(context.Background(), path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.Close()
+	fi, err := os.Stat(filepath.Dir(path))
+	if err != nil || runtime.GOOS != "windows" && fi.Mode().Perm() != 0o700 {
+		t.Errorf("folder: %v %v", fi, err)
+	}
+}

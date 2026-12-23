@@ -25,6 +25,7 @@ The operational commands are unchanged:
 | `pursae healthcheck [ready]` | container health check |
 | `pursae setup-token` | print the install link with a new setup token |
 | `pursae adminsec …` | Pursae Security recovery ([security](security.md)) |
+| `pursae export` | the content as a WordPress export file (WXR), what Tools › Export writes ([backups](backups.md)) |
 | `pursae headless export\|import` | Pursae Headless entries as NDJSON |
 | `pursae mcp` | stdio MCP bridge ([AI agents](ai-mcp.md)) |
 | `pursae plugin new\|build\|keygen\|pack\|verify` | plugin packaging tool ([packaging](../plugins/packaging-and-signing.md)) |

@@ -52,6 +52,7 @@ type Server struct {
 	// package directory per slug. Nil: the library comes from Pursae Manager (theme_library.go).
 	themeLibrary fs.FS
 	library      libraryState
+	themesUnread bool              // a command line run that has not read the theme packages yet (cli.go, activeTheme)
 	themeRestore themeRestoreState // reinstalling theme packages missing on this instance (theme_restore.go)
 	// brandStock caches whether the logo is the stock Pursae mark (brand_mascot.go).
 	brandStock  brandStockState

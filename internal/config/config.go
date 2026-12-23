@@ -3,6 +3,7 @@ package config
 
 import (
 	"math"
+	"net"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -86,7 +87,7 @@ func Load() Config {
 	c := Config{
 		Addr:                 listenAddr(),
 		DatabaseURL:          databaseURLFromEnv(),
-		SiteURL:              "http://localhost:8080",
+		SiteURL:              localURL(listenAddr()),
 		UploadsDir:           env("PURSAE_UPLOADS_DIR", "./data/uploads"),
 		Secret:               Env("SECRET"),
 		SetupToken:           strings.TrimSpace(Env("SETUP_TOKEN")),
@@ -195,6 +196,20 @@ func listenAddr() string {
 		}
 	}
 	return ":8080"
+}
+
+// localURL is the address a browser on this machine reaches the listener at: the site address until the
+// installer stores the one it is opened at. An address without a usable port gives the default port.
+func localURL(addr string) string {
+	if _, port, err := net.SplitHostPort(addr); err == nil {
+		if n, err := strconv.Atoi(port); err == nil && n > 0 && n < 65536 {
+			if n == 80 {
+				return "http://localhost"
+			}
+			return "http://localhost:" + port
+		}
+	}
+	return "http://localhost:8080"
 }
 
 // databaseURLFromEnv is DATABASE_URL, or DATABASE_URL_UNPOOLED when that is set. Neon (and its Vercel

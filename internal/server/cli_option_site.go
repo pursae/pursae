@@ -818,7 +818,8 @@ func registerSearchReplaceCLI(r *cli.Registry, e *cliEnv) {
 		Long: "Works on every text, varchar, json and jsonb column of the site's tables, except generated columns,\n" +
 			"primary keys and tables that only make sense on the running site (sessions, transients, jobs,\n" +
 			"schema_migrations, schema_meta). JSON values are searched in their stored text form with the strings JSON-escaped,\n" +
-			"so object keys match too. Everything runs in one transaction: an error changes nothing.\n\n" +
+			"so object keys match too. Values in PHP's serialize() format (custom fields that came from WordPress)\n" +
+			"get their lengths corrected. Everything runs in one transaction: an error changes nothing.\n\n" +
 			"The options auth_secret and siteurl are skipped unless --all-options is given; change the address\n" +
 			"with `option update home <url>` and `option update siteurl <url>`. Running servers reload changed\n" +
 			"settings at once; the page cache is purged. Files in the uploads directory are not touched.",
@@ -909,7 +910,12 @@ func registerSearchReplaceCLI(r *cli.Registry, e *cliEnv) {
 					return fmt.Errorf("%s.%s: %w", col.Table, col.Column, err)
 				}
 				if n > 0 && !dry {
-					if _, err := tx.Exec(ctx, updateSQL, a, b); err != nil {
+					// Values in PHP's serialize() format first: they carry the length of every string.
+					err := srSerialized(ctx, tx, col, extra, a, old, repl, func() error {
+						_, err := tx.Exec(ctx, updateSQL, a, b)
+						return err
+					})
+					if err != nil {
 						return fmt.Errorf("%s.%s: %w (nothing was changed)", col.Table, col.Column, err)
 					}
 					if col.Table == "settings" {
@@ -939,6 +945,7 @@ func registerSearchReplaceCLI(r *cli.Registry, e *cliEnv) {
 			if dry {
 				if human {
 					c.Success("%d replacement(s) to be made in %d row(s).", total, changedRows)
+					srAddressHint(c, e, old, repl)
 				}
 				return nil
 			}
@@ -955,6 +962,7 @@ func registerSearchReplaceCLI(r *cli.Registry, e *cliEnv) {
 			}
 			if human {
 				c.Success("Made %d replacement(s) in %d row(s).", total, changedRows)
+				srAddressHint(c, e, old, repl)
 			}
 			return nil
 		},

@@ -101,6 +101,25 @@ func (s *Store) ApprovedCommentsByPost(ctx context.Context, postIDs []int64) (ma
 	return out, err
 }
 
+// ExportCommentsByPost is ApprovedCommentsByPost with the comments that wait for moderation or are in the
+// trash: all but spam, as WordPress exports them.
+func (s *Store) ExportCommentsByPost(ctx context.Context, postIDs []int64) (map[int64][]*Comment, error) {
+	out := map[int64][]*Comment{}
+	if len(postIDs) == 0 {
+		return out, nil
+	}
+	rows, err := s.Pool.Query(ctx, `SELECT `+commentCols+` FROM comments WHERE post_id = ANY($1) AND status <> 'spam'
+		ORDER BY post_id, created_at, id`, postIDs)
+	if err != nil {
+		return nil, err
+	}
+	list, err := scanComments(rows)
+	for _, c := range list {
+		out[c.PostID] = append(out[c.PostID], c)
+	}
+	return out, err
+}
+
 // ApprovedComments returns a post's approved comments, plus pending ones by the given author email
 // (WordPress shows a commenter their own comment awaiting moderation).
 func (s *Store) ApprovedComments(ctx context.Context, postID int64, order string, pendingEmail string) ([]*Comment, error) {

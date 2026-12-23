@@ -42,8 +42,9 @@ func phpUnserialize(v string) (any, error) {
 }
 
 type phpReader struct {
-	s string
-	i int
+	s       string
+	i       int
+	objects bool // an object was read (as an array of its properties)
 }
 
 func (r *phpReader) until(c byte) (string, error) {
@@ -103,6 +104,7 @@ func (r *phpReader) value(depth int) (any, error) {
 		return r.str()
 	case 'a', 'O':
 		if t == 'O' { // O:8:"stdClass":2:{...}
+			r.objects = true
 			if _, err := r.until(':'); err != nil {
 				return nil, err
 			}

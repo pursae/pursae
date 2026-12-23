@@ -237,15 +237,16 @@ func (e *cliEnv) Server(ctx context.Context) (*Server, error) {
 }
 
 // cliServer builds a *Server for command-line use, the HeadlessCLI pattern with the real config.
-// Compared to New it does NOT parse templates, build routes, load theme packages, start the Wasm
-// plugin runtime (s.plugins == nil: plugin hooks are no-ops, like wp-cli --skip-plugins), run
-// ACF-Go registration, start background loops or resume media jobs, and it never writes
-// auth_secret. What it does set up:
+// Compared to New it does NOT parse templates, build routes, load theme packages (until a command asks
+// for the active theme and it is one, activeTheme), start the Wasm plugin runtime (s.plugins == nil:
+// plugin hooks are no-ops, like wp-cli --skip-plugins), start background loops or resume media jobs,
+// and it never writes auth_secret. What it does set up:
 //   - cfg, store, settings, auth (secret from PURSAE_SECRET or the stored auth_secret), web overlay
 //     FS, theme library dir, the media index;
 //   - a purge-only page cache: every purge helper (purgePost, purgeTerm, purgeAttachment,
 //     purgeTags, purgeAll, onPostSaved) ends in a synchronous db.Notify on wpgo_cache_purge that
 //     running servers apply, plus a synchronous forward to the front proxy when one is set;
+//   - the post types and taxonomies of Pursae Custom Fields, as the server registered them;
 //   - gocdnOffloadInline, so Pursae CDN bucket copies finish before the process exits.
 //
 // Groups that need more (theme packages: s.loadThemePackages(); templates: newTemplates(s);
@@ -261,6 +262,8 @@ func (e *cliEnv) cliServer(ctx context.Context, st *store.Store, set *settings.S
 		settings: set,
 		auth:     auth.NewManager(st.Pool, secret),
 		web:      overlayFS{base: web.FS(e.cfg.WebDir), dir: themeOverrideDir(e.cfg.UploadsDir)},
+
+		themesUnread: true,
 	}
 	s.newEngine = s.cliEngine
 	if e.cfg.ThemeLibraryDir != "" {
@@ -283,6 +286,7 @@ func (e *cliEnv) cliServer(ctx context.Context, st *store.Store, set *settings.S
 		}
 	}
 	gocdnOffloadInline = true
+	s.acfgoLoadRegistry(ctx)
 	return s
 }
 

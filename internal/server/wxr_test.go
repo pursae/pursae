@@ -338,8 +338,8 @@ func TestWXRImport(t *testing.T) {
 
 	bodyStr := wxrImportFlow(t, c, srv, base, wxrFixture, true, nil)
 	body := []byte(bodyStr)
-	if !strings.Contains(string(body), "Imported 1 posts, 0 pages, 1 patterns, 2 menu items, 1 media files, 0 comments and 1 new categories and tags.") {
-		t.Errorf("report: %s", regexp.MustCompile(`<p>Imported[^<]*</p>`).FindString(string(body)))
+	if got := importRows(bodyStr); got != "Posts 1, Patterns 1, Menu items 2, Media files 1, New categories and tags 1, Skipped items 1" {
+		t.Errorf("report: %s", got)
 	}
 	if !strings.Contains(string(body), "Menu item “Points nowhere” skipped due to missing post.") {
 		t.Errorf("a menu item whose post is missing must be reported as skipped")
@@ -437,6 +437,17 @@ func TestWXRImport(t *testing.T) {
 	}
 }
 
+// importRows is the table of the import report: "Posts 1, Pages 2".
+func importRows(body string) string {
+	var out []string
+	_, body, _ = strings.Cut(body, `id="import-report"`)
+	body, _, _ = strings.Cut(body, "</table>")
+	for _, m := range regexp.MustCompile(`<tr><td>([^<]*)</td><td>(\d+)</td></tr>`).FindAllStringSubmatch(body, -1) {
+		out = append(out, m[1]+" "+m[2])
+	}
+	return strings.Join(out, ", ")
+}
+
 // TestWXRExportFailsOnReadError: a read that fails mid-export answers 500 instead of a well-formed
 // file that silently lacks items (here the comments of every post).
 func TestWXRExportFailsOnReadError(t *testing.T) {
@@ -499,8 +510,8 @@ func TestWXRImportAuthorStepAndNoAttachments(t *testing.T) {
 	if fetched {
 		t.Error("attachments were downloaded although the box was off")
 	}
-	if !strings.Contains(body, "Imported 1 posts") || !strings.Contains(body, "File attachments were not downloaded") {
-		t.Errorf("report: %s", regexp.MustCompile(`<p>Imported[^<]*</p>`).FindString(body))
+	if !strings.HasPrefix(importRows(body), "Posts 1") || !strings.Contains(body, "File attachments were not downloaded") {
+		t.Errorf("report: %s", importRows(body))
 	}
 	var login string
 	if err := srv.store.Pool.QueryRow(ctx, `SELECT u.login FROM posts p JOIN users u ON u.id = p.author_id WHERE p.slug = 'by-new-writer'`).Scan(&login); err != nil || login != "imported-writer" {

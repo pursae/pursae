@@ -336,7 +336,11 @@ func serve(ctx context.Context, cfg config.Config) error {
 		return err
 	}
 	coreupdate.Serving(ln, httpSrv.Shutdown)
-	log.Printf("listening on %s (site %s)", cfg.Addr, cfg.SiteURL)
+	log.Printf("listening on %s (site %s)", cfg.Addr, srv.SiteAddress())
+	if have := srv.SiteAddressMismatch(); have != "" {
+		slog.Warn("PURSAE_SITE_URL differs from the site's stored address, which e-mails, feeds and sitemaps use; change it under Settings › General, or run: pursae option update siteurl <url> and pursae option update home <url>",
+			"PURSAE_SITE_URL", cfg.SiteURL, "stored", have)
+	}
 	serveErr := httpSrv.Serve(ln)
 	if coreupdate.Restarting() {
 		select {} // the core update execs the new binary; do not exit before it does

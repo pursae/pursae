@@ -303,11 +303,31 @@ if [ -z "$(as_pursae option get siteurl 2>/dev/null || true)" ]; then
 		echo "    $link"
 	else
 		here="http://<server-address>:$PORT"
-		echo "    ${link/http:\/\/localhost:8080/$here}"
+		echo "    $(printf '%s' "$link" | sed "s|^http://localhost\(:[0-9]*\)\{0,1\}|$here|")"
 		echo "  (open it on the address visitors will use: the installer keeps it as the site's address)"
 	fi
 	echo "  A new link: sudo systemd-run --pipe --wait --quiet -p User=pursae -p EnvironmentFile=$env_file /opt/pursae/bin/pursae setup-token"
 else
 	say "Pursae $VERSION is running (already installed)."
+	# The address is stored once, by the installer. With --domain it moves to the domain: links in e-mails,
+	# feeds and sitemaps come from it.
+	if [ -n "$DOMAIN" ]; then
+		new="https://$DOMAIN"
+		for key in siteurl home; do
+			old=$(as_pursae option get "$key" 2>/dev/null || true)
+			[ "${old%/}" = "$new" ] && continue
+			case "$old" in https://*) # another domain with TLS (www, a second name): the owner's choice
+				warn "the site's address ($key) is $old, not $new: change it under Settings > General if visitors should use $new"
+				continue
+				;;
+			esac
+			if as_pursae option update "$key" "$new" >/dev/null; then
+				say "The site's address ($key) was ${old:-empty}; it is $new now"
+			else
+				warn "could not change the site's address ($key) from $old to $new: do it under Settings > General"
+			fi
+		done
+		echo "  Addresses inside posts stay as written; 'pursae search-replace <old address> $new' changes them too."
+	fi
 fi
 echo "  Settings: $env_file · Data: /var/lib/pursae · Logs: journalctl -u pursae -f"

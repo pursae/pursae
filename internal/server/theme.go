@@ -221,6 +221,12 @@ func (s *Server) activeTheme() *Theme {
 	if t := s.installedTheme(slug); t != nil {
 		return t
 	}
+	if s.themesUnread { // a command line run: its theme may be an installed package
+		s.loadThemePackages()
+		if t := s.installedTheme(slug); t != nil {
+			return t
+		}
+	}
 	s.activeThemeMissing(slug) // not silently: logged, and its package is fetched again (theme_restore.go)
 	return themeBySlug(defaultTheme)
 }

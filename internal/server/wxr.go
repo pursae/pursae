@@ -9,6 +9,7 @@ import (
 	"html"
 	"io"
 	"log/slog"
+	"maps"
 	"net"
 	"net/http"
 	"net/url"
@@ -43,6 +44,7 @@ type exportData struct {
 	PostMonths, PageMonths, AttMonths []monthOption
 	Statuses                          []choice
 	Nonce                             string
+	Shop, Forum, Backup               bool // what the note about the file's limits names
 }
 
 // exportMonths is export_date_options(): the months that have items of the post type (or media), newest first.
@@ -74,20 +76,31 @@ func (s *Server) exportMonths(ctx context.Context, typ string) []monthOption {
 type exportFilters struct {
 	Category int64
 	Author   int64
-	Start    string // YYYY-MM
-	End      string // YYYY-MM
+	Start    string // YYYY-MM, or a day (the command line)
+	End      string
 	Status   string
 }
 
-// keep reports whether a post date falls inside the YYYY-MM range ('post_date >= start AND post_date < end + 1 month').
+// keep reports whether a post date falls inside the range ('post_date >= start AND post_date < end + 1 month', or
+// + 1 day when the end is a day).
 func (f exportFilters) keep(t time.Time, loc *time.Location) bool {
 	if f.Start != "" && f.Start != "0" {
-		if st, err := time.ParseInLocation("2006-01", f.Start, loc); err == nil && t.In(loc).Before(st) {
+		st, err := time.ParseInLocation("2006-01", f.Start, loc)
+		if err != nil {
+			st, err = time.ParseInLocation("2006-01-02", f.Start, loc)
+		}
+		if err == nil && t.In(loc).Before(st) {
 			return false
 		}
 	}
 	if f.End != "" && f.End != "0" {
-		if en, err := time.ParseInLocation("2006-01", f.End, loc); err == nil && !t.In(loc).Before(en.AddDate(0, 1, 0)) {
+		en, err := time.ParseInLocation("2006-01", f.End, loc)
+		end := en.AddDate(0, 1, 0)
+		if err != nil {
+			en, err = time.ParseInLocation("2006-01-02", f.End, loc)
+			end = en.AddDate(0, 0, 1)
+		}
+		if err == nil && !t.In(loc).Before(end) {
 			return false
 		}
 	}
@@ -104,7 +117,7 @@ func (s *Server) exportScreen(c *gin.Context) {
 	ctx := c.Request.Context()
 	if c.Query("download") == "" {
 		d := exportData{PostMonths: s.exportMonths(ctx, "post"), PageMonths: s.exportMonths(ctx, "page"), AttMonths: s.exportMonths(ctx, "attachment"),
-			Nonce: s.nonce(c, "export")}
+			Nonce: s.nonce(c, "export"), Shop: s.gooOn(), Forum: s.forumOn(), Backup: s.bmgrOn()}
 		d.Categories, _ = s.store.HierarchicalTerms(ctx, "category", false)
 		var authorIDs []int64
 		rows, err := s.store.Pool.Query(ctx, `SELECT DISTINCT author_id FROM posts WHERE author_id IS NOT NULL AND type IN ('post','page') AND status <> 'auto-draft'`)
@@ -143,32 +156,75 @@ func (s *Server) exportScreen(c *gin.Context) {
 		s.denyNonce(c)
 		return
 	}
-	what := c.DefaultQuery("content", "all")
-	var types []string
-	var f exportFilters
-	switch what {
+	x := wxrExport{What: c.DefaultQuery("content", "all"), Comments: true}
+	switch x.What {
 	case "post", "posts":
-		what = "post"
-		types = []string{"post"}
-		f.Category, _ = strconv.ParseInt(c.Query("cat"), 10, 64)
-		f.Author, _ = strconv.ParseInt(c.Query("post_author"), 10, 64)
-		f.Start, f.End, f.Status = c.Query("post_start_date"), c.Query("post_end_date"), c.Query("post_status")
+		x.What = "post"
+		x.Category, _ = strconv.ParseInt(c.Query("cat"), 10, 64)
+		x.Author, _ = strconv.ParseInt(c.Query("post_author"), 10, 64)
+		x.Start, x.End, x.Status = c.Query("post_start_date"), c.Query("post_end_date"), c.Query("post_status")
 	case "page", "pages":
-		what = "page"
-		types = []string{"page"}
-		f.Author, _ = strconv.ParseInt(c.Query("page_author"), 10, 64)
-		f.Start, f.End, f.Status = c.Query("page_start_date"), c.Query("page_end_date"), c.Query("page_status")
+		x.What = "page"
+		x.Author, _ = strconv.ParseInt(c.Query("page_author"), 10, 64)
+		x.Start, x.End, x.Status = c.Query("page_start_date"), c.Query("page_end_date"), c.Query("page_status")
 	case "attachment":
-		f.Start, f.End = c.Query("attachment_start_date"), c.Query("attachment_end_date")
+		x.Start, x.End = c.Query("attachment_start_date"), c.Query("attachment_end_date")
 	default:
-		what = "all"
-		types = []string{"post", "page", "wp_block", "wb_template"} // + Theme Builder templates
-		types = append(types, wxrCustomTypes()...)                  // + Pursae Custom Fields post types
+		x.What = "all"
 	}
-	if f.Status == "0" {
-		f.Status = ""
+	if x.Status == "0" {
+		x.Status = ""
 	}
-	lb := s.links(c)
+	out, err := s.exportWXR(ctx, u, x)
+	if err != nil {
+		slog.Error("export: reading the site failed", "err", err)
+		c.String(http.StatusInternalServerError, "The export failed: the site's content could not be read completely. Please try again.")
+		return
+	}
+	c.Header("Content-Description", "File Transfer")
+	c.Header("Content-Disposition", "attachment; filename="+s.exportFileName())
+	c.Data(http.StatusOK, "text/xml; charset=UTF-8", []byte(out))
+}
+
+// wxrExport says what an export file holds: "all" (everything the format has a place for), "post", "page",
+// "attachment", or one registered post type.
+type wxrExport struct {
+	What     string
+	Comments bool
+	exportFilters
+}
+
+// types are the post types of the export: none for media only.
+func (x wxrExport) types() []string {
+	switch x.What {
+	case "all":
+		// Theme Builder templates, contact forms and the types of Pursae Custom Fields included.
+		return append([]string{"post", "page", "wp_block", "wb_template", gontactPostType}, wxrCustomTypes()...)
+	case "attachment":
+		return nil
+	}
+	return []string{x.What}
+}
+
+// exportFileName is export_wp()'s file name, "<site>.WordPress.<date>.xml", ASCII only as sanitize_key()
+// makes it (a raw UTF-8 header parameter reads as Latin-1).
+func (s *Server) exportFileName() string {
+	name := strings.Map(func(r rune) rune {
+		if r >= 'a' && r <= 'z' || r >= '0' && r <= '9' || r == '_' || r == '-' {
+			return r
+		}
+		return -1
+	}, wp.SanitizeTitle(s.settings.String("blogname")))
+	if name = strings.Trim(name, "-"); name == "" {
+		name = "pursae"
+	}
+	return name + ".WordPress." + time.Now().Format("2006-01-02") + ".xml"
+}
+
+// exportWXR is export_wp(): the export file. u owns the menu items, which have no author here.
+func (s *Server) exportWXR(ctx context.Context, u *store.User, x wxrExport) (string, error) {
+	what, types, f := x.What, x.types(), x.exportFilters
+	lb := s.links(ctx)
 	loc := s.loc()
 	// A read that fails must fail the download: a well-formed file with items missing would pass for
 	// a complete export (and be imported, or kept as the site's copy).
@@ -199,8 +255,8 @@ func (s *Server) exportScreen(c *gin.Context) {
 >
 <channel>
 `)
-	fmt.Fprintf(&b, "\t<title>%s</title>\n\t<link>%s</link>\n\t<description>%s</description>\n\t<pubDate>%s</pubDate>\n\t<language>en-US</language>\n\t<wp:wxr_version>1.2</wp:wxr_version>\n\t<wp:base_site_url>%s</wp:base_site_url>\n\t<wp:base_blog_url>%s</wp:base_blog_url>\n\n",
-		xmlEsc(s.settings.String("blogname")), xmlEsc(lb.Home), xmlEsc(s.settings.String("blogdescription")), time.Now().UTC().Format(time.RFC1123Z), xmlEsc(lb.Home), xmlEsc(lb.Home))
+	fmt.Fprintf(&b, "\t<title>%s</title>\n\t<link>%s</link>\n\t<description>%s</description>\n\t<pubDate>%s</pubDate>\n\t<language>%s</language>\n\t<wp:wxr_version>1.2</wp:wxr_version>\n\t<wp:base_site_url>%s</wp:base_site_url>\n\t<wp:base_blog_url>%s</wp:base_blog_url>\n\n",
+		xmlEsc(s.settings.String("blogname")), xmlEsc(lb.Home), xmlEsc(s.settings.String("blogdescription")), time.Now().UTC().Format(time.RFC1123Z), xmlEsc(strings.ReplaceAll(s.siteLocale(), "_", "-")), xmlEsc(lb.Home), xmlEsc(lb.Home))
 
 	// wxr_authors_list(): only the users who wrote something in the file. The list is written here
 	// once the items are known (authorsAt), so subscribers and customers never end up in an export.
@@ -239,11 +295,11 @@ func (s *Server) exportScreen(c *gin.Context) {
 			}
 			for _, t := range terms {
 				if tax == "category" {
-					fmt.Fprintf(&b, "\t<wp:category><wp:term_id>%d</wp:term_id><wp:category_nicename>%s</wp:category_nicename><wp:category_parent>%s</wp:category_parent><wp:cat_name>%s</wp:cat_name>%s</wp:category>\n",
-						t.ID, cdata(wxrSlug(t.Slug)), cdata(wxrSlug(termSlugs[t.ParentID])), cdata(t.Name), optDesc("wp:category_description", t.Description))
+					fmt.Fprintf(&b, "\t<wp:category><wp:term_id>%d</wp:term_id><wp:category_nicename>%s</wp:category_nicename><wp:category_parent>%s</wp:category_parent><wp:cat_name>%s</wp:cat_name>%s%s</wp:category>\n",
+						t.ID, cdata(wxrSlug(t.Slug)), cdata(wxrSlug(termSlugs[t.ParentID])), cdata(t.Name), optDesc("wp:category_description", t.Description), wxrTermMeta(t))
 				} else {
-					fmt.Fprintf(&b, "\t<wp:tag><wp:term_id>%d</wp:term_id><wp:tag_slug>%s</wp:tag_slug><wp:tag_name>%s</wp:tag_name>%s</wp:tag>\n",
-						t.ID, cdata(wxrSlug(t.Slug)), cdata(t.Name), optDesc("wp:tag_description", t.Description))
+					fmt.Fprintf(&b, "\t<wp:tag><wp:term_id>%d</wp:term_id><wp:tag_slug>%s</wp:tag_slug><wp:tag_name>%s</wp:tag_name>%s%s</wp:tag>\n",
+						t.ID, cdata(wxrSlug(t.Slug)), cdata(t.Name), optDesc("wp:tag_description", t.Description), wxrTermMeta(t))
 				}
 			}
 		}
@@ -270,8 +326,8 @@ func (s *Server) exportScreen(c *gin.Context) {
 				slugs[t.ID] = t.Slug
 			}
 			for _, t := range wxrTermsParentsFirst(terms) {
-				fmt.Fprintf(&b, "\t<wp:term><wp:term_id>%d</wp:term_id><wp:term_taxonomy>%s</wp:term_taxonomy><wp:term_slug>%s</wp:term_slug><wp:term_parent>%s</wp:term_parent><wp:term_name>%s</wp:term_name>%s</wp:term>\n",
-					t.ID, cdata(tax), cdata(t.Slug), cdata(slugs[t.ParentID]), cdata(t.Name), optDesc("wp:term_description", t.Description))
+				fmt.Fprintf(&b, "\t<wp:term><wp:term_id>%d</wp:term_id><wp:term_taxonomy>%s</wp:term_taxonomy><wp:term_slug>%s</wp:term_slug><wp:term_parent>%s</wp:term_parent><wp:term_name>%s</wp:term_name>%s%s</wp:term>\n",
+					t.ID, cdata(tax), cdata(t.Slug), cdata(slugs[t.ParentID]), cdata(t.Name), optDesc("wp:term_description", t.Description), wxrTermMeta(t))
 			}
 		}
 	}
@@ -328,16 +384,16 @@ func (s *Server) exportScreen(c *gin.Context) {
 							parent = pt.Slug
 						}
 					}
-					fmt.Fprintf(&b, "\t<wp:category><wp:term_id>%d</wp:term_id><wp:category_nicename>%s</wp:category_nicename><wp:category_parent>%s</wp:category_parent><wp:cat_name>%s</wp:cat_name>%s</wp:category>\n",
-						t.ID, cdata(wxrSlug(t.Slug)), cdata(wxrSlug(parent)), cdata(t.Name), optDesc("wp:category_description", t.Description))
+					fmt.Fprintf(&b, "\t<wp:category><wp:term_id>%d</wp:term_id><wp:category_nicename>%s</wp:category_nicename><wp:category_parent>%s</wp:category_parent><wp:cat_name>%s</wp:cat_name>%s%s</wp:category>\n",
+						t.ID, cdata(wxrSlug(t.Slug)), cdata(wxrSlug(parent)), cdata(t.Name), optDesc("wp:category_description", t.Description), wxrTermMeta(t))
 				}
 				for _, t := range tags[p.ID] {
 					if seen[t.ID] {
 						continue
 					}
 					seen[t.ID] = true
-					fmt.Fprintf(&b, "\t<wp:tag><wp:term_id>%d</wp:term_id><wp:tag_slug>%s</wp:tag_slug><wp:tag_name>%s</wp:tag_name>%s</wp:tag>\n",
-						t.ID, cdata(wxrSlug(t.Slug)), cdata(t.Name), optDesc("wp:tag_description", t.Description))
+					fmt.Fprintf(&b, "\t<wp:tag><wp:term_id>%d</wp:term_id><wp:tag_slug>%s</wp:tag_slug><wp:tag_name>%s</wp:tag_name>%s%s</wp:tag>\n",
+						t.ID, cdata(wxrSlug(t.Slug)), cdata(t.Name), optDesc("wp:tag_description", t.Description), wxrTermMeta(t))
 				}
 			}
 		}
@@ -352,8 +408,10 @@ func (s *Server) exportScreen(c *gin.Context) {
 					ids = append(ids, q.ID)
 				}
 				var err error
-				chunkComments, err = s.store.ApprovedCommentsByPost(ctx, ids)
-				check(err)
+				if x.Comments {
+					chunkComments, err = s.store.ExportCommentsByPost(ctx, ids)
+					check(err)
+				}
 				clear(chunkDocs)
 				rows, err := s.store.Pool.Query(ctx, `SELECT post_id FROM web_builder_docs WHERE post_id = ANY($1)`, ids)
 				check(err)
@@ -412,17 +470,15 @@ func (s *Server) exportScreen(c *gin.Context) {
 					}
 					continue
 				}
-				if v, ok := scalarMeta(p.Meta[k]); ok {
-					b.WriteString(postmeta(k, v))
-				}
+				b.WriteString(postmeta(k, phpMaybeSerialize(p.Meta[k])))
 			}
 			if chunkDocs[p.ID] {
 				b.WriteString(s.wbExportMeta(ctx, p.ID, postmeta)) // Pursae Web Builder doc (webbuilder_hooks.go)
 			}
 			for _, cm := range chunkComments[p.ID] {
-				fmt.Fprintf(&b, "\t\t<wp:comment>\n\t\t\t<wp:comment_id>%d</wp:comment_id>\n\t\t\t<wp:comment_author>%s</wp:comment_author>\n\t\t\t<wp:comment_author_email>%s</wp:comment_author_email>\n\t\t\t<wp:comment_author_url>%s</wp:comment_author_url>\n\t\t\t<wp:comment_author_IP>%s</wp:comment_author_IP>\n\t\t\t<wp:comment_date>%s</wp:comment_date>\n\t\t\t<wp:comment_date_gmt>%s</wp:comment_date_gmt>\n\t\t\t<wp:comment_content>%s</wp:comment_content>\n\t\t\t<wp:comment_approved>%s</wp:comment_approved>\n\t\t\t<wp:comment_type>%s</wp:comment_type>\n\t\t\t<wp:comment_parent>%d</wp:comment_parent>\n\t\t\t<wp:comment_user_id>%d</wp:comment_user_id>\n\t\t</wp:comment>\n",
+				fmt.Fprintf(&b, "\t\t<wp:comment>\n\t\t\t<wp:comment_id>%d</wp:comment_id>\n\t\t\t<wp:comment_author>%s</wp:comment_author>\n\t\t\t<wp:comment_author_email>%s</wp:comment_author_email>\n\t\t\t<wp:comment_author_url>%s</wp:comment_author_url>\n\t\t\t<wp:comment_author_IP>%s</wp:comment_author_IP>\n\t\t\t<wp:comment_date>%s</wp:comment_date>\n\t\t\t<wp:comment_date_gmt>%s</wp:comment_date_gmt>\n\t\t\t<wp:comment_content>%s</wp:comment_content>\n\t\t\t<wp:comment_approved>%s</wp:comment_approved>\n\t\t\t<wp:comment_type>%s</wp:comment_type>\n\t\t\t<wp:comment_parent>%d</wp:comment_parent>\n\t\t\t<wp:comment_user_id>%d</wp:comment_user_id>%s\n\t\t</wp:comment>\n",
 					cm.ID, cdata(cm.AuthorName), cdata(cm.AuthorEmail), cdata(cm.AuthorURL), cdata(cm.AuthorIP), cdata(wpDate(cm.CreatedAt)), cdata(cm.CreatedAt.UTC().Format("2006-01-02 15:04:05")),
-					cdata(cm.Content), cdata("1"), cdata(cm.Type), cm.ParentID, cm.UserID)
+					cdata(cm.Content), cdata(map[string]string{"approved": "1", "trash": "trash"}[cm.Status]+map[bool]string{true: "0"}[cm.Status == "pending"]), cdata(cm.Type), cm.ParentID, cm.UserID, wxrMetaRows("wp:commentmeta", cm.Meta))
 			}
 			b.WriteString("\t</item>\n")
 		}
@@ -471,9 +527,7 @@ func (s *Server) exportScreen(c *gin.Context) {
 	}
 	b.WriteString("</channel>\n</rss>\n")
 	if readErr != nil {
-		slog.Error("export: reading the site failed", "err", readErr)
-		c.String(http.StatusInternalServerError, "The export failed: the site's content could not be read completely. Please try again.")
-		return
+		return "", readErr
 	}
 	var authors strings.Builder
 	slices.Sort(exported)
@@ -485,41 +539,28 @@ func (s *Server) exportScreen(c *gin.Context) {
 	}
 	authors.WriteString("\n")
 	out := b.String()
-	out = out[:authorsAt] + authors.String() + out[authorsAt:]
-	// sanitize_key(): an ASCII-only file name (a raw UTF-8 header parameter reads as Latin-1).
-	name := strings.Map(func(r rune) rune {
-		if r >= 'a' && r <= 'z' || r >= '0' && r <= '9' || r == '_' || r == '-' {
-			return r
-		}
-		return -1
-	}, wp.SanitizeTitle(s.settings.String("blogname")))
-	if name = strings.Trim(name, "-"); name == "" {
-		name = "pursae"
-	}
-	c.Header("Content-Description", "File Transfer")
-	c.Header("Content-Disposition", "attachment; filename="+name+".WordPress."+time.Now().Format("2006-01-02")+".xml")
-	c.Data(http.StatusOK, "text/xml; charset=UTF-8", []byte(out))
+	return out[:authorsAt] + authors.String() + out[authorsAt:], nil
 }
 
 // wxrMenuItemBase offsets menu item ids in exports: in WordPress menu items are posts with their own ids;
 // here they live in their own table, so the export keeps them apart from post ids.
 const wxrMenuItemBase int64 = 1_000_000_000
 
-func scalarMeta(v any) (string, bool) {
-	switch t := v.(type) {
-	case string:
-		return t, true
-	case float64:
-		return strconv.FormatFloat(t, 'f', -1, 64), true
-	case bool:
-		if t {
-			return "1", true
+// wxrTermMeta is wxr_term_meta(): the rows of a term.
+func wxrTermMeta(t *store.Term) string {
+	return wxrMetaRows("wp:termmeta", t.Meta)
+}
+
+// wxrMetaRows writes the meta of a term or a comment, sorted by key.
+func wxrMetaRows(tag string, meta map[string]any) string {
+	var b strings.Builder
+	for _, k := range slices.Sorted(maps.Keys(meta)) {
+		if k == demoMetaKey || k == demoMetaRef {
+			continue
 		}
-		return "", true
-	case nil:
-		return "", true
+		b.WriteString("<" + tag + "><wp:meta_key>" + cdata(k) + "</wp:meta_key><wp:meta_value>" + cdata(phpMaybeSerialize(meta[k])) + "</wp:meta_value></" + tag + ">")
 	}
-	return "", false
+	return b.String()
 }
 
 // wxrCustomTypes are the post types registered by Pursae Custom Fields (empty while it is off),
@@ -669,27 +710,30 @@ type wxrAuthor struct {
 }
 
 type wxrCategory struct {
-	TermID int64  `xml:"term_id"`
-	Slug   string `xml:"category_nicename"`
-	Parent string `xml:"category_parent"`
-	Name   string `xml:"cat_name"`
-	Desc   string `xml:"category_description"`
+	TermID int64     `xml:"term_id"`
+	Slug   string    `xml:"category_nicename"`
+	Parent string    `xml:"category_parent"`
+	Name   string    `xml:"cat_name"`
+	Desc   string    `xml:"category_description"`
+	Meta   []wxrMeta `xml:"termmeta"`
 }
 
 type wxrTag struct {
-	TermID int64  `xml:"term_id"`
-	Slug   string `xml:"tag_slug"`
-	Name   string `xml:"tag_name"`
-	Desc   string `xml:"tag_description"`
+	TermID int64     `xml:"term_id"`
+	Slug   string    `xml:"tag_slug"`
+	Name   string    `xml:"tag_name"`
+	Desc   string    `xml:"tag_description"`
+	Meta   []wxrMeta `xml:"termmeta"`
 }
 
 type wxrTerm struct {
-	TermID   int64  `xml:"term_id"`
-	Taxonomy string `xml:"term_taxonomy"`
-	Slug     string `xml:"term_slug"`
-	Parent   string `xml:"term_parent"`
-	Name     string `xml:"term_name"`
-	Desc     string `xml:"term_description"`
+	TermID   int64     `xml:"term_id"`
+	Taxonomy string    `xml:"term_taxonomy"`
+	Slug     string    `xml:"term_slug"`
+	Parent   string    `xml:"term_parent"`
+	Name     string    `xml:"term_name"`
+	Desc     string    `xml:"term_description"`
+	Meta     []wxrMeta `xml:"termmeta"`
 }
 
 // wxrHeader is what a WXR file says about its site outside the items: the authors and the terms.
@@ -889,6 +933,12 @@ func wxrReadHeader(ctx context.Context, r io.Reader) (*wxrHeader, int, error) {
 	return &h, n, nil
 }
 
+// wxrMeta is a meta row of a post, a comment or a term.
+type wxrMeta struct {
+	Key   string `xml:"meta_key"`
+	Value string `xml:"meta_value"`
+}
+
 type wxrItem struct {
 	Title         string `xml:"title"`
 	Creator       string `xml:"creator"`
@@ -912,25 +962,20 @@ type wxrItem struct {
 		Nicename string `xml:"nicename,attr"`
 		Name     string `xml:",chardata"`
 	} `xml:"category"`
-	Meta []struct {
-		Key   string `xml:"meta_key"`
-		Value string `xml:"meta_value"`
-	} `xml:"postmeta"`
+	Meta     []wxrMeta `xml:"postmeta"`
 	Comments []struct {
-		ID       int64  `xml:"comment_id"`
-		Author   string `xml:"comment_author"`
-		Email    string `xml:"comment_author_email"`
-		URL      string `xml:"comment_author_url"`
-		IP       string `xml:"comment_author_IP"`
-		Date     string `xml:"comment_date"`
-		Content  string `xml:"comment_content"`
-		Approved string `xml:"comment_approved"`
-		Type     string `xml:"comment_type"`
-		Parent   int64  `xml:"comment_parent"`
-		Meta     []struct {
-			Key   string `xml:"meta_key"`
-			Value string `xml:"meta_value"`
-		} `xml:"commentmeta"`
+		ID       int64     `xml:"comment_id"`
+		Author   string    `xml:"comment_author"`
+		Email    string    `xml:"comment_author_email"`
+		URL      string    `xml:"comment_author_url"`
+		IP       string    `xml:"comment_author_IP"`
+		Date     string    `xml:"comment_date"`
+		DateGMT  string    `xml:"comment_date_gmt"`
+		Content  string    `xml:"comment_content"`
+		Approved string    `xml:"comment_approved"`
+		Type     string    `xml:"comment_type"`
+		Parent   int64     `xml:"comment_parent"`
+		Meta     []wxrMeta `xml:"commentmeta"`
 	} `xml:"comment"`
 }
 
@@ -947,9 +992,30 @@ type importReport struct {
 	Posts, Pages, Blocks, Templates, Skipped, Terms, Comments, Attachments, MenuItems int // Templates: Theme Builder (wb_template)
 	Products, Variations                                                              int // WooCommerce products into Pursae Commerce (wxr_products.go)
 	SkippedOrders, SkippedCoupons                                                     int // WooCommerce records that are counted, not imported
+	Forms                                                                             int // contact forms (Contact Form 7's or our own)
 	Navigations, SkippedSiteEditor                                                    int // block theme menus made into menus; Site Editor items not imported (fonts)
 	SiteEditor                                                                        int // templates, template parts, global styles and navigation menus imported (wxr_site_editor.go)
 	Log                                                                               []string
+}
+
+// importCount is a row of the report's table.
+type importCount struct {
+	Label string
+	N     int
+}
+
+// Counts lists what the import made, without the kinds it had nothing of.
+func (r *importReport) Counts() []importCount {
+	var out []importCount
+	for _, c := range []importCount{{"Posts", r.Posts}, {"Pages", r.Pages}, {"Patterns", r.Blocks}, {"Theme Builder templates", r.Templates},
+		{"Contact forms", r.Forms}, {"Menu items", r.MenuItems}, {"Media files", r.Attachments}, {"Comments", r.Comments},
+		{"New categories and tags", r.Terms}, {"Products", r.Products}, {"Product variations", r.Variations}, {"Skipped items", r.Skipped},
+		{"Skipped orders", r.SkippedOrders}, {"Skipped coupons", r.SkippedCoupons}} {
+		if c.N > 0 {
+			out = append(out, c)
+		}
+	}
+	return out
 }
 
 // importWXR runs an import with the defaults of the old one-step importer: unknown authors go to
@@ -1067,7 +1133,10 @@ func (s *Server) importWXRStream(ctx context.Context, u *store.User, open func()
 	// taxonomy:slug. A term is created from its header entry, after its parent, wherever it is first
 	// needed, so a child listed before its parent (or an item naming only the slug) gets the real
 	// name, description and place in the tree.
-	type wxrHeadTerm struct{ slug, name, desc, parent string }
+	type wxrHeadTerm struct {
+		slug, name, desc, parent string
+		meta                     []wxrMeta
+	}
 	heads := map[string]*wxrHeadTerm{}
 	resolving := map[string]bool{}
 	var ensureTermDesc func(tax, slug, name, desc string, parent int64) int64
@@ -1089,6 +1158,12 @@ func (s *Server) importWXRStream(ctx context.Context, u *store.User, open func()
 			return headTerm(tax, slug)
 		}
 		t := &store.Term{Taxonomy: tax, Slug: slug, Name: defaultStr(name, slug), Description: desc, ParentID: parent}
+		if h := heads[key]; h != nil && len(h.meta) > 0 {
+			t.Meta = map[string]any{}
+			for _, m := range h.meta {
+				t.Meta[m.Key] = wxrMetaValue(m.Value)
+			}
+		}
 		if err := s.store.InsertTerm(ctx, t); err != nil {
 			return 0
 		}
@@ -1120,16 +1195,16 @@ func (s *Server) importWXRStream(ctx context.Context, u *store.User, open func()
 		}
 		return ensureTermDesc(tax, slug, h.name, h.desc, parent)
 	}
-	addHead := func(tax, slug, name, desc, parent string) {
+	addHead := func(tax, slug, name, desc, parent string, meta []wxrMeta) {
 		if slug = wxrTermSlug(slug); slug != "" {
-			heads[tax+":"+slug] = &wxrHeadTerm{slug: slug, name: name, desc: desc, parent: parent}
+			heads[tax+":"+slug] = &wxrHeadTerm{slug: slug, name: name, desc: desc, parent: parent, meta: meta}
 		}
 	}
 	for _, cat := range hdr.Categories {
-		addHead("category", cat.Slug, cat.Name, cat.Desc, cat.Parent)
+		addHead("category", cat.Slug, cat.Name, cat.Desc, cat.Parent, cat.Meta)
 	}
 	for _, t := range hdr.Tags {
-		addHead("post_tag", t.Slug, t.Name, t.Desc, "")
+		addHead("post_tag", t.Slug, t.Name, t.Desc, "", t.Meta)
 	}
 	for _, cat := range hdr.Categories {
 		if id := headTerm("category", cat.Slug); cat.TermID != 0 {
@@ -1186,7 +1261,7 @@ func (s *Server) importWXRStream(ctx context.Context, u *store.User, open func()
 		// Terms of taxonomies registered here (Pursae Custom Fields, the store's product taxonomies);
 		// others are skipped like posts of unknown types.
 		if t.Slug != "" && (wxrIsCustomTaxonomy(tax) || wxrIsProductTaxonomy(tax)) {
-			addHead(tax, t.Slug, t.Name, t.Desc, t.Parent)
+			addHead(tax, t.Slug, t.Name, t.Desc, t.Parent, t.Meta)
 			customHeads = append(customHeads, customHead{tax, t})
 		}
 	}
@@ -1240,9 +1315,14 @@ func (s *Server) importWXRStream(ctx context.Context, u *store.User, open func()
 	var navs []*wxrItem            // block theme navigation menus, made into menus at the end (wxr_site_editor.go)
 	var siteTemplates []int64      // imported templates and parts: their navigation refs are remapped at the end
 	wooSkipped := map[string]int{} // WooCommerce orders, coupons, ... counted by kind
+	var zoneAt time.Time           // the newest dated item, and what it says about the clock of the file's site
+	var zone time.Duration
 	for it := range items {
 		if err := stop(); err != nil {
 			return nil, err
+		}
+		if d, at, ok := wxrZoneOffset(it); ok && it.Type != "nav_menu_item" && at.After(zoneAt) {
+			zoneAt, zone = at, d
 		}
 		kind := it.Type
 		if acfgoIsPostType(kind) { // a post type registered here by Pursae Custom Fields
@@ -1281,7 +1361,7 @@ func (s *Server) importWXRStream(ctx context.Context, u *store.User, open func()
 			continue
 		}
 		switch kind {
-		case "post", "page", "wp_block", "wb_template", "custom", wpTemplateType, wpTemplatePartType, "wp_navigation":
+		case "post", "page", "wp_block", "wb_template", "custom", wpTemplateType, wpTemplatePartType, "wp_navigation", gontactPostType:
 		case "product", "product_variation":
 			if it.Status == "auto-draft" || it.Status == "trash" {
 				rep.Skipped++
@@ -1305,11 +1385,11 @@ func (s *Server) importWXRStream(ctx context.Context, u *store.User, open func()
 			}
 			// post_exists(): the same title and date is the same media, so importing a file again (after
 			// a partial run, say) does not download and add every file a second time.
-			if t, err := time.ParseInLocation("2006-01-02 15:04:05", it.PostDate, loc); err == nil && it.Title != "" {
+			if t, ok := wxrTime(it.PostDate, it.PostDateGMT, loc); ok && it.Title != "" {
 				var exID int64
 				var exPath string
-				if s.store.Pool.QueryRow(ctx, `SELECT id, file_path FROM media WHERE title = $1 AND date_trunc('second', created_at) = $2 ORDER BY id LIMIT 1`,
-					it.Title, t).Scan(&exID, &exPath) == nil {
+				if s.store.Pool.QueryRow(ctx, `SELECT id, file_path FROM media WHERE title = $1 AND date_trunc('second', created_at) = ANY($2) ORDER BY id LIMIT 1`,
+					it.Title, wxrTimes(it, t, loc)).Scan(&exID, &exPath) == nil {
 					rep.Log = append(rep.Log, fmt.Sprintf("Media “%s” already exists.", it.Title))
 					remember(it.PostID, exID)
 					if it.AttachmentURL != "" {
@@ -1345,7 +1425,7 @@ func (s *Server) importWXRStream(ctx context.Context, u *store.User, open func()
 			}
 			_ = s.store.UpdateAttachment(ctx, a)
 			s.pllMediaImport(ctx, a.ID, it.meta(pllMediaWXRKey))
-			if t, err := time.ParseInLocation("2006-01-02 15:04:05", it.PostDate, loc); err == nil {
+			if t, ok := wxrTime(it.PostDate, it.PostDateGMT, loc); ok {
 				_, _ = s.store.Pool.Exec(ctx, `UPDATE media SET created_at = $2, uploader_id = $3 WHERE id = $1`, a.ID, t, nullable64(a.UploaderID))
 			}
 			remember(it.PostID, a.ID)
@@ -1423,7 +1503,7 @@ func (s *Server) importWXRStream(ctx context.Context, u *store.User, open func()
 		}
 		// A draft whose date was never fixed (post_date_gmt 0000-00-00) gets its date when published,
 		// as in WordPress, instead of the day it was first written.
-		if t, err := time.ParseInLocation("2006-01-02 15:04:05", it.PostDate, loc); err == nil && !undated {
+		if t, ok := wxrTime(it.PostDate, it.PostDateGMT, loc); ok && !undated {
 			p.PublishedAt = &t
 		}
 		if parent, ok := idMap[it.Parent]; ok {
@@ -1472,6 +1552,17 @@ func (s *Server) importWXRStream(ctx context.Context, u *store.User, open func()
 			p.Meta[store.OldSlugMeta] = oldSlugs
 		}
 		seogoImportMeta(p.Meta) // Yoast SEO / Rank Math meta into Pursae SEO's keys (seogo_meta.go)
+		wxrMetaLists(p.Meta)
+		if kind == gontactPostType {
+			if form, ok := p.Meta["_form"].(string); ok && !u.Can("unfiltered_html", nil) {
+				p.Meta["_form"] = wp.KsesPost(form)
+			}
+			if rep.Forms == 0 {
+				if err := s.gontactEnsureType(ctx); err != nil {
+					return nil, err
+				}
+			}
+		}
 		if err := s.store.InsertPost(ctx, p); err != nil {
 			rep.Log = append(rep.Log, fmt.Sprintf("Failed to import “%s”: %v", it.Title, err))
 			continue
@@ -1506,6 +1597,8 @@ func (s *Server) importWXRStream(ctx context.Context, u *store.User, open func()
 			}
 		case "custom":
 			rep.Posts++
+		case gontactPostType:
+			rep.Forms++
 		default:
 			rep.Blocks++
 		}
@@ -1669,6 +1762,15 @@ func (s *Server) importWXRStream(ctx context.Context, u *store.User, open func()
 	if line := wxrSiteEditorLog(rep.SkippedSiteEditor); line != "" {
 		rep.Log = append(rep.Log, line)
 	}
+	if rep.Forms > 0 && !s.gontactOn() {
+		rep.Log = append(rep.Log, "The contact forms appear once Pursae Contact Form is active (Plugins).")
+	}
+	if !zoneAt.IsZero() {
+		if _, here := zoneAt.In(loc).Zone(); time.Duration(here)*time.Second != zone {
+			rep.Log = append(rep.Log, fmt.Sprintf("The file's site runs on %s, this one on %s. Dates keep their moment, so posts show another time here until the time zone under Settings › General is the same.",
+				wxrZoneName(zone), wxrZoneName(time.Duration(here)*time.Second)))
+		}
+	}
 	if opts.IDMap != nil {
 		for k, v := range idMap {
 			opts.IDMap[k] = v
@@ -1726,12 +1828,12 @@ func (s *Server) wxrExistingPost(ctx context.Context, it *wxrItem, loc *time.Loc
 		}
 		return 0
 	}
-	t, err := time.ParseInLocation("2006-01-02 15:04:05", it.PostDate, loc)
-	if err != nil {
+	t, ok := wxrTime(it.PostDate, it.PostDateGMT, loc)
+	if !ok {
 		return 0
 	}
-	if s.store.Pool.QueryRow(ctx, `SELECT id FROM posts WHERE type = $1 AND title = $2 AND date_trunc('second', published_at) = $3
-		AND status NOT IN ('trash', 'auto-draft') ORDER BY id LIMIT 1`, it.Type, it.Title, t).Scan(&id) == nil {
+	if s.store.Pool.QueryRow(ctx, `SELECT id FROM posts WHERE type = $1 AND title = $2 AND date_trunc('second', published_at) = ANY($3)
+		AND status NOT IN ('trash', 'auto-draft') ORDER BY id LIMIT 1`, it.Type, it.Title, wxrTimes(it, t, loc)).Scan(&id) == nil {
 		return id
 	}
 	return 0
@@ -1798,13 +1900,13 @@ func (s *Server) wxrImportComments(ctx context.Context, u *store.User, it *wxrIt
 		if len(cm.Meta) > 0 {
 			nc.Meta = map[string]any{}
 			for _, m := range cm.Meta {
-				nc.Meta[m.Key] = m.Value
+				nc.Meta[m.Key] = wxrMetaValue(m.Value)
 			}
 		}
 		if err := s.store.InsertComment(ctx, nc); err == nil {
 			commentIDs[cm.ID] = nc.ID
 			n++
-			if t, err := time.ParseInLocation("2006-01-02 15:04:05", cm.Date, loc); err == nil {
+			if t, ok := wxrTime(cm.Date, cm.DateGMT, loc); ok {
 				_, _ = s.store.Pool.Exec(ctx, `UPDATE comments SET created_at = $2 WHERE id = $1`, nc.ID, t)
 			}
 		}
@@ -1816,6 +1918,8 @@ func wxrTypeLabel(typ string) string {
 	switch typ {
 	case "wp_block":
 		return "Pattern"
+	case gontactPostType:
+		return "Contact form"
 	}
 	return ucfirstStr(typ)
 }

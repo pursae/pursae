@@ -21,6 +21,7 @@ import (
 	"io/fs"
 	"net/url"
 	"os"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"sync"
@@ -106,12 +107,18 @@ func Open(ctx context.Context, path string) (*DB, error) {
 }
 
 // createPrivate creates the file path, empty and readable by its owner only (0600), when it does
-// not exist. SQLite would create it with the process umask (usually 0644: every local user could
+// not exist, and its folder (0700) when that is missing. SQLite would create it with the process umask (usually 0644: every local user could
 // read the site's users and settings) and gives its -wal and -shm files the main file's mode.
 func createPrivate(path string) error {
 	f, err := os.OpenFile(path, os.O_RDWR|os.O_CREATE|os.O_EXCL, 0o600)
 	if errors.Is(err, fs.ErrExist) {
 		return nil
+	}
+	if errors.Is(err, fs.ErrNotExist) {
+		if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+			return err
+		}
+		f, err = os.OpenFile(path, os.O_RDWR|os.O_CREATE|os.O_EXCL, 0o600)
 	}
 	if err != nil {
 		return err

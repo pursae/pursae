@@ -17,7 +17,9 @@ docker compose -f docker/compose.yaml up -d   # production: make prod-up
 ```
 
 **Links or assets point at the wrong address (old IP or port).** The site URL was stored at
-install time. Change it under Settings › General, or start over with the right `PURSAE_SITE_URL`.
+install time; a `PURSAE_SITE_URL` set later does not change it, and the admin shows a notice when the two differ.
+Change it under Settings › General, or with `pursae option update siteurl <url>` and `pursae option update home <url>`.
+`pursae search-replace <old address> <new address>` changes the addresses inside the content.
 
 **Start from scratch.** This **deletes** every volume: the database, uploads, plugins, edited
 themes, backups and the updated binary:

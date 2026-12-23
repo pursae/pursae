@@ -65,12 +65,18 @@ func (s *Server) registerGontact(r *gin.Engine) {
 	r.GET(gfCaptchaPath+"/:file", s.gontactOnly(), s.gontactCaptchaImage) // [captchac] images (gontact_captcha.go)
 }
 
+// gontactEnsureType adds the post type of the forms, which an import needs with the plugin off too.
+func (s *Server) gontactEnsureType(ctx context.Context) error {
+	_, err := s.store.Pool.Exec(ctx, `INSERT INTO content_types (slug, name, hierarchical, public, rest_base, is_builtin, supports, labels)
+		VALUES ($1, 'Contact Forms', false, false, '', false, '{"title":true}', '{"name":"Contact Forms","singular_name":"Contact Form"}')
+		ON CONFLICT (slug) DO NOTHING`, gontactPostType)
+	return err
+}
+
 // gontactActivate switches the plugin on: the post type, the secret and, the first time, the
 // sample "Contact form 1" (wpcf7_install()).
 func (s *Server) gontactActivate(ctx context.Context, authorID int64) error {
-	if _, err := s.store.Pool.Exec(ctx, `INSERT INTO content_types (slug, name, hierarchical, public, rest_base, is_builtin, supports, labels)
-		VALUES ($1, 'Contact Forms', false, false, '', false, '{"title":true}', '{"name":"Contact Forms","singular_name":"Contact Form"}')
-		ON CONFLICT (slug) DO NOTHING`, gontactPostType); err != nil {
+	if err := s.gontactEnsureType(ctx); err != nil {
 		return err
 	}
 	vals := map[string]any{gontactSetting: true}

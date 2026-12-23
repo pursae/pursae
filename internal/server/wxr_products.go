@@ -331,9 +331,9 @@ func (s *Server) wxrExistingProduct(ctx context.Context, it *wxrItem, loc *time.
 	}
 	var id int64
 	var err error
-	if t, perr := time.ParseInLocation("2006-01-02 15:04:05", it.PostDate, loc); perr == nil {
+	if t, ok := wxrTime(it.PostDate, it.PostDateGMT, loc); ok {
 		err = s.store.Pool.QueryRow(ctx, `SELECT id FROM posts WHERE type = 'product' AND status <> 'trash' AND title = $1
-			AND date_trunc('second', published_at) = $2 ORDER BY id LIMIT 1`, it.Title, t).Scan(&id)
+			AND date_trunc('second', published_at) = ANY($2) ORDER BY id LIMIT 1`, it.Title, wxrTimes(it, t, loc)).Scan(&id)
 	} else {
 		err = s.store.Pool.QueryRow(ctx, `SELECT id FROM posts WHERE type = 'product' AND status <> 'trash' AND title = $1
 			AND content = $2 ORDER BY id LIMIT 1`, it.Title, it.Content).Scan(&id)
@@ -442,12 +442,12 @@ func (s *Server) wxrProduct(ctx context.Context, u *store.User, it *wxrItem, env
 	if !u.Can("unfiltered_html", nil) { // content_save_pre, as for posts
 		post.Content, post.Excerpt = wp.KsesPost(post.Content), wp.KsesPost(post.Excerpt)
 	}
-	if t, err := time.ParseInLocation("2006-01-02 15:04:05", it.PostDate, env.loc); err == nil {
+	if t, ok := wxrTime(it.PostDate, it.PostDateGMT, env.loc); ok {
 		post.PublishedAt = &t
 	}
 	for _, m := range it.Meta {
 		if !wxrWooMetaKeys[m.Key] && !strings.HasPrefix(m.Key, "attribute_") {
-			post.Meta[m.Key] = m.Value
+			post.Meta[m.Key] = wxrMetaValue(m.Value)
 		}
 	}
 	seogoImportMeta(post.Meta)
@@ -651,12 +651,12 @@ func (s *Server) wxrVariation(ctx context.Context, u *store.User, it *wxrItem, p
 	if post.AuthorID == 0 {
 		post.AuthorID = u.ID
 	}
-	if t, err := time.ParseInLocation("2006-01-02 15:04:05", it.PostDate, env.loc); err == nil {
+	if t, ok := wxrTime(it.PostDate, it.PostDateGMT, env.loc); ok {
 		post.PublishedAt = &t
 	}
 	for _, m := range it.Meta {
 		if !wxrWooMetaKeys[m.Key] && !strings.HasPrefix(m.Key, "attribute_") {
-			post.Meta[m.Key] = m.Value
+			post.Meta[m.Key] = wxrMetaValue(m.Value)
 		}
 	}
 	v.Post = post
