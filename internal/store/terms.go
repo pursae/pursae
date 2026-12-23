@@ -162,9 +162,10 @@ func (s *Store) TermByName(ctx context.Context, taxonomy, name string) (*Term, e
 }
 
 type TermQuery struct {
-	Taxonomy  string
-	Search    string
-	HideEmpty bool
+	Taxonomy   string
+	Taxonomies []string // instead of Taxonomy: terms of any of these
+	Search     string
+	HideEmpty  bool
 	// Hierarchical, with HideEmpty, keeps an empty term that has a non-empty descendant (a parent
 	// category whose posts all sit in its subcategories), as WP_Term_Query's hierarchical does.
 	Hierarchical bool
@@ -178,6 +179,9 @@ type TermQuery struct {
 func (s *Store) QueryTerms(ctx context.Context, q TermQuery) ([]*Term, int, error) {
 	args := []any{q.Taxonomy}
 	conds := []string{"taxonomy = $1"}
+	if len(q.Taxonomies) > 0 {
+		args[0], conds[0] = q.Taxonomies, "taxonomy = ANY($1)"
+	}
 	if q.Search != "" {
 		args = append(args, likeContains(ValidText(q.Search)))
 		conds = append(conds, "(name ILIKE $"+strconv.Itoa(len(args))+" OR slug ILIKE $"+strconv.Itoa(len(args))+")")

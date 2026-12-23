@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"maps"
 	"mime/multipart"
 	"net"
 	"net/http"
@@ -660,6 +661,7 @@ func (s *Server) mcpCall(c *gin.Context, t *mcpTool, args map[string]any) map[st
 	if bad != "" {
 		return toolErr("Missing or invalid argument: " + bad)
 	}
+	sent := maps.Clone(rest)
 	var body []byte
 	contentType := ""
 	switch t.special {
@@ -735,13 +737,23 @@ func (s *Server) mcpCall(c *gin.Context, t *mcpTool, args map[string]any) map[st
 	res := map[string]any{"content": []map[string]any{{"type": "text", "text": text}}}
 	if status >= 400 {
 		res["isError"] = true
-	} else if !truncated { // a cut answer must not travel again, whole, as structuredContent
-		var v any
-		if json.Unmarshal(out, &v) == nil {
-			if m, ok := v.(map[string]any); ok {
-				res["structuredContent"] = m
+		return res
+	}
+	var v any
+	if json.Unmarshal(out, &v) != nil {
+		return res
+	}
+	m, isObj := v.(map[string]any)
+	if t.special == "" {
+		if names := mcpIgnored(t, sent, v); len(names) > 0 {
+			res["content"] = append(res["content"].([]map[string]any), map[string]any{"type": "text", "text": mcpIgnoredNote(names)})
+			if isObj {
+				m["ignored"] = names
 			}
 		}
+	}
+	if isObj && !truncated { // a cut answer must not travel again, whole, as structuredContent
+		res["structuredContent"] = m
 	}
 	return res
 }
@@ -823,8 +835,8 @@ func (s *Server) mcpUploadBody(c *gin.Context, args map[string]any) ([]byte, str
 			_ = w.WriteField(k, v)
 		}
 	}
-	if v, ok := args["post"].(float64); ok && v > 0 {
-		_ = w.WriteField("post", strconv.FormatInt(int64(v), 10))
+	if id, ok := restInteger(args["post"]); ok && id > 0 {
+		_ = w.WriteField("post", strconv.FormatInt(id, 10))
 	}
 	_ = w.Close()
 	return buf.Bytes(), w.FormDataContentType(), nil

@@ -1404,7 +1404,7 @@ func (s *Server) gooV3CustomerJSON(ctx context.Context, u *store.User) map[strin
 		"date_modified": s.gooDate(&modified), "date_modified_gmt": gooDateGMT(&modified), "email": u.Email,
 		"first_name": u.Profile["first_name"], "last_name": u.Profile["last_name"], "role": role, "username": u.Login,
 		"billing": gooAddressJSON(billing, true), "shipping": gooAddressJSON(shipping, false), "is_paying_customer": count > 0,
-		"orders_count": count, "total_spent": s.gooDec(spent), "avatar_url": s.avatarFor(ctx, u.Email, 96), "meta_data": gooMetaJSON(meta),
+		"orders_count": count, "total_spent": s.gooDec(spent), "avatar_url": s.restAvatarURL(ctx, u.Email, 96), "meta_data": gooMetaJSON(meta),
 		"_links": s.gooLinks(ctx, "customers", u.ID)}
 }
 

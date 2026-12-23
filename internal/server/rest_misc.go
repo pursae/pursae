@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"maps"
 	"mime"
 	"net/http"
 	"path"
@@ -466,40 +467,97 @@ func (api *restAPI) themes(c *gin.Context, r *restRequest) {
 	restJSON(c, http.StatusOK, out)
 }
 
+// restSearchTypes are the search handlers of WP_REST_Search_Controller.
+var restSearchTypes = []string{"post", "term", "post-format"}
+
+// restSearchTaxonomies are the subtypes of a term search: the public taxonomies with archive pages.
+func (s *Server) restSearchTaxonomies() []string {
+	out := []string{"category", "post_tag"}
+	if s.gooOn() {
+		out = append(out, "product_cat", "product_tag")
+	}
+	acfgoRegistry.RLock()
+	names := slices.Sorted(maps.Keys(acfgoRegistry.taxes))
+	acfgoRegistry.RUnlock()
+	for _, n := range names {
+		if siteTaxonomy(n) != nil {
+			out = append(out, n)
+		}
+	}
+	return out
+}
+
+// searchSubtypes reads subtype, one or more of known ("any", the default, is all of them). It answers a
+// 400 and reports false for another one.
+func searchSubtypes(c *gin.Context, known []string) ([]string, bool) {
+	st := c.Query("subtype")
+	if st == "" || st == "any" {
+		return known, true
+	}
+	list := strings.Split(st, ",")
+	for i, t := range list {
+		if t == "tag" && slices.Contains(known, "post_tag") {
+			list[i] = "post_tag" // a short form this route has always taken
+			continue
+		}
+		if !slices.Contains(known, t) {
+			restErr(c, http.StatusBadRequest, "rest_invalid_param", "Invalid parameter(s): subtype",
+				map[string]any{"params": map[string]string{"subtype": t + " is not one of " + strings.Join(known, ", ") + "."}})
+			return nil, false
+		}
+	}
+	return list, true
+}
+
 func (api *restAPI) search(c *gin.Context, r *restRequest) {
 	s := api.s
 	page, per := pageArgs(c)
-	typ := c.DefaultQuery("type", "post")
 	var out []map[string]any
 	total := 0
-	switch typ {
+	switch typ := c.DefaultQuery("type", "post"); typ {
 	case "term":
-		tax := c.DefaultQuery("subtype", "category")
-		var all []*store.Term
-		for _, t := range []string{"category", "post_tag"} {
-			if tax != "any" && tax != t && !(tax == "tag" && t == "post_tag") {
-				continue
+		taxes, ok := searchSubtypes(c, s.restSearchTaxonomies())
+		if !ok {
+			return
+		}
+		ts, n, _ := s.store.QueryTerms(c, store.TermQuery{Taxonomies: taxes, Search: c.Query("search"), OrderBy: "name", PerPage: per, Page: page})
+		total = n
+		for _, t := range ts {
+			link := s.links(c).TermLink(t)
+			if s.sitemapGooTaxonomy(t.Taxonomy) {
+				link = s.gooTermLink(c, t)
 			}
-			ts, n, _ := s.store.QueryTerms(c, store.TermQuery{Taxonomy: t, Search: c.Query("search"), PerPage: per, Page: page})
-			all = append(all, ts...)
-			total += n
+			out = append(out, map[string]any{"id": t.ID, "title": t.Name, "url": link, "type": t.Taxonomy, "subtype": t.Taxonomy})
 		}
-		for _, t := range all {
-			out = append(out, map[string]any{"id": t.ID, "title": t.Name, "url": s.links(c).TermLink(t), "type": t.Taxonomy, "subtype": t.Taxonomy})
-		}
-	default:
-		// WP_REST_Search_Controller: subtype is an enum of the searchable public types; internal
-		// types (contact forms, field groups, templates, synced patterns) are not searchable.
-		types := siteSearchTypes()
-		if st := c.Query("subtype"); st != "" && st != "any" {
-			types = strings.Split(st, ",")
-			for _, t := range types {
-				if !slices.Contains(siteSearchTypes(), t) {
-					restErr(c, http.StatusBadRequest, "rest_invalid_param", "Invalid parameter(s): subtype",
-						map[string]any{"params": map[string]string{"subtype": t + " is not one of " + strings.Join(siteSearchTypes(), ", ") + "."}})
-					return
+	case "post-format":
+		// WP_REST_Post_Format_Search_Handler: the formats whose name matches and that have an archive to
+		// link to, which needs a published post.
+		used := map[string]bool{}
+		if rows, err := s.store.Pool.Query(c, `SELECT DISTINCT format FROM posts WHERE type = 'post' AND status = 'publish'`); err == nil {
+			for rows.Next() {
+				var f string
+				if rows.Scan(&f) == nil {
+					used[store.CanonicalPostFormat(f)] = true
 				}
 			}
+			rows.Close()
+		}
+		q := strings.ToLower(strings.TrimSpace(c.Query("search")))
+		for _, f := range postFormats {
+			label := s.__(c, postFormatLabels[f])
+			if !used[f] || !strings.Contains(f, q) && !strings.Contains(strings.ToLower(label), q) {
+				continue
+			}
+			if total++; total > (page-1)*per && len(out) < per {
+				out = append(out, map[string]any{"id": f, "title": label, "url": s.links(c).TermLink(postFormatTerm(f)), "type": typ})
+			}
+		}
+	case "post":
+		// WP_REST_Search_Controller: subtype is an enum of the searchable public types; internal
+		// types (contact forms, field groups, templates, synced patterns) are not searchable.
+		types, ok := searchSubtypes(c, siteSearchTypes())
+		if !ok {
+			return
 		}
 		posts, n, _ := s.store.QueryPosts(c, store.PostQuery{Types: types, Statuses: []string{"publish"}, Search: c.Query("search"), PerPage: per, Page: page,
 			ExcludePassworded: c.Query("search") != "" && restCurrent(c) == nil, // WP_Query::parse_search() for logged-out requests
@@ -509,6 +567,10 @@ func (api *restAPI) search(c *gin.Context, r *restRequest) {
 		for _, p := range posts {
 			out = append(out, map[string]any{"id": p.ID, "title": p.Title, "url": s.links(c).Permalink(p), "type": "post", "subtype": p.Type})
 		}
+	default:
+		restErr(c, http.StatusBadRequest, "rest_invalid_param", "Invalid parameter(s): type",
+			map[string]any{"params": map[string]string{"type": "type is not one of " + strings.Join(restSearchTypes, ", ") + "."}})
+		return
 	}
 	if out == nil {
 		out = []map[string]any{}
@@ -758,7 +820,7 @@ func (s *Server) restUser(c *gin.Context, u *store.User, ctxName string) map[str
 	home := s.links(c).Home
 	out := map[string]any{"id": u.ID, "name": u.DisplayName, "url": u.URL, "description": u.Profile["description"],
 		"link": s.links(c).AuthorLink(u.ID, u.Nicename), "slug": u.Nicename,
-		"avatar_urls": map[string]string{"24": s.avatarFor(c.Request.Context(), u.Email, 24), "48": s.avatarFor(c.Request.Context(), u.Email, 48), "96": s.avatarFor(c.Request.Context(), u.Email, 96)},
+		"avatar_urls": s.restAvatarURLs(c, u.Email),
 		"meta":        map[string]any{},
 		"_links":      restLinks(home+"/wp-json/wp/v2/users/"+itoa64(u.ID), home+"/wp-json/wp/v2/users", nil)}
 	if ctxName == "edit" {
@@ -829,14 +891,9 @@ func (api *restAPI) getUser(c *gin.Context, r *restRequest) {
 		userForbidden(c, "rest_user_cannot_view", "Sorry, you are not allowed to list users.")
 		return
 	}
-	if !self && !(cur != nil && cur.Can("list_users", nil)) {
-		// Only users with published content are public.
-		var public bool
-		_ = api.s.store.Pool.QueryRow(c, `SELECT EXISTS (SELECT 1 FROM posts WHERE author_id = $1 AND status = 'publish' AND type IN ('post','page'))`, u.ID).Scan(&public)
-		if !public {
-			userForbidden(c, "rest_user_cannot_view", "Sorry, you are not allowed to list users.")
-			return
-		}
+	if !api.restUserPublic(c, u.ID) { // only users with published content are public
+		userForbidden(c, "rest_user_cannot_view", "Sorry, you are not allowed to list users.")
+		return
 	}
 	restJSON(c, http.StatusOK, api.s.restUser(c, u, ctxName))
 }
@@ -1267,7 +1324,14 @@ func (api *restAPI) createUser(c *gin.Context, r *restRequest) {
 	name, _ := r.Str(c, "name")
 	id, err := s.store.CreateUser(c, store.NewUser{Login: login, Email: email, PasswordHash: hash, DisplayName: name, Role: roles[0], Profile: profile})
 	if err != nil {
-		restErr(c, http.StatusInternalServerError, "rest_user_create", "Error creating new user.")
+		// The same username or address was created between the check above and the insert.
+		if lt, et, _ := s.store.LoginOrEmailTaken(c, login, email); lt {
+			restErr(c, http.StatusBadRequest, "existing_user_login", "Sorry, that username already exists!")
+		} else if et {
+			restErr(c, http.StatusBadRequest, "existing_user_email", "Sorry, that email address is already used!")
+		} else {
+			restErr(c, http.StatusInternalServerError, "rest_user_create", "Error creating new user.")
+		}
 		return
 	}
 	if len(roles) > 1 {
@@ -1414,6 +1478,10 @@ func (s *Server) restMedia(c *gin.Context, a *store.Attachment, ctxName string) 
 		description["raw"] = a.Description
 		caption["raw"] = a.Caption
 	}
+	links := map[string]any{}
+	if a.UploaderID != 0 {
+		links["author"] = []map[string]any{{"embeddable": true, "href": home + "/wp-json/wp/v2/users/" + itoa64(a.UploaderID)}}
+	}
 	out := map[string]any{
 		"id": a.ID, "date": a.CreatedAt.In(loc).Format("2006-01-02T15:04:05"), "date_gmt": gmt(a.CreatedAt),
 		"guid":     guid,
@@ -1425,7 +1493,7 @@ func (s *Server) restMedia(c *gin.Context, a *store.Attachment, ctxName string) 
 		"caption":     caption,
 		"alt_text":    a.Alt, "media_type": mediaType, "mime_type": a.Mime, "media_details": details, "post": nullIntJSON(a.PostID),
 		"source_url": url, "missing_image_sizes": []any{},
-		"_links": restLinks(home+"/wp-json/wp/v2/media/"+itoa64(a.ID), home+"/wp-json/wp/v2/media", nil),
+		"_links": restLinks(home+"/wp-json/wp/v2/media/"+itoa64(a.ID), home+"/wp-json/wp/v2/media", links),
 	}
 	s.golylangMediaREST(c, a, ctxName, out) // pll_i18n in context=edit
 	s.acfgoRESTMedia(c, a, out)             // ACF-Go
@@ -1457,7 +1525,11 @@ func (api *restAPI) registerMedia() {
 				forbidden(c, "rest_forbidden_context", "Sorry, you are not allowed to edit this post.")
 				return
 			}
-			restJSON(c, http.StatusOK, api.s.restMedia(c, a, restContext(c)))
+			item := api.s.restMedia(c, a, restContext(c))
+			if restWantsEmbed(c) {
+				api.embedMedia(c, a, item)
+			}
+			restJSON(c, http.StatusOK, item)
 		},
 		http.MethodPost:   api.updateMedia,
 		http.MethodDelete: api.deleteMedia,
@@ -1599,13 +1671,20 @@ func (api *restAPI) listMedia(c *gin.Context, r *restRequest) {
 		restErr(c, http.StatusInternalServerError, "rest_query_error", err.Error())
 		return
 	}
+	if restPageTooHigh(c, total, per, page) {
+		return
+	}
 	out := []map[string]any{}
 	for _, a := range list {
 		// Memberships: already left out in SQL (ExcludeParentIDs); kept as a safety net.
 		if q.PublicParentsOnly && a.PostID != 0 && s.gmemHidesPost(c, u, a.PostID) {
 			continue
 		}
-		out = append(out, s.restMedia(c, a, restContext(c)))
+		item := s.restMedia(c, a, restContext(c))
+		if restWantsEmbed(c) {
+			api.embedMedia(c, a, item)
+		}
+		out = append(out, item)
 	}
 	paginate(c, total, per, page)
 	restJSON(c, http.StatusOK, out)
@@ -1642,7 +1721,12 @@ func (api *restAPI) uploadMedia(c *gin.Context, r *restRequest) {
 		a, err = s.saveUpload(c, "file", postID)
 	}
 	switch {
-	case errors.Is(err, errUploadEmpty):
+	case errors.Is(err, errUploadEmpty), errors.Is(err, errUploadMissing):
+		if !raw && c.ContentType() != "multipart/form-data" && c.Request.ContentLength != 0 {
+			// A raw body without a file name (WP_REST_Attachments_Controller::upload_from_data).
+			restErr(c, http.StatusBadRequest, "rest_upload_no_content_disposition", "No Content-Disposition supplied.")
+			return
+		}
 		restErr(c, http.StatusBadRequest, "rest_upload_no_data", "No data supplied.")
 		return
 	case errors.Is(err, errUploadTooLarge):

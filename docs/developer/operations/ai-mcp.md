@@ -209,6 +209,14 @@ go to stderr.
 
 Each tool maps to a REST route listed in [Endpoints](../rest-api/endpoints.md); a refused call comes
 back as a tool error with the REST error code (`rest_forbidden`, `rest_scope_forbidden`, …).
+The tools with an open schema (posts, pages, menus, settings, products …) also take fields that the schema does
+not list. A field that had no effect is named in the answer (`Ignored, not a field of this tool: …`, and
+`ignored` in the structured content), so a misspelt one does not pass for a success.
+
+To show a client fewer tools, add groups to the endpoint: `…/wp-json/pursae/v1/mcp?tools=content,media`. The
+groups are the [scopes](../rest-api/authentication.md#application-password-scopes); this narrows the list and
+never adds a tool the credential may not use.
+
 A tool whose schema has `additionalProperties: false` refuses arguments it does not list, and no tool
 but `rest_request` accepts `_method` (it would change the HTTP method of the route). A `rest_request`
 path must be percent-encoded: raw spaces, control bytes (CR/LF) and `#` are refused.

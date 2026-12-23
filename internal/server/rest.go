@@ -4,15 +4,18 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"log"
 	"log/slog"
+	"math"
 	"net/http"
 	"regexp"
 	"slices"
 	"sort"
 	"strconv"
 	"strings"
+	"unicode"
 	"unicode/utf8"
 
 	"github.com/gin-gonic/gin"
@@ -180,18 +183,42 @@ func (r *restRequest) Bool(c *gin.Context, key string) (bool, bool) {
 	return false, false
 }
 
-// IDs reads an id list given as a JSON array, comma list or repeated key[] params.
+// IDs reads an id list given as a JSON array, comma list or repeated key[] params. Items that are not
+// IDs are left out: a filter ignores them. A post write uses idList and refuses them (restPostTerms).
 func (r *restRequest) IDs(c *gin.Context, key string) ([]int64, bool) {
-	var out []int64
-	if v, ok := r.Body[key]; ok {
-		if list, ok := v.([]any); ok {
-			for _, x := range list {
-				if f, ok := x.(float64); ok {
-					out = append(out, int64(f))
-				}
+	ids, sent, _ := r.idList(c, key)
+	return ids, sent
+}
+
+// idList is IDs with the reason why the value is not a list of IDs, or "". Like
+// rest_sanitize_value_from_schema() it takes numbers sent as text (["3"]) and a single value or a comma
+// list where a JSON array is expected (3, "3,4").
+func (r *restRequest) idList(c *gin.Context, key string) (ids []int64, sent bool, problem string) {
+	if v := r.Body[key]; v != nil && v != "" {
+		var items []any
+		switch t := v.(type) {
+		case []any:
+			items = t
+		case float64:
+			items = []any{t}
+		case string:
+			for _, part := range strings.FieldsFunc(t, func(r rune) bool { return r == ',' || unicode.IsSpace(r) }) {
+				items = append(items, part)
 			}
-			return out, true
+		default:
+			return nil, true, key + " is not of type array."
 		}
+		for i, x := range items {
+			id, ok := restInteger(x)
+			if !ok {
+				if problem == "" {
+					problem = fmt.Sprintf("%s[%d] is not of type integer.", key, i)
+				}
+				continue
+			}
+			ids = append(ids, id)
+		}
+		return ids, true, problem
 	}
 	vals := c.QueryArray(key + "[]")
 	if len(vals) == 0 {
@@ -202,12 +229,26 @@ func (r *restRequest) IDs(c *gin.Context, key string) ([]int64, bool) {
 	if len(vals) == 0 {
 		vals = c.PostFormArray(key + "[]")
 	}
-	for _, v := range vals {
+	for i, v := range vals {
 		if n, err := strconv.ParseInt(strings.TrimSpace(v), 10, 64); err == nil {
-			out = append(out, n)
+			ids = append(ids, n)
+		} else if strings.TrimSpace(v) != "" && problem == "" {
+			problem = fmt.Sprintf("%s[%d] is not of type integer.", key, i)
 		}
 	}
-	return out, len(vals) > 0
+	return ids, len(vals) > 0, problem
+}
+
+// restInteger is rest_is_integer(): a whole JSON number, or one sent as text.
+func restInteger(v any) (int64, bool) {
+	switch t := v.(type) {
+	case float64:
+		return int64(t), t == math.Trunc(t) && math.Abs(t) <= 1<<53
+	case string:
+		n, err := strconv.ParseInt(strings.TrimSpace(t), 10, 64)
+		return n, err == nil
+	}
+	return 0, false
 }
 
 type restAPI struct {
@@ -351,12 +392,47 @@ func restCurrent(c *gin.Context) *store.User {
 }
 
 // serve dispatches /wp-json/* and ?rest_route=.
+// findRoute is the core route that serves a path, with its matched groups; nil when there is none or its
+// built-in plugin is off.
+func (api *restAPI) findRoute(route string) (*restRoute, []string) {
+	s, builderOn := api.s, api.s.wbOn()
+	for _, r := range append(api.routes[:len(api.routes):len(api.routes)], api.acfgoTypeRoutes()...) {
+		if (!builderOn && r.Namespace == webbuilder.RESTNamespace) || s.gontactRESTHidden(r.Namespace) || (r.Namespace == pllRESTNamespace && !s.golylangOn()) || s.gooikeRESTHidden(r.Namespace) || s.pixelRESTHidden(r.Namespace) || s.forumRESTHidden(r.Namespace) {
+			continue
+		}
+		if m := r.re.FindStringSubmatch(route); m != nil {
+			return r, m
+		}
+	}
+	return nil, nil
+}
+
+// handler is the route's handler for a method, or nil. PATCH, PUT and HEAD fall back to PUT, POST and GET.
+func (r *restRoute) handler(method string) restHandler {
+	for {
+		if h, ok := r.Methods[method]; ok {
+			return h
+		}
+		switch method {
+		case http.MethodPatch:
+			method = http.MethodPut
+		case http.MethodPut:
+			method = http.MethodPost
+		case http.MethodHead:
+			method = http.MethodGet
+		default:
+			return nil
+		}
+	}
+}
+
 func (api *restAPI) serve(c *gin.Context, route string) {
 	s := api.s
 	c.Header("Access-Control-Expose-Headers", "X-WP-Total, X-WP-TotalPages, Link")
 	c.Header("Access-Control-Allow-Headers", "Authorization, X-WP-Nonce, Content-Disposition, Content-MD5, Content-Type")
 	c.Header("X-Content-Type-Options", "nosniff")
 	c.Header("Link", `<`+s.links(c).HomeURL("/wp-json/")+`>; rel="https://api.w.org/"`)
+	c.Set(restHomeKey, strings.TrimSuffix(s.links(c).Home, "/"))
 
 	// Method override is POST-only. A GET ?_method=DELETE (or a GET carrying
 	// X-HTTP-Method-Override) must stay a GET: otherwise a link or an <img> can
@@ -410,15 +486,7 @@ func (api *restAPI) serve(c *gin.Context, route string) {
 			map[string]any{"required_scope": appScopeForRoute(route), "scopes": restScopes(c)})
 		return
 	}
-	builderOn := s.wbOn()
-	for _, r := range append(api.routes[:len(api.routes):len(api.routes)], api.acfgoTypeRoutes()...) {
-		if (!builderOn && r.Namespace == webbuilder.RESTNamespace) || s.gontactRESTHidden(r.Namespace) || (r.Namespace == pllRESTNamespace && !s.golylangOn()) || s.gooikeRESTHidden(r.Namespace) || s.pixelRESTHidden(r.Namespace) || s.forumRESTHidden(r.Namespace) {
-			continue
-		}
-		m := r.re.FindStringSubmatch(route)
-		if m == nil {
-			continue
-		}
+	if r, m := api.findRoute(route); r != nil {
 		req := &restRequest{Params: map[string]string{}, Method: method}
 		for i, name := range r.re.SubexpNames() {
 			if name != "" {
@@ -429,17 +497,8 @@ func (api *restAPI) serve(c *gin.Context, route string) {
 			api.options(c, r)
 			return
 		}
-		h, ok := r.Methods[method]
-		if !ok && method == http.MethodPatch {
-			h, ok = r.Methods[http.MethodPut]
-		}
-		if !ok && method == http.MethodPut {
-			h, ok = r.Methods[http.MethodPost]
-		}
-		if !ok && method == http.MethodHead {
-			h, ok = r.Methods[http.MethodGet]
-		}
-		if !ok {
+		h := r.handler(method)
+		if h == nil {
 			restErr(c, http.StatusNotFound, "rest_no_route", "No route was found matching the URL and request method.")
 			return
 		}
@@ -623,6 +682,10 @@ func (api *restAPI) options(c *gin.Context, r *restRoute) {
 	for m := range r.Methods {
 		endpoints = append(endpoints, map[string]any{"methods": []string{m}, "args": map[string]any{}})
 	}
+	if r.Pattern == "/batch/v1" {
+		c.JSON(http.StatusOK, batchOptions())
+		return
+	}
 	c.JSON(http.StatusOK, map[string]any{"namespace": r.Namespace, "methods": methods, "endpoints": endpoints})
 }
 
@@ -796,11 +859,12 @@ func paginate(c *gin.Context, total, perPage, page int) {
 	c.Header("X-WP-TotalPages", strconv.Itoa(pages))
 	var links []string
 	u := *c.Request.URL
+	home := c.GetString(restHomeKey) // absolute, as in WordPress: a client follows the header as it is
 	mk := func(p int) string {
 		q := u.Query()
 		q.Set("page", strconv.Itoa(p))
 		u.RawQuery = q.Encode()
-		return "<" + u.String() + ">"
+		return "<" + home + u.RequestURI() + ">"
 	}
 	if page > 1 {
 		links = append(links, mk(page-1)+`; rel="prev"`)
@@ -811,6 +875,19 @@ func paginate(c *gin.Context, total, perPage, page int) {
 	if len(links) > 0 {
 		c.Header("Link", strings.Join(links, ", "))
 	}
+}
+
+// restHomeKey is the gin key with the site address the Link headers start with (paginate).
+const restHomeKey = "wpgo.rest.home"
+
+// restPageTooHigh answers 400 rest_post_invalid_page_number for a page after the last one, as
+// WP_REST_Posts_Controller does for posts, pages and media. An empty collection answers [].
+func restPageTooHigh(c *gin.Context, total, perPage, page int) bool {
+	if total == 0 || perPage <= 0 || page <= (total+perPage-1)/perPage {
+		return false
+	}
+	restErr(c, http.StatusBadRequest, "rest_post_invalid_page_number", "The page number requested is larger than the number of pages available.")
+	return true
 }
 
 // pageArgs reads page/per_page with WordPress' bounds; per_page=-1 (editor fetch-all) is capped at 100 per page.

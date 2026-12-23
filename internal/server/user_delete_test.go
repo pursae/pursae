@@ -47,7 +47,11 @@ func mcpTestClient(t *testing.T, rest *restClient, body map[string]any) func(too
 		if err := json.Unmarshal(raw, &out); err != nil || out.Error != nil || len(out.Result.Content) == 0 {
 			t.Fatalf("%s: %s", tool, raw)
 		}
-		return out.Result.Content[0].Text, out.Result.IsError
+		var texts []string
+		for _, x := range out.Result.Content {
+			texts = append(texts, x.Text)
+		}
+		return strings.Join(texts, "\n"), out.Result.IsError
 	}
 }
 

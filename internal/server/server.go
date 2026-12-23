@@ -283,7 +283,7 @@ func (s *Server) routes() *gin.Engine {
 		s.trustedNets = nil
 	} else {
 		s.trustedNets, _ = trustedProxyNets(s.cfg.TrustedProxies) // parsed the same way, so it cannot fail here
-		if strings.TrimSpace(s.cfg.TrustedProxies) == "" && strings.HasPrefix(s.cfg.SiteURL, "https://") {
+		if strings.TrimSpace(s.cfg.TrustedProxies) == "" && s.cfg.SiteURL != "" && !isLocalHost(hostOf(s.cfg.SiteURL)) {
 			log.Printf("wpgo: PURSAE_TRUSTED_PROXIES is not set: X-Forwarded-For is believed from loopback and private networks; " +
 				"set it to your proxy's address, or \"none\" (docs: operations/reverse-proxy-and-tls)")
 		}

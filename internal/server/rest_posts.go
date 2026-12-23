@@ -3,7 +3,9 @@ package server
 import (
 	"context"
 	"errors"
+	"maps"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -91,7 +93,8 @@ func (s *Server) restPost(c *gin.Context, p *store.Post, ctxName string) map[str
 	rendered := ""
 	protected := p.Password != ""
 	canEdit := u.Can("edit_post", p)
-	if !protected || canEdit {
+	canRead := canEdit || !protected || restPostUnlocked(c, p) // the caller sent the post's password
+	if canRead {
 		rendered = blocks.Render(withRender(c.Request.Context(), rc), p.Content)
 		if !blocks.HasBlocks(p.Content) {
 			rendered = wp.Autop(p.Content)
@@ -101,7 +104,7 @@ func (s *Server) restPost(c *gin.Context, p *store.Post, ctxName string) map[str
 	if excerpt == "" {
 		excerpt = wp.TrimWords(stripBlocks(p.Content), 55, " [&hellip;]")
 	}
-	if protected && !canEdit {
+	if !canRead {
 		excerpt = "" // the first words of a password-protected post are as private as the rest of it
 	}
 	restricted := false // Goocommerce Memberships hid (part of) the content from this caller
@@ -112,7 +115,7 @@ func (s *Server) restPost(c *gin.Context, p *store.Post, ctxName string) map[str
 	}
 	// Password-protected posts must not leak the note text or custom fields to callers
 	// who cannot edit the post (public view, or an edit-context collection of someone else's post).
-	hideProtected := protected && !canEdit
+	hideProtected := !canRead
 	// Members-only posts keep their custom fields and footnotes from non-members like their body.
 	hideFields := hideProtected || (!canEdit && s.gmemHidesPost(c.Request.Context(), u, p.ID))
 	date := p.Date().In(loc)
@@ -359,6 +362,10 @@ func (api *restAPI) getPost(c *gin.Context, r *restRequest, typ string) {
 		restErr(c, http.StatusForbidden, "rest_forbidden_context", "Sorry, you are not allowed to edit this post.")
 		return
 	}
+	if pw := c.Query("password"); pw != "" && p.Password != "" && !api.s.restPostPassword(c, p, pw) {
+		restErr(c, http.StatusForbidden, "rest_post_incorrect_password", "Incorrect post password.")
+		return
+	}
 	item := api.s.restPost(c, p, ctxName)
 	if _, ok := c.GetQuery("_embed"); ok {
 		item = api.embedPost(c, p, item)
@@ -508,6 +515,9 @@ func (api *restAPI) listPosts(c *gin.Context, r *restRequest, typ string) {
 		ctx = context.WithValue(ctx, restRevisionCountsKey{}, revs)
 	}
 	c.Request = c.Request.WithContext(ctx)
+	if restPageTooHigh(c, total, per, page) {
+		return
+	}
 	out := []map[string]any{}
 	_, embed := c.GetQuery("_embed")
 	for _, p := range posts {
@@ -596,6 +606,52 @@ func restCollectionFilters(c *gin.Context, r *restRequest, loc *time.Location, q
 	return true
 }
 
+// restPostTaxonomies are the taxonomy fields of a wp/v2 post type's writes: REST field → taxonomy.
+func restPostTaxonomies(typ string) map[string]string {
+	switch typ {
+	case "post":
+		return map[string]string{"categories": "category", "tags": "post_tag"}
+	case "wp_block":
+		return map[string]string{"wp_pattern_category": "wp_pattern_category"}
+	}
+	return nil
+}
+
+// restPostTerms reads the taxonomy fields of a post write as taxonomy → term IDs, before anything is
+// stored. The list replaces the post's terms, so a value that is not a list of IDs is a 400
+// rest_invalid_param and not an empty list, which would take the post's terms away. IDs that no longer
+// exist are skipped, as in WordPress; a list in which none exists is refused for the same reason.
+func (api *restAPI) restPostTerms(c *gin.Context, r *restRequest, typ string) (map[string][]int64, bool) {
+	out, bad := map[string][]int64{}, map[string]string{}
+	for field, tax := range restPostTaxonomies(typ) {
+		ids, sent, problem := r.idList(c, field)
+		if !sent {
+			continue
+		}
+		if problem == "" && len(ids) > 0 {
+			var known int
+			if err := api.s.store.Pool.QueryRow(c, `SELECT count(*) FROM terms WHERE taxonomy = $1 AND id = ANY($2)`, tax, ids).Scan(&known); err != nil {
+				restErr(c, http.StatusInternalServerError, "rest_query_error", err.Error())
+				return nil, false
+			}
+			if known == 0 {
+				problem = "None of these terms exists."
+			}
+		}
+		if problem != "" {
+			bad[field] = problem
+			continue
+		}
+		out[tax] = ids
+	}
+	if len(bad) > 0 {
+		names := slices.Sorted(maps.Keys(bad))
+		restErr(c, http.StatusBadRequest, "rest_invalid_param", "Invalid parameter(s): "+strings.Join(names, ", "), map[string]any{"params": bad})
+		return nil, false
+	}
+	return out, true
+}
+
 // savePost creates or updates a post (POST /posts, PUT /posts/{id}).
 func (api *restAPI) savePost(c *gin.Context, r *restRequest, typ string, id int64) {
 	s := api.s
@@ -626,6 +682,10 @@ func (api *restAPI) savePost(c *gin.Context, r *restRequest, typ string, id int6
 		}
 	}
 	wasPublished := p.Status == "publish" || p.Status == "private" || p.Status == "future"
+	terms, ok := api.restPostTerms(c, r, typ)
+	if !ok {
+		return
+	}
 
 	if v, ok := r.Str(c, "title"); ok {
 		p.Title = v
@@ -788,21 +848,11 @@ func (api *restAPI) savePost(c *gin.Context, r *restRequest, typ string, id int6
 		return
 	}
 	s.acfgoRESTSave(c, r.Body, p) // ACF-Go
-	if ids, ok := r.IDs(c, "wp_pattern_category"); ok && typ == "wp_block" {
-		_ = s.store.SetPostTerms(c, p.ID, "wp_pattern_category", ids)
+	if ids, sent := terms["category"]; typ == "post" && (isNew || sent) && len(ids) == 0 {
+		terms["category"] = []int64{int64(s.settings.Int("default_category"))}
 	}
-	if typ == "post" {
-		if ids, ok := r.IDs(c, "categories"); ok {
-			if len(ids) == 0 {
-				ids = []int64{int64(s.settings.Int("default_category"))}
-			}
-			_ = s.store.SetPostTerms(c, p.ID, "category", ids)
-		} else if isNew {
-			_ = s.store.SetPostTerms(c, p.ID, "category", []int64{int64(s.settings.Int("default_category"))})
-		}
-		if ids, ok := r.IDs(c, "tags"); ok {
-			_ = s.store.SetPostTerms(c, p.ID, "post_tag", ids)
-		}
+	for tax, ids := range terms {
+		_ = s.store.SetPostTerms(c, p.ID, tax, ids)
 	}
 	// Drop the autosave once the post itself is saved.
 	_, _ = s.store.Pool.Exec(c, `DELETE FROM post_revisions WHERE post_id = $1 AND is_autosave AND author_id = $2`, p.ID, u.ID)

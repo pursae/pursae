@@ -10,10 +10,12 @@ import (
 	"encoding/json"
 	"errors"
 	"html"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -740,22 +742,34 @@ func (api *restAPI) batch(c *gin.Context, r *restRequest) {
 		restErr(c, http.StatusBadRequest, "rest_invalid_param", "Invalid parameter(s): requests", map[string]any{"params": map[string]string{"requests": "requests must contain at most 25 items."}})
 		return
 	}
+	switch v, _ := r.Body["validation"].(string); v {
+	case "", "normal":
+	case "require-all-validate":
+		// WP_REST_Server::serve_batch_request_v1(): one item that cannot be valid, and nothing runs.
+		problems, failed := make([]any, len(list)), false
+		for i, item := range list {
+			if e, status := api.batchProblem(c, item); e != nil {
+				problems[i], failed = map[string]any{"body": e, "status": status, "headers": map[string]string{}}, true
+			}
+		}
+		if failed {
+			restJSON(c, http.StatusMultiStatus, map[string]any{"failed": "validation", "responses": problems})
+			return
+		}
+	default:
+		restErr(c, http.StatusBadRequest, "rest_invalid_param", "Invalid parameter(s): validation",
+			map[string]any{"params": map[string]string{"validation": "validation is not one of require-all-validate and normal."}})
+		return
+	}
 	responses := []any{}
 	for _, item := range list {
-		m, _ := item.(map[string]any)
-		method, _ := m["method"].(string)
-		if method == "" {
-			method = http.MethodPost
-		}
-		method = strings.ToUpper(method)
-		path, _ := m["path"].(string)
+		m, method, path := batchItem(item)
 		var body []byte
 		if b, ok := m["body"]; ok && b != nil {
 			body, _ = json.Marshal(b)
 		}
 		var req *http.Request
-		if strings.HasPrefix(path, "/") && !batchRoute(path) &&
-			(method == http.MethodPost || method == http.MethodPut || method == http.MethodPatch || method == http.MethodDelete) {
+		if batchAllowed(method, path) {
 			// The router trims slashes, so "//batch/v1" must be caught here as well (batchRoute).
 			path = "/" + strings.TrimLeft(path, "/")
 			req, _ = http.NewRequestWithContext(context.WithValue(c.Request.Context(), restBatchCtxKey{}, true),
@@ -814,6 +828,88 @@ func (api *restAPI) batch(c *gin.Context, r *restRequest) {
 		responses = append(responses, map[string]any{"body": out, "status": rec.Code, "headers": headers})
 	}
 	restJSON(c, http.StatusMultiStatus, map[string]any{"responses": responses})
+}
+
+// batchItem is one entry of requests: its method (POST by default) and path.
+func batchItem(item any) (m map[string]any, method, path string) {
+	m, _ = item.(map[string]any)
+	method, _ = m["method"].(string)
+	if method == "" {
+		method = http.MethodPost
+	}
+	path, _ = m["path"].(string)
+	return m, strings.ToUpper(method), path
+}
+
+// batchAllowed reports whether a batch may hold the request: a write, and not a batch itself.
+func batchAllowed(method, path string) bool {
+	return strings.HasPrefix(path, "/") && !batchRoute(path) &&
+		(method == http.MethodPost || method == http.MethodPut || method == http.MethodPatch || method == http.MethodDelete)
+}
+
+// batchRequired are the parameters a create needs, by route: what a batch can refuse before it runs.
+var batchRequired = map[string][]string{
+	"/wp/v2/categories": {"name"}, "/wp/v2/tags": {"name"}, "/wp/v2/menus": {"name"},
+	"/wp/v2/users": {"username", "email", "password"},
+}
+
+// batchProblem is what makes an item of a batch invalid before it runs, as WordPress' has_valid_params()
+// sees it: no such route or method, a body that is not an object, a missing required parameter, or a list
+// of terms that is not one. Permissions and the rest are decided when the item runs.
+func (api *restAPI) batchProblem(c *gin.Context, item any) (*restError, int) {
+	fail := func(status int, code, msg string, data map[string]any) (*restError, int) {
+		if data == nil {
+			data = map[string]any{}
+		}
+		data["status"] = status
+		return &restError{Code: code, Message: msg, Data: data}, status
+	}
+	m, method, path := batchItem(item)
+	if !batchAllowed(method, path) {
+		return fail(http.StatusBadRequest, "rest_batch_not_allowed", "The requested route does not support batch requests.", nil)
+	}
+	u, err := url.Parse("/" + strings.TrimLeft(path, "/"))
+	if err != nil {
+		return fail(http.StatusBadRequest, "parse_path_failed", "Could not parse the path.", nil)
+	}
+	route := "/" + strings.Trim(u.Path, "/")
+	r, _ := api.findRoute(route)
+	if r == nil {
+		if s := api.s; s.plugins != nil && s.plugins.rt != nil {
+			if _, pr, _, ok := s.plugins.rt.FindRestRoute(route); ok && pr.Allows(method) {
+				return nil, 0 // a plugin checks its own parameters
+			}
+		}
+		return fail(http.StatusNotFound, "rest_no_route", "No route was found matching the URL and request method.", nil)
+	}
+	if r.handler(method) == nil {
+		return fail(http.StatusNotFound, "rest_no_route", "No route was found matching the URL and request method.", nil)
+	}
+	body, isObj := m["body"].(map[string]any)
+	if m["body"] != nil && !isObj {
+		return fail(http.StatusBadRequest, "rest_invalid_param", "Invalid parameter(s): body", map[string]any{"params": map[string]string{"body": "body is not of type object."}})
+	}
+	if method == http.MethodPost {
+		var missing []string
+		for _, k := range batchRequired[route] {
+			if v, sent := body[k]; (!sent || v == nil) && !u.Query().Has(k) {
+				missing = append(missing, k)
+			}
+		}
+		if len(missing) > 0 {
+			return fail(http.StatusBadRequest, "rest_missing_callback_param", "Missing parameter(s): "+strings.Join(missing, ", "), map[string]any{"params": missing})
+		}
+	}
+	bad := map[string]string{}
+	for _, k := range []string{"categories", "tags"} {
+		if _, _, problem := (&restRequest{Body: body}).idList(c, k); problem != "" && strings.HasPrefix(route, "/wp/v2/posts") {
+			bad[k] = problem
+		}
+	}
+	if len(bad) > 0 {
+		return fail(http.StatusBadRequest, "rest_invalid_param", "Invalid parameter(s): "+strings.Join(slices.Sorted(maps.Keys(bad)), ", "), map[string]any{"params": bad})
+	}
+	return nil, 0
 }
 
 // restBatchCtxKey marks the context of a batch sub-request, so batch/v1 refuses to run nested.

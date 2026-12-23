@@ -194,7 +194,7 @@ null for a deleted account. Dates are RFC 3339 UTC. A page past the last one is 
 | Route | Methods | Notes |
 |-------|---------|-------|
 | `/` (`/wp-json/`) | GET | the index: site info, namespaces, every route with its methods |
-| `/batch/v1` | POST | up to 25 requests in one call; a sub-request cannot be another batch |
+| `/batch/v1` | POST | up to 25 requests in one call; a sub-request cannot be another batch. With `"validation": "require-all-validate"` nothing runs when one item has no route, lacks a required parameter or sends a list of terms that is not one: the answer is `{"failed": "validation", "responses": [null, {…}]}` |
 | `/oembed/1.0/embed` | GET | Pursae as an oEmbed provider: `url=` (a post or page of this site), `format=json\|xml`, `maxwidth` (200–600); 404 `oembed_invalid_url` otherwise. Public |
 | `/oembed/1.0/proxy` | GET | `url=` — fetches the provider's oEmbed for the editor (`edit_posts`) |
 | `/wp-block-editor/v1/navigation-fallback` | GET | the navigation block's fallback menu (needs `edit_theme_options` and `edit_posts`): the most recently published `wp_navigation` post; without one, it creates one from the classic menu (the `primary` location's, else the menu with the slug `primary`, else the newest), else a page list menu titled "Navigation". Answers `{id}`; `?_embed` adds the post under `_embedded.self` |
