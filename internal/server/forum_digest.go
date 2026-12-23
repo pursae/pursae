@@ -103,7 +103,7 @@ func (s *Server) forumWeeklyDigest(ctx context.Context, now time.Time) error {
 func (s *Server) forumDigestMembers(ctx context.Context, after int64) ([]int64, error) {
 	rows, err := s.store.Pool.Query(ctx, `SELECT u.id FROM users u WHERE u.id > $1 AND u.email <> ''
 		AND u.meta->>'`+forumUMetaDigest+`' = 'true' AND coalesce(u.meta->>'`+forumUMetaUnverified+`','') <> 'true' AND NOT `+forumSQLBlocked+`
-		ORDER BY u.id LIMIT `+strconv.Itoa(forumDigestBatch), after)
+		ORDER BY u.id LIMIT $2`, after, forumDigestBatch)
 	if err != nil {
 		return nil, err
 	}
@@ -270,9 +270,9 @@ func (s *Server) forumOneClickUnsub(c *gin.Context) {
 // forumWaiting counts the posts that wait for a moderator: held for approval, and reported by members.
 func (s *Server) forumWaiting(ctx context.Context) (pending, reported int) {
 	if err := s.store.Pool.QueryRow(ctx, `SELECT
-		(SELECT count(*) FROM posts p WHERE p.type IN ('topic','reply') AND `+forumAdminViewSQL("pending")+`),
+		(SELECT count(*) FROM posts p WHERE p.type IN ('topic','reply') AND `+forumPendingSQL()+`),
 		(SELECT count(*) FROM posts p WHERE p.id IN (SELECT post_id FROM forum_reports WHERE status = 'open') AND p.type IN ('topic','reply')
-			AND `+forumAdminViewSQL("reported")+`)`).Scan(&pending, &reported); err != nil {
+			AND `+forumReportedSQL()+`)`).Scan(&pending, &reported); err != nil {
 		log.Printf("forum: count the moderation queue: %v", err)
 	}
 	return pending, reported
@@ -309,8 +309,8 @@ func (s *Server) forumModMail(ctx context.Context) error {
 	rows, err := s.store.Pool.Query(ctx, `SELECT p.type, coalesce(nullif(p.title,''), t.title, ''), p.status,
 			coalesce(nullif(btrim(u.display_name),''), u.login, '')
 		FROM posts p LEFT JOIN posts t ON t.id = p.parent_id AND p.type = 'reply' LEFT JOIN users u ON u.id = p.author_id
-		WHERE p.type IN ('topic','reply') AND ((`+forumAdminViewSQL("pending")+`) OR (`+forumAdminViewSQL("reported")+`))
-		ORDER BY p.created_at DESC, p.id DESC LIMIT `+strconv.Itoa(forumModMailTopics))
+		WHERE p.type IN ('topic','reply') AND ((`+forumPendingSQL()+`) OR (`+forumReportedSQL()+`))
+		ORDER BY p.created_at DESC, p.id DESC LIMIT $1`, forumModMailTopics)
 	if err != nil {
 		return err
 	}
@@ -328,7 +328,7 @@ func (s *Server) forumModMail(ctx context.Context) error {
 	if err := rows.Err(); err != nil {
 		return err
 	}
-	to, err := s.store.Pool.Query(ctx, `SELECT u.id FROM users u WHERE u.email <> '' AND `+forumSQLModerator+` ORDER BY u.id LIMIT `+strconv.Itoa(forumModMailMax))
+	to, err := s.store.Pool.Query(ctx, `SELECT u.id FROM users u WHERE u.email <> '' AND `+forumSQLModerator+` ORDER BY u.id LIMIT $1`, forumModMailMax)
 	if err != nil {
 		return err
 	}

@@ -542,16 +542,25 @@ var forumAdminViews = []struct{ Key, Label string }{
 func forumAdminViewSQL(view string) string {
 	switch view {
 	case "pending":
-		return "p.status = 'pending' AND " + forumNotSpam("p")
+		return forumPendingSQL()
 	case "spam":
 		return "p.status = 'trash' AND coalesce(p.meta->>'" + forumMetaSpam + "','') = 'true'"
 	case "trash":
 		return "p.status = 'trash' AND " + forumNotSpam("p")
-	case "reported": // v0.2.5: members reported it and no moderator has dealt with it yet
-		return "p.status IN ('publish','pending') AND " + forumNotSpam("p") +
-			" AND EXISTS (SELECT 1 FROM forum_reports fr WHERE fr.post_id = p.id AND fr.status = 'open')"
+	case "reported":
+		return forumReportedSQL()
 	}
 	return "p.status IN ('publish','pending') AND " + forumNotSpam("p")
+}
+
+// forumPendingSQL is the condition of a post (alias p) that is held for approval.
+func forumPendingSQL() string { return "p.status = 'pending' AND " + forumNotSpam("p") }
+
+// forumReportedSQL is the condition of a post (alias p) that members reported and no moderator has dealt
+// with yet (v0.2.5).
+func forumReportedSQL() string {
+	return "p.status IN ('publish','pending') AND " + forumNotSpam("p") +
+		" AND EXISTS (SELECT 1 FROM forum_reports fr WHERE fr.post_id = p.id AND fr.status = 'open')"
 }
 
 // forumAdminBulk are the bulk actions offered in each filter.

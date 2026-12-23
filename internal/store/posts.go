@@ -1171,13 +1171,11 @@ func (s *Store) PublishedBySlug(ctx context.Context, types []string, slug string
 // PagesBySlugOrOld returns the pages below one of the parents whose slug is, or once was, slug (at most
 // ten); pages with the slug now win over pages that had it. With published only published pages count.
 func (s *Store) PagesBySlugOrOld(ctx context.Context, parents []int64, slug string, published bool) ([]int64, error) {
-	status := ` AND slug <> '' AND status NOT IN ('auto-draft','trash')` // the terms of posts_type_parent_slug_lookup
-	if published {
-		status += ` AND status = 'publish'`
-	}
+	// slug <> '' and the status list are the terms of the partial index posts_type_parent_slug_lookup.
 	var out []int64
 	for _, parent := range parents {
-		now, err := s.ids(ctx, `SELECT id FROM posts WHERE type = 'page' AND coalesce(parent_id,0) = $1 AND slug = $2`+status+` LIMIT 10`, parent, slug)
+		now, err := s.ids(ctx, `SELECT id FROM posts WHERE type = 'page' AND coalesce(parent_id,0) = $1 AND slug = $2
+			AND slug <> '' AND status NOT IN ('auto-draft','trash') AND (status = 'publish' OR NOT $3::boolean) LIMIT 10`, parent, slug, published)
 		if err != nil {
 			return nil, err
 		}
@@ -1188,8 +1186,9 @@ func (s *Store) PagesBySlugOrOld(ctx context.Context, parents []int64, slug stri
 	}
 	probe, _ := json.Marshal(map[string]any{OldSlugMeta: []string{slug}})
 	for _, parent := range parents {
-		old, err := s.ids(ctx, `SELECT id FROM posts WHERE type = 'page' AND meta ? '_wp_old_slug' AND meta @> $3::jsonb AND coalesce(parent_id,0) = $1 AND slug <> $2`+status+` LIMIT 10`,
-			parent, slug, string(probe))
+		old, err := s.ids(ctx, `SELECT id FROM posts WHERE type = 'page' AND meta ? '_wp_old_slug' AND meta @> $3::jsonb AND coalesce(parent_id,0) = $1 AND slug <> $2
+			AND slug <> '' AND status NOT IN ('auto-draft','trash') AND (status = 'publish' OR NOT $4::boolean) LIMIT 10`,
+			parent, slug, string(probe), published)
 		if err != nil {
 			return nil, err
 		}

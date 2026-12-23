@@ -264,7 +264,17 @@ func (s *Server) demoChanges(ctx context.Context, slug string, rec *demoRecord) 
 
 // demoUnmark makes an imported item the site's own: a later import or removal does not touch it.
 func (s *Server) demoUnmark(ctx context.Context, table string, id int64) error {
-	_, err := s.store.Pool.Exec(ctx, `UPDATE `+table+` SET meta = meta - '`+demoMetaKey+`' - '`+demoMetaRef+`' WHERE id = $1`, id)
+	var err error
+	switch table {
+	case "posts":
+		_, err = s.store.Pool.Exec(ctx, `UPDATE posts SET meta = meta - '`+demoMetaKey+`' - '`+demoMetaRef+`' WHERE id = $1`, id)
+	case "media":
+		_, err = s.store.Pool.Exec(ctx, `UPDATE media SET meta = meta - '`+demoMetaKey+`' - '`+demoMetaRef+`' WHERE id = $1`, id)
+	case "terms":
+		_, err = s.store.Pool.Exec(ctx, `UPDATE terms SET meta = meta - '`+demoMetaKey+`' - '`+demoMetaRef+`' WHERE id = $1`, id)
+	default:
+		err = fmt.Errorf("demo: no imported items in %q", table)
+	}
 	return err
 }
 

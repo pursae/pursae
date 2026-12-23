@@ -122,7 +122,9 @@ var (
 // (backup_content.go; the tables are the kind's, checked against the schema by bmgrTableRef).
 // Another: search-replace reads the serialized values of each text column (cli_search_replace.go; tables and
 // columns come from the catalog, like its other statements).
-const corpusMaxDynamic = 179
+// Another: Store.OwnLanguage narrows the posts found for an old address to the request's language
+// (QueryFilter, like the other statements it is part of).
+const corpusMaxDynamic = 180
 
 // corpusExpected lists statements that fail to prepare on a fresh schema on purpose, each with its
 // reason. An entry that no longer matches a failure fails the test, so the list stays exact.
