@@ -76,7 +76,7 @@ func (s *Server) aiAccessSkillZip(c *gin.Context) {
 	c.Data(http.StatusOK, "application/zip", buf.Bytes())
 }
 
-// Tools › AI Access is the admin side of the MCP server (mcp.go): how to connect an AI tool, every
+// Connect AI is the admin side of the MCP server (mcp.go): how to connect an AI tool, every
 // OAuth grant on the site with Revoke (each user also sees their own on the profile), and the
 // activity log of tool calls that wrote (mcp_audit.go), filterable by tool and client.
 

@@ -33,6 +33,7 @@ jobs:
           --health-cmd "pg_isready -U wpgo -d wpgo"
           --health-interval 2s --health-timeout 3s --health-retries 30
     env:
+      PURSAE_TEST_PACKAGES: "1"
       CGO_ENABLED: "0"
       PURSAE_TEST_ADMIN_DB: postgres://wpgo:wpgo@localhost:5432/wpgo?sslmode=disable
       PURSAE_TEST_DB: postgres://wpgo:wpgo@localhost:5432/wpgo_test?sslmode=disable
@@ -64,6 +65,10 @@ jobs:
           for d in examples/plugins/*/; do
             if [ -f "$d/plugin.json" ]; then go build -buildmode=c-shared -o /dev/null "./$d"; fi
           done
+      # Signed packages for the plugin, Manager and update tests, which must not skip here
+      # (PURSAE_TEST_PACKAGES).
+      - name: example plugin packages
+        run: tools/build-plugins.sh
       # TestBackupPgDumpRoundTrip runs the documented pg_dump / pg_restore backup. The runner's own
       # client may be older than the service's server, so wrappers run the tools of the service
       # container itself (stdin/stdout only, the test passes no files).
@@ -89,6 +94,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
+      PURSAE_TEST_PACKAGES: "1"
       CGO_ENABLED: "0"
       PURSAE_TEST_DIALECT: sqlite
     steps:
@@ -96,6 +102,8 @@ jobs:
       - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
+      - name: example plugin packages
+        run: tools/build-plugins.sh
       - name: test
         run: go test ./... -p 1 -count=1 -timeout 55m
 

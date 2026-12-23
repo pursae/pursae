@@ -426,7 +426,7 @@ func (s *Server) routes() *gin.Engine {
 	admin.GET("/site-health", s.siteHealth)
 	admin.GET("/scheduled-actions", s.scheduledActionsScreen)
 	admin.POST("/scheduled-actions", s.scheduledActionsScreen)
-	admin.GET("/ai-access", s.aiAccessScreen) // Tools › AI Access: connect, grants, MCP activity (admin_ai_activity.go)
+	admin.GET("/ai-access", s.aiAccessScreen) // Connect AI: connect, grants, MCP activity (admin_ai_activity.go)
 	admin.POST("/ai-access", s.aiAccessScreen)
 	admin.GET("/export", s.exportScreen)
 	admin.GET("/theme-editor", s.themeEditor)

@@ -6,7 +6,10 @@ section: rest-api
 ---
 
 Requests without credentials are **anonymous**: they can read public content (published posts,
-pages, media, terms, public user profiles, comments) and nothing else.
+pages, media, terms, comments) and nothing else. User accounts are not public by default, unlike in
+WordPress: `/wp/v2/users` answers 401 `rest_user_cannot_view` to visitors until the server runs with
+`PURSAE_EXPOSE_USERS=1`. The author of a published post stays readable with `?_embed=author`, since the
+site shows it next to the post.
 
 ## Cookie and nonce (browser clients)
 

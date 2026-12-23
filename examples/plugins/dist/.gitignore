@@ -1,5 +1,6 @@
 # Build output of tools/build-plugins.sh.
-# dev-key.* is a DEVELOPMENT signing key; never commit or trust it in production.
+# dev-key.* is a DEVELOPMENT signing key pair, made on each machine; never commit or trust it in production.
 *.zip
 dev-key.key
+dev-key.pub
 .wpgo-pkg

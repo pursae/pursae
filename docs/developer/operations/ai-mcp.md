@@ -28,8 +28,9 @@ Application Password.
 
 ## Quick start: one click in the admin
 
-**Tools › AI Access › Connect Claude in one step** creates an Application Password with your full
-permissions and shows, once:
+**Connect AI** in the admin menu lists the AI apps. **Create my AI key** makes a message to paste into any
+AI chat; **Connect** next to an app gives the line or the address that app wants. **For developers** further
+down creates an Application Password with your full permissions and shows, once:
 
 - the `claude mcp add --transport http pursae <endpoint> --header "Authorization: Basic …"` command
   for Claude Code (the tools load in new sessions);
@@ -289,7 +290,7 @@ front page, menus, SEO, cache → report), **`add_page`** `{page, brief}` and **
 
 ### Site-builder skill and harness
 
-`skills/pursae-site-builder` (in the repository; downloadable from Tools › AI Access; also served as
+`skills/pursae-site-builder` (in the repository; downloadable from Connect AI; also served as
 `pursae-skill://pursae-site-builder/…` resources) is an agent skill with the same playbooks per site type,
 a section cheat sheet and `scripts/pursae_mcp.py`, a standard-library Python harness that speaks to the
 endpoint without an MCP client — useful in a session that is already running, in CI and for smoke tests:
@@ -307,7 +308,7 @@ python3 scripts/pursae_mcp.py import-html design.html method=exact title="Home" 
 
 ## Safety
 
-- Every tool call that writes is logged (time, user, OAuth application or Application Password name, tool, route, status; no bodies or query strings) and kept for 90 days. Read it with `ai_activity`, `GET /pursae/v1/mcp/activity` or the admin screen **Tools › AI Access** (`/wp-admin/ai-access`, `manage_options`), which also shows the endpoint and ready client configs, lists every OAuth grant on the site with Revoke, filters the log by tool and client, and can clear it.
+- Every tool call that writes is logged (time, user, OAuth application or Application Password name, tool, route, status; no bodies or query strings) and kept for 90 days. Read it with `ai_activity`, `GET /pursae/v1/mcp/activity` or the admin screen **Connect AI** (`/wp-admin/ai-access`, `manage_options`), which also shows the endpoint and ready client configs, lists every OAuth grant on the site with Revoke, filters the log by tool and client, and can clear it.
 - An hourly job drops expired OAuth grants and authorization codes, clients left without a grant, and activity past its retention.
 - Tools that change or remove existing data are marked `destructiveHint`; only purely additive ones (create post/page/term/menu item/user/comment/product, upload, create backup) are not, so clients ask before the rest.
 - Tool answers over 400 KB are cut on a character boundary and then carry no `structuredContent`.

@@ -550,7 +550,7 @@ Classic editor or the Pursae Editor (block editor) under **Users › Profile**. 
 ## AI agents (MCP)
 
 <table><tr>
-<td width="50%"><img src="docs/readme/ai-access.webp" alt="Tools › AI Access" width="100%"><p align="center"><b>Tools › AI Access</b> — endpoint, client configs, connected apps, activity log</p></td>
+<td width="50%"><img src="docs/readme/ai-access.webp" alt="Connect AI" width="100%"><p align="center"><b>Connect AI</b> — endpoint, client configs, connected apps, activity log</p></td>
 <td width="50%">
 
 A built-in [Model Context Protocol](https://modelcontextprotocol.io) server at `/wp-json/pursae/v1/mcp`
@@ -578,11 +578,11 @@ lets Claude, Cursor and other MCP clients run the site:
 
 ### Not supported
 
-- Full Site Editing and the Site Editor: design the header, footer, templates and site style with [Pursae Web Builder's Theme Builder](docs/developer/web-builder-theme-builder.md) instead ([coming from the Site Editor](docs/developer/web-builder-site-editor.md)). `wp/v2/templates`, `template-parts` and `global-styles` are stubs that return empty data; on import, block theme navigation menus become menus and the other Site Editor items are counted and skipped.
+- Full Site Editing and the Site Editor: design the header, footer, templates and site style with [Pursae Web Builder's Theme Builder](docs/developer/web-builder-theme-builder.md) instead ([coming from the Site Editor](docs/developer/web-builder-site-editor.md)). On import, block theme navigation menus become menus and the other Site Editor items are counted and skipped.
 - Multisite.
 - XML-RPC.
 - Incoming pingbacks and trackbacks (Pursae can send trackbacks, not receive them).
-- REST: `wp/v2/plugins`, `wp-site-health/v1` and `wp/v2/font-families` (plugins and site health are managed under `pursae/v1`).
+- REST: `wp/v2/plugins` and `wp-site-health/v1` (plugins and site health are managed under `pursae/v1`).
 - PHP plugins and PHP themes: themes are Go templates with a [`theme.json` manifest](docs/developer/themes/theme-json.md), plugins are Wasm.
 
 ## Go architecture

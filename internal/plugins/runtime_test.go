@@ -319,6 +319,9 @@ func TestCommandModuleIsRejected(t *testing.T) {
 func TestDistPackages(t *testing.T) {
 	pubText, err := os.ReadFile(moduleRoot + "/examples/plugins/dist/dev-key.pub")
 	if err != nil {
+		if os.Getenv("PURSAE_TEST_PACKAGES") != "" {
+			t.Fatal("examples/plugins/dist not built; run tools/build-plugins.sh:", err)
+		}
 		t.Skip("examples/plugins/dist not built; run tools/build-plugins.sh")
 	}
 	pub, err := ParsePublicKey(string(pubText))
@@ -326,6 +329,9 @@ func TestDistPackages(t *testing.T) {
 		t.Fatal(err)
 	}
 	zips, _ := filepath.Glob(moduleRoot + "/examples/plugins/dist/*.zip")
+	if len(zips) == 0 {
+		t.Fatal("no package next to the development key; run tools/build-plugins.sh")
+	}
 	rt := newTestRuntime(t, Config{})
 	for _, z := range zips {
 		pkg, err := LoadPackageFile(z, []ed25519.PublicKey{pub}, true)

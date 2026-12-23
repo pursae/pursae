@@ -360,7 +360,7 @@ that introduced this one ([upgrading](getting-started/upgrading.md)).
 
 ### Building pages with an AI agent
 
-An AI agent connected through [Pursae MCP](operations/ai-mcp.md#building-sites) (Tools › AI Access) builds
+An AI agent connected through [Pursae MCP](operations/ai-mcp.md#building-sites) (**Connect AI** in the admin menu) builds
 the same pages you edit here: it picks sections and designs from the library, writes the copy, publishes
 — the server draws the page with the editor's own renderer — and gives you the **Edit with Pursae Web
 Builder** link. It can also turn an HTML mock-up into free-form sections. Everything it makes stays

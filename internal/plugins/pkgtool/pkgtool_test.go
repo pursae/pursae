@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"wpgo/internal/plugins"
@@ -46,6 +47,92 @@ func TestScaffoldBuildVerify(t *testing.T) {
 	// the scaffold requires only 0.1.0.
 	if pkg.Manifest.ABI != nil || pkg.Manifest.EffectiveABI() != plugins.ABIVersion {
 		t.Errorf("scaffolded plugin.json declares abi %v, want none (ABI %d)", pkg.Manifest.ABI, plugins.ABIVersion)
+	}
+}
+
+// TestBuildYourOwnPluginCommands runs the commands of Plugins › Build Your Own Plugin as written, with
+// nothing but this program and Go: no copy of the repository, no network.
+func TestBuildYourOwnPluginCommands(t *testing.T) {
+	if _, err := exec.LookPath("go"); err != nil {
+		t.Skip("no go toolchain")
+	}
+	page, err := os.ReadFile("../../../web/admin/templates/pages/plugin-build.html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, block, _ := strings.Cut(string(page), `<code id="pb-cmd">`)
+	block, _, ok := strings.Cut(block, "</code>")
+	if !ok {
+		t.Fatal("the screen shows no commands")
+	}
+	t.Chdir(t.TempDir())
+	t.Setenv("GOPROXY", "off")
+	t.Setenv("GOWORK", "off")
+	lines := strings.Split(strings.TrimSpace(block), "\n")
+	if len(lines) != 3 {
+		t.Fatalf("commands: %q", lines)
+	}
+	for _, line := range lines {
+		args, ok := strings.CutPrefix(line, "pursae plugin ")
+		if !ok {
+			t.Fatalf("not a pursae plugin command: %q", line)
+		}
+		if err := Run(strings.Fields(args)); err != nil {
+			t.Fatalf("%s: %v", line, err)
+		}
+	}
+	zips, _ := filepath.Glob("*.zip")
+	if len(zips) != 1 {
+		t.Fatalf("packages: %v", zips)
+	}
+	if err := Run([]string{"verify", "-pub", "mykey.pub", zips[0]}); err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.Command("go", "test", "./...")
+	cmd.Dir = "my-plugin"
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("the scaffolded test failed: %v\n%s", err, out)
+	}
+	if err := Run([]string{"build", "-dir", "."}); err == nil || !strings.Contains(err.Error(), "-dir") {
+		t.Errorf("a folder without plugin.json: %v", err)
+	}
+}
+
+// TestFirstPluginGuide builds the plugin of docs/developer/plugins/your-first-plugin.md from the code
+// blocks of the page.
+func TestFirstPluginGuide(t *testing.T) {
+	if _, err := exec.LookPath("go"); err != nil {
+		t.Skip("no go toolchain")
+	}
+	page, err := os.ReadFile("../../../docs/developer/plugins/your-first-plugin.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	block := func(lang string) string {
+		_, rest, _ := strings.Cut(string(page), "```"+lang+"\n")
+		code, _, ok := strings.Cut(rest, "```")
+		if !ok {
+			t.Fatalf("the guide has no %s block", lang)
+		}
+		return code
+	}
+	t.Chdir(t.TempDir())
+	t.Setenv("GOPROXY", "off")
+	t.Setenv("GOWORK", "off")
+	if err := Run([]string{"new", "hello-reader"}); err != nil {
+		t.Fatal(err)
+	}
+	for name, code := range map[string]string{"main.go": block("go"), plugins.ManifestFile: block("json")} {
+		if err := os.WriteFile(filepath.Join("hello-reader", name), []byte(code), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := Run([]string{"build", "-dir", "hello-reader", "-out", "hello-reader-1.0.0.zip"}); err != nil {
+		t.Fatal(err)
+	}
+	pkg, err := plugins.LoadPackageFile("hello-reader-1.0.0.zip", nil, false)
+	if err != nil || pkg.Manifest.Slug != "hello-reader" || pkg.Manifest.Version != "1.0.0" {
+		t.Fatalf("package: %+v %v", pkg, err)
 	}
 }
 

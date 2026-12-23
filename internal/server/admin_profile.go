@@ -61,7 +61,7 @@ type profileData struct {
 	NewAppPassword *appPasswordCreated
 	// AppPasswordsOn: the user may have Application Passwords (not a front-end member, admin_access.go).
 	AppPasswordsOn bool
-	// CanAIAccess: the own profile of a user who may open Tools › AI Access (the one-step MCP connect).
+	// CanAIAccess: the own profile of a user who may open Connect AI (the one-step MCP connect).
 	CanAIAccess bool
 	// AdminSec is AdminSecGo's block: two-step login status and the session list.
 	AdminSec template.HTML

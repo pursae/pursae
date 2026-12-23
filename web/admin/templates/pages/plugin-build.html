@@ -24,10 +24,10 @@
 	<li class="pb-step">
 		<span class="pb-step__n" aria-hidden="true">1</span>
 		<h3>Create and build</h3>
-		<p>Make the plugin and a signing key, then build the signed package.</p>
+		<p>Make the plugin and a signing key, then build the signed package. Run the commands on your own computer; they need the <code>pursae</code> program and <a href="https://go.dev/dl/" target="_blank" rel="noopener">Go 1.27 or newer</a>.</p>
 		<div class="pb-code"><pre><code id="pb-cmd">pursae plugin new my-plugin
 pursae plugin keygen -out mykey
-pursae plugin build -dir . -key mykey.key -out my-plugin-1.0.0.zip</code></pre>
+pursae plugin build -dir my-plugin -key mykey.key -out my-plugin.zip</code></pre>
 		<button type="button" class="button-link pb-copy" data-copy-from="#pb-cmd">Copy</button></div>
 	</li>
 	<li class="pb-step">

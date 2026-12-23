@@ -10,7 +10,11 @@ import (
 	"strings"
 
 	"wpgo/internal/plugins"
+	"wpgo/sdk"
 )
+
+// sdkDir is where a new plugin keeps its copy of the SDK (go.mod points to it).
+const sdkDir = "pursae-sdk"
 
 const manifestTmpl = `{
   "slug": %q,
@@ -62,12 +66,13 @@ func TestAppendNote(t *testing.T) {
 }
 `
 
-// scaffold writes plugin.json, main.go, main_test.go, readme.md and go.mod for a new plugin.
+// scaffold writes plugin.json, main.go, main_test.go, readme.md, go.mod and the plugin SDK for a new
+// plugin. With -sdk the module points to a Pursae checkout and no SDK is written.
 func scaffold(args []string) error {
 	fs := flag.NewFlagSet("new", flag.ExitOnError)
 	slug := fs.String("slug", "", "plugin slug (lowercase letters, digits, dashes)")
 	dir := fs.String("dir", "", "target directory (default ./SLUG)")
-	sdk := fs.String("sdk", "../pursae", "path to the Pursae checkout that provides the wpgo module")
+	checkout := fs.String("sdk", "", "path to a Pursae checkout to take the SDK from (default: the SDK of this program, written to "+sdkDir+")")
 	name := fs.String("name", "", "display name (default: the slug, title-cased)")
 	fs.Parse(args)
 	if fs.NArg() == 1 && *slug == "" {
@@ -86,7 +91,7 @@ func scaffold(args []string) error {
 		}
 		*name = strings.Join(parts, " ")
 	}
-	for _, name := range []string{plugins.ManifestFile, "main.go", "main_test.go", plugins.ReadmeFile, "go.mod"} {
+	for _, name := range []string{plugins.ManifestFile, "main.go", "main_test.go", plugins.ReadmeFile, "go.mod", sdkDir} {
 		path := filepath.Join(*dir, name)
 		if _, err := os.Lstat(path); err == nil {
 			return fmt.Errorf("new: %s already exists", path)
@@ -97,12 +102,19 @@ func scaffold(args []string) error {
 	if err := os.MkdirAll(*dir, 0o755); err != nil {
 		return err
 	}
+	replace := *checkout
+	if replace == "" {
+		replace = "./" + sdkDir
+		if err := sdk.Write(filepath.Join(*dir, sdkDir)); err != nil {
+			return err
+		}
+	}
 	files := map[string]string{
 		plugins.ManifestFile: fmt.Sprintf(manifestTmpl, *slug, *name),
 		"main.go":            fmt.Sprintf(mainTmpl, *slug),
 		"main_test.go":       testTmpl,
 		plugins.ReadmeFile:   "# " + *name + "\n\nDescribe what the plugin does.\n",
-		"go.mod":             fmt.Sprintf("module example.com/%s\n\ngo 1.27\n\nrequire wpgo v0.0.0\n\nreplace wpgo => %q\n", *slug, *sdk),
+		"go.mod":             fmt.Sprintf("module example.com/%s\n\ngo 1.27\n\nrequire wpgo v0.0.0\n\nreplace wpgo => %q\n", *slug, replace),
 	}
 	for n, c := range files {
 		f, err := os.OpenFile(filepath.Join(*dir, n), os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
@@ -117,14 +129,21 @@ func scaffold(args []string) error {
 			return err
 		}
 	}
-	tidy := exec.Command("go", "mod", "tidy")
-	tidy.Dir = *dir
-	if out, err := tidy.CombinedOutput(); err != nil {
-		fmt.Fprintf(os.Stderr, "warning: go mod tidy failed (run it yourself): %v\n%s", err, out)
+	if _, err := exec.LookPath("go"); err != nil {
+		fmt.Fprintln(os.Stderr, "warning: "+noGo)
+	} else {
+		tidy := exec.Command("go", "mod", "tidy")
+		tidy.Dir = *dir
+		if out, err := tidy.CombinedOutput(); err != nil {
+			fmt.Fprintf(os.Stderr, "warning: go mod tidy failed (run it yourself): %v\n%s", err, out)
+		}
 	}
 	fmt.Printf("created %s (edit plugin.json permissions, then: pursae plugin build -dir %s)\n", *dir, *dir)
 	return nil
 }
+
+// noGo is said when the Go toolchain is missing: plugins are Go programs, compiled on your computer.
+const noGo = "Go 1.27 or newer is needed to build a plugin; install it from https://go.dev/dl/"
 
 // build compiles the plugin in -dir to Wasm with the Go toolchain and packs it.
 func build(args []string) error {
@@ -134,12 +153,18 @@ func build(args []string) error {
 	out := fs.String("out", "", "output zip (default SLUG-VERSION.zip in -dir)")
 	fs.Parse(args)
 	manifest, err := os.ReadFile(filepath.Join(*dir, plugins.ManifestFile))
+	if os.IsNotExist(err) {
+		return fmt.Errorf("build: no %s in %s; name the plugin's folder with -dir", plugins.ManifestFile, *dir)
+	}
 	if err != nil {
 		return err
 	}
 	m, err := plugins.ParseManifest(manifest)
 	if err != nil {
 		return err
+	}
+	if _, err := exec.LookPath("go"); err != nil {
+		return errors.New("build: " + noGo)
 	}
 	tmp, err := os.MkdirTemp("", "wpgo-build-")
 	if err != nil {

@@ -50,6 +50,8 @@ cookie + nonce and Application Passwords — is on [authentication](authenticati
 ## Differences from WordPress
 
 - No `wp-site-health/v1` or `wp/v2/plugins` yet.
+- Visitors cannot list or read user accounts (401) unless the server runs with `PURSAE_EXPOSE_USERS=1`
+  ([authentication](authentication.md)).
 - `wp/v2/block-types` lists only the blocks registered on the server; the editor ships the rest
   client-side. Pattern directory and block directory searches return empty lists. Templates,
   template parts, global styles and `view-config` work like WordPress 7.1 for the Site Editor of a

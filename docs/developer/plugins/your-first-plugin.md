@@ -5,31 +5,27 @@ weight: 20
 section: plugins
 ---
 
-You need Go 1.27 and a checkout of the Pursae repository (for the SDK module and the
-`wpgo-pkg` tool). The plugin itself is an ordinary Go `main` package.
+You need [Go 1.27 or newer](https://go.dev/dl/) and the `pursae` program (a
+[release](../getting-started/install-binary.md) is enough; no copy of the repository). The plugin
+itself is an ordinary Go `main` package. Run all commands from one folder.
 
 ## 1. Create the module
 
-The SDK lives in the Pursae repository as `wpgo/sdk/go/wpgo`. The simplest layout is a
-directory inside that repository (the example plugins live in `examples/plugins/`), because the
-module `wpgo` is not published separately yet:
-
 ```bash
-cd pursae
-mkdir -p examples/plugins/hello-reader
-cd examples/plugins/hello-reader
+pursae plugin new hello-reader
 ```
 
-To keep the plugin in its own repository instead, create a module and point it at your checkout:
+writes the folder `hello-reader` with `plugin.json`, `main.go`, a unit test that uses `wpgotest`,
+`readme.md`, `go.mod` and `pursae-sdk`, the plugin SDK of your Pursae version. The module `wpgo` is not
+published separately yet, so `go.mod` points to that folder; commit it with your plugin. To take a newer
+SDK later, delete `pursae-sdk` and copy the one a newer `pursae plugin new` writes.
 
-```bash
-go mod init example.com/hello-reader
-go mod edit -require=wpgo@v0.0.0 -replace=wpgo=../pursae
-```
+With a checkout of the Pursae repository, `-sdk /path/to/pursae` points `go.mod` to it instead.
 
 ## 2. Write the code
 
-`main.go`:
+Replace `hello-reader/main.go` with the code below, and delete `main_test.go`, which tests the sample
+code it replaces:
 
 ```go
 // Command hello-reader greets readers at the end of every post.
@@ -82,29 +78,31 @@ Every hook the plugin subscribes to must be listed in `hooks`, and every permiss
 host function needs must be in `permissions` — the manifest is validated on pack and on install.
 All fields are described on the [manifest](manifest.md) page.
 
-## 4. Build
+## 4. Build and sign
 
 ```bash
+pursae plugin keygen -out mykey      # once: writes mykey.pub and mykey.key (keep .key private)
+pursae plugin build -dir hello-reader -key mykey.key -out hello-reader-1.0.0.zip
+pursae plugin verify -pub mykey.pub hello-reader-1.0.0.zip
+```
+
+`build` compiles the plugin to WebAssembly and packs it with its `plugin.json`, `readme.md`, `icon.svg`
+and `assets/` folder. The package is signed when you name a key.
+
+The two halves of `build` can also run on their own, for example when your own build adds steps:
+
+```bash
+cd hello-reader
 GOOS=wasip1 GOARCH=wasm CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -buildmode=c-shared -o plugin.wasm .
+cd ..
+pursae plugin pack -dir hello-reader -wasm hello-reader/plugin.wasm -key mykey.key -out hello-reader-1.0.0.zip
 ```
 
 `-buildmode=c-shared` matters: it produces a WASI *reactor* whose exports can be called after
 initialisation. The default build mode produces a command whose runtime exits when `main`
 returns, and the loader rejects it with a message telling you to use `c-shared`.
 
-## 5. Pack and sign
-
-```bash
-go build -o wpgo-pkg ./internal/plugins/cmd/wpgo-pkg     # once, from the Pursae checkout
-./wpgo-pkg keygen -out mykey                             # writes mykey.pub and mykey.key (keep .key private)
-./wpgo-pkg pack -dir examples/plugins/hello-reader -wasm plugin.wasm -key mykey.key -out hello-reader-1.0.0.zip
-./wpgo-pkg verify -pub mykey.pub hello-reader-1.0.0.zip
-```
-
-`pack` takes `plugin.json`, `readme.md`, `icon.svg` and the `assets/` directory from `-dir`.
-`tools/build-plugins.sh` does steps 4 and 5 for every example plugin with a development key.
-
-## 6. Install
+## 5. Install
 
 Tell the site to trust your key, then upload the zip:
 
@@ -116,14 +114,9 @@ Tell the site to trust your key, then upload the zip:
 Open a post: the greeting is there. The plugin's log (the last lines are shown on the Plugins
 screen) tells you when a call was refused or failed.
 
-## 7. Iterate
+## 6. Iterate
 
-`pursae plugin new -slug my-plugin -sdk /path/to/pursae` writes `plugin.json`, `main.go`, a unit
-test that uses `wpgotest`, `readme.md` and a `go.mod`; `pursae plugin build -dir my-plugin [-key
-mykey.key]` compiles to Wasm and packs in one step (`pursae plugin keygen|pack|verify` are the
-`wpgo-pkg` commands, so the released `wpgo` binary is enough to package a plugin).
-
-Rebuild, re-pack, upload again (the same slug replaces the package), deactivate and activate.
+Rebuild, upload again (the same slug replaces the package), deactivate and activate.
 During development run the site with `plugin_allow_unsigned` and skip the key. Unit-test your
 callbacks on a normal Go toolchain with `wpgo.Dispatch` ([testing](testing.md)).
 

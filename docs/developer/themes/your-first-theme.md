@@ -34,7 +34,7 @@ The minimum:
   "version": "1.0.0",
   "description": "A minimal starting point.",
   "author": "Gopher Co.",
-  "screenshot": "screenshot.png",
+  "screenshot": "assets/screenshot.png",
   "menu_locations": [{"id": "primary", "name": "Primary Menu"}],
   "widget_areas": [{"id": "sidebar-1", "name": "Sidebar", "description": "Appears on the right."}],
   "styles": [{"handle": "starter-style", "src": "assets/style.css"}]
@@ -104,8 +104,8 @@ admin bar and plugins do not work.
 ## 3. Assets
 
 Put `style.css`, scripts, fonts and images under `assets/` and reference them from `theme.json`
-(`styles`, `scripts`, `preload_fonts`, `editor_styles`). `screenshot.png` (1200×900) is the
-Themes screen thumbnail.
+(`styles`, `scripts`, `preload_fonts`, `editor_styles`). `assets/screenshot.png` (1200×900) is the
+Themes screen thumbnail; without one, leave the `screenshot` line out of `theme.json`.
 
 ## 4. Zip it
 

@@ -52,6 +52,9 @@ func fakeHub(t *testing.T) *fakeManager {
 	t.Helper()
 	zip, err := os.ReadFile("../../examples/plugins/dist/word-counter-1.0.0.zip")
 	if err != nil {
+		if os.Getenv("PURSAE_TEST_PACKAGES") != "" {
+			t.Fatal("example packages not built (tools/build-plugins.sh):", err)
+		}
 		t.Skip("example packages not built (tools/build-plugins.sh):", err)
 	}
 	pub, _ := os.ReadFile("../../examples/plugins/dist/dev-key.pub")
