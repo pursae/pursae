@@ -24,6 +24,8 @@ import (
 //
 //	manifest.json              what is inside, where it came from (site URL, schema version)
 //	database/<table>.jsonl     one JSON object per row (to_jsonb of the row)
+//	content/<part>/…           the posts and terms of a part backed up without the content part
+//	                           (products, contact forms: backup_content.go)
 //	files/uploads/…            the media library
 //	files/themes/…             edited and installed theme files (the overlay directory)
 //	files/plugins/…            installed plugin packages
@@ -49,6 +51,12 @@ type bmgrCategory struct {
 	Tables           []string // exact table names
 	Prefixes         []string // table name prefixes
 	Files            string   // files group the category carries: uploads, themes or plugins
+	// PostTypes and Taxonomies are the posts and terms that belong to the part although they are rows
+	// of the content part's tables (backup_content.go). Posts counts them on the screen (one, many),
+	// NoPosts is what a backup says that has the part but not its posts (made by 0.8.9 or older).
+	PostTypes, Taxonomies []string
+	Posts                 [2]string
+	NoPosts               string
 }
 
 // bmgrCategories are the selectable parts, in screen order. Tables no category names fall into "other".
@@ -65,18 +73,25 @@ var bmgrCategories = []bmgrCategory{
 		Tables: []string{"themes"}, Files: "themes"},
 	{Key: "plugins", Label: "Plugins", Desc: "Installed plugin packages (signed Wasm), their state and data.",
 		Tables: []string{"plugins", "plugin_data"}, Files: "plugins"},
-	{Key: "builder", Label: "Page builder", Desc: "Pursae Web Builder data: documents, drafts, revisions, library items and form submissions.",
-		Prefixes: []string{"web_builder_"}},
-	{Key: "commerce", Label: "Pursae Commerce", Desc: "Products, orders, customers' wishlists, coupons, shipping, tax, subscriptions and bookings.",
-		Prefixes: []string{"goo_"}},
+	{Key: "builder", Label: "Page builder", Desc: "Pursae Web Builder data: templates, page designs, drafts, revisions, library items and form submissions. The pages themselves are in Posts, pages & taxonomy.",
+		Prefixes: []string{"web_builder_"}, PostTypes: []string{"wb_template"},
+		Posts:   [2]string{"%s template", "%s templates"},
+		NoPosts: "This backup does not hold the templates themselves (an older Pursae left them out). Only designs whose page or template is still on this site come back."},
+	{Key: "commerce", Label: "Pursae Commerce", Desc: "Products with their categories and reviews, orders, customers' wishlists, coupons, shipping, tax, subscriptions and bookings. Product images are in Media library.",
+		Prefixes: []string{"goo_"}, PostTypes: []string{"product", "product_variation"},
+		Taxonomies: []string{"product_cat", "product_tag", "product_shipping_class", "pa_*"},
+		Posts:      [2]string{"%s product", "%s products"},
+		NoPosts:    "This backup does not hold the products themselves (an older Pursae left them out). Only products that are still on this site get their data back; orders and settings come back in full."},
 	{Key: "headless", Label: "Pursae Headless", Desc: "Content types, entries, tokens and webhooks of the headless API.",
 		Prefixes: []string{"hg_"}},
 	{Key: "multilang", Label: "Pursae Multi Language", Desc: "Languages, translations and string translations.",
 		Prefixes: []string{"pll_"}},
 	{Key: "seo", Label: "SEO & redirects", Desc: "Pursae SEO data and the redirect table.",
 		Tables: []string{"redirects"}, Prefixes: []string{"seogo_"}},
-	{Key: "forms", Label: "Contact forms", Desc: "Forms and the CAPTCHA data of Pursae Contact Form.",
-		Prefixes: []string{"gontact_"}},
+	{Key: "forms", Label: "Contact forms", Desc: "Forms, received messages and the CAPTCHA data of Pursae Contact Form.",
+		Prefixes: []string{"gontact_"}, PostTypes: []string{gontactPostType},
+		Posts:   [2]string{"%s form", "%s forms"},
+		NoPosts: "This backup does not hold the forms themselves (an older Pursae left them out). Only the received messages and the form settings come back."},
 	{Key: "cdn", Label: "Pursae CDN", Desc: "The CDN offload index.", Prefixes: []string{"gocdn_"}},
 	{Key: "consent", Label: "Pursae Cookie", Desc: "The consent log.", Prefixes: []string{"gooike_"}},
 	{Key: "mail", Label: "Pursae SMTP", Desc: "Email log, debug events and rate counters.", Prefixes: []string{"wpmailsmtp_"}},
@@ -92,13 +107,17 @@ var bmgrNever = map[string]bool{"schema_migrations": true, "schema_meta": true, 
 // (so cookies and nonces stay valid), its address (rewritten from the archive's), this plugin's state and
 // which plugin signing keys it trusts (that takes install_plugins here, a restore only manage_options).
 var bmgrKeepSettings = []string{"auth_secret", "siteurl", "home", bmgrSetting, bmgrOptSchedule, bmgrOptKeep, bmgrOptCats, bmgrOptLast, bmgrOptHour, bmgrOptNotify,
-	bmgrOptRemote, "plugin_trusted_keys", "plugin_allow_unsigned"}
+	bmgrOptRemote, "plugin_trusted_keys", "plugin_allow_unsigned", uploadsDirSetting}
+
+// bmgrKeepNewSite are the ones kept on a server without a site (disaster recovery): the address and the
+// backup schedule come from the archive there, or the restored site would still ask to be installed.
+var bmgrKeepNewSite = []string{"auth_secret", bmgrOptRemote, "plugin_trusted_keys", "plugin_allow_unsigned", uploadsDirSetting}
 
 // bmgrNoExportSettings are options never written into an archive: the remote storage settings hold
 // the bucket credentials and the encryption passphrase (sealed with the site secret, which an
 // archive made with "include the encryption key" carries), and a restore keeps this site's own
-// values anyway (bmgrKeepSettings).
-var bmgrNoExportSettings = []string{bmgrOptRemote}
+// values anyway (bmgrKeepSettings). The uploads folder is a path on this machine.
+var bmgrNoExportSettings = []string{bmgrOptRemote, uploadsDirSetting}
 
 // bmgrExcludedSettings are the options left out of an archive: bmgrNoExportSettings, and the site's
 // encryption key unless the backup was asked to include it (bmgrSelection.IncludeKey). Without the
@@ -153,11 +172,13 @@ type bmgrJob struct {
 	// local archive is kept either way).
 	Remote      string `json:"remote,omitempty"`
 	RemoteError string `json:"remote_error,omitempty"`
-	// A restore's notices: plugin/theme files not in the archive moved to QuarantineDir, and stored
-	// secrets that cannot be decrypted here (an archive made without the site's encryption key).
+	// A restore's notices: plugin/theme files not in the archive moved to QuarantineDir, stored
+	// secrets that cannot be decrypted here (an archive made without the site's encryption key), and
+	// rows left out because what they belong to is not on this site (a partial backup).
 	Quarantined   int    `json:"quarantined,omitempty"`
 	QuarantineDir string `json:"quarantine_dir,omitempty"`
 	Unreadable    int    `json:"unreadable,omitempty"`
+	Dropped       int64  `json:"dropped,omitempty"`
 }
 
 // bmgrRuntime is the plugin's in-memory state: one job runs at a time.

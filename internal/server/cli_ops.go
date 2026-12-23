@@ -473,7 +473,7 @@ func cronRunFinished(status string, runAt, mark time.Time) (finished, ok bool) {
 // --- db -----------------------------------------------------------------------------
 
 func registerOpsDBCLI(r *cli.Registry, e *cliEnv) {
-	r.Noun("db", "Inspect the PostgreSQL database and apply migrations.")
+	r.Noun("db", "Inspect the database and apply migrations.")
 
 	r.Add(cli.Command{
 		Path:  "db migrate",

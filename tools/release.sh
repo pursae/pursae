@@ -220,7 +220,8 @@ for t in $TARGETS; do
 Pursae $VERSION ($t)
 https://github.com/$REPO
 
-Pursae is a WordPress-compatible CMS in one binary, backed by PostgreSQL 16 or 17.
+Pursae is a WordPress-compatible CMS in one binary, with a SQLite file or PostgreSQL 16 or 17 as its
+database.
 
   $exe version
       print the version
@@ -230,6 +231,11 @@ Pursae is a WordPress-compatible CMS in one binary, backed by PostgreSQL 16 or 1
   $exe setup-token
       print the install link of a site that is not installed yet
 
+$(if [[ "$os" == darwin ]]; then
+	echo 'macOS: downloaded with a browser, the binary is refused by Gatekeeper because it is not signed by Apple.'
+	echo 'Check it against SHA256SUMS, then run: xattr -d com.apple.quarantine pursae'
+	echo
+fi)
 Install guide, systemd unit and configuration reference:
 https://github.com/$REPO/blob/$TAG/docs/developer/getting-started/install-binary.md
 

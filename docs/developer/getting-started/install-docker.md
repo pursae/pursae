@@ -123,7 +123,7 @@ Compose keeps state in named volumes, so `docker compose down` does not lose any
 | `themes` | `/data/themes` | theme packages and files edited in the Theme File Editor |
 | `pagecache` | `/data/wpgo-cache` | Pursae Cache disk copy |
 | `languages` | `/data/languages` | downloaded language packs |
-| `backups` | `/data/backups` | Tools › Backups archives |
+| `backups` | `/data/backups` | Backup Manager archives |
 | `mail` | `/data/mail` | `.eml` files of messages sent without SMTP |
 
 ## Everyday commands

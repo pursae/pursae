@@ -62,7 +62,7 @@ To move a site between PostgreSQL and SQLite (on the same host or not), use
 
 The built-in **Backup Manager** plugin (off by default) makes the same backup from the admin screen as
 one `.zip` (database rows as JSON lines plus the files), restores it on this or another site, and can
-run **scheduled local backups** (daily or weekly, keeping the newest *N*). Archives go to
+run **scheduled local backups** (hourly, daily or weekly, keeping the newest *N*). Archives go to
 `PURSAE_BACKUPS_DIR` (default `<uploads>/../backups`, the `backups` volume in Docker, never inside the
 public uploads). Archives stay on the same server unless you set up **remote storage** (below) or copy
 them elsewhere yourself (for example with the `tar` command above).
@@ -151,11 +151,30 @@ pursae backup remote delete backup-20260101-120000-abcd1234.zip.enc --yes
 pursae backup decrypt ./backup-20260101-120000-abcd1234.zip.enc --passphrase-file=./pass.txt
 ```
 
-**Disaster recovery on a new server:** the `backup` commands run before the site is installed. Start the
-new instance with the `PURSAE_BACKUP_*` variables, run `pursae backup remote pull <name>.zip.enc`, then
-`pursae backup restore <name>.zip`. Without Pursae at hand, download the object with any S3 tool and run
-`pursae backup decrypt` on it. REST: `GET /pursae/v1/backups/remote` lists the bucket (settings without
-secrets), `POST /pursae/v1/backups/remote {"file": "…"}` uploads a stored archive.
+REST: `GET /pursae/v1/backups/remote` lists the bucket (settings without secrets),
+`POST /pursae/v1/backups/remote {"file": "…"}` uploads a stored archive.
+
+### Disaster recovery on a new server
+
+The `backup` commands run on a server without a site; you do not install one first.
+
+1. Start the new instance with its database, `PURSAE_UPLOADS_DIR`, the `PURSAE_BACKUP_*` variables above and, if
+   the site gets a new address, `PURSAE_SITE_URL`. It creates the tables and shows the installer: leave that alone.
+2. Run these with the same environment (in Docker with `docker exec`, with systemd as in
+   [install the binary](../getting-started/install-binary.md#6-install-the-site)):
+
+```bash
+pursae backup remote list                       # the names in the bucket
+pursae backup remote pull <name>.zip.enc
+pursae backup restore <name>.zip --yes
+```
+
+The archive must hold the *Users* and *Settings* parts (a full backup does). The site comes back with its
+accounts, passwords and backup schedule, and its language pack is downloaded again. With `PURSAE_SITE_URL` set
+the old address is rewritten to it, otherwise the site keeps its own. Restart the server afterwards if the
+archive held plugins or themes. An archive on your own computer works the same way: copy it to the server
+and give `pursae backup restore` its path. Without Pursae at hand, download the object with any S3 tool and run
+`pursae backup decrypt` on it.
 
 ## Content export
 

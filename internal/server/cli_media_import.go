@@ -75,7 +75,7 @@ func cliImport(c *cli.Ctx, e *cliEnv) error {
 			return cli.Errorf("--authors: %v", err)
 		}
 	}
-	s, err := e.Server(ctx)
+	s, err := e.FileServer(ctx)
 	if err != nil {
 		return err
 	}

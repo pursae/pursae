@@ -116,8 +116,13 @@ then the release notes. Reuses the dashboard's tray parts (modern/home.css). */}
 		<section class="pm-tray" aria-labelledby="pm-up-translations">
 			<header class="pm-tray__head"><span class="dashicons dashicons-translation" aria-hidden="true"></span><h2 id="pm-up-translations">Translations</h2></header>
 			<div class="pm-tray__panel">
+{{if .MissingLanguages}}<form method="post" action="/wp-admin/update-core?action=do-translation-upgrade" name="upgrade-translations" class="upgrade pm-up-foot">
+<input type="hidden" name="_wpnonce" value="{{.Nonce}}" />
+<p><span>The language pack is missing on this server, so part of the site and the admin is in English:</span> <strong translate="no">{{.MissingLanguages}}</strong></p>
+<p><input class="button button-primary" type="submit" value="Install Translations" name="upgrade" /></p>
+</form>{{else}}
 				<div class="pm-up-ok"><span class="pm-up-check" aria-hidden="true"></span><p>Your translations are all up to date.</p></div>
-			</div>
+{{end}}			</div>
 		</section>
 	</div>
 

@@ -53,6 +53,9 @@ type Catalog interface {
 	// into cols of table; a missing key writes NULL. Rows whose key column is in skipKeys are left
 	// out (settings: this site's own options).
 	InsertJSON(ctx context.Context, table string, cols []string, rows string, skipKeys []string) (int64, error)
+	// UpsertJSON is InsertJSON replacing the cols of a row that exists already (the same value in
+	// the unique column key) instead of failing on it.
+	UpsertJSON(ctx context.Context, table, key string, cols []string, rows string) (int64, error)
 	// DeferForeignKeys postpones foreign key checks to the end of the current transaction.
 	DeferForeignKeys(ctx context.Context) error
 	// ForeignKeyViolations lists the rows that break a foreign key now ("child.rowid → parent").
@@ -104,13 +107,7 @@ func InsertJSONRows(ctx context.Context, q Querier, table string, cols []string,
 	if c := catalogOf(q); c != nil {
 		return c.InsertJSON(ctx, table, cols, rows, skipKeys)
 	}
-	list := make([]string, len(cols))
-	for j, c := range cols {
-		list[j] = pgx.Identifier{c}.Sanitize()
-	}
-	qt := pgx.Identifier{"public", table}.Sanitize()
-	stmt := `INSERT INTO ` + qt + ` (` + strings.Join(list, ",") + `) SELECT ` + strings.Join(list, ",") +
-		` FROM jsonb_populate_recordset(NULL::` + qt + `, $1::jsonb) r`
+	stmt := insertJSONStmt(table, cols)
 	args := []any{rows}
 	if skipKeys != nil {
 		stmt += ` WHERE r.key <> ALL($2::text[])`
@@ -118,6 +115,39 @@ func InsertJSONRows(ctx context.Context, q Querier, table string, cols []string,
 	}
 	tag, err := q.Exec(ctx, stmt, args...)
 	return tag.RowsAffected(), err
+}
+
+// insertJSONStmt is the PostgreSQL INSERT of a JSON array ($1) of rows into cols of table.
+func insertJSONStmt(table string, cols []string) string {
+	list := make([]string, len(cols))
+	for j, c := range cols {
+		list[j] = pgx.Identifier{c}.Sanitize()
+	}
+	qt := pgx.Identifier{"public", table}.Sanitize()
+	return `INSERT INTO ` + qt + ` (` + strings.Join(list, ",") + `) SELECT ` + strings.Join(list, ",") +
+		` FROM jsonb_populate_recordset(NULL::` + qt + `, $1::jsonb) r`
+}
+
+// UpsertJSONRows is InsertJSONRows for rows that may exist already: a row whose unique column key
+// has the same value gets the new values of cols in place, so what refers to it is left alone.
+func UpsertJSONRows(ctx context.Context, q Querier, table, key string, cols []string, rows string) (int64, error) {
+	if c := catalogOf(q); c != nil {
+		return c.UpsertJSON(ctx, table, key, cols, rows)
+	}
+	tag, err := q.Exec(ctx, insertJSONStmt(table, cols)+OnConflictUpdate(key, cols), rows)
+	return tag.RowsAffected(), err
+}
+
+// OnConflictUpdate is the ON CONFLICT clause of UpsertJSONRows (the same text on both dialects).
+func OnConflictUpdate(key string, cols []string) string {
+	var set []string
+	for _, c := range cols {
+		if c != key {
+			id := pgx.Identifier{c}.Sanitize()
+			set = append(set, id+` = excluded.`+id)
+		}
+	}
+	return ` ON CONFLICT (` + pgx.Identifier{key}.Sanitize() + `) DO UPDATE SET ` + strings.Join(set, ", ")
 }
 
 // Tables lists the base tables of the public schema, sorted by name.

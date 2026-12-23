@@ -73,8 +73,8 @@ sudo systemd-run --pipe --wait --quiet -p User=pursae -p EnvironmentFile=/etc/pu
   /opt/pursae/bin/pursae setup-token          # a new install link
 ```
 
-Back up `/var/lib/pursae` (with SQLite the database is in it), or use Tools › Backups with a remote
-target ([backups](../operations/backups.md)).
+Back up `/var/lib/pursae` (with SQLite the database is in it), or use the Backup Manager plugin (off by
+default: activate it under Plugins) with a remote target ([backups](../operations/backups.md)).
 
 ## Render
 
@@ -96,7 +96,7 @@ SQLite file on it (`/data/site.db`).
 Render disks are mounted owned by root, so the Blueprint builds the image with `PURSAE_USER=root` (Render
 passes service variables to `docker build`): the container starts as root, hands `/data` to the image's
 `wpgo` user and runs the server as `wpgo`. Render keeps daily snapshots of the disk; for off-site copies
-set up Tools › Backups with a remote target. Updates: deploy the newer release (Manual Deploy) or update
+activate the Backup Manager plugin and set up its remote storage. Updates: deploy the newer release (Manual Deploy) or update
 from Dashboard › Updates.
 
 ## Railway

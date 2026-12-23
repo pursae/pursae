@@ -142,6 +142,11 @@ func (e *cliEnv) Pool(ctx context.Context) (db.DB, error) {
 	}
 	pool, err := dbopen.Open(ctx, e.cfg.DatabaseURL)
 	if err != nil {
+		if e.cfg.DatabaseURLDefault {
+			return nil, fmt.Errorf("no database is configured: DATABASE_URL is not set and there is no %s, so the default address was tried: %w. "+
+				"Run the command with the server's environment (PURSAE_UPLOADS_DIR, DATABASE_URL) or from the folder the server runs in",
+				config.AbsPath(config.DatabaseURLFile(e.cfg.UploadsDir)), err)
+		}
 		return nil, fmt.Errorf("database: %w (check DATABASE_URL)", err)
 	}
 	// The schema guard (internal/db/schema_guard.go): a binary below the floor a newer release
@@ -359,13 +364,16 @@ func (e *cliEnv) Actor(c *cli.Ctx) (*store.User, error) {
 	err = pool.QueryRow(c.Context, `SELECT u.id FROM users u JOIN user_roles ur ON ur.user_id = u.id JOIN roles r ON r.id = ur.role_id
 		WHERE r.slug = 'administrator' ORDER BY u.id LIMIT 1`).Scan(&id)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, cli.Errorf("the site has no administrator; pass --user=<login>")
+		return nil, errNoAdministrator
 	}
 	if err != nil {
 		return nil, err
 	}
 	return e.User(c.Context, strconv.FormatInt(id, 10))
 }
+
+// errNoAdministrator is Actor's answer on a database without an administrator, such as a new one.
+var errNoAdministrator = cli.Errorf("the site has no administrator; pass --user=<login>")
 
 // close drains the lightweight server's queues (async writes, CDN purges) and closes the pool.
 func (e *cliEnv) close() {

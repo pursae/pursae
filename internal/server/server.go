@@ -73,6 +73,7 @@ type Server struct {
 
 	cache        atomic.Pointer[pageCache] // wpgo-cache, rebuilt when its options change
 	cacheBuildMu sync.Mutex                // orders retirement and installation of caches
+	langRetryAt  time.Time                 // when the scheduler looks for missing language packs again (data_dirs.go)
 	longJobs     sync.WaitGroup            // long jobs running beside the scheduler loop (scheduler.go)
 	longBusy     atomic.Bool               // a long job is running in this process
 	// maintStartPurged is the scheduled maintenance start whose arrival purged the cache (maintenance.go).
@@ -657,6 +658,9 @@ func (s *Server) requireLogin() gin.HandlerFunc {
 		u := currentUser(c)
 		if u == nil && isHeartbeat(c) { // wp_ajax_nopriv_heartbeat(): an open editor learns that its session ended
 			c.AbortWithStatusJSON(http.StatusOK, gin.H{"wp-auth-check": false, "server_time": time.Now().Unix()})
+			return
+		}
+		if u == nil && s.bmgrSignedOutStatus(c) { // a restore replaced the users: its page still shows the end
 			return
 		}
 		if u == nil {

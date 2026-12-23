@@ -42,6 +42,14 @@
 	<div id="bmgr-result"></div>
 	<p id="bmgr-cancel-wrap"><button type="button" class="button" id="bmgr-cancel" data-nonce="{{.Nonce}}">Cancel</button></p>
 	<pre class="bmgr-log" id="bmgr-log"></pre>
+	<div hidden id="bmgr-r-created"><p><strong>Backup created.</strong> <a class="button button-primary" href="/wp-admin/admin?page=backup-manager&amp;tab=backups">Go to Backups</a></p></div>
+	<div hidden id="bmgr-r-created-warn"><p><strong>Backup created with warnings.</strong> The lines marked WARNING in the log say what is not in it. <a class="button button-primary" href="/wp-admin/admin?page=backup-manager&amp;tab=backups">Go to Backups</a></p></div>
+	<div hidden id="bmgr-r-restored"><p><strong>Restore finished.</strong> If you restored users or settings, <a href="/wp-login">log in again</a>. Restart Pursae if you restored plugins.</p></div>
+	<div hidden id="bmgr-r-restored-warn"><p><strong>Restore finished with warnings.</strong> The lines marked WARNING in the log say what needs your attention. If you restored users or settings, <a href="/wp-login">log in again</a>. Restart Pursae if you restored plugins.</p></div>
+	<div hidden id="bmgr-r-signedout"><p><strong>Restore finished.</strong> The users of the backup replaced this site's, so you are signed out. Log in with an account of the backup to see the log.</p><p><a class="button button-primary" href="/wp-login?redirect_to=%2Fwp-admin%2Fadmin%3Fpage%3Dbackup-manager%26job%3D{{.Job}}">Log in</a></p></div>
+	<div hidden id="bmgr-r-signedout-failed"><p><strong>The restore failed</strong> and you are signed out. Log in to see why.</p><p><a class="button button-primary" href="/wp-login?redirect_to=%2Fwp-admin%2Fadmin%3Fpage%3Dbackup-manager%26job%3D{{.Job}}">Log in</a></p></div>
+	<div hidden id="bmgr-r-lost"><p><strong>You are signed out,</strong> so this page cannot show how far the job is. It goes on running on the server.</p><p><a class="button button-primary" href="/wp-login?redirect_to=%2Fwp-admin%2Fadmin%3Fpage%3Dbackup-manager%26job%3D{{.Job}}">Log in</a></p></div>
+	<span hidden id="bmgr-t-failed">Failed:</span><span hidden id="bmgr-t-dropped">Database rows were not restored: what they belong to (a product, a page, a user) is neither in the restored parts nor on this site. The log names them. Restore a backup that includes those parts too.</span>
 	<span hidden id="bmgr-t-fetched">Downloaded and decrypted.</span><span hidden id="bmgr-t-continue">Continue to restore</span><span hidden id="bmgr-t-uploaded">Uploaded to remote storage.</span><span hidden id="bmgr-t-upfail">The backup was created on this server, but the upload to remote storage failed:</span><span hidden id="bmgr-t-quar">Plugin or theme files that are not in the backup were moved out of the site (not deleted), to:</span><span hidden id="bmgr-t-unread">Stored passwords and API keys that cannot be decrypted on this site (the backup was made without the site's encryption key). Enter them again: mail, CDN, payment and API settings; users with an authenticator app must set it up again.</span>
 </div>
 {{end}}
@@ -244,8 +252,8 @@
 {{range .Cats}}
 <div class="bmgr-cat">
 	<input type="checkbox" name="cat" value="{{.Key}}" id="rcat-{{.Key}}" checked>
-	<label for="rcat-{{.Key}}"><b>{{.Label}}</b></label>
-	<em>{{if .Tables}}{{.Rows}} rows in {{.Tables}} tables{{end}}{{if and .Tables .Files}} · {{end}}{{if .Files}}{{.Files}} files ({{.FilesText}}){{end}}</em>
+	<label for="rcat-{{.Key}}"><b>{{.Label}}</b>{{if .NoPosts}}<span class="d">{{.NoPosts}}</span>{{end}}</label>
+	<em>{{if index .ItemsText 0}}<span>{{plural .Items (index .ItemsText 0) (index .ItemsText 1)}}</span> · {{end}}{{if .Tables}}{{.Rows}} rows in {{.Tables}} tables{{end}}{{if and .Tables .Files}} · {{end}}{{if .Files}}{{.Files}} files ({{.FilesText}}){{end}}</em>
 </div>
 {{end}}
 </div>
@@ -281,17 +289,22 @@ if(job){
  var id=job.getAttribute('data-job'),fill=$('#bmgr-fill'),log=$('#bmgr-log'),res=$('#bmgr-result');
  var esc=function(t){var d=document.createElement('div');d.textContent=t;return d.innerHTML};
  var tick=function(){
-  fetch('/wp-admin/admin?page=backup-manager&action=status&job='+encodeURIComponent(id),{credentials:'same-origin'}).then(function(r){return r.json()}).then(function(j){
+  fetch('/wp-admin/admin?page=backup-manager&action=status&job='+encodeURIComponent(id),{credentials:'same-origin'}).then(function(r){
+   if(r.redirected||(r.headers.get('content-type')||'').indexOf('json')<0&&r.ok){$('#bmgr-cancel-wrap').style.display='none';res.innerHTML=$('#bmgr-r-lost').innerHTML;return null}
+   return r.json()}).then(function(j){
+   if(!j)return;
    $('#bmgr-phase').textContent=j.phase;$('#bmgr-pct').textContent=j.percent+'%';fill.style.width=j.percent+'%';
-   log.textContent=(j.log||[]).join('\n');log.scrollTop=log.scrollHeight;
+   if(j.log){log.textContent=j.log.join('\n');log.scrollTop=log.scrollHeight}
    if(j.state==='running'){$('#bmgr-cancel').style.display=j.kind==='restore'?'none':'';setTimeout(tick,1000);return}
    $('#bmgr-cancel-wrap').style.display='none';
-   if(j.state==='error'){fill.style.background='#d63638';res.innerHTML='<p style="color:#b32d2e"><strong>Failed:</strong> '+esc(j.error)+'</p>';return}
+   if(j.signed_out){if(j.state==='error')fill.style.background='#d63638';res.innerHTML=$(j.state==='error'?'#bmgr-r-signedout-failed':'#bmgr-r-signedout').innerHTML;return}
+   if(j.state==='error'){fill.style.background='#d63638';res.innerHTML='<p style="color:#b32d2e"><strong>'+esc($('#bmgr-t-failed').textContent)+'</strong> '+esc(j.error)+'</p>';return}
    if(j.kind==='fetch'){res.innerHTML='<p><strong>'+esc($('#bmgr-t-fetched').textContent)+'</strong> <a class="button button-primary" href="/wp-admin/admin?page=backup-manager&tab=restore&file='+encodeURIComponent(j.file)+'">'+esc($('#bmgr-t-continue').textContent)+'</a></p>';return}
    if(j.kind==='upload'){res.innerHTML='<p><strong>'+esc($('#bmgr-t-uploaded').textContent)+'</strong></p>';return}
    if(j.kind==='backup'&&j.remote_error){res.innerHTML='<p style="color:#b32d2e"><strong>'+esc($('#bmgr-t-upfail').textContent)+'</strong> '+esc(j.remote_error)+'</p>';return}
-   if(j.kind==='backup'){res.innerHTML='<p><strong>Backup created'+(j.warnings?' with '+j.warnings+' warning(s): see the log':'')+'.</strong> <a class="button button-primary" href="/wp-admin/admin?page=backup-manager&tab=backups">Go to Backups</a></p>'}
-   else{res.innerHTML='<p><strong>Restore finished.</strong> If you restored users or settings, <a href="/wp-login">log in again</a>. Restart Pursae if you restored plugins.</p>'+
+   if(j.kind==='backup'){res.innerHTML=$(j.warnings?'#bmgr-r-created-warn':'#bmgr-r-created').innerHTML}
+   else{res.innerHTML=$(j.warnings?'#bmgr-r-restored-warn':'#bmgr-r-restored').innerHTML+
+    (j.dropped?'<div class="notice notice-warning inline"><p><strong>'+j.dropped+'</strong> · '+esc($('#bmgr-t-dropped').textContent)+'</p></div>':'')+
     (j.quarantined?'<div class="notice notice-warning inline"><p><strong>'+j.quarantined+'</strong> · '+esc($('#bmgr-t-quar').textContent)+' <code>'+esc(j.quarantine_dir||'')+'</code></p></div>':'')+
     (j.unreadable?'<div class="notice notice-warning inline"><p><strong>'+j.unreadable+'</strong> · '+esc($('#bmgr-t-unread').textContent)+'</p></div>':'')}
   }).catch(function(){setTimeout(tick,2000)});};

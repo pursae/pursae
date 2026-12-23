@@ -138,6 +138,14 @@ func DatabaseURLFile(uploadsDir string) string {
 	return filepath.Join(filepath.Dir(filepath.Clean(uploadsDir)), "database.url")
 }
 
+// AbsPath is path as an absolute one for a message: "./data" alone does not say which folder was looked in.
+func AbsPath(path string) string {
+	if abs, err := filepath.Abs(path); err == nil {
+		return abs
+	}
+	return path
+}
+
 // ReadDatabaseURLFile returns the URL in DatabaseURLFile, "" when there is none.
 func ReadDatabaseURLFile(uploadsDir string) string {
 	b, err := os.ReadFile(DatabaseURLFile(uploadsDir))

@@ -335,11 +335,10 @@ func TestBmgrArchiveRoundTripAcrossDialects(t *testing.T) {
 			t.Errorf("next user id = %d, %v; want 10", id, err)
 		}
 	}
-	// PostgreSQL resets posts_id_seq from posts alone (media.id draws from it but does not own it), so
-	// its next post id clears the posts, not the media (a PostgreSQL restore has always done this).
+	// PostgreSQL too: media.id draws from posts_id_seq, which must clear the restored media as well.
 	var id int64
-	if err := pg2.QueryRow(ctx, `INSERT INTO posts (type, title) VALUES ('post', 'n') RETURNING id`).Scan(&id); err != nil || id <= 31 {
-		t.Errorf("next post id in PostgreSQL = %d, %v", id, err)
+	if err := pg2.QueryRow(ctx, `INSERT INTO media (file_path, mime_type) VALUES ('n.png', 'image/png') RETURNING id`).Scan(&id); err != nil || id != 121 {
+		t.Errorf("next media id in PostgreSQL = %d, %v; want 121", id, err)
 	}
 }
 

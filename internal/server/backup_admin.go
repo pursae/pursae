@@ -46,6 +46,9 @@ type bmgrRestoreCat struct {
 	Files      int
 	FilesBytes int64
 	FilesText  string
+	Items      int       // products, forms or templates the part brings on its own
+	ItemsText  [2]string // their "%s product", "%s products"
+	NoPosts    string    // why it brings none (bmgrCategory.NoPosts)
 }
 
 type bmgrAdminData struct {
@@ -86,6 +89,23 @@ type bmgrRestoreView struct {
 
 func (s *Server) bmgrBack(extra string) string {
 	return "/wp-admin/admin?page=" + bmgrSlug + extra
+}
+
+// bmgrSignedOutStatus answers the status request of a browser whose session a restore has just ended (the
+// archive's users replaced this site's): how far the restore is, nothing else. It needs the job's ID, 64
+// random bits only the page that started the restore has; without a running or finished restore of that ID
+// the request gets the login redirect like any other.
+func (s *Server) bmgrSignedOutStatus(c *gin.Context) bool {
+	if c.Request.Method != http.MethodGet || c.Request.URL.Path != "/wp-admin/admin" || c.Query("page") != bmgrSlug || c.Query("action") != "status" {
+		return false
+	}
+	j := s.bmgrJobByID(c.Query("job"))
+	if j == nil || j.Kind != "restore" {
+		return false
+	}
+	c.Header("Cache-Control", "no-store")
+	c.AbortWithStatusJSON(http.StatusOK, gin.H{"id": j.ID, "kind": j.Kind, "state": j.State, "phase": j.Phase, "percent": j.Percent, "signed_out": true})
+	return true
 }
 
 // bmgrAdmin serves admin?page=backup-manager.
@@ -426,6 +446,11 @@ func (s *Server) bmgrCatViews(ctx context.Context) []bmgrCatView {
 				v.Rows += est[t]
 			}
 		}
+		if c.hasContent() {
+			var n int64
+			_ = s.store.Pool.QueryRow(ctx, `SELECT count(*) FROM posts WHERE type = ANY($1)`, c.PostTypes).Scan(&n)
+			v.Rows += n
+		}
 		if c.Files != "" {
 			v.FilesBytes = bmgrDirSize(roots[c.Files])
 			v.FilesText = bmgrHuman(v.FilesBytes)
@@ -513,8 +538,21 @@ func (s *Server) bmgrRestoreView(file string, m *bmgrManifest) *bmgrRestoreView 
 			rc.FilesText = bmgrHuman(f.Bytes)
 		}
 	}
-	for _, c := range bmgrCategories { // screen order
+	for _, t := range m.Content {
+		if rc := byCat[t.Category]; rc != nil {
+			rc.Tables++
+			rc.Rows += t.Rows
+			if c := bmgrCategoryByKey(t.Category); t.Name == "posts" {
+				rc.Items, rc.ItemsText = t.Items, c.Posts
+			}
+		}
+	}
+	for i := range bmgrCategories { // screen order
+		c := &bmgrCategories[i]
 		if rc := byCat[c.Key]; rc != nil {
+			if m.lacksPosts(c) {
+				rc.NoPosts = c.NoPosts
+			}
 			v.Cats = append(v.Cats, *rc)
 		}
 	}

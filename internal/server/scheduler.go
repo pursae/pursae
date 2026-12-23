@@ -327,6 +327,8 @@ func (s *Server) RunScheduler(ctx context.Context) {
 		s.publishDuePosts(ctx)
 		s.runDueJobs(ctx, worker, handlers)
 		s.maintTick(ctx)
+		s.recordUploadsDir(ctx)
+		s.fetchMissingLanguages(ctx)
 		select {
 		case <-ctx.Done():
 			return

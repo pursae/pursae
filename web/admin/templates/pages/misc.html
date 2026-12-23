@@ -111,7 +111,11 @@
 </div>
 <div class="upd-card upd-card--translations">
 <h2>Translations</h2>
-<p>Your translations are all up to date.</p>
+{{if .MissingLanguages}}<form method="post" action="/wp-admin/update-core?action=do-translation-upgrade" name="upgrade-translations" class="upgrade">
+<input type="hidden" name="_wpnonce" value="{{.Nonce}}" />
+<p><span>The language pack is missing on this server, so part of the site and the admin is in English:</span> <strong translate="no">{{.MissingLanguages}}</strong></p>
+<p><input class="button button-primary" type="submit" value="Install Translations" name="upgrade" /></p>
+</form>{{else}}<p>Your translations are all up to date.</p>{{end}}
 </div>
 </div>
 {{end}}{{template "admin-footer" .}}{{end}}

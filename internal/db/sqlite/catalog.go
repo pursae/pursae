@@ -607,6 +607,15 @@ func (c catalog) RowJSON(ctx context.Context, table, alias string) (string, erro
 // the column's declared type, the reverse of RowJSON, so an archive written by PostgreSQL's to_jsonb
 // loads the same way (times with any offset are stored in UTC).
 func (c catalog) InsertJSON(ctx context.Context, table string, cols []string, rows string, skipKeys []string) (int64, error) {
+	return c.insertJSON(ctx, table, cols, rows, skipKeys, "")
+}
+
+// UpsertJSON implements db.Catalog.UpsertJSON.
+func (c catalog) UpsertJSON(ctx context.Context, table, key string, cols []string, rows string) (int64, error) {
+	return c.insertJSON(ctx, table, cols, rows, nil, ` WHERE true`+db.OnConflictUpdate(key, cols)) // "WHERE true": SQLite would read ON as a join's
+}
+
+func (c catalog) insertJSON(ctx context.Context, table string, cols []string, rows string, skipKeys []string, onConflict string) (int64, error) {
 	table = bareName(table)
 	info, err := c.tableColumns(ctx, table)
 	if err != nil {
@@ -651,7 +660,7 @@ func (c catalog) InsertJSON(ctx context.Context, table string, cols []string, ro
 		stmt += ` WHERE json_extract(r.value, '$.key') NOT IN (SELECT value FROM json_each(?2))`
 		args = append(args, skip)
 	}
-	res, err := c.q.ExecContext(ctx, stmt, args...)
+	res, err := c.q.ExecContext(ctx, stmt+onConflict, args...)
 	if err != nil {
 		return 0, mapErr(err)
 	}

@@ -193,7 +193,7 @@ Compose keeps state in named volumes, so `docker compose down` does not lose any
 | `themes` | `/data/themes` | Theme packages and files you edited in the admin |
 | `pagecache` | `/data/wpgo-cache` | Pursae Cache disk copy (can be rebuilt) |
 | `languages` | `/data/languages` | Downloaded language packs |
-| `backups` | `/data/backups` | Tools › Backups archives (scheduled and manual) |
+| `backups` | `/data/backups` | Backup Manager archives (scheduled and manual) |
 | `mail` | `/data/mail` | `.eml` files of messages sent without SMTP |
 
 Back up the database (on a production stack add `-f docker/compose.prod.yaml` after
