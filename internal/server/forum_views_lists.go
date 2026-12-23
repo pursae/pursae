@@ -8,8 +8,6 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
-
-	"wpgo/internal/wp"
 )
 
 // v0.2.5 views and view helpers: every topic (/forums/topics/), a tag's topics (/forums/tag/<slug>/),
@@ -355,18 +353,17 @@ func (s *Server) forumPageData(ctx context.Context, p *forumPage) {
 	p.points = load
 	p.badges = func() []forumBadge { return s.forumBadges(ctx) }
 	p.dates = func(t time.Time, withTime bool) string {
-		names := s.gooFrontCatalog(ctx).DateNames()
 		f := s.settings.String("date_format")
 		if f == "" {
 			f = "F j, Y"
 		}
-		out := wp.FormatDateNames(t.In(s.loc()), f, names)
+		out := s.siteDate(ctx, t.In(s.loc()), f)
 		if withTime {
 			tf := s.settings.String("time_format")
 			if tf == "" {
 				tf = "g:i a"
 			}
-			out += " " + wp.FormatDateNames(t.In(s.loc()), tf, names)
+			out += " " + s.siteDate(ctx, t.In(s.loc()), tf)
 		}
 		return out
 	}

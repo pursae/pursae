@@ -77,7 +77,7 @@ translation](#machine-translation) with DeepL, Google or an OpenAI-compatible AP
 |---|---|
 | Table with checkbox, String, Name, Group, Translations (one input or textarea per language), search "Search translations", "Filter by group" ("View all groups"), pagination | ✅ |
 | Built-in strings: Site Title and Tagline (group WordPress) | ✅ translated on the front end; Settings › General with a non-default language selected in the admin bar links each field to Languages › Translations |
-| Date Format and Time Format strings | ✅ listed under group WordPress; a translation (for example `j. F Y`) reformats every date or time the page printed with the Settings › General format, with the language's month and weekday names |
+| Date Format and Time Format strings | ✅ listed under group WordPress; a translation (for example `j. F Y`) reformats every date or time the page printed with the Settings › General format, with the language's month and weekday names. Without one, every language gets its usual format (German "22. Dezember 2026", Turkish "22 Aralık 2026") as long as the site itself uses the usual format of its own language |
 | Widget titles and text (legacy widgets) | ✗ Pursae only has block widgets |
 | Strings registered by themes (`pll_register_string`, `pll__`, `pll_e`) | ✅ registered on first use, kept in the table `pll_string_sources` (the old option `golylang_strings` is still read and copied into the table once) |
 | Theme gettext strings (`__`, `_e`, `_x`, `_n`, `esc_html__`, …) and text/textarea Customizer settings | ✅ listed under "Theme: *name*"; see [API](#api) |
@@ -91,6 +91,22 @@ translation](#machine-translation) with DeepL, Google or an OpenAI-compatible AP
 | Pro: export (Target language, group, Download) and import (Upload) | ✅ in PO format, with the `Language` and `Site-Reference` headers. Content translations use XLIFF 1.2 (below) |
 | Machine translation on the screen (Pursae) | ✅ while the module is on: a "Suggest" button per input, "Translate empty strings on this page" (fills the inputs; nothing is saved until **Save Changes**) and "Translate all empty strings" (server side, at most 1000 strings per run in batches of 50, after a confirmation; every batch is saved, so a provider failure keeps the earlier batches and says how many were saved; a translation identical to the source, such as a brand name, is saved too and is not sent again). URL slug strings are never sent |
 | "Translate visually" (Pursae) | ✅ a page-title action that opens the [visual translation](#visual-translation) screen |
+
+## Page language
+
+What the core and the bundled themes print for visitors (archive and search titles, comment texts, the
+password form, feeds, dates, the default header and footer) is in the page's language, from the installed
+language packs and Pursae's own translations. A translation entered under Languages › Translations wins.
+
+Links follow the language too. The site title and the logo lead to the home page of the page's language.
+An item of a Navigation block leads to the published translation of its post, page, category or tag, and
+shows that translation's title if its label was the original's title; without a published translation it
+keeps the original. An address typed by hand is changed only when it is the home page or the forum. A
+label typed by hand is translated under Languages › Translations.
+
+A static front page needs a published translation before a language has its own home page. Until then the
+language's address redirects to the default language with a temporary redirect (302), and the page has no
+`hreflang` for it.
 
 ## Content editing
 

@@ -48,7 +48,7 @@ func registerQueryBlocks(s *Server) {
 		if q := queryFrom(ctx); q == nil || q.totalPages < 2 {
 			return ""
 		}
-		return `<nav ` + wrapperAttrs(ctx, b, "") + ` aria-label="Pagination">` + content + `</nav>`
+		return `<nav ` + wrapperAttrs(ctx, b, "") + ` aria-label="` + rcFrontE(ctx, "Pagination") + `">` + content + `</nav>`
 	})
 	blocks.RegisterDynamic("core/query-pagination-next", func(ctx context.Context, b *blocks.Block, _ string) string {
 		q, rc := queryFrom(ctx), renderFrom(ctx)
@@ -246,7 +246,7 @@ func registerQueryBlocks(s *Server) {
 		if p == nil {
 			return ""
 		}
-		text := attrStr(b, "content", "Read more")
+		text := attrStr(b, "content", rc.s.frontT(ctx, "Read more"))
 		return `<a ` + wrapperAttrs(ctx, b, "") + ` href="` + html.EscapeString(rc.lb.Permalink(p)) + `" target="` + html.EscapeString(attrStr(b, "linkTarget", "_self")) + `">` + wp.KsesPost(text) + `</a>`
 	})
 	blocks.RegisterDynamic("core/query-title", renderQueryTitle)           // below
@@ -529,7 +529,7 @@ func renderQueryTitle(ctx context.Context, b *blocks.Block, _ string) string {
 		default:
 			return ""
 		}
-		full, plain := q.archiveTitle()
+		full, plain := rc.s.archiveTitle(ctx, q)
 		title = full
 		if !attrBool(b, "showPrefix", true) {
 			title = plain
@@ -538,12 +538,12 @@ func renderQueryTitle(ctx context.Context, b *blocks.Block, _ string) string {
 		if q.Kind != "search" {
 			return ""
 		}
-		title = "Search results"
+		title = rc.s.frontE(ctx, "Search results")
 		if attrBool(b, "showSearchTerm", true) {
-			title = "Search results for: &#8220;" + html.EscapeString(q.Search) + "&#8221;"
+			title = rc.s.frontH(ctx, "Search results for: &#8220;%s&#8221;", html.EscapeString(q.Search))
 		}
 		if q.Paged > 1 {
-			title += " &#8211; Page " + strconv.Itoa(q.Paged)
+			title += " &#8211; " + rc.s.frontH(ctx, "Page %s", strconv.Itoa(q.Paged))
 		}
 	default:
 		return ""

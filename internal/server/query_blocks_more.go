@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"wpgo/internal/blocks"
+	"wpgo/internal/i18n"
 	"wpgo/internal/store"
 	"wpgo/internal/wp"
 )
@@ -168,7 +169,7 @@ func registerMoreQueryBlocks(s *Server) {
 				sb.WriteString(`<h2 class="comments-title">` + string(cv.Title) + `</h2><ol class="comment-list">` + string(cv.List) + `</ol>` + string(cv.Nav))
 			}
 			if cv.ClosedNotice {
-				sb.WriteString(`<p class="no-comments">Comments are closed.</p>`)
+				sb.WriteString(`<p class="no-comments">` + rc.s.frontE(ctx, "Comments are closed.") + `</p>`)
 			}
 			sb.WriteString(string(cv.Form) + `</div>`)
 			return sb.String()
@@ -189,25 +190,25 @@ func registerMoreQueryBlocks(s *Server) {
 			level = 2
 		}
 		showCount, showTitle := attrBool(b, "showCommentsCount", true), attrBool(b, "showPostTitle", true)
-		title := `&#8220;` + rc.s.theTitle(ctx, cs.post) + `&#8221;` // theTitle is already escaped and texturized
+		title := rc.s.theTitle(ctx, cs.post) // already escaped and texturized
 		var text string
 		switch {
 		case showCount && showTitle && cs.count == 1:
-			text = "One response to " + title
+			text = rc.s.frontH(ctx, "One response to &#8220;%s&#8221;", title)
 		case showCount && showTitle:
-			text = formatNumber(cs.count) + " responses to " + title
+			text = i18n.Sprintf(rc.s.frontN(ctx, "%1$s response to &#8220;%2$s&#8221;", "%1$s responses to &#8220;%2$s&#8221;", cs.count), formatNumber(cs.count), title)
 		case showCount && cs.count == 1:
-			text = "One response"
+			text = rc.s.frontE(ctx, "One response")
 		case showCount:
-			text = formatNumber(cs.count) + " responses"
+			text = html.EscapeString(i18n.Sprintf(rc.s.frontN(ctx, "%s response", "%s responses", cs.count), formatNumber(cs.count)))
 		case showTitle && cs.count == 1:
-			text = "Response to " + title
+			text = rc.s.frontH(ctx, "Response to &#8220;%s&#8221;", title)
 		case showTitle:
-			text = "Responses to " + title
+			text = rc.s.frontH(ctx, "Responses to &#8220;%s&#8221;", title)
 		case cs.count == 1:
-			text = "Response"
+			text = rc.s.frontE(ctx, "Response")
 		default:
-			text = "Responses"
+			text = rc.s.frontE(ctx, "Responses")
 		}
 		return fmt.Sprintf(`<h%d id="comments" %s>%s</h%d>`, level, wrapperAttrs(ctx, b, ""), text, level)
 	})
@@ -243,7 +244,7 @@ func registerMoreQueryBlocks(s *Server) {
 		if cs == nil || cs.cm == nil {
 			return ""
 		}
-		name := html.EscapeString(defaultStr(cs.cm.AuthorName, "Anonymous"))
+		name := html.EscapeString(defaultStr(cs.cm.AuthorName, rcFrontT(ctx, "Anonymous")))
 		if link := commentAuthorURL(cs.cm.AuthorURL); link != "" && attrBool(b, "isLink", true) {
 			name = `<a rel="external nofollow ugc" href="` + html.EscapeString(link) + `" target="` + html.EscapeString(attrStr(b, "linkTarget", "_self")) + `">` + name + `</a>`
 		}
@@ -256,7 +257,7 @@ func registerMoreQueryBlocks(s *Server) {
 		}
 		out := rc.s.convertSmilies(rc.lb, commentText(cs.cm.Content))
 		if cs.cm.Status == "pending" {
-			out = `<p><em class="comment-awaiting-moderation">Your comment is awaiting moderation.</em></p>` + out
+			out = `<p><em class="comment-awaiting-moderation">` + rc.s.frontE(ctx, "Your comment is awaiting moderation.") + `</em></p>` + out
 		}
 		return `<div ` + wrapperAttrs(ctx, b, "") + `>` + out + `</div>`
 	})
@@ -270,7 +271,7 @@ func registerMoreQueryBlocks(s *Server) {
 		if format == "" {
 			format = rc.s.settings.String("date_format")
 		}
-		out := `<time datetime="` + t.Format(time.RFC3339) + `">` + html.EscapeString(rc.s.siteDate(t, format)) + `</time>`
+		out := `<time datetime="` + t.Format(time.RFC3339) + `">` + html.EscapeString(rc.s.siteDate(ctx, t, format)) + `</time>`
 		if attrBool(b, "isLink", true) {
 			out = `<a href="` + html.EscapeString(rc.s.commentLink(cs.post, rc.lb, cs.page, 0, cs.cm.ID)) + `">` + out + `</a>`
 		}
@@ -283,17 +284,17 @@ func registerMoreQueryBlocks(s *Server) {
 		}
 		link := rc.lb.Permalink(cs.post)
 		link += previewSep(link) + "replytocom=" + itoa64(cs.cm.ID) + "#respond"
-		name := html.EscapeString(defaultStr(cs.cm.AuthorName, "Anonymous"))
-		return fmt.Sprintf(`<div %s><a rel="nofollow" class="comment-reply-link" href="%s" data-commentid="%d" data-postid="%d" data-belowelement="comment-%d" data-respondelement="respond" data-replyto="Reply to %s" aria-label="Reply to %s">Reply</a></div>`,
-			wrapperAttrs(ctx, b, ""), html.EscapeString(link), cs.cm.ID, cs.post.ID, cs.cm.ID, name, name)
+		replyTo := rc.s.frontEf(ctx, "Reply to %s", html.EscapeString(defaultStr(cs.cm.AuthorName, rc.s.frontT(ctx, "Anonymous"))))
+		return fmt.Sprintf(`<div %s><a rel="nofollow" class="comment-reply-link" href="%s" data-commentid="%d" data-postid="%d" data-belowelement="comment-%d" data-respondelement="respond" data-replyto="%s" aria-label="%s">%s</a></div>`,
+			wrapperAttrs(ctx, b, ""), html.EscapeString(link), cs.cm.ID, cs.post.ID, cs.cm.ID, replyTo, replyTo, rc.s.frontE(ctx, "Reply"))
 	})
 	blocks.RegisterDynamic("core/comment-edit-link", func(ctx context.Context, b *blocks.Block, _ string) string {
 		rc, cs := renderFrom(ctx), commentsFrom(ctx)
 		if rc == nil || cs == nil || cs.cm == nil || !rc.user.Can("moderate_comments", nil) {
 			return ""
 		}
-		return fmt.Sprintf(`<div %s><a href="/wp-admin/comment?action=editcomment&amp;c=%d" target="%s">Edit</a></div>`,
-			wrapperAttrs(ctx, b, ""), cs.cm.ID, html.EscapeString(attrStr(b, "linkTarget", "_self")))
+		return fmt.Sprintf(`<div %s><a href="/wp-admin/comment?action=editcomment&amp;c=%d" target="%s">%s</a></div>`,
+			wrapperAttrs(ctx, b, ""), cs.cm.ID, html.EscapeString(attrStr(b, "linkTarget", "_self")), rc.s.frontE(ctx, "Edit"))
 	})
 	blocks.RegisterDynamic("core/comments-pagination", func(ctx context.Context, b *blocks.Block, content string) string {
 		if cs := commentsFrom(ctx); cs == nil || cs.maxPage < 2 || strings.TrimSpace(content) == "" {
@@ -351,11 +352,9 @@ func registerMoreQueryBlocks(s *Server) {
 			return ""
 		}
 		n := rc.s.approvedCommentCount(ctx, p.ID)
-		text := "No comments"
-		if n == 1 {
-			text = "1 comment"
-		} else if n > 1 {
-			text = formatNumber(n) + " comments"
+		text := rc.s.frontE(ctx, "No comments")
+		if n > 0 {
+			text = html.EscapeString(i18n.Sprintf(rc.s.frontN(ctx, "%s comment", "%s comments", n), formatNumber(n)))
 		}
 		return `<div ` + wrapperAttrs(ctx, b, "") + `><a href="` + html.EscapeString(rc.lb.Permalink(p)) + `#comments">` + text + `</a></div>`
 	})

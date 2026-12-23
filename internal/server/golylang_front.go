@@ -218,7 +218,7 @@ func (s *Server) pllTranslationURL(c *gin.Context, q *siteQuery, l *pllLanguage)
 	}
 	switch {
 	case q.Kind == "front-page" || (q.Kind == "home" && q.PostsPage == nil):
-		return s.pllHomeURL(ctx, l), true
+		return s.pllHomeURL(ctx, l), s.pllHomeIn(c, l)
 	case q.Post != nil && s.pllTranslatedType(q.Post.Type):
 		if t := s.pllGet(ctx, pllPost, q.Post.ID, l.Slug); t > 0 {
 			// A translation Memberships keeps from the visitor is not linked (as if it did not exist).

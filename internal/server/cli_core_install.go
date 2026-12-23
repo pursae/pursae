@@ -128,11 +128,23 @@ func coreInstall(c *cli.Ctx, e *cliEnv) error {
 		c.Log("Pursae is already installed.")
 		return nil
 	}
+	// The language pack comes first: the sample content, the date format and the time zone follow it.
+	mgr := i18n.NewManager(e.langDir(), nil)
+	if locale != "" && locale != "en_US" {
+		v.Language = locale
+		if !mgr.IsInstalled(locale) {
+			c.Log("Downloading %s…", locale)
+			if err := mgr.Install(c.Context, &i18n.Installer{API: e.cfg.TranslationsAPI}, locale, nil); err != nil {
+				c.Warning("the %s language pack could not be downloaded (%v); the site is installed in English", locale, err)
+			}
+		}
+	}
 	s, err := e.Server(c.Context)
 	if err != nil {
 		return err
 	}
 	s.cfg.SiteURL = site // install() stores s.cfg.SiteURL as siteurl/home
+	s.initLanguages()
 	if err := s.install(c.Context, v); err != nil {
 		if errors.Is(err, errAlreadyInstalled) {
 			c.Log("Pursae is already installed.")
@@ -140,21 +152,12 @@ func coreInstall(c *cli.Ctx, e *cliEnv) error {
 		}
 		return cli.Errorf("installation failed: %v", err)
 	}
-	if locale != "" && locale != "en_US" {
-		mgr := i18n.NewManager(e.langDir(), nil)
-		if !mgr.IsInstalled(locale) {
-			c.Log("Downloading %s…", locale)
-			if err := mgr.Install(c.Context, &i18n.Installer{API: e.cfg.TranslationsAPI}, locale, nil); err != nil {
-				c.Warning("the site is installed, but the %s language pack could not be downloaded (%v); it stays in English", locale, err)
-			}
+	if v.Language != "" && mgr.IsInstalled(locale) {
+		if err := s.settings.Set(c.Context, map[string]any{"WPLANG": locale}); err != nil {
+			return err
 		}
-		if mgr.IsInstalled(locale) {
-			if err := s.settings.Set(c.Context, map[string]any{"WPLANG": locale}); err != nil {
-				return err
-			}
-			if err := mgr.Install(c.Context, &i18n.Installer{API: e.cfg.TranslationsAPI}, locale, langPluginPacks); err != nil {
-				c.Warning("plugin translations of %s: %v", locale, err)
-			}
+		if err := mgr.Install(c.Context, &i18n.Installer{API: e.cfg.TranslationsAPI}, locale, langPluginPacks); err != nil {
+			c.Warning("plugin translations of %s: %v", locale, err)
 		}
 	}
 	if err := e.PurgeAll(c.Context); err != nil {

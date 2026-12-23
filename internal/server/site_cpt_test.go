@@ -11,6 +11,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"wpgo/internal/cache"
+	"wpgo/internal/settings"
 	"wpgo/internal/store"
 )
 
@@ -58,7 +59,7 @@ func TestSiteViewableType(t *testing.T) {
 		t.Errorf("search types = %s", got)
 	}
 	q := &siteQuery{Kind: "post-type-archive", PostType: "book"}
-	if full, plain := q.archiveTitle(); full != "Archives: <span>book</span>" || plain != "book" {
+	if full, plain := (&Server{settings: settings.New(nil)}).archiveTitle(context.Background(), q); full != "Archives: <span>book</span>" || plain != "book" {
 		t.Errorf("archive title without labels = %q %q", full, plain)
 	}
 }

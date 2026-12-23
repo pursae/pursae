@@ -144,9 +144,9 @@ func (s *Server) commentsView(c *gin.Context, p *store.Post, lb *links.Builder, 
 		if cv.Count > 0 {
 			title := s.theTitle(c, p)
 			if cv.Count == 1 {
-				cv.Title = template.HTML("One thought on &ldquo;" + title + "&rdquo;")
+				cv.Title = template.HTML(s.frontH(c, "One thought on &ldquo;%s&rdquo;", title))
 			} else {
-				cv.Title = template.HTML(formatNumber(cv.Count) + " thoughts on &ldquo;" + title + "&rdquo;")
+				cv.Title = template.HTML(s.frontH(c, "%1$s thoughts on &ldquo;%2$s&rdquo;", formatNumber(cv.Count), title))
 			}
 			var sb strings.Builder
 			counter := 0
@@ -162,7 +162,7 @@ func (s *Server) commentsView(c *gin.Context, p *store.Post, lb *links.Builder, 
 			s.prefetchAvatars(ctx, emails)
 			s.listComments(ctx, &sb, tree, p, lb, u, depth, &counter, listPage, s.pllUCOn(c))
 			cv.List = template.HTML(sb.String())
-			cv.Nav = s.commentsNavigation(p, lb, page, maxPage)
+			cv.Nav = s.commentsNavigation(c, p, lb, page, maxPage)
 		}
 	}
 	cv.ClosedNotice = !cv.Open && cv.Count > 0
@@ -173,24 +173,24 @@ func (s *Server) commentsView(c *gin.Context, p *store.Post, lb *links.Builder, 
 }
 
 // commentsNavigation is the_comments_navigation(): Older/Newer comments links when page_comments is on.
-func (s *Server) commentsNavigation(p *store.Post, lb *links.Builder, page, maxPage int) template.HTML {
+func (s *Server) commentsNavigation(ctx context.Context, p *store.Post, lb *links.Builder, page, maxPage int) template.HTML {
 	if maxPage < 2 || !s.settings.Bool("page_comments") {
 		return ""
 	}
 	newest := s.settings.String("default_comments_page") == "newest"
 	var nav string
 	if page > 1 {
-		nav += `<div class="nav-previous"><a href="` + html.EscapeString(lb.CommentPageLink(p, page-1, maxPage, newest)+"#comments") + `" >Older comments</a></div>`
+		nav += `<div class="nav-previous"><a href="` + html.EscapeString(lb.CommentPageLink(p, page-1, maxPage, newest)+"#comments") + `" >` + s.frontE(ctx, "Older comments") + `</a></div>`
 	}
 	if page < maxPage {
-		nav += `<div class="nav-next"><a href="` + html.EscapeString(lb.CommentPageLink(p, page+1, maxPage, newest)+"#comments") + `" >Newer comments</a></div>`
+		nav += `<div class="nav-next"><a href="` + html.EscapeString(lb.CommentPageLink(p, page+1, maxPage, newest)+"#comments") + `" >` + s.frontE(ctx, "Newer comments") + `</a></div>`
 	}
 	if nav == "" {
 		return ""
 	}
 	return template.HTML(`
-	<nav class="navigation comments-navigation" aria-label="Comments">
-		<h2 class="screen-reader-text">Comments navigation</h2>
+	<nav class="navigation comments-navigation" aria-label="` + s.frontE(ctx, "Comments") + `">
+		<h2 class="screen-reader-text">` + s.frontE(ctx, "Comments navigation") + `</h2>
 		<div class="nav-links">` + nav + `</div>
 	</nav>`)
 }
@@ -278,7 +278,7 @@ func (s *Server) listComments(ctx context.Context, sb *strings.Builder, list []*
 		}
 		name := cm.AuthorName
 		if name == "" {
-			name = "Anonymous"
+			name = s.frontT(ctx, "Anonymous")
 		}
 		author := html.EscapeString(name)
 		if uc { // commenter names are user content (Pursae Multi Language)
@@ -293,18 +293,19 @@ func (s *Server) listComments(ctx context.Context, sb *strings.Builder, list []*
 				<article id="div-comment-%d" class="comment-body">
 					<footer class="comment-meta">
 						<div class="comment-author vcard">
-							%s						<b class="fn">%s</b> <span class="says">says:</span>					</div><!-- .comment-author -->
+							%s						%s					</div><!-- .comment-author -->
 
 						<div class="comment-metadata">
-							<a href="%s#comment-%d"><time datetime="%s">%s at %s</time></a>`,
-			cm.ID, strings.Join(classes, " "), cm.ID, s.avatarImg(ctx, cm.AuthorEmail, 42), author,
-			html.EscapeString(strings.TrimSuffix(s.commentLink(p, lb, cpage, 0, cm.ID), "#comment-"+itoa64(cm.ID))), cm.ID, t.Format(time.RFC3339), wp.FormatDate(t, s.settings.String("date_format")), wp.FormatDate(t, s.settings.String("time_format")))
+							<a href="%s#comment-%d"><time datetime="%s">%s</time></a>`,
+			cm.ID, strings.Join(classes, " "), cm.ID, s.avatarImg(ctx, cm.AuthorEmail, 42), s.frontM(ctx, `%s <span class="says">says:</span>`, `<b class="fn">`+author+`</b>`),
+			html.EscapeString(strings.TrimSuffix(s.commentLink(p, lb, cpage, 0, cm.ID), "#comment-"+itoa64(cm.ID))), cm.ID, t.Format(time.RFC3339),
+			html.EscapeString(i18n.Sprintf(s.frontT(ctx, "%1$s at %2$s"), s.siteDate(ctx, t, s.settings.String("date_format")), s.siteDate(ctx, t, s.settings.String("time_format")))))
 		if u.Can("moderate_comments", nil) {
-			fmt.Fprintf(sb, ` <span class="edit-link"><a class="comment-edit-link" href="/wp-admin/comment?action=editcomment&amp;c=%d">Edit</a></span>`, cm.ID)
+			fmt.Fprintf(sb, ` <span class="edit-link"><a class="comment-edit-link" href="/wp-admin/comment?action=editcomment&amp;c=%d">%s</a></span>`, cm.ID, s.frontE(ctx, "Edit"))
 		}
 		sb.WriteString("						</div><!-- .comment-metadata -->\n\n")
 		if cm.Status == "pending" {
-			sb.WriteString("											<em class=\"comment-awaiting-moderation\">Your comment is awaiting moderation.</em>\n")
+			sb.WriteString("											<em class=\"comment-awaiting-moderation\">" + s.frontE(ctx, "Your comment is awaiting moderation.") + "</em>\n")
 		}
 		sb.WriteString("									</footer><!-- .comment-meta -->\n\n				<div class=\"comment-content\">\n")
 		if uc {
@@ -314,9 +315,10 @@ func (s *Server) listComments(ctx context.Context, sb *strings.Builder, list []*
 		}
 		sb.WriteString("				</div><!-- .comment-content -->\n\n")
 		if s.commentsOpen(p) && cm.Status == "approved" && maxDepth > 1 && cm.Depth < maxDepth {
+			replyTo := s.frontEf(ctx, "Reply to %s", html.EscapeString(name))
 			replyURL := permalink + previewSep(permalink) + "replytocom=" + itoa64(cm.ID) + "#respond"
-			fmt.Fprintf(sb, `<div class="reply"><a rel="nofollow" class="comment-reply-link" href="%s" data-commentid="%d" data-postid="%d" data-belowelement="div-comment-%d" data-respondelement="respond" data-replyto="Reply to %s" aria-label="Reply to %s">Reply</a></div>`,
-				html.EscapeString(replyURL), cm.ID, p.ID, cm.ID, html.EscapeString(name), html.EscapeString(name))
+			fmt.Fprintf(sb, `<div class="reply"><a rel="nofollow" class="comment-reply-link" href="%s" data-commentid="%d" data-postid="%d" data-belowelement="div-comment-%d" data-respondelement="respond" data-replyto="%s" aria-label="%s">%s</a></div>`,
+				html.EscapeString(replyURL), cm.ID, p.ID, cm.ID, replyTo, replyTo, s.frontE(ctx, "Reply"))
 		}
 		sb.WriteString("			</article><!-- .comment-body -->\n")
 		if len(cm.Children) > 0 {
@@ -340,7 +342,7 @@ func (s *Server) commentForm(c *gin.Context, p *store.Post, lb *links.Builder, u
 		// _get_comment_reply_id(): only an approved comment of this post can be replied to; a pending, spam
 		// or trashed one must not put its author's name on the page.
 		if parent, err := s.store.GetComment(c, replyTo); err == nil && parent.PostID == p.ID && parent.Status == "approved" {
-			title = s.frontEf(c, "Reply to %s", `<a href="#comment-`+itoa64(parent.ID)+`">`+esc(defaultStr(parent.AuthorName, "Anonymous"))+`</a>`)
+			title = s.frontEf(c, "Reply to %s", `<a href="#comment-`+itoa64(parent.ID)+`">`+esc(defaultStr(parent.AuthorName, s.frontT(c, "Anonymous")))+`</a>`)
 		} else {
 			replyTo = 0
 		}
@@ -685,9 +687,13 @@ func (s *Server) commentStatus(c *gin.Context, cm *store.Comment, u *store.User)
 
 func (s *Server) commentDie(c *gin.Context, status int, msg string) {
 	c.Header("Content-Type", "text/html; charset=utf-8")
-	c.String(status, `<!DOCTYPE html><html lang="en-US"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Comment Submission Failure</title>`+
-		`<link rel="stylesheet" href="/wp-admin/assets/css/wp/install.min.css"></head><body id="error-page"><div class="wp-die-message"><p>`+msg+
-		`</p></div><p>`+historyBackLink("&laquo; Back")+`</p></body></html>`)
+	lang := strings.ReplaceAll(defaultStr(s.siteLocale(), "en_US"), "_", "-")
+	if r := pllFrom(c); r != nil && r.Lang != nil {
+		lang = r.Lang.W3C()
+	}
+	c.String(status, `<!DOCTYPE html><html lang="`+html.EscapeString(lang)+`"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>`+s.frontE(c, "Comment Submission Failure")+`</title>`+
+		`<link rel="stylesheet" href="/wp-admin/assets/css/wp/install.min.css"></head><body id="error-page"><div class="wp-die-message"><p>`+s.frontM(c, msg)+
+		`</p></div><p>`+historyBackLink(s.frontT(c, "&laquo; Back"))+`</p></body></html>`)
 }
 
 // Comment spam traps. The honeypot input is hidden with CSS; the time field is "<unix>.<hmac>" signed

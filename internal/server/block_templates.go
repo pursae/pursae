@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"encoding/json"
 	"html"
 	"html/template"
 	"io/fs"
@@ -423,11 +424,39 @@ func (s *Server) themeMarkupText(ctx context.Context, bt *blockTemplate) string 
 	return s.translateThemeMarkup(ctx, bt.content)
 }
 
-// markupTextRe finds what translateThemeMarkup leaves alone (comments with block attributes, scripts,
-// styles) or translates (a text node).
-var markupTextRe = regexp.MustCompile(`(?s)<!--.*?-->|<script\b.*?</script>|<style\b.*?</style>|>([^<>]+)<`)
+// markupTextRe finds what translateThemeMarkup leaves alone (scripts, styles) or translates (the
+// attributes in a block comment and in a tag, a text node). The ">" after a tag and the "<" after a
+// text node are not part of the match: they start the next one.
+var markupTextRe = regexp.MustCompile(`(?s)<!--.*?-->|<script\b.*?</script>|<style\b.*?</style>|<[a-zA-Z][^<>]*|>[^<>]+`)
 
-// translateThemeMarkup puts the text nodes of a theme's block markup (templates, parts, patterns) in the
+// tagTextAttrRe finds the attributes of a tag that hold text a visitor reads or hears.
+var tagTextAttrRe = regexp.MustCompile(`(\s(?:aria-label|alt|title|placeholder)=")([^"]+)(")`)
+
+// blockTextAttrRe finds the block attributes that hold text a visitor reads: the label of a menu link,
+// a search field or a pagination link, a button's text, a placeholder.
+var blockTextAttrRe = regexp.MustCompile(`"(label|buttonText|placeholder|moreText|ariaLabel|prefix|suffix|noResultsText)":("(?:[^"\\]|\\.)+")`)
+
+// translateBlockAttrs is translateThemeMarkup for the attributes in one block comment.
+func (s *Server) translateBlockAttrs(ctx context.Context, comment string) string {
+	return blockTextAttrRe.ReplaceAllStringFunc(comment, func(m string) string {
+		g := blockTextAttrRe.FindStringSubmatch(m)
+		var text string
+		if json.Unmarshal([]byte(g[2]), &text) != nil {
+			return m
+		}
+		tr := s.themeGettext(ctx, text)
+		if tr == text {
+			return m
+		}
+		v, err := json.Marshal(tr)
+		if err != nil {
+			return m
+		}
+		return `"` + g[1] + `":` + strings.ReplaceAll(string(v), "--", `\u002d\u002d`) // "--" would end the comment
+	})
+}
+
+// translateThemeMarkup puts the text of a theme's block markup (templates, parts, patterns) in the
 // site language from the language pack (packGettext); Multi Language's page string pass then records
 // them as page text and applies the site's own translations. A text that is not a msgid of the catalog,
 // and any text on an English site, stays as it is.
@@ -443,20 +472,30 @@ func (s *Server) translateThemeMarkup(ctx context.Context, markup string) string
 	if t == nil {
 		return markup
 	}
-	return markupTextRe.ReplaceAllStringFunc(markup, func(m string) string {
-		if !strings.HasPrefix(m, ">") {
-			return m
+	var sb strings.Builder
+	last := 0
+	for _, loc := range markupTextRe.FindAllStringIndex(markup, -1) {
+		m := markup[loc[0]:loc[1]]
+		sb.WriteString(markup[last:loc[0]])
+		last = loc[1]
+		switch {
+		case strings.HasPrefix(m, "<!-- wp:"):
+			m = s.translateBlockAttrs(ctx, m)
+		case strings.HasPrefix(m, "<script"), strings.HasPrefix(m, "<style"):
+		case strings.HasPrefix(m, "<") && !strings.HasPrefix(m, "<!"):
+			m = tagTextAttrRe.ReplaceAllStringFunc(m, func(a string) string {
+				g := tagTextAttrRe.FindStringSubmatch(a)
+				return g[1] + html.EscapeString(s.themeGettext(ctx, html.UnescapeString(g[2]))) + g[3]
+			})
+		case strings.HasPrefix(m, ">") && strings.HasPrefix(markup[loc[1]:], "<"):
+			if text := html.UnescapeString(m[1:]); strings.TrimSpace(text) != "" {
+				if tr := s.themeGettext(ctx, text); tr != text {
+					m = ">" + html.EscapeString(tr)
+				}
+			}
 		}
-		text := m[1 : len(m)-1]
-		msgid := strings.TrimSpace(text)
-		if msgid == "" {
-			return m
-		}
-		tr := s.packGettext(ctx, html.UnescapeString(msgid))
-		if tr == msgid || tr == html.UnescapeString(msgid) {
-			return m
-		}
-		lead := text[:strings.Index(text, msgid)]
-		return ">" + lead + html.EscapeString(tr) + text[len(lead)+len(msgid):] + "<"
-	})
+		sb.WriteString(m)
+	}
+	sb.WriteString(markup[last:])
+	return sb.String()
 }

@@ -442,7 +442,7 @@ func renderNavigationBlock(ctx context.Context, b *blocks.Block, _ string) strin
 		navAttrs += ` data-wp-interactive="core/navigation" data-wp-context="` + html.EscapeString(navOverlayContext) + `"`
 	}
 	if responsive {
-		innerHTML = navResponsiveContainer(rc, a, interactive, innerHTML)
+		innerHTML = navResponsiveContainer(ctx, rc, a, interactive, innerHTML)
 	}
 	return `<nav ` + navAttrs + `>` + innerHTML + `</nav>`
 }
@@ -512,7 +512,7 @@ const (
 )
 
 // navResponsiveContainer is get_responsive_container_markup() (without overlay template parts).
-func navResponsiveContainer(rc *renderCtx, a map[string]any, interactive bool, innerHTML string) string {
+func navResponsiveContainer(ctx context.Context, rc *renderCtx, a map[string]any, interactive bool, innerHTML string) string {
 	colors := navBuildCSSColors(a)
 	id := rc.uniqueIDGlobal("modal-")
 	hidden := navAttrString(a["overlayMenu"]) == "always"
@@ -526,14 +526,14 @@ func navResponsiveContainer(rc *renderCtx, a map[string]any, interactive bool, i
 		openClasses += " always-shown"
 	}
 	withIcon := a["hasIcon"] == true
-	openContent, closeContent, openLabel, closeLabel := "Menu", "Close", "", ""
+	openContent, closeContent, openLabel, closeLabel := rcFrontE(ctx, "Menu"), rcFrontE(ctx, "Close"), "", ""
 	if withIcon {
 		openContent = navOpenIcon
 		if navAttrString(a["icon"]) == "menu" {
 			openContent = navMenuIcon
 		}
 		closeContent = navCloseIcon
-		openLabel, closeLabel = ` aria-label="Open menu"`, ` aria-label="Close menu"`
+		openLabel, closeLabel = ` aria-label="`+rcFrontE(ctx, "Open menu")+`"`, ` aria-label="`+rcFrontE(ctx, "Close menu")+`"`
 	}
 	openJS, containerJS, dialogJS, closeJS, contentJS := "", "", "", "", ""
 	if interactive {
@@ -694,41 +694,44 @@ func navItemShouldRender(ctx context.Context, rc *renderCtx, b *blocks.Block) (*
 
 // navItemURL is the item's url; a link to a post or term follows its current permalink (Pursae: the
 // stored url goes stale on a slug change).
-func navItemURL(ctx context.Context, rc *renderCtx, b *blocks.Block, p *store.Post) (string, bool) {
+func navItemURL(ctx context.Context, rc *renderCtx, b *blocks.Block, n navTarget) (string, bool) {
+	switch {
+	case n.post != nil:
+		return rc.lb.Permalink(n.post), true
+	case n.term != nil:
+		return rc.lb.TermLink(n.term), true
+	}
 	link, ok := b.Attrs["url"].(string)
-	if id, isNum := b.Attrs["id"].(float64); isNum && id > 0 {
-		switch attrStr(b, "kind", "") {
-		case "post-type":
-			if p != nil {
-				return rc.lb.Permalink(p), true
-			}
-		case "taxonomy":
-			if t, err := rc.s.store.GetTerm(ctx, int64(id)); err == nil {
-				return rc.lb.TermLink(t), true
-			}
-		}
+	if ok && link != "" {
+		link = rc.s.pllNavURL(ctx, rc, link)
 	}
 	return link, ok
 }
 
 // navItemActive is the $is_active test of navigation-link and navigation-submenu.
-func navItemActive(rc *renderCtx, b *blocks.Block) bool {
+func navItemActive(rc *renderCtx, b *blocks.Block, n navTarget) bool {
 	if rc.q == nil {
 		return false
 	}
 	active := false
-	if id, ok := b.Attrs["id"].(float64); ok && id != 0 {
+	if raw, ok := b.Attrs["id"].(float64); ok && raw != 0 {
+		id := int64(raw)
+		if n.post != nil {
+			id = n.post.ID
+		} else if n.term != nil {
+			id = n.term.ID
+		}
 		kind := strings.ReplaceAll(attrStr(b, "kind", ""), "-", "_")
 		if kind == "" {
 			kind = "post_type"
 		}
 		switch kind {
 		case "post_type":
-			if p := queriedPost(rc.q); p != nil && p.ID == int64(id) {
+			if p := queriedPost(rc.q); p != nil && p.ID == id {
 				active = true
 			}
 		case "taxonomy":
-			if rc.q.Term != nil && queriedPost(rc.q) == nil && rc.q.Term.ID == int64(id) {
+			if rc.q.Term != nil && queriedPost(rc.q) == nil && rc.q.Term.ID == id {
 				active = true
 			}
 		}
@@ -820,7 +823,8 @@ func renderNavigationLinkBlock(ctx context.Context, b *blocks.Block, _ string) s
 	}
 	innerHTML := inner.String()
 	hasSubmenu := strings.TrimSpace(innerHTML) != ""
-	active := navItemActive(rc, b)
+	target := navItemTarget(ctx, rc, b, p)
+	active := navItemActive(rc, b, target)
 	cls := " wp-block-navigation-item"
 	if hasSubmenu {
 		cls += " has-child"
@@ -830,7 +834,7 @@ func renderNavigationLinkBlock(ctx context.Context, b *blocks.Block, _ string) s
 	}
 	var sb strings.Builder
 	sb.WriteString(`<li ` + navWrapper(ctx, b, blocksupports.Attr{Name: "class", Value: cls}) + `><a class="wp-block-navigation-item__content" `)
-	if link, ok := navItemURL(ctx, rc, b, p); ok {
+	if link, ok := navItemURL(ctx, rc, b, target); ok {
 		sb.WriteString(` href="` + wp.EscURL(navMaybeURLDecode(link)) + `"`)
 	}
 	if active {
@@ -847,7 +851,7 @@ func renderNavigationLinkBlock(ctx context.Context, b *blocks.Block, _ string) s
 	if title, ok := b.Attrs["title"]; ok && title != nil {
 		sb.WriteString(` title="` + html.EscapeString(navAttrString(title)) + `"`)
 	}
-	sb.WriteString(`><span class="wp-block-navigation-item__label">` + wp.KsesPost(label) + `</span>`)
+	sb.WriteString(`><span class="wp-block-navigation-item__label">` + target.label(ctx, rc, label) + `</span>`)
 	if d := attrStr(b, "description", ""); d != "" {
 		sb.WriteString(`<span class="wp-block-navigation-item__description">` + wp.KsesPost(d) + `</span>`)
 	}
@@ -887,7 +891,8 @@ func renderNavigationSubmenuBlock(ctx context.Context, b *blocks.Block, _ string
 	}
 	innerHTML := inner.String()
 	hasSubmenu := strings.TrimSpace(innerHTML) != ""
-	active := navItemActive(rc, b)
+	target := navItemTarget(ctx, rc, b, p)
+	active := navItemActive(rc, b, target)
 	showIcons := navTruthy(nc.attrs["showSubmenuIcon"])
 	visibility := navSubmenuVisibility(nc.attrs)
 	onClick := visibility == "click"
@@ -910,8 +915,8 @@ func renderNavigationSubmenuBlock(ctx context.Context, b *blocks.Block, _ string
 	if hasSubmenu && strings.Index(innerHTML, "current-menu-item") > 0 {
 		classes = append(classes, "current-menu-ancestor")
 	}
-	label := wp.KsesPost(attrStr(b, "label", ""))
-	ariaLabel := html.EscapeString(wp.StripTags(label) + " submenu")
+	label := target.label(ctx, rc, attrStr(b, "label", ""))
+	ariaLabel := target.submenuLabel(ctx, rc, attrStr(b, "label", ""))
 	desc := ""
 	if d := attrStr(b, "description", ""); d != "" {
 		desc = `<span class="wp-block-navigation-item__description">` + wp.KsesPost(d) + `</span>`
@@ -920,7 +925,7 @@ func renderNavigationSubmenuBlock(ctx context.Context, b *blocks.Block, _ string
 	sb.WriteString(`<li ` + navWrapper(ctx, b, blocksupports.Attr{Name: "class", Value: strings.Join(classes, " ")}) + `>`)
 	if !onClick {
 		sb.WriteString(`<a class="wp-block-navigation-item__content"`)
-		if link, _ := navItemURL(ctx, rc, b, p); link != "" {
+		if link, _ := navItemURL(ctx, rc, b, target); link != "" {
 			sb.WriteString(` href="` + wp.EscURL(link) + `"`)
 		}
 		if active {
@@ -1003,7 +1008,7 @@ func renderHomeLinkBlock(ctx context.Context, b *blocks.Block, _ string) string 
 	}
 	label := attrStr(b, "label", "")
 	if label == "" {
-		label = "Home"
+		label = rc.s.frontT(ctx, "Home")
 	}
 	nc := navContext(ctx)
 	var classes []string

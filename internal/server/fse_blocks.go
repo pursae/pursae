@@ -6,7 +6,6 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
-	"time"
 
 	"wpgo/internal/blocks"
 	"wpgo/internal/store"
@@ -56,8 +55,14 @@ func hasLinkColor(b *blocks.Block) bool {
 	return ok && co["text"] != nil
 }
 
-// homeURL is home_url(): the site address without a trailing slash.
-func (rc *renderCtx) homeURL() string { return strings.TrimSuffix(rc.lb.HomeURL("/"), "/") }
+// homeURL is home_url(): the front page of the page's language ("https://example.com",
+// "https://example.com/de/").
+func (rc *renderCtx) homeURL() string {
+	if front := rc.lb.Front(); front != rc.lb.HomeURL("/") {
+		return front
+	}
+	return strings.TrimSuffix(rc.lb.HomeURL("/"), "/")
+}
 
 // isFrontPage / isHome / isPaged are is_front_page(), is_home() and is_paged() for the main query.
 func (rc *renderCtx) isFrontPage() bool {
@@ -215,9 +220,9 @@ func renderPostNavigationLink(ctx context.Context, b *blocks.Block, _ string) st
 	}
 	wrapper := wrapperAttrs(ctx, b, classes)
 	format := "%link"
-	link := "Next"
+	link := rc.s.frontE(ctx, "Next")
 	if kind == "previous" {
-		link = "Previous"
+		link = rc.s.frontE(ctx, "Previous")
 	}
 	label := ""
 	if l := attrStr(b, "label", ""); l != "" {
@@ -233,9 +238,9 @@ func renderPostNavigationLink(ctx context.Context, b *blocks.Block, _ string) st
 		} else if label != "" {
 			link = `<span class="post-navigation-link__label">` + wp.KsesPost(label) + `</span> <span class="post-navigation-link__title">%title</span>`
 		} else {
-			pre := "Next:"
+			pre := rc.s.frontE(ctx, "Next:")
 			if kind == "previous" {
-				pre = "Previous:"
+				pre = rc.s.frontE(ctx, "Previous:")
 			}
 			link = `<span class="post-navigation-link__label">` + pre + `</span> <span class="post-navigation-link__title">%title</span>`
 		}
@@ -254,16 +259,16 @@ func renderPostNavigationLink(ctx context.Context, b *blocks.Block, _ string) st
 	if adj, err := rc.s.gooAdjacent(ctx, p, kind == "previous"); err == nil && adj != nil { // Memberships may hide posts
 		title := rc.s.theTitle(ctx, adj)
 		if title == "" {
-			title = "Next Post"
+			title = rc.s.frontE(ctx, "Next Post")
 			if kind == "previous" {
-				title = "Previous Post"
+				title = rc.s.frontE(ctx, "Previous Post")
 			}
 		}
 		rel := "next"
 		if kind == "previous" {
 			rel = "prev"
 		}
-		date := wp.FormatDate(adj.Date().In(rc.s.loc()), rc.s.settings.String("date_format"))
+		date := rc.s.siteDate(ctx, adj.Date().In(rc.s.loc()), rc.s.settings.String("date_format"))
 		inlink := strings.ReplaceAll(strings.ReplaceAll(link, "%title", title), "%date", date)
 		inlink = `<a href="` + html.EscapeString(rc.lb.Permalink(adj)) + `" rel="` + rel + `">` + inlink + `</a>`
 		content = strings.ReplaceAll(format, "%link", inlink)
@@ -286,12 +291,12 @@ func renderPostDate(ctx context.Context, b *blocks.Block, _ string) string {
 	format := attrStr(b, "format", "")
 	var formatted string
 	if format == "human-diff" {
-		formatted = humanTimeDiffAgo(t)
+		formatted = rc.s.siteTimeAgo(ctx, t)
 	} else {
 		if format == "" {
 			format = rc.s.settings.String("date_format")
 		}
-		formatted = wp.FormatDate(t, format)
+		formatted = rc.s.siteDate(ctx, t, format)
 	}
 	if ta := attrStr(b, "textAlign", ""); ta != "" {
 		classes = append(classes, "has-text-align-"+ta)
@@ -304,13 +309,4 @@ func renderPostDate(ctx context.Context, b *blocks.Block, _ string) string {
 		tag = `<a href="` + html.EscapeString(rc.lb.Permalink(p)) + `">` + tag + `</a>`
 	}
 	return `<div ` + wrapperAttrs(ctx, b, strings.Join(classes, " ")) + `>` + tag + `</div>`
-}
-
-// humanTimeDiffAgo is sprintf( '%s ago' / '%s from now', human_time_diff( $t ) ).
-func humanTimeDiffAgo(t time.Time) string {
-	now := time.Now()
-	if t.After(now) {
-		return wp.HumanTimeDiff(now, t) + " from now"
-	}
-	return wp.HumanTimeDiff(t, now) + " ago"
 }

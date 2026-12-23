@@ -11,6 +11,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"wpgo/internal/i18n"
 	"wpgo/internal/links"
 	"wpgo/internal/store"
 	"wpgo/internal/wp"
@@ -228,17 +229,17 @@ func (sc *seogoCtx) pageVar() string {
 	}
 	sep := sc.s.seogoOpts().Separator
 	if total > 1 {
-		return sep + " Page " + strconv.Itoa(n) + " of " + strconv.Itoa(total)
+		return sep + " " + i18n.Sprintf(sc.s.frontT(sc.ctx, "Page %1$s of %2$s"), strconv.Itoa(n), strconv.Itoa(total))
 	}
-	return sep + " Page " + strconv.Itoa(n)
+	return sep + " " + i18n.Sprintf(sc.s.frontT(sc.ctx, "Page %s"), strconv.Itoa(n))
 }
 
 func (sc *seogoCtx) archiveDate() string {
 	switch {
 	case sc.Day != 0:
-		return wp.FormatDate(time.Date(sc.Year, time.Month(sc.Month), sc.Day, 0, 0, 0, 0, time.UTC), sc.s.settings.String("date_format"))
+		return sc.s.siteDate(sc.ctx, time.Date(sc.Year, time.Month(sc.Month), sc.Day, 0, 0, 0, 0, time.UTC), sc.s.settings.String("date_format"))
 	case sc.Month != 0:
-		return monthName(sc.Month) + " " + strconv.Itoa(sc.Year)
+		return sc.s.siteMonth(sc.ctx, sc.Year, sc.Month)
 	case sc.Year != 0:
 		return strconv.Itoa(sc.Year)
 	}
@@ -336,24 +337,24 @@ func (sc *seogoCtx) variable(name string) (string, bool) {
 			return sc.archiveDate(), true
 		}
 		if sc.Post != nil {
-			return wp.FormatDate(sc.Post.Date().In(s.loc()), s.settings.String("date_format")), true
+			return s.siteDate(sc.ctx, sc.Post.Date().In(s.loc()), s.settings.String("date_format")), true
 		}
 		return "", true
 	case "modified":
 		if sc.Post != nil {
-			return wp.FormatDate(sc.Post.ModifiedAt.In(s.loc()), s.settings.String("date_format")), true
+			return s.siteDate(sc.ctx, sc.Post.ModifiedAt.In(s.loc()), s.settings.String("date_format")), true
 		}
 		return "", true
 	case "currentdate":
-		return wp.FormatDate(now, s.settings.String("date_format")), true
+		return s.siteDate(sc.ctx, now, s.settings.String("date_format")), true
 	case "currentyear":
 		return strconv.Itoa(now.Year()), true
 	case "currentmonth":
-		return now.Month().String(), true
+		return s.siteDate(sc.ctx, now, "F"), true
 	case "currentday":
 		return strconv.Itoa(now.Day()), true
 	case "currenttime":
-		return wp.FormatDate(now, s.settings.String("time_format")), true
+		return s.siteDate(sc.ctx, now, s.settings.String("time_format")), true
 	case "page":
 		return sc.pageVar(), true
 	case "pagenumber":

@@ -398,7 +398,7 @@ func (r *wbSlotResolver) Text(slot webbuilder.SlotName, a webbuilder.SlotArgs) (
 		if f == "" {
 			f = e.s.settings.String("date_format")
 		}
-		out := wp.FormatDate(t.In(e.s.loc()), f)
+		out := e.s.siteDate(e.ctx, t.In(e.s.loc()), f)
 		return out, out != ""
 	case webbuilder.SlotPostAuthor:
 		if au := sp.authorOf(e); au != nil {
@@ -833,12 +833,12 @@ func (e *wbSlotEnv) archiveTitle() string {
 		if v.Q.PostsPage != nil {
 			return wp.Texturize(wp.EscText(v.Q.PostsPage.Title))
 		}
-		return "Posts"
+		return e.s.frontE(e.ctx, "Posts")
 	}
 	if v.ArchiveTitle != "" {
 		return string(v.ArchiveTitle)
 	}
-	t, _ := v.Q.archiveTitle()
+	t, _ := e.s.archiveTitle(e.ctx, v.Q)
 	return t
 }
 

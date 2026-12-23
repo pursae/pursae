@@ -75,6 +75,9 @@ WordPress' five-minute install:
 3. **Email**
 4. Whether to ask search engines not to index the site
 
+The date and time formats and the time zone follow the language you pick: the zone is the language's when
+it has one (Turkish: Europe/Istanbul), otherwise the browser's. Settings › General changes them.
+
 The installer creates "Hello world!", its first comment, the Sample Page, a draft Privacy
 Policy page and the default sidebar widgets. The installer asks for the **setup token** first, so a stranger who reaches a fresh site cannot
 install it and become its administrator: open the link the server prints in its log on the first

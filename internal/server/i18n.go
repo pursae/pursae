@@ -240,7 +240,9 @@ func (s *Server) translateAdminPage(c *gin.Context, out []byte) []byte {
 		return out
 	}
 	out = cat.TranslateHTML(out)
-	if tag := s.adminL10nTag(cat); tag != "" && !frontEndOnly(currentUser(c)) { // the login screens have none of those scripts, and the file is behind the login
+	// Of the screens before the login, only those that ask for a new password have such scripts.
+	scripts := currentUser(c) != nil || bytes.Contains(out, []byte("password-strength-meter"))
+	if tag := s.adminL10nTag(cat); tag != "" && scripts {
 		if i := bytes.Index(out, []byte("</head>")); i >= 0 {
 			out = append(out[:i:i], append([]byte(tag), out[i:]...)...)
 		}
@@ -437,14 +439,47 @@ func (s *Server) adminHTML(c *gin.Context, status int, page string) {
 }
 
 // siteDate is date_i18n() for front-end output: t in a PHP date format with the month and weekday
-// names of the site language. With Multi Language on, dates stay English here and the language
-// switcher's date pass reformats them per language (golylang_dates.go parses the English text).
-func (s *Server) siteDate(t time.Time, format string) string {
+// names of the page's language, which is the site language unless Multi Language is on. There the
+// site's own date and time formats follow the language too (pllDateFormat, golylang_dates.go).
+func (s *Server) siteDate(ctx context.Context, t time.Time, format string) string {
+	locale, inLang := s.siteLocale(), false
+	if s.golylangOn() {
+		if r := pllFrom(ctx); r != nil && r.Lang != nil {
+			locale, inLang = r.Lang.Locale, true
+			format = s.pllDateFormat(ctx, r.Lang, format)
+		} else {
+			locale = "en_US" // no page language known here: the page string pass reads the English date
+		}
+	}
 	var names *wp.DateNames
-	if s.lang != nil && !s.golylangOn() {
-		if cat := s.lang.Catalog(s.siteLocale()); !cat.Empty() {
+	if s.lang != nil && locale != "en_US" {
+		if cat := s.lang.Catalog(locale); !cat.Empty() {
 			names = cat.DateNames()
 		}
 	}
-	return wp.FormatDateNames(t, format, names)
+	out := wp.FormatDateNames(t, format, names)
+	if inLang {
+		pllMarkKnown(ctx, out, "") // a date is no page text to translate
+	}
+	return out
+}
+
+// siteTimeAgo is "2 hours ago" / "2 hours from now" in the page's language.
+func (s *Server) siteTimeAgo(ctx context.Context, t time.Time) string {
+	now := time.Now()
+	if t.After(now) {
+		return i18n.Sprintf(s.frontT(ctx, "%s from now"), s.siteTimeDiff(ctx, now, t))
+	}
+	return i18n.Sprintf(s.frontT(ctx, "%s ago"), s.siteTimeDiff(ctx, t, now))
+}
+
+// siteTimeDiff is human_time_diff() in the page's language.
+func (s *Server) siteTimeDiff(ctx context.Context, from, to time.Time) string {
+	return wp.HumanTimeDiffN(from, to, func(single, plural string, n int) string { return s.frontN(ctx, single, plural, n) })
+}
+
+// siteMonth is "December 2026" in the page's language.
+func (s *Server) siteMonth(ctx context.Context, year, month int) string {
+	format := s.frontX(ctx, "F Y", "monthly archives date format")
+	return s.siteDate(ctx, time.Date(year, time.Month(month), 1, 0, 0, 0, 0, time.UTC), format)
 }

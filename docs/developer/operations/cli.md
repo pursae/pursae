@@ -115,4 +115,7 @@ pursae core is-installed && echo installed   # exit code 0 or 1
 ```
 
 Without `--admin_password` a password is generated and printed once. Installing an installed site is a
-no-op that says so.
+no-op that says so. `--locale` downloads the language pack first, so the sample content, the date and
+time formats and the time zone are the language's, as on the install screen (a German site starts with
+Europe/Berlin). A language spoken in several time zones starts with UTC or the hours its language pack
+names; set `timezone_string` in that case.

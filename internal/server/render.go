@@ -2,6 +2,7 @@ package server
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"html/template"
@@ -217,7 +218,7 @@ func (t *templates) coreFuncs(s *Server) template.FuncMap {
 			if format == "" {
 				format = s.settings.String("date_format")
 			}
-			return s.siteDate(t.In(s.loc()), format)
+			return s.siteDate(context.Background(), t.In(s.loc()), format)
 		},
 		"dateFormat": func() string { return s.settings.String("date_format") },
 		"timeFormat": func() string { return s.settings.String("time_format") },

@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -18,7 +19,6 @@ import (
 	"wpgo/internal/mail"
 	"wpgo/internal/settings"
 	"wpgo/internal/store"
-	"wpgo/internal/wp"
 )
 
 //go:embed defaults/timezones.txt
@@ -106,14 +106,21 @@ func (s *Server) optionsScreen(page string) gin.HandlerFunc {
 			df, tf := s.settings.String("date_format"), s.settings.String("time_format")
 			now := time.Now().In(loc)
 			d.DateCustom, d.TimeCustom = true, true
-			for _, f := range []string{"F j, Y", "Y-m-d", "m/d/Y", "d/m/Y"} {
-				d.DateFormats = append(d.DateFormats, choice{Value: f, Label: wp.FormatDate(now, f), Checked: f == df})
+			site := s.siteLocale()
+			for _, f := range []string{s.usualFormat(site, "F j, Y"), "Y-m-d", "m/d/Y", "d/m/Y"} { // the first as the site's language writes dates
+				if slices.ContainsFunc(d.DateFormats, func(o choice) bool { return o.Value == f }) {
+					continue
+				}
+				d.DateFormats = append(d.DateFormats, choice{Value: f, Label: s.siteDate(ctx, now, f), Checked: f == df})
 				if f == df {
 					d.DateCustom = false
 				}
 			}
-			for _, f := range []string{"g:i a", "g:i A", "H:i"} {
-				d.TimeFormats = append(d.TimeFormats, choice{Value: f, Label: wp.FormatDate(now, f), Checked: f == tf})
+			for _, f := range []string{s.usualFormat(site, "g:i a"), "g:i A", "H:i"} {
+				if slices.ContainsFunc(d.TimeFormats, func(o choice) bool { return o.Value == f }) {
+					continue
+				}
+				d.TimeFormats = append(d.TimeFormats, choice{Value: f, Label: s.siteDate(ctx, now, f), Checked: f == tf})
 				if f == tf {
 					d.TimeCustom = false
 				}

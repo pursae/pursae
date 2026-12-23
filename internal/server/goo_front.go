@@ -815,7 +815,7 @@ func (s *Server) gooServeProduct(c *gin.Context, id int64) bool {
 		// WooCommerce's single-product template prints get_the_password_form() instead of the product
 		// until the visitor entered the password (wp-postpass cookie).
 		c.Header("Cache-Control", "no-cache, must-revalidate, max-age=0")
-		body = `<div class="woocommerce">` + s.passwordForm(p.Post, s.links(ctx)) + `</div>`
+		body = `<div class="woocommerce">` + s.passwordForm(ctx, p.Post, s.links(ctx)) + `</div>`
 	} else {
 		body = s.gooSingleProductHTML(c, p)
 		post.Excerpt = wp.StripTags(p.Post.Excerpt)
@@ -1005,7 +1005,7 @@ func (s *Server) gooTplFuncs() template.FuncMap {
 		"country": gooCountryName,
 		"inc":     func(i int) int { return i + 1 },
 		"fdate": func(t time.Time) string {
-			return s.siteDate(t.In(s.loc()), s.settings.String("date_format"))
+			return s.siteDate(context.Background(), t.In(s.loc()), s.settings.String("date_format"))
 		},
 		"iso": func(t time.Time) string { return t.Format(time.RFC3339) },
 	}

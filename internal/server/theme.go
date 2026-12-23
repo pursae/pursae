@@ -361,7 +361,7 @@ func (s *Server) fillPostView(ctx context.Context, pv *postView, p *store.Post, 
 	pv.Date = p.Date().In(loc)
 	pv.Modified = p.ModifiedAt.In(loc)
 	df := s.settings.String("date_format")
-	pv.DateText, pv.ModifiedText = s.siteDate(pv.Date, df), s.siteDate(pv.Modified, df)
+	pv.DateText, pv.ModifiedText = s.siteDate(ctx, pv.Date, df), s.siteDate(ctx, pv.Modified, df)
 	pv.DateISO, pv.ModifiedISO = pv.Date.Format(time.RFC3339), pv.Modified.Format(time.RFC3339)
 	pv.CommentCount, pv.CommentsOpen = p.CommentCount, s.commentsOpen(p) // comments_open(), as the templates' comment links use it
 	if s.commentsOff() {

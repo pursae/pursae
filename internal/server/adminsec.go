@@ -270,7 +270,7 @@ func asAdminOpen(p string) bool {
 		}
 	}
 	switch strings.TrimSuffix(p, ".php") {
-	case "/wp-admin/admin-ajax", "/wp-admin/admin-post", "/wp-admin/install":
+	case "/wp-admin/admin-ajax", "/wp-admin/admin-post", "/wp-admin/install", adminL10nPath:
 		return true
 	}
 	return false

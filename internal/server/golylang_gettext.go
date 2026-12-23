@@ -76,22 +76,44 @@ func (s *Server) pllGettext(ctx context.Context, msgid, plural string, n int, co
 // nothing and leaves the string to Multi Language's page string pass, which captures it as page text and
 // applies the site's own string translations (block theme markup, translateThemeMarkup).
 func (s *Server) packGettext(ctx context.Context, msgid string) string {
+	return s.packGettextX(ctx, msgid, "")
+}
+
+// packGettextX is packGettext with a gettext context.
+func (s *Server) packGettextX(ctx context.Context, msgid, context string) string {
 	if msgid == "" {
 		return msgid
 	}
 	if !s.golylangOn() {
-		return s.siteGettext(msgid, "", 0, "")
+		return s.siteGettext(msgid, "", 0, context)
 	}
 	r := pllFrom(ctx)
 	if r == nil || r.Lang == nil {
-		return s.siteGettext(msgid, "", 0, "")
+		return s.siteGettext(msgid, "", 0, context)
 	}
 	if s.lang != nil && r.Lang.Locale != "" && r.Lang.Locale != "en_US" {
-		if tr := catalogGettext(s.lang.Catalog(r.Lang.Locale), msgid, "", 0, ""); tr != "" {
+		if tr := catalogGettext(s.lang.Catalog(r.Lang.Locale), msgid, "", 0, context); tr != "" {
 			return tr
 		}
 	}
 	return msgid
+}
+
+// themeGettext translates a text of a theme's own markup, without the spaces around it. The context
+// "theme" holds the words that mean something else elsewhere: the "in" between an author and a
+// category is an inch in a shop's language pack.
+func (s *Server) themeGettext(ctx context.Context, text string) string {
+	msgid := strings.TrimSpace(text)
+	if msgid == "" {
+		return text
+	}
+	tr := s.packGettextX(ctx, msgid, "theme")
+	if tr == msgid {
+		if v, ok := s.gooFrontCatalog(ctx).Lookup(msgid); ok { // "Previous:" is only in the pack with a context
+			tr = v
+		}
+	}
+	return strings.Replace(text, msgid, tr, 1)
 }
 
 // siteGettext translates a theme or plugin string into the site language (WPLANG), for requests

@@ -215,9 +215,16 @@ func (s *Server) site(c *gin.Context) {
 		}
 	}
 	// Golylang: the language of the queried post or term.
+	asked := s.pllCurrent(c)
 	s.golylangResolved(c, q)
 	if target := s.canonicalRedirect(c, q, path); target != "" { // redirect_canonical()
-		c.Redirect(http.StatusMovedPermanently, target)
+		status := http.StatusMovedPermanently
+		if got := s.pllCurrent(c); q.Kind == "front-page" && asked != nil && got != nil && asked.Slug != got.Slug {
+			// /de/ while the home page has no German translation: browsers keep a permanent redirect,
+			// and would still skip the German page once it is there.
+			status = http.StatusFound
+		}
+		c.Redirect(status, target)
 		return
 	}
 	if s.seogoQueryRedirect(c, q) { // Pursae SEO: disabled author/date archives
@@ -1070,15 +1077,15 @@ func refererPath(c *gin.Context) string {
 }
 
 // documentTitle is wp_get_document_title() with title-tag support.
-func (s *Server) documentTitle(q *siteQuery, archiveTitle string) string {
+func (s *Server) documentTitle(ctx context.Context, q *siteQuery, archiveTitle string) string {
 	site := s.settings.String("blogname")
 	sep := " &#8211; "
 	var parts []string
 	switch q.Kind {
 	case "404":
-		parts = []string{"Page not found"}
+		parts = []string{s.frontE(ctx, "Page not found")}
 	case "search":
-		parts = []string{"Search Results for &#8220;" + html.EscapeString(q.Search) + "&#8221;"}
+		parts = []string{s.frontH(ctx, "Search Results for &#8220;%s&#8221;", html.EscapeString(q.Search))}
 	case "front-page":
 		parts = []string{}
 	case "home":
@@ -1091,7 +1098,7 @@ func (s *Server) documentTitle(q *siteQuery, archiveTitle string) string {
 		parts = []string{archiveTitle}
 	}
 	if q.Paged > 1 {
-		parts = append(parts, "Page "+strconv.Itoa(q.Paged))
+		parts = append(parts, s.frontH(ctx, "Page %s", strconv.Itoa(q.Paged)))
 	}
 	if (q.Kind == "home" && q.PostsPage == nil) || q.Kind == "front-page" {
 		parts = append([]string{html.EscapeString(site)}, parts...)
@@ -1113,44 +1120,50 @@ func monthName(m int) string {
 	return time.Month(m).String()
 }
 
-func (q *siteQuery) archiveTitle() (string, string) {
+// archiveTitle is get_the_archive_title() of the main query in the page's language: with its prefix
+// ("Category: <span>News</span>") and without.
+func (s *Server) archiveTitle(ctx context.Context, q *siteQuery) (string, string) {
+	full := func(prefix, title string) (string, string) {
+		return s.frontM(ctx, "%1$s %2$s", prefix, "<span>"+title+"</span>"), title
+	}
 	switch q.Kind {
 	case "category":
-		return "Category: <span>" + html.EscapeString(q.Term.Name) + "</span>", html.EscapeString(q.Term.Name)
+		return full(html.EscapeString(s.frontX(ctx, "Category:", "category archive title prefix")), html.EscapeString(q.Term.Name))
 	case "tag":
-		return "Tag: <span>" + html.EscapeString(q.Term.Name) + "</span>", html.EscapeString(q.Term.Name)
+		return full(html.EscapeString(s.frontX(ctx, "Tag:", "tag archive title prefix")), html.EscapeString(q.Term.Name))
 	case "author":
-		return "Author: <span>" + html.EscapeString(q.Author.DisplayName) + "</span>", html.EscapeString(q.Author.DisplayName)
+		return full(html.EscapeString(s.frontX(ctx, "Author:", "author archive title prefix")), html.EscapeString(q.Author.DisplayName))
 	case "date":
 		switch {
 		case q.Day != 0:
 			d := time.Date(q.Year, time.Month(q.Month), q.Day, 0, 0, 0, 0, time.UTC)
-			label := d.Format("January 2, 2006")
-			return "Day: <span>" + label + "</span>", label
+			label := html.EscapeString(s.siteDate(ctx, d, s.frontX(ctx, "F j, Y", "daily archives date format")))
+			return full(html.EscapeString(s.frontX(ctx, "Day:", "date archive title prefix")), label)
 		case q.Month != 0:
-			label := monthName(q.Month) + " " + itoa(q.Year)
-			return "Month: <span>" + label + "</span>", label
+			return full(html.EscapeString(s.frontX(ctx, "Month:", "date archive title prefix")), html.EscapeString(s.siteMonth(ctx, q.Year, q.Month)))
 		default:
-			return "Year: <span>" + itoa(q.Year) + "</span>", itoa(q.Year)
+			return full(html.EscapeString(s.frontX(ctx, "Year:", "date archive title prefix")), itoa(q.Year))
 		}
 	case "taxonomy":
 		if q.Term.Taxonomy == "post_format" {
 			t := postFormatPlurals[strings.TrimPrefix(q.Term.Slug, "post-format-")]
-			return html.EscapeString(t), html.EscapeString(t)
+			t = html.EscapeString(s.frontX(ctx, t, "post format archive title"))
+			return t, t
 		}
 		label := q.Term.Taxonomy
 		if tx := siteTaxonomy(q.Term.Taxonomy); tx != nil && tx.label("singular_name") != "" {
 			label = tx.label("singular_name")
 		}
-		return html.EscapeString(label) + ": <span>" + html.EscapeString(q.Term.Name) + "</span>", html.EscapeString(q.Term.Name)
+		return full(html.EscapeString(label)+":", html.EscapeString(q.Term.Name))
 	case "post-type-archive":
 		name := q.PostType
 		if pt := siteCPT(q.PostType); pt != nil && pt.label("name") != "" {
 			name = pt.label("name")
 		}
-		return "Archives: <span>" + html.EscapeString(name) + "</span>", html.EscapeString(name)
+		return full(html.EscapeString(s.frontX(ctx, "Archives:", "post type archive title prefix")), html.EscapeString(name))
 	}
-	return "Archives", "Archives"
+	t := s.frontE(ctx, "Archives")
+	return t, t
 }
 
 var _ = fmt.Sprintf

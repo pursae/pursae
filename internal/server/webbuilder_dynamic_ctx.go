@@ -477,7 +477,7 @@ func (s *Server) wbDynContext(c *gin.Context, object string, q *siteQuery) (webb
 	}
 	out.View = webbuilder.DynView{Kind: kind, Search: q.Search, Total: v.TotalPosts}
 	if kind == webbuilder.DynViewArchive {
-		_, plain := q.archiveTitle()
+		_, plain := s.archiveTitle(c, q)
 		out.View.ArchiveTitle = html.UnescapeString(plain)
 		if q.Term != nil {
 			out.View.ArchiveDesc = wbPlain(q.Term.Description)

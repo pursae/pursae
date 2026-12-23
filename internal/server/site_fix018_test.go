@@ -9,6 +9,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"wpgo/internal/settings"
 	"wpgo/internal/store"
 )
 
@@ -67,7 +68,7 @@ func TestPostFormatTerm(t *testing.T) {
 		t.Fatalf("aside term = %+v", tm)
 	}
 	q := &siteQuery{Kind: "taxonomy", Term: postFormatTerm("gallery")}
-	if full, _ := q.archiveTitle(); full != "Galleries" {
+	if full, _ := (&Server{settings: settings.New(nil)}).archiveTitle(context.Background(), q); full != "Galleries" {
 		t.Errorf("gallery archive title = %q", full)
 	}
 }

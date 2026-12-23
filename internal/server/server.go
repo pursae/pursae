@@ -339,6 +339,7 @@ func (s *Server) routes() *gin.Engine {
 	s.registerWebBuilderLiveFrame(r) // the element editor's live frame at the page's path (webbuilder_liveframe.go; a middleware)
 
 	r.GET("/wp-admin/install", s.installForm)
+	r.GET(adminL10nPath, s.adminL10nScript) // translations of the admin scripts, for the login and install screens too (i18n_adminjs.go)
 	r.POST("/wp-admin/install", s.installSubmit)
 	r.POST(cspReportPath, s.cspReport) // CSP violation reports (csp_report.go)
 	r.GET("/wp-login", s.login)
@@ -350,7 +351,6 @@ func (s *Server) routes() *gin.Engine {
 	admin := r.Group("/wp-admin", s.requireLogin(), s.acfgoMiddleware())
 	admin.GET("/", s.dashboard)
 	admin.GET("/pm-dismiss", s.adminDismissNotice) // Pursae Modern: dismiss a notice for good (admin_themes.go)
-	admin.GET("/wpgo-l10n.js", s.adminL10nScript)  // translations of the admin scripts (i18n_adminjs.go)
 	admin.GET("/index", s.dashboard)
 	admin.POST("/index", s.quickDraft)
 	admin.GET("/edit", s.postsList)
@@ -650,7 +650,7 @@ func isHeartbeat(c *gin.Context) bool {
 func (s *Server) requireInstall() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		p := c.Request.URL.Path
-		if s.settings.Installed() || p == "/wp-admin/install" ||
+		if s.settings.Installed() || p == "/wp-admin/install" || p == adminL10nPath ||
 			strings.HasPrefix(p, "/wp-admin/assets/") || strings.HasPrefix(p, "/wp-includes/") ||
 			strings.HasPrefix(p, "/wp-admin/js/") || strings.HasPrefix(p, "/wp-admin/css/") || strings.HasPrefix(p, "/wp-admin/images/") {
 			c.Next()

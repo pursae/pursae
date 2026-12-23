@@ -59,7 +59,7 @@
 {{define "theme/404"}}{{template "header" .}}
 {{template "main-open" .}}
 {{$wb := .Data.wb}}{{if and $wb $wb.Main}}{{$wb.Main}}{{else}}
-	<header class="page-header"><h1 class="entry-title">The page can&rsquo;t be found.</h1></header>
+	<header class="page-header"><h1 class="entry-title">{{__ . "The page can’t be found."}}</h1></header>
 	<div class="page-content">
 		<p>{{__ . "It looks like nothing was found at this location."}}</p>
 		{{template "searchform" .}}

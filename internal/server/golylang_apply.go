@@ -69,13 +69,15 @@ func (s *Server) pllFrontTableFor(ctx context.Context, lang string) *pllFrontTab
 			t.tr[k] = v
 		}
 	}
-	for _, f := range []struct {
-		opt      string
-		src, dst *string
-	}{{"date_format", &t.dateSrc, &t.dateDst}, {"time_format", &t.timeSrc, &t.timeDst}} {
-		if o := s.settings.String(f.opt); o != "" {
-			if tr := strings.TrimSpace(src[o]); tr != "" && tr != o {
-				*f.src, *f.dst = o, tr
+	if l := s.pllLang(ctx, lang); l != nil {
+		for _, f := range []struct {
+			opt      string
+			src, dst *string
+		}{{"date_format", &t.dateSrc, &t.dateDst}, {"time_format", &t.timeSrc, &t.timeDst}} {
+			if o := s.settings.String(f.opt); o != "" {
+				if tr := s.pllDateFormat(ctx, l, o); tr != o || l.Locale != "en_US" { // the same format with other month names
+					*f.src, *f.dst = o, tr
+				}
 			}
 		}
 	}
