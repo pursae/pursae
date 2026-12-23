@@ -701,6 +701,7 @@ func (s *Server) heartbeat(c *gin.Context) {
 		}
 		out["heartbeat_nonce"] = s.nonce(c, "heartbeat-nonce")
 	}
+	s.heartbeatPostNonces(c, out)
 	s.heartbeatAutosave(c, out)
 	s.heartbeatPostLock(c, out)
 	c.JSON(http.StatusOK, out)

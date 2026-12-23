@@ -618,21 +618,22 @@ func (s *Server) loadUser() gin.HandlerFunc {
 // heartbeat (action in the query or, as heartbeat.js sends it, the POST body) and the Headless
 // entry lock heartbeat.
 func isBackgroundPoll(c *gin.Context) bool {
-	p := strings.TrimSuffix(c.Request.URL.Path, ".php")
-	switch p {
-	case "/wp-admin/admin-ajax":
-		action := c.Query("action")
-		if action == "" && c.Request.Method == http.MethodPost {
-			// Runs before the session is known: only a URL-encoded body (what heartbeat.js sends) is
-			// read, never a multipart one, which would spool its files to disk.
-			_ = c.Request.ParseForm()
-			action = c.Request.PostForm.Get("action")
-		}
-		return action == "heartbeat"
-	case "/wp-admin/headlessgo/lock":
-		return true
+	return isHeartbeat(c) || strings.TrimSuffix(c.Request.URL.Path, ".php") == "/wp-admin/headlessgo/lock"
+}
+
+// isHeartbeat reports the admin heartbeat alone (isBackgroundPoll).
+func isHeartbeat(c *gin.Context) bool {
+	if strings.TrimSuffix(c.Request.URL.Path, ".php") != "/wp-admin/admin-ajax" {
+		return false
 	}
-	return false
+	action := c.Query("action")
+	if action == "" && c.Request.Method == http.MethodPost {
+		// Runs before the session is known: only a URL-encoded body (what heartbeat.js sends) is
+		// read, never a multipart one, which would spool its files to disk.
+		_ = c.Request.ParseForm()
+		action = c.Request.PostForm.Get("action")
+	}
+	return action == "heartbeat"
 }
 
 func (s *Server) requireInstall() gin.HandlerFunc {
@@ -653,6 +654,10 @@ func (s *Server) requireInstall() gin.HandlerFunc {
 func (s *Server) requireLogin() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		u := currentUser(c)
+		if u == nil && isHeartbeat(c) { // wp_ajax_nopriv_heartbeat(): an open editor learns that its session ended
+			c.AbortWithStatusJSON(http.StatusOK, gin.H{"wp-auth-check": false, "server_time": time.Now().Unix()})
+			return
+		}
 		if u == nil {
 			// "/wp-login", not loginPath(): the hide-login writer (asWriter.finalize) points it at the secret slug
 			// except on the wp-admin endpoints visitors may reach (admin-post, admin-ajax, install), which must not

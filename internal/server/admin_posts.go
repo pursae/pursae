@@ -1996,7 +1996,7 @@ func (s *Server) renderClassicEdit(c *gin.Context, p *store.Post, isNew bool) {
 	}
 	d.PluginStats = statsLine(s.pluginPostStats(c, p))
 	d.Editor = s.wpEditor(c, p)
-	s.pageAssets(c).Script("autosave") // heartbeat autosave + post lock refresh (core features, not the plugin's)
+	s.classicAutosave(c) // heartbeat autosave + post lock refresh (core features, not the plugin's)
 	d.ActiveLock = s.classicPostLock(c, p, u)
 	d.Thumbnail = s.postThumbnailHTML(c, p, p.FeaturedMediaID)
 	if s.classicSwitchAllowed() {
@@ -2248,6 +2248,7 @@ func (s *Server) postSave(c *gin.Context) {
 		msg = "10"
 	}
 	s.afterPostSave(ctx, p)
+	s.savedClassicPost(c, p.ID)
 	s.queueTrackbacks(p, s.links(c).Permalink(p))    // Send Trackbacks box
 	if target, ok := s.wbClassicRedirect(c, p); ok { // classic editor's "Edit with Pursae Web Builder" on a new post
 		c.Redirect(http.StatusFound, target)

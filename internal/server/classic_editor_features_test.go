@@ -179,6 +179,116 @@ func TestClassicEditorAutosaveLockAndSwitch(t *testing.T) {
 	}
 }
 
+// formField is the value of the element with that id, as the page's scripts read it ($('#id').val()).
+func formField(t *testing.T, body, id string) string {
+	t.Helper()
+	tag := regexp.MustCompile(`<input[^>]*\sid="` + regexp.QuoteMeta(id) + `"[^>]*>`).FindString(body)
+	m := regexp.MustCompile(`\svalue="([^"]*)"`).FindStringSubmatch(tag)
+	if m == nil {
+		t.Fatalf("no field with id=%q on the page", id)
+	}
+	return m[1]
+}
+
+// The autosave with what the real form holds: autosave.js reads its fields by id and its settings from
+// autosaveL10n, so a nonce handed over by the test would hide a form the script cannot read.
+func TestClassicEditorAutosaveFromItsForm(t *testing.T) {
+	ts, c, srv := testServerBuilderOff(t)
+	base := ts.URL
+	installAndLogin(t, ts, c)
+	ctx := context.Background()
+	if err := srv.settings.Set(ctx, map[string]any{"native_classic_editor": true, "classic-editor-replace": "classic"}); err != nil {
+		t.Fatal(err)
+	}
+	_, body, _ := get(t, c, base+"/wp-admin/post-new")
+	l10n, script := strings.Index(body, `var autosaveL10n = {"autosaveInterval":"60","blog_id":"1"};`), strings.Index(body, "/autosave.min.js")
+	if l10n < 0 || script < 0 || l10n > script {
+		t.Errorf("autosaveL10n is not printed before autosave.js (%d, %d)", l10n, script)
+	}
+	for _, id := range []string{"lost-connection-notice", "local-storage-notice", "wp-auth-check-wrap"} {
+		if !strings.Contains(body, `id="`+id+`"`) {
+			t.Errorf("the page has no #%s for its scripts", id)
+		}
+	}
+	id := formField(t, body, "post_ID")
+	autosave := func(nonce, content string, extra url.Values) map[string]any {
+		form := url.Values{"action": {"heartbeat"}, "data[wp_autosave][post_id]": {id}, "data[wp_autosave][post_type]": {formField(t, body, "post_type")},
+			"data[wp_autosave][post_title]": {"Typed title"}, "data[wp_autosave][content]": {content},
+			"data[wp_autosave][auto_draft]": {formField(t, body, "auto_draft")}, "data[wp_autosave][_wpnonce]": {nonce}}
+		for k, v := range extra {
+			form[k] = v
+		}
+		return ceHeartbeat(t, c, base, form)
+	}
+	stored := func() *store.Post {
+		n, _ := strconv.ParseInt(id, 10, 64)
+		p, err := srv.store.GetPost(ctx, n)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return p
+	}
+	out := autosave(formField(t, body, "_wpnonce"), "Typed text", nil)
+	if as, _ := out["wp_autosave"].(map[string]any); as["success"] != true {
+		t.Fatalf("wp_autosave = %v", out["wp_autosave"])
+	}
+	if p := stored(); p.Status != "draft" || p.Title != "Typed title" || p.Content != "Typed text" {
+		t.Errorf("stored %s %q %q", p.Status, p.Title, p.Content)
+	}
+
+	// The user logged in again in another tab: the page's nonces are void. The beat that renews them does
+	// not refuse the text (the script would not send it again), and the new nonce saves it.
+	out = autosave("0000000000", "More text", url.Values{"data[wp-refresh-post-nonces][post_id]": {id}})
+	renewed, _ := out["wp-refresh-post-nonces"].(map[string]any)
+	repl, _ := renewed["replace"].(map[string]any)
+	fresh, _ := repl["_wpnonce"].(string)
+	if fresh == "" || out["wp_autosave"] != nil || stored().Content != "Typed text" {
+		t.Fatalf("renewing beat = %v, content %q", out, stored().Content)
+	}
+	if as, _ := autosave(fresh, "More text", nil)["wp_autosave"].(map[string]any); as["success"] != true || stored().Content != "More text" {
+		t.Errorf("autosave with the renewed nonce: %v, content %q", as, stored().Content)
+	}
+
+	// Submitting the form answers the script's cookie, so it drops the copy it keeps in the browser.
+	req, _ := http.NewRequest(http.MethodPost, base+"/wp-admin/post", strings.NewReader(url.Values{"_wpnonce": {fresh}, "post_ID": {id}, "post_type": {"post"},
+		"action": {"editpost"}, "post_title": {"Typed title"}, "content": {"More text"}, "save": {"Save Draft"}}.Encode()))
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	req.AddCookie(&http.Cookie{Name: "wp-saving-post", Value: id + "-check"})
+	resp, err := c.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	if ck := strings.Join(resp.Header.Values("Set-Cookie"), "\n"); !strings.Contains(ck, "wp-saving-post="+id+"-saved; Path=/wp-admin;") {
+		t.Errorf("Set-Cookie after a save: %q", ck)
+	}
+
+	// A reload takes a new lock before the old page's goodbye arrives: only the lock that page held goes.
+	n, _ := strconv.ParseInt(id, 10, 64)
+	now := strconv.FormatInt(time.Now().Unix(), 10) + ":1"
+	wbSetMeta(t, srv, n, "_edit_lock", now)
+	leave := func(lock string) {
+		_, _, _ = post(t, c, base+"/wp-admin/admin-ajax", url.Values{"action": {"wp-remove-post-lock"}, "post_ID": {id}, "_wpnonce": {fresh}, "active_post_lock": {lock}})
+	}
+	leave(strconv.FormatInt(time.Now().Unix()-20, 10) + ":1")
+	if got := stored().Meta["_edit_lock"]; got != now {
+		t.Errorf("the reloaded page's lock was dropped: %v", got)
+	}
+	leave(now)
+	if got := stored().Meta["_edit_lock"]; got != nil {
+		t.Errorf("lock kept after leaving: %v", got)
+	}
+
+	// A signed-out editor is told so instead of being sent to the login page; nothing else is answered.
+	anon := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	if out := ceHeartbeat(t, anon, base, url.Values{"action": {"heartbeat"}, "data[wp_autosave][post_id]": {id}, "data[wp_autosave][_wpnonce]": {fresh}, "data[wp_autosave][content]": {"x"}}); out["wp-auth-check"] != false || out["wp_autosave"] != nil {
+		t.Errorf("anonymous heartbeat = %v", out)
+	}
+	if code, _, _ := post(t, anon, base+"/wp-admin/admin-ajax", url.Values{"action": {"rest-nonce"}}); code != http.StatusFound {
+		t.Errorf("anonymous rest-nonce: %d", code)
+	}
+}
+
 func TestClassicEditorProfileDefaultEditor(t *testing.T) {
 	ts, c, srv := testServerBuilderOff(t)
 	base := ts.URL

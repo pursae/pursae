@@ -312,7 +312,7 @@ func (s *Server) renderBlockEditor(c *gin.Context, p *store.Post, isNew bool) {
 		"disablePostFormats":                             false,
 		"titlePlaceholder":                               s.__(c, "Add title"),
 		"bodyPlaceholder":                                s.__(c, "Type / to choose a block"),
-		"autosaveInterval":                               60,
+		"autosaveInterval":                               autosaveInterval,
 		"richEditingEnabled":                             true,
 		"postLock":                                       s.blockEditorPostLock(c, p, u),
 		"postLockUtils":                                  map[string]string{"nonce": s.nonce(c, "lock-post_"+itoa64(p.ID)), "unlockNonce": s.nonce(c, "update-post_"+itoa64(p.ID)), "ajaxUrl": "/wp-admin/admin-ajax"},

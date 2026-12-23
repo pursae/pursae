@@ -4,8 +4,15 @@
 {{if not .IsNew}}<a href="/wp-admin/post-new{{if eq .Labels.Type "page"}}?post_type=page{{end}}" class="page-title-action">{{.Labels.AddNew}}</a>{{end}}
 <hr class="wp-header-end">
 {{template "notices" $}}
+{{/* autosave.js shows these: the connection is gone, or this browser kept a newer copy than the server. */}}<div id="lost-connection-notice" class="notice error hidden">
+	<p><span class="spinner"></span> <strong>Connection lost.</strong> Saving has been disabled until you are reconnected. <span class="hide-if-no-sessionstorage">This post is being backed up in your browser, just in case.</span></p>
+</div>
+<div id="local-storage-notice" class="hidden notice is-dismissible">
+	<p class="local-restore">The backup of this post in your browser is different from the version below. <button type="button" class="button restore-backup">Restore the backup</button></p>
+	<p class="help">This will replace the current editor content with the last backup version. You can use undo and redo in the editor to get the old content back or to return to the restored version.</p>
+</div>
 <form name="post" action="/wp-admin/post" method="post" id="post">
-<input type="hidden" name="_wpnonce" value="{{.Nonce}}" />
+<input type="hidden" id="_wpnonce" name="_wpnonce" value="{{.Nonce}}" />
 <input type="hidden" id="user-id" name="user_ID" value="{{$.User.ID}}" />
 <input type="hidden" id="hiddenaction" name="action" value="editpost" />
 <input type="hidden" id="originalaction" name="originalaction" value="editpost" />
@@ -45,7 +52,7 @@
 		{{.Editor}}
 		<table id="post-status-info"><tbody><tr>
 			<td id="wp-word-count" class="hide-if-no-js">Word count: <span class="word-count">0</span></td>
-			<td class="autosave-info"><span class="autosave-message">&nbsp;</span>{{if .LastEdit}}<span id="last-edit">{{.LastEdit}}</span>{{end}}</td>
+			<td class="autosave-info"><span class="autosave-message">&nbsp;</span>{{if .LastEdit}} <span id="last-edit">{{.LastEdit}}</span>{{end}}</td>
 			<td id="content-resize-handle" class="hide-if-no-js"><br /></td>
 		</tr></tbody></table>
 	</div>
