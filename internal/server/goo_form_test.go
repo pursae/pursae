@@ -2,9 +2,13 @@ package server
 
 import (
 	"bytes"
+	"encoding/json"
 	"mime/multipart"
 	"net/http"
 	"net/url"
+	"os"
+	"os/exec"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -280,3 +284,67 @@ func gooTurkishStore(t *testing.T, srv *Server) {
 		t.Fatal(err)
 	}
 }
+
+// gooScriptStep is one action on a page: typing value into the field sel, or a click when value is nil.
+type gooScriptStep struct {
+	Sel     string  `json:"sel"`
+	Value   *string `json:"value,omitempty"`
+	Visible bool    `json:"visible,omitempty"` // report whether sel is displayed
+}
+
+func gooType(sel, value string) gooScriptStep { return gooScriptStep{Sel: sel, Value: &value} }
+func gooClick(sel string) gooScriptStep       { return gooScriptStep{Sel: sel} }
+func gooSeen(sel string) gooScriptStep        { return gooScriptStep{Sel: sel, Visible: true} }
+
+type gooScriptResult struct {
+	Fields   [][2]string       `json:"fields"`
+	Pressed  string            `json:"pressed"`
+	Confirms []string          `json:"confirms"`
+	Text     map[string]string `json:"text"`
+	Visible  map[string]bool   `json:"visible"`
+}
+
+// gooRunScripts loads a page with its scripts in jsdom (the builder's development dependency) and does
+// the steps; the test is skipped where Node or jsdom is not installed.
+func gooRunScripts(t *testing.T, c *http.Client, page, form string, scripts []string, steps []gooScriptStep, read ...string) gooScriptResult {
+	t.Helper()
+	node, err := exec.LookPath("node")
+	if err != nil {
+		t.Skip("node is not installed")
+	}
+	jsdom, _ := filepath.Abs("../../builder/node_modules/jsdom")
+	if _, err := os.Stat(jsdom); err != nil {
+		t.Skip("jsdom is not installed (npm ci in builder)")
+	}
+	in, _ := json.Marshal(map[string]any{"html": gooStoreGet(t, c, page), "url": page, "form": form, "steps": steps, "read": read})
+	cmd := exec.Command(node, append([]string{"testdata/goo_admin_harness.cjs", jsdom}, scripts...)...)
+	cmd.Stdin = bytes.NewReader(in)
+	var stderr bytes.Buffer
+	cmd.Stderr = &stderr
+	raw, err := cmd.Output()
+	if err != nil {
+		t.Fatalf("%s: %v\n%s", page, err, stderr.String())
+	}
+	var out gooScriptResult
+	if err := json.Unmarshal(raw, &out); err != nil {
+		t.Fatal(err)
+	}
+	return out
+}
+
+// scripted does steps on the page with its scripts running, takes over what the form then holds and
+// returns what the page showed.
+func (f *gooPostForm) scripted(field string, scripts []string, steps []gooScriptStep, read ...string) gooScriptResult {
+	f.t.Helper()
+	out := gooRunScripts(f.t, f.c, f.page, `[name="`+field+`"]`, scripts, steps, read...)
+	buttons := slices.DeleteFunc(f.fields, func(x gooFormField) bool { return !x.button })
+	f.fields = nil
+	for _, kv := range out.Fields {
+		f.fields = append(f.fields, gooFormField{kv[0], kv[1], false})
+	}
+	f.fields = append(f.fields, buttons...)
+	return out
+}
+
+// gooStoreScripts are the scripts of the store admin's own screens (goo-store-assets) and csp-actions.js.
+var gooStoreScripts = []string{"../../web/admin/assets/js/csp-actions.js", "../../web/goocommerce/assets/js/admin/amount.js", "../../web/goocommerce/assets/js/admin/store.js"}

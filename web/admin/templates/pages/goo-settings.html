@@ -1,7 +1,7 @@
 {{define "admin/goo-settings"}}{{template "admin-header" .}}{{template "goo-store-assets"}}{{with .Data}}
 <div class="wrap woocommerce">
 <form method="post" id="mainform" action="{{.Action}}" enctype="multipart/form-data">
-{{/* The Return key presses a form's first submit button: this one, not a row's Delete button. */}}{{if not .HideSave}}<button name="save" type="submit" value="{{.SaveText}}" hidden tabindex="-1"></button>{{end}}
+{{/* The Return key presses a form's first submit button: this one, not a row's Delete button. */}}{{if not .HideSave}}<button name="save" type="submit" value="{{.SaveText}}" class="screen-reader-text" tabindex="-1" aria-hidden="true">{{.SaveText}}</button>{{end}}
 <nav class="nav-tab-wrapper woo-nav-tab-wrapper">
 {{range .Tabs}}<a href="/wp-admin/goocommerce?page=settings&amp;tab={{.Value}}" class="nav-tab{{if eq .Value $.Data.Tab}} nav-tab-active{{end}}">{{safe .Label}}</a>{{end}}
 </nav>

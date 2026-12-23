@@ -694,7 +694,11 @@ type gooOrderEditData struct {
 	DlProducts []gooOpt
 	TrashURL   string
 	Currency   string
-	Symbol     string
+
+	DecSep      string // the store's number format, for the script (admin/amount.js)
+	ThousandSep string
+	Decimals    int
+	RefundZero  template.HTML // the refund buttons' amount before anything is typed
 }
 
 type gooAddrField struct {
@@ -883,7 +887,9 @@ func gooOrderTaxRateIDs(o *gooOrder) []string {
 func (s *Server) gooOrderEditView(c *gin.Context, o *gooOrder) *gooOrderEditData {
 	ctx := c.Request.Context()
 	cur := o.Currency
-	d := &gooOrderEditData{O: o, Nonce: s.nonce(c, gooStoreNonce), Currency: cur, Symbol: gooCurrencySymbol(cur)}
+	d := &gooOrderEditData{O: o, Nonce: s.nonce(c, gooStoreNonce), Currency: cur, DecSep: s.gooOptString("price_decimal_sep"),
+		ThousandSep: html.UnescapeString(s.gooOptString("price_thousand_sep")), Decimals: s.gooDecimals()}
+	d.RefundZero = template.HTML(strings.NewReplacer("%1$s", gooCurrencySymbol(cur), "%2$s", `<span class="amount">`+gooSepText(s.gooNumberFormat(0, d.Decimals))+`</span>`).Replace(s.gooPriceFormat()))
 	d.New, _ = o.Meta["_admin_draft"].(bool)
 	d.Attribution = gooAttributionRows(o)
 	d.Title = "Order #" + o.Number() + " details"
@@ -982,7 +988,7 @@ func (s *Server) gooOrderEditView(c *gin.Context, o *gooOrder) *gooOrderEditData
 	d.Methods = methodOpts
 	rowOf := func(it *gooOrderItem) *gooItemRow {
 		r := &gooItemRow{ID: it.ID, Type: it.Type, Name: it.Name, VariationID: it.VariationID, Meta: gooItemDisplayMeta(it), QtyRaw: it.Qty(),
-			Qty: strconv.FormatFloat(it.Quantity, 'f', -1, 64), Subtotal: s.gooFmtDec(it.Subtotal), Total: s.gooFmtDec(it.Total),
+			Qty: strconv.FormatFloat(it.Quantity, 'f', -1, 64), Subtotal: s.gooAmountInput(it.Subtotal, d.Decimals), Total: s.gooAmountInput(it.Total, d.Decimals),
 			SubtotalFmt: s.gooPriceIn(it.Subtotal, cur), TotalFmt: s.gooPriceIn(it.Total, cur), RefundedQty: refQty[it.ID]}
 		if it.Type == "line_item" {
 			unit := 0.0
@@ -1021,11 +1027,11 @@ func (s *Server) gooOrderEditView(c *gin.Context, o *gooOrder) *gooOrderEditData
 		for _, col := range d.TaxCols {
 			t := gooItemTax{RateID: col.RateID}
 			if v, ok := it.Taxes.Total[col.RateID]; ok {
-				t.Total = s.gooFmtDec(v)
+				t.Total = s.gooAmountInput(v, d.Decimals)
 				t.TotalFmt = s.gooPriceIn(v, cur)
 			}
 			if v, ok := it.Taxes.Subtotal[col.RateID]; ok {
-				t.Subtotal = s.gooFmtDec(v)
+				t.Subtotal = s.gooAmountInput(v, d.Decimals)
 			}
 			if v := refTax[it.ID][col.RateID]; v != 0 {
 				t.RefundedFmt = s.gooPriceIn(-v, cur)
@@ -1229,6 +1235,9 @@ func (s *Server) gooOrderEditPost(c *gin.Context, o *gooOrder) (string, string) 
 	}
 
 	// Everything else saves the posted details and items first.
+	if msg := s.gooCheckItemAmounts(c, o); msg != "" {
+		return "", msg
+	}
 	before := gooSnapOrderEdit(o)
 	s.gooApplyOrderForm(c, o)
 	s.gooApplyItemEdits(c, o)
@@ -1245,23 +1254,25 @@ func (s *Server) gooOrderEditPost(c *gin.Context, o *gooOrder) (string, string) 
 		}
 	case do == "add_fee":
 		raw := strings.TrimSpace(c.PostForm("add_fee_amount"))
-		amt := 0.0
-		name := ""
-		if strings.HasSuffix(raw, "%") {
-			pct := s.gooFloat(strings.TrimSuffix(raw, "%"))
+		num, percent := gooSplitPercent(raw)
+		if num == "" {
+			errMsg = "Enter a fixed amount or percentage to apply as a fee."
+			break
+		}
+		fee := s.gooParseAmount(num)
+		if fee == nil {
+			errMsg = s.gooAmountMsg(c, "Fee", raw)
+			break
+		}
+		amt := *fee
+		name := s.gooPricePlain(amt, o.Currency) + " fee"
+		if percent {
 			var base float64
 			for _, it := range o.ItemsOf("line_item") {
 				base += it.Total
 			}
-			amt = gooRound(base*pct/100, s.gooDecimals())
-			name = strings.TrimSuffix(raw, "%") + "% fee"
-		} else {
-			amt = s.gooFloat(raw)
-			name = s.gooPricePlain(amt, o.Currency) + " fee"
-		}
-		if raw == "" {
-			errMsg = "Enter a fixed amount or percentage to apply as a fee."
-			break
+			amt = gooRound(base*amt/100, s.gooDecimals())
+			name = raw + " fee" // as typed, "10%" or "%10"
 		}
 		o.Items = append(o.Items, &gooOrderItem{Type: "fee", Name: name, Quantity: 1, Total: amt, Subtotal: amt, Meta: map[string]any{}})
 		s.gooOrderCalcTaxes(ctx, o)
@@ -1441,6 +1452,60 @@ func (s *Server) gooApplyOrderForm(c *gin.Context, o *gooOrder) {
 	}
 }
 
+// gooItemAmountKeys are the amount fields the items box posts for one item; tax fields are prefixes, the
+// tax rate follows in brackets.
+func gooItemAmountKeys(it *gooOrderItem) (total, tax string) {
+	id := itoa64(it.ID)
+	if it.Type == "shipping" {
+		return "shipping_cost[" + id + "]", "shipping_taxes[" + id + "]["
+	}
+	return "line_total[" + id + "]", "line_tax[" + id + "]["
+}
+
+// gooCheckItemAmounts reads every posted item amount before anything of the order form is applied: a
+// total that is not a number must not be saved as 0.
+func (s *Server) gooCheckItemAmounts(c *gin.Context, o *gooOrder) string {
+	form, f := c.Request.PostForm, s.gooAmounts(c)
+	for _, it := range o.Items {
+		id := itoa64(it.ID)
+		if !containsStr(form["order_item_id[]"], id) {
+			continue
+		}
+		total, tax := gooItemAmountKeys(it)
+		for k, v := range form {
+			if k == total || k == "line_subtotal["+id+"]" || strings.HasPrefix(k, tax) || strings.HasPrefix(k, "line_subtotal_tax["+id+"][") {
+				f.num(it.Name, v[0])
+			}
+		}
+	}
+	return f.refused()
+}
+
+// gooItemScale is what an edited quantity multiplies the line's amounts with: the editor's script does
+// it while the quantity is typed and says so (order_item_scaled); without the script the server does,
+// unless one of the amounts was edited too. 1 leaves the posted amounts alone.
+func (s *Server) gooItemScale(c *gin.Context, it *gooOrderItem, qty float64) float64 {
+	form, id, dp := c.Request.PostForm, itoa64(it.ID), s.gooDecimals()
+	if it.Type != "line_item" || it.Quantity <= 0 || qty < 0 || qty == it.Quantity || c.PostForm("order_item_scaled["+id+"]") != "" {
+		return 1
+	}
+	same := func(key string, stored float64) bool {
+		v, ok := form[key]
+		return !ok || gooRound(s.gooFloat(v[0]), dp) == gooRound(stored, dp)
+	}
+	ok := same("line_total["+id+"]", it.Total) && same("line_subtotal["+id+"]", it.Subtotal)
+	for rate, v := range it.Taxes.Total {
+		ok = ok && same("line_tax["+id+"]["+rate+"]", v)
+	}
+	for rate, v := range it.Taxes.Subtotal {
+		ok = ok && same("line_subtotal_tax["+id+"]["+rate+"]", v)
+	}
+	if !ok {
+		return 1
+	}
+	return qty / it.Quantity
+}
+
 // gooApplyItemEdits reads the editable item fields of the items box (quantities, costs, taxes, names).
 func (s *Server) gooApplyItemEdits(c *gin.Context, o *gooOrder) {
 	form := c.Request.PostForm
@@ -1456,14 +1521,15 @@ func (s *Server) gooApplyItemEdits(c *gin.Context, o *gooOrder) {
 		if v, ok := form["order_item_name["+id+"]"]; ok && it.Type != "line_item" {
 			it.Name = strings.TrimSpace(v[0])
 		}
+		scale := 1.0
 		if v, ok := form["order_item_qty["+id+"]"]; ok {
 			if q, err := strconv.ParseFloat(strings.TrimSpace(v[0]), 64); err == nil {
+				scale = s.gooItemScale(c, it, q)
 				it.Quantity = q
 			}
 		}
-		total := "line_total[" + id + "]"
+		total, taxKey := gooItemAmountKeys(it)
 		if it.Type == "shipping" {
-			total = "shipping_cost[" + id + "]"
 			if v, ok := form["shipping_method["+id+"]"]; ok {
 				it.Meta["method_id"] = v[0]
 			}
@@ -1472,16 +1538,12 @@ func (s *Server) gooApplyItemEdits(c *gin.Context, o *gooOrder) {
 			}
 		}
 		if v, ok := form[total]; ok {
-			it.Total = gooRound(s.gooFloat(v[0]), dp)
+			it.Total = gooRound(s.gooFloat(v[0])*scale, dp)
 		}
 		if v, ok := form["line_subtotal["+id+"]"]; ok {
-			it.Subtotal = gooRound(s.gooFloat(v[0]), dp)
+			it.Subtotal = gooRound(s.gooFloat(v[0])*scale, dp)
 		} else if it.Type != "line_item" {
 			it.Subtotal = it.Total
-		}
-		taxKey := "line_tax[" + id + "]["
-		if it.Type == "shipping" {
-			taxKey = "shipping_taxes[" + id + "]["
 		}
 		for k, v := range form {
 			if rate, ok := strings.CutPrefix(k, taxKey); ok {
@@ -1492,7 +1554,7 @@ func (s *Server) gooApplyItemEdits(c *gin.Context, o *gooOrder) {
 				if strings.TrimSpace(v[0]) == "" {
 					delete(it.Taxes.Total, rate)
 				} else {
-					it.Taxes.Total[rate] = gooRound(s.gooFloat(v[0]), dp)
+					it.Taxes.Total[rate] = gooRound(s.gooFloat(v[0])*scale, dp)
 				}
 			}
 			if rate, ok := strings.CutPrefix(k, "line_subtotal_tax["+id+"]["); ok {
@@ -1500,7 +1562,7 @@ func (s *Server) gooApplyItemEdits(c *gin.Context, o *gooOrder) {
 				if it.Taxes.Subtotal == nil {
 					it.Taxes.Subtotal = map[string]float64{}
 				}
-				it.Taxes.Subtotal[rate] = gooRound(s.gooFloat(v[0]), dp)
+				it.Taxes.Subtotal[rate] = gooRound(s.gooFloat(v[0])*scale, dp)
 			}
 		}
 		it.TotalTax, it.SubtotalTax = 0, 0
@@ -2010,16 +2072,17 @@ func gooRefundSource(o *gooOrder, ri *gooOrderItem) int64 {
 func (s *Server) gooOrderRefundPost(c *gin.Context, o *gooOrder, api bool, uid int64) (string, string) {
 	ctx := c.Request.Context()
 	form := c.Request.PostForm
+	f := s.gooAmounts(c)
 	var lines []gooRefundLine
 	var sum float64
 	for _, it := range o.Items {
 		id := itoa64(it.ID)
 		l := gooRefundLine{ItemID: it.ID, TaxTotal: map[string]float64{}}
 		l.Qty, _ = strconv.Atoi(strings.TrimSpace(c.PostForm("refund_order_item_qty[" + id + "]")))
-		l.Total = s.gooFloat(c.PostForm("refund_line_total[" + id + "]"))
+		l.Total = f.num(it.Name, c.PostForm("refund_line_total["+id+"]"))
 		for k, v := range form {
 			if rate, ok := strings.CutPrefix(k, "refund_line_tax["+id+"]["); ok {
-				if amt := s.gooFloat(v[0]); amt != 0 {
+				if amt := f.num(it.Name, v[0]); amt != 0 {
 					l.TaxTotal[strings.TrimSuffix(rate, "]")] = amt
 				}
 			}
@@ -2034,8 +2097,11 @@ func (s *Server) gooOrderRefundPost(c *gin.Context, o *gooOrder, api bool, uid i
 		lines = append(lines, l)
 	}
 	amount := sum
-	if raw := strings.TrimSpace(c.PostForm("refund_amount")); raw != "" {
-		amount = s.gooFloat(raw)
+	if v := f.ptr("Refund amount", c.PostForm("refund_amount")); v != nil {
+		amount = *v
+	}
+	if msg := f.refused(); msg != "" {
+		return "", msg
 	}
 	_, err := s.gooCreateRefund(ctx, o, amount, strings.TrimSpace(c.PostForm("refund_reason")), lines, c.PostForm("restock_refunded_items") != "", api, uid)
 	if err != nil {
