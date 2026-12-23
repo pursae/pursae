@@ -963,6 +963,9 @@ func (s *Server) gooImportRow(ctx context.Context, f map[string]string, update b
 	for _, k := range []string{"weight", "length", "width", "height"} {
 		if has(k) {
 			val := strings.TrimSpace(f[k])
+			if plain, ok := s.gooStoredPlain(val); ok {
+				val = plain
+			}
 			switch k {
 			case "weight":
 				p.Weight = val

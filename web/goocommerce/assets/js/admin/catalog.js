@@ -461,12 +461,7 @@
 			$('#_featured').prop('checked', $('#current_featured').val() === 'yes');
 		});
 
-		// + Add new category: the term is created when the product is saved.
-		$('#product_cat-add-toggle').on('click', function (e) {
-			e.preventDefault();
-			$('#product_cat-adder').toggleClass('wp-hidden-children');
-			$('#newproduct_cat').trigger('focus');
-		});
+		// + Add new category: post.js opens and closes the box; the term is created when the product is saved.
 		$('#product_cat-add-submit').on('click', function () {
 			var name = $.trim($('#newproduct_cat').val());
 			if (!name) {

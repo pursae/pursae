@@ -895,10 +895,10 @@ func (s *Server) gooBulkEditProduct(c *gin.Context, p *gooProduct) error {
 		}
 	}
 	if val("change_weight") != "" {
-		p.Weight = val("_weight")
+		p.Weight = s.gooTypedPlain(val("_weight"), p.Weight)
 	}
 	if val("change_dimensions") != "" {
-		p.Length, p.Width, p.Height = val("_length"), val("_width"), val("_height")
+		p.Length, p.Width, p.Height = s.gooTypedPlain(val("_length"), p.Length), s.gooTypedPlain(val("_width"), p.Width), s.gooTypedPlain(val("_height"), p.Height)
 	}
 	if set("_shipping_class") && val("_shipping_class") != "_no_shipping_class" {
 		id, _ := strconv.ParseInt(val("_shipping_class"), 10, 64)

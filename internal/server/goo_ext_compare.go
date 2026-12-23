@@ -417,7 +417,7 @@ func (s *Server) gooCmpTable(c *gin.Context) template.HTML {
 				if strings.TrimSpace(p.Weight) == "" {
 					return "&ndash;"
 				}
-				return gooEsc(p.Weight + " " + wu)
+				return gooEsc(s.gooLocalAmount(p.Weight) + " " + wu)
 			})
 		case "dimensions":
 			row(f, "Dimensions", func(p *gooProduct) string {

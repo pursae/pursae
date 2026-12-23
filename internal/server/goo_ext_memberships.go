@@ -2010,7 +2010,7 @@ func (s *Server) gmemPlanForm(p *gooMembershipPlan, nonce string) string {
 			id = itoa64(d.ID)
 		}
 		if d.Amount != 0 {
-			amt = strconv.FormatFloat(d.Amount, 'f', -1, 64)
+			amt = s.gooAmountInput(d.Amount, -1)
 		}
 		b.WriteString(`<tr><td>` + gxaSelect("discount_target[]", "", []gooOpt{{"product", "Product"}, {"product_cat", "Product category"}}, d.Target, "") + `</td>` +
 			`<td><input type="number" name="discount_id[]" value="` + id + `" style="width:100px"></td>` +

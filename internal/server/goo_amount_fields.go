@@ -2,6 +2,7 @@ package server
 
 import (
 	"html"
+	"maps"
 	"regexp"
 	"strings"
 
@@ -47,7 +48,7 @@ func (f *gooAmountForm) num(label, raw string) float64 {
 
 // bad records a value that is not a number.
 func (f *gooAmountForm) bad(label, raw string) {
-	if f.msg == "" {
+	if f.msg == "" && f.c != nil {
 		f.msg = f.s.gooAmountMsg(f.c, label, raw)
 	}
 }
@@ -64,7 +65,70 @@ func (f *gooAmountForm) refused() string {
 // gooAmountMsg is the message for a value that is not a number, in the user's language.
 func (s *Server) gooAmountMsg(c *gin.Context, label, raw string) string {
 	return i18n.Sprintf(s.__(c, "%1$s: \"%2$s\" is not a number this store can read. Write it like %3$s."),
-		s.catalog(c).Text(label), strings.TrimSpace(raw), html.UnescapeString(s.gooNumberFormat(1250.5, 2)))
+		s.catalog(c).Text(gooPlainMsg(label)), strings.TrimSpace(raw), html.UnescapeString(s.gooNumberFormat(1250.5, 2)))
+}
+
+// Product editor -------------------------------------------------------------------------------------------
+
+// gooPanelAmountsKey holds the gooAmountForm of the product tab being saved.
+const gooPanelAmountsKey = "goo.panelAmounts"
+
+// gooPanelAmounts reads the amounts of a product tab (gooProductPanel.Save). The product itself is saved
+// even if one of them is not a number, so gooSavePanel puts the whole tab back in that case.
+func (s *Server) gooPanelAmounts(c *gin.Context) *gooAmountForm {
+	if f, ok := c.Value(gooPanelAmountsKey).(*gooAmountForm); ok {
+		return f
+	}
+	f := s.gooAmounts(c)
+	c.Set(gooPanelAmountsKey, f)
+	return f
+}
+
+// gooSavePanel runs a tab's Save. A tab with an amount that is not a number keeps what the product had,
+// and the message says so ("" when the tab was saved).
+func (s *Server) gooSavePanel(c *gin.Context, pn *gooProductPanel, p *gooProduct) string {
+	c.Set(gooPanelAmountsKey, s.gooAmounts(c))
+	before := *p
+	before.Meta = maps.Clone(p.Meta)
+	pn.Save(s, c, p)
+	f := s.gooPanelAmounts(c)
+	if f.msg == "" {
+		return ""
+	}
+	*p = before
+	return f.msg + " " + i18n.Sprintf(s.__(c, "The \"%s\" tab was not saved."), s.catalog(c).Text(gooPlainMsg(pn.Label)))
+}
+
+// gooVariationAmountKey carries the message of a variation amount that could not be read.
+const gooVariationAmountKey = "goo.variationAmount"
+
+// gooTypedPlain is a typed weight or dimension as the plain decimal that is stored; "" clears it and text
+// that is not a number keeps old.
+func (s *Server) gooTypedPlain(raw, old string) string {
+	return s.gooAmounts(nil).keepPlain("", raw, old)
+}
+
+// keep is an amount of the product form: empty clears it, text that is not a number keeps the
+// stored amount and records the message.
+func (f *gooAmountForm) keep(label, raw string, old *float64) *float64 {
+	v := f.ptr(label, raw)
+	if v == nil && strings.TrimSpace(raw) != "" {
+		return old
+	}
+	return v
+}
+
+// keepPlain is keep for a number kept as text (weight and dimensions): "7,5" is stored as "7.5".
+func (f *gooAmountForm) keepPlain(label, raw, old string) string {
+	if strings.TrimSpace(raw) == "" {
+		return ""
+	}
+	v, ok := f.s.gooPlainAmount(raw)
+	if !ok {
+		f.bad(label, raw)
+		return old
+	}
+	return v
 }
 
 // gooSplitPercent takes the percent sign off "10%", "%10" or "% 10" (the Turkish way to write it).

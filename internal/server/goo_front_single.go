@@ -415,7 +415,7 @@ func (s *Server) gooVariationData(c *gin.Context, parent, v *gooProduct) map[str
 	}
 	weightHTML := "N/A"
 	if weight != "" {
-		weightHTML = weight + " " + s.gooOptString("weight_unit")
+		weightHTML = s.gooLocalAmount(weight) + " " + s.gooOptString("weight_unit")
 	}
 	dims := s.gooDimensions(v, parent)
 	if dims == "" {
@@ -542,7 +542,7 @@ func (s *Server) gooAttributesTable(c *gin.Context, p *gooProduct) string {
 	var rows []row
 	if p.Type != gooTypeExternal && p.Type != gooTypeGrouped && !p.Virtual {
 		if p.Weight != "" {
-			rows = append(rows, row{"weight", "Weight", gooEsc(p.Weight + " " + s.gooOptString("weight_unit"))})
+			rows = append(rows, row{"weight", "Weight", gooEsc(s.gooLocalAmount(p.Weight) + " " + s.gooOptString("weight_unit"))})
 		}
 		if d := s.gooDimensions(p, nil); d != "" {
 			rows = append(rows, row{"dimensions", "Dimensions", d})

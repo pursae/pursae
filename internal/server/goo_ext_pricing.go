@@ -644,7 +644,14 @@ func (s *Server) gooDPAdmin(c *gin.Context) {
 				r = have
 			}
 		}
-		gooDPReadForm(c, r, s.gxLoc())
+		if msg := s.gooDPReadForm(c, r, s.gxLoc()); msg != "" {
+			action := "&action=new"
+			if id != 0 {
+				action = "&action=edit&id=" + itoa64(id)
+			}
+			c.Redirect(http.StatusFound, back+action+"&goo-error="+url.QueryEscape(msg))
+			return
+		}
 		if r.Name == "" {
 			r.Name = "Pricing rule"
 		}
@@ -701,7 +708,7 @@ func (s *Server) gooDPAdmin(c *gin.Context) {
 		s.adminPage(c, "goocommerce?page=pricing-rules", title, "goocommerce_page_goo-pricing-rules", "admin/goo-ext-pricing",
 			map[string]any{"Edit": true, "Rule": r, "Tiers": tiers, "Types": gooDPTypes, "Adjustments": gooDPAdjustments,
 				"Categories": catOpts, "Roles": roleOpts, "Products": strings.Join(prods, ", "), "DateFrom": date(r.DateFrom), "DateTo": date(r.DateTo),
-				"Nonce": nonce, "Title": title}, gooFlash(c)...)
+				"Nonce": nonce, "Title": title, "Amount": func(v float64) string { return s.gooAmountInput(v, -1) }}, gooFlash(c)...)
 		return
 	}
 	rules, err := s.gooDPRuleList(ctx, false)
@@ -785,8 +792,10 @@ func (s *Server) gooDPSummary(r *gooDPRule) string {
 	return strings.Join(parts, "; ")
 }
 
-// gooDPReadForm reads the rule editor.
-func gooDPReadForm(c *gin.Context, r *gooDPRule, loc *time.Location) {
+// gooDPReadForm reads the rule editor; the message is not empty when an amount is not a number. The
+// quantities and the offer percentage are number inputs, which post plain decimals.
+func (s *Server) gooDPReadForm(c *gin.Context, r *gooDPRule, loc *time.Location) string {
+	typed := s.gooAmounts(c)
 	num := func(k string) float64 {
 		f, _ := strconv.ParseFloat(strings.TrimSpace(strings.ReplaceAll(c.PostForm(k), ",", ".")), 64)
 		if math.IsNaN(f) || math.IsInf(f, 0) {
@@ -839,7 +848,7 @@ func gooDPReadForm(c *gin.Context, r *gooDPRule, loc *time.Location) {
 		Products: ids([]string{c.PostForm("products")}), Categories: ids(c.PostFormArray("categories[]")),
 		Collector: c.PostForm("collector"), CollectorCats: ids(c.PostFormArray("collector_categories[]")),
 	}
-	r.Rules = gooDPRules{Type: c.PostForm("role_type"), Amount: num("role_amount"),
+	r.Rules = gooDPRules{Type: c.PostForm("role_type"), Amount: typed.num("Amount", c.PostForm("role_amount")),
 		Buy: int(num("buy")), Receive: int(num("receive")), Discount: num("discount"), Repeating: c.PostForm("repeating") != ""}
 	mins, maxs, types, amounts := c.PostFormArray("tier_min[]"), c.PostFormArray("tier_max[]"), c.PostFormArray("tier_type[]"), c.PostFormArray("tier_amount[]")
 	for i := range mins {
@@ -854,8 +863,9 @@ func gooDPReadForm(c *gin.Context, r *gooDPRule, loc *time.Location) {
 		if i < len(types) {
 			t.Type = types[i]
 		}
-		t.Amount, _ = strconv.ParseFloat(strings.TrimSpace(strings.ReplaceAll(amounts[i], ",", ".")), 64)
+		t.Amount = typed.num("Amount", amounts[i])
 		r.Rules.Tiers = append(r.Rules.Tiers, t)
 	}
 	sort.SliceStable(r.Rules.Tiers, func(i, j int) bool { return r.Rules.Tiers[i].Min < r.Rules.Tiers[j].Min })
+	return typed.refused()
 }

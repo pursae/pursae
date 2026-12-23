@@ -243,6 +243,7 @@ func (s *Server) gsubAdminApplyEdits(c *gin.Context, sub *gooSubscription, by st
 	ctx := c.Request.Context()
 	sub.Billing, sub.Shipping = gsubReadAddress(c, "billing", sub.Billing), gsubReadAddress(c, "shipping", sub.Shipping) // only the posted fields change
 	changed := false
+	typed := s.gooAmounts(c)
 	for i := range sub.Items {
 		idx := strconv.Itoa(i)
 		it := &sub.Items[i]
@@ -252,13 +253,13 @@ func (s *Server) gsubAdminApplyEdits(c *gin.Context, sub *gooSubscription, by st
 			}
 		}
 		if v, ok := c.GetPostForm("item_price[" + idx + "]"); ok {
-			if p, err := strconv.ParseFloat(strings.TrimSpace(v), 64); err == nil && p >= 0 {
-				it.Price, changed = gooRound(p, s.gooDecimals()), true
+			if p := typed.ptr(it.Name, v); p != nil && *p >= 0 {
+				it.Price, changed = gooRound(*p, s.gooDecimals()), true
 			}
 		}
 		if v, ok := c.GetPostForm("item_tax[" + idx + "]"); ok {
-			if t, err := strconv.ParseFloat(strings.TrimSpace(v), 64); err == nil && t >= 0 {
-				it.Tax, changed = gooRound(t, s.gooDecimals()), true
+			if t := typed.ptr(it.Name, v); t != nil && *t >= 0 {
+				it.Tax, changed = gooRound(*t, s.gooDecimals()), true
 			}
 		}
 		it.Total = gooRound(it.Price*float64(it.Qty), s.gooDecimals())
@@ -277,12 +278,16 @@ func (s *Server) gsubAdminApplyEdits(c *gin.Context, sub *gooSubscription, by st
 	var err error
 	if pid := gooInt(c.PostForm("add_product")); pid != 0 {
 		l := gsubNewLine{ProductID: pid, Qty: int(gooInt(c.PostForm("add_qty")))}
-		if v := strings.TrimSpace(c.PostForm("add_total")); v != "" {
-			if f, perr := strconv.ParseFloat(v, 64); perr == nil && f >= 0 {
-				l.Total = &f
-			}
+		if f := typed.ptr("Line total", c.PostForm("add_total")); f != nil && *f >= 0 {
+			l.Total = f
 		}
-		it, _, lerr := s.gsubLineItem(ctx, l)
+		var it gsubItem
+		var lerr error
+		if typed.msg != "" {
+			lerr = errors.New(typed.msg) // not the product's price instead of an unreadable total
+		} else {
+			it, _, lerr = s.gsubLineItem(ctx, l)
+		}
 		if lerr != nil {
 			err = errors.New("The line could not be added: " + lerr.Error())
 		} else {
@@ -340,6 +345,7 @@ func (s *Server) gsubAdminNew(c *gin.Context) {
 		in.End = s.gxaParseTime(c.PostForm("end"))
 		in.TrialEnd = s.gxaParseTime(c.PostForm("trial_end"))
 		in.Start = s.gxaParseTime(c.PostForm("start"))
+		typed := s.gooAmounts(c)
 		for i := 0; i < 5; i++ {
 			idx := strconv.Itoa(i)
 			pid := gooInt(c.PostForm("line_product[" + idx + "]"))
@@ -347,12 +353,12 @@ func (s *Server) gsubAdminNew(c *gin.Context) {
 				continue
 			}
 			l := gsubNewLine{ProductID: pid, Qty: int(gooInt(c.PostForm("line_qty[" + idx + "]")))}
-			if v := strings.TrimSpace(c.PostForm("line_total[" + idx + "]")); v != "" {
-				if f, err := strconv.ParseFloat(v, 64); err == nil {
-					l.Total = &f
-				}
-			}
+			l.Total = typed.ptr("Line total", c.PostForm("line_total["+idx+"]"))
 			in.Lines = append(in.Lines, l)
+		}
+		if msg := typed.refused(); msg != "" {
+			gxaAdminRedirect(c, "subscriptions", "action=new", msg, true)
+			return
 		}
 		sub, err := s.gsubManualCreate(ctx, in)
 		if err != nil {

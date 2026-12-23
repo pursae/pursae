@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"math"
 	"sort"
-	"strconv"
 	"strings"
 	"time"
 
@@ -755,8 +754,7 @@ func (s *Server) gooWeightOf(ctx context.Context, p *gooProduct) float64 {
 			w = parent.Weight
 		}
 	}
-	f, _ := strconv.ParseFloat(strings.TrimSpace(w), 64)
-	return f
+	return s.gooStoredFloat(w)
 }
 
 // gooImageOf is the product image id: a variation's own image, else the parent's.

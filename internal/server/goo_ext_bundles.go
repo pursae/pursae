@@ -706,7 +706,7 @@ func bnRow(s *Server, ctx context.Context, it bnItem) string {
 		`<td><input type="number" name="bundle_quantity_min[]" value="` + strconv.Itoa(it.Min) + `" min="0" style="width:60px"></td>` +
 		`<td><input type="number" name="bundle_quantity_max[]" value="` + maxV + `" min="0" style="width:60px"></td>` +
 		`<td>` + yn("bundle_optional", it.Optional) + `</td><td>` + yn("bundle_priced_individually", it.PricedIndividual) + `</td>` +
-		`<td><input type="text" name="bundle_discount[]" value="` + map[bool]string{true: gxFmt(it.Discount), false: ""}[it.Discount > 0] + `" size="4"></td>` +
+		`<td><input type="text" name="bundle_discount[]" value="` + map[bool]string{true: s.gooAmountInput(it.Discount, -1), false: ""}[it.Discount > 0] + `" size="4"></td>` +
 		`<td>` + vis("bundle_single_product_visibility", it.VisibleProduct) + vis("bundle_cart_visibility", it.VisibleCart) + vis("bundle_order_visibility", it.VisibleOrder) + `</td>` +
 		`<td>` + yn("bundle_hide_thumbnail", it.HideThumbnail) + `</td>` +
 		`<td>` + yn("bundle_override_title", it.OverrideTitle) + `<input type="text" name="bundle_title[]" value="` + html.EscapeString(it.Title) + `" placeholder="Title"></td>` +
@@ -782,7 +782,7 @@ func bnPanelSave(s *Server, c *gin.Context, p *gooProduct) {
 		}
 		items = append(items, map[string]any{"item_id": float64(id), "product_id": float64(pid), "quantity_default": float64(def), "quantity_min": float64(mn),
 			"quantity_max": float64(mx), "optional": at("bundle_optional") == "yes", "priced_individually": at("bundle_priced_individually") == "yes",
-			"discount": math.Min(math.Max(gxAtof(at("bundle_discount")), 0), 100), "single_product_visibility": defaultStr(at("bundle_single_product_visibility"), "visible"),
+			"discount": math.Min(math.Max(s.gooPanelAmounts(c).num("Discount", strings.TrimSuffix(at("bundle_discount"), "%")), 0), 100), "single_product_visibility": defaultStr(at("bundle_single_product_visibility"), "visible"),
 			"cart_visibility": defaultStr(at("bundle_cart_visibility"), "visible"), "order_visibility": defaultStr(at("bundle_order_visibility"), "visible"),
 			"hide_thumbnail": at("bundle_hide_thumbnail") == "yes", "override_title": at("bundle_override_title") == "yes", "title": at("bundle_title")})
 	}

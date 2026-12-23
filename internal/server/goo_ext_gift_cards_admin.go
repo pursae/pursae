@@ -126,7 +126,12 @@ func (s *Server) gcAdminNew(c *gin.Context) {
 		fail := func(msg string) {
 			c.Redirect(http.StatusFound, "/wp-admin/goocommerce?page=gift-cards&action=new&goo-error="+url.QueryEscape(msg))
 		}
-		rawAmount := gxAtof(c.PostForm("amount"))
+		typed := s.gooAmounts(c)
+		rawAmount := typed.num("Amount", c.PostForm("amount"))
+		if msg := typed.refused(); msg != "" {
+			fail(msg)
+			return
+		}
 		amount := gooRound(rawAmount, s.gooDecimals())
 		if rawAmount > paoMaxCustomPrice || amount <= 0 {
 			fail("Please enter a valid gift card amount.")
@@ -202,7 +207,12 @@ func (s *Server) gcAdminEdit(c *gin.Context) {
 			_ = s.gcAdjust(ctx, g, 0, "manual", 0, uid, "Enabled")
 			msg = "Gift card enabled."
 		case "adjust":
-			delta := gxAtof(c.PostForm("adjust_amount"))
+			typed := s.gooAmounts(c)
+			delta := typed.num("Amount", c.PostForm("adjust_amount"))
+			if msg := typed.refused(); msg != "" {
+				c.Redirect(http.StatusFound, back+"&goo-error="+url.QueryEscape(msg))
+				return
+			}
 			if math.Abs(delta) > paoMaxCustomPrice {
 				c.Redirect(http.StatusFound, back+"&goo-error="+url.QueryEscape("Please enter a valid adjustment amount."))
 				return

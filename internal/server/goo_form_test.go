@@ -190,12 +190,6 @@ func (f *gooPostForm) setAt(name string, i int, value string) *gooPostForm {
 	return f
 }
 
-// tick checks a box that the page printed unchecked.
-func (f *gooPostForm) tick(name, value string) *gooPostForm {
-	f.fields = append(f.fields, gooFormField{name, value, false})
-	return f
-}
-
 // submit presses a button ("name=value"; "" is the Return key, which presses the first submit button)
 // and returns the page the browser lands on.
 func (f *gooPostForm) submit(button string) string {
@@ -294,7 +288,6 @@ type gooScriptStep struct {
 
 func gooType(sel, value string) gooScriptStep { return gooScriptStep{Sel: sel, Value: &value} }
 func gooClick(sel string) gooScriptStep       { return gooScriptStep{Sel: sel} }
-func gooSeen(sel string) gooScriptStep        { return gooScriptStep{Sel: sel, Visible: true} }
 
 type gooScriptResult struct {
 	Fields   [][2]string       `json:"fields"`

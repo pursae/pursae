@@ -18,14 +18,14 @@ import (
 // groups), the product's "Add-ons" tab and Goocommerce › Add-ons (global add-on groups).
 
 // paoEditorRow is one add-on in the editor. Options are one per line: "Label | price | price type".
-func paoEditorRow(a paoAddon) string {
+func paoEditorRow(s *Server, a paoAddon) string {
 	esc := html.EscapeString
 	yn := func(field string, on bool) string {
 		return bkSelectName(field+"[]", map[bool]string{true: "yes", false: "no"}[on], []gooOpt{{"no", "No"}, {"yes", "Yes"}})
 	}
 	var opts []string
 	for _, o := range a.Options {
-		line := o.Label + " | " + gxFmt(o.Price) + " | " + defaultStr(o.PriceType, "flat_fee")
+		line := o.Label + " | " + s.gooAmountInput(o.Price, -1) + " | " + defaultStr(o.PriceType, "flat_fee")
 		if o.Image != 0 {
 			line += " | " + itoa64(o.Image)
 		}
@@ -53,7 +53,7 @@ func paoEditorRow(a paoAddon) string {
 		`<tr><th>Options</th><td><textarea name="product_addon_options[]" rows="3" class="large-text code" placeholder="Label | price | flat_fee, quantity_based or percentage_based | image id">` + esc(strings.Join(opts, "\n")) + `</textarea>` +
 		`<p class="description">Multiple choice and checkboxes: one option per line.</p></td></tr>` +
 		`<tr><th>Adjust price</th><td>` + yn("product_addon_adjust_price", a.AdjustPrice) + ` ` + bkSelectName("product_addon_price_type[]", a.PriceType, paoPriceTypes) +
-		` <input type="text" name="product_addon_price[]" value="` + map[bool]string{true: gxFmt(a.Price), false: ""}[a.Price != 0] + `" size="6" class="wc_input_price"> <span class="description">Text, upload, quantity and date fields.</span></td></tr>` +
+		` <input type="text" name="product_addon_price[]" value="` + map[bool]string{true: s.gooAmountInput(a.Price, -1), false: ""}[a.Price != 0] + `" size="6" class="wc_input_price"> <span class="description">Text, upload, quantity and date fields.</span></td></tr>` +
 		`<tr><th>Restrictions</th><td>` + yn("product_addon_restrictions", a.Restrictions) + ` ` +
 		bkSelectName("product_addon_restrictions_type[]", a.RestrictionsType, []gooOpt{{"any_text", "Any Text"}, {"only_letters", "Only Letters"}, {"only_numbers", "Only Numbers"}, {"only_letters_numbers", "Only Letters and Numbers"}, {"email", "Only Email Address"}}) +
 		` Min <input type="number" step="any" name="product_addon_min[]" value="` + minV + `" style="width:80px"> Max <input type="number" step="any" name="product_addon_max[]" value="` + maxV + `" style="width:80px">` +
@@ -65,19 +65,20 @@ func paoEditorRow(a paoAddon) string {
 }
 
 // paoEditor is the add-on fields editor with its "Add Field" button.
-func paoEditor(addons []paoAddon) string {
+func paoEditor(s *Server, addons []paoAddon) string {
 	var b strings.Builder
 	b.WriteString(`<div class="wc-pao-addons"><div class="wc-pao-addons-list">`)
 	for _, a := range addons {
-		b.WriteString(paoEditorRow(a))
+		b.WriteString(paoEditorRow(s, a))
 	}
-	b.WriteString(`</div><template id="wc-pao-addon-template">` + paoEditorRow(paoAddon{Type: "multiple_choice", Display: "select", TitleFormat: "label", PriceType: "flat_fee"}) + `</template>` +
+	b.WriteString(`</div><template id="wc-pao-addon-template">` + paoEditorRow(s, paoAddon{Type: "multiple_choice", Display: "select", TitleFormat: "label", PriceType: "flat_fee"}) + `</template>` +
 		`<p><a href="#" class="button wc-pao-add-field" data-action="add-row" data-template="wc-pao-addon-template" data-into=".wc-pao-addons .wc-pao-addons-list">Add Field</a></p></div>`)
 	return b.String()
 }
 
-// paoReadEditor reads the posted add-on fields.
-func paoReadEditor(form url.Values) []paoAddon {
+// paoReadEditor reads the posted add-on fields, their prices with f. The restrictions are number inputs,
+// which post plain decimals.
+func paoReadEditor(f *gooAmountForm, form url.Values) []paoAddon {
 	arr := func(k string) []string { return form["product_addon_"+k+"[]"] }
 	names := arr("name")
 	var out []paoAddon
@@ -94,7 +95,7 @@ func paoReadEditor(form url.Values) []paoAddon {
 		}
 		a := paoAddon{Name: n, Type: defaultStr(at("type"), "multiple_choice"), Display: defaultStr(at("display"), "select"), TitleFormat: defaultStr(at("title_format"), "label"),
 			DescEnable: at("description_enable") == "yes", Description: at("description"), Required: at("required") == "yes", Position: len(out),
-			AdjustPrice: at("adjust_price") == "yes", PriceType: defaultStr(at("price_type"), "flat_fee"), Price: gxAtof(at("price")),
+			AdjustPrice: at("adjust_price") == "yes", PriceType: defaultStr(at("price_type"), "flat_fee"), Price: f.num(n, at("price")),
 			Restrictions: at("restrictions") == "yes", RestrictionsType: defaultStr(at("restrictions_type"), "any_text"), Min: gxAtof(at("min")), Max: gxAtof(at("max"))}
 		a.ConditionField, a.ConditionValue = at("condition_field"), at("condition_value")
 		if v := at("date_min_days"); v != "" {
@@ -116,7 +117,7 @@ func paoReadEditor(form url.Values) []paoAddon {
 				}
 				o := paoOption{Label: label, PriceType: "flat_fee"}
 				if len(parts) > 1 {
-					o.Price = gxAtof(parts[1])
+					o.Price = f.num(label, parts[1])
 				}
 				if len(parts) > 2 {
 					if pt := strings.TrimSpace(parts[2]); pt == "quantity_based" || pt == "percentage_based" || pt == "flat_fee" {
@@ -137,7 +138,7 @@ func paoReadEditor(form url.Values) []paoAddon {
 func paoPanel(s *Server, c *gin.Context, p *gooProduct) template.HTML {
 	return template.HTML(`<div class="options_group"><p class="form-field _product_addons_exclude_global_field"><label for="_product_addons_exclude_global">Exclude global add-ons</label>` +
 		`<input type="checkbox" class="checkbox" name="_product_addons_exclude_global" id="_product_addons_exclude_global" value="1"` + gxChk(gxBool(p.Meta["_product_addons_exclude_global"])) + `>` +
-		`<span class="description">Check this to exclude this product from all Global Add-ons.</span></p></div><div class="options_group">` + paoEditor(paoDecode(p.Meta["_product_addons"])) + `</div>`)
+		`<span class="description">Check this to exclude this product from all Global Add-ons.</span></p></div><div class="options_group">` + paoEditor(s, paoDecode(p.Meta["_product_addons"])) + `</div>`)
 }
 
 func paoPanelSave(s *Server, c *gin.Context, p *gooProduct) {
@@ -145,7 +146,7 @@ func paoPanelSave(s *Server, c *gin.Context, p *gooProduct) {
 		p.Meta = map[string]any{}
 	}
 	p.Meta["_product_addons_exclude_global"] = c.PostForm("_product_addons_exclude_global") != ""
-	p.Meta["_product_addons"] = gxRoundTrip(paoReadEditor(c.Request.PostForm))
+	p.Meta["_product_addons"] = gxRoundTrip(paoReadEditor(s.gooPanelAmounts(c), c.Request.PostForm))
 }
 
 // Goocommerce › Add-ons ----------------------------------------------------------------------------------
@@ -179,7 +180,13 @@ func (s *Server) paoAdmin(c *gin.Context) {
 		if g.AllProducts {
 			g.Categories = nil
 		}
-		g.Fields = paoReadEditor(c.Request.PostForm)
+		typed := s.gooAmounts(c)
+		g.Fields = paoReadEditor(typed, c.Request.PostForm)
+		if msg := typed.refused(); msg != "" {
+			edit := "&edit=" + itoa64(g.ID)
+			c.Redirect(http.StatusFound, "/wp-admin/goocommerce?page=product-addons"+edit+"&goo-error="+url.QueryEscape(msg))
+			return
+		}
 		if g.Name == "" {
 			g.Name = "Add-ons Group"
 		}
@@ -221,7 +228,7 @@ func (s *Server) paoAdmin(c *gin.Context) {
 			fmt.Fprintf(&b, `<option value="%d"%s>%s</option>`, t.ID, map[bool]string{true: " selected", false: ""}[have[t.ID]], html.EscapeString(t.Name))
 		}
 		b.WriteString(`</select><p class="description">Select which categories this add-on should apply to. Create add-ons for a single product when editing that product.</p></td></tr></tbody></table>`)
-		b.WriteString(`<h2>Add-ons</h2>` + paoEditor(g.Fields) + `<p class="submit"><button type="submit" class="button button-primary">Save Global Add-on</button></p></form>`)
+		b.WriteString(`<h2>Add-ons</h2>` + paoEditor(s, g.Fields) + `<p class="submit"><button type="submit" class="button button-primary">Save Global Add-on</button></p></form>`)
 		s.gxAdminPage(c, "goo-ext-product-addons", "product-addons", "Add-ons", head, template.HTML(b.String()))
 		return
 	}

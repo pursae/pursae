@@ -205,10 +205,11 @@ func TestGooExtCAdminScreens(t *testing.T) {
 
 // Rule dates are the site's days, not the server's: "from January 1" starts at midnight in the store.
 func TestGooDPRuleDatesSiteZone(t *testing.T) {
+	_, _, srv := gooSite(t)
 	ist, _ := time.LoadLocation("Europe/Istanbul")
 	c := gxaCtx(nil, http.MethodPost, "/", url.Values{"name": {"New year"}, "type": {gooDPCartTotal}, "date_from": {"2027-01-01"}, "date_to": {"2027-01-31"}})
 	r := &gooDPRule{}
-	gooDPReadForm(c, r, ist)
+	srv.gooDPReadForm(c, r, ist)
 	if r.DateFrom == nil || !r.DateFrom.Equal(time.Date(2026, 12, 31, 21, 0, 0, 0, time.UTC)) {
 		t.Errorf("start %v, want midnight in Istanbul", r.DateFrom)
 	}
