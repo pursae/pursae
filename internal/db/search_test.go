@@ -13,8 +13,8 @@ import (
 // made of (migration 0122): a change here is a change of every search query.
 func TestSearchSQLFragments(t *testing.T) {
 	for _, c := range []struct{ got, want string }{
-		{FoldSQL("title"), "translate(lower(title), '" + FoldLetters + FoldMarks + "', '" + FoldPlain + "')"},
-		{FoldArgSQL("$2"), "translate(lower($2::text), '" + FoldLetters + FoldMarks + "', '" + FoldPlain + "')"},
+		{FoldSQL("title"), "translate(lower(title), '" + FoldFirst + FoldLetters + FoldMarks + "', '" + FoldFirst + FoldPlain + "')"},
+		{FoldArgSQL("$2"), "translate(lower($2::text), '" + FoldFirst + FoldLetters + FoldMarks + "', '" + FoldFirst + FoldPlain + "')"},
 		{FoldCaseSQL("title"), "translate(lower(title), 'ıİ̇', 'ii')"},
 		{FoldCaseArgSQL("$2"), "translate(lower($2::text), 'ıİ̇', 'ii')"},
 		{PrefixQuerySQL("$1"), "(SELECT to_tsquery('simple', $1))"},
@@ -47,6 +47,11 @@ func TestSearchFoldLetters(t *testing.T) {
 			t.Errorf("%c folds to %c, want %c", r, plain[i], want)
 		}
 	}
+	for i, r := range FoldFirst {
+		if (r != ' ' && (r < 'a' || r > 'z')) || strings.IndexRune(FoldFirst, r) != i {
+			t.Errorf("%q in FoldFirst is no plain letter, or is there twice", r)
+		}
+	}
 	for _, r := range FoldMarks {
 		if !unicode.IsMark(r) {
 			t.Errorf("%U is no combining mark", r)
@@ -56,7 +61,7 @@ func TestSearchFoldLetters(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if n := strings.Count(string(b), "'"+FoldLetters+FoldMarks+"', '"+FoldPlain+"'"); n != 4 {
+	if n := strings.Count(string(b), "'"+FoldFirst+FoldLetters+FoldMarks+"', '"+FoldFirst+FoldPlain+"'"); n != 4 {
 		t.Errorf("migration 0122 holds the letters %d times, want 4: an index on other letters is never used", n)
 	}
 }
