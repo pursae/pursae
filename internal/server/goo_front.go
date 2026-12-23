@@ -251,6 +251,7 @@ func (s *Server) gooFooter(c *gin.Context, q *siteQuery) string {
 			wp.KsesPost(notice)+` <a role="button" href="#" class="woocommerce-store-notice__dismiss-link">Dismiss</a></p>`) + "\n")
 	}
 	b.WriteString(string(s.gooPageHTML(c, "footer")))
+	b.WriteString(s.gooAttributionScript(c)) // goo_privacy.go
 	// woocommerce-no-js → woocommerce-js
 	b.WriteString(`<script` + cspNonceAttr() + `>(function(){var c=document.body.className;c=c.replace(/woocommerce-no-js/,'woocommerce-js');document.body.className=c;})();</script>` + "\n")
 	// The AJAX endpoints sit on the language home (Multi Language: /de/, de.example.com/ or /?lang=de),
@@ -450,7 +451,7 @@ func gooAtoi64(v string) int64 { n, _ := strconv.ParseInt(strings.TrimSpace(v), 
 // gooFrontRoute maps a GET to a store view.
 func (s *Server) gooFrontRoute(c *gin.Context, path string) bool {
 	ctx := c.Request.Context()
-	s.gooCaptureAttribution(c)
+	s.gooDropAttribution(c)
 	v := c.Request.URL.Query()
 	paged := 1
 	if n := gooAtoi(v.Get("paged")); n > 1 {

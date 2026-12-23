@@ -133,7 +133,7 @@ func (s *Server) gooikeScan(ctx context.Context, st *gooikeSettings, extra []str
 		}
 		pages.Write(body)
 		for _, ck := range resp.Cookies() {
-			row := gooikeCookieRow{Name: ck.Name, Provider: "This site", Category: "necessary", Purpose: "Set by this site.", Duration: gooikeDuration(ck)}
+			row := gooikeCookieRow{Name: ck.Name, Provider: "This site", Category: "necessary", Purpose: gooikeSitePurpose, Duration: gooikeDuration(ck)}
 			if k, ok := gooikeKnownFirstParty(ck.Name); ok {
 				row.Category, row.Purpose, row.Duration = k.Category, k.Purpose, k.Duration
 			}

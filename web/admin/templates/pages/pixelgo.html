@@ -44,7 +44,7 @@
 <div>
 <div class="postbox"><h2 class="hndle">Platforms</h2><div class="inside"><ul class="px-list">
 {{range .Platforms}}<li class="px-plat{{if .Active}} is-on{{end}}"><span class="px-plat-name"><a href="/wp-admin/pixelgo?page=pixels#ids_{{.Def.Key}}"><strong>{{.Def.Name}}</strong></a>{{if .Cfg.IDs}}<span class="px-plat-ids"> &mdash; {{range $i, $id := .Cfg.IDs}}{{if $i}}, {{end}}<code>{{$id}}</code>{{end}}</span>{{end}}</span>
-<span class="px-plat-meta">{{if .Active}}<span class="px-ok px-state">Active</span>{{else}}<span class="px-no px-state">Off</span>{{end}}<span class="px-sep"> &middot; </span><span class="px-srv">server-side {{if and .Active .Cfg.ServerSide}}<span class="px-ok">on</span>{{else}}<span class="px-no">off</span>{{end}}</span><span class="px-sep"> &middot; </span><span class="px-badge">{{.ConsentOn}}</span></span></li>{{end}}
+<span class="px-plat-meta">{{if .Active}}<span class="px-ok px-state">Active</span>{{else}}<span class="px-no px-state">Off</span>{{end}}<span class="px-sep"> &middot; </span><span class="px-srv">{{if not .Def.TokenLabel}}browser only{{else}}server-side {{if and .Active .Cfg.ServerSide}}<span class="px-ok">on</span>{{else}}<span class="px-no">off</span>{{end}}{{end}}</span><span class="px-sep"> &middot; </span><span class="px-badge">{{.ConsentOn}}</span></span></li>{{end}}
 </ul></div></div>
 <div class="postbox"><h2 class="hndle">Latest server-side events</h2><div class="inside">
 {{if .Logs}}<table class="widefat striped"><thead><tr><th>Time</th><th>Platform</th><th>Event</th><th>Status</th></tr></thead><tbody>

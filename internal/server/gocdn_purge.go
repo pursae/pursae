@@ -114,8 +114,20 @@ func gocdnPurgeTargets(st gocdnSettings) []gocdnPurgeConf {
 	return append(out, gocdnCleanExtras(st.PurgeProvider, st.PurgeExtra)...)
 }
 
+// gocdnSharedCloudflare completes a Cloudflare target whose zone and token are both empty with the
+// connection of Pursae Cache (its Cloudflare screen, API mode), so the same zone is set up once.
+func (s *Server) gocdnSharedCloudflare(t gocdnPurgeConf) gocdnPurgeConf {
+	if t.Provider == "cloudflare" && t.Zone == "" && s.gocdnReveal(t.Secret) == "" {
+		if zone, _ := s.cfSharedZone(); zone != "" {
+			t.Zone, t.Secret = zone, s.revealSecret(s.settings.String("wpgo_cf_token")) // in memory only
+		}
+	}
+	return t
+}
+
 // gocdnTargetReady reports whether a purge provider's credentials are complete.
 func (s *Server) gocdnTargetReady(t gocdnPurgeConf) bool {
+	t = s.gocdnSharedCloudflare(t)
 	p := gocdnPurgerByKey(t.Provider)
 	switch {
 	case t.Provider == "" || p == nil:
@@ -349,6 +361,7 @@ func (s *Server) gocdnPurgeOne(ctx context.Context, st gocdnSettings, t gocdnPur
 		return errors.New("unknown CDN provider")
 	}
 	if t.Provider == "cloudflare" {
+		t = s.gocdnSharedCloudflare(t)
 		st.CFZone, st.CFToken = t.Zone, t.Secret
 		return s.gocdnCloudflarePurge(ctx, st, urls)
 	}

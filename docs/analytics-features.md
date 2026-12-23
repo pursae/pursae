@@ -35,13 +35,19 @@ page cache, sends with `navigator.sendBeacon` (fallback `fetch` with `keepalive`
 | Hit | When | Data |
 | --- | --- | --- |
 | page view | on load | path, query (only `utm_source`, `utm_medium`, `utm_campaign` are kept), referrer host, viewport width |
-| event | on the action | `outbound` (link to another host), `download` (common document, archive and media extensions), `form` (submit; the form's id, name or action), `404` (theme 404 view) |
+| event | on the action | `outbound` (link to another host), `download` (common document, archive and media extensions), `form` (a form that was accepted; its id, name or action, see below), `404` (theme 404 view) |
 | end of view | when the page is hidden or left | visible time, LCP, INP, CLS, FCP, TTFB |
 
 The server adds the device class, browser and operating system (from the user agent), the source
 (known services by name: Google, Bing, ChatGPT, Perplexity, Facebook, X, LinkedIn, …; other sites by host)
-and the country when a proxy or CDN reports it (`CF-IPCountry`, `CloudFront-Viewer-Country`,
-`X-Vercel-IP-Country`, `X-Country-Code`, `X-Geo-Country`). There is no GeoIP database.
+and the country: from the proxy or CDN when it reports one (`CF-IPCountry`, `CloudFront-Viewer-Country`,
+`X-Vercel-IP-Country`, `X-Country-Code`, `X-Geo-Country`), else from the country database shipped with
+Pursae (Analytics › Settings › Country database), which is updated every month unless
+`PURSAE_GEOIP_UPDATE=off`. The lookup runs on this server; no address leaves it.
+
+**Forms** count once they are accepted. Pursae Contact Form and Web Builder forms count when the server took
+the message, so an empty form, a wrong e-mail address or a message refused as spam is not a submission. A form
+of another kind counts when the browser finds every field valid and the form's own script marks none as invalid.
 
 Dropped: requests without a user agent, bots and monitors (user-agent patterns, `navigator.webdriver`),
 prefetches, admin paths, and more than 300 requests a minute from one address. Page views are counted
@@ -77,4 +83,3 @@ default 395; a daily job deletes older events), and "Delete all statistics".
   design, so the same person on two days is two visitors (Plausible counts the same way).
 - ✗ Filters and drill-down (e.g. sources of one page), custom events from themes, e-commerce revenue
   goals, CSV export, a shared public dashboard, e-mail reports.
-- ✗ A bundled GeoIP database; countries come from the proxy or CDN.

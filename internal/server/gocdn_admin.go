@@ -47,6 +47,7 @@ type gocdnAdminData struct {
 	Purgers     []gocdnPurger
 	Purger      *gocdnPurger
 	PurgeReady  bool
+	CFShared    string // the Cloudflare zone of Pursae Cache's connection (gocdnSharedCloudflare)
 	AVIF        bool
 	MoveFiles   int      // files in another bucket / under another path
 	MoveFrom    []string // where they are
@@ -142,6 +143,9 @@ func (s *Server) gocdnRender(c *gin.Context, page, msg, errMsg string, details [
 		d.Purger = gocdnPurgerByKey(st.PurgeProvider)
 	}
 	if page == "purge" {
+		if id, name := s.cfSharedZone(); id != "" {
+			d.CFShared = defaultStr(name, id)
+		}
 		d.Extras = gocdnExtraViews(st)
 		var names []string
 		for _, t := range gocdnPurgeTargets(st) {

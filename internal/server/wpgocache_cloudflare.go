@@ -64,6 +64,15 @@ func (s *Server) cfLoadState() cfState {
 	return st
 }
 
+// cfSharedZone is the zone Pursae Cache is connected to with an API token, and its name; "" when it is not.
+func (s *Server) cfSharedZone() (id, name string) {
+	st := s.cfLoadState()
+	if s.cfMode() != cfModeAPI || st.Zone == "" || st.Host != s.cfHost() || s.settings.String("wpgo_cf_token") == "" {
+		return "", ""
+	}
+	return st.Zone, st.ZoneName
+}
+
 func (s *Server) cfSaveState(ctx context.Context, st cfState) error {
 	raw, err := json.Marshal(st)
 	if err != nil {

@@ -36,48 +36,80 @@ func (s *Server) gooForceSSL(c *gin.Context) bool {
 	return true
 }
 
-// gooAttributionFrom is the source data of a request: utm_* parameters, or an external referrer.
-func gooAttributionFrom(q url.Values, referer, host string) map[string]string {
-	out := map[string]string{}
-	for _, k := range []string{"utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term"} {
-		if v := strings.TrimSpace(q.Get(k)); v != "" {
-			out[k] = v
-		}
-	}
-	if len(out) > 0 {
-		out["source_type"] = "utm"
-		return out
-	}
-	if u, err := url.Parse(referer); err == nil && u.Host != "" && !strings.EqualFold(u.Host, host) {
-		out["utm_source"], out["source_type"], out["referrer"] = u.Hostname(), "referral", referer
-	}
-	return out
+// Order attribution remembers the visit's marketing source (WC Order Attribution): utm_* parameters or
+// the site a visitor came from. The browser does it (gooAttributionJS), because a page may come from
+// the page cache or a CDN, where this server never sees the visit. The first source wins; a visit
+// without one leaves no cookie.
+//
+// With Pursae Cookie active the cookie belongs to the marketing category: it is written only once that
+// category is accepted, deleted when it is refused or withdrawn, and declared in the cookie list
+// (gooikeAutoCookies). Without a consent plugin it is written at once, as WooCommerce does.
+
+// gooAttrCategory is the consent category of the attribution cookie.
+const gooAttrCategory = "marketing"
+
+// gooAttrFields are the values an order takes from the cookie, which the browser could have changed.
+var gooAttrFields = []string{"source_type", "utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term", "referrer"}
+
+// gooAttributionJS runs in the page: n cookie name, g consent gate, c its category, s the visit's
+// source may count (not on the checkout, where a payment provider sends the visitor back).
+const gooAttributionJS = `(function(o){var d=document,w=window,l=location,a={},any=0,q=new URLSearchParams(l.search);` +
+	`["utm_source","utm_medium","utm_campaign","utm_content","utm_term"].forEach(function(k){var v=(q.get(k)||"").trim().slice(0,200);if(v){a[k]=v;any=1}});` +
+	`if(any)a.source_type="utm";else if(o.s)try{var r=new URL(d.referrer);if(/^https?:$/.test(r.protocol)&&r.host!=l.host){a={source_type:"referral",utm_source:r.hostname,referrer:(r.origin+r.pathname).slice(0,250)};any=1}}catch(e){}` +
+	`function has(){return("; "+d.cookie).indexOf("; "+o.n+"=")>=0}` +
+	`function set(v,age){d.cookie=o.n+"="+v+"; Max-Age="+age+"; Path=/; SameSite=Lax"+(l.protocol=="https:"?"; Secure":"")}` +
+	`function run(){if(o.g&&!(w.Gooike&&w.Gooike.granted(o.c))){if(has())set("",0)}else if(any&&!has())set(encodeURIComponent(JSON.stringify(a)),15552000)}` +
+	`if(o.g){d.addEventListener("gooike:ready",run);d.addEventListener("gooike:consent",run)}else run()` +
+	`})(__CONFIG__);`
+
+// gooAttributionOn reports whether orders remember their source.
+func (s *Server) gooAttributionOn() bool {
+	return s.gooOn() && s.gooOptBool("feature_order_attribution")
 }
 
-// gooCaptureAttribution remembers the visitor's first marketing touch (WC Order Attribution).
-func (s *Server) gooCaptureAttribution(c *gin.Context) {
-	if !s.gooOptBool("feature_order_attribution") || c.Request.Method != http.MethodGet {
-		return
+// gooAttributionScript is the capture script for wp_footer.
+func (s *Server) gooAttributionScript(c *gin.Context) string {
+	if !s.gooAttributionOn() {
+		return ""
 	}
-	if ck, err := c.Request.Cookie(gooAttrCookie); err == nil && ck.Value != "" {
-		return
-	}
-	a := gooAttributionFrom(c.Request.URL.Query(), c.Request.Referer(), c.Request.Host)
-	if len(a) == 0 {
-		return
-	}
-	b, _ := json.Marshal(a)
-	http.SetCookie(c.Writer, &http.Cookie{Name: gooAttrCookie, Value: url.QueryEscape(string(b)), Path: "/", MaxAge: 6 * 30 * 86400,
-		HttpOnly: true, SameSite: http.SameSiteLaxMode, Secure: s.requestHTTPS(c.Request)})
+	fv := gooViewFrom(c)
+	cfg, _ := json.Marshal(map[string]any{"n": gooAttrCookie, "g": s.gooikeOn(), "c": gooAttrCategory, "s": fv == nil || fv.Kind != "checkout"})
+	return `<script` + cspNonceAttr() + ` id="goo-order-attribution">` + strings.Replace(gooAttributionJS, "__CONFIG__", string(cfg), 1) + "</script>\n"
 }
 
-// gooApplyAttribution copies the remembered touch to the order meta (_wc_order_attribution_*).
+// gooAttributionAllowed reports whether the visitor's source may be kept: always without a consent
+// plugin, else when the marketing category is accepted (or runs until the visitor opts out).
+func (s *Server) gooAttributionAllowed(c *gin.Context) bool {
+	if !s.gooikeOn() {
+		return true
+	}
+	cats, decided := s.pixelConsentCategories(c)
+	if !decided {
+		cats = s.gooikeImpliedCategories(c)
+	}
+	return gooikeContains(cats, gooAttrCategory)
+}
+
+// gooDropAttribution deletes the cookie of a visitor who has not allowed it. The page's script does
+// the same, except for the cookies up to version 0.8.9, which scripts cannot touch (HttpOnly).
+func (s *Server) gooDropAttribution(c *gin.Context) {
+	if _, err := c.Request.Cookie(gooAttrCookie); err != nil || s.gooAttributionAllowed(c) {
+		return
+	}
+	s.gooExpireAttribution(c)
+}
+
+func (s *Server) gooExpireAttribution(c *gin.Context) {
+	http.SetCookie(c.Writer, &http.Cookie{Name: gooAttrCookie, Path: "/", MaxAge: -1, HttpOnly: true, SameSite: http.SameSiteLaxMode, Secure: s.requestHTTPS(c.Request)})
+}
+
+// gooApplyAttribution copies the remembered source to the order meta (_wc_order_attribution_*).
 func (s *Server) gooApplyAttribution(c *gin.Context, o *gooOrder) {
 	if !s.gooOptBool("feature_order_attribution") {
 		return
 	}
 	ck, err := c.Request.Cookie(gooAttrCookie)
-	if err != nil {
+	if err != nil || !s.gooAttributionAllowed(c) {
 		return
 	}
 	raw, _ := url.QueryUnescape(ck.Value)
@@ -85,8 +117,13 @@ func (s *Server) gooApplyAttribution(c *gin.Context, o *gooOrder) {
 	if json.Unmarshal([]byte(raw), &a) != nil {
 		return
 	}
-	for k, v := range a {
-		o.Meta["_wc_order_attribution_"+k] = v
+	for _, k := range gooAttrFields {
+		if v := strings.TrimSpace(strings.ToValidUTF8(a[k], "")); v != "" {
+			if r := []rune(v); len(r) > 255 {
+				v = string(r[:255])
+			}
+			o.Meta["_wc_order_attribution_"+k] = v
+		}
 	}
 }
 

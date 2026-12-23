@@ -188,6 +188,17 @@ Coupon uses are claimed when the order is placed (0.6.3+), not when it is paid: 
 coupon only one of two simultaneous checkouts gets the discount, and the other stops before payment.
 The use is released again when the payment fails or the unpaid order is cancelled.
 
+## Order attribution
+
+**Settings › Advanced › Features › Order Attribution** (on by default) keeps the first marketing source of a
+visitor for 6 months and shows it in the order's "Order attribution" box: `utm_*` parameters, or the site the
+visitor came from (its address without the query string). A direct visit leaves nothing. A small script in the
+page does it, so it also works for pages from the page cache or a CDN, and campaign links are cached like any page.
+The cookie is `goo_order_attribution`. With Pursae Cookie active it belongs to **marketing**: it is written after
+the visitor accepts that category (a source is remembered only if the visitor decides on the page they landed on),
+deleted when it is refused or withdrawn, and listed in the cookie declaration. An order placed without that consent
+takes no source. Without a consent plugin it is written at once, as in WooCommerce.
+
 ## Known limits
 
 - Payment methods: the built-in ones are direct bank transfer (BACS), check, cash on delivery, Stripe

@@ -38,7 +38,7 @@ const (
 	gooikeSlug      = "gooike"
 	gooikeSetting   = "native_gooike"   // the plugin is active
 	gooikeOptions   = "gooike_settings" // gooikeSettings as one JSON object
-	gooikeVersion   = "1.0.2"
+	gooikeVersion   = "1.0.3"
 	gooikeCookie    = "gooike_consent"
 	gooikeNamespace = "gooike/v1"
 	gooikeAssets    = "/wp-content/plugins/gooike/assets"
@@ -615,7 +615,8 @@ func (s *Server) gooikeScanRun(ctx context.Context) error {
 			extra = append(extra, l)
 		}
 	}
-	res := s.gooikeScan(ctx, &st, extra)
+	declared := s.gooikeDeclare(st)
+	res := s.gooikeScan(ctx, &declared, extra)
 	var found []string
 	for _, it := range res.Items {
 		if !it.Declared {

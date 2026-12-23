@@ -67,7 +67,7 @@ func (s *Server) gooikeFooter(c *gin.Context) string {
 	if !s.gooikeFront(c) {
 		return ""
 	}
-	st := s.gooikeLoad()
+	st := s.gooikeDeclare(s.gooikeLoad())
 	s.gooikeLocalize(c, &st)
 	var b strings.Builder
 	b.WriteString(s.gooikeMarkup(c, &st, false))
@@ -372,7 +372,7 @@ func (s *Server) gooikeShortcodes(ctx context.Context, content string) string {
 	if !s.gooikeOn() || !strings.Contains(content, "[gooike_") {
 		return content
 	}
-	st := s.gooikeLoad()
+	st := s.gooikeDeclare(s.gooikeLoad())
 	s.gooikeLocalize(ctx, &st)
 	esc := html.EscapeString
 	return gooikeShortcodeRe.ReplaceAllStringFunc(content, func(m string) string {

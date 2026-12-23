@@ -1,7 +1,7 @@
 # Pursae SMTP — feature inventory
 
-Pursae SMTP is Pursae's native (compiled-in) clone of **Pursae SMTP** by WPForms /
-Awesome Motive (Lite and Pro), the most installed mail plugin for WordPress. Sources: the
+Pursae SMTP is Pursae's built-in mail plugin. Its features and option keys follow **WP Mail SMTP** by
+WPForms / Awesome Motive (Lite and Pro), the most installed mail plugin for WordPress. Sources: the
 wordpress.org listing (`wordpress.org/plugins/wp-mail-smtp`), the wpmailsmtp.com documentation,
 and the plugin source (`awesomemotive/wp-mail-smtp`, `src/Options.php` for option keys and the
 `WPMS_*` constants).
