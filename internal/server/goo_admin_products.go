@@ -815,7 +815,18 @@ func (s *Server) gooProductsBulk(c *gin.Context, action string) {
 		if !gooCanProduct(u, "delete", p.Post) {
 			continue
 		}
-		if s.gooTrashAction(ctx, p, action) == nil {
+		act := action
+		if c.Query("doaction") == "undo" { // back as it was, not as a draft (untrash in admin_posts.go)
+			switch p.Post.TrashedStatus {
+			case "publish", "future", "private":
+				if u.Can("publish_products", nil) {
+					act = "undo"
+				}
+			default:
+				act = "undo"
+			}
+		}
+		if s.gooTrashAction(ctx, p, act) == nil {
 			n++
 			done = append(done, itoa64(id))
 		}
@@ -842,6 +853,8 @@ func (s *Server) gooTrashAction(ctx context.Context, p *gooProduct, action strin
 		err = s.store.TrashPost(ctx, p.ID)
 	case "untrash":
 		err = s.store.UntrashPost(ctx, p.ID)
+	case "undo":
+		err = s.store.UndoTrash(ctx, p.ID)
 	case "delete":
 		if gooSubsVariableLike(p.Type) {
 			if vars, verr := s.gooVariations(ctx, p.ID, true); verr == nil {
@@ -857,7 +870,7 @@ func (s *Server) gooTrashAction(ctx context.Context, p *gooProduct, action strin
 	if err == nil {
 		s.afterPostSave(ctx, p.Post)
 		s.gooPurgeProduct(ctx, p)
-		if action == "untrash" {
+		if action == "untrash" || action == "undo" {
 			s.gooWebhookProduct(ctx, "product.restored", p.ID)
 		} else {
 			s.gooWebhookFire(ctx, "product.deleted", p.ID, map[string]any{"id": p.ID})

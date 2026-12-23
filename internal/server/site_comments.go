@@ -142,7 +142,7 @@ func (s *Server) commentsView(c *gin.Context, p *store.Post, lb *links.Builder, 
 			}
 		}
 		if cv.Count > 0 {
-			title := theTitle(p)
+			title := s.theTitle(c, p)
 			if cv.Count == 1 {
 				cv.Title = template.HTML("One thought on &ldquo;" + title + "&rdquo;")
 			} else {
@@ -367,8 +367,12 @@ func (s *Server) commentForm(c *gin.Context, p *store.Post, lb *links.Builder, u
 	}
 	requiredMsg := `<span class="required-field-message">` + s.frontEf(c, "Required fields are marked %s", `<span class="required">*</span>`) + `</span>`
 	if u != nil {
-		fmt.Fprintf(&sb, `<p class="logged-in-as"><a href="/wp-admin/profile" aria-label="%s">%s</a>. <a href="%s?action=logout&amp;_wpnonce=%s">%s</a> %s</p>`,
-			s.frontEf(c, "Logged in as %s. Edit your profile.", esc(u.DisplayName)), s.frontEf(c, "Logged in as %s", esc(u.DisplayName)),
+		profile := "/wp-admin/profile"
+		if frontEndOnly(u) {
+			profile = s.frontEndHome(c, u)
+		}
+		fmt.Fprintf(&sb, `<p class="logged-in-as"><a href="%s" aria-label="%s">%s</a>. <a href="%s?action=logout&amp;_wpnonce=%s">%s</a> %s</p>`,
+			esc(profile), s.frontEf(c, "Logged in as %s. Edit your profile.", esc(u.DisplayName)), s.frontEf(c, "Logged in as %s", esc(u.DisplayName)),
 			s.loginPath(), s.nonce(c, "log-out"), s.frontE(c, "Log out?"), requiredMsg)
 	} else {
 		sb.WriteString(`<p class="comment-notes"><span id="email-notes">` + s.frontE(c, "Your email address will not be published.") + `</span> ` + requiredMsg + `</p>`)

@@ -424,14 +424,14 @@ func (s *Server) postNavigation(ctx context.Context, p *store.Post, lb *links.Bu
 	</nav>`)
 }
 
-// theTitle is get_the_title(): texturized, with "Protected:"/"Private:" prefixes.
-func theTitle(p *store.Post) string {
+// theTitle is get_the_title(): texturized, with the "Protected:" / "Private:" prefix in the site's language.
+func (s *Server) theTitle(ctx context.Context, p *store.Post) string {
 	t := wp.Texturize(wp.EscText(p.Title))
 	switch {
 	case p.Password != "":
-		t = "Protected: " + t
+		return s.frontEf(ctx, "Protected: %s", t)
 	case p.Status == "private":
-		t = "Private: " + t
+		return s.frontEf(ctx, "Private: %s", t)
 	}
 	return t
 }
@@ -468,7 +468,7 @@ func (s *Server) theContent(ctx context.Context, c *gin.Context, p *store.Post, 
 		} else {
 			teaser = strings.TrimSuffix(strings.TrimRight(teaser, " \n"), "<!-- wp:more -->")
 			if moreText == "" {
-				moreText = `Continue reading<span class="screen-reader-text"> "` + theTitle(p) + `"</span>`
+				moreText = `Continue reading<span class="screen-reader-text"> "` + s.theTitle(ctx, p) + `"</span>`
 			} else {
 				moreText = html.EscapeString(moreText)
 			}
@@ -534,21 +534,21 @@ func (s *Server) linkPages(p *store.Post, page, numpages int, lb *links.Builder)
 }
 
 // theExcerpt is the_excerpt() with a "Continue reading" more link.
-func (s *Server) theExcerpt(p *store.Post, lb *links.Builder) string {
+func (s *Server) theExcerpt(ctx context.Context, p *store.Post, lb *links.Builder) string {
 	if p.Password != "" {
 		return "<p>There is no excerpt because this is a protected post.</p>\n"
 	}
 	if p.Excerpt != "" {
 		return s.convertSmilies(lb, wp.Autop(wp.Texturize(wp.KsesPost(p.Excerpt)))) // kses: excerpts stored before excerpt_save_pre
 	}
-	more := ` &hellip; <a href="` + html.EscapeString(lb.Permalink(p)) + `" class="more-link">Continue reading<span class="screen-reader-text"> "` + theTitle(p) + `"</span></a>`
+	more := ` &hellip; <a href="` + html.EscapeString(lb.Permalink(p)) + `" class="more-link">Continue reading<span class="screen-reader-text"> "` + s.theTitle(ctx, p) + `"</span></a>`
 	text := stripBlocks(p.Content)
 	text, _, _, _ = wp.SplitMore(text)
 	return s.convertSmilies(lb, wp.Autop(wp.TrimWords(text, 55, more)))
 }
 
 func (s *Server) postView(ctx context.Context, c *gin.Context, p *store.Post, singular bool, lb *links.Builder, u *store.User) *postView {
-	pv := &postView{ID: p.ID, Type: p.Type, Title: template.HTML(s.pluginTitle(ctx, s.pllUC(ctx, theTitle(p), 0), p)), Permalink: lb.Permalink(p), Sticky: p.Sticky}
+	pv := &postView{ID: p.ID, Type: p.Type, Title: template.HTML(s.pluginTitle(ctx, s.pllUC(ctx, s.theTitle(ctx, p), 0), p)), Permalink: lb.Permalink(p), Sticky: p.Sticky}
 	pv.Content = template.HTML(s.pllUC(ctx, s.theContent(ctx, c, p, singular, lb), p.ID)) // Multi Language user content (golylang_uc.go)
 	if rc := renderFrom(ctx); rc != nil && singular && rc.q != nil && rc.q.Post != nil && rc.q.Post.ID == p.ID {
 		if rc.mainContent == nil {
@@ -558,7 +558,7 @@ func (s *Server) postView(ctx context.Context, c *gin.Context, p *store.Post, si
 	}
 	pv.ShowExcerpt = p.Excerpt != "" || (renderFrom(ctx) != nil && renderFrom(ctx).search != "")
 	if pv.ShowExcerpt {
-		pv.Excerpt = template.HTML(s.pllUC(ctx, s.theExcerpt(p, lb), 0))
+		pv.Excerpt = template.HTML(s.pllUC(ctx, s.theExcerpt(ctx, p, lb), 0))
 		if msg, hidden := s.gmemListingExcerpt(ctx, u, p.ID); hidden && p.Password == "" {
 			pv.Excerpt = template.HTML(msg) // Memberships: no excerpt of restricted content (show_excerpts off)
 		}
@@ -598,7 +598,7 @@ func (s *Server) postView(ctx context.Context, c *gin.Context, p *store.Post, si
 	s.fillPostView(ctx, pv, p, author, cats, tags, lb)
 	if u.Can("edit_post", p) {
 		pv.EditLink = template.HTML(fmt.Sprintf(`<a class="post-edit-link" href="%s">Edit<span class="screen-reader-text"> "%s"</span></a>`,
-			html.EscapeString(links.EditLink(p.ID)), theTitle(p)))
+			html.EscapeString(links.EditLink(p.ID)), s.theTitle(ctx, p)))
 	}
 	if singular && p.Type == "post" && author != nil && author.Profile["description"] != "" {
 		pv.Biography = template.HTML(fmt.Sprintf(`<div class="author-info">
@@ -678,11 +678,11 @@ func (s *Server) entryMeta(ctx context.Context, p *store.Post, author *store.Use
 		link := lb.Permalink(p)
 		switch {
 		case p.CommentCount == 0:
-			fmt.Fprintf(&sb, `<a href="%s#respond">Leave a comment<span class="screen-reader-text"> on %s</span></a>`, html.EscapeString(link), theTitle(p))
+			fmt.Fprintf(&sb, `<a href="%s#respond">Leave a comment<span class="screen-reader-text"> on %s</span></a>`, html.EscapeString(link), s.theTitle(ctx, p))
 		case p.CommentCount == 1:
-			fmt.Fprintf(&sb, `<a href="%s#comments">1 Comment<span class="screen-reader-text"> on %s</span></a>`, html.EscapeString(link), theTitle(p))
+			fmt.Fprintf(&sb, `<a href="%s#comments">1 Comment<span class="screen-reader-text"> on %s</span></a>`, html.EscapeString(link), s.theTitle(ctx, p))
 		default:
-			fmt.Fprintf(&sb, `<a href="%s#comments">%d Comments<span class="screen-reader-text"> on %s</span></a>`, html.EscapeString(link), p.CommentCount, theTitle(p))
+			fmt.Fprintf(&sb, `<a href="%s#comments">%d Comments<span class="screen-reader-text"> on %s</span></a>`, html.EscapeString(link), p.CommentCount, s.theTitle(ctx, p))
 		}
 		sb.WriteString(`</span>`)
 	}

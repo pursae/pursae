@@ -127,6 +127,7 @@
 						</div>
 					</li>{{end}}
 					</ul>
+					{{template "comment-undo" .}}
 					<h3 class="screen-reader-text">View more comments</h3>
 					<ul class="subsubsub">
 						<li class="all"><a href="/wp-admin/edit-comments?comment_status=all">All <span class="count">(<span class="all-count">{{.AllComments}}</span>)</span></a> |</li>

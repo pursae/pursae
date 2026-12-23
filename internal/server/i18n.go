@@ -240,7 +240,7 @@ func (s *Server) translateAdminPage(c *gin.Context, out []byte) []byte {
 		return out
 	}
 	out = cat.TranslateHTML(out)
-	if tag := s.adminL10nTag(cat); tag != "" {
+	if tag := s.adminL10nTag(cat); tag != "" && !frontEndOnly(currentUser(c)) { // the login screens have none of those scripts, and the file is behind the login
 		if i := bytes.Index(out, []byte("</head>")); i >= 0 {
 			out = append(out[:i:i], append([]byte(tag), out[i:]...)...)
 		}

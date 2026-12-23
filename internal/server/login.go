@@ -80,6 +80,9 @@ func (s *Server) login(c *gin.Context) {
 	case "confirmaction":
 		s.confirmAction(c, v)
 		return
+	case "account":
+		s.loginAccount(c, v)
+		return
 	case "adminsec_2fa": // AdminSecGo: the second-factor step of a login
 		if s.adminsecOn() {
 			s.adminsecChallengePost(c, v)

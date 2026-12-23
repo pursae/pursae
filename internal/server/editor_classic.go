@@ -7,6 +7,7 @@ import (
 	"html"
 	"html/template"
 	"net/http"
+	"regexp"
 	"strconv"
 	"strings"
 	"sync"
@@ -137,4 +138,34 @@ func (s *Server) wpLinkAjax(c *gin.Context) {
 		out = append(out, gin.H{"ID": p.ID, "title": strings.TrimSpace(html.EscapeString(wp.StripTags(p.Title))), "permalink": lb.Permalink(p), "info": info})
 	}
 	c.JSON(http.StatusOK, out)
+}
+
+var classicBlockSettingsRe = regexp.MustCompile(`mceInit: \{'content':(\{.*\})\},\s*qtInit`)
+
+// classicBlockAssets loads TinyMCE for the block editor's Classic block (wp_enqueue_editor() and
+// wp_tinymce_inline_scripts()). Without window.wp.oldEditor the block library does not make core/freeform the
+// handler of HTML without blocks, and every older post opens with "Your site doesn't include support for
+// the "" block". Call it before the scripts that depend on wp-editor are added.
+func (s *Server) classicBlockAssets(c *gin.Context, a *assets) {
+	_, js, link := classicEditor()
+	m := classicBlockSettingsRe.FindStringSubmatch(js)
+	if m == nil {
+		return
+	}
+	// The post editor's settings without what belongs to its own field.
+	settings := strings.NewReplacer(`selector:"#content",`, "", `tabfocus_elements:"content-html,save-post",`, "", `wp_autoresize_on:true,`, "",
+		`link,wp_more,spellchecker,wp_adv,dfw"`, `link,wp_more,spellchecker,wp_add_media,wp_adv"`).Replace(m[1])
+	a.Script("wp-tinymce", "editor", "quicktags", "wplink")
+	a.AddInline("editor", `window.wp.oldEditor = window.wp.editor;
+( function() {
+	var settings = `+settings+`;
+	window.wpEditorL10n = { tinymce: { baseURL: '/wp-includes/js/tinymce', suffix: '.min', settings: settings } };
+	window.wpgoEditorDefaults = function() {
+		return { tinymce: Object.assign( {}, settings ), quicktags: { buttons: 'strong,em,link,ul,ol,li,code' } };
+	};
+} )();`)
+	// editor.min.js asks window.wp.editor for the defaults, which is the block editor's wp-editor by then.
+	a.AddInline("wp-edit-post", "window.wp.editor.getDefaultSettings = window.wpgoEditorDefaults;")
+	a.Style("editor-buttons")
+	addLateFooterHTML(c, template.HTML(strings.Replace(link, "NONCE:internal-linking", s.nonce(c, "internal-linking"), 1)))
 }

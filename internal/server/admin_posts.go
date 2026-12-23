@@ -2,6 +2,7 @@ package server
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -791,6 +792,7 @@ func (s *Server) postsBulkAction(c *gin.Context, typ, action string) {
 		return
 	}
 	u := currentUser(c)
+	undo := c.Query("doaction") == "undo"
 	n := 0
 	var done []string
 	for _, raw := range bulkPostIDs(c) {
@@ -804,7 +806,7 @@ func (s *Server) postsBulkAction(c *gin.Context, typ, action string) {
 		case "trash":
 			err = s.store.TrashPost(c, id)
 		case "untrash":
-			err = s.store.UntrashPost(c, id)
+			err = s.untrash(c, u, p, undo)
 		case "delete":
 			s.pluginPostAction(c, "before_delete_post", p)
 			err = s.store.DeletePost(c, id)
@@ -825,6 +827,19 @@ func (s *Server) postsBulkAction(c *gin.Context, typ, action string) {
 		target += "&" + key + "=" + strconv.Itoa(n) + "&ids=" + strings.Join(done, ",")
 	}
 	c.Redirect(http.StatusFound, target)
+}
+
+// untrash restores a trashed post: as a draft, or with undo (the trash notice's link) the way it was. A
+// status that shows the post needs the right to publish it.
+func (s *Server) untrash(ctx context.Context, u *store.User, p *store.Post, undo bool) error {
+	switch p.TrashedStatus {
+	case "publish", "future", "private":
+		undo = undo && u.Can("publish_"+restCapPlural(p.Type), nil)
+	}
+	if undo {
+		return s.store.UndoTrash(ctx, p.ID)
+	}
+	return s.store.UntrashPost(ctx, p.ID)
 }
 
 // postsEmptyTrash is edit.php's delete_all (the Empty Trash button): every trashed post of the type
@@ -1994,9 +2009,16 @@ func (s *Server) renderClassicEdit(c *gin.Context, p *store.Post, isNew bool) {
 		v := fmt.Sprintf("%02d", m)
 		d.TS.Months = append(d.TS.Months, monthChoice{Value: v, Label: v + "-" + time.Month(m).String()[:3], Selected: v == d.TS.MM})
 	}
+	notices := s.editNotices(c, lab, d.ViewURL)
+	if url := s.newerAutosaveURL(c, p, u); url != "" {
+		notices = append(notices, notice{Type: "warning", Message: template.HTML(`There is an autosave of this post that is more recent than the version below. <a href="` + url + `">View the autosave</a>`)})
+	}
 	d.PluginStats = statsLine(s.pluginPostStats(c, p))
+	// Heartbeat autosave + post lock refresh (core features, not the plugin's), before the editor's own scripts:
+	// post.js in front of heartbeat.js makes the first beat run at once, and that beat saves the untouched
+	// text over the user's newer autosave.
+	s.classicAutosave(c)
 	d.Editor = s.wpEditor(c, p)
-	s.classicAutosave(c) // heartbeat autosave + post lock refresh (core features, not the plugin's)
 	d.ActiveLock = s.classicPostLock(c, p, u)
 	d.Thumbnail = s.postThumbnailHTML(c, p, p.FeaturedMediaID)
 	if s.classicSwitchAllowed() {
@@ -2011,7 +2033,7 @@ func (s *Server) renderClassicEdit(c *gin.Context, p *store.Post, isNew bool) {
 	s.enqueueMedia(c, p.ID)
 	d.PluginBoxes = s.golylangPostBox(c, p) + s.pluginMetaBoxesClassic(c, p, "side") // Wasm plugin meta boxes (plugins_ui.go)
 	d.NormalPluginBoxes = s.pluginMetaBoxesClassic(c, p, "normal")
-	s.adminPage(c, screen, title, "post-php post-type-"+p.Type, "admin/post-edit", d, s.editNotices(c, lab, d.ViewURL)...)
+	s.adminPage(c, screen, title, "post-php post-type-"+p.Type, "admin/post-edit", d, notices...)
 }
 
 func (s *Server) editNotices(c *gin.Context, lab typeLabels, view string) []notice {

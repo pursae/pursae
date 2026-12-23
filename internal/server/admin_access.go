@@ -57,7 +57,7 @@ func emailChangeLink(c *gin.Context) bool {
 // frontEndHome is where a front-end member u goes instead of wp-admin: My Account while Pursae Commerce
 // is on for a store customer or a member of a Memberships plan (WooCommerce's prevent-admin-access target)
 // and for everyone when the forum is off; the forum account page while Pursae Forum is on; otherwise the
-// home page.
+// account page of the login screens (login_account.go).
 func (s *Server) frontEndHome(c *gin.Context, u *store.User) string {
 	if s.gooOn() && (!s.forumOn() || s.gooStoreMember(c, u)) {
 		return s.gooAccountURL(c.Request.Context(), "")
@@ -65,7 +65,7 @@ func (s *Server) frontEndHome(c *gin.Context, u *store.User) string {
 	if s.forumOn() {
 		return s.forumURL(c, "account")
 	}
-	return s.links(c).HomeURL("/")
+	return s.loginAccountURL()
 }
 
 // gooStoreMember reports whether u is a store customer or holds an active Memberships plan.

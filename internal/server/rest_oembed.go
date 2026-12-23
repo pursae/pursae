@@ -93,7 +93,7 @@ func (s *Server) embedHTML(c *gin.Context, p *store.Post, width, height int) str
 	if len(secret) > 10 {
 		secret = secret[:10]
 	}
-	title := theTitle(p)
+	title := s.theTitle(c, p)
 	out := fmt.Sprintf(`<blockquote class="wp-embedded-content" data-secret="%s"><a href="%s">%s</a></blockquote>`,
 		secret, html.EscapeString(s.links(c).Permalink(p)), title)
 	out += fmt.Sprintf(`<iframe sandbox="allow-scripts" security="restricted" style="position: absolute; visibility: hidden;" src="%s#?secret=%s" data-secret="%s" width="%d" height="%d" title="%s" frameborder="0" marginwidth="0" marginheight="0" scrolling="no" class="wp-embedded-content"></iframe>`,
@@ -135,7 +135,7 @@ func (api *restAPI) oembedEmbed(c *gin.Context, r *restRequest) {
 	}
 	height := max(int(math.Ceil(float64(width)/16*9)), 200)
 	lb := s.links(c)
-	data := oembedResponse{Version: "1.0", ProviderName: s.settings.String("blogname"), ProviderURL: lb.Home, Title: theTitle(p),
+	data := oembedResponse{Version: "1.0", ProviderName: s.settings.String("blogname"), ProviderURL: lb.Home, Title: s.theTitle(c, p),
 		Type: "rich", Width: width, Height: height, HTML: s.embedHTML(c, p, width, height)}
 	if u, err := s.store.UserByID(c, p.AuthorID); err == nil {
 		data.AuthorName, data.AuthorURL = u.DisplayName, lb.AuthorLink(u.ID, u.Nicename)
@@ -210,7 +210,7 @@ func (s *Server) embedPage(c *gin.Context, p *store.Post) string {
 	var sb strings.Builder
 	sb.WriteString(`<!DOCTYPE html>` + "\n" + `<html lang="en-US" class="no-js">` + "\n<head>\n")
 	if p != nil {
-		sb.WriteString("\t<title>" + theTitle(p) + " &#8211; " + site + "</title>\n")
+		sb.WriteString("\t<title>" + s.theTitle(c, p) + " &#8211; " + site + "</title>\n")
 	} else {
 		sb.WriteString("\t<title>Page not found &#8211; " + site + "</title>\n")
 	}
@@ -249,8 +249,8 @@ func (s *Server) embedPage(c *gin.Context, p *store.Post) string {
 					shape, link, w, h, html.EscapeString(src), size, size, html.EscapeString(a.Alt))
 			}
 		}
-		sb.WriteString("\t<p class=\"wp-embed-heading\">\n\t\t<a href=\"" + link + "\" target=\"_top\">\n\t\t\t" + theTitle(p) + "\t\t</a>\n\t</p>\n\n")
-		excerpt := s.theExcerpt(p, lb)
+		sb.WriteString("\t<p class=\"wp-embed-heading\">\n\t\t<a href=\"" + link + "\" target=\"_top\">\n\t\t\t" + s.theTitle(c, p) + "\t\t</a>\n\t</p>\n\n")
+		excerpt := s.theExcerpt(c, p, lb)
 		if msg, hidden := s.gmemListingExcerpt(c.Request.Context(), currentUser(c), p.ID); hidden {
 			excerpt = msg // Memberships: restricted content is not excerpted (show_excerpts off)
 		}

@@ -252,7 +252,7 @@ func renderPostNavigationLink(ctx context.Context, b *blocks.Block, _ string) st
 	}
 	content := ""
 	if adj, err := rc.s.gooAdjacent(ctx, p, kind == "previous"); err == nil && adj != nil { // Memberships may hide posts
-		title := theTitle(adj)
+		title := rc.s.theTitle(ctx, adj)
 		if title == "" {
 			title = "Next Post"
 			if kind == "previous" {

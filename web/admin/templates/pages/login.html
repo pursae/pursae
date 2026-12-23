@@ -140,6 +140,30 @@
 </div>
 </body></html>{{end}}
 
+{{define "admin/login-account"}}{{template "login-head" .}}
+	{{if .Message}}<div class="notice notice-success message"><p>{{.Message}}</p></div>{{end}}
+	{{if .Pending}}<div class="notice notice-info message"><p>Your email address has not been updated yet. Please check your inbox for a confirmation email.</p><p translate="no"><code>{{.Pending}}</code></p></div>{{end}}
+	<form name="accountform" id="accountform" action="{{loginURL}}?action=account" method="post">
+		<input type="hidden" name="_wpnonce" value="{{.Nonce}}" />
+		<p><label for="display_name">Display name</label>
+		<input type="text" name="display_name" id="display_name" class="input" value="{{.Display}}" size="20" autocomplete="nickname" required="required" /></p>
+		<p><label for="email">Email</label>
+		<input type="email" name="email" id="email" class="input" value="{{.Email}}" size="20" autocomplete="email" required="required" /></p>
+		<p><label for="pass1">New password</label>
+		<input type="password" name="pass1" id="pass1" class="input" value="" size="20" autocomplete="new-password" aria-describedby="account-hint" /></p>
+		<p><label for="pass2">Confirm new password</label>
+		<input type="password" name="pass2" id="pass2" class="input" value="" size="20" autocomplete="new-password" /></p>
+		<p><label for="password_current">Current password</label>
+		<input type="password" name="password_current" id="password_current" class="input" value="" size="20" autocomplete="current-password" aria-describedby="account-hint" /></p>
+		<p class="description" id="account-hint">Needed only for a new password or a new email address. Leave the password fields empty to keep your password.</p>
+		<br class="clear" />
+		<p class="submit"><input type="submit" name="wp-submit" id="wp-submit" class="button button-primary button-large" value="Save Changes" /></p>
+	</form>
+	<p id="nav"><a href="{{.LogoutURL}}">Log out</a></p>
+	<p id="backtoblog"><a href="{{.HomeURL}}">&larr; Go to {{.SiteName}}</a></p>
+</div>
+</body></html>{{end}}
+
 {{define "admin/login-confirmaction"}}{{template "login-head" .}}
 	{{if .Message}}<div class="notice notice-info message"><p>{{.Message}}</p></div>{{end}}
 	<p id="backtoblog"><a href="{{.HomeURL}}">&larr; Go to {{.SiteName}}</a></p>

@@ -1,6 +1,7 @@
 package server
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"maps"
@@ -208,9 +209,14 @@ func (s *Server) restPost(c *gin.Context, p *store.Post, ctxName string) map[str
 	}
 	revs, ok := restRevisionCount(c.Request.Context(), p.ID)
 	if !ok {
-		revs, _ = s.store.Revisions(c, p.ID)
+		if m, err := s.store.RevisionCounts(c, []int64{p.ID}); err == nil {
+			revs = m[p.ID]
+		}
 	}
-	extra["version-history"] = []map[string]any{{"count": revs, "href": self + "/revisions"}}
+	extra["version-history"] = []map[string]any{{"count": revs.Count, "href": self + "/revisions"}}
+	if revs.Count > 0 { // the block editor's Revisions panel needs the newest one's ID
+		extra["predecessor-version"] = []map[string]any{{"id": revs.Latest, "href": self + "/revisions/" + itoa64(revs.Latest)}}
+	}
 	if p.FeaturedMediaID != 0 {
 		extra["wp:featuredmedia"] = []map[string]any{{"embeddable": true, "href": home + "/wp-json/wp/v2/media/" + itoa64(p.FeaturedMediaID)}}
 	}
@@ -377,10 +383,10 @@ func (api *restAPI) getPost(c *gin.Context, r *restRequest, typ string) {
 type restRevisionCountsKey struct{}
 
 // restRevisionCount is the prefetched revision count of a post; ok is false without a prefetch.
-func restRevisionCount(ctx context.Context, postID int64) (int, bool) {
-	m, ok := ctx.Value(restRevisionCountsKey{}).(map[int64]int)
+func restRevisionCount(ctx context.Context, postID int64) (store.RevisionStats, bool) {
+	m, ok := ctx.Value(restRevisionCountsKey{}).(map[int64]store.RevisionStats)
 	if !ok {
-		return 0, false
+		return store.RevisionStats{}, false
 	}
 	return m[postID], true
 }
@@ -1097,6 +1103,24 @@ func (api *restAPI) createAutosave(c *gin.Context, r *restRequest, typ string) {
 	restJSON(c, http.StatusOK, s.restRevision(c, rv, p))
 }
 
+// newerAutosaveURL is the revision screen of u's autosave of p when it is newer than the post and differs
+// from it, "" otherwise (the notice both editors open with, edit-form-blocks.php): the text of a published
+// post that was typed but never saved, on another device or in a closed tab.
+func (s *Server) newerAutosaveURL(c *gin.Context, p *store.Post, u *store.User) string {
+	if p.Status == "auto-draft" {
+		return ""
+	}
+	revs, err := s.revisions(c, p.ID, true, u.ID)
+	if err != nil || len(revs) == 0 {
+		return ""
+	}
+	rv := revs[0]
+	if !rv.CreatedAt.After(p.ModifiedAt) || (rv.Title == p.Title && rv.Content == p.Content && rv.Excerpt == p.Excerpt) {
+		return ""
+	}
+	return "/wp-admin/revision?revision=" + itoa64(rv.ID)
+}
+
 // saveAutosave stores an autosave the way wp_create_post_autosave() / post_preview() do: a draft or
 // pending post edited by its author is updated in place (title, content and excerpt only; the status
 // stays), any other post gets the user's single autosave revision and is left untouched, so nothing
@@ -1133,14 +1157,26 @@ func (s *Server) saveAutosave(c *gin.Context, p *store.Post, u *store.User, titl
 		}
 		return revision{ID: p.ID, PostID: p.ID, AuthorID: u.ID, Title: p.Title, Excerpt: p.Excerpt, Content: p.Content, IsAutosave: true, CreatedAt: p.ModifiedAt}, true, nil
 	}
-	// The author's previous autosave goes and the new one comes in one transaction.
-	err = pgx.BeginFunc(c, s.store.Pool, func(tx pgx.Tx) error {
-		if _, err := tx.Exec(c, `DELETE FROM post_revisions WHERE post_id = $1 AND author_id = $2 AND is_autosave`, p.ID, u.ID); err != nil {
-			return err
-		}
-		return tx.QueryRow(c, `INSERT INTO post_revisions(post_id, author_id, title, excerpt, content, is_autosave) VALUES ($1,$2,$3,$4,$5,true)
+	// One autosave per user. It keeps its ID, so the "View the autosave" link of an open editor stays right.
+	// Text that is the post itself does not replace one that holds something else.
+	old, err := s.revisions(c, p.ID, true, u.ID)
+	if err != nil {
+		return rv, false, err
+	}
+	same := func(a, b string) bool {
+		return strings.Join(strings.Fields(a), " ") == strings.Join(strings.Fields(b), " ")
+	}
+	if len(old) > 0 && same(title, p.Title) && same(content, p.Content) && same(excerpt, p.Excerpt) {
+		return old[0], false, nil
+	}
+	if len(old) > 0 {
+		err = s.store.Pool.QueryRow(c, `UPDATE post_revisions SET title = $2, excerpt = $3, content = $4, created_at = $5 WHERE id = $1 RETURNING id, created_at`,
+			old[0].ID, title, excerpt, content, time.Now()).Scan(&rv.ID, &rv.CreatedAt)
+	}
+	if len(old) == 0 || errors.Is(err, pgx.ErrNoRows) { // the first one, or a save in another tab has just removed it
+		err = s.store.Pool.QueryRow(c, `INSERT INTO post_revisions(post_id, author_id, title, excerpt, content, is_autosave) VALUES ($1,$2,$3,$4,$5,true)
 			RETURNING id, created_at`, p.ID, u.ID, title, excerpt, content).Scan(&rv.ID, &rv.CreatedAt)
-	})
+	}
 	if err != nil {
 		return rv, false, err
 	}
@@ -1161,6 +1197,17 @@ func (api *restAPI) listRevisions(c *gin.Context, r *restRequest, typ string) {
 		return
 	}
 	revs, _ := s.revisions(c, p.ID, false, 0)
+	// Autosaves are revisions too (wp_get_post_revisions()): the editor's "View the autosave" looks for the
+	// one it names in this list. As on /autosaves, someone else's needs edit_others_*.
+	authorID := u.ID
+	if u.Can("edit_others_"+restCapPlural(p.Type), nil) {
+		authorID = 0
+	}
+	autosaves, _ := s.revisions(c, p.ID, true, authorID)
+	revs = append(revs, autosaves...)
+	slices.SortStableFunc(revs, func(a, b revision) int {
+		return cmp.Or(b.CreatedAt.Compare(a.CreatedAt), cmp.Compare(b.ID, a.ID))
+	})
 	out := []map[string]any{}
 	for _, rv := range revs {
 		out = append(out, s.restRevision(c, rv, p))
@@ -1213,6 +1260,12 @@ func (api *restAPI) getAutosave(c *gin.Context, r *restRequest, typ string) {
 }
 
 func (api *restAPI) getRevision(c *gin.Context, r *restRequest, typ string) {
+	var autosave bool
+	_ = api.s.store.Pool.QueryRow(c, `SELECT is_autosave FROM post_revisions WHERE id = $1`, r.ID()).Scan(&autosave)
+	if autosave { // an autosave is a revision too, with the rule of /autosaves
+		api.getAutosave(c, r, typ)
+		return
+	}
 	p, rv, ok := api.loadRevision(c, r, typ)
 	if !ok {
 		return

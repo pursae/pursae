@@ -78,7 +78,18 @@ func (s *Server) revisionScreen(c *gin.Context) {
 		return
 	}
 
-	revs, _ := s.store.ListRevisions(ctx, p.ID, false)
+	all, _ := s.store.ListRevisions(ctx, p.ID, true)
+	var revs []*store.Revision
+	var current int64 // the newest revision that is no autosave is the post as it stands
+	for _, r := range all {
+		if r.IsAutosave && r.ID != rev.ID { // other autosaves are not listed
+			continue
+		}
+		if current == 0 && !r.IsAutosave {
+			current = r.ID
+		}
+		revs = append(revs, r)
+	}
 	d := revisionData{Post: p, Title: defaultStr(p.Title, "(no title)"), EditURL: links.EditLink(p.ID), ToID: rev.ID}
 	var from *store.Revision
 	if fid, _ := strconv.ParseInt(c.Query("from"), 10, 64); fid > 0 {
@@ -87,7 +98,7 @@ func (s *Server) revisionScreen(c *gin.Context) {
 		}
 	}
 	for i, r := range revs {
-		d.Options = append(d.Options, revisionOption{r.ID, s.revisionTitle(ctx, r, i == 0)})
+		d.Options = append(d.Options, revisionOption{r.ID, s.revisionTitle(ctx, r, r.ID == current)})
 		if r.ID == rev.ID {
 			if i+1 < len(revs) {
 				d.PrevURL = "/wp-admin/revision?revision=" + itoa64(revs[i+1].ID)
@@ -100,7 +111,7 @@ func (s *Server) revisionScreen(c *gin.Context) {
 			}
 		}
 	}
-	d.To = s.revisionMetaFor(ctx, rev, len(revs) > 0 && revs[0].ID == rev.ID)
+	d.To = s.revisionMetaFor(ctx, rev, rev.ID == current)
 	d.CanRestore = !d.To.Current
 	d.RestoreURL = "/wp-admin/revision?revision=" + itoa64(rev.ID) + "&action=restore&_wpnonce=" + s.nonce(c, "restore-post_"+itoa64(rev.ID))
 	fromTitle, fromContent, fromExcerpt := "", "", ""

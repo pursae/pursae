@@ -1145,6 +1145,17 @@ func (s *Store) TrashPost(ctx context.Context, id int64) error {
 	return err
 }
 
+// UndoTrash restores a trashed post with the status it had (the "Undo" of a trash notice,
+// wp_untrash_post_set_previous_status()).
+func (s *Store) UndoTrash(ctx context.Context, id int64) error {
+	_, err := s.Pool.Exec(ctx, `UPDATE posts SET status = coalesce(nullif(trashed_status, ''), 'draft'),
+		trashed_status = NULL, deleted_at = NULL WHERE id = $1 AND status = 'trash'`, id)
+	if err == nil {
+		err = s.recountPostTerms(ctx, id)
+	}
+	return err
+}
+
 // UntrashPost restores a trashed post; like WordPress 5.6+ it comes back as a draft.
 func (s *Store) UntrashPost(ctx context.Context, id int64) error {
 	_, err := s.Pool.Exec(ctx, `UPDATE posts SET status = 'draft',
@@ -1187,21 +1198,28 @@ func (s *Store) Revisions(ctx context.Context, postID int64) (int, error) {
 	return n, err
 }
 
-// RevisionCounts is Revisions for many posts in one query; posts without revisions are absent.
-func (s *Store) RevisionCounts(ctx context.Context, postIDs []int64) (map[int64]int, error) {
-	out := map[int64]int{}
+// RevisionStats is wp_get_latest_revision_id_and_total_count(): how many revisions a post has, autosaves
+// aside, and the newest one.
+type RevisionStats struct {
+	Count  int
+	Latest int64
+}
+
+// RevisionCounts is RevisionStats for many posts in one query; posts without revisions are absent.
+func (s *Store) RevisionCounts(ctx context.Context, postIDs []int64) (map[int64]RevisionStats, error) {
+	out := map[int64]RevisionStats{}
 	if len(postIDs) == 0 {
 		return out, nil
 	}
-	rows, err := s.Pool.Query(ctx, `SELECT post_id, count(*) FROM post_revisions WHERE post_id = ANY($1) AND NOT is_autosave GROUP BY post_id`, postIDs)
+	rows, err := s.Pool.Query(ctx, `SELECT post_id, count(*), max(id) FROM post_revisions WHERE post_id = ANY($1) AND NOT is_autosave GROUP BY post_id`, postIDs)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
 	for rows.Next() {
 		var id int64
-		var n int
-		if err := rows.Scan(&id, &n); err != nil {
+		var n RevisionStats
+		if err := rows.Scan(&id, &n.Count, &n.Latest); err != nil {
 			return nil, err
 		}
 		out[id] = n

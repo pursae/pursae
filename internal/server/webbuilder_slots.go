@@ -447,7 +447,7 @@ func (r *wbSlotResolver) HTML(slot webbuilder.SlotName, a webbuilder.SlotArgs) (
 		if sp.pv != nil {
 			return string(sp.pv.Title), sp.pv.Title != ""
 		}
-		t := theTitle(p)
+		t := e.s.theTitle(e.ctx, p)
 		return e.s.pluginTitle(e.ctx, e.s.pllUC(e.ctx, t, 0), p), t != "" // Multi Language user content, the_title
 	case webbuilder.SlotPostContent:
 		if sp.main && e.own {

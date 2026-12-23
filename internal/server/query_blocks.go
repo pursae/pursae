@@ -95,7 +95,7 @@ func registerQueryBlocks(s *Server) {
 		if lv, ok := b.Attrs["level"].(float64); ok {
 			tag = headingTag(int(lv))
 		}
-		out := rc.s.pllUC(ctx, wp.Texturize(wp.EscText(title)), 0) // Multi Language: user content, never translated as page text
+		out := rc.s.pllUC(ctx, rc.s.theTitle(ctx, p), 0) // Multi Language: user content, never translated as page text
 		if attrBool(b, "isLink", false) {
 			rel := ""
 			if r := attrStr(b, "rel", ""); r != "" {

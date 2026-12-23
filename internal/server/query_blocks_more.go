@@ -180,8 +180,8 @@ func registerMoreQueryBlocks(s *Server) {
 		return `<div ` + wrapperAttrs(ctx, b, "") + ` id="comments">` + blocks.RenderInner(context.WithValue(ctx, commentStateKey{}, cs), b) + `</div>`
 	})
 	blocks.RegisterDynamic("core/comments-title", func(ctx context.Context, b *blocks.Block, _ string) string {
-		cs := commentsFrom(ctx)
-		if cs == nil || cs.count == 0 {
+		cs, rc := commentsFrom(ctx), renderFrom(ctx)
+		if cs == nil || cs.count == 0 || rc == nil {
 			return ""
 		}
 		level := attrInt(b, "level", 2)
@@ -189,7 +189,7 @@ func registerMoreQueryBlocks(s *Server) {
 			level = 2
 		}
 		showCount, showTitle := attrBool(b, "showCommentsCount", true), attrBool(b, "showPostTitle", true)
-		title := `&#8220;` + theTitle(cs.post) + `&#8221;` // theTitle is already escaped and texturized
+		title := `&#8220;` + rc.s.theTitle(ctx, cs.post) + `&#8221;` // theTitle is already escaped and texturized
 		var text string
 		switch {
 		case showCount && showTitle && cs.count == 1:
