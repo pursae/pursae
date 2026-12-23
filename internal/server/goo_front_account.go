@@ -102,7 +102,7 @@ func (s *Server) gooAccountPageHTML(c *gin.Context) string {
 		if len(dl) == 0 {
 			b.WriteString(`<div class="woocommerce-Message woocommerce-Message--info woocommerce-info">` + s.gooBrowseButton(c) + `No downloads available yet.</div>`)
 		} else {
-			b.WriteString(`<section class="woocommerce-order-downloads">` + s.gooDownloadsTable(c, dl) + `</section>`)
+			b.WriteString(`<section class="woocommerce-order-downloads">` + s.gooDownloadsTable(dl) + `</section>`)
 		}
 	case "edit-address":
 		b.WriteString(s.gooAccountAddresses(c, u, value))
@@ -631,8 +631,11 @@ func (s *Server) gooSaveAddressPost(c *gin.Context) {
 	vals := map[string]string{}
 	country := strings.TrimSpace(c.PostForm(typ + "_country"))
 	for _, f := range s.gooAddressFields(ctx, typ) {
-		v := strings.TrimSpace(c.PostForm(f.Key))
-		req := f.Required
+		if !gooFieldApplies(f, c.PostForm) {
+			continue
+		}
+		v := gooCleanExtra(f, c.PostForm(f.Key))
+		req := f.Required || f.Key == "billing_company" && s.gooCompanyInvoice(c.PostForm)
 		if strings.HasSuffix(f.Key, "_state") {
 			req = gooStateRequired(country)
 		}
@@ -642,6 +645,10 @@ func (s *Server) gooSaveAddressPost(c *gin.Context) {
 		label := s.gooL10nText(c.Request.Context(), f.Label) // inside a sentence: translated on its own
 		if req && v == "" {
 			errs = append(errs, "<strong>"+gooEsc(label)+"</strong> is a required field.")
+			continue
+		}
+		if msg := gooCheckExtraField(f, label, v); v != "" && msg != "" {
+			errs = append(errs, msg)
 			continue
 		}
 		switch {
@@ -774,8 +781,7 @@ type gooFrontDownloadRow struct {
 }
 
 // gooDownloadRows reads permission rows (with the order paid, not exhausted, not expired).
-func (s *Server) gooDownloadRows(c *gin.Context, where string, args ...any) []gooFrontDownloadRow {
-	ctx := c.Request.Context()
+func (s *Server) gooDownloadRows(ctx context.Context, where string, args ...any) []gooFrontDownloadRow {
 	statuses := "'completed'"
 	if s.gooDownloadPermitted("processing") {
 		statuses = "'processing','completed'"
@@ -831,16 +837,16 @@ func (s *Server) gooDownloadRows(c *gin.Context, where string, args ...any) []go
 // Guest purchases are not matched by e-mail, since the account's address is not proven to be the
 // buyer's (registration and Edit Account take any address).
 func (s *Server) gooCustomerDownloads(c *gin.Context, u *store.User) []gooFrontDownloadRow {
-	return s.gooDownloadRows(c, "dp.user_id = $1", u.ID)
+	return s.gooDownloadRows(c.Request.Context(), "dp.user_id = $1", u.ID)
 }
 
-// gooOrderDownloads are an order's downloads (order received / view order).
-func (s *Server) gooOrderDownloads(c *gin.Context, o *gooOrder) []gooFrontDownloadRow {
-	return s.gooDownloadRows(c, "dp.order_id = $1", o.ID)
+// gooOrderDownloads are an order's downloads (order received / view order / e-mails).
+func (s *Server) gooOrderDownloads(ctx context.Context, o *gooOrder) []gooFrontDownloadRow {
+	return s.gooDownloadRows(ctx, "dp.order_id = $1", o.ID)
 }
 
 // gooDownloadsTable is order-downloads.php.
-func (s *Server) gooDownloadsTable(c *gin.Context, rows []gooFrontDownloadRow) string {
+func (s *Server) gooDownloadsTable(rows []gooFrontDownloadRow) string {
 	if len(rows) == 0 {
 		return ""
 	}

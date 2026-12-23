@@ -757,6 +757,9 @@ func (s *Server) gooStoreCheckoutJSON(c *gin.Context, o *gooOrder, payment map[s
 	if u := currentUser(c); u != nil {
 		out["customer_id"] = u.ID
 	}
+	if o != nil && s.gooContractsOn() {
+		out["extensions"] = map[string]any{gooContractsKey: s.gooContractsStoreJSON(c, o)}
+	}
 	if o != nil {
 		out["order_id"], out["status"], out["order_key"], out["order_number"] = o.ID, o.Status, o.OrderKey, o.Number()
 		out["customer_note"], out["customer_id"], out["payment_method"] = o.CustomerNote, o.CustomerID, o.PaymentMethod
@@ -811,7 +814,9 @@ func (s *Server) gooStoreDraftOrder(c *gin.Context) *gooOrder {
 	o.Currency, o.PricesIncludeTax = s.gooCurrency(), s.gooPricesIncludeTax()
 	o.Billing, o.Shipping = map[string]string{}, map[string]string{}
 	for k, v := range cu.Billing {
-		o.Billing[k] = v
+		if containsStr(gooAddressKeys, k) { // the invoice fields are read from the checkout itself
+			o.Billing[k] = v
+		}
 	}
 	for k, v := range cu.Shipping {
 		o.Shipping[k] = v
@@ -920,6 +925,9 @@ func (s *Server) gooStoreCheckoutPost(c *gin.Context, req *restRequest) {
 	form.Set("payment_method", gooStr(b["payment_method"]))
 	form.Set("order_comments", gooStr(b["customer_note"]))
 	form.Set("terms", "1") // the block checkout validates the terms checkbox on the client
+	if gooBool(gooObj(gooObj(b["extensions"])[gooContractsKey])["accepted"]) {
+		form.Set(gooContractsField, "1")
+	}
 	if gooBool(b["create_account"]) {
 		form.Set("createaccount", "1")
 		form.Set("account_password", gooStr(b["customer_password"]))

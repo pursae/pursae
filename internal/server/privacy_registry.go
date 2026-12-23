@@ -168,7 +168,7 @@ func gooPersonalDataExporter(ctx context.Context, s *Server, email string) []exp
 	}
 	dateFmt := s.settings.String("date_format") + " " + s.settings.String("time_format")
 	var groups []exportGroup
-	rows, err := s.store.Pool.Query(ctx, `SELECT id, status, date_created, total::text, currency, billing, shipping, billing_email, customer_ip, user_agent, customer_note, payment_method_title
+	rows, err := s.store.Pool.Query(ctx, `SELECT id, status, date_created, total::text, currency, billing, shipping, billing_email, customer_ip, user_agent, customer_note, payment_method_title, meta
 		FROM goo_orders WHERE type = 'shop_order' AND (lower(billing_email) = lower($1)
 		OR (customer_id <> 0 AND customer_id = (SELECT id FROM users WHERE lower(email) = lower($1) ORDER BY id LIMIT 1))) ORDER BY id`, email)
 	if err == nil {
@@ -178,7 +178,8 @@ func gooPersonalDataExporter(ctx context.Context, s *Server, email string) []exp
 			var status, total, currency, bemail, ip, ua, note, pm string
 			var created time.Time
 			var billing, shipping map[string]any
-			if rows.Scan(&id, &status, &created, &total, &currency, &billing, &shipping, &bemail, &ip, &ua, &note, &pm) != nil {
+			var meta []byte
+			if rows.Scan(&id, &status, &created, &total, &currency, &billing, &shipping, &bemail, &ip, &ua, &note, &pm, &meta) != nil {
 				continue
 			}
 			str := func(m map[string]any, k string) string { v, _ := m[k].(string); return v }
@@ -195,7 +196,7 @@ func gooPersonalDataExporter(ctx context.Context, s *Server, email string) []exp
 					}
 				}
 			}
-			g.Items = append(g.Items, item)
+			g.Items = append(g.Items, append(item, gooInvoiceExportItems(meta)...))
 		}
 		rows.Close()
 		if len(g.Items) > 0 {

@@ -641,34 +641,35 @@ func (s *Server) gooProductOptionsMatching(ctx context.Context, downloadable boo
 // Order editor ----------------------------------------------------------------------------------------------
 
 type gooOrderEditData struct {
-	O           *gooOrder
-	Tracking    gooTrackingBox
-	Attribution []gooOpt // Order attribution box (Value = label, Label = value)
-	New         bool
-	Nonce       string
-	Title       string
-	Statuses    []gooOpt
-	Status      string
-	Date        string
-	Hour        string
-	Minute      string
-	Second      string
-	Customer    string
-	CustLabel   string
-	ProfileURL  string
-	OrdersURL   string
-	Customers   []gooOpt
-	BillingF    []gooAddrField
-	ShippingF   []gooAddrField
-	BillingHTML template.HTML
-	ShipHTML    template.HTML
-	Gateways    []gooOpt
-	PayMethod   string
-	PaidLine    string
-	IP          string
-	ViaLine     string
-	PaymentURL  string
-	PayInfo     template.HTML // hosted-payment attempts (goo_gateway_pay_admin.go)
+	O            *gooOrder
+	Tracking     gooTrackingBox
+	Attribution  []gooOpt // Order attribution box (Value = label, Label = value)
+	New          bool
+	Nonce        string
+	Title        string
+	Statuses     []gooOpt
+	Status       string
+	Date         string
+	Hour         string
+	Minute       string
+	Second       string
+	Customer     string
+	CustLabel    string
+	ProfileURL   string
+	OrdersURL    string
+	Customers    []gooOpt
+	BillingF     []gooAddrField
+	ContractsURL string
+	ShippingF    []gooAddrField
+	BillingHTML  template.HTML
+	ShipHTML     template.HTML
+	Gateways     []gooOpt
+	PayMethod    string
+	PaidLine     string
+	IP           string
+	ViaLine      string
+	PaymentURL   string
+	PayInfo      template.HTML // hosted-payment attempts (goo_gateway_pay_admin.go)
 
 	Lines     []*gooItemRow
 	Shipping  []*gooItemRow
@@ -915,9 +916,9 @@ func (s *Server) gooOrderEditView(c *gin.Context, o *gooOrder) *gooOrderEditData
 		d.OrdersURL = gooAdminURL("orders", "_customer_user", itoa64(o.CustomerID))
 	}
 	d.Customers = s.gooCustomerOptions(ctx)
-	d.BillingF = s.gooAddrFields("billing", o.Billing)
+	d.BillingF = append(s.gooAddrFields("billing", o.Billing), s.gooInvoiceAddrFields(o)...)
 	d.ShippingF = s.gooAddrFields("shipping", o.Shipping)
-	d.BillingHTML = gooFormatAddress(o.Billing)
+	d.BillingHTML = gooFormatAddress(o.Billing) + template.HTML(gooOrderInvoiceHTML(o, true)) //nolint:gosec // G203: built from escaped values
 	d.ShipHTML = gooFormatAddress(o.Shipping)
 	d.Gateways = []gooOpt{{"", "N/A"}}
 	for _, g := range s.gooGatewaysOrdered() {
@@ -943,7 +944,7 @@ func (s *Server) gooOrderEditView(c *gin.Context, o *gooOrder) *gooOrderEditData
 	if d.PaidLine != "" {
 		d.PaidLine += "."
 	}
-	d.IP = o.CustomerIP
+	d.IP, d.ContractsURL = o.CustomerIP, gooContractsURL(o)
 	d.PayInfo = s.gooPayOrderInfo(ctx, o)
 	if o.Status == "pending" || o.Status == "failed" {
 		d.PaymentURL = s.gooOrderPayURL(ctx, o)
@@ -1441,6 +1442,7 @@ func (s *Server) gooApplyOrderForm(c *gin.Context, o *gooOrder) {
 			o.Shipping[f.Key] = strings.TrimSpace(v)
 		}
 	}
+	gooApplyInvoiceForm(c, o)
 	for _, m := range []map[string]string{o.Billing, o.Shipping} {
 		for k, v := range m {
 			if v == "" {

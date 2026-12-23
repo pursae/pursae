@@ -138,6 +138,12 @@ Also fired (posts and pages only):
 | `the_title` | filter | value: the title HTML (escaped, texturized); argument `{"id", "type"}`. Additions are sanitised unless `content:html` | `content:filter` |
 | `woocommerce_new_order`, `woocommerce_payment_complete` | action | order id, the order `{id, status, currency, total, customer_id, payment_method, billing, shipping, items, date_created}` | `commerce:orders` |
 | `woocommerce_order_status_changed` | action | order id, old status, new status, the order | `commerce:orders` |
+| `woocommerce_billing_fields` | filter | value: a list of billing fields to add at the checkout and in My account › Addresses, each `{key, label, type, required, placeholder, options: [{value, label}], country}`; `key` starts with `billing_`, `type` is `text`, `email`, `tel`, `textarea` or `select`. Ten fields at most; the shop's own fields cannot be replaced | `commerce:orders` |
+| `woocommerce_after_checkout_validation` | filter | value: a list of messages that stop the order; argument: the posted fields (no passwords) | `commerce:orders` |
+
+The order object also has `invoice` (`invoice_type`, `identity_number`, `tax_office`, `tax_number`) when the shop asks for
+Turkish invoice fields, and `extra_billing_fields` (`[{key, label, value}]`) with what the customer typed into the fields
+plugins added.
 
 `wp_insert_post_data` and the remaining names are reserved.
 

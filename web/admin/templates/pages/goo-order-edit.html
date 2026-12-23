@@ -38,7 +38,7 @@
 <div class="address">{{if .BillingHTML}}<p>{{.BillingHTML}}</p>{{else}}<p class="none_set"><strong>Address:</strong> No billing address set.</p>{{end}}
 {{if .O.Billing.email}}<p><strong>Email address:</strong> <a href="mailto:{{.O.Billing.email}}">{{.O.Billing.email}}</a></p>{{end}}
 {{if .O.Billing.phone}}<p><strong>Phone:</strong> <a href="tel:{{.O.Billing.phone}}">{{.O.Billing.phone}}</a></p>{{end}}
-<p><strong>Payment method:</strong> {{if .O.PaymentMethodTitle}}{{.O.PaymentMethodTitle}}{{else}}N/A{{end}}</p></div>
+<p><strong>Payment method:</strong> {{if .O.PaymentMethodTitle}}{{.O.PaymentMethodTitle}}{{else}}N/A{{end}}</p>{{if .ContractsURL}}<p><strong>Accepted contracts:</strong> <a href="{{.ContractsURL}}">Download (PDF)</a></p>{{end}}</div>
 <div class="edit_address">{{range .BillingF}}{{template "goo-store-addr-field" .}}{{end}}
 <p class="form-field form-field-wide"><label>Payment method:</label>
 <select name="_payment_method" id="_payment_method" class="first">{{template "goo-store-options" (dict "Opts" .Gateways "Sel" .PayMethod)}}</select></p>

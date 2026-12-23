@@ -158,9 +158,11 @@ func gooAttributionRows(o *gooOrder) []gooOpt {
 
 // gooOrderPersonalMetaDrop removes the personal data an order keeps in its meta besides the billing
 // and shipping columns: Pursae Pixel's checkout snapshot (IP address, user agent, advertising cookies)
-// and the order attribution's referrer URL. What was sent where (_pixelgo_sent) and the campaign
+// and the order attribution's referrer URL, the invoice fields (goo_invoice_fields.go) and
+// the accepted contracts, which have the customer's name and address. What was sent where (_pixelgo_sent) and the campaign
 // values stay. Used as "meta <this>" in an UPDATE.
-const gooOrderPersonalMetaDrop = `- '` + pixelOrderMeta + `' - '_wc_order_attribution_referrer'`
+const gooOrderPersonalMetaDrop = `- '` + pixelOrderMeta + `' - '_wc_order_attribution_referrer'
+	- '_billing_invoice_type' - '_billing_identity_number' - '_billing_tax_office' - '_billing_tax_number' - '` + gooExtraBillingMeta + `' - '` + gooContractsMeta + `'`
 
 // gooErasePersonalData applies the erasure options to an erasure request for email.
 // Orders are matched on billing_email and, when the address belongs to an account, customer_id.

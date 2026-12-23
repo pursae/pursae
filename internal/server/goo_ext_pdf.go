@@ -66,6 +66,8 @@ func init() {
 			{ID: "display_phone", Title: "Phone number", Type: "checkbox", Default: true, Desc: "Display the customer's phone number"},
 			{ID: "attach_to", Title: "Attach to", Type: "multiselect", Default: []any{"customer_completed_order", "customer_invoice"}, Options: gooPDFEmailOpts,
 				Desc: "The e-mails the invoice is attached to."},
+			{ID: "not_fiscal", Title: "Not a tax invoice", Type: "checkbox", Default: false,
+				Desc: "Print under the title that the document is for information only. For shops that issue their legal invoices elsewhere, such as an e-invoice service (in Turkey: e-Fatura / e-Arşiv)."},
 			{ID: "disable_free", Title: "Disable for free orders", Type: "checkbox", Default: false, Desc: "Do not create invoices for orders with a total of 0"},
 			{ID: "my_account_access", Title: "Allow customers to download", Type: "select", Default: "always",
 				Options: []gooOpt{{"always", "Always"}, {"available", "Only when an invoice has already been created"}, {"never", "Never"}}},
@@ -228,15 +230,10 @@ func (s *Server) gooPDFRender(ctx context.Context, doc string, orders []*gooOrde
 	case "thermal_100x150":
 		w, h = gooPDFThermalW, gooPDFThermalH
 	}
-	p := newGooPDF(w, h)
-	logo := -1
-	if data := s.gooPDFLogo(ctx); data != nil {
-		if i, err := p.AddJPEG(data); err == nil {
-			logo = i
-		}
-	}
 	var titles []string
+	var printable []*gooOrder
 	for _, o := range orders {
+		octx := s.gooPDFCtx(ctx, o)
 		if doc == "invoice" {
 			num, err := s.gooPDFInvoiceNumber(ctx, o)
 			if err != nil {
@@ -245,16 +242,32 @@ func (s *Server) gooPDFRender(ctx context.Context, doc string, orders []*gooOrde
 				}
 				continue
 			}
-			titles = append(titles, "Invoice "+num)
+			titles = append(titles, gooPDFT(octx, "Invoice")+" "+num)
 		} else {
-			titles = append(titles, "Packing slip "+o.Number())
+			titles = append(titles, gooPDFT(octx, "Packing slip")+" "+o.Number())
 		}
-		s.gooPDFDocument(ctx, p, doc, o, logo)
+		printable = append(printable, o)
 	}
-	if p.PageCount() == 0 {
+	if len(printable) == 0 {
 		return nil, errors.New("No documents to create.")
 	}
-	p.Title = strings.Join(titles, ", ")
+	logoData := s.gooPDFLogo(ctx)
+	p, err := gooPDFBuild(w, h, func(p *gooPDF) error {
+		p.Title = strings.Join(titles, ", ")
+		logo := -1
+		if logoData != nil {
+			if i, err := p.AddJPEG(logoData); err == nil {
+				logo = i
+			}
+		}
+		for _, o := range printable {
+			s.gooPDFDocument(s.gooPDFCtx(ctx, o), p, doc, o, logo)
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
 	return p.Bytes(), nil
 }
 
@@ -303,7 +316,7 @@ func (s *Server) gooUploadsBytes(ctx context.Context, v string) []byte {
 }
 
 // gooPDFAddress formats an address in lines (WC's address formats, simplified to the common order).
-func gooPDFAddress(a map[string]string) []string {
+func gooPDFAddress(ctx context.Context, a map[string]string) []string {
 	var lines []string
 	add := func(v string) {
 		if v = strings.TrimSpace(v); v != "" {
@@ -317,7 +330,7 @@ func gooPDFAddress(a map[string]string) []string {
 	city := strings.TrimSpace(strings.Join(strings.Fields(a["city"]+" "+gooStateName(a["country"], a["state"])+" "+a["postcode"]), " "))
 	add(city)
 	if a["country"] != "" {
-		add(gooCountryName(a["country"]))
+		add(gooPDFT(ctx, gooCountryName(a["country"])))
 	}
 	return lines
 }
@@ -372,7 +385,7 @@ func (s *Server) gooPDFDocument(ctx context.Context, p *gooPDF, doc string, o *g
 			if line == "" {
 				continue
 			}
-			for _, wl := range gooPDFWrap(line, bodySize, false, tableW) {
+			for _, wl := range p.Wrap(line, bodySize, false, tableW) {
 				p.Text(margin, y, bodySize, false, wl)
 				y += lineH
 			}
@@ -407,11 +420,19 @@ func (s *Server) gooPDFDocument(ctx context.Context, p *gooPDF, doc string, o *g
 		y = math.Max(headerBottom, ry) + 24
 	}
 
-	title := "INVOICE"
+	title := gooPDFT(ctx, "INVOICE")
 	if !invoice {
-		title = "PACKING SLIP"
+		title = gooPDFT(ctx, "PACKING SLIP")
 	}
 	p.Text(margin, y, titleSize, true, title)
+	if invoice && s.gooExtBool(gooPDFKey, "not_fiscal") {
+		p.SetGray(0.3)
+		for _, l := range p.Wrap(gooPDFT(ctx, "This document is for information only. It is not a tax invoice."), bodySize, false, tableW) {
+			y += lineH
+			p.Text(margin, y+2, bodySize, false, l)
+		}
+		p.SetGray(0)
+	}
 	if compact {
 		y += 17
 	} else {
@@ -425,24 +446,27 @@ func (s *Server) gooPDFDocument(ctx context.Context, p *gooPDF, doc string, o *g
 			yy += lineH + 1
 		}
 		for _, l := range lines {
-			for _, wl := range gooPDFWrap(l, bodySize, false, w) {
+			for _, wl := range p.Wrap(l, bodySize, false, w) {
 				p.Text(x, yy, bodySize, false, wl)
 				yy += lineH
 			}
 		}
 		return yy
 	}
-	billing := gooPDFAddress(o.Billing)
+	billing := gooPDFAddress(ctx, o.Billing)
+	if invoice {
+		billing = append(billing, gooInvoiceTextLines(ctx, o, true)...)
+	}
 	if s.gooExtBool(gooPDFKey, "display_email") && o.Billing["email"] != "" {
 		billing = append(billing, o.Billing["email"])
 	}
 	if s.gooExtBool(gooPDFKey, "display_phone") && o.Billing["phone"] != "" {
 		billing = append(billing, o.Billing["phone"])
 	}
-	shipping := gooPDFAddress(o.Shipping)
+	shipping := gooPDFAddress(ctx, o.Shipping)
 	if !invoice {
 		if len(shipping) == 0 {
-			shipping = gooPDFAddress(o.Billing)
+			shipping = gooPDFAddress(ctx, o.Billing)
 		}
 		if s.gooExtBool(gooPDFKey, "display_phone") && (o.Shipping["phone"] != "" || o.Billing["phone"] != "") {
 			shipping = append(shipping, defaultStr(o.Shipping["phone"], o.Billing["phone"]))
@@ -451,22 +475,21 @@ func (s *Server) gooPDFDocument(ctx context.Context, p *gooPDF, doc string, o *g
 
 	type kv struct{ k, v string }
 	var data []kv
-	dateFmt := defaultStr(s.settings.String("date_format"), "F j, Y")
 	if invoice {
-		data = append(data, kv{"Invoice Number:", o.MetaString("_wcpdf_invoice_number")}, kv{"Invoice Date:", wp.FormatDate(gooPDFInvoiceDate(o).In(s.loc()), dateFmt)})
+		data = append(data, kv{gooPDFLabel(ctx, "Invoice number"), o.MetaString("_wcpdf_invoice_number")}, kv{gooPDFLabel(ctx, "Invoice date"), s.gooPDFDate(ctx, gooPDFInvoiceDate(o))})
 	}
-	data = append(data, kv{"Order Number:", o.Number()}, kv{"Order Date:", wp.FormatDate(o.DateCreated.In(s.loc()), dateFmt)})
+	data = append(data, kv{gooPDFLabel(ctx, "Order number"), o.Number()}, kv{gooPDFLabel(ctx, "Order date"), s.gooPDFDate(ctx, o.DateCreated)})
 	if invoice {
 		if o.PaymentMethodTitle != "" {
-			data = append(data, kv{"Payment Method:", o.PaymentMethodTitle})
+			data = append(data, kv{gooPDFLabel(ctx, "Payment method"), html.UnescapeString(s.gooEmailText(ctx, o.PaymentMethodTitle))})
 		}
 	} else {
 		var methods []string
 		for _, it := range o.ItemsOf("shipping") {
-			methods = append(methods, html.UnescapeString(it.Name))
+			methods = append(methods, html.UnescapeString(s.gooEmailText(ctx, it.Name)))
 		}
 		if len(methods) > 0 {
-			data = append(data, kv{"Shipping Method:", strings.Join(methods, ", ")})
+			data = append(data, kv{gooPDFLabel(ctx, "Shipping method"), strings.Join(methods, ", ")})
 		}
 	}
 
@@ -474,21 +497,21 @@ func (s *Server) gooPDFDocument(ctx context.Context, p *gooPDF, doc string, o *g
 		const kvOffset = 72.0
 		for _, d := range data {
 			p.Text(margin, y, bodySize, true, d.k)
-			for _, wl := range gooPDFWrap(d.v, bodySize, false, tableW-kvOffset) {
+			for _, wl := range p.Wrap(d.v, bodySize, false, tableW-kvOffset) {
 				p.Text(margin+kvOffset, y, bodySize, false, wl)
 				y += lineH
 			}
 		}
 		y += 6
 		if invoice {
-			y = writeBlock(margin, y, tableW, "Billing address:", billing) + 4
+			y = writeBlock(margin, y, tableW, gooPDFLabel(ctx, "Billing address"), billing) + 4
 			if s.gooExtBool(gooPDFKey, "display_shipping_address") && len(shipping) > 0 {
-				y = writeBlock(margin, y, tableW, "Ship to:", shipping) + 4
+				y = writeBlock(margin, y, tableW, gooPDFLabel(ctx, "Ship to"), shipping) + 4
 			}
 		} else {
-			y = writeBlock(margin, y, tableW, "Shipping address:", shipping) + 4
+			y = writeBlock(margin, y, tableW, gooPDFLabel(ctx, "Shipping address"), shipping) + 4
 			if len(o.Shipping) > 0 {
-				y = writeBlock(margin, y, tableW, "Billing address:", gooPDFAddress(o.Billing)) + 4
+				y = writeBlock(margin, y, tableW, gooPDFLabel(ctx, "Billing address"), gooPDFAddress(ctx, o.Billing)) + 4
 			}
 		}
 		y += 8
@@ -497,21 +520,21 @@ func (s *Server) gooPDFDocument(ctx context.Context, p *gooPDF, doc string, o *g
 		ay := y
 		var bottoms []float64
 		if invoice {
-			bottoms = append(bottoms, writeBlock(margin, ay, colW-10, "Billing address:", billing))
+			bottoms = append(bottoms, writeBlock(margin, ay, colW-10, gooPDFLabel(ctx, "Billing address"), billing))
 			if s.gooExtBool(gooPDFKey, "display_shipping_address") && len(shipping) > 0 {
-				bottoms = append(bottoms, writeBlock(margin+colW, ay, colW-10, "Ship to:", shipping))
+				bottoms = append(bottoms, writeBlock(margin+colW, ay, colW-10, gooPDFLabel(ctx, "Ship to"), shipping))
 			}
 		} else {
-			bottoms = append(bottoms, writeBlock(margin, ay, colW-10, "Shipping address:", shipping))
+			bottoms = append(bottoms, writeBlock(margin, ay, colW-10, gooPDFLabel(ctx, "Shipping address"), shipping))
 			if len(o.Shipping) > 0 {
-				bottoms = append(bottoms, writeBlock(margin+colW, ay, colW-10, "Billing address:", gooPDFAddress(o.Billing)))
+				bottoms = append(bottoms, writeBlock(margin+colW, ay, colW-10, gooPDFLabel(ctx, "Billing address"), gooPDFAddress(ctx, o.Billing)))
 			}
 		}
 		dy := ay
 		dx := margin + 2*colW
 		for _, d := range data {
 			p.Text(dx, dy, bodySize, true, d.k)
-			for _, wl := range gooPDFWrap(d.v, bodySize, false, colW-82) {
+			for _, wl := range p.Wrap(d.v, bodySize, false, colW-82) {
 				p.Text(dx+82, dy, bodySize, false, wl)
 				dy += lineH
 			}
@@ -545,6 +568,9 @@ func (s *Server) gooPDFDocument(ctx context.Context, p *gooPDF, doc string, o *g
 		if !invoice {
 			cols = []col{{"Product", tableW - 200, false}, {"SKU", 110, false}, {"Weight", 40, true}, {"Quantity", 50, true}}
 		}
+	}
+	for i := range cols {
+		cols[i].title = gooPDFT(ctx, cols[i].title)
 	}
 	header := func() {
 		p.Rect(margin, y-hdrRectOff, tableW, hdrRectH, 0.15)
@@ -590,7 +616,7 @@ func (s *Server) gooPDFDocument(ctx context.Context, p *gooPDF, doc string, o *g
 			}
 		}
 		name := html.UnescapeString(wp.StripTags(it.Name))
-		nameLines := gooPDFWrap(name, bodySize, false, cols[0].w-colWrapPad)
+		nameLines := p.Wrap(name, bodySize, false, cols[0].w-colWrapPad)
 		// Item meta (variation attributes, add-ons) in small type.
 		var metaLines []string
 		if disp, ok := it.Meta["_display"].([]any); ok {
@@ -598,7 +624,7 @@ func (s *Server) gooPDFDocument(ctx context.Context, p *gooPDF, doc string, o *g
 				if m, ok := d.(map[string]any); ok {
 					k, _ := m["key"].(string)
 					v, _ := m["value"].(string)
-					metaLines = append(metaLines, gooPDFWrap(html.UnescapeString(wp.StripTags(k+": "+v)), metaSize, false, cols[0].w-colWrapPad)...)
+					metaLines = append(metaLines, p.Wrap(html.UnescapeString(wp.StripTags(k+": "+v)), metaSize, false, cols[0].w-colWrapPad)...)
 				}
 			}
 		}
@@ -657,7 +683,7 @@ func (s *Server) gooPDFDocument(ctx context.Context, p *gooPDF, doc string, o *g
 				p.TextRight(x+cols[4].w-colRightPad, y, bodySize, false, money(line))
 				if math.Abs(line-total) > 0.004 {
 					p.SetGray(0.35)
-					p.TextRight(x+cols[4].w-colRightPad, y+10, metaSize, false, money(total)+" after discount")
+					p.TextRight(x+cols[4].w-colRightPad, y+10, metaSize, false, gooPDFT(ctx, "%s after discount", money(total)))
 					p.SetGray(0)
 				}
 			} else {
@@ -683,7 +709,7 @@ func (s *Server) gooPDFDocument(ctx context.Context, p *gooPDF, doc string, o *g
 				sub += it.SubtotalTax
 			}
 		}
-		rows = append(rows, row{"Subtotal", money(sub), false})
+		rows = append(rows, row{gooPDFT(ctx, "Subtotal"), money(sub), false})
 		if o.DiscountTotal > 0 {
 			d := o.DiscountTotal
 			if incl {
@@ -693,7 +719,7 @@ func (s *Server) gooPDFDocument(ctx context.Context, p *gooPDF, doc string, o *g
 			for _, cp := range o.ItemsOf("coupon") {
 				codes = append(codes, cp.Name)
 			}
-			label := "Discount"
+			label := gooPDFT(ctx, "Discount")
 			if len(codes) > 0 {
 				label += " (" + strings.Join(codes, ", ") + ")"
 			}
@@ -702,7 +728,7 @@ func (s *Server) gooPDFDocument(ctx context.Context, p *gooPDF, doc string, o *g
 		if ships := o.ItemsOf("shipping"); len(ships) > 0 {
 			var names []string
 			for _, it := range ships {
-				names = append(names, html.UnescapeString(it.Name))
+				names = append(names, html.UnescapeString(s.gooEmailText(ctx, it.Name)))
 			}
 			st := o.ShippingTotal
 			if incl {
@@ -710,9 +736,9 @@ func (s *Server) gooPDFDocument(ctx context.Context, p *gooPDF, doc string, o *g
 			}
 			v := money(st)
 			if st == 0 {
-				v = "Free"
+				v = gooPDFT(ctx, "Free")
 			}
-			rows = append(rows, row{"Shipping (" + strings.Join(names, ", ") + ")", v, false})
+			rows = append(rows, row{gooPDFT(ctx, "Shipping") + " (" + strings.Join(names, ", ") + ")", v, false})
 		}
 		for _, f := range o.ItemsOf("fee") {
 			v := f.Total
@@ -732,16 +758,16 @@ func (s *Server) gooPDFDocument(ctx context.Context, p *gooPDF, doc string, o *g
 		}
 		total := money(o.Total)
 		if incl && o.TotalTax > 0 {
-			total += " (includes " + money(o.TotalTax) + " tax)"
+			total += " " + gooPDFT(ctx, "(includes %s)", money(o.TotalTax)+" "+gooET(ctx, s.gooTaxLabel()))
 		}
-		rows = append(rows, row{"Total", total, true})
+		rows = append(rows, row{gooPDFT(ctx, "Total"), total, true})
 		if refunds, _ := s.gooRefunds(ctx, o.ID); len(refunds) > 0 {
 			var refunded float64
 			for _, r := range refunds {
 				refunded += math.Abs(r.Total)
-				rows = append(rows, row{"Refund", "-" + money(math.Abs(r.Total)), false})
+				rows = append(rows, row{gooPDFT(ctx, "Refund"), "-" + money(math.Abs(r.Total)), false})
 			}
-			rows = append(rows, row{"Net total", money(o.Total - refunded), true})
+			rows = append(rows, row{gooPDFT(ctx, "Net total"), money(o.Total - refunded), true})
 		}
 		y += 4
 		if y+float64(len(rows))*totStep+10 > bottomLimit {
@@ -758,24 +784,25 @@ func (s *Server) gooPDFDocument(ctx context.Context, p *gooPDF, doc string, o *g
 			if r.bold {
 				p.Line(lx, y-11, right, y-11, 0.8, 0.2)
 			}
-			wrapped := gooPDFWrap(r.label, bodySize, r.bold, labelW)
+			wrapped := p.Wrap(r.label, bodySize, r.bold, labelW)
 			for i, l := range wrapped {
 				p.Text(lx, y+float64(i)*rowStep, bodySize, r.bold, l)
 			}
 			p.TextRight(right-padX, y, bodySize, r.bold, r.value)
 			y += totStep + float64(len(wrapped)-1)*rowStep
 		}
+		y = s.gooPDFTaxTable(ctx, p, o, money, y, bottomLimit)
 	}
 
 	// Customer note.
 	if note := strings.TrimSpace(o.CustomerNote); note != "" {
-		lines := gooPDFWrap(html.UnescapeString(wp.StripTags(note)), bodySize, false, tableW)
+		lines := p.Wrap(html.UnescapeString(wp.StripTags(note)), bodySize, false, tableW)
 		if y+20+float64(len(lines))*lineH > bottomLimit {
 			p.AddPage()
 			y = margin + 12
 		}
 		y += lineH
-		p.Text(margin, y, bodySize, true, "Customer note:")
+		p.Text(margin, y, bodySize, true, gooPDFLabel(ctx, "Customer note"))
 		y += lineH + 1
 		for _, l := range lines {
 			p.Text(margin, y, bodySize, false, l)
@@ -792,7 +819,7 @@ func (s *Server) gooPDFDocument(ctx context.Context, p *gooPDF, doc string, o *g
 			fy = p.H - margin
 		}
 		if footer != "" {
-			lines := gooPDFWrap(html.UnescapeString(wp.StripTags(footer)), footerSize, false, tableW)
+			lines := p.Wrap(html.UnescapeString(wp.StripTags(footer)), footerSize, false, tableW)
 			if len(lines) > 3 {
 				lines = lines[:3]
 			}
@@ -804,10 +831,48 @@ func (s *Server) gooPDFDocument(ctx context.Context, p *gooPDF, doc string, o *g
 		}
 		if n > 1 {
 			p.SetGray(0.3)
-			p.TextCenterOn(i, p.W/2, fy, footerSize, false, "Page "+strconv.Itoa(i-firstPage+1)+" of "+strconv.Itoa(n))
+			p.TextCenterOn(i, p.W/2, fy, footerSize, false, gooPDFT(ctx, "Page %1$d of %2$d", strconv.Itoa(i-firstPage+1), strconv.Itoa(n)))
 			p.SetGray(0)
 		}
 	}
+}
+
+// gooPDFTaxTable lists the tax of an invoice per rate, with the amount it was calculated on. It returns
+// the new y.
+func (s *Server) gooPDFTaxTable(ctx context.Context, p *gooPDF, o *gooOrder, money func(float64) string, y, bottomLimit float64) float64 {
+	list := gooOrderTaxRows(o)
+	if len(list) == 0 {
+		return y
+	}
+	compact := p.W <= 300
+	margin, size, step, w := 42.0, 8.0, 12.0, 250.0
+	if compact {
+		margin, size, step, w = 14.0, 6.5, 9.5, p.W-28
+	}
+	if y+float64(len(list)+1)*step+10 > bottomLimit {
+		p.AddPage()
+		y = margin + 12
+	}
+	right := p.W - margin
+	x, pad := right-w, 6.0
+	y += 6
+	p.SetGray(0.3)
+	p.Text(x, y, size, true, gooPDFT(ctx, "Tax"))
+	p.TextRight(right-w*0.32-pad, y, size, true, gooPDFT(ctx, "Tax base"))
+	p.TextRight(right-pad, y, size, true, gooPDFT(ctx, "Tax amount"))
+	p.Line(x, y+3.5, right, y+3.5, 0.5, 0.7)
+	for _, r := range list {
+		y += step
+		label := r.Label
+		if pct := strconv.FormatFloat(r.Rate, 'f', -1, 64); r.Rate > 0 && !strings.Contains(strings.ReplaceAll(label, ",", "."), pct) {
+			label += " " + gooPDFPercent(ctx, r.Rate)
+		}
+		p.Text(x, y, size, false, p.Wrap(label, size, false, w*0.36)[0])
+		p.TextRight(right-w*0.32-pad, y, size, false, money(r.Taxable))
+		p.TextRight(right-pad, y, size, false, money(r.Tax))
+	}
+	p.SetGray(0)
+	return y + step
 }
 
 func gooPDFMetaFloat(v any) float64 {
@@ -958,6 +1023,38 @@ func (s *Server) gooPDFCustomerMay(o *gooOrder) bool {
 	return o.Status != "checkout-draft" && o.Status != "trash"
 }
 
+// gooDocumentOrder is the order whose document (invoice, accepted contracts) a visitor asks for: its
+// customer, or whoever has its key (?key=). nil comes with the answer to give.
+func (s *Server) gooDocumentOrder(c *gin.Context, orderID string) (o *gooOrder, code int, msg string) {
+	// Order-key lookups share the downloads' throttle (gooOrderGetAllowed); a missing order and a
+	// wrong key answer alike, so the route cannot tell which order ids exist.
+	key := c.Query("key")
+	if !s.gooOrderGetAllowed(c, key) {
+		return nil, http.StatusTooManyRequests, gooThrottledMsg
+	}
+	const forbidden = "You do not have sufficient permissions to access this page."
+	id, _ := strconv.ParseInt(orderID, 10, 64)
+	o, err := s.gooGetOrder(c.Request.Context(), id)
+	if err != nil || o.Type != "shop_order" {
+		s.gooOrderGetFailed(c, key)
+		return nil, http.StatusForbidden, forbidden
+	}
+	u := currentUser(c)
+	if u != nil && o.CustomerID != 0 && u.ID == o.CustomerID {
+		return o, http.StatusOK, ""
+	}
+	if !gooOrderKeyMatches(o.OrderKey, key) {
+		s.gooOrderGetFailed(c, key)
+		return nil, http.StatusForbidden, forbidden
+	}
+	// As the order received page (woocommerce_order_received_verify_known_shoppers): a registered
+	// customer's document is not shown to whoever holds the key, only to that customer or staff.
+	if o.CustomerID != 0 && (u == nil || !u.Can("edit_shop_orders", nil)) {
+		return nil, http.StatusForbidden, "Please log in to your account to view this order."
+	}
+	return o, http.StatusOK, ""
+}
+
 // gooPDFRoute serves /?goo-pdf=invoice&order_id=&key= to the order's customer (or whoever has its key).
 func gooPDFRoute(s *Server, c *gin.Context, path string) bool {
 	doc := c.Query("goo-pdf")
@@ -973,31 +1070,9 @@ func gooPDFRoute(s *Server, c *gin.Context, path string) bool {
 	if doc != "invoice" {
 		return deny(http.StatusNotFound, "This document is not available.")
 	}
-	// Order-key lookups share the downloads' throttle (gooOrderGetAllowed); a missing order and a
-	// wrong key answer alike, so the route cannot tell which order ids exist.
-	key := c.Query("key")
-	if !s.gooOrderGetAllowed(c, key) {
-		return deny(http.StatusTooManyRequests, gooThrottledMsg)
-	}
-	const forbidden = "You do not have sufficient permissions to access this page."
-	id, _ := strconv.ParseInt(c.Query("order_id"), 10, 64)
-	o, err := s.gooGetOrder(ctx, id)
-	if err != nil || o.Type != "shop_order" {
-		s.gooOrderGetFailed(c, key)
-		return deny(http.StatusForbidden, forbidden)
-	}
-	u := currentUser(c)
-	owner := u != nil && o.CustomerID != 0 && u.ID == o.CustomerID
-	if !owner {
-		if !gooOrderKeyMatches(o.OrderKey, key) {
-			s.gooOrderGetFailed(c, key)
-			return deny(http.StatusForbidden, forbidden)
-		}
-		// As the order received page (woocommerce_order_received_verify_known_shoppers): a registered
-		// customer's invoice is not shown to whoever holds the key, only to that customer or staff.
-		if o.CustomerID != 0 && (u == nil || !u.Can("edit_shop_orders", nil)) {
-			return deny(http.StatusForbidden, "Please log in to your account to view this order.")
-		}
+	o, code, msg := s.gooDocumentOrder(c, c.Query("order_id"))
+	if o == nil {
+		return deny(code, msg)
 	}
 	if !s.gooPDFCustomerMay(o) {
 		return deny(http.StatusNotFound, "This document is not available.")

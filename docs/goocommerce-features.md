@@ -20,13 +20,13 @@ inventory like the other built-in plugin pages.
 
 ## Modules
 
-Fourteen modules sit on **Pursae Commerce › Extensions**, all off by default and grouped by category:
+Fifteen modules sit on **Pursae Commerce › Extensions**, all off by default and grouped by category:
 
 | Category | Modules |
 |----------|---------|
 | Merchandising | Product Bundles, Pre-Orders, Product Add-Ons, Product Compare, Quick View, Dynamic Pricing |
 | Store management | Bookings, PDF Invoices & Packing Slips |
-| Payments & checkout | Subscriptions, Gift Cards |
+| Payments & checkout | Subscriptions, Gift Cards, Sales contracts |
 | Shipping & delivery | Table Rate Shipping |
 | Customer engagement | Memberships, Points and Rewards, Wishlists |
 
@@ -41,6 +41,26 @@ address and switch the payment method (a gateway that renews without a stored ca
 or any gateway when manual renewals are accepted) on the My Account subscription page, and resubscribe to a cancelled or expired one (its products go back
 into the cart, without the sign-up fee or a new free trial). Store managers add a subscription by hand (Subscriptions › Add Subscription), edit addresses and line
 prices / quantities, add or remove line items (one line always stays), change the customer, and use "Process renewal" on the Edit Subscription screen.
+
+**Sales contracts** show two texts at the checkout, the pre-information form and the distance sales contract that Turkish
+law asks for, with a required box of their own. Switching the module on stores a sample in the site's language; customers
+see it only after **Ask for consent** is on. The sample is a starting point, not legal advice: have a lawyer check it. The
+texts take `{seller}`, `{buyer}`, `{buyer_name}`, `{buyer_email}`, `{buyer_phone}`, `{delivery_address}`, `{items}`,
+`{totals}`, `{order_total}`, `{payment_method}`, `{date}`, `{site_title}` and `{site_url}`; an opened text has what the form
+says at that moment. The accepted copy is order meta (`_goo_contracts`: time, consent, both texts), so later changes of the
+texts do not touch it; it is a PDF on the order screen, on the customer's order page and in the e-mails chosen. Orders the
+shop made ask on their payment page. The Store API lists the texts in `extensions.sales_contracts` of `/checkout` and takes
+an order only with `extensions.sales_contracts.accepted: true`. Privacy requests export the copy and erase it with the order.
+
+**PDF invoices** are written in the customer's language. Text with letters the standard PDF fonts lack (ğ, ş, ı, İ, ₺) is
+drawn with embedded Go fonts. **Not a tax invoice** prints that the document is for information only, for shops that
+issue e-Fatura / e-Arşiv elsewhere: Pursae has no connection to an e-invoice service.
+
+**Turkish invoice fields** (Settings › Accounts & Privacy, off by default) ask for individual or company, the identity
+number, the tax office and the tax number when the billing country is Turkey. They are order meta
+(`_billing_invoice_type`, `_billing_identity_number`, `_billing_tax_office`, `_billing_tax_number`) and, for customers with an
+account, user meta without the first underscore. E-mails and the order page show only the last four digits of an identity
+number. The Store API takes them in `billing_address` (`identity_number`, …).
 
 **Product Add-Ons details.** File uploads (`/?goo-ajax=addon_upload`) need the nonce printed on the product page
 (`goo-addon-upload`; a guest's same-site upload is accepted without a valid one, because a page from the page

@@ -97,7 +97,23 @@
 						fields[el.name] = el.value;
 					}
 				});
+				var ticked = [];
+				f.querySelectorAll('.place-order input[type="checkbox"]:checked').forEach(function (el) {
+					ticked.push(el.name);
+				});
+				var open = [];
+				f.querySelectorAll('.goo-contract').forEach(function (el) {
+					open.push(el.open);
+				});
 				store.applyFragments(res.fragments);
+				f.querySelectorAll('.place-order input[type="checkbox"]').forEach(function (el) {
+					if (ticked.indexOf(el.name) !== -1) {
+						el.checked = true;
+					}
+				});
+				f.querySelectorAll('.goo-contract').forEach(function (el, i) {
+					el.open = !!open[i];
+				});
 				// Keep the chosen method and anything already typed in its fields.
 				if (chosen) {
 					var again = f.querySelector('input[name="payment_method"][value="' + chosen + '"]');
@@ -119,6 +135,23 @@
 				}
 			});
 		}, 400);
+	}
+
+	// A contract that is opened is filled with what the form says at that moment (goo_ext_contracts.go).
+	function fillContracts(e) {
+		var f = form();
+		if (!f || !e.target.classList || !e.target.classList.contains('goo-contract') || !e.target.open) {
+			return;
+		}
+		var data = new URLSearchParams(new FormData(f));
+		store.post('contracts', { security: params.update_order_review_nonce, post_data: data.toString() }).then(function (res) {
+			var boxes = f.querySelectorAll('.goo-contract__text');
+			((res && res.documents) || []).forEach(function (text, i) {
+				if (boxes[i]) {
+					boxes[i].innerHTML = text;
+				}
+			});
+		}).catch(function () {});
 	}
 
 	function submit(e) {
@@ -255,6 +288,7 @@
 			}
 		});
 		document.addEventListener('submit', submit);
+		document.addEventListener('toggle', fillContracts, true); // it does not bubble
 		document.addEventListener('country_to_state_changed', updateOrderReview);
 
 		// The coupon form by AJAX.

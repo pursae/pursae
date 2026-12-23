@@ -182,9 +182,9 @@ func TestGooExtPDF(t *testing.T) {
 	}
 	gooPDFCheck(t, data)
 	num := "INV-" + time.Now().Format("2006") + "-00042"
-	for _, want := range []string{num, "INVOICE", "Order Number:", "(" + o.Number() + ")", "Ayse Yilmaz", "Istanbul", "Kahve D\xfckkan", "Direct bank transfer",
-		"Subtotal", "Total", "KDV", "Leave the parcel at the door", "Thank you for shopping with us.", "/DCTDecode", "Color: Gr\xfcn", "\x8040.00"} {
-		if !bytes.Contains(data, []byte(want)) {
+	for _, want := range []string{num, "INVOICE", "Order number:", "\n" + o.Number() + "\n", "Ayşe Yılmaz", "İstanbul", "Kahve Dükkanı", "Direct bank transfer",
+		"Subtotal", "Total", "KDV", "Leave the parcel at the door", "Thank you for shopping with us.", "Color: Grün", "€40.00"} {
+		if !strings.Contains(gooPDFText(t, data), want) {
 			t.Errorf("invoice lacks %q", want)
 		}
 	}
@@ -193,7 +193,7 @@ func TestGooExtPDF(t *testing.T) {
 		t.Errorf("invoice meta: %v", o.Meta)
 	}
 	// The number stays; the next order gets the next one; changing the setting resets the counter.
-	if again, _ := srv.gooPDFRender(ctx, "invoice", []*gooOrder{o}); !bytes.Contains(again, []byte(num)) {
+	if again, _ := srv.gooPDFRender(ctx, "invoice", []*gooOrder{o}); !strings.Contains(gooPDFText(t, again), num) {
 		t.Error("the invoice number changed")
 	}
 	o2 := gooPDFTestOrder(t, srv, 1, 23.3)
@@ -218,14 +218,14 @@ func TestGooExtPDF(t *testing.T) {
 		t.Fatal(err)
 	}
 	gooPDFCheck(t, slip)
-	if !bytes.Contains(slip, []byte("PACKING SLIP")) || !bytes.Contains(slip, []byte("Shipping Method:")) || bytes.Contains(slip, []byte("\x8040.00")) || bytes.Contains(slip, []byte("(Total)")) {
+	if text := gooPDFText(t, slip); !strings.Contains(text, "PACKING SLIP") || !strings.Contains(text, "Shipping method:") || strings.Contains(text, "€40.00") || strings.Contains(text, "\nTotal\n") {
 		t.Error("packing slip content")
 	}
 	// Long orders break pages; bulk exports join documents.
 	big := gooPDFTestOrder(t, srv, 70, 999)
 	long, _ := srv.gooPDFRender(ctx, "invoice", []*gooOrder{big})
 	gooPDFCheck(t, long)
-	if !bytes.Contains(long, []byte("Page 1 of")) || bytes.Contains(long, []byte("/Count 1 ")) {
+	if !strings.Contains(gooPDFText(t, long), "Page 1 of") || bytes.Contains(long, []byte("/Count 1 ")) {
 		t.Error("no page break in a long invoice")
 	}
 	bulk, _ := srv.gooPDFRender(ctx, "packing-slip", []*gooOrder{o, o2})
@@ -275,7 +275,7 @@ func TestGooExtPDF(t *testing.T) {
 		t.Errorf("wrong key: %d", rec.Code)
 	}
 	c, rec = gooXCRequest("GET", "/?goo-pdf=invoice&order_id="+itoa64(o.ID)+"&key="+o.OrderKey, nil, nil, nil)
-	if gooXCRoute(srv, c); rec.Code != http.StatusOK || rec.Header().Get("Content-Type") != "application/pdf" || !bytes.Contains(rec.Body.Bytes(), []byte(num)) {
+	if gooXCRoute(srv, c); rec.Code != http.StatusOK || rec.Header().Get("Content-Type") != "application/pdf" || !strings.Contains(gooPDFText(t, rec.Body.Bytes()), num) {
 		t.Errorf("customer download: %d %s", rec.Code, rec.Header().Get("Content-Type"))
 	}
 	owned := gooPDFTestOrder(t, srv, 1, 12)
@@ -362,8 +362,8 @@ func TestGooExtPDFThermal100x150(t *testing.T) {
 	if !bytes.Contains(inv, []byte("/MediaBox [0 0 "+gooPDFNum(gooPDFThermalW)+" "+gooPDFNum(gooPDFThermalH)+"]")) {
 		t.Fatalf("thermal invoice missing 100x150 MediaBox")
 	}
-	for _, want := range []string{"INV-0001", "INVOICE", "Order Number:", "(" + o.Number() + ")", "Ayse Yilmaz", "Istanbul", "Caf\xe9 cr\xe8me mug 1", "Subtotal", "Total", "\x8040.00"} {
-		if !bytes.Contains(inv, []byte(want)) {
+	for _, want := range []string{"INV-0001", "INVOICE", "Order number:", "\n" + o.Number() + "\n", "Ayşe Yılmaz", "İstanbul", "Café crème mug 1", "Subtotal", "Total", "€40.00"} {
+		if !strings.Contains(gooPDFText(t, inv), want) {
 			t.Errorf("thermal invoice lacks %q", want)
 		}
 	}
@@ -377,12 +377,12 @@ func TestGooExtPDFThermal100x150(t *testing.T) {
 	if !bytes.Contains(slip, []byte("/MediaBox [0 0 "+gooPDFNum(gooPDFThermalW)+" "+gooPDFNum(gooPDFThermalH)+"]")) {
 		t.Fatalf("thermal packing slip missing 100x150 MediaBox")
 	}
-	for _, want := range []string{"PACKING SLIP", "(" + o.Number() + ")", "Ayse Yilmaz", "Ankara", "Caf\xe9 cr\xe8me mug 1"} {
-		if !bytes.Contains(slip, []byte(want)) {
+	for _, want := range []string{"PACKING SLIP", "\n" + o.Number() + "\n", "Ayşe Yılmaz", "Ankara", "Café crème mug 1"} {
+		if !strings.Contains(gooPDFText(t, slip), want) {
 			t.Errorf("thermal packing slip lacks %q", want)
 		}
 	}
-	if bytes.Contains(slip, []byte("\x8040.00")) || bytes.Contains(slip, []byte("(Total)")) {
+	if text := gooPDFText(t, slip); strings.Contains(text, "€40.00") || strings.Contains(text, "\nTotal\n") {
 		t.Error("thermal packing slip should not contain prices")
 	}
 
@@ -393,7 +393,7 @@ func TestGooExtPDFThermal100x150(t *testing.T) {
 		t.Fatal(err)
 	}
 	gooPDFCheck(t, long)
-	if !bytes.Contains(long, []byte("Page 1 of")) || bytes.Contains(long, []byte("/Count 1 ")) {
+	if !strings.Contains(gooPDFText(t, long), "Page 1 of") || bytes.Contains(long, []byte("/Count 1 ")) {
 		t.Error("no page break in multi-page thermal invoice")
 	}
 }
