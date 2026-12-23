@@ -13,6 +13,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"wpgo/internal/i18n"
 	"wpgo/internal/store"
 )
 
@@ -505,7 +506,7 @@ func (s *Server) bkAdminQuick(c *gin.Context) {
 	}
 	to := map[string]string{"confirm": "confirmed", "cancel": "cancelled"}[c.Query("action")]
 	_ = s.bkSetStatus(ctx, b, to)
-	c.Redirect(http.StatusFound, "/wp-admin/goocommerce?page=bookings&goo-msg="+url.QueryEscape(fmt.Sprintf("Booking #%d is now %s.", b.ID, strings.ToLower(bkStatusLabel(to)))))
+	c.Redirect(http.StatusFound, "/wp-admin/goocommerce?page=bookings&goo-msg="+url.QueryEscape(i18n.Sprintf(s.__(c, "Booking #%s is now %s."), itoa64(b.ID), s.__(c, bkStatusLabel(to)))))
 }
 
 func (s *Server) bkAdminEdit(c *gin.Context) {

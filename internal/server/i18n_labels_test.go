@@ -71,6 +71,9 @@ func TestOrderNotesInTurkish(t *testing.T) {
 		t.Fatal(code)
 	}
 	gooTRWant(t, "the order screen", body, "Sipariş durumu değişti: Ödeme bekleniyor → Beklemede.", "Beklemede → İade edildi.", "Order status changed from what the customer wrote", "Notu sil")
+	if _, list, _ := get(t, c, base+"/wp-admin/goocommerce?page=orders"); !strings.Contains(list, "Banka havalesi/EFT ile") {
+		t.Error("the order list does not name the payment method in Turkish")
+	}
 	if strings.Contains(body, "from Pending payment to") || strings.Contains(body, "Pending payment →") {
 		t.Error("a status name inside a note stayed English")
 	}

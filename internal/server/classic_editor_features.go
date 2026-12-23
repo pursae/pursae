@@ -83,8 +83,8 @@ func (s *Server) heartbeatPostNonces(c *gin.Context, out gin.H) {
 // its copy of the text instead of offering it as a newer version (post.php, 'editpost').
 func (s *Server) savedClassicPost(c *gin.Context, postID int64) {
 	if v, err := c.Cookie("wp-saving-post"); err == nil && v == itoa64(postID)+"-check" {
-		http.SetCookie(c.Writer, &http.Cookie{Name: "wp-saving-post", Value: itoa64(postID) + "-saved", Path: "/wp-admin", MaxAge: 24 * 3600,
-			Secure: s.requestHTTPS(c.Request), SameSite: http.SameSiteLaxMode}) // read by the script: not HttpOnly
+		http.SetCookie(c.Writer, &http.Cookie{Name: "wp-saving-post", Value: itoa64(postID) + "-saved", Path: "/wp-admin", MaxAge: 24 * 3600, //nolint:gosec // G124: the script reads it; Secure on https requests
+			Secure: s.requestHTTPS(c.Request), SameSite: http.SameSiteLaxMode})
 	}
 }
 

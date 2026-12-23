@@ -274,10 +274,10 @@ func (s *Server) gooAdminOrders(c *gin.Context) {
 	for _, o := range orders {
 		r := s.gooOrderRowOf(ctx, o, refunded[o.ID])
 		if r.Via != "" {
-			r.ViaText = i18n.Sprintf(s.__(c, "via %s"), r.Via)
+			r.ViaText = i18n.Sprintf(s.__(c, "via %s"), s.__(c, r.Via))
 		}
 		if r.ShipVia != "" {
-			r.ShipViaText = i18n.Sprintf(s.__(c, "via %s"), r.ShipVia)
+			r.ShipViaText = i18n.Sprintf(s.__(c, "via %s"), r.ShipVia) // the shop owner named it: never translated
 		}
 		d.Rows = append(d.Rows, r)
 	}
