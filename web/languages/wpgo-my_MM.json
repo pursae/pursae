@@ -3802,6 +3802,7 @@
  "Closed": "ပိတ်ထားသည်",
  "Closed: members cannot start new topics here": "ပိတ်ထားသည်: အဖွဲ့ဝင်များ ဤနေရာတွင် ခေါင်းစဉ်အသစ် စတင်၍ မရပါ",
  "Confirm your email": "သင့်အီးမေးလ်ကို အတည်ပြုပါ",
+ "[%s] Confirm your email": "[%s] သင့်အီးမေးလ်ကို အတည်ပြုပါ",
  "Confirmed the email address.": "အီးမေးလ်လိပ်စာကို အတည်ပြုခဲ့သည်။",
  "Connect Google": "Google ချိတ်ဆက်ရန်",
  "Connect your Google account to log in with one click.": "တစ်ချက်နှိပ်ရုံဖြင့် ဝင်ရောက်ရန် သင့် Google အကောင့်ကို ချိတ်ဆက်ပါ။",

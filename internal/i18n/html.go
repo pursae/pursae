@@ -13,9 +13,13 @@ import (
 // TranslateHTML translates a rendered admin page: text between tags and the user-facing
 // attributes (title, placeholder, aria-label, alt, label, button values) whose text is a msgid
 // of the catalog, or matches a msgid with printf placeholders ("%s items"). Scripts, styles,
-// <textarea>, <pre>, <code>, comments and elements marked translate="no" (user content: post
-// titles, names) are never touched.
-func (c *Catalog) TranslateHTML(doc []byte) []byte {
+// <textarea>, <pre>, <code>, comments and user content (post titles, names: elements marked
+// translate="no" or data-l10n="no") are never touched.
+func (c *Catalog) TranslateHTML(doc []byte) []byte { return c.TranslateHTMLKeep(doc, nil) }
+
+// TranslateHTMLKeep is TranslateHTML for markup with names somebody typed: a text, or an attribute,
+// for which keep returns true stays as it is. keep gets the plain text without outer space.
+func (c *Catalog) TranslateHTMLKeep(doc []byte, keep func(text string) bool) []byte {
 	if c.Empty() || len(doc) == 0 {
 		return doc
 	}
@@ -23,14 +27,21 @@ func (c *Catalog) TranslateHTML(doc []byte) []byte {
 	var out strings.Builder
 	out.Grow(len(src) + len(src)/8)
 	skipName, skipDepth := "", 0 // the element that opened a translate="no" region, and its nesting
+	kept := func(t string) bool {
+		if keep == nil {
+			return false
+		}
+		t = strings.TrimSpace(t)
+		return t != "" && keep(html.UnescapeString(collapseWS(t)))
+	}
 	i := 0
 	for i < len(src) {
 		lt := strings.IndexByte(src[i:], '<')
 		if lt < 0 {
-			out.WriteString(c.text(src[i:], skipDepth > 0))
+			out.WriteString(c.text(src[i:], skipDepth > 0 || kept(src[i:])))
 			break
 		}
-		out.WriteString(c.text(src[i:i+lt], skipDepth > 0))
+		out.WriteString(c.text(src[i:i+lt], skipDepth > 0 || kept(src[i:i+lt])))
 		i += lt
 		// Comments.
 		if strings.HasPrefix(src[i:], "<!--") {
@@ -69,15 +80,15 @@ func (c *Catalog) TranslateHTML(doc []byte) []byte {
 				skipDepth++
 			}
 			out.WriteString(tag)
-		} else if v, ok := attrs.get("translate"); (ok && strings.EqualFold(v, "no")) || name == "option" && !attrs.has("value") || quickEditData(attrs) {
-			// translate="no" marks user content; an <option> without a value submits its text;
+		} else if userText(attrs) && !seedText(src, i) || name == "option" && !attrs.has("value") || quickEditData(attrs) {
+			// userText marks user content; an <option> without a value submits its text;
 			// the list tables' hidden quick-edit data (id="inline_N") holds raw values.
 			out.WriteString(tag)
 			if !selfClosing {
 				skipName, skipDepth = name, 1
 			}
 		} else {
-			out.WriteString(c.attrs(tag, name, attrs))
+			out.WriteString(c.attrs(tag, name, attrs, kept))
 			// The document title: "Page &lsaquo; Plugin &lsaquo; Site &#8212; Pursae" translates every
 			// part but the site's ("Analytics &rsaquo; Orders" part by part).
 			if name == "title" {
@@ -95,7 +106,7 @@ func (c *Catalog) TranslateHTML(doc []byte) []byte {
 				if ctl, after, ok := leadingControl(src, i); ok {
 					if inner, end, ok := inlineContent(src, after, name); ok {
 						if tr, ok := c.translateMarkup(inner); ok {
-							out.WriteString(src[i:ctl] + c.attrs(src[ctl:after], "input", scanAttrs(src[ctl:after])) + tr)
+							out.WriteString(src[i:ctl] + c.attrs(src[ctl:after], "input", scanAttrs(src[ctl:after]), kept) + tr)
 							i = end
 							continue
 						}
@@ -137,6 +148,24 @@ func (c *Catalog) TranslateHTML(doc []byte) []byte {
 		}
 	}
 	return []byte(out.String())
+}
+
+// userText reports whether an element is marked as user content: translate="no", or data-l10n="no" on
+// the site's pages, which leaves the browser's own translation of the page to the visitor.
+func userText(a attrList) bool {
+	for _, k := range []string{"translate", "data-l10n"} {
+		if v, ok := a.get(k); ok && strings.EqualFold(v, "no") {
+			return true
+		}
+	}
+	return false
+}
+
+// seedText reports whether the text at i is the name of a term the installer made, which WordPress'
+// own catalogs translate and nobody typed.
+func seedText(src string, i int) bool {
+	end := strings.IndexByte(src[i:], '<')
+	return end >= 0 && strings.TrimSpace(strings.ReplaceAll(src[i:i+end], "&nbsp;", " ")) == "Uncategorized"
 }
 
 var rawElements = map[string]bool{"script": true, "style": true, "textarea": true, "pre": true, "code": true, "template": true}
@@ -192,20 +221,21 @@ func (c *Catalog) miss(core string) {
 // translateText translates escaped HTML text; the result is escaped HTML too.
 func (c *Catalog) translateText(core string) (string, bool) {
 	norm := collapseWS(core)
+	plain := html.UnescapeString(norm)
+	// "First name&nbsp;" before the required marker, "&nbsp;&nbsp;Shoes" in a list of parents: the
+	// no-break spaces stay around the message.
+	if t := strings.TrimSpace(plain); t != plain && t != "" {
+		if tr, ok := c.lookup(t); ok {
+			i := strings.Index(plain, t)
+			return strings.ReplaceAll(plain[:i]+escapeText(tr)+plain[i+len(t):], "\u00a0", "&nbsp;"), true
+		}
+	}
 	// msgids keep entities as WordPress writes them ("&hellip;"), so try the raw text first.
 	if tr, ok := c.lookup(norm); ok {
 		return escapeText(tr), true
 	}
-	plain := html.UnescapeString(norm)
 	if tr, ok := c.lookup(plain); ok {
 		return escapeText(tr), true
-	}
-	// "First name&nbsp;" before the required marker: the no-break spaces stay around the message.
-	if t := strings.TrimSpace(plain); t != plain && t != "" {
-		if tr, ok := c.lookup(t); ok {
-			i := strings.Index(plain, t)
-			return plain[:i] + escapeText(tr) + plain[i+len(t):], true
-		}
 	}
 	// "Settings:" and "Settings" are usually the same message.
 	if strings.HasSuffix(plain, ":") {
@@ -303,15 +333,16 @@ func nameLike(p string) bool {
 }
 
 var (
+	namedID       = regexp.MustCompile(`\((?:ID: |#)\d+`)
 	trailingParen = regexp.MustCompile(`^(.*\p{L}.*?)(\s*\([^()]*\))$`)
 	edgePunct     = regexp.MustCompile(`^([^\p{L}\p{N}"'“‘(\[{]*)(.*?\p{L}.*?)([^\p{L}\p{N}"'”’)\]}%]*)$`)
 )
 
 // translateParts translates text made of messages that the page put together: separated
-// parts, a trailing parenthesis ("Shop (ID: 5)", "Algerian dinar (د.ج)") or punctuation around a
-// message ("> Add shipping zone").
+// parts, a trailing parenthesis ("Algerian dinar (د.ج)") or punctuation around a message ("> Add
+// shipping zone"). "Shop (ID: 5)" and "Alex (#1 – …)" name a page or a person: not messages.
 func (c *Catalog) translateParts(plain string, depth int) (string, bool) {
-	if depth > 2 {
+	if depth > 2 || namedID.MatchString(plain) {
 		return "", false
 	}
 	one := func(p string) (string, bool) {
@@ -499,7 +530,7 @@ func leadingControl(src string, i int) (int, int, bool) {
 	if gt < 0 {
 		return 0, 0, false
 	}
-	if v, ok := scanAttrs(src[k : gt+1]).get("translate"); ok && strings.EqualFold(v, "no") {
+	if userText(scanAttrs(src[k : gt+1])) {
 		return 0, 0, false
 	}
 	return k, gt + 1, true
@@ -528,7 +559,7 @@ func (c *Catalog) translateMarkup(inner string) (string, bool) {
 var translatableAttrs = map[string]bool{"title": true, "placeholder": true, "aria-label": true, "alt": true, "label": true,
 	"data-title": true, "aria-description": true}
 
-func (c *Catalog) attrs(tag, name string, a attrList) string {
+func (c *Catalog) attrs(tag, name string, a attrList, kept func(string) bool) string {
 	var b strings.Builder
 	last := 0
 	button := false
@@ -545,7 +576,7 @@ func (c *Catalog) attrs(tag, name string, a attrList) string {
 		}
 		val := tag[at.valStart:at.valEnd]
 		core := strings.TrimSpace(val)
-		if core == "" || !hasLetter(core) {
+		if core == "" || !hasLetter(core) || kept(core) {
 			continue
 		}
 		tr, ok := c.translateText(core)
@@ -577,6 +608,13 @@ type pattern struct {
 	args  []int // argument number of each capture group (1-based)
 	forms entry // the translation; several forms for a plural message
 	rule  *pluralRule
+	// verb: one word and a name ("Select %s"). plain, when set, is the wording for a name when the
+	// translation says more than the message ("Delete %s" is "%s eklentisini sil", delete the plugin
+	// %s, in WordPress' Turkish): "Sil: %s".
+	verb  bool
+	plain string
+	// small: only words like "is", "of" and "not" between two names.
+	small bool
 }
 
 var placeholderRe = regexp.MustCompile(`%(?:(\d+)\$)?[-+ 0#']*\d*(?:\.\d+)?([sdfuFxXeEgGc%])`)
@@ -584,6 +622,8 @@ var placeholderRe = regexp.MustCompile(`%(?:(\d+)\$)?[-+ 0#']*\d*(?:\.\d+)?([sdf
 func (c *Catalog) buildPatterns() {
 	c.patterns, c.markup = map[string][]*pattern{}, map[string][]*pattern{}
 	seen := map[string]bool{}
+	narrow := map[string]*pattern{} // verb messages whose translations so far say more than the message
+	narrowKey := map[string]string{}
 	add := func(msgid string, e entry, rule *pluralRule) {
 		if _, id, ok := strings.Cut(msgid, ctxSep); ok {
 			msgid = id
@@ -595,8 +635,17 @@ func (c *Catalog) buildPatterns() {
 		if !strings.Contains(msgid, "%") && !markup {
 			return
 		}
+		p, key := compilePattern(msgid, markup)
+		if p != nil && p.verb && litWords(e[0]) > 1 {
+			// Another package may translate the same words without the noun ("%s seç").
+			if narrow[msgid] == nil {
+				p.forms, p.rule = e, rule
+				narrow[msgid], narrowKey[msgid] = p, key
+			}
+			return
+		}
 		seen[msgid] = true
-		if p, key := compilePattern(msgid, markup); p != nil {
+		if p != nil {
 			p.forms, p.rule = e, rule
 			if markup {
 				c.markup[key] = append(c.markup[key], p)
@@ -606,13 +655,53 @@ func (c *Catalog) buildPatterns() {
 		}
 	}
 	for _, l := range c.layers {
-		for msgid, e := range l.mo.entries {
-			add(msgid, e, l.mo.plural)
+		for _, msgid := range sortedKeys(l.mo.entries) { // a fixed order: equally specific patterns are tried in it
+			add(msgid, l.mo.entries[msgid], l.mo.plural)
 		}
-		for pl, key := range l.mo.plurals {
-			add(pl, l.mo.entries[key], l.mo.plural)
+		for _, pl := range sortedKeys(l.mo.plurals) {
+			add(pl, l.mo.entries[l.mo.plurals[pl]], l.mo.plural)
 		}
 	}
+	for _, msgid := range sortedKeys(narrow) {
+		if seen[msgid] {
+			continue
+		}
+		p := narrow[msgid]
+		if tr, ok := c.lookup(strings.Fields(msgid)[0]); ok {
+			p.plain = tr + ": %1$s"
+		}
+		c.patterns[narrowKey[msgid]] = append(c.patterns[narrowKey[msgid]], p)
+	}
+}
+
+// litWords counts the words of a message besides its placeholders.
+func litWords(msg string) int {
+	n := 0
+	for _, w := range strings.Fields(placeholderRe.ReplaceAllString(stripTags(msg), " ")) {
+		if hasLetter(w) {
+			n++
+		}
+	}
+	return n
+}
+
+var (
+	verbMsg    = regexp.MustCompile(`^\p{L}+ %(?:1\$)?s$`)
+	smallWords = map[string]bool{"is": true, "not": true, "in": true, "on": true, "of": true, "by": true, "and": true, "or": true,
+		"to": true, "with": true, "for": true, "at": true, "from": true, "via": true, "a": true, "the": true}
+)
+
+// smallOnly reports whether a message with two or more names has only words like "is" between them.
+func smallOnly(msgid string, args int) bool {
+	if args < 2 {
+		return false
+	}
+	for _, w := range strings.FieldsFunc(placeholderRe.ReplaceAllString(stripTags(msgid), " "), func(r rune) bool { return !unicode.IsLetter(r) }) {
+		if !smallWords[strings.ToLower(w)] {
+			return false
+		}
+	}
+	return true
 }
 
 // compilePattern turns "%1$s of %2$s" into ^(.+?) of (.+?)$ and returns it with the first word
@@ -652,6 +741,8 @@ func compilePattern(msgid string, raw bool) (*pattern, string) {
 				re.WriteString(`[+-]?`)
 			}
 			re.WriteString(`[\d.,\s\x{00a0}]+?)`)
+		} else if !raw && strings.HasSuffix(msgid[:m[0]], "#") { // a number: "Order #%s" is not "Order #12 details"
+			re.WriteString(`(\S+?)`)
 		} else {
 			re.WriteString("(.+?)")
 		}
@@ -686,7 +777,7 @@ func compilePattern(msgid string, raw bool) (*pattern, string) {
 	if err != nil {
 		return nil, ""
 	}
-	return &pattern{re: r, lit: letters, args: args}, key
+	return &pattern{re: r, lit: letters, args: args, verb: !raw && verbMsg.MatchString(msgid), small: !raw && smallOnly(msgid, len(args))}, key
 }
 
 func firstWord(s string) string {
@@ -739,7 +830,7 @@ func matchIn(index map[string][]*pattern, text string, raw bool) (string, bool) 
 			if m == nil {
 				continue
 			}
-			if !raw && (sentenceArg(m[1:]) || phraseArg(p, m[1:])) {
+			if !raw && (sentenceArg(m[1:]) || phraseArg(p, m[1:]) || !p.takes(m[1:])) {
 				continue
 			}
 			best, bestM = p, m
@@ -765,7 +856,36 @@ func matchIn(index map[string][]*pattern, text string, raw bool) (string, bool) 
 			msgstr = p.forms[k]
 		}
 	}
+	if p.plain != "" && !strings.ContainsFunc(m[1], unicode.IsDigit) { // "Save 20%" keeps its own wording
+		msgstr = p.plain
+	}
 	return fillPlaceholders(msgstr, vals, raw), true
+}
+
+// takes reports whether the captured texts can be the names of a short message. "Select %s" takes
+// "Blue shirt", not the rest of "Select all items"; "%s is not %s." takes two names, not "Sending"
+// and "working".
+func (p *pattern) takes(args []string) bool {
+	if p.verb {
+		if p.plain == "" && litWords(p.forms[0]) > 1 && !strings.ContainsFunc(args[0], unicode.IsDigit) {
+			return false // it says more than the message, and the verb alone has no translation
+		}
+		f := strings.Fields(args[0])
+		return len(f) < 2 || !englishWord(f[0]) || !englishWord(f[1])
+	}
+	if p.small {
+		for _, a := range args {
+			if hasLetter(a) && !nameLike(a) {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+// englishWord reports whether w looks like a plain lower-case English word.
+func englishWord(w string) bool {
+	return w != "" && !strings.ContainsFunc(w, func(r rune) bool { return r < 'a' || r > 'z' })
 }
 
 var sentenceEnd = regexp.MustCompile(`[.!?]\s+\p{Lu}|[.!?]$`)

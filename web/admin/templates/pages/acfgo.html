@@ -42,7 +42,7 @@
 <tbody id="the-list">
 {{range .Rows}}<tr id="post-{{.ID}}" class="{{if not .Active}}acf-inactive {{end}}status-{{.Status}}">
 	<th scope="row" class="check-column">{{if .InDB}}<input type="checkbox" name="post[]" value="{{.ID}}" />{{else if .SyncAvailable}}<input type="checkbox" name="sync[]" value="{{.Key}}" />{{end}}</th>
-	<td class="title column-title has-row-actions column-primary page-title"><strong>{{if .EditURL}}<a translate="no" class="row-title" href="{{.EditURL}}">{{.Title}}</a>{{else}}{{.Title}}{{end}}{{if not .Active}} <span class="post-state">— Inactive</span>{{end}}</strong>
+	<td class="title column-title has-row-actions column-primary page-title"><strong>{{if .EditURL}}<a translate="no" class="row-title" href="{{.EditURL}}">{{.Title}}</a>{{else}}<span translate="no">{{.Title}}</span>{{end}}{{if not .Active}} <span class="post-state">— Inactive</span>{{end}}</strong>
 		{{with .Description}}<p class="acf-description">{{.}}</p>{{end}}
 		<div class="row-actions">{{if eq .Status "trash"}}<span class="untrash"><a href="{{.RestoreURL}}">Restore</a> | </span><span class="delete"><a class="submitdelete" href="{{.DeleteURL}}">Delete Permanently</a></span>
 		{{else if .InDB}}<span class="edit"><a href="{{.EditURL}}">Edit</a> | </span><span class="duplicate"><a href="{{.DuplicateURL}}">Duplicate</a> | </span><span class="toggle"><a href="{{.ToggleURL}}">{{if .Active}}Deactivate{{else}}Activate{{end}}</a> | </span><span class="trash"><a class="submitdelete" href="{{.TrashURL}}">Trash</a></span>{{if .SyncURL}}<span class="sync"> | <a href="{{.SyncURL}}">Sync changes</a></span>{{end}}
@@ -140,7 +140,7 @@
 <tr><th scope="row"><label for="singular_label">Singular Label <span class="acf-required">*</span></label></th><td><input type="text" name="singular_label" id="singular_label" class="regular-text" value="{{index .Data "labels" | acfgoLabelOf "singular_name"}}" placeholder="{{if eq .Kind "acf-post-type"}}Movie{{else}}Genre{{end}}" required /></td></tr>
 <tr><th scope="row"><label for="slug">{{if eq .Kind "acf-post-type"}}Post Type Key{{else}}Taxonomy Key{{end}}</label></th><td><input type="text" name="slug" id="slug" class="regular-text" maxlength="{{if eq .Kind "acf-post-type"}}20{{else}}32{{end}}" value="{{if eq .Kind "acf-post-type"}}{{.Str "post_type"}}{{else}}{{.Str "taxonomy"}}{{end}}" />
 <p class="description">Lower case letters, underscores and dashes only. Generated from the singular label when empty.</p></td></tr>
-{{if eq .Kind "acf-post-type"}}<tr><th scope="row">Taxonomies</th><td><fieldset>{{range .Taxonomies}}<label><input type="checkbox" name="taxonomies[]" value="{{.Value}}"{{if index $.Data.Selected (print "tax:" .Value)}} checked{{end}} /> {{.Label}}</label><br />{{end}}</fieldset><p class="description">Select existing taxonomies to classify items of the post type.</p></td></tr>
+{{if eq .Kind "acf-post-type"}}<tr><th scope="row">Taxonomies</th><td><fieldset>{{range .Taxonomies}}<label><input type="checkbox" name="taxonomies[]" value="{{.Value}}"{{if index $.Data.Selected (print "tax:" .Value)}} checked{{end}} /> <span{{if index $.Data.Selected (print "own:" .Value)}} translate="no"{{end}}>{{.Label}}</span></label><br />{{end}}</fieldset><p class="description">Select existing taxonomies to classify items of the post type.</p></td></tr>
 {{else}}<tr><th scope="row">Post Types</th><td><fieldset>{{range .PostTypes}}<label><input type="checkbox" name="object_type[]" value="{{.Value}}"{{if index $.Data.Selected (print "obj:" .Value)}} checked{{end}} /> {{.Label}}</label><br />{{end}}</fieldset><p class="description">One or many post types that can be classified with this taxonomy.</p></td></tr>{{end}}
 <tr><th scope="row">Public</th><td><label><input type="checkbox" name="public" value="1"{{if .Bool "public"}} checked{{end}} /> Visible on the frontend and in the admin dashboard.</label></td></tr>
 <tr><th scope="row">Hierarchical</th><td><label><input type="checkbox" name="hierarchical" value="1"{{if .Bool "hierarchical"}} checked{{end}} /> {{if eq .Kind "acf-post-type"}}Hierarchical post types can have descendants (like pages).{{else}}Hierarchical taxonomies can have descendants (like categories).{{end}}</label></td></tr>
@@ -202,9 +202,9 @@
 <p>Select the items you would like to export and then select your export method. Export As JSON to export to a .json file which you can then import to another ACF or Pursae Custom Fields installation.</p>
 <p><label><input type="checkbox" class="acf-toggle-all" data-check-all=".acf-export-item" /> <strong>Toggle All</strong></label></p>
 <h4>Field Groups</h4>
-<ul class="acf-checkbox-list">{{range .Groups}}<li><label><input type="checkbox" class="acf-export-item" name="keys[]" value="{{.Key}}" /> {{.Title}}</label></li>{{else}}<li>No field groups.</li>{{end}}</ul>
+<ul class="acf-checkbox-list">{{range .Groups}}<li><label><input type="checkbox" class="acf-export-item" name="keys[]" value="{{.Key}}" /> <span translate="no">{{.Title}}</span></label></li>{{else}}<li>No field groups.</li>{{end}}</ul>
 {{if .Items}}<h4>Post Types, Taxonomies and Options Pages</h4>
-<ul class="acf-checkbox-list">{{range .Items}}<li><label><input type="checkbox" class="acf-export-item" name="keys[]" value="{{.Key}}" /> {{.Title}} <span class="description">({{.Type}})</span></label></li>{{end}}</ul>{{end}}
+<ul class="acf-checkbox-list">{{range .Items}}<li><label><input type="checkbox" class="acf-export-item" name="keys[]" value="{{.Key}}" /> <span translate="no">{{.Title}}</span> <span class="description">({{.Type}})</span></label></li>{{end}}</ul>{{end}}
 <p class="acf-submit"><button type="submit" name="action" value="download" class="button button-primary">Export As JSON</button> <button type="submit" name="action" value="generate" class="button">Show JSON</button></p>
 </form>
 {{with .ExportJSON}}<textarea class="large-text code acf-export-json" rows="18" readonly>{{.}}</textarea>{{end}}

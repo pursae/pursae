@@ -138,6 +138,20 @@ its settings from `Controls`: text, textarea, number, checkbox, select, radio, e
 `POST /wp-json/web-builder/v2/plugin-widgets/render` renders one (`{"type", "settings"}` → `{"rendered"}`);
 both need `edit_posts`.
 
+## Names and other text people typed
+
+Admin pages are translated after they are rendered, text by text. A name a person typed (a product, a term, a
+user) must not go through that: a size called "M" would become the abbreviation of another word. Mark the
+element that holds it with `translate="no"`, or with `data-l10n="no"` when browsers' own page translation
+should still be offered:
+
+```html
+<td><a href="…" translate="no">{{.Product.Name}}</a></td>
+<option value="3" translate="no">{{.Term.Name}}</option>
+```
+
+Everything inside the element, its `title`, `aria-label` and `placeholder` included, stays as it is.
+
 ## Testing
 
 `wpgotest` records the registrations and runs their callbacks:

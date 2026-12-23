@@ -224,7 +224,7 @@ func TestAdminPatternsList(t *testing.T) {
 	for _, want := range []string{
 		`<h1 class="wp-heading-inline">Patterns</h1>`, `href="/wp-admin/post-new?post_type=wp_block" class="page-title-action"`,
 		"Unsynced hero", "Synced footer", ">Not synced</td>", ">Synced</td>", "Pattern Categories",
-		`href="/wp-admin/edit?post_type=wp_block&amp;wp_pattern_category=heroes">Heroes</a>`,
+		`href="/wp-admin/edit?post_type=wp_block&amp;wp_pattern_category=heroes" translate="no">Heroes</a>`,
 		`class="wp-list-reusable-blocks__export button-link" data-id="` + uid + `"`,
 		`href="/wp-admin/post?post=` + uid + `&amp;action=edit"`,
 		"list-reusable-blocks.min.js", "list-reusable-blocks/style.min.css",

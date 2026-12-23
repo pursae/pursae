@@ -3802,6 +3802,7 @@
  "Closed": "Tancat",
  "Closed: members cannot start new topics here": "Tancat: els membres no poden començar temes nous aquí",
  "Confirm your email": "Confirmeu el correu",
+ "[%s] Confirm your email": "[%s] Confirmeu el correu",
  "Confirmed the email address.": "S'ha confirmat l'adreça de correu.",
  "Connect Google": "Connecta Google",
  "Connect your Google account to log in with one click.": "Connecteu el vostre compte de Google per iniciar la sessió amb un clic.",

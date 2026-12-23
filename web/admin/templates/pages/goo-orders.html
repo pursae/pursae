@@ -49,7 +49,7 @@
 <th scope="row" class="check-column"><input id="cb-select-{{.ID}}" type="checkbox" name="id[]" value="{{.ID}}"><label for="cb-select-{{.ID}}"><span class="screen-reader-text">Select order #{{.Number}}</span></label></th>
 <td class="order_number column-order_number has-row-actions column-primary" data-colname="Order">
 <a href="#" class="order-preview" data-order-id="{{.ID}}" title="Preview">Preview</a>
-<a href="{{.EditURL}}" class="order-view"><strong>#{{.Number}} {{.Name}}</strong></a>
+<a href="{{.EditURL}}" class="order-view"><strong translate="no">#{{.Number}} {{.Name}}</strong></a>
 <div class="row-actions">{{if .Trashed}}<span class="untrash"><a href="/wp-admin/goocommerce?page=orders&amp;action=untrash&amp;id={{.ID}}&amp;_wpnonce={{$.Data.Nonce}}">Restore</a> | </span><span class="delete"><a class="submitdelete" href="/wp-admin/goocommerce?page=orders&amp;action=delete&amp;id={{.ID}}&amp;_wpnonce={{$.Data.Nonce}}">Delete permanently</a></span>{{else}}<span class="edit"><a href="{{.EditURL}}">Edit</a> | </span><span class="trash"><a class="submitdelete" href="/wp-admin/goocommerce?page=orders&amp;action=trash&amp;id={{.ID}}&amp;_wpnonce={{$.Data.Nonce}}">Trash</a></span>{{end}}</div>
 <button type="button" class="toggle-row"><span class="screen-reader-text">Show more details</span></button>
 <template id="goo-order-preview-{{.ID}}">{{template "goo-store-order-preview" .}}</template>
@@ -105,6 +105,6 @@
 </div>
 <div class="wc-order-preview-table-wrapper"><table cellspacing="0" class="wc-order-preview-table">
 <thead><tr><th class="wc-order-preview-table__column--product">Product</th><th class="wc-order-preview-table__column--quantity">Quantity</th><th class="wc-order-preview-table__column--tax">Tax</th><th class="wc-order-preview-table__column--total">Total</th></tr></thead>
-<tbody>{{range .Items}}<tr class="wc-order-preview-table__item"><td class="wc-order-preview-table__column--product">{{.Name}}{{if .Meta}}<div class="wc-order-item-meta">{{.Meta}}</div>{{end}}</td><td class="wc-order-preview-table__column--quantity">{{.Qty}}</td><td class="wc-order-preview-table__column--tax">{{.Tax}}</td><td class="wc-order-preview-table__column--total">{{.Total}}</td></tr>{{end}}</tbody>
+<tbody>{{range .Items}}<tr class="wc-order-preview-table__item"><td class="wc-order-preview-table__column--product"><span translate="no">{{.Name}}</span>{{if .Meta}}<div class="wc-order-item-meta">{{.Meta}}</div>{{end}}</td><td class="wc-order-preview-table__column--quantity">{{.Qty}}</td><td class="wc-order-preview-table__column--tax">{{.Tax}}</td><td class="wc-order-preview-table__column--total">{{.Total}}</td></tr>{{end}}</tbody>
 </table></div>
 <footer><div class="inner"><a class="button button-primary button-large" aria-label="Edit this order" href="{{.EditURL}}">Edit</a></div></footer>{{end}}

@@ -329,7 +329,7 @@ func (s *Server) gooAccountAddresses(c *gin.Context, u *store.User, typ string) 
 				addr[k] = v
 			}
 		}
-		formatted := gooFrontFormatAddress(addr)
+		formatted := gooFrontFormatAddress(c.Request.Context(), addr)
 		if strings.TrimSpace(addr["address_1"]+addr["city"]+addr["first_name"]) == "" {
 			formatted = "You have not set up this type of address yet."
 		}

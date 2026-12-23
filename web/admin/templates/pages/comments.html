@@ -1,6 +1,6 @@
 {{define "admin/comments-list"}}{{template "admin-header" .}}{{with .Data}}
 <div class="wrap">
-<h1 class="wp-heading-inline">{{if .PostTitle}}Comments on &#8220;{{.PostTitle}}&#8221;{{else}}Comments{{end}}</h1>
+<h1 class="wp-heading-inline">{{if .PostTitle}}Comments on &#8220;<span translate="no">{{.PostTitle}}</span>&#8221;{{else}}Comments{{end}}</h1>
 {{if .Search}}<span class="subtitle">Search results for: <strong>{{.Search}}</strong></span>{{end}}
 <hr class="wp-header-end">
 {{template "notices" $}}
@@ -60,7 +60,7 @@
 
 {{define "comment-row"}}{{$d := .D}}{{with .R}}<tr id="comment-{{.ID}}" class="{{.Class}}">
 	<th scope="row" class="check-column">{{if .CanEdit}}<input id="cb-select-{{.ID}}" type="checkbox" name="delete_comments[]" value="{{.ID}}" /><label for="cb-select-{{.ID}}"><span class="screen-reader-text">Select comment</span></label>{{end}}</th>
-	<td class="author column-author{{if index $d.Hidden "author"}} hidden{{end}}" data-colname="Author"><strong>{{.Avatar}} {{.AuthorName}}</strong><br />
+	<td class="author column-author{{if index $d.Hidden "author"}} hidden{{end}}" data-colname="Author"><strong translate="no">{{.Avatar}} {{.AuthorName}}</strong><br />
 		{{if .AuthorHost}}<a href="{{.AuthorURL}}">{{.AuthorHost}}</a><br />{{end}}
 		{{if .AuthorEmail}}<a href="mailto:{{.AuthorEmail}}">{{.AuthorEmail}}</a><br />{{end}}
 		{{if .AuthorIP}}<a href="/wp-admin/edit-comments?s={{.AuthorIP}}&amp;mode=detail">{{.AuthorIP}}</a>{{end}}</td>
@@ -70,14 +70,14 @@
 		{{if .CanEdit}}<div id="inline-{{.ID}}" class="hidden">
 			<textarea class="comment" rows="1" cols="1">{{.RawContent}}</textarea>
 			<div class="author-email">{{.AuthorEmail}}</div>
-			<div class="author">{{.AuthorName}}</div>
+			<div class="author" translate="no">{{.AuthorName}}</div>
 			<div class="author-url">{{.AuthorURL}}</div>
 			<div class="comment_status">{{.StatusFlag}}</div>
 		</div>{{end}}
 		{{.Actions}}
 		<button type="button" class="toggle-row"><span class="screen-reader-text">Show more details</span></button>
 	</td>
-	<td class="response column-response{{if index $d.Hidden "response"}} hidden{{end}}" data-colname="In response to"><div class="response-links"><a href="{{.PostEditURL}}" class="comments-edit-item-link">{{.PostTitle}}</a><a href="{{.PostURL}}" class="comments-view-item-link">View Post</a><span class="post-com-count-wrapper post-com-count-{{.PostID}}"><a href="/wp-admin/edit-comments?p={{.PostID}}&amp;comment_status=approved" class="post-com-count post-com-count-approved"><span class="comment-count-approved" aria-hidden="true">{{.PostCount}}</span><span class="screen-reader-text">{{.PostCount}} approved comments</span></a></span></div></td>
+	<td class="response column-response{{if index $d.Hidden "response"}} hidden{{end}}" data-colname="In response to"><div class="response-links"><a href="{{.PostEditURL}}" class="comments-edit-item-link" translate="no">{{.PostTitle}}</a><a href="{{.PostURL}}" class="comments-view-item-link">View Post</a><span class="post-com-count-wrapper post-com-count-{{.PostID}}"><a href="/wp-admin/edit-comments?p={{.PostID}}&amp;comment_status=approved" class="post-com-count post-com-count-approved"><span class="comment-count-approved" aria-hidden="true">{{.PostCount}}</span><span class="screen-reader-text">{{.PostCount}} approved comments</span></a></span></div></td>
 	<td class="date column-date{{if index $d.Hidden "date"}} hidden{{end}}" data-colname="Submitted on"><div class="submitted-on">{{if .Permalink}}<a href="{{.Permalink}}">{{.Date}}</a>{{else}}{{.Date}}{{end}}</div></td>
 </tr>{{end}}{{end}}
 
@@ -215,7 +215,7 @@
 				</div>
 				<div class="misc-pub-section curtime misc-pub-curtime"><span id="timestamp">{{safe .DateLabel}}</span>
 					<div style="margin-top:6px"><input type="date" name="comment_date" value="{{.DateInput}}" /> <input type="time" name="comment_time" value="{{.TimeInput}}" /></div></div>
-				<div class="misc-pub-section misc-pub-response-to">In response to: <b><a href="{{.PostURL}}">{{.PostTitle}}</a></b></div>
+				<div class="misc-pub-section misc-pub-response-to">In response to: <b><a href="{{.PostURL}}" translate="no">{{.PostTitle}}</a></b></div>
 			</div>
 			<div class="clear"></div>
 		</div>

@@ -32,7 +32,7 @@
 		<label class="screen-reader-text" for="cat">Filter by category</label>
 		<select name="cat" id="cat" class="postform">
 			<option value="0">All Categories</option>
-			{{range .Categories}}<option class="level-{{.Depth}}" value="{{.ID}}"{{if eq .ID $.Data.Cat}} selected="selected"{{end}}>{{repeat "&nbsp;&nbsp;&nbsp;" .Depth | safe}}{{.Name}}</option>{{end}}
+			{{range .Categories}}<option class="level-{{.Depth}}" value="{{.ID}}"{{if eq .ID $.Data.Cat}} selected="selected"{{end}} translate="no">{{repeat "&nbsp;&nbsp;&nbsp;" .Depth | safe}}{{.Name}}</option>{{end}}
 		</select>
 		{{if and .Formats (not .IsTrash)}}<label for="filter-by-format" class="screen-reader-text">Filter by post format</label>
 		<select name="post_format" id="filter-by-format">
@@ -71,12 +71,12 @@
 {{end}}{{template "admin-footer" .}}{{end}}
 
 {{define "posts-row"}}{{$d := .D}}{{with .R}}<tr id="post-{{.ID}}" class="{{.Classes}}">
-		<th scope="row" class="check-column">{{if .CanEdit}}<input id="cb-select-{{.ID}}" type="checkbox" name="post[]" value="{{.ID}}" /><label for="cb-select-{{.ID}}"><span class="screen-reader-text">Select {{.Title}}</span></label>{{end}}<div class="locked-indicator"><span class="locked-indicator-icon" aria-hidden="true"></span><span class="screen-reader-text">&#8220;{{.Title}}&#8221; is locked</span></div></th>
+		<th scope="row" class="check-column">{{if .CanEdit}}<input id="cb-select-{{.ID}}" type="checkbox" name="post[]" value="{{.ID}}" /><label for="cb-select-{{.ID}}"><span class="screen-reader-text">Select <span translate="no">{{.Title}}</span></span></label>{{end}}<div class="locked-indicator"><span class="locked-indicator-icon" aria-hidden="true"></span><span class="screen-reader-text">&#8220;<span translate="no">{{.Title}}</span>&#8221; is locked</span></div></th>
 		<td class="title column-title has-row-actions column-primary page-title" data-colname="Title"><div class="locked-info"><span class="locked-avatar"></span> <span class="locked-text"></span></div>{{if $d.Thumbs}}<span class="pm-thumb{{if not .Thumb}} is-empty{{end}}" aria-hidden="true">{{if .Thumb}}<img src="{{.Thumb}}" alt="" loading="lazy" decoding="async" />{{end}}</span>{{end}}
 			<strong>{{safe .Depth}}{{if and .CanEdit (not .IsTrash)}}<a translate="no" class="row-title" href="{{.EditURL}}" aria-label="&#8220;{{.Title}}&#8221; (Edit)">{{.Title}}</a>{{else}}<span translate="no">{{.Title}}</span>{{end}}{{range $i, $st := .States}}{{if eq $i 0}} &mdash; {{else}}, {{end}}<span class="post-state">{{$st}}</span>{{end}}</strong>
-			{{if .Excerpt}}{{safe .Excerpt}}{{end}}
+			{{if .Excerpt}}<span translate="no">{{safe .Excerpt}}</span>{{end}}
 			<div class="hidden" id="inline_{{.ID}}">
-	<div class="post_title">{{.Title}}</div>
+	<div class="post_title" translate="no">{{.Title}}</div>
 	<div class="post_name">{{.Inline.Slug}}</div>
 	<div class="post_author">{{.Inline.AuthorID}}</div>
 	<div class="comment_status">{{.Inline.CommentStatus}}</div>
@@ -99,7 +99,7 @@
 			<div class="row-actions">{{if .IsTrash}}<span class="untrash"><a href="{{.RestoreURL}}" aria-label="Restore &#8220;{{.Title}}&#8221; from the Trash">Restore</a> | </span><span class="delete"><a href="{{.DeleteURL}}" class="submitdelete" aria-label="Delete &#8220;{{.Title}}&#8221; permanently">Delete Permanently</a></span>{{else}}{{if .CanEdit}}{{if $d.EditorSwitch}}<span class="edit"><a href="{{.EditURL}}&amp;classic-editor__forget" aria-label="Edit &#8220;{{.Title}}&#8221; in Pursae Editor">Edit (Pursae Editor)</a> | </span><span class="classic"><a href="{{.EditURL}}&amp;classic-editor" aria-label="Edit &#8220;{{.Title}}&#8221; in the classic editor">Edit (classic editor)</a> | </span>{{else}}<span class="edit"><a href="{{.EditURL}}" aria-label="Edit &#8220;{{.Title}}&#8221;">Edit</a> | </span>{{end}}<span class="inline hide-if-no-js"><button type="button" class="button-link editinline" aria-label="Quick edit &#8220;{{.Title}}&#8221; inline" aria-expanded="false">Quick&nbsp;Edit</button> | </span>{{end}}{{if .DuplicateURL}}<span class="duplicate"><a href="{{.DuplicateURL}}" aria-label="Duplicate &#8220;{{.Title}}&#8221; as a new draft">Duplicate</a> | </span>{{end}}{{if .BuilderURL}}<span class="edit_with_web_builder"><a href="{{.BuilderURL}}" aria-label="Edit &#8220;{{.Title}}&#8221; with Pursae Web Builder">Edit with Pursae Web Builder</a> | </span>{{end}}{{if .TranslateURL}}<span class="pll_translate_visually"><a href="{{.TranslateURL}}" aria-label="Translate &#8220;{{.Title}}&#8221; visually">Translate visually</a> | </span>{{end}}{{if .CanDelete}}<span class="trash"><a href="{{.TrashURL}}" class="submitdelete" aria-label="Move &#8220;{{.Title}}&#8221; to the Trash">Trash</a>{{if .ViewURL}} | {{end}}</span>{{end}}{{if .ViewURL}}<span class="view"><a href="{{.ViewURL}}" rel="bookmark" aria-label="{{.ViewLabel}} &#8220;{{.Title}}&#8221;">{{.ViewLabel}}</a></span>{{end}}{{end}}</div>
 			<button type="button" class="toggle-row"><span class="screen-reader-text">Show more details</span></button>
 		</td>
-		<td class="author column-author{{if index $d.Hidden "author"}} hidden{{end}}" data-colname="Author">{{if .Author}}<a href="{{.AuthorFilterURL}}">{{.Author}}</a>{{end}}</td>
+		<td class="author column-author{{if index $d.Hidden "author"}} hidden{{end}}" data-colname="Author">{{if .Author}}<a href="{{.AuthorFilterURL}}" translate="no">{{.Author}}</a>{{end}}</td>
 		{{if $d.ShowCatCols}}<td class="categories column-categories{{if index $d.Hidden "categories"}} hidden{{end}}" data-colname="Categories">{{if .Categories}}{{.Categories}}{{else}}<span aria-hidden="true">&#8212;</span><span class="screen-reader-text">Uncategorized</span>{{end}}</td>
 		<td class="tags column-tags{{if index $d.Hidden "tags"}} hidden{{end}}" data-colname="Tags">{{if .Tags}}{{.Tags}}{{else}}<span aria-hidden="true">&#8212;</span><span class="screen-reader-text">No tags</span>{{end}}</td>{{end}}
 		{{range .PluginCols}}{{.}}{{end}}
@@ -117,7 +117,7 @@
 		<option value="{{.Value}}">{{.Label}}</option>{{end}}{{end}}
 	</select>{{if and .Langs (not .Trash)}}
 	<label for="pll-bulk-lang" class="screen-reader-text">Target language</label>
-	<select name="pll_to" id="pll-bulk-lang" title="Target language of the translation bulk actions">{{range .Langs}}<option value="{{.Slug}}">{{.Name}}</option>{{end}}</select>{{end}}
+	<select name="pll_to" id="pll-bulk-lang" title="Target language of the translation bulk actions">{{range .Langs}}<option value="{{.Slug}}" translate="no">{{.Name}}</option>{{end}}</select>{{end}}
 	<input type="submit" name="bulk_action" id="doaction{{if eq .Pos "bottom"}}2{{end}}" class="button action button-compact" value="Apply" />
 </div>{{end}}
 {{define "posts-head"}}<tr>
@@ -166,7 +166,7 @@
 {{if $d.Authors}}		<label class="inline-edit-author">
 			<span class="title">Author</span>
 			<select name="post_author" class="authors">
-{{range $d.Authors}}				<option value="{{.ID}}">{{.DisplayName}} ({{.Login}})</option>
+{{range $d.Authors}}				<option value="{{.ID}}" translate="no">{{.DisplayName}} ({{.Login}})</option>
 {{end}}			</select>
 		</label>
 {{end}}		<div class="inline-edit-group wp-clearfix">
@@ -187,7 +187,7 @@
 		<span class="title inline-edit-categories-label">Categories</span>
 		<input type="hidden" name="post_category[]" value="0" />
 		<ul class="cat-checklist category-checklist">
-{{range $d.Categories}}			<li id="category-{{.ID}}"><label class="selectit">{{repeat "&nbsp;&nbsp;&nbsp;" .Depth | safe}}<input value="{{.ID}}" type="checkbox" name="post_category[]" id="in-category-{{.ID}}" /> {{.Name}}</label></li>
+{{range $d.Categories}}			<li id="category-{{.ID}}"><label class="selectit">{{repeat "&nbsp;&nbsp;&nbsp;" .Depth | safe}}<input value="{{.ID}}" type="checkbox" name="post_category[]" id="in-category-{{.ID}}" /> <span translate="no">{{.Name}}</span></label></li>
 {{end}}		</ul>
 	</div>
 </fieldset>{{end}}
@@ -197,7 +197,7 @@
 			<span class="title">Author</span>
 			<select name="post_author" class="authors">
 				<option value="-1">&mdash; No Change &mdash;</option>
-{{range $d.Authors}}				<option value="{{.ID}}">{{.DisplayName}} ({{.Login}})</option>
+{{range $d.Authors}}				<option value="{{.ID}}" translate="no">{{.DisplayName}} ({{.Login}})</option>
 {{end}}			</select>
 		</label>
 {{end}}{{if eq $t "page"}}		<label>
@@ -205,7 +205,7 @@
 			<select name="post_parent">
 {{if $bulk}}				<option value="-1">&mdash; No Change &mdash;</option>
 {{end}}				<option value="0">Main Page (no parent)</option>
-{{range $d.Pages}}				<option class="level-0" value="{{.ID}}">{{if .Title}}{{.Title}}{{else}}(no title){{end}}</option>
+{{range $d.Pages}}				<option class="level-0" value="{{.ID}}"{{if .Title}} translate="no"{{end}}>{{if .Title}}{{.Title}}{{else}}(no title){{end}}</option>
 {{end}}			</select>
 		</label>
 {{if not $bulk}}		<label>

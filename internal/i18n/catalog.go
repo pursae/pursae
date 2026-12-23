@@ -8,9 +8,11 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
+	"unicode/utf8"
 )
 
 // layer is one translation file of a catalog.
@@ -94,11 +96,16 @@ func (c *Catalog) lookup(msgid string) (string, bool) {
 	c.ctxOnce.Do(func() {
 		c.anyCtx, c.norm = map[string]string{}, map[string]string{}
 		for i := len(c.layers) - 1; i >= 0; i-- { // earlier layers win
-			for k, e := range c.layers[i].mo.entries {
-				id := k
+			entries := c.layers[i].mo.entries
+			// In a fixed order (the first context by name wins), or a page would read differently
+			// after every start.
+			for _, k := range slices.Backward(sortedKeys(entries)) {
+				e, id := entries[k], k
 				if _, after, ok := strings.Cut(k, ctxSep); ok {
 					id = after
-					if e[0] != id {
+					// One or two letters are an abbreviation that only its context explains: "M" is
+					// Monday's initial in a calendar and a size in a shop.
+					if e[0] != id && utf8.RuneCountInString(id) > 2 {
 						c.anyCtx[id] = e[0]
 					}
 				}
@@ -178,6 +185,15 @@ var wsRun = regexp.MustCompile(`\s+`)
 
 func normalizeMsgid(s string) string {
 	return strings.TrimSpace(collapseWS(html.UnescapeString(s)))
+}
+
+func sortedKeys[V any](m map[string]V) []string {
+	keys := make([]string, 0, len(m))
+	for k := range m {
+		keys = append(keys, k)
+	}
+	slices.Sort(keys)
+	return keys
 }
 
 // collapseWS is spaceRun/wsRun.ReplaceAllString(s, " ") without the regexp: every run of RE2 \s

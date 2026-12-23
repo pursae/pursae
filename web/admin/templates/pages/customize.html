@@ -68,7 +68,7 @@
 	<div class="wp-full-overlay-sidebar-content" tabindex="-1">
 		<div id="customize-info" class="accordion-section customize-info">
 			<div class="accordion-section-title">
-				<span class="preview-notice">You are customizing <strong class="panel-title site-title" id="wpgo-site-title">{{.SiteName}}</strong></span>
+				<span class="preview-notice">You are customizing <strong class="panel-title site-title" id="wpgo-site-title" translate="no">{{.SiteName}}</strong></span>
 			</div>
 		</div>
 
@@ -144,7 +144,7 @@
 					{{if .MenuLocations}}<p>Your theme can display menus in {{len .MenuLocations}} location{{if gt (len .MenuLocations) 1}}s{{end}}.</p>
 					<p class="customize-control-title">Menu Locations</p>
 					{{range .MenuLocations}}{{$cur := index $.Values .Setting}}<p class="wpgo-location customize-control-nav_menu_location"><label for="_customize-input-{{.Setting}}" class="customize-control-title">{{.Name}}</label>
-					<select id="_customize-input-{{.Setting}}" data-setting="{{.Setting}}"><option value="0">&mdash; Select a Menu &mdash;</option>{{range $.Menus}}<option value="{{.ID}}"{{if eq (printf "%d" .ID) $cur}} selected="selected"{{end}}>{{.Name}}</option>{{end}}</select></p>
+					<select id="_customize-input-{{.Setting}}" data-setting="{{.Setting}}"><option value="0">&mdash; Select a Menu &mdash;</option>{{range $.Menus}}<option value="{{.ID}}"{{if eq (printf "%d" .ID) $cur}} selected="selected"{{end}} translate="no">{{.Name}}</option>{{end}}</select></p>
 					{{end}}
 					{{else}}<p>Your theme does not natively support menus.</p>{{end}}
 					<p class="wpgo-control-links"><a class="button button-secondary" href="/wp-admin/nav-menus" target="_top">Edit Menus</a></p>
@@ -174,7 +174,7 @@
 				{{range $key := list "page_on_front" "page_for_posts"}}{{$cur := index $.Values $key}}{{$label := "Posts page"}}{{if eq $key "page_on_front"}}{{$label = "Homepage"}}{{end}}
 				<li id="customize-control-{{$key}}" class="customize-control customize-control-dropdown-pages" data-control="{{$key}}"{{if ne $sof "page"}} style="display:none"{{end}}>
 					<label for="_customize-input-{{$key}}" class="customize-control-title">{{$label}}</label>
-					<select id="_customize-input-{{$key}}" data-setting="{{$key}}"><option value="0">&mdash; Select &mdash;</option>{{range $pages}}<option value="{{.ID}}"{{if eq (printf "%d" .ID) $cur}} selected="selected"{{end}}>{{.Title}}</option>{{end}}</select>
+					<select id="_customize-input-{{$key}}" data-setting="{{$key}}"><option value="0">&mdash; Select &mdash;</option>{{range $pages}}<option value="{{.ID}}"{{if eq (printf "%d" .ID) $cur}} selected="selected"{{end}} translate="no">{{.Title}}</option>{{end}}</select>
 				</li>{{end}}
 			</ul>
 

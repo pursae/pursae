@@ -224,7 +224,7 @@ func TestGolylangEndToEnd(t *testing.T) {
 		t.Fatalf("the Turkish shirt's attributes: %+v", gomlek.Attributes)
 	}
 	gid, nonce, ged := gooCatEditor(t, c, base+"/wp-admin/post?post="+itoa64(gomlek.ID)+"&action=edit")
-	sel := regexp.MustCompile(`<option value="(\d+)" selected="selected">Red</option>`).FindStringSubmatch(ged)
+	sel := regexp.MustCompile(`<option value="(\d+)" selected="selected" translate="no">Red</option>`).FindStringSubmatch(ged)
 	if sel == nil {
 		t.Fatal("the Turkish product editor drops the selected untranslated attribute term Red")
 	}

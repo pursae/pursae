@@ -3802,6 +3802,7 @@
  "Closed": "已關閉",
  "Closed: members cannot start new topics here": "已關閉：成員無法在此發表新主題",
  "Confirm your email": "確認你的電子郵件",
+ "[%s] Confirm your email": "[%s] 確認你的電子郵件",
  "Confirmed the email address.": "已確認電子郵件地址。",
  "Connect Google": "連結 Google",
  "Connect your Google account to log in with one click.": "連結你的 Google 帳號，一鍵即可登入。",

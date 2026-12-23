@@ -35,6 +35,8 @@ type gooSettingsData struct {
 	SaveText string
 	BackURL  string
 	BackText string
+	// Title and BackText are a name somebody typed (a shipping zone), which is not translated.
+	UserTitle, UserBack bool
 
 	Tax      *gooTaxGrid
 	Zones    []*gooZoneRow

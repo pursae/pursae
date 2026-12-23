@@ -44,7 +44,7 @@
 					<input type="hidden" name="_wpnonce" value="{{$.Data.BulkNonce}}" />
 					<input type="hidden" name="users[]" value="{{.ID}}" />
 					<input type="hidden" name="changeit" value="1" />
-					<label class="screen-reader-text" for="pm-role-{{.ID}}">Role for {{.DisplayName}}</label>
+					<label class="screen-reader-text" for="pm-role-{{.ID}}">Role for <span translate="no">{{.DisplayName}}</span></label>
 					{{$rn := .RoleNames}}<select name="new_role" id="pm-role-{{.ID}}" data-pm-role>{{if not $rn}}<option value="" selected>None</option>{{end}}{{range $.Data.Roles}}<option value="{{.Slug}}"{{if eq .Name $rn}} selected{{end}}>{{.Name}}</option>{{end}}</select>
 					<noscript><button type="submit" class="pm-btn">Change</button></noscript>
 				</form>

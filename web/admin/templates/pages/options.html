@@ -73,7 +73,7 @@ Anyone can register</label></fieldset></td></tr>
 
 {{define "options-writing"}}<table class="form-table" role="presentation">
 <tr><th scope="row"><label for="default_category">Default Post Category</label></th>
-<td><select name="default_category" id="default_category" class="postform">{{range .Categories}}<option class="level-{{.Depth}}" value="{{.ID}}"{{if eq .ID (settingID "default_category")}} selected="selected"{{end}}>{{repeat "&nbsp;&nbsp;&nbsp;" .Depth | safe}}{{.Name}}</option>{{end}}</select></td></tr>
+<td><select name="default_category" id="default_category" class="postform">{{range .Categories}}<option class="level-{{.Depth}}" value="{{.ID}}"{{if eq .ID (settingID "default_category")}} selected="selected"{{end}} translate="no">{{repeat "&nbsp;&nbsp;&nbsp;" .Depth | safe}}{{.Name}}</option>{{end}}</select></td></tr>
 <tr><th scope="row"><label for="default_post_format">Default Post Format</label></th>
 <td><select name="default_post_format" id="default_post_format">{{range .Formats}}<option value="{{.}}"{{if eq . (settingStr "default_post_format")}} selected="selected"{{end}}>{{if eq . "0"}}Standard{{else}}{{.}}{{end}}</option>{{end}}</select></td></tr>
 {{if settingBool "native_classic_editor"}}<tr><th scope="row">Default editor for all users</th>
@@ -92,8 +92,8 @@ Anyone can register</label></fieldset></td></tr>
 <p><label><input name="show_on_front" type="radio" value="posts" class="tog"{{if ne (settingStr "show_on_front") "page"}} checked="checked"{{end}} /> Your latest posts</label></p>
 <p><label><input name="show_on_front" type="radio" value="page" class="tog"{{if eq (settingStr "show_on_front") "page"}} checked="checked"{{end}} /> A <a href="/wp-admin/edit?post_type=page">static page</a> (select below)</label></p>
 <ul>
-	<li><label for="page_on_front">Homepage: <select name="page_on_front" id="page_on_front"><option value="0">&mdash; Select &mdash;</option>{{range .Pages}}<option class="level-0" value="{{.ID}}"{{if eq .ID (settingID "page_on_front")}} selected="selected"{{end}}>{{.Title}}</option>{{end}}</select></label></li>
-	<li><label for="page_for_posts">Posts page: <select name="page_for_posts" id="page_for_posts"><option value="0">&mdash; Select &mdash;</option>{{range .Pages}}<option class="level-0" value="{{.ID}}"{{if eq .ID (settingID "page_for_posts")}} selected="selected"{{end}}>{{.Title}}</option>{{end}}</select></label></li>
+	<li><label for="page_on_front">Homepage: <select name="page_on_front" id="page_on_front"><option value="0">&mdash; Select &mdash;</option>{{range .Pages}}<option class="level-0" value="{{.ID}}"{{if eq .ID (settingID "page_on_front")}} selected="selected"{{end}} translate="no">{{.Title}}</option>{{end}}</select></label></li>
+	<li><label for="page_for_posts">Posts page: <select name="page_for_posts" id="page_for_posts"><option value="0">&mdash; Select &mdash;</option>{{range .Pages}}<option class="level-0" value="{{.ID}}"{{if eq .ID (settingID "page_for_posts")}} selected="selected"{{end}} translate="no">{{.Title}}</option>{{end}}</select></label></li>
 </ul>
 </fieldset>
 <script {{cspNonce}}>

@@ -3802,6 +3802,7 @@
  "Closed": "Suletud",
  "Closed: members cannot start new topics here": "Suletud: liikmed ei saa siin uusi teemasid alustada",
  "Confirm your email": "Kinnita oma e-post",
+ "[%s] Confirm your email": "[%s] Kinnita oma e-post",
  "Confirmed the email address.": "E-posti aadress kinnitatud.",
  "Connect Google": "Seo Google",
  "Connect your Google account to log in with one click.": "Seo oma Google'i konto, et logida sisse ühe klõpsuga.",

@@ -30,6 +30,7 @@ type gooMethodRow struct {
 	InstanceID int64
 	MethodID   string
 	Title      string
+	OwnTitle   bool // typed by the shop: not translated
 	Desc       string
 	Enabled    bool
 	EditURL    string
@@ -101,6 +102,7 @@ func gooMethodRowOf(m *gooMethodInstance, zoneID int64) gooMethodRow {
 		EditURL: gooAdminURL("settings", "tab", "shipping", "instance_id", itoa64(m.InstanceID))}
 	if def := gooShippingMethods[m.MethodID]; def != nil {
 		r.Desc = def.Description
+		r.OwnTitle = r.Title != def.Title
 	}
 	return r
 }
@@ -156,7 +158,7 @@ func (s *Server) gooZoneView(c *gin.Context, d *gooSettingsData) {
 			return
 		}
 		ze.ID, ze.Name, ze.Rest = z.ID, z.Name, z.ID == 0
-		d.Title = z.Name
+		d.Title, d.UserTitle = z.Name, z.ID != 0
 		for _, m := range z.Methods {
 			ze.Methods = append(ze.Methods, gooMethodRowOf(m, z.ID))
 		}
@@ -309,7 +311,7 @@ func (s *Server) gooShippingMethodView(c *gin.Context, d *gooSettingsData) {
 	def := gooShippingMethods[m.MethodID]
 	zoneName := "Locations not covered by your other zones"
 	if z, err := s.gooZone(ctx, m.ZoneID); err == nil {
-		zoneName = z.Name
+		zoneName, d.UserBack = z.Name, true
 	}
 	d.Title = def.Title
 	d.BackURL, d.BackText = gooAdminURL("settings", "tab", "shipping", "zone_id", itoa64(m.ZoneID)), zoneName

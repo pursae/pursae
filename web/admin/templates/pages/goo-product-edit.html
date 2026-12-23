@@ -137,7 +137,7 @@
 			<div id="product_cat-all" class="tabs-panel">
 				<input type="hidden" name="tax_input[product_cat][]" value="0" />
 				<ul id="product_catchecklist" data-wp-lists="list:product_cat" class="categorychecklist form-no-clear">
-				{{range .Categories}}<li id="product_cat-{{.ID}}"><label class="selectit">{{repeat "&nbsp;&nbsp;&nbsp;" .Depth | safe}}<input value="{{.ID}}" type="checkbox" name="tax_input[product_cat][]" id="in-product_cat-{{.ID}}"{{if index $d.Checked .ID}} checked="checked"{{end}} /> {{.Name}}</label></li>
+				{{range .Categories}}<li id="product_cat-{{.ID}}"><label class="selectit">{{repeat "&nbsp;&nbsp;&nbsp;" .Depth | safe}}<input value="{{.ID}}" type="checkbox" name="tax_input[product_cat][]" id="in-product_cat-{{.ID}}"{{if index $d.Checked .ID}} checked="checked"{{end}} /> <span translate="no">{{.Name}}</span></label></li>
 				{{end}}</ul>
 			</div>
 			<div id="product_cat-adder" class="wp-hidden-children">
@@ -148,7 +148,7 @@
 					<label class="screen-reader-text" for="newproduct_cat_parent">Parent category:</label>
 					<select name="newproduct_cat_parent" id="newproduct_cat_parent" class="postform">
 						<option value="-1">&mdash; Parent category &mdash;</option>
-						{{range .Categories}}<option class="level-{{.Depth}}" value="{{.ID}}">{{repeat "&nbsp;&nbsp;&nbsp;" .Depth | safe}}{{.Name}}</option>{{end}}
+						{{range .Categories}}<option class="level-{{.Depth}}" value="{{.ID}}" translate="no">{{repeat "&nbsp;&nbsp;&nbsp;" .Depth | safe}}{{.Name}}</option>{{end}}
 					</select>
 					<input type="button" id="product_cat-add-submit" class="button category-add-submit" value="Add new category" />
 				</p>
@@ -166,7 +166,7 @@
 				<p class="howto" id="new-tag-product_tag-desc">Separate tags with commas</p>
 			</div>
 			{{if .PopularTags}}<p class="hide-if-no-js"><button type="button" class="button-link tagcloud-link" id="link-product_tag" aria-expanded="false">Choose from the most used tags</button></p>
-			<div id="tagcloud-product_tag" class="the-tagcloud" style="display:none">{{range .PopularTags}}<a href="#" class="goo-tag-pick" role="button">{{.Name}}</a> {{end}}</div>{{end}}
+			<div id="tagcloud-product_tag" class="the-tagcloud" style="display:none">{{range .PopularTags}}<a href="#" class="goo-tag-pick" role="button" translate="no">{{.Name}}</a> {{end}}</div>{{end}}
 		</div>
 	{{template "edit-postbox-end"}}
 

@@ -1,7 +1,7 @@
 {{define "admin/goo-reviews"}}{{template "admin-header" .}}{{with .Data}}{{$d := .}}
 <div class="wrap">
 <h1 class="wp-heading-inline">Reviews</h1>
-{{if .ProductName}}<span class="subtitle">for &#8220;{{.ProductName}}&#8221;</span>{{end}}
+{{if .ProductName}}<span class="subtitle">for &#8220;<span translate="no">{{.ProductName}}</span>&#8221;</span>{{end}}
 {{if .Search}}<span class="subtitle">Search results for: <strong>{{.Search}}</strong></span>{{end}}
 <hr class="wp-header-end">
 {{template "notices" $}}
@@ -52,7 +52,7 @@
 	{{range .Rows}}{{$r := .}}<tr id="comment-{{.ID}}" class="{{.Class}}">
 		<th scope="row" class="check-column"><label class="screen-reader-text" for="cb-select-{{.ID}}">Select review</label><input id="cb-select-{{.ID}}" type="checkbox" name="delete_comments[]" value="{{.ID}}" /></th>
 		<td class="type column-type" data-colname="Type">{{.Type}}</td>
-		<td class="author column-author" data-colname="Author"><strong><img alt="" src="{{.Avatar}}" class="avatar avatar-32 photo" height="32" width="32" loading="lazy" decoding="async" /> {{.Author}}</strong><br />
+		<td class="author column-author" data-colname="Author"><strong><img alt="" src="{{.Avatar}}" class="avatar avatar-32 photo" height="32" width="32" loading="lazy" decoding="async" /> <span translate="no">{{.Author}}</span></strong><br />
 			{{if .AuthorURL}}<a href="{{.AuthorURL}}">{{.AuthorURL}}</a><br />{{end}}
 			{{if .AuthorEmail}}<a href="mailto:{{.AuthorEmail}}">{{.AuthorEmail}}</a><br />{{end}}
 			{{if .AuthorIP}}<a href="/wp-admin/goocommerce?page=reviews&amp;s={{.AuthorIP}}">{{.AuthorIP}}</a>{{end}}
@@ -60,11 +60,11 @@
 		<td class="rating column-rating" data-colname="Rating">{{if .Rating}}<span class="goo-stars" role="img" aria-label="Rated {{.Rating}} out of 5">{{range seq 1 5}}<span class="dashicons {{if le . $r.Rating}}dashicons-star-filled{{else}}dashicons-star-empty{{end}}" aria-hidden="true"></span>{{end}}</span>{{else}}<span class="na">&ndash;</span>{{end}}</td>
 		<td class="comment column-comment has-row-actions column-primary" data-colname="Review">
 			{{if .ParentNote}}<div class="comment-author">{{.ParentNote}}</div>{{end}}
-			{{.Content}}
+			<span translate="no">{{.Content}}</span>
 			<div class="row-actions">{{.Actions}}</div>
 			<button type="button" class="toggle-row"><span class="screen-reader-text">Show more details</span></button>
 		</td>
-		<td class="response column-response" data-colname="Product">{{if .ProductName}}<div class="response-links"><a href="{{.ProductEdit}}" class="comments-edit-item-link">{{.ProductName}}</a>{{if .ProductView}} <a href="{{.ProductView}}" class="comments-view-item-link">View Product</a>{{end}}</div>{{end}}</td>
+		<td class="response column-response" data-colname="Product">{{if .ProductName}}<div class="response-links"><a href="{{.ProductEdit}}" class="comments-edit-item-link" translate="no">{{.ProductName}}</a>{{if .ProductView}} <a href="{{.ProductView}}" class="comments-view-item-link">View Product</a>{{end}}</div>{{end}}</td>
 		<td class="date column-date" data-colname="Submitted on"><div class="submitted-on">{{.Date}}</div></td>
 	</tr>
 	{{else}}<tr class="no-items"><td class="colspanchange" colspan="7">No reviews found.</td></tr>

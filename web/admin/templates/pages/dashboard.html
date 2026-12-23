@@ -121,8 +121,8 @@
 					{{range .RecentComments}}<li id="comment-{{.ID}}" class="comment even thread-even depth-1 comment-item {{.Status}}">
 						<img alt="" src="{{.Avatar}}" class="avatar avatar-50 photo" height="50" width="50" loading="lazy" decoding="async"/>
 						<div class="dashboard-comment-wrap has-row-actions has-avatar">
-							<p class="comment-meta">From <cite class="comment-author">{{if .AuthorURL}}<a href="{{.AuthorURL}}" class="url" rel="ugc external nofollow">{{.Author}}</a>{{else}}{{.Author}}{{end}}</cite> on <a href="{{.PostEditURL}}">{{.PostTitle}}</a>{{if eq .Status "unapproved"}} <span class="approve">[Pending]</span>{{end}}</p>
-							<blockquote><p>{{.Excerpt}}</p></blockquote>
+							<p class="comment-meta">From <cite class="comment-author">{{if .AuthorURL}}<a href="{{.AuthorURL}}" class="url" rel="ugc external nofollow" translate="no">{{.Author}}</a>{{else}}<span translate="no">{{.Author}}</span>{{end}}</cite> on <a href="{{.PostEditURL}}" translate="no">{{.PostTitle}}</a>{{if eq .Status "unapproved"}} <span class="approve">[Pending]</span>{{end}}</p>
+							<blockquote><p translate="no">{{.Excerpt}}</p></blockquote>
 							<p class="row-actions"><span class="edit"><a href="/wp-admin/comment?action=editcomment&amp;c={{.ID}}" aria-label="Edit this comment">Edit</a></span><span class="view"> | <a class="comment-link" href="{{.Link}}">View</a></span></p>
 						</div>
 					</li>{{end}}

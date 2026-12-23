@@ -30,7 +30,7 @@
 		<label class="screen-reader-text" for="product_cat">Filter by category</label>
 		<select name="product_cat" id="product_cat" class="dropdown_product_cat">
 			<option value="">Select a category</option>
-			{{range .Categories}}<option class="level-{{.Depth}}" value="{{.Slug}}"{{if eq .Slug $d.Cat}} selected="selected"{{end}}>{{repeat "&nbsp;&nbsp;&nbsp;" .Depth | safe}}{{.Name}} ({{.Count}})</option>{{end}}
+			{{range .Categories}}<option class="level-{{.Depth}}" value="{{.Slug}}"{{if eq .Slug $d.Cat}} selected="selected"{{end}} translate="no">{{repeat "&nbsp;&nbsp;&nbsp;" .Depth | safe}}{{.Name}} ({{.Count}})</option>{{end}}
 		</select>
 		<label class="screen-reader-text" for="dropdown_product_type">Filter by product type</label>
 		<select name="product_type" id="dropdown_product_type">
@@ -96,10 +96,10 @@
 	</tr>{{end}}
 
 {{define "goo-products-row"}}{{$d := .D}}{{$h := .D.Hidden}}{{with .R}}<tr id="post-{{.ID}}" class="{{.Classes}}">
-		<th scope="row" class="check-column">{{if .CanEdit}}<input id="cb-select-{{.ID}}" type="checkbox" name="post[]" value="{{.ID}}" /><label for="cb-select-{{.ID}}"><span class="screen-reader-text">Select {{.Name}}</span></label>{{end}}</th>
+		<th scope="row" class="check-column">{{if .CanEdit}}<input id="cb-select-{{.ID}}" type="checkbox" name="post[]" value="{{.ID}}" /><label for="cb-select-{{.ID}}"><span class="screen-reader-text">Select <span translate="no">{{.Name}}</span></span></label>{{end}}</th>
 		<td class="thumb column-thumb{{if index $h "thumb"}} hidden{{end}}" data-colname="Image"><a href="{{.EditURL}}" aria-label="Edit &#8220;{{.Name}}&#8221;">{{if .Thumb}}<img width="150" height="150" src="{{.Thumb}}" class="attachment-thumbnail size-thumbnail" alt="" decoding="async" loading="lazy" />{{else}}<span class="goo-placeholder dashicons dashicons-format-image" aria-hidden="true"></span>{{end}}</a></td>
 		<td class="name column-name has-row-actions column-primary" data-colname="Name">
-			<strong>{{if and .CanEdit (not .IsTrash)}}<a class="row-title" href="{{.EditURL}}">{{.Name}}</a>{{else}}<span>{{.Name}}</span>{{end}}{{range $i, $st := .States}}{{if eq $i 0}} &mdash; {{else}}, {{end}}<span class="post-state">{{$st}}</span>{{end}}</strong>
+			<strong>{{if and .CanEdit (not .IsTrash)}}<a class="row-title" href="{{.EditURL}}" translate="no">{{.Name}}</a>{{else}}<span translate="no">{{.Name}}</span>{{end}}{{range $i, $st := .States}}{{if eq $i 0}} &mdash; {{else}}, {{end}}<span class="post-state">{{$st}}</span>{{end}}</strong>
 			<div class="hidden" id="woocommerce_inline_{{.ID}}"><div class="sku">{{.SKU}}</div><div class="featured">{{if .Featured}}yes{{else}}no{{end}}</div><div class="product_type">{{.Type}}</div></div>
 			<div class="row-actions"><span class="id">ID: {{.ID}} | </span>{{if .IsTrash}}<span class="untrash"><a href="{{.RestoreURL}}" aria-label="Restore &#8220;{{.Name}}&#8221; from the Trash">Restore</a> | </span><span class="delete"><a href="{{.DeleteURL}}" class="submitdelete" aria-label="Delete &#8220;{{.Name}}&#8221; permanently">Delete Permanently</a></span>{{else}}{{if .CanEdit}}<span class="edit"><a href="{{.EditURL}}" aria-label="Edit &#8220;{{.Name}}&#8221;">Edit</a> | </span>{{end}}{{if .CanDelete}}<span class="trash"><a href="{{.TrashURL}}" class="submitdelete" aria-label="Move &#8220;{{.Name}}&#8221; to the Trash">Trash</a> | </span>{{end}}{{if .ViewURL}}<span class="view"><a href="{{.ViewURL}}" rel="bookmark" aria-label="{{.ViewLabel}} &#8220;{{.Name}}&#8221;">{{.ViewLabel}}</a> | </span>{{end}}<span class="duplicate"><a href="{{.DuplicateURL}}" aria-label="Make a duplicate from this product" rel="permalink">Duplicate</a></span>{{end}}</div>
 			<button type="button" class="toggle-row"><span class="screen-reader-text">Show more details</span></button>
@@ -129,7 +129,7 @@
 {{define "goo-product-bulk-edit"}}<div id="bulk-edit" class="inline-edit-row bulk-edit-row bulk-edit-row-post bulk-edit-product goo-bulk-edit">
 <fieldset class="inline-edit-col-left"><legend class="inline-edit-legend">Bulk Edit</legend>
 	<div class="inline-edit-col"><div id="bulk-title-div"><ul id="bulk-titles-list">
-		{{range .BulkEdit}}<li class="ntdelitem"><input type="hidden" name="post[]" value="{{.ID}}" />{{.Name}}</li>{{end}}
+		{{range .BulkEdit}}<li class="ntdelitem"><input type="hidden" name="post[]" value="{{.ID}}" /><span translate="no">{{.Name}}</span></li>{{end}}
 	</ul></div></div>
 </fieldset>
 <fieldset class="inline-edit-col-right"><div class="inline-edit-col">
@@ -155,7 +155,7 @@
 		<option value="">&mdash; No change &mdash;</option><option value="1">Change to:</option>
 	</select></span></label><label class="change-input"><input type="text" name="_weight" class="text weight" placeholder="0" value="" /></label></div>
 	<label class="alignleft"><span class="title">Shipping class</span><span class="input-text-wrap"><select class="shipping_class" name="_shipping_class">
-		<option value="">&mdash; No change &mdash;</option><option value="_no_shipping_class">No shipping class</option>{{range .ShipClasses}}<option value="{{.ID}}">{{.Name}}</option>{{end}}
+		<option value="">&mdash; No change &mdash;</option><option value="_no_shipping_class">No shipping class</option>{{range .ShipClasses}}<option value="{{.ID}}" translate="no">{{.Name}}</option>{{end}}
 	</select></span></label>
 	<label class="alignleft"><span class="title">Visibility</span><span class="input-text-wrap"><select class="visibility" name="_visibility">
 		<option value="">&mdash; No change &mdash;</option><option value="visible">Catalog &amp; search</option><option value="catalog">Catalog</option><option value="search">Search</option><option value="hidden">Hidden</option>

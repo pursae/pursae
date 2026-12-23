@@ -305,10 +305,10 @@ document.querySelectorAll('.pll-configure-link').forEach(function(a){
 <tbody id="the-list">
 {{range .Rows}}<tr>
 	<th scope="row" class="check-column">{{if .Deletable}}<input type="checkbox" name="strings[]" value="{{.Key}}" id="cb-string-{{.Index}}" /><label for="cb-string-{{.Index}}"><span class="screen-reader-text">Select {{.Name}}</span></label>{{else}}<input type="checkbox" disabled="disabled" />{{end}}</th>
-	<td class="string column-string column-primary" data-colname="String">{{.String}}<input type="hidden" name="original[{{.Index}}]" value="{{.Key}}" /><button type="button" class="toggle-row"><span class="screen-reader-text">Show more details</span></button></td>
+	<td class="string column-string column-primary" data-colname="String"><span translate="no">{{.String}}</span><input type="hidden" name="original[{{.Index}}]" value="{{.Key}}" /><button type="button" class="toggle-row"><span class="screen-reader-text">Show more details</span></button></td>
 	<td class="name column-name" data-colname="Name">{{.Name}}</td>
 	<td class="context column-context" data-colname="Group">{{.Group}}</td>
-	<td class="translations column-translations" data-colname="Translations">{{$i := .Index}}{{$ml := .Multiline}}{{$nomt := eq .Group "URL slugs"}}{{range .Translations}}<div class="translation"><label for="pll-tr-{{.Lang.Slug}}-{{$i}}">{{.Lang.FlagHTML}} {{.Lang.Name}}</label>{{if $ml}}<textarea name="translation[{{.Lang.Slug}}][{{$i}}]" id="pll-tr-{{.Lang.Slug}}-{{$i}}" rows="3"{{if $nomt}} data-pll-no-mt="1"{{end}}>{{.Value}}</textarea>{{else}}<input type="text" name="translation[{{.Lang.Slug}}][{{$i}}]" id="pll-tr-{{.Lang.Slug}}-{{$i}}" value="{{.Value}}"{{if $nomt}} data-pll-no-mt="1"{{end}} />{{end}}{{if and $d.MT.Enabled (not $nomt)}}<button type="button" class="button-link pll-mt-suggest" data-lang="{{.Lang.Slug}}" data-index="{{$i}}">Suggest<span class="screen-reader-text"> a machine translation in {{.Lang.Name}}</span></button>{{end}}</div>{{end}}</td>
+	<td class="translations column-translations" data-colname="Translations">{{$i := .Index}}{{$ml := .Multiline}}{{$nomt := eq .Group "URL slugs"}}{{range .Translations}}<div class="translation"><label for="pll-tr-{{.Lang.Slug}}-{{$i}}" translate="no">{{.Lang.FlagHTML}} {{.Lang.Name}}</label>{{if $ml}}<textarea name="translation[{{.Lang.Slug}}][{{$i}}]" id="pll-tr-{{.Lang.Slug}}-{{$i}}" rows="3"{{if $nomt}} data-pll-no-mt="1"{{end}}>{{.Value}}</textarea>{{else}}<input type="text" name="translation[{{.Lang.Slug}}][{{$i}}]" id="pll-tr-{{.Lang.Slug}}-{{$i}}" value="{{.Value}}"{{if $nomt}} data-pll-no-mt="1"{{end}} />{{end}}{{if and $d.MT.Enabled (not $nomt)}}<button type="button" class="button-link pll-mt-suggest" data-lang="{{.Lang.Slug}}" data-index="{{$i}}">Suggest<span class="screen-reader-text"> a machine translation in <span translate="no">{{.Lang.Name}}</span></span></button>{{end}}</div>{{end}}</td>
 </tr>{{else}}<tr class="no-items"><td class="colspanchange" colspan="5">No string translation found.</td></tr>{{end}}
 </tbody>
 </table>
@@ -465,7 +465,7 @@ html, body { height: 100%; margin: 0; overflow: hidden; background: #f0f0f1; }
 	</header>
 	<div class="pll-v-scroll">
 		<div id="pll-v-loading" class="pll-v-notice"><p>Loading the page&hellip;</p></div>
-		<div id="pll-v-default" class="pll-v-notice is-warning pll-v-hidden"><p>This page is in the default language ({{.DefaultLangName}}): its texts are the originals. Open a translation of the page to translate it.</p><div class="pll-v-langs" id="pll-v-alts"></div></div>
+		<div id="pll-v-default" class="pll-v-notice is-warning pll-v-hidden"><p>This page is in the default language (<span translate="no">{{.DefaultLangName}}</span>): its texts are the originals. Open a translation of the page to translate it.</p><div class="pll-v-langs" id="pll-v-alts"></div></div>
 		<div id="pll-v-help" class="pll-v-notice pll-v-hidden"><p>Click a text, an image or a post on the page to translate it. Shift+click follows a link.</p></div>
 
 		<div id="pll-v-editor" class="pll-v-box pll-v-hidden" aria-live="polite">
@@ -487,7 +487,7 @@ html, body { height: 100%; margin: 0; overflow: hidden; background: #f0f0f1; }
 			{{if .Media}}
 			<p class="description">Alternative text in the default language:</p>
 			<div class="pll-v-original" id="pll-v-img-base"></div>
-			<p><label for="pll-v-img-alt"><strong>Alternative text in <span class="pll-v-langname">{{.Lang.Name}}</span></strong></label>
+			<p><label for="pll-v-img-alt"><strong>Alternative text in <span class="pll-v-langname" translate="no">{{.Lang.Name}}</span></strong></label>
 			<textarea id="pll-v-img-alt" lang="{{.Lang.W3C}}"{{if .Lang.RTL}} dir="rtl"{{end}}></textarea></p>
 			<p class="description">Leave it empty to use the default language text.</p>
 			<div class="pll-v-actions">

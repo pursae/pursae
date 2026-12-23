@@ -291,7 +291,7 @@
 <tr><th scope="row">Mailer</th><td>
 <div class="wpms-mailers" role="radiogroup" aria-label="Mailer">
 {{range .Conn.Mailers}}<label class="wpms-mailer-tile{{if .Selected}} is-selected{{end}}"><input type="radio" name="mailer" value="{{.Slug}}"{{if .Selected}} checked{{end}}{{if and $d.Conn.Primary (index $d.Locked "mail.mailer")}} disabled{{end}} />
-<span class="wpms-swatch" style="background:{{.Color}}">{{slice .Title 0 1}}</span>{{.Title}}{{if .Recommended}}<span class="wpms-badge">Recommended</span>{{end}}</label>{{end}}
+<span class="wpms-swatch" style="background:{{.Color}}" translate="no">{{slice .Title 0 1}}</span>{{.Title}}{{if .Recommended}}<span class="wpms-badge">Recommended</span>{{end}}</label>{{end}}
 </div>
 {{if and .Conn.Primary (index .Locked "mail.mailer")}}<p class="description">The value of this field was set using a constant ({{index .Locked "mail.mailer"}}).</p>{{end}}
 </td></tr>
@@ -511,7 +511,7 @@
 <h2>Choose Your SMTP Mailer</h2>
 <p>Which mailer would you like to use to send emails? Not sure which one to choose? SendLayer, SMTP.com and Brevo are our recommended mailers.</p>
 <div class="wpms-mailers">{{range .WizardMailers}}<label class="wpms-mailer-tile{{if .Selected}} is-selected{{end}}"><input type="radio" name="mailer" value="{{.Slug}}"{{if .Selected}} checked{{end}} />
-<span class="wpms-swatch" style="background:{{.Color}}">{{slice .Title 0 1}}</span>{{.Title}}{{if .Recommended}}<span class="wpms-badge">Recommended</span>{{end}}</label>{{end}}</div>
+<span class="wpms-swatch" style="background:{{.Color}}" translate="no">{{slice .Title 0 1}}</span>{{.Title}}{{if .Recommended}}<span class="wpms-badge">Recommended</span>{{end}}</label>{{end}}</div>
 <p class="submit"><input type="submit" class="button button-primary" value="Save and Continue &rarr;" /> <a href="/wp-admin/admin?page=wp-mail-smtp-setup-wizard&amp;step=welcome">&larr; Previous Step</a></p>
 </form>
 {{end}}

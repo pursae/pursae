@@ -924,6 +924,7 @@ func (s *Server) gooTermLink(ctx context.Context, t *store.Term) string {
 }
 
 func (s *Server) gooTermLinkIn(ctx context.Context, t *store.Term) string {
+	noteUserNames(ctx, t.Name)
 	lb := s.links(ctx)
 	switch {
 	case t.Taxonomy == "product_cat":
@@ -1180,16 +1181,18 @@ func (s *Server) gooImageURLOf(ctx context.Context, a *store.Attachment, size st
 }
 
 // gooFrontFormatAddress is WC_Countries::get_formatted_address() in the default format.
-func gooFrontFormatAddress(a map[string]string) string {
+func gooFrontFormatAddress(ctx context.Context, a map[string]string) string {
 	if len(a) == 0 {
 		return ""
 	}
 	var lines []string
 	if n := strings.TrimSpace(a["first_name"] + " " + a["last_name"]); n != "" {
+		noteUserNames(ctx, n)
 		lines = append(lines, gooEsc(n))
 	}
 	for _, k := range []string{"company", "address_1", "address_2", "city"} {
 		if v := strings.TrimSpace(a[k]); v != "" {
+			noteUserNames(ctx, v)
 			lines = append(lines, gooEsc(v))
 		}
 	}

@@ -315,7 +315,7 @@ func (s *Server) gooAdminAnalytics(c *gin.Context) {
 				items += int(r.qty)
 				sales += r.amt
 				orders += r.orders
-				tbl.add([]template.HTML{gooH(r.name), gooH(sku), gooH(strconv.Itoa(int(r.qty))), s.gooPrice(r.amt), gooH(strconv.Itoa(r.orders)), gooH(status), gooH(stock)},
+				tbl.add([]template.HTML{gooUserH(r.name), gooH(sku), gooH(strconv.Itoa(int(r.qty))), s.gooPrice(r.amt), gooH(strconv.Itoa(r.orders)), gooH(status), gooH(stock)},
 					[]string{r.name, sku, strconv.Itoa(int(r.qty)), s.gooFmtDec(r.amt), strconv.Itoa(r.orders), status, stock})
 			}
 		}
@@ -368,7 +368,7 @@ func (s *Server) gooAdminAnalytics(c *gin.Context) {
 			net := o.Total - o.TotalTax - o.ShippingTotal - refunded[o.ID]
 			name := o.BillingName()
 			tbl.add([]template.HTML{gooH(o.DateCreated.In(s.loc()).Format("January 2, 2006")), template.HTML(`<a href="` + gooAdminURL("orders", "action", "edit", "id", itoa64(o.ID)) + `">` + o.Number() + `</a>`),
-				gooH(gooStatusLabel(o.Status)), gooH(name), gooH(typ), gooH(strings.Join(products, ", ")), gooH(strconv.Itoa(o.ItemCount())), gooH(strings.Join(coupons, ", ")), s.gooPriceIn(net, o.Currency)},
+				gooH(gooStatusLabel(o.Status)), gooUserH(name), gooH(typ), gooUserH(strings.Join(products, ", ")), gooH(strconv.Itoa(o.ItemCount())), gooH(strings.Join(coupons, ", ")), s.gooPriceIn(net, o.Currency)},
 				[]string{o.DateCreated.In(s.loc()).Format("2006-01-02"), o.Number(), gooStatusLabel(o.Status), name, typ, strings.Join(products, ", "), strconv.Itoa(o.ItemCount()), strings.Join(coupons, ", "), s.gooFmtDec(net)})
 		}
 		d.Cards = []gooCard{count("orders_count", "Orders", cur.Orders, prev.Orders, ""), money("net_revenue", "Net sales", cur.NetSales, prev.NetSales, ""),
@@ -395,7 +395,7 @@ func (s *Server) gooAdminAnalytics(c *gin.Context) {
 				if rows.Scan(&name, &qty, &amt, &prods, &orders) == nil {
 					items += int(qty)
 					sales += amt
-					tbl.add([]template.HTML{gooH(name), gooH(strconv.Itoa(int(qty))), s.gooPrice(amt), gooH(strconv.Itoa(prods)), gooH(strconv.Itoa(orders))},
+					tbl.add([]template.HTML{gooUserH(name), gooH(strconv.Itoa(int(qty))), s.gooPrice(amt), gooH(strconv.Itoa(prods)), gooH(strconv.Itoa(orders))},
 						[]string{name, strconv.Itoa(int(qty)), s.gooFmtDec(amt), strconv.Itoa(prods), strconv.Itoa(orders)})
 				}
 			}
@@ -495,7 +495,7 @@ func (s *Server) gooAdminAnalytics(c *gin.Context) {
 					}
 				}
 				downloads += r.n
-				tbl.add([]template.HTML{gooH(r.at.In(s.loc()).Format("January 2, 2006")), gooH(title), gooH(file), template.HTML(`<a href="` + gooAdminURL("orders", "action", "edit", "id", itoa64(r.order)) + `">` + itoa64(r.order) + `</a>`), gooH(r.user), gooH(strconv.Itoa(r.n))},
+				tbl.add([]template.HTML{gooH(r.at.In(s.loc()).Format("January 2, 2006")), gooUserH(title), gooUserH(file), template.HTML(`<a href="` + gooAdminURL("orders", "action", "edit", "id", itoa64(r.order)) + `">` + itoa64(r.order) + `</a>`), gooH(r.user), gooH(strconv.Itoa(r.n))},
 					[]string{r.at.In(s.loc()).Format("2006-01-02"), title, file, itoa64(r.order), r.user, strconv.Itoa(r.n)})
 			}
 		}
@@ -523,7 +523,7 @@ func (s *Server) gooAdminAnalytics(c *gin.Context) {
 				}
 				counts[st]++
 				label := map[string]string{"instock": "In stock", "outofstock": "Out of stock", "onbackorder": "On backorder"}[st]
-				tbl.add([]template.HTML{template.HTML(`<a href="/wp-admin/post?post=` + itoa64(id) + `&amp;action=edit">` + template.HTMLEscapeString(title) + `</a>`), gooH(sku), gooH(label), gooH(stock)},
+				tbl.add([]template.HTML{template.HTML(`<a href="/wp-admin/post?post=` + itoa64(id) + `&amp;action=edit" translate="no">` + template.HTMLEscapeString(title) + `</a>`), gooH(sku), gooH(label), gooH(stock)},
 					[]string{title, sku, label, stock})
 			}
 			rows.Close()
@@ -552,7 +552,7 @@ func (s *Server) gooAdminAnalytics(c *gin.Context) {
 				reg = r.Registered.In(s.loc()).Format("January 2, 2006")
 			}
 			region := gooStateName(r.Country, r.Region)
-			tbl.add([]template.HTML{gooH(r.Name), gooH(r.Username), gooH(last), gooH(reg), gooH(r.Email), gooH(strconv.Itoa(r.Orders)), s.gooPrice(r.Spend), s.gooPrice(r.AOV),
+			tbl.add([]template.HTML{gooUserH(r.Name), gooUserH(r.Username), gooH(last), gooH(reg), gooH(r.Email), gooH(strconv.Itoa(r.Orders)), s.gooPrice(r.Spend), s.gooPrice(r.AOV),
 				gooH(gooCountryName(r.Country)), gooH(r.City), gooH(region), gooH(r.Postcode)},
 				[]string{r.Name, r.Username, last, reg, r.Email, strconv.Itoa(r.Orders), s.gooFmtDec(r.Spend), s.gooFmtDec(r.AOV), gooCountryName(r.Country), r.City, region, r.Postcode})
 		}
@@ -584,6 +584,11 @@ func (s *Server) gooAdminAnalytics(c *gin.Context) {
 
 func gooH(v string) template.HTML { return template.HTML(template.HTMLEscapeString(v)) }
 
+// gooUserH is gooH for text somebody typed (a product, a category, a customer): never translated.
+func gooUserH(v string) template.HTML {
+	return template.HTML(`<span translate="no">` + template.HTMLEscapeString(v) + `</span>`)
+}
+
 // gooLeaderboards are the Overview's top products, categories, coupons and customers.
 func (s *Server) gooLeaderboards(ctx context.Context, from, to time.Time) []gooLeader {
 	var out []gooLeader
@@ -595,7 +600,7 @@ func (s *Server) gooLeaderboards(ctx context.Context, from, to time.Time) []gooL
 				var name string
 				var n, amt float64
 				if rows.Scan(&name, &n, &amt) == nil {
-					lb.Rows = append(lb.Rows, []template.HTML{gooH(name), gooH(strconv.Itoa(int(n))), s.gooPrice(amt)})
+					lb.Rows = append(lb.Rows, []template.HTML{gooUserH(name), gooH(strconv.Itoa(int(n))), s.gooPrice(amt)})
 				}
 			}
 			rows.Close()
@@ -614,7 +619,7 @@ func (s *Server) gooLeaderboards(ctx context.Context, from, to time.Time) []gooL
 			var name string
 			var n, amt float64
 			if rows.Scan(&name, &n, &amt) == nil {
-				lb.Rows = append(lb.Rows, []template.HTML{gooH(name), gooH(strconv.Itoa(int(n))), s.gooPrice(amt)})
+				lb.Rows = append(lb.Rows, []template.HTML{gooUserH(name), gooH(strconv.Itoa(int(n))), s.gooPrice(amt)})
 			}
 		}
 		rows.Close()
@@ -631,7 +636,7 @@ func (s *Server) gooLeaderboards(ctx context.Context, from, to time.Time) []gooL
 			var name string
 			var n, amt float64
 			if rows.Scan(&name, &n, &amt) == nil {
-				lb.Rows = append(lb.Rows, []template.HTML{gooH(name), gooH(strconv.Itoa(int(n))), s.gooPrice(amt)})
+				lb.Rows = append(lb.Rows, []template.HTML{gooUserH(name), gooH(strconv.Itoa(int(n))), s.gooPrice(amt)})
 			}
 		}
 		rows.Close()

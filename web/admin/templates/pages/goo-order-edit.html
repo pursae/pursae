@@ -75,11 +75,11 @@
 <tbody id="order_line_items">
 {{range .Lines}}<tr class="item" data-order_item_id="{{.ID}}">
 <td class="thumb"><div class="wc-order-item-thumbnail">{{.Thumb}}</div></td>
-<td class="name" data-sort-value="{{.Name}}">{{if .ProductURL}}<a href="{{.ProductURL}}" class="wc-order-item-name">{{.Name}}</a>{{else}}<div class="wc-order-item-name">{{.Name}}</div>{{end}}
+<td class="name" data-sort-value="{{.Name}}">{{if .ProductURL}}<a href="{{.ProductURL}}" class="wc-order-item-name" translate="no">{{.Name}}</a>{{else}}<div class="wc-order-item-name" translate="no">{{.Name}}</div>{{end}}
 {{if .SKU}}<div class="wc-order-item-sku"><strong>SKU:</strong> {{.SKU}}</div>{{end}}
 {{if .VariationID}}<div class="wc-order-item-variation"><strong>Variation ID:</strong> {{.VariationID}}</div>{{end}}
 <input type="hidden" class="order_item_id" name="order_item_id[]" value="{{.ID}}">
-<div class="view">{{if .Meta}}<table cellspacing="0" class="display_meta">{{range .Meta}}<tr><th>{{.Key}}:</th><td><p>{{if contains .Value "/goocommerce_uploads/"}}<a href="{{.Value}}" target="_blank" rel="noopener noreferrer">{{.Value}}</a>{{else}}{{.Value}}{{end}}</p></td></tr>{{end}}</table>{{end}}</div></td>
+<div class="view">{{if .Meta}}<table cellspacing="0" class="display_meta">{{range .Meta}}<tr><th translate="no">{{.Key}}:</th><td><p>{{if contains .Value "/goocommerce_uploads/"}}<a href="{{.Value}}" target="_blank" rel="noopener noreferrer" translate="no">{{.Value}}</a>{{else}}<span translate="no">{{.Value}}</span>{{end}}</p></td></tr>{{end}}</table>{{end}}</div></td>
 <td class="item_cost" width="1%"><div class="view">{{.Cost}}</div></td>
 <td class="quantity" width="1%"><div class="view"><small class="times">&times;</small> {{.Qty}}{{if .RefundedQty}} <small class="refunded">-{{.RefundedQty}}</small>{{end}}</div>
 <div class="edit" style="display:none"><input type="number" step="1" min="0" autocomplete="off" name="order_item_qty[{{.ID}}]" placeholder="0" value="{{.Qty}}" data-qty="{{.Qty}}" size="4" class="quantity"><input type="hidden" name="order_item_scaled[{{.ID}}]" value="" class="line_scaled"></div>
@@ -100,7 +100,7 @@
 <tbody id="order_fee_line_items">
 {{range .Fees}}<tr class="fee" data-order_item_id="{{.ID}}">
 <td class="thumb"><div></div></td>
-<td class="name"><div class="view">{{.Name}}</div><div class="edit" style="display:none"><input type="text" placeholder="Fee name" name="order_item_name[{{.ID}}]" value="{{.Name}}"><input type="hidden" class="order_item_id" name="order_item_id[]" value="{{.ID}}"></div></td>
+<td class="name"><div class="view" translate="no">{{.Name}}</div><div class="edit" style="display:none"><input type="text" placeholder="Fee name" name="order_item_name[{{.ID}}]" value="{{.Name}}"><input type="hidden" class="order_item_id" name="order_item_id[]" value="{{.ID}}"></div></td>
 <td class="item_cost" width="1%">&nbsp;</td><td class="quantity" width="1%">&nbsp;</td>
 <td class="line_cost" width="1%"><div class="view">{{.TotalFmt}}{{if .RefundedAmt}}<small class="refunded">{{.RefundedAmt}}</small>{{end}}</div>
 <div class="edit" style="display:none"><input type="text" name="line_total[{{.ID}}]" placeholder="0" value="{{.Total}}" class="line_total wc_input_price"></div>
@@ -114,7 +114,7 @@
 <tbody id="order_shipping_line_items">
 {{range .Shipping}}<tr class="shipping" data-order_item_id="{{.ID}}">
 <td class="thumb"><div></div></td>
-<td class="name"><div class="view">{{.Name}}</div>
+<td class="name"><div class="view" translate="no">{{.Name}}</div>
 <div class="edit" style="display:none"><input type="hidden" name="order_item_id[]" value="{{.ID}}"><input type="text" class="shipping_method_name" placeholder="Shipping name" name="shipping_method_title[{{.ID}}]" value="{{.Name}}">
 <select class="shipping_method" name="shipping_method[{{.ID}}]">{{template "goo-store-options" (dict "Opts" .Methods "Sel" .MethodID)}}</select></div>
 <div class="view">{{if .Meta}}<table cellspacing="0" class="display_meta">{{range .Meta}}<tr><th>{{.Key}}:</th><td><p>{{kses .Value}}</p></td></tr>{{end}}</table>{{end}}</div></td>

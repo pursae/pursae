@@ -1,6 +1,6 @@
 {{define "admin/revision"}}{{template "admin-header" .}}{{with .Data}}
 <div class="wrap">
-<h1 class="long-header">Compare Revisions of &#8220;<a href="{{.EditURL}}">{{.Title}}</a>&#8221;</h1>
+<h1 class="long-header">Compare Revisions of &#8220;<a href="{{.EditURL}}" translate="no">{{.Title}}</a>&#8221;</h1>
 <p><a href="{{.EditURL}}">&larr; Go to editor</a></p>
 <div class="revisions">
 	<div class="revisions-control-frame">
@@ -24,7 +24,7 @@
 						{{if .From.Missing}}<span class="author-card"><div class="author-info"><span class="byline">No earlier revision</span></div></span>{{else}}<span class="author-card">
 							{{.From.Avatar}}
 							<div class="author-info">
-								<span class="byline">{{if .From.Current}}Current Revision by{{else}}Revision by{{end}} <span class="author-name">{{.From.Author}}</span></span>
+								<span class="byline">{{if .From.Current}}Current Revision by{{else}}Revision by{{end}} <span class="author-name" translate="no">{{.From.Author}}</span></span>
 								<span class="time-ago">{{.From.TimeAgo}}</span>
 								<span class="date">({{.From.Date}})</span>
 							</div>
@@ -37,7 +37,7 @@
 						<span class="author-card">
 							{{.To.Avatar}}
 							<div class="author-info">
-								<span class="byline">{{if .To.Current}}Current Revision by{{else}}Revision by{{end}} <span class="author-name">{{.To.Author}}</span></span>
+								<span class="byline">{{if .To.Current}}Current Revision by{{else}}Revision by{{end}} <span class="author-name" translate="no">{{.To.Author}}</span></span>
 								<span class="time-ago">{{.To.TimeAgo}}</span>
 								<span class="date">({{.To.Date}})</span>
 							</div>

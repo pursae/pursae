@@ -35,7 +35,7 @@
 <tbody id="the-list" data-wp-lists="list:user">
 {{range .Rows}}
 <tr id="user-{{.ID}}">
-	<th scope="row" class="check-column">{{if not .IsSelf}}<input type="checkbox" name="users[]" id="user_{{.ID}}" value="{{.ID}}" /><label for="user_{{.ID}}"><span class="screen-reader-text">Select {{.Login}}</span></label>{{end}}</th>
+	<th scope="row" class="check-column">{{if not .IsSelf}}<input type="checkbox" name="users[]" id="user_{{.ID}}" value="{{.ID}}" /><label for="user_{{.ID}}"><span class="screen-reader-text">Select <span translate="no">{{.Login}}</span></span></label>{{end}}</th>
 	<td class="username column-username has-row-actions column-primary" data-colname="Username">{{.Avatar}} <strong><a href="{{.EditURL}}" translate="no">{{.Login}}</a></strong><br />
 		<div class="row-actions"><span class="edit"><a href="{{.EditURL}}">Edit</a></span>{{if .DeleteURL}} | <span class="delete"><a class="submitdelete" href="{{.DeleteURL}}">Delete</a></span>{{end}}{{if .ResetURL}} | <span class="resetpassword"><a class="resetpassword" href="{{.ResetURL}}">Send password reset</a></span>{{end}}</div>
 		<button type="button" class="toggle-row"><span class="screen-reader-text">Show more details</span></button></td>
@@ -115,13 +115,13 @@
 <div class="wrap">
 <h1>Delete Users</h1>
 <p>You have specified {{if gt (len .Targets) 1}}these users{{else}}this user{{end}} for deletion:</p>
-<ul>{{range .Targets}}<li>ID #{{.ID}}: {{.Login}}<input type="hidden" name="users[]" value="{{.ID}}" /></li>{{end}}</ul>
+<ul>{{range .Targets}}<li>ID #{{.ID}}: <span translate="no">{{.Login}}</span><input type="hidden" name="users[]" value="{{.ID}}" /></li>{{end}}</ul>
 {{if .HasPosts}}
 <fieldset><p><legend>What should be done with content owned by this user?</legend></p>
 <ul style="list-style:none;">
 	<li><input type="radio" id="delete_option0" name="delete_option" value="delete" /> <label for="delete_option0">Delete all content.</label></li>
 	<li><input type="radio" id="delete_option1" name="delete_option" value="reassign" checked="checked" /> <label for="delete_option1">Attribute all content to:</label>
-	<select name="reassign_user" id="reassign_user">{{range .Others}}<option value="{{.ID}}">{{.DisplayName}} ({{.Login}})</option>{{end}}</select></li>
+	<select name="reassign_user" id="reassign_user">{{range .Others}}<option value="{{.ID}}" translate="no">{{.DisplayName}} ({{.Login}})</option>{{end}}</select></li>
 </ul></fieldset>
 {{end}}
 <p class="submit"><input type="submit" name="submit" id="submit" class="button button-primary" value="Confirm Deletion" /></p>

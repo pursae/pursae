@@ -3802,6 +3802,7 @@
  "Closed": "Затворено",
  "Closed: members cannot start new topics here": "Затворено: членовите не можат да започнуваат нови теми тука",
  "Confirm your email": "Потврдете ја вашата е-пошта",
+ "[%s] Confirm your email": "[%s] Потврдете ја вашата е-пошта",
  "Confirmed the email address.": "Адресата на е-пошта е потврдена.",
  "Connect Google": "Поврзи Google",
  "Connect your Google account to log in with one click.": "Поврзете ја вашата Google сметка за да се најавувате со еден клик.",

@@ -165,7 +165,7 @@
 			<div id="category-all" class="tabs-panel">
 				<input type="hidden" name="post_category[]" value="0" />
 				<ul id="categorychecklist" data-wp-lists="list:category" class="categorychecklist form-no-clear">
-				{{range .Categories}}<li id="category-{{.ID}}"><label class="selectit">{{repeat "&nbsp;&nbsp;&nbsp;" .Depth | safe}}<input value="{{.ID}}" type="checkbox" name="post_category[]" id="in-category-{{.ID}}"{{if index $.Data.Checked .ID}} checked="checked"{{end}} /> {{.Name}}</label></li>
+				{{range .Categories}}<li id="category-{{.ID}}"><label class="selectit">{{repeat "&nbsp;&nbsp;&nbsp;" .Depth | safe}}<input value="{{.ID}}" type="checkbox" name="post_category[]" id="in-category-{{.ID}}"{{if index $.Data.Checked .ID}} checked="checked"{{end}} /> <span translate="no">{{.Name}}</span></label></li>
 				{{end}}</ul>
 			</div>
 			<div id="category-adder" class="wp-hidden-children"><a href="/wp-admin/edit-tags?taxonomy=category" class="taxonomy-add-new">+ Add New Category</a></div>
@@ -191,7 +191,7 @@
 		<p class="post-attributes-label-wrapper parent-id-label-wrapper"><label class="post-attributes-label" for="parent_id">Parent</label></p>
 		<select name="parent_id" id="parent_id">
 			<option value="">(no parent)</option>
-			{{range .Pages}}<option class="level-0" value="{{.ID}}"{{if eq .ID $p.ParentID}} selected="selected"{{end}}>{{if .Title}}{{.Title}}{{else}}(no title){{end}}</option>{{end}}
+			{{range .Pages}}<option class="level-0" value="{{.ID}}"{{if eq .ID $p.ParentID}} selected="selected"{{end}}{{if .Title}} translate="no"{{end}}>{{if .Title}}{{.Title}}{{else}}(no title){{end}}</option>{{end}}
 		</select>
 		{{if and .Templates (ne $p.ID (settingID "page_for_posts"))}}<p class="post-attributes-label-wrapper page-template-label-wrapper"><label class="post-attributes-label" for="page_template">Template</label></p>
 		<select name="page_template" id="page_template">

@@ -26,7 +26,7 @@
 <h2>Popular products</h2>
 <table class="wp-list-table widefat fixed striped">
 <thead><tr><th scope="col" class="column-primary">Product</th><th scope="col">Price</th><th scope="col">In wishlists</th><th scope="col">Quantity</th></tr></thead>
-<tbody>{{range .Popular}}<tr><td class="column-primary"><a href="{{.Edit}}">{{.Name}}</a></td><td>{{.Price}}</td><td>{{.Lists}}</td><td>{{.Total}}</td></tr>
+<tbody>{{range .Popular}}<tr><td class="column-primary"><a href="{{.Edit}}" translate="no">{{.Name}}</a></td><td>{{.Price}}</td><td>{{.Lists}}</td><td>{{.Total}}</td></tr>
 {{else}}<tr class="no-items"><td colspan="4">No products have been added to wishlists yet.</td></tr>{{end}}</tbody>
 </table>
 </div>
@@ -34,7 +34,7 @@
 <h2>Recent wishlists</h2>
 <table class="wp-list-table widefat fixed striped">
 <thead><tr><th scope="col" class="column-primary">Wishlist</th><th scope="col">Owner</th><th scope="col">Privacy</th><th scope="col">Items</th><th scope="col">Created</th></tr></thead>
-<tbody>{{range .Recent}}<tr><td class="column-primary">{{if .Share}}<a href="{{.Share}}" target="_blank" rel="noopener">{{.Title}}</a>{{else}}{{.Title}}{{end}}</td><td>{{.Owner}}</td><td>{{.Privacy}}</td><td>{{.Count}}</td><td>{{.Created.Format "2006-01-02"}}</td></tr>
+<tbody>{{range .Recent}}<tr><td class="column-primary">{{if .Share}}<a href="{{.Share}}" target="_blank" rel="noopener" translate="no">{{.Title}}</a>{{else}}<span translate="no">{{.Title}}</span>{{end}}</td><td>{{.Owner}}</td><td>{{.Privacy}}</td><td>{{.Count}}</td><td>{{.Created.Format "2006-01-02"}}</td></tr>
 {{else}}<tr class="no-items"><td colspan="5">No wishlists yet.</td></tr>{{end}}</tbody>
 </table>
 </div>

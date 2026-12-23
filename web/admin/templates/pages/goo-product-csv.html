@@ -34,7 +34,7 @@
 					<tr>
 						<th scope="row"><label for="woocommerce-exporter-category">Which product category should be exported?</label></th>
 						<td><select id="woocommerce-exporter-category" class="woocommerce-exporter-category wc-enhanced-select" name="export_category[]" style="width:100%;" multiple data-placeholder="Export all categories">
-							{{range .Categories}}<option value="{{.Slug}}">{{repeat "&nbsp;&nbsp;&nbsp;" .Depth | safe}}{{.Name}}</option>{{end}}
+							{{range .Categories}}<option value="{{.Slug}}" translate="no">{{repeat "&nbsp;&nbsp;&nbsp;" .Depth | safe}}{{.Name}}</option>{{end}}
 						</select></td>
 					</tr>
 					<tr>

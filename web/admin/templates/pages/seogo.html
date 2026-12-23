@@ -63,9 +63,9 @@
 <tr><th scope="row">This site represents</th><td><fieldset>
 	<label><input type="radio" name="kg_type" value="organization"{{if ne .Opts.KGType "person"}} checked{{end}} /> An organization</label><br />
 	<label><input type="radio" name="kg_type" value="person"{{if eq .Opts.KGType "person"}} checked{{end}} /> A person</label></fieldset></td></tr>
-<tr><th scope="row"><label for="kg_name">Organization name</label></th><td><input name="kg_name" id="kg_name" type="text" class="regular-text" value="{{.Opts.KGName}}" placeholder="{{settingStr "blogname"}}" /></td></tr>
+<tr><th scope="row"><label for="kg_name">Organization name</label></th><td><input name="kg_name" id="kg_name" type="text" class="regular-text" value="{{.Opts.KGName}}" placeholder="{{settingStr "blogname"}}" translate="no" /></td></tr>
 <tr><th scope="row"><label for="kg_logo">Organization logo</label></th><td>{{template "seogo-image" dict "Name" "kg_logo" "Value" .Opts.KGLogo}}</td></tr>
-<tr><th scope="row"><label for="kg_person">Person</label></th><td><select name="kg_person" id="kg_person"><option value="0">Select a user</option>{{$p := .Opts.KGPersonID}}{{range .Data.Users}}<option value="{{.ID}}"{{if eq .ID $p}} selected{{end}}>{{.DisplayName}}</option>{{end}}</select></td></tr>
+<tr><th scope="row"><label for="kg_person">Person</label></th><td><select name="kg_person" id="kg_person"><option value="0">Select a user</option>{{$p := .Opts.KGPersonID}}{{range .Data.Users}}<option value="{{.ID}}"{{if eq .ID $p}} selected{{end}} translate="no">{{.DisplayName}}</option>{{end}}</select></td></tr>
 <tr><th scope="row">Title separator</th><td>{{template "seogo-separators" .Opts.Separator}}</td></tr>
 </table>
 {{else if eq .Step 2}}
@@ -232,10 +232,10 @@
 <tr><th scope="row">This site represents</th><td><fieldset>
 	<label><input type="radio" name="kg_type" value="organization"{{if ne .Opts.KGType "person"}} checked{{end}} /> An organization</label><br />
 	<label><input type="radio" name="kg_type" value="person"{{if eq .Opts.KGType "person"}} checked{{end}} /> A person</label></fieldset></td></tr>
-<tr><th scope="row"><label for="kg_name">Organization name</label></th><td><input name="kg_name" id="kg_name" type="text" class="regular-text" value="{{.Opts.KGName}}" placeholder="{{settingStr "blogname"}}" /></td></tr>
+<tr><th scope="row"><label for="kg_name">Organization name</label></th><td><input name="kg_name" id="kg_name" type="text" class="regular-text" value="{{.Opts.KGName}}" placeholder="{{settingStr "blogname"}}" translate="no" /></td></tr>
 <tr><th scope="row"><label for="kg_alt_name">Alternate name</label></th><td><input name="kg_alt_name" id="kg_alt_name" type="text" class="regular-text" value="{{.Opts.KGAltName}}" /></td></tr>
 <tr><th scope="row"><label for="kg_logo">Logo</label></th><td>{{template "seogo-image" dict "Name" "kg_logo" "Value" .Opts.KGLogo}}</td></tr>
-<tr><th scope="row"><label for="kg_person">Person</label></th><td><select name="kg_person" id="kg_person"><option value="0">Select a user</option>{{$p := .Opts.KGPersonID}}{{range .Data.Users}}<option value="{{.ID}}"{{if eq .ID $p}} selected{{end}}>{{.DisplayName}}</option>{{end}}</select></td></tr>
+<tr><th scope="row"><label for="kg_person">Person</label></th><td><select name="kg_person" id="kg_person"><option value="0">Select a user</option>{{$p := .Opts.KGPersonID}}{{range .Data.Users}}<option value="{{.ID}}"{{if eq .ID $p}} selected{{end}} translate="no">{{.DisplayName}}</option>{{end}}</select></td></tr>
 </table>
 <h2>Local SEO</h2>
 <p>{{if index .Opts.Modules "local"}}The organization is described as a local business with these details.{{else}}Activate the Local SEO module on the <a href="/wp-admin/seogo">Dashboard</a> to use these details.{{end}}</p>
@@ -272,7 +272,7 @@
 <tr><th scope="row">Images</th><td><label><input type="checkbox" name="sitemap_images" value="1"{{if .Opts.SitemapImages}} checked{{end}} /> Include images (featured image and images in the content)</label></td></tr>
 <tr><th scope="row"><label for="sitemap_exclude">Exclude posts</label></th><td><input name="sitemap_exclude" id="sitemap_exclude" type="text" class="regular-text code" value="{{.Opts.SitemapExclude}}" placeholder="12, 34" /><p class="description">Comma-separated post and page IDs. Noindexed and password-protected content is always left out.</p></td></tr>
 <tr><th scope="row"><label for="sitemap_exclude_terms">Exclude terms</label></th><td><input name="sitemap_exclude_terms" id="sitemap_exclude_terms" type="text" class="regular-text code" value="{{.Opts.SitemapExcludeT}}" /></td></tr>
-<tr><th scope="row"><label for="sitemap_news_name">News publication name</label></th><td><input name="sitemap_news_name" id="sitemap_news_name" type="text" class="regular-text" value="{{.Opts.SitemapNewsTypes}}" placeholder="{{settingStr "blogname"}}" /><p class="description">For the News Sitemap module (<code>news-sitemap.xml</code>).</p></td></tr>
+<tr><th scope="row"><label for="sitemap_news_name">News publication name</label></th><td><input name="sitemap_news_name" id="sitemap_news_name" type="text" class="regular-text" value="{{.Opts.SitemapNewsTypes}}" placeholder="{{settingStr "blogname"}}" translate="no" /><p class="description">For the News Sitemap module (<code>news-sitemap.xml</code>).</p></td></tr>
 </table>
 {{if index .Opts.Modules "llms"}}<h2>llms.txt</h2>
 <p>AI assistants can read a list of your content at <a href="{{.Home}}llms.txt" target="_blank" rel="noopener">llms.txt</a>{{if .Opts.LLMSFull}} and its text at <a href="{{.Home}}llms-full.txt" target="_blank" rel="noopener">llms-full.txt</a>{{end}}. They list the same content as the sitemaps, without members-only text.</p>
@@ -358,7 +358,7 @@
 <table class="wp-list-table widefat fixed striped table-view-list">
 <thead><tr><th scope="col" class="column-primary">Title</th><th scope="col" style="width:6em">Type</th><th scope="col" style="width:9em" title="Links to other content of this site">Internal links</th><th scope="col" style="width:9em" title="Links to other sites">Outbound links</th><th scope="col" style="width:9em" title="Content of this site linking here">Received links</th></tr></thead>
 <tbody>
-{{range .Data.Rows}}<tr><td class="column-primary"><strong><a href="{{.EditURL}}">{{.Title}}</a></strong>{{if .Cornerstone}} <span class="dashicons dashicons-star-filled seogo-star" title="Cornerstone content"></span>{{end}}<div class="row-actions"><span class="view"><a href="{{.URL}}">View</a></span></div></td>
+{{range .Data.Rows}}<tr><td class="column-primary"><strong><a href="{{.EditURL}}" translate="no">{{.Title}}</a></strong>{{if .Cornerstone}} <span class="dashicons dashicons-star-filled seogo-star" title="Cornerstone content"></span>{{end}}<div class="row-actions"><span class="view"><a href="{{.URL}}">View</a></span></div></td>
 	<td>{{.Type}}</td><td>{{.Internal}}</td><td>{{.External}}</td><td>{{if eq .Inbound 0}}<span class="seogo-bullet bad"></span> 0{{else}}{{.Inbound}}{{end}}</td></tr>
 {{else}}<tr class="no-items"><td class="colspanchange" colspan="5">No content found.</td></tr>{{end}}
 </tbody></table>
@@ -375,7 +375,7 @@
 <table class="wp-list-table widefat fixed striped table-view-list seogo-bulk">
 <thead><tr><th scope="col" class="column-primary" style="width:20%">Title</th><th scope="col" style="width:14%">Focus keyphrase</th><th scope="col">SEO title</th><th scope="col">Meta description</th><th scope="col" style="width:6em">SEO</th><th scope="col" style="width:7em">Readability</th></tr></thead>
 <tbody>
-{{range .Data.Rows}}<tr><td class="column-primary"><input type="hidden" name="ids[]" value="{{.ID}}" /><strong><a href="/wp-admin/post?post={{.ID}}&amp;action=edit">{{if .Title}}{{.Title}}{{else}}(no title){{end}}</a></strong>{{if ne .Status "publish"}} — <span class="post-state">{{ucfirst .Status}}</span>{{end}}{{if .Noindex}} <span class="seogo-tag">noindex</span>{{end}}</td>
+{{range .Data.Rows}}<tr><td class="column-primary"><input type="hidden" name="ids[]" value="{{.ID}}" /><strong><a href="/wp-admin/post?post={{.ID}}&amp;action=edit"{{if .Title}} translate="no"{{end}}>{{if .Title}}{{.Title}}{{else}}(no title){{end}}</a></strong>{{if ne .Status "publish"}} — <span class="post-state">{{ucfirst .Status}}</span>{{end}}{{if .Noindex}} <span class="seogo-tag">noindex</span>{{end}}</td>
 	<td><input type="text" name="focus_{{.ID}}" value="{{.Focus}}" class="widefat" /></td>
 	<td><input type="text" name="title_{{.ID}}" value="{{.SEOTitle}}" placeholder="{{.TitlePlaceholder}}" class="widefat" /></td>
 	<td><textarea name="desc_{{.ID}}" rows="2" class="widefat" placeholder="{{.DescPlaceholder}}">{{.Desc}}</textarea></td>
@@ -522,7 +522,7 @@
 			<label><input type="radio" name="seogo_preview_mode" value="mobile" checked /> Mobile result</label>
 			<label><input type="radio" name="seogo_preview_mode" value="desktop" /> Desktop result</label></div>
 		<div class="seogo-serp is-mobile" aria-live="polite">
-			<div class="seogo-serp-site"><span class="seogo-serp-favicon"></span><span><span class="seogo-serp-sitename">{{.SiteName}}</span><span class="seogo-serp-url"></span></span></div>
+			<div class="seogo-serp-site"><span class="seogo-serp-favicon"></span><span><span class="seogo-serp-sitename" translate="no">{{.SiteName}}</span><span class="seogo-serp-url"></span></span></div>
 			<div class="seogo-serp-title"></div>
 			<div class="seogo-serp-desc"></div>
 		</div>
@@ -594,7 +594,7 @@
 	<p class="seogo-field"><label for="seogo-canonical"><strong>Canonical URL</strong></label><input type="url" id="seogo-canonical" name="seogo[canonical]" value="{{index .Fields "canonical"}}" class="widefat code" placeholder="The permalink" /></p>
 	{{if index .Modules "breadcrumbs"}}<p class="seogo-field"><label for="seogo-bc-title"><strong>Breadcrumbs title</strong></label><input type="text" id="seogo-bc-title" name="seogo[bc_title]" value="{{index .Fields "bc_title"}}" class="widefat" placeholder="The title" /></p>{{end}}
 	{{with .Categories}}<p class="seogo-field"><label for="seogo-primary-cat"><strong>Primary category</strong></label>
-	<select id="seogo-primary-cat" name="seogo[primary_category]" class="widefat">{{$v := index $.Fields "primary_category"}}<option value="">The first category</option>{{range .}}<option value="{{.ID}}"{{if eq (printf "%d" .ID) $v}} selected{{end}}>{{repeat "— " .Depth}}{{.Name}}</option>{{end}}</select>
+	<select id="seogo-primary-cat" name="seogo[primary_category]" class="widefat">{{$v := index $.Fields "primary_category"}}<option value="">The first category</option>{{range .}}<option value="{{.ID}}"{{if eq (printf "%d" .ID) $v}} selected{{end}} translate="no">{{repeat "— " .Depth}}{{.Name}}</option>{{end}}</select>
 	<span class="description">Used in breadcrumbs, <code>%primary_category%</code> and the permalink's category.</span></p>{{end}}
 </div>
 {{end}}

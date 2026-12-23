@@ -722,7 +722,7 @@ func termLinksHTML(terms []*store.Term, base string) template.HTML {
 	}
 	var parts []string
 	for _, t := range terms {
-		parts = append(parts, `<a href="`+template.HTMLEscapeString(base+url.QueryEscape(t.Slug))+`">`+template.HTMLEscapeString(t.Name)+`</a>`)
+		parts = append(parts, `<a href="`+template.HTMLEscapeString(base+url.QueryEscape(t.Slug))+`" translate="no">`+template.HTMLEscapeString(t.Name)+`</a>`)
 	}
 	return template.HTML(strings.Join(parts, ", "))
 }

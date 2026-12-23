@@ -3802,6 +3802,7 @@
  "Closed": "Жабық",
  "Closed: members cannot start new topics here": "Жабық: қатысушылар мұнда жаңа тақырып аша алмайды",
  "Confirm your email": "Поштаңызды растаңыз",
+ "[%s] Confirm your email": "[%s] Поштаңызды растаңыз",
  "Confirmed the email address.": "Пошта мекенжайы расталды.",
  "Connect Google": "Google-ды қосу",
  "Connect your Google account to log in with one click.": "Бір рет басу арқылы кіру үшін Google аккаунтыңызды қосыңыз.",

@@ -15,6 +15,7 @@ import (
 // adminView is the data every admin screen template receives.
 type adminView struct {
 	Title       string // page title without the " ‹ Site — WordPress" suffix
+	UserTitle   bool   // ctxUserTitle
 	BodyClass   string
 	Screen      string // current file, e.g. "edit", used to highlight the menu
 	Styles      []string
@@ -441,6 +442,9 @@ var screenStyles = map[string][]string{
 	"admin/theme-settings":       {"/wp-admin/assets/css/wpgo/theme-panel.css"},
 }
 
+// ctxUserTitle marks (c.Set) a screen whose title is a name somebody typed: it is not translated.
+const ctxUserTitle = "wpgo_user_title"
+
 // adminPage renders an admin screen with the shared chrome.
 func (s *Server) adminPage(c *gin.Context, screen, title, bodyClass, tmpl string, data any, notices ...notice) {
 	u := currentUser(c)
@@ -458,6 +462,7 @@ func (s *Server) adminPage(c *gin.Context, screen, title, bodyClass, tmpl string
 		Notices:   append(append(append(flashNotices(c), trayNotices(s.pluginNotices(c))...), trayNotices(s.licenseNotices(c))...), append(trayNotices(s.updateEmailsNotices(c)), notices...)...),
 		Pending:   counts["pending"],
 		Data:      data,
+		UserTitle: c.GetBool(ctxUserTitle),
 
 		LogoutNonce: s.nonce(c, "log-out"),
 	}

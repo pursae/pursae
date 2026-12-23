@@ -161,7 +161,7 @@ func TestUserDeleteRulesEveryWay(t *testing.T) {
 			t.Errorf("delete_option=%q without a user: %d %s", opt, code, body)
 		}
 	}
-	if !strings.Contains(page, `value="reassign" checked="checked"`) || !strings.Contains(page, `<option value="1">`) {
+	if !strings.Contains(page, `value="reassign" checked="checked"`) || !strings.Contains(page, `<option value="1" translate="no">`) {
 		t.Fatalf("the delete screen does not offer to keep the content:\n%s", page)
 	}
 	form.Set("reassign_user", "1")

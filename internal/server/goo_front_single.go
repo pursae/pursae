@@ -361,11 +361,13 @@ func (s *Server) gooAttrOptions(ctx context.Context, a gooProductAttr) []gooOpt 
 		terms, _ := s.gooAttributeTerms(ctx, a.Taxonomy)
 		for _, t := range terms {
 			if containsStr(a.Options, t.Slug) {
+				noteUserNames(ctx, t.Name)
 				out = append(out, gooOpt{t.Slug, t.Name})
 			}
 		}
 		return out
 	}
+	noteUserNames(ctx, a.Options...)
 	for _, o := range a.Options {
 		out = append(out, gooOpt{o, o})
 	}

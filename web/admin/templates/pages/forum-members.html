@@ -22,7 +22,7 @@
 <thead>{{template "forum-admin-members-head" dict "D" . "Top" true}}</thead>
 <tbody id="the-list">
 {{range .MemberRows}}<tr id="member-{{.ID}}" class="is-{{.Status}}">
-	<th scope="row" class="check-column"><input id="cb-select-{{.ID}}" type="checkbox" name="users[]" value="{{.ID}}" /><label for="cb-select-{{.ID}}"><span class="screen-reader-text">Select {{.Login}}</span></label></th>
+	<th scope="row" class="check-column"><input id="cb-select-{{.ID}}" type="checkbox" name="users[]" value="{{.ID}}" /><label for="cb-select-{{.ID}}"><span class="screen-reader-text">Select <span translate="no">{{.Login}}</span></span></label></th>
 	<td class="name column-name has-row-actions column-primary" data-colname="Name">
 		<div class="pf-admin-who">
 			{{forum_avatar .Author 40}}

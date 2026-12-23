@@ -657,6 +657,7 @@ func (s *Server) gooOrderDetailsHTML(c *gin.Context, o *gooOrder, account bool) 
 		if !s.gooOrderItemVisible(ctx, it, "order_details") {
 			continue
 		}
+		noteUserNames(ctx, it.Name)
 		name := gooEsc(it.Name)
 		pid := it.ProductID
 		if p, err := s.gooGetProduct(ctx, pid); err == nil && p.Status == "publish" {
@@ -669,6 +670,7 @@ func (s *Server) gooOrderDetailsHTML(c *gin.Context, o *gooOrder, account bool) 
 				m, _ := d.(map[string]any)
 				k, _ := m["key"].(string)
 				v, _ := m["value"].(string)
+				noteUserNames(ctx, k, v)
 				b.WriteString(`<li><strong class="wc-item-meta-label">` + gooEsc(k) + `:</strong> <p>` + gooEsc(v) + `</p></li>`)
 			}
 			b.WriteString(`</ul>`)
@@ -701,7 +703,7 @@ func (s *Server) gooOrderDetailsHTML(c *gin.Context, o *gooOrder, account bool) 
 	if ship {
 		b.WriteString(`<section class="woocommerce-columns woocommerce-columns--2 woocommerce-columns--addresses col2-set addresses"><div class="woocommerce-column woocommerce-column--1 woocommerce-column--billing-address col-1">`)
 	}
-	b.WriteString(`<h2 class="woocommerce-column__title">Billing address</h2><address>` + defaultStr(gooFrontFormatAddress(o.Billing), "N/A") + gooOrderInvoiceHTML(o, false))
+	b.WriteString(`<h2 class="woocommerce-column__title">Billing address</h2><address>` + defaultStr(gooFrontFormatAddress(ctx, o.Billing), "N/A") + gooOrderInvoiceHTML(o, false))
 	if o.Billing["phone"] != "" {
 		b.WriteString(`<p class="woocommerce-customer-details--phone">` + gooEsc(o.Billing["phone"]) + `</p>`)
 	}
@@ -710,7 +712,7 @@ func (s *Server) gooOrderDetailsHTML(c *gin.Context, o *gooOrder, account bool) 
 	}
 	b.WriteString(`</address>`)
 	if ship {
-		b.WriteString(`</div><div class="woocommerce-column woocommerce-column--2 woocommerce-column--shipping-address col-2"><h2 class="woocommerce-column__title">Shipping address</h2><address>` + gooFrontFormatAddress(o.Shipping))
+		b.WriteString(`</div><div class="woocommerce-column woocommerce-column--2 woocommerce-column--shipping-address col-2"><h2 class="woocommerce-column__title">Shipping address</h2><address>` + gooFrontFormatAddress(ctx, o.Shipping))
 		if o.Shipping["phone"] != "" {
 			b.WriteString(`<p class="woocommerce-customer-details--phone">` + gooEsc(o.Shipping["phone"]) + `</p>`)
 		}

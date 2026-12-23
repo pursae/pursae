@@ -3802,6 +3802,7 @@
  "Closed": "Затворен",
  "Closed: members cannot start new topics here": "Затворен: членовете не могат да започват нови теми тук",
  "Confirm your email": "Потвърдете имейла си",
+ "[%s] Confirm your email": "[%s] Потвърдете имейла си",
  "Confirmed the email address.": "Имейл адресът е потвърден.",
  "Connect Google": "Свързване с Google",
  "Connect your Google account to log in with one click.": "Свържете акаунта си в Google, за да влизате с едно щракване.",

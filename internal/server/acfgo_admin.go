@@ -746,6 +746,7 @@ func (s *Server) acfgoTypeEdit(kind string) gin.HandlerFunc {
 				var slug, name string
 				if rows.Scan(&slug, &name) == nil {
 					d.Taxonomies = append(d.Taxonomies, acfgoChoice{Value: slug, Label: name})
+					d.Selected["own:"+slug] = !containsStr(coreTaxonomies, slug) // a name somebody typed: not translated
 				}
 			}
 			rows.Close()

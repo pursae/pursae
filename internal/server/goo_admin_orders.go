@@ -59,9 +59,9 @@ func gooFormatAddress(a map[string]string) template.HTML {
 		return ""
 	}
 	var lines []string
-	add := func(v string) {
+	add := func(v string) { // what the customer typed is never translated, the country is
 		if v = strings.TrimSpace(v); v != "" {
-			lines = append(lines, template.HTMLEscapeString(v))
+			lines = append(lines, string(gooUserH(v)))
 		}
 	}
 	add(strings.TrimSpace(a["first_name"] + " " + a["last_name"]))
@@ -78,7 +78,7 @@ func gooFormatAddress(a map[string]string) template.HTML {
 	}
 	add(cityLine)
 	if c := a["country"]; c != "" {
-		add(gooCountryName(c))
+		lines = append(lines, template.HTMLEscapeString(gooCountryName(c)))
 	}
 	return template.HTML(strings.Join(lines, "<br/>"))
 }

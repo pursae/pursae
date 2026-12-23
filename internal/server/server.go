@@ -1084,7 +1084,7 @@ func (s *Server) requestOrigin() gin.HandlerFunc {
 		if s.requestHTTPS(c.Request) {
 			scheme = "https"
 		}
-		c.Request = c.Request.WithContext(context.WithValue(c.Request.Context(), originKey{}, scheme+"://"+c.Request.Host))
+		c.Request = c.Request.WithContext(withUserNames(context.WithValue(c.Request.Context(), originKey{}, scheme+"://"+c.Request.Host)))
 		c.Next()
 	}
 }

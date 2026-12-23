@@ -93,7 +93,7 @@
 		<div class="options_group">
 			<p class="form-field shipping_class_field"><label for="product_shipping_class">Shipping class</label><select name="product_shipping_class" id="product_shipping_class" class="select short">
 				<option value="-1">No shipping class</option>
-				{{range $d.ShipClasses}}<option value="{{.ID}}"{{if eq .ID $p.ShippingClassID}} selected="selected"{{end}}>{{.Name}}</option>{{end}}
+				{{range $d.ShipClasses}}<option value="{{.ID}}"{{if eq .ID $p.ShippingClassID}} selected="selected"{{end}} translate="no">{{.Name}}</option>{{end}}
 			</select> <span class="description">Shipping classes are used by certain shipping methods to group similar products.</span></p>
 		</div>
 	</div>
@@ -102,17 +102,17 @@
 		<div class="options_group show_if_grouped">
 			<p class="form-field"><label for="grouped_products">Grouped products</label>
 			<select class="wc-product-search" multiple="multiple" style="width: 50%;" id="grouped_products" name="grouped_products[]" data-placeholder="Search for a product&hellip;" data-exclude="{{$p.ID}}" data-url="{{$d.SearchURL}}">
-				{{range $d.Grouped}}<option value="{{.Value}}" selected="selected">{{.Label}}</option>{{end}}
+				{{range $d.Grouped}}<option value="{{.Value}}" selected="selected" translate="no">{{.Label}}</option>{{end}}
 			</select> <span class="description">This lets you choose which products are part of this group.</span></p>
 		</div>
 		<div class="options_group">
 			<p class="form-field"><label for="upsell_ids">Upsells</label>
 			<select class="wc-product-search" multiple="multiple" style="width: 50%;" id="upsell_ids" name="upsell_ids[]" data-placeholder="Search for a product&hellip;" data-include-variations="1" data-exclude="{{$p.ID}}" data-url="{{$d.SearchURL}}">
-				{{range $d.Upsells}}<option value="{{.Value}}" selected="selected">{{.Label}}</option>{{end}}
+				{{range $d.Upsells}}<option value="{{.Value}}" selected="selected" translate="no">{{.Label}}</option>{{end}}
 			</select> <span class="description">Upsells are products which you recommend instead of the currently viewed product, for example, products that are more profitable or better quality or more expensive.</span></p>
 			<p class="form-field hide_if_grouped hide_if_external"><label for="crosssell_ids">Cross-sells</label>
 			<select class="wc-product-search" multiple="multiple" style="width: 50%;" id="crosssell_ids" name="crosssell_ids[]" data-placeholder="Search for a product&hellip;" data-include-variations="1" data-exclude="{{$p.ID}}" data-url="{{$d.SearchURL}}">
-				{{range $d.CrossSells}}<option value="{{.Value}}" selected="selected">{{.Label}}</option>{{end}}
+				{{range $d.CrossSells}}<option value="{{.Value}}" selected="selected" translate="no">{{.Label}}</option>{{end}}
 			</select> <span class="description">Cross-sells are products which you promote in the cart, based on the current product.</span></p>
 		</div>
 	</div>
@@ -124,7 +124,7 @@
 			<button type="button" class="button add_custom_attribute">Add new</button>
 			<select name="attribute_taxonomy" class="attribute_taxonomy">
 				<option value="">Add existing</option>
-				{{range $d.GlobalAttrs}}<option value="{{.Taxonomy}}">{{.Label}}</option>{{end}}
+				{{range $d.GlobalAttrs}}<option value="{{.Taxonomy}}" translate="no">{{.Label}}</option>{{end}}
 			</select>
 			<button type="button" class="button add_attribute">Add</button>
 		</div>
@@ -142,7 +142,7 @@
 		{{else}}
 		<div class="toolbar toolbar-variations-defaults"><div class="variations-defaults"><strong>Default Form Values</strong>:
 			{{range $d.VariationAttrs}}{{$a := .}}<select name="default_attribute_{{.Key}}" data-current="{{.Default}}"><option value="">No default {{.Label}}&hellip;</option>
-				{{range .Options}}<option value="{{.Value}}"{{if eq .Value $a.Default}} selected="selected"{{end}}>{{.Label}}</option>{{end}}
+				{{range .Options}}<option value="{{.Value}}"{{if eq .Value $a.Default}} selected="selected"{{end}} translate="no">{{.Label}}</option>{{end}}
 			</select>{{end}}
 		</div><div class="clear"></div></div>
 		<div class="toolbar toolbar-top">
@@ -195,21 +195,21 @@
 		<a href="#" class="remove_row delete">Remove</a>
 		<div class="handlediv" aria-label="Click to toggle"></div>
 		<div class="tips sort" data-tip="Drag and drop to set admin attribute order"></div>
-		<strong class="attribute_name">{{if .Label}}{{.Label}}{{else}}New attribute{{end}}</strong>
+		<strong class="attribute_name">{{if .Label}}<span translate="no">{{.Label}}</span>{{else}}New attribute{{end}}</strong>
 	</h3>
 	<div class="woocommerce_attribute_data wc-metabox-content">
 		<table cellpadding="0" cellspacing="0"><tbody>
 			<tr>
 				<td class="attribute_name">
 					<label>Name:</label>
-					{{if .Taxonomy}}<strong>{{.Label}}</strong><input type="hidden" name="attribute_names[{{.Index}}]" value="{{.Taxonomy}}" />
+					{{if .Taxonomy}}<strong translate="no">{{.Label}}</strong><input type="hidden" name="attribute_names[{{.Index}}]" value="{{.Taxonomy}}" />
 					{{else}}<input type="text" class="attribute_name" name="attribute_names[{{.Index}}]" value="{{.Name}}" placeholder="e.g. length or weight" />{{end}}
 					<input type="hidden" name="attribute_position[{{.Index}}]" class="attribute_position" value="{{.Position}}" />
 				</td>
 				<td rowspan="3">
 					<label>Value(s):</label>
 					{{if .Taxonomy}}<select multiple="multiple" data-placeholder="Select values" class="multiselect attribute_values wc-taxonomy-term-search" name="attribute_values[{{.Index}}][]">
-						{{range .Terms}}<option value="{{.ID}}"{{if .Selected}} selected="selected"{{end}}>{{.Name}}</option>{{end}}
+						{{range .Terms}}<option value="{{.ID}}"{{if .Selected}} selected="selected"{{end}} translate="no">{{.Name}}</option>{{end}}
 					</select>
 					<button type="button" class="button plus select_all_attributes">Select all</button>
 					<button type="button" class="button minus select_no_attributes">Select none</button>
@@ -238,7 +238,7 @@
 		<div class="tips sort" data-tip="Drag and drop, or click to set admin variation order"></div>
 		<strong>#{{.ID}} </strong>
 		{{range .Attrs}}{{$a := .}}<select name="attribute_{{.Key}}[{{$i}}]"><option value="">Any {{.Label}}&hellip;</option>
-			{{range .Options}}<option value="{{.Value}}"{{if eq .Value $a.Selected}} selected="selected"{{end}}>{{.Label}}</option>{{end}}
+			{{range .Options}}<option value="{{.Value}}"{{if eq .Value $a.Selected}} selected="selected"{{end}} translate="no">{{.Label}}</option>{{end}}
 		</select>{{end}}
 		<input type="hidden" class="variable_post_id" name="variable_post_id[{{$i}}]" value="{{.ID}}" />
 		<input type="hidden" class="variation_menu_order" name="variable_menu_order[{{$i}}]" value="{{.MenuOrder}}" />
@@ -286,7 +286,7 @@
 				</span></p>
 				<p class="form-row hide_if_variation_virtual form-row-full"><label>Shipping class</label><select name="variable_shipping_class[{{$i}}]">
 					<option value="-1">Same as parent</option>
-					{{range $d.ShipClasses}}<option value="{{.ID}}"{{if eq .ID $v.ShippingClassID}} selected="selected"{{end}}>{{.Name}}</option>{{end}}
+					{{range $d.ShipClasses}}<option value="{{.ID}}"{{if eq .ID $v.ShippingClassID}} selected="selected"{{end}} translate="no">{{.Name}}</option>{{end}}
 				</select></p>
 			</div>
 			<p class="form-row form-row-full"><label>Tax class</label><select name="variable_tax_class[{{$i}}]">

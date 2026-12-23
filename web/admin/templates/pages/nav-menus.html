@@ -3,7 +3,7 @@
 		<div class="menu-item-handle">
 			<label class="item-title" for="menu-item-checkbox-{{$id}}">
 				<input id="menu-item-checkbox-{{$id}}" type="checkbox" class="menu-item-checkbox" data-menu-item-id="{{$id}}" disabled="disabled" />
-				<span class="menu-item-title">{{.Title}}</span>
+				<span class="menu-item-title" translate="no">{{.Title}}</span>
 				<span class="is-submenu"{{if eq .Depth 0}} style="display: none;"{{end}}>sub item</span>
 			</label>
 			<span class="item-controls">
@@ -37,7 +37,7 @@
 			<button type="button" class="button-link menus-move menus-move-top" data-dir="top">To the top</button>
 		</fieldset>
 		<div class="menu-item-actions description-wide submitbox">
-			{{if and (not .IsCustom) .Original}}<p class="link-to-original">Original: <a href="{{.OrigURL}}">{{.Original}}</a></p>{{end}}
+			{{if and (not .IsCustom) .Original}}<p class="link-to-original">Original: <a href="{{.OrigURL}}" translate="no">{{.Original}}</a></p>{{end}}
 			<a class="item-delete submitdelete deletion" id="delete-{{$id}}" href="/wp-admin/nav-menus#menu-to-edit">Remove</a> <span class="meta-sep hide-if-no-js"> | </span>
 			<a class="item-cancel submitcancel hide-if-no-js" id="cancel-{{$id}}" href="/wp-admin/nav-menus#menu-item-settings-{{$id}}">Cancel</a>
 		</div>

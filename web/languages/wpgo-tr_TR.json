@@ -6315,5 +6315,6 @@
  "Accepted contracts:": "Kabul edilen sözleşmeler:",
  "Download (PDF)": "İndir (PDF)",
  "Download the contracts you accepted (PDF)": "Kabul ettiğiniz sözleşmeleri indirin (PDF)",
- "%s is not valid. Please check the digits.": "%s geçerli değil. Lütfen rakamları kontrol edin."
+ "%s is not valid. Please check the digits.": "%s geçerli değil. Lütfen rakamları kontrol edin.",
+ "Order #%s details": "Sipariş #%s ayrıntıları"
 }

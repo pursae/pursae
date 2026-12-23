@@ -585,6 +585,7 @@ func (s *Server) gooPackageRates(ctx context.Context, pkg *gooPackage) []*gooShi
 			if r.Taxes == nil {
 				r.Taxes = map[int64]float64{}
 			}
+			noteUserNames(ctx, r.Label)
 			out = append(out, r)
 		}
 	}
