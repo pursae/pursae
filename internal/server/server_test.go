@@ -57,6 +57,19 @@ func newTestServer(t *testing.T, builder bool) (*httptest.Server, *http.Client, 
 // (the installer's cookie is in its jar), so tests install the site as an owner holding the token would.
 const testSetupToken = "test-setup-token-0123456789"
 
+// keepACFGoRegistry puts the content types and taxonomies of Custom Fields back when the test ends. The
+// registry belongs to the process: those of a test's site would show up on the sites of the next tests.
+func keepACFGoRegistry(t *testing.T) {
+	acfgoRegistry.RLock()
+	types, taxes := acfgoRegistry.types, acfgoRegistry.taxes
+	acfgoRegistry.RUnlock()
+	t.Cleanup(func() {
+		acfgoRegistry.Lock()
+		acfgoRegistry.types, acfgoRegistry.taxes = types, taxes
+		acfgoRegistry.Unlock()
+	})
+}
+
 // newTestServerSetup is newTestServer with setupToken as PURSAE_SETUP_TOKEN. With a token the returned
 // client has already opened the install link (?token=); with "" the server generates nothing until the
 // test calls EnsureSetupToken, and the client holds no setup cookie.
@@ -70,6 +83,7 @@ func newTestServerSetup(t *testing.T, builder bool, setupToken string) (*httptes
 	cfg := config.Config{SiteURL: "http://example.test", UploadsDir: t.TempDir(), WebDir: "../../web", ThemeLibraryDir: "../../library/themes", SetupToken: setupToken}
 	ts := httptest.NewUnstartedServer(nil)
 	cfg.SiteURL = "http://" + ts.Listener.Addr().String()
+	keepACFGoRegistry(t)
 	srv, err := New(ctx, cfg, pool)
 	if err != nil {
 		t.Fatal(err)
