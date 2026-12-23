@@ -464,14 +464,16 @@ func (h *pluginHost) TransientDelete(ctx context.Context, plugin, key string) er
 
 // Shortcodes ----------------------------------------------------------------------
 
-// doShortcodes expands plugin shortcodes in rendered content (do_shortcode() at the_content
-// priority 11: after wpautop and block rendering, before the plugins' own the_content filters).
+// doShortcodes expands the core's and the plugins' shortcodes in rendered content (do_shortcode() at
+// the_content priority 11: after wpautop and block rendering, before the plugins' own the_content
+// filters).
 func (s *Server) doShortcodes(ctx context.Context, content string) string {
-	if s.plugins == nil || s.plugins.rt == nil || !strings.Contains(content, "[") {
-		return content
+	var tags []string
+	if s.plugins != nil && s.plugins.rt != nil {
+		tags = s.plugins.rt.ShortcodeTags()
 	}
-	tags := s.plugins.rt.ShortcodeTags()
-	if len(tags) == 0 {
+	content = s.coreShortcodes(ctx, content, tags) // core_shortcodes.go
+	if len(tags) == 0 || !strings.Contains(content, "[") {
 		return content
 	}
 	return wp.DoShortcode(content, tags, func(tag string, attrs map[string]string, inner string) string {

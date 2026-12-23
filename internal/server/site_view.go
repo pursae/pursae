@@ -481,7 +481,7 @@ func (s *Server) theContent(ctx context.Context, c *gin.Context, p *store.Post, 
 	if blocks.HasBlocks(content) {
 		content = blocks.Render(ctx, content)
 	} else {
-		content = wp.Autop(wp.Texturize(content))
+		content = wp.Autop(wp.Texturize(s.embedOwnLines(ctx, content)))
 	}
 	if singular && !s.wbOn() {
 		content = strings.ReplaceAll(content, webbuilder.FallbackForm, wbFormNote) // a page built while the plugin was on
@@ -543,8 +543,7 @@ func (s *Server) theExcerpt(ctx context.Context, p *store.Post, lb *links.Builde
 		return s.convertSmilies(lb, wp.Autop(wp.Texturize(wp.KsesPost(p.Excerpt)))) // kses: excerpts stored before excerpt_save_pre
 	}
 	more := ` &hellip; <a href="` + html.EscapeString(lb.Permalink(p)) + `" class="more-link">` + s.frontE(ctx, "Continue reading") + `<span class="screen-reader-text"> "` + s.theTitle(ctx, p) + `"</span></a>`
-	text := stripBlocks(p.Content)
-	text, _, _, _ = wp.SplitMore(text)
+	text, _, _, _ := wp.SplitMore(s.excerptSource(p.Content))
 	return s.convertSmilies(lb, wp.Autop(wp.TrimWords(text, 55, more)))
 }
 

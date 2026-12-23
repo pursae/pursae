@@ -383,6 +383,14 @@ func renderNavigationBlock(ctx context.Context, b *blocks.Block, _ string) strin
 		}
 	}
 
+	for i, in := range inner {
+		if in.name == pllNavSwitcherBlock || in.name == pllSwitcherBlock { // the languages as menu items
+			items := rc.s.pllNavSwitcherItems(rc, in.block)
+			inner[i] = navInner{markup: navMenuItems(items, a), name: in.name}
+			hasSubmenus = hasSubmenus || len(items) > 0 && len(items[0].Children) > 0
+		}
+	}
+
 	// has_submenus(): a page list with a child page, or a submenu block.
 	for _, in := range inner {
 		if in.name == "core/navigation-submenu" {
@@ -651,6 +659,9 @@ func navMenuItems(items []*store.MenuItem, a map[string]any) string {
 		target := ""
 		if it.Target == "_blank" {
 			target = ` target="_blank"`
+		}
+		if it.Lang != "" {
+			target += ` lang="` + html.EscapeString(it.Lang) + `" hreflang="` + html.EscapeString(it.Lang) + `"`
 		}
 		link := `<a class="wp-block-navigation-item__content" href="` + wp.EscURL(it.URL) + `"` + target + aria + `><span class="wp-block-navigation-item__label">` + label + `</span></a>`
 		if len(it.Children) == 0 {

@@ -10,7 +10,7 @@ import { BURGER_WIDTHS, DYN_DEFS, burgerWidth, isDynWidget, isShopWidget, loopQu
 import { ShopCellPanel } from './shop-inspector'
 import { FIELD_RE } from './field'
 import { ContentPanel } from './content-inspector'
-import { getHost } from '../host'
+import { getHost, hostTemplate } from '../host'
 import { DATE_FORMAT_RE } from './format'
 
 /* Studio inspector panels of the Theme Builder: dynamic widget settings, the loop query and the nav / footer binding. */
@@ -366,7 +366,8 @@ export function DynSectionPanel({ s }: { s: Section }) {
             { value: 'main', label: t('Posts of the page') },
             { value: 'query', label: t('Custom query') },
             { value: 'related', label: t('Related posts') },
-          ]}
+            // A page has no list of posts of its own.
+          ].filter((o) => o.value !== 'main' || q.source === 'main' || !!hostTemplate())}
         />
       </Ctl>
       {q.source === 'main' ? (

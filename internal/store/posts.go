@@ -254,6 +254,8 @@ type PostQuery struct {
 	ParentID                 *int64
 	Search                   string
 	searchArg, searchLikeArg string  // placeholders where() bound for Search, reused by the relevance order
+	searchStemArg            string  // Search for search_stem, accents kept
+	searchSpelledArg         string  // searchLikeArg, accents kept: titles spelled like the term come first
 	searched                 bool    // where() saw a search (positive or exclusion terms)
 	broadSearch              bool    // the count found more than SearchRankLimit matches: no content ranking
 	TermIDs                  []int64 // posts in any of these terms
@@ -353,12 +355,20 @@ func (q *PostQuery) where(args *[]any) string {
 		}
 	}
 	if q.Search != "" {
-		// The term and the searched text are folded alike by the database (lower(), then ı, İ → i; migration
-		// 0105), so "IŞIK" finds "ışık" whatever the database collation lower-cases I to.
-		q.searchArg, q.searchLikeArg = FoldedArgSQL(add(q.Search)), FoldedArgSQL(add(likeContains(q.Search)))
+		// The term and the searched text are folded alike by the database (lower(), then no accents; migration
+		// 0122), so "cicek" finds "çiçek", and "IŞIK" "ışık" whatever the database collation lower-cases I to.
+		ph, like := add(q.Search), add(likeContains(q.Search))
+		q.searchArg, q.searchLikeArg = FoldedArgSQL(ph), FoldedArgSQL(like)
+		q.searchStemArg, q.searchSpelledArg = db.FoldCaseArgSQL(ph), db.FoldCaseArgSQL(like)
 		// search_stem is the same text through the site language's stemmer (migration 0101, NULL when none).
-		conds = append(conds, "("+db.MatchSQL("search", SimpleTSQuerySQL(q.searchArg))+" OR "+db.MatchSQL("search_stem", StemTSQuerySQL(q.searchArg))+
-			" OR "+FoldedTitleSQL("title")+" LIKE "+q.searchLikeArg+")")
+		// The last word also matches as the beginning of a word: "çiçek" finds "çiçekler" in the text.
+		matches := []string{db.MatchSQL("search", SimpleTSQuerySQL(q.searchArg)), db.MatchSQL("search_stem", StemTSQuerySQL(q.searchStemArg)),
+			FoldedTitleSQL("title") + " LIKE " + q.searchLikeArg}
+		if t := db.PrefixQueryText(q.Search); t != "" {
+			matches = append(matches, db.MatchSQL("search", db.PrefixQuerySQL(FoldedArgSQL(add(t)))))
+		}
+		// One subquery per match, so each uses its own index: with ORs PostgreSQL reads every post of the list.
+		conds = append(conds, "id IN (SELECT id FROM posts WHERE "+strings.Join(matches, " UNION ALL SELECT id FROM posts WHERE ")+")")
 	}
 	if q.ExcludePassworded {
 		conds = append(conds, "coalesce(password, '') = ''")
@@ -519,16 +529,14 @@ func localDayBoundary(day time.Time, loc *time.Location) (time.Time, bool) {
 	return v, vy == y && vm == m && vd == d
 }
 
-// FoldedTitleSQL is the text column col lower-cased by the database and then i-folded: ı and İ become
-// i and a combining dot above (U+0307, left after the i of İ by some lower-casings) is dropped. The fold
-// runs after lower() so it holds whatever the database collation lower-cases I to (ı under a Turkish
-// one). It matches the expression of the posts_title_trgm index (migration 0105) when col is a posts
-// title. Compare it with LIKE against FoldedArgSQL of the term: both sides are folded by the same
+// FoldedTitleSQL is the text column col folded for searching: lower case, no accents, ı and İ as i
+// (db.FoldSQL). It matches the expression of the posts_title_trgm index (migration 0122) when col is a
+// posts title. Compare it with LIKE against FoldedArgSQL of the term: both sides are folded by the same
 // expression, in the same collation.
 func FoldedTitleSQL(col string) string { return db.FoldSQL(col) }
 
 // FoldedArgSQL is a text query parameter (a placeholder such as $2) folded the same way as
-// FoldedTitleSQL, for search terms matched against folded text or the folded search vectors.
+// FoldedTitleSQL, for search terms matched against folded text or the folded search vector.
 func FoldedArgSQL(ph string) string { return db.FoldArgSQL(ph) }
 
 // SimpleTSQuerySQL is the tsquery of a search term (a folded placeholder, FoldedArgSQL) against the
@@ -538,7 +546,7 @@ func FoldedArgSQL(ph string) string { return db.FoldArgSQL(ph) }
 func SimpleTSQuerySQL(arg string) string { return db.PlainQuerySQL(arg) }
 
 // StemTSQuerySQL is SimpleTSQuerySQL for search_stem, through the site language's stemmer (migration
-// 0101). wpgo_search_stem_config() reads search_stem_state; here it runs once per statement too.
+// 0101); arg keeps its accents (db.FoldCaseArgSQL). wpgo_search_stem_config() reads search_stem_state; here it runs once per statement too.
 func StemTSQuerySQL(arg string) string { return db.StemQuerySQL(arg) }
 
 func (q *PostQuery) orderBy() string {
@@ -550,14 +558,16 @@ func (q *PostQuery) orderBy() string {
 	if q.datedOnly() {
 		col = "published_at" // published, private and scheduled posts always have a date (migration 0032)
 	}
+	// Titles that hold the term come first, those that spell it the same way before the others.
+	titles := "CASE WHEN " + db.FoldCaseSQL("title") + " LIKE " + q.searchSpelledArg + " THEN 0 WHEN " + FoldedTitleSQL("title") + " LIKE " + q.searchLikeArg + " THEN 1 ELSE 2 END, "
 	if q.Search != "" && q.OrderBy == "relevance" && q.broadSearch {
 		// A term found in most posts: ranking every match by content would read and score each post's
 		// two search vectors on every page view. Order like WordPress does for every search instead.
-		return "(" + FoldedTitleSQL("title") + " LIKE " + q.searchLikeArg + ") DESC, " + col + " " + dir + ", id " + dir
+		return titles + col + " " + dir + ", id " + dir
 	}
 	if q.Search != "" && q.OrderBy == "relevance" {
 		// WordPress 6.x puts title matches first; ts_rank uses the A/B/C weights of the search vector.
-		return "(" + FoldedTitleSQL("title") + " LIKE " + q.searchLikeArg + ") DESC, (" + db.RankSQL("search", SimpleTSQuerySQL(q.searchArg)) + " + coalesce(" + db.RankSQL("search_stem", StemTSQuerySQL(q.searchArg)) + ", 0)) DESC, " + col + " " + dir + ", id " + dir
+		return titles + "(" + db.RankSQL("search", SimpleTSQuerySQL(q.searchArg)) + " + coalesce(" + db.RankSQL("search_stem", StemTSQuerySQL(q.searchStemArg)) + ", 0)) DESC, " + col + " " + dir + ", id " + dir
 	}
 	switch q.OrderBy {
 	case "title":

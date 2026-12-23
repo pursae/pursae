@@ -19,7 +19,8 @@ Deactivating keeps the forums, topics, replies, roles and members.
 - **Posting without JavaScript.** Plain forms, POST, then redirect. Text with basic HTML (links,
   bold, italic, lists, quotes, code), sanitized on save and again on output; links get `rel="nofollow ugc"`.
   Titles 3–120 characters, posts 2–20,000.
-- **Search** over topics and replies (PostgreSQL full-text, `/forums/search/?q=`).
+- **Search** over topics and replies (full-text, `/forums/search/?q=`): accents and case do not matter and the last word
+  may be a part ("arkadas" finds "arkadaşlar"); `"a phrase"`, `-without` and `or` work as in a web search.
 - **Profiles** (`/forums/u/<nicename>/`): photo, level and progress, badges, counts, bio, recent activity.
 - **Member list** (`/forums/members/`): search by name, sort by newest, most active or name; cards
   with photo, level, badges and counts. It can be switched off (Settings › *Show the member list on the site*).

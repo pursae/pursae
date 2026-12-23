@@ -713,7 +713,7 @@ func (s *Server) wbDynPost(ctx context.Context, u *store.User, pv *postView, lb 
 	} else if p.Excerpt != "" {
 		dp.Excerpt = wbPlain(p.Excerpt)
 	} else {
-		text, _, _, _ := wp.SplitMore(stripBlocks(p.Content))
+		text, _, _, _ := wp.SplitMore(s.excerptSource(p.Content))
 		dp.Excerpt = wbPlain(wp.TrimWords(wbStrict().Sanitize(text), 55, "…"))
 	}
 	if pv.AuthorEmail != "" {

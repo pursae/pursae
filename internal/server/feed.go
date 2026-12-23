@@ -151,7 +151,7 @@ func (s *Server) feedExcerpt(ctx context.Context, c *gin.Context, p *store.Post)
 	if ex := gmemStripShortcodes(p.Excerpt); ex != "" { // members-only text is never excerpted
 		return wp.KsesPost(ex) // stored excerpts may predate save-time filtering
 	}
-	return wp.TrimWords(stripBlocks(gmemStripShortcodes(p.Content)), 55, " [&#8230;]")
+	return wp.TrimWords(s.excerptSource(p.Content), 55, " [&#8230;]")
 }
 
 func (s *Server) postAuthorName(ctx context.Context, p *store.Post) (string, string) {

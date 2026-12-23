@@ -96,14 +96,11 @@ func (s *Server) restPost(c *gin.Context, p *store.Post, ctxName string) map[str
 	canEdit := u.Can("edit_post", p)
 	canRead := canEdit || !protected || restPostUnlocked(c, p) // the caller sent the post's password
 	if canRead {
-		rendered = blocks.Render(withRender(c.Request.Context(), rc), p.Content)
-		if !blocks.HasBlocks(p.Content) {
-			rendered = wp.Autop(p.Content)
-		}
+		rendered = s.restContent(c.Request.Context(), rc, p)
 	}
 	excerpt := wp.KsesPost(p.Excerpt) // rendered: excerpts stored before excerpt_save_pre sanitizing
 	if excerpt == "" {
-		excerpt = wp.TrimWords(stripBlocks(p.Content), 55, " [&hellip;]")
+		excerpt = wp.TrimWords(s.excerptSource(p.Content), 55, " [&hellip;]")
 	}
 	if !canRead {
 		excerpt = "" // the first words of a password-protected post are as private as the rest of it

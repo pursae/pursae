@@ -46,7 +46,8 @@ run Pursae under one. Migrations are forward-only: a rolled-back site keeps any 
 version applied, so the previous release must still run on the new schema. New migrations follow
 the expand/contract rule that guarantees this ([schema changes](#schema-changes)); a few older
 ones did not (`0028`, `0038`, `0105` drop tables or columns), and their release notes ask for a
-backup.
+backup. After `0122` (accent-free search) a previous release runs normally, but its search finds
+words typed with accents only in titles until it is updated again.
 
 **Automatic updates.** Dashboard › Updates › *Automatic updates* (off by default, option
 `pursae_core_auto_update`) lets the daily Manager check (`wpgo_hub_check`) install a newer release
@@ -255,8 +256,8 @@ For contributors: how a migration keeps the previous release working, so an upda
 - **File names.** `NNNN_name.sql` with the next free number. The duplicate numbers that shipped
   (`0016` ×9, `0020`, `0032`, `0098` ×2) stay as they are, since `schema_migrations` records the
   full name; `TestMigrationFileNames` refuses new ones.
-- **Large rewrites.** A migration that rewrites a large table (like `0105`, which re-adds the
-  generated `posts.search` column and so rewrites every post) or locks it for long is called out
+- **Large rewrites.** A migration that rewrites a large table (like `0105` and `0122`, which re-add the
+  generated `posts.search` column and so rewrite every post) or locks it for long is called out
   in the CHANGELOG and the release notes, with its expected duration. Index builds on large
   tables use `CREATE INDEX CONCURRENTLY` in their own `-- wpgo:no-transaction` file
   (`internal/db/db.go`).

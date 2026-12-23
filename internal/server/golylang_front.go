@@ -3,7 +3,6 @@ package server
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"fmt"
 	"html"
 	"html/template"
@@ -17,7 +16,6 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"wpgo/internal/blocks"
 	"wpgo/internal/links"
 	"wpgo/internal/store"
 )
@@ -790,56 +788,3 @@ func pllParseArgs(args []string) pllSwitcherArgs {
 	}
 	return a
 }
-
-// The Language switcher block (polylang/language-switcher), for posts, pages and block widgets.
-func init() {
-	blocks.RegisterDynamic("polylang/language-switcher", func(ctx context.Context, b *blocks.Block, _ string) string {
-		rc := renderFrom(ctx)
-		if rc == nil || rc.s == nil || rc.c == nil || !rc.s.golylangOn() || len(rc.s.pllLanguages(ctx)) == 0 {
-			return ""
-		}
-		a := pllDefaultArgs()
-		attrs := map[string]any{}
-		if raw, err := json.Marshal(b.Attrs); err == nil {
-			_ = json.Unmarshal(raw, &attrs)
-		}
-		on := func(k string, def bool) bool {
-			if v, ok := attrs[k].(bool); ok {
-				return v
-			}
-			return def
-		}
-		a.Dropdown, a.ShowNames, a.ShowFlags = on("dropdown", false), on("show_names", true), on("show_flags", false)
-		a.ForceHome, a.HideCurrent, a.HideIfNoTranslation = on("force_home", false), on("hide_current", false), on("hide_if_no_translation", false)
-		id := "lang_choice_" + rc.uniqueID("")
-		out := rc.s.pllSwitcherHTML(rc.c, rc.q, a, id)
-		if a.Dropdown {
-			return `<div class="wp-block-polylang-language-switcher">` + out + `</div>`
-		}
-		return `<ul class="wp-block-polylang-language-switcher">` + out + `</ul>`
-	})
-}
-
-// pllSwitcherBlockScript registers the block in the editors (inserter, sidebar settings).
-const pllSwitcherBlockScript = `( function() {
-	if ( ! window.wp || ! wp.blocks || wp.blocks.getBlockType( 'polylang/language-switcher' ) ) { return; }
-	var el = wp.element.createElement, ToggleControl = wp.components.ToggleControl, PanelBody = wp.components.PanelBody;
-	var Inspector = ( wp.blockEditor || wp.editor ).InspectorControls;
-	var opts = [ [ 'dropdown', 'Displays as a dropdown' ], [ 'show_names', 'Displays language names' ], [ 'show_flags', 'Displays flags' ],
-		[ 'force_home', 'Forces link to front page' ], [ 'hide_current', 'Hides the current language' ], [ 'hide_if_no_translation', 'Hides languages with no translation' ] ];
-	var attributes = {};
-	opts.forEach( function( o ) { attributes[ o[0] ] = { type: 'boolean', default: o[0] === 'show_names' }; } );
-	wp.blocks.registerBlockType( 'polylang/language-switcher', {
-		apiVersion: 2, title: 'Language switcher', description: 'Add a language switcher to allow your visitors to select their preferred language.',
-		icon: 'translation', category: 'widgets', attributes: attributes, supports: { html: false },
-		edit: function( props ) {
-			var controls = opts.map( function( o ) {
-				return el( ToggleControl, { key: o[0], label: o[1], checked: !! props.attributes[ o[0] ], onChange: function( v ) { var a = {}; a[ o[0] ] = v; props.setAttributes( a ); } } );
-			} );
-			var bp = wp.blockEditor && wp.blockEditor.useBlockProps ? wp.blockEditor.useBlockProps() : {};
-			return el( 'div', bp, el( Inspector, null, el( PanelBody, { title: 'Language switcher settings' }, controls ) ),
-				el( 'div', { className: 'components-placeholder' }, el( 'span', { className: 'dashicons dashicons-translation' } ), ' Language switcher' ) );
-		},
-		save: function() { return null; }
-	} );
-} )();`

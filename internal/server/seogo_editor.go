@@ -505,7 +505,7 @@ func (s *Server) seogoSuggestions(ctx context.Context, postID int64, text string
 	rows, err := s.store.Pool.Query(ctx, `SELECT id FROM posts WHERE status = 'publish' AND type IN ('post','page') AND id <> $1 AND password = ''
 		AND `+db.MatchSQL("search", db.OrQuerySQL(store.FoldedArgSQL("$2")))+`
 		ORDER BY (coalesce(meta->>'_seogo_cornerstone', meta->>'_yoast_wpseo_is_cornerstone', '') = '1') DESC,
-			`+db.RankSQL("search", db.OrQuerySQL(store.FoldedArgSQL("$2")))+` DESC LIMIT $3`, postID, strings.Join(terms, " | "), limit) // folded like posts.search (0105)
+			`+db.RankSQL("search", db.OrQuerySQL(store.FoldedArgSQL("$2")))+` DESC LIMIT $3`, postID, strings.Join(terms, " | "), limit) // folded like posts.search (0122)
 	if err != nil {
 		return out
 	}

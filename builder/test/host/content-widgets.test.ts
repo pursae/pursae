@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 /** Patch 0053: content widgets (static cells) and the parts of the runtime that complete them. */
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createLayout, initialDoc } from '@/builder/data'
+import { createLayout, createSection, initialDoc } from '@/builder/data'
 import { groupNumber, tableRows } from '@/builder/dynamic/content'
-import { DYN_DEFS, DYN_WIDGET_GROUPS, dynDefaults, showsAnywhere, type DynGroup } from '@/builder/dynamic/model'
+import { DYN_DEFS, DYN_WIDGET_GROUPS, PAGE_LOOP_ID, dynDefaults, loopQuery, showsAnywhere, type DynGroup } from '@/builder/dynamic/model'
 import { renderStatic } from '@/builder/live/renderStatic'
 import type { DocState, DynSettings, DynWidget } from '@/builder/types'
 
@@ -26,11 +26,21 @@ afterEach(() => {
 })
 
 describe('content widgets', () => {
+  it('offers Posts on a page, listing the newest posts instead of the posts of a view', () => {
+    const posts = DYN_WIDGET_GROUPS.find((g) => g.dynamic === 'content')?.items.find((i) => i.id === PAGE_LOOP_ID)
+    expect(posts?.payload.kind).toBe('loop')
+    const section = createSection('loop', posts?.payload.content)
+    expect(loopQuery(section.content)).toMatchObject({ source: 'query', postType: 'post', orderBy: 'date', order: 'desc', perPage: '6' })
+    expect(section.items[0]?.sub).toBeTruthy()
+    expect(showsAnywhere('content')).toBe(true)
+  })
+
   it('are listed on every page and draw something as added', () => {
     expect(ids).toHaveLength(15)
     expect(['content', 'plugin', 'site'].every((g) => showsAnywhere(g as DynGroup))).toBe(true)
     expect(showsAnywhere('post')).toBe(false)
-    expect(DYN_WIDGET_GROUPS.find((g) => g.dynamic === 'content')?.items.map((i) => i.payload.cell)).toEqual(ids)
+    const items = DYN_WIDGET_GROUPS.find((g) => g.dynamic === 'content')?.items ?? []
+    expect(items.filter((i) => i.id !== PAGE_LOOP_ID).map((i) => i.payload.cell)).toEqual(ids)
     for (const w of ids) expect(render(w, dynDefaults(w)).html, w).toMatch(/class="ed/)
   })
 

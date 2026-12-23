@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -77,12 +78,31 @@ func (s *Server) gooWidgetShortcodes(ctx context.Context, content string) string
 	return s.gooExpandShortcodes(ctx, content)
 }
 
+// gooSessionShortcodes show a visitor's own cart, order or account; every other one is the same for all.
+var gooSessionShortcodes = []string{gooRenderTag, "cart", "checkout", "my_account", "order_tracking", "mini_cart", "messages", "cart_link",
+	"shop_messages", "widget_cart"}
+
+// gooCatalogShortcodes expands the store's shortcodes that need no visitor (product lists, …), for the
+// REST API's content.rendered.
+func (s *Server) gooCatalogShortcodes(ctx context.Context, content string) string {
+	if !s.gooOn() {
+		return content
+	}
+	return s.gooExpandTags(ctx, content, slices.DeleteFunc(slices.Clone(gooShortcodeTags()), func(tag string) bool {
+		return slices.Contains(gooSessionShortcodes, strings.TrimPrefix(strings.TrimPrefix(tag, "goocommerce_"), "woocommerce_"))
+	}))
+}
+
 func (s *Server) gooExpandShortcodes(ctx context.Context, content string) string {
+	return s.gooExpandTags(ctx, content, gooShortcodeTags())
+}
+
+func (s *Server) gooExpandTags(ctx context.Context, content string, tags []string) string {
 	if !strings.Contains(content, "[") {
 		return content
 	}
 	c := gooCtxGin(ctx)
-	out := wp.DoShortcode(content, gooShortcodeTags(), func(tag string, attrs map[string]string, inner string) string {
+	out := wp.DoShortcode(content, tags, func(tag string, attrs map[string]string, inner string) string {
 		if tag == gooRenderTag {
 			if v, ok := c.Get(gooCtxRender); ok {
 				str, _ := v.(string)

@@ -6358,5 +6358,13 @@
  "%1$s thoughts on &ldquo;%2$s&rdquo;": "&ldquo;%2$s&rdquo; için %1$s yorum",
  "theme\u0004Events": "Etkinlikler",
  "Leave this field empty": "Bu alanı boş bırakın",
- "Small totara tree on ridge above Long Point": "Long Point üzerindeki sırtta küçük bir totara ağacı"
+ "Small totara tree on ridge above Long Point": "Long Point üzerindeki sırtta küçük bir totara ağacı",
+ "Displays as a dropdown": "Açılır liste olarak gösterir",
+ "Displays language names": "Dil adlarını gösterir",
+ "Displays flags": "Bayrakları gösterir",
+ "Forces link to front page": "Bağlantıyı ana sayfaya yönlendirir",
+ "Hides the current language": "Geçerli dili gizler",
+ "Hides languages with no translation": "Çevirisi olmayan dilleri gizler",
+ "Add a language switcher to allow your visitors to select their preferred language.": "Ziyaretçilerin dilini seçebilmesi için bir dil değiştirici ekleyin.",
+ "Embedded content from %s": "%s üzerinden gömülü içerik"
 }

@@ -420,7 +420,14 @@ first build; make sure Docker has network access. Later builds are cached.
   Tools (Import/Export WXR, Site Health, personal data export/erase), Settings (General,
   Writing, Reading, Discussion, Media, Permalinks, Privacy), Updates, About.
 - **Pursae Editor** — WordPress' block editor (the 7.1 `@wordpress/*` bundles) on wpgo's REST API:
-  preloading, autosaves, revisions, media, patterns, oEmbed proxy.
+  preloading, autosaves, revisions, media, patterns, oEmbed proxy. Accordion, Tabs and "Enlarge on
+  click" work on the site.
+- **Shortcodes and embeds** — WordPress' `[caption]`, `[gallery]`, `[audio]`, `[video]`, `[playlist]`
+  (one player per track) and `[embed]`; an address on a line of its own becomes a player for YouTube,
+  Vimeo, Dailymotion, TikTok, Spotify, SoundCloud and media files, and a link for any other site.
+- **Search** — finds words whatever accents they are typed with ("cicek" finds "çiçek"), the last
+  word also as the beginning of a word, and lists titles spelled like the search first. The same
+  holds for posts, categories, files, people, products, orders and coupons in the admin.
 - **Classic Editor** (built-in plugin) — TinyMCE + Quicktags, Add Media, featured image;
   default editor and per-user switching under Settings › Writing.
 - **Pursae Web Builder** (built-in plugin) — a section-based visual page builder: ready-made

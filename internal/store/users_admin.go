@@ -103,8 +103,8 @@ func (s *Store) QueryUsers(ctx context.Context, q UserQuery) ([]*User, int, erro
 		where = append(where, `EXISTS (SELECT 1 FROM user_roles ur JOIN roles r ON r.id = ur.role_id WHERE ur.user_id = u.id AND r.slug = `+arg(q.Role)+`)`)
 	}
 	if term := strings.Trim(ValidText(q.Search), "*"); term != "" {
-		p := arg("%" + likeEscaper.Replace(strings.ToLower(term)) + "%")
-		like := func(col string) string { return "lower(" + col + ") LIKE " + p + ` ESCAPE '\'` }
+		p := FoldedArgSQL(arg(likeContains(term)))
+		like := func(col string) string { return FoldedTitleSQL(col) + " LIKE " + p + ` ESCAPE '\'` }
 		if q.PublicSearch {
 			conds := []string{like("u.login"), like("u.nicename"), like("u.display_name")}
 			if id, err := strconv.ParseInt(term, 10, 64); err == nil && id > 0 {

@@ -16,7 +16,6 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/jackc/pgx/v5"
 
-	"wpgo/internal/db"
 	"wpgo/internal/store"
 	"wpgo/internal/wp"
 )
@@ -730,8 +729,7 @@ func (s *Server) forumAdminModeration(c *gin.Context, d *forumAdminData, notices
 	args := []any{}
 	cond := "p.type IN ('topic','reply') AND " + forumAdminViewSQL(view)
 	if search != "" {
-		args = append(args, search)
-		cond += " AND " + db.MatchSQL("p.search", db.WebQuerySQL(store.FoldedArgSQL("$1"))) // folded like posts.search (migration 0105)
+		cond += " AND " + forumSearchSQL(search, func(v any) string { args = append(args, v); return "$" + strconv.Itoa(len(args)) })
 	}
 	var total int
 	if err := s.store.Pool.QueryRow(ctx, `SELECT count(*) FROM posts p WHERE `+cond, args...).Scan(&total); err != nil {

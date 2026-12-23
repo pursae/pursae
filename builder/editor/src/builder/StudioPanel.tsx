@@ -47,7 +47,7 @@ import type { CellType, CornerId, Device, Payload, Section, Selection } from './
 import { Toggle, cn, ease, spring } from './ui'
 import { intlLocale, t } from './i18n'
 import { DynSectionPanel, ShowIfPanel } from './dynamic/inspector'
-import { cellTypeOptions, isDynWidget, pluginWidgetEntries, showsAnywhere } from './dynamic/model'
+import { PAGE_LOOP_ID, cellTypeOptions, isDynWidget, pluginWidgetEntries, showsAnywhere } from './dynamic/model'
 import { elementsSeam } from './elementsSeam'
 import { pickerHex, tokenRef, useDesignTokens } from './designTokens'
 import { followStyle, sameStyle, styleOf, useSiteStyleSeam } from './siteStyleHost'
@@ -147,6 +147,18 @@ function Widgets() {
     return [...by].sort(([a], [z]) => a.localeCompare(z)).map(([title, list]) => ({ title, items: pluginWidgetEntries(list) }))
   }, [])
   const query = q.trim().toLocaleLowerCase(intlLocale())
+  const groups = WIDGET_GROUPS.flatMap((g) => (g.dynamic === 'plugin' ? plugins.map((p) => ({ ...g, title: p.title || g.title, items: p.items as typeof g.items })) : [g]))
+    .filter((g) => {
+      // Shop and Product widgets need Pursae Commerce (a product widget can show a chosen product on any page);
+      // Product archive widgets, like Post / Archive / Search, a template's view.
+      if (!g.dynamic || showsAnywhere(g.dynamic)) return true
+      if (g.dynamic === 'shop' || g.dynamic === 'product') return shop
+      if (g.dynamic === 'shop-archive') return shop && template
+      return template
+    })
+    // A template has the Posts widget of its own view (Archive, Search).
+    .map((g) => ({ g, items: g.items.filter((w) => !(template && w.id === PAGE_LOOP_ID) && w.label.toLocaleLowerCase(intlLocale()).includes(query)) }))
+    .filter((x) => x.items.length > 0)
   return (
     <div className="pb-6">
       <div className="p-3">
@@ -155,16 +167,7 @@ function Widgets() {
           <input id="widget-search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('Search widgets…')} className="w-full bg-transparent text-[12px] text-ink-100 outline-none placeholder:text-ink-500" />
         </label>
       </div>
-      {WIDGET_GROUPS.flatMap((g) => (g.dynamic === 'plugin' ? plugins.map((p) => ({ ...g, title: p.title || g.title, items: p.items as typeof g.items })) : [g])).filter((g) => {
-        // Shop and Product widgets need Pursae Commerce (a product widget can show a chosen product on any page);
-        // Product archive widgets, like Post / Archive / Search, a template's view.
-        if (!g.dynamic || showsAnywhere(g.dynamic)) return true
-        if (g.dynamic === 'shop' || g.dynamic === 'product') return shop
-        if (g.dynamic === 'shop-archive') return shop && template
-        return template
-      }).map((g) => {
-        const items = g.items.filter((w) => w.label.toLocaleLowerCase(intlLocale()).includes(query))
-        if (!items.length) return null
+      {groups.map(({ g, items }) => {
         const isClosed = closed.includes(g.title) && !query
         return (
           <div key={g.title}>
@@ -206,7 +209,14 @@ function Widgets() {
           </div>
         )
       })}
-      <p className="px-4 pt-4 text-[11px] leading-relaxed text-ink-500">{t('Drag a widget onto the page, or click it to add it below the selected container.')}</p>
+      {groups.length > 0 ? (
+        <p className="px-4 pt-4 text-[11px] leading-relaxed text-ink-500">{t('Drag a widget onto the page, or click it to add it below the selected container.')}</p>
+      ) : (
+        <div role="status" className="px-4 pt-2 text-[12px] leading-relaxed text-ink-400">
+          <p>{t('No widget is called “{q}”.', { q: q.trim() })}</p>
+          {!template && <p className="mt-2 text-ink-500">{t('Widgets for posts, archives and search results are in theme templates.')}</p>}
+        </div>
+      )}
     </div>
   )
 }

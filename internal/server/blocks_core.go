@@ -59,6 +59,7 @@ type renderCtx struct {
 
 	blockTemplates bool            // the page renders from block templates (block_templates.go)
 	seenParts      map[string]bool // template parts being rendered (render_block_core_template_part's $seen_ids)
+	switcherStyled bool            // the language switcher's <style> is printed (golylang_switcher_block.go)
 	seenPatterns   map[string]bool // patterns being rendered (render_block_core_pattern's $seen_refs)
 }
 
@@ -314,7 +315,7 @@ func renderLatestPosts(ctx context.Context, b *blocks.Block, _ string) string {
 			} else if attrStr(b, "displayPostContentRadio", "excerpt") == "excerpt" {
 				ex := wp.KsesPost(gmemStripShortcodes(p.Excerpt)) // excerpts saved before excerpt_save_pre sanitizing existed
 				if ex == "" {
-					ex = wp.TrimWords(stripBlocks(gmemStripShortcodes(p.Content)), attrInt(b, "excerptLength", 55),
+					ex = wp.TrimWords(rc.s.excerptSource(p.Content), attrInt(b, "excerptLength", 55),
 						` … <a class="wp-block-latest-posts__read-more" href="`+html.EscapeString(link)+`" rel="noopener">`+rc.s.frontE(ctx, "Read more")+`<span class="screen-reader-text">: `+html.EscapeString(title)+`</span></a>`)
 				}
 				fmt.Fprintf(&items, `<div class="wp-block-latest-posts__post-excerpt">%s</div>`, ex)

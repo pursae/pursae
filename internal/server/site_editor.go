@@ -179,6 +179,7 @@ func (s *Server) siteEditor(c *gin.Context) {
 	a.Script("wp-edit-site", "wp-format-library").Style("wp-edit-site", "wp-format-library")
 	a.AddInline("wp-api-fetch", "wp.apiFetch.use( wp.apiFetch.createPreloadingMiddleware( "+string(preloadJSON)+" ) );")
 	a.AddInline("wp-blocks", "wp.blocks.setCategories( "+string(catJSON)+" );")
+	s.pllBlockEditorScript(c, "wp-edit-site") // Multi Language: the language switcher blocks
 	a.AddInline("wp-edit-site", "wp.domReady( function() {\n\t\t\twp.editSite.initializeEditor( \"site-editor\", "+string(settingsJSON)+" );\n\t\t} );")
 	s.enqueueMedia(c, 0)
 	s.pluginBlockEditorScript(c)

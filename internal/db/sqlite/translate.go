@@ -26,7 +26,7 @@ import (
 //     pursae_ts_add(t, interval, ±1);
 //   - x AT TIME ZONE z → pursae_at_tz(x, z); a ~ b, ~*, !~ → regexp(b, a) / pursae_regexp_i(a, b) [NOT];
 //   - sum / avg / total over a numeric column → pursae_dec_* (exact decimal aggregates, decimal.go);
-//   - translate(lower(x), 'ıİ̇', 'ii') → pursae_fold(x); lower/upper → Unicode pursae_lower/pursae_upper
+//   - translate(lower(x), 'ıİ̇', 'ii') → pursae_fold(x), with the accents as well → pursae_fold_accents(x); lower/upper → Unicode pursae_lower/pursae_upper
 //     (SQLite's are ASCII only); full-text search: [a.]search @@ q → a.id IN (FTS5 match), ts_rank → bm25
 //     (search.go);
 //   - greatest/least → pursae_greatest/pursae_least (NULLs ignored, as in PostgreSQL);

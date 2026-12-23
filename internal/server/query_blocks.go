@@ -129,7 +129,7 @@ func registerQueryBlocks(s *Server) {
 		link := html.EscapeString(rc.lb.Permalink(p))
 		ex := wp.KsesPost(gmemStripShortcodes(p.Excerpt))
 		if ex == "" {
-			ex = wp.TrimWords(stripBlocks(gmemStripShortcodes(p.Content)), attrInt(b, "excerptLength", 55), " …")
+			ex = wp.TrimWords(rc.s.excerptSource(p.Content), attrInt(b, "excerptLength", 55), " …")
 		}
 		out := `<p class="wp-block-post-excerpt__excerpt">` + ex
 		if more != "" && attrBool(b, "showMoreOnNewLine", true) {

@@ -55,5 +55,9 @@ cookie + nonce and Application Passwords — is on [authentication](authenticati
   template parts, global styles and `view-config` work like WordPress 7.1 for the Site Editor of a
   block theme (Appearance › Editor); with [Pursae Web Builder](../web-builder-site-editor.md) active
   the Theme Builder designs the site instead.
+- `content.rendered` runs shortcodes (WordPress' own, those of Pursae's plugins and of installed
+  plugins) and embeds, as in WordPress. The shortcodes of a visitor's own cart, checkout, account and
+  order tracking stay as written: a REST request has no store session to fill them from.
+  `excerpt.rendered` leaves every shortcode out.
 - The index advertises `application-passwords` authentication; create and revoke them under
   Users › Profile › Application Passwords ([authentication](authentication.md)).

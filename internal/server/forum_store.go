@@ -377,6 +377,18 @@ func forumStatusesSQL(statuses []string, spam bool, arg func(any) string) string
 	return cond + " AND " + forumNotSpam("p")
 }
 
+// forumSearchSQL is the condition "the post p matches what the visitor typed": web search syntax ("quoted
+// phrases", -excluded, or), and otherwise the last word may be the beginning of one ("arkadaş" finds
+// "arkadaşlar"). Case and accents do not matter (folded like posts.search, migration 0122).
+func forumSearchSQL(term string, arg func(any) string) string {
+	term = store.ValidText(term)
+	cond := db.MatchSQL("p.search", db.WebQuerySQL(store.FoldedArgSQL(arg(term))))
+	if t := db.PrefixQueryText(term); t != "" {
+		cond = "(" + cond + " OR " + db.MatchSQL("p.search", db.PrefixQuerySQL(store.FoldedArgSQL(arg(t)))) + ")"
+	}
+	return cond
+}
+
 // forumTopics is one page of topics and the total. Topics sort by last activity; StickyFirst puts
 // the forum's sticky topics first (sticky is per forum, there is no global super-sticky).
 func (s *Server) forumTopics(ctx context.Context, q forumTopicQuery) ([]*forumTopic, int, error) {
@@ -392,7 +404,7 @@ func (s *Server) forumTopics(ctx context.Context, q forumTopicQuery) ([]*forumTo
 		where = append(where, "p.author_id = "+arg(q.AuthorID))
 	}
 	if term := strings.TrimSpace(q.Search); term != "" {
-		where = append(where, db.MatchSQL("p.search", db.WebQuerySQL(store.FoldedArgSQL(arg(term))))) // folded like posts.search (0105)
+		where = append(where, forumSearchSQL(term, arg))
 	}
 	if q.Tag != "" {
 		where = append(where, "p.meta->'"+forumMetaTags+"' ? "+arg(q.Tag))
@@ -543,7 +555,7 @@ func (s *Server) forumReplies(ctx context.Context, q forumReplyQuery) ([]*forumR
 		where = append(where, "p.author_id = "+arg(q.AuthorID))
 	}
 	if term := strings.TrimSpace(q.Search); term != "" {
-		where = append(where, db.MatchSQL("p.search", db.WebQuerySQL(store.FoldedArgSQL(arg(term))))) // folded like posts.search (0105)
+		where = append(where, forumSearchSQL(term, arg))
 	}
 	cond := strings.Join(where, " AND ")
 	var total int

@@ -167,6 +167,7 @@ func registerFSEBlocks(s *Server) {
 	blocks.RegisterDynamic("core/post-date", renderPostDate)
 	blocks.RegisterDynamic("core/list", renderListBlock)
 	blocks.RegisterDynamic("core/image", renderImageBlock)
+	registerBlockViews() // block_view.go
 }
 
 // renderListBlock is block_core_list_render: wp-block-list on the first <ol> or <ul>.
@@ -184,7 +185,7 @@ var imageBlockSrcRe = regexp.MustCompile(`(?is)\ssrc\s*=\s*(?:"([^"]*)"|'([^']*)
 // renderImageBlock is the part of render_block_core_image that decides whether the block prints: an
 // image block without an <img>, or whose <img> has no src, renders nothing (a pattern's placeholder
 // image, an image whose file was never chosen).
-func renderImageBlock(_ context.Context, _ *blocks.Block, content string) string {
+func renderImageBlock(ctx context.Context, b *blocks.Block, content string) string {
 	img := imageBlockImgRe.FindString(content)
 	if img == "" {
 		return ""
@@ -193,7 +194,7 @@ func renderImageBlock(_ context.Context, _ *blocks.Block, content string) string
 	if m == nil || m[1]+m[2]+m[3] == "" {
 		return ""
 	}
-	return content
+	return imageLightbox(ctx, b, content)
 }
 
 // isSingular is is_singular() for the main query.

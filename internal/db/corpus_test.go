@@ -118,7 +118,9 @@ var (
 // Another: a partial users restore deletes the restored accounts' rows from each user table before it
 // inserts them (backup_db.go; the tables and key columns come from the schema's
 // foreign keys, bmgrSchema.userFilters).
-const corpusMaxDynamic = 175
+// Three more: restoring a kind of content clears its rows from each table that holds them
+// (backup_content.go; the tables are the kind's, checked against the schema by bmgrTableRef).
+const corpusMaxDynamic = 178
 
 // corpusExpected lists statements that fail to prepare on a fresh schema on purpose, each with its
 // reason. An entry that no longer matches a failure fails the test, so the list stays exact.

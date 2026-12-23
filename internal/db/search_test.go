@@ -1,13 +1,23 @@
 package db
 
-import "testing"
+import (
+	"io/fs"
+	"strings"
+	"testing"
+	"unicode"
 
-// The fragments must stay byte for byte what the call sites wrote before (plans, indexes on the
-// folded title): a change here is a change of every search query.
+	"golang.org/x/text/unicode/norm"
+)
+
+// The fragments must stay byte for byte what the indexes on the folded title and the search column are
+// made of (migration 0122): a change here is a change of every search query.
 func TestSearchSQLFragments(t *testing.T) {
 	for _, c := range []struct{ got, want string }{
-		{FoldSQL("title"), "translate(lower(title), 'ıİ̇', 'ii')"},
-		{FoldArgSQL("$2"), "translate(lower($2::text), 'ıİ̇', 'ii')"},
+		{FoldSQL("title"), "translate(lower(title), '" + FoldLetters + FoldMarks + "', '" + FoldPlain + "')"},
+		{FoldArgSQL("$2"), "translate(lower($2::text), '" + FoldLetters + FoldMarks + "', '" + FoldPlain + "')"},
+		{FoldCaseSQL("title"), "translate(lower(title), 'ıİ̇', 'ii')"},
+		{FoldCaseArgSQL("$2"), "translate(lower($2::text), 'ıİ̇', 'ii')"},
+		{PrefixQuerySQL("$1"), "(SELECT to_tsquery('simple', $1))"},
 		{PlainQuerySQL("$1"), "(SELECT plainto_tsquery('simple', $1))"},
 		{StemQuerySQL("$1"), "(SELECT plainto_tsquery(wpgo_search_stem_config(), $1))"},
 		{WebQuerySQL("$1"), "websearch_to_tsquery('simple', $1)"},
@@ -17,6 +27,47 @@ func TestSearchSQLFragments(t *testing.T) {
 	} {
 		if c.got != c.want {
 			t.Errorf("got %q, want %q", c.got, c.want)
+		}
+	}
+}
+
+// Every folded letter has its plain letter, and the migration made the index of the same letters.
+func TestSearchFoldLetters(t *testing.T) {
+	letters, plain := []rune(FoldLetters), []rune(FoldPlain)
+	if len(letters) != len(plain) {
+		t.Fatalf("%d letters, %d plain letters", len(letters), len(plain))
+	}
+	stroke := map[rune]rune{'ı': 'i', 'đ': 'd', 'ħ': 'h', 'ł': 'l', 'ø': 'o', 'ŧ': 't'} // no decomposition
+	for i, r := range letters {
+		want := []rune(strings.ToLower(norm.NFD.String(string(r))))[0]
+		if s, ok := stroke[r]; ok {
+			want = s
+		}
+		if plain[i] != want {
+			t.Errorf("%c folds to %c, want %c", r, plain[i], want)
+		}
+	}
+	for _, r := range FoldMarks {
+		if !unicode.IsMark(r) {
+			t.Errorf("%U is no combining mark", r)
+		}
+	}
+	b, err := fs.ReadFile(migrationFS, "migrations/0122_search_accents.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := strings.Count(string(b), "'"+FoldLetters+FoldMarks+"', '"+FoldPlain+"'"); n != 4 {
+		t.Errorf("migration 0122 holds the letters %d times, want 4: an index on other letters is never used", n)
+	}
+}
+
+func TestPrefixQueryText(t *testing.T) {
+	for in, want := range map[string]string{
+		"arkadaş": "'arkadaş':*", " yaz  tat ": "'yaz' & 'tat':*", "foo-bar'); x99": "'foo' & 'bar' & 'x99':*",
+		"at": "", "yaz a": "", `"yaz tatili"`: "", "yaz -tatil": "", "yaz or kış": "", "": "", "!!": "",
+	} {
+		if got := PrefixQueryText(in); got != want {
+			t.Errorf("%q: %q, want %q", in, got, want)
 		}
 	}
 }

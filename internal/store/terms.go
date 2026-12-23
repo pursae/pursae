@@ -184,7 +184,8 @@ func (s *Store) QueryTerms(ctx context.Context, q TermQuery) ([]*Term, int, erro
 	}
 	if q.Search != "" {
 		args = append(args, likeContains(ValidText(q.Search)))
-		conds = append(conds, "(name ILIKE $"+strconv.Itoa(len(args))+" OR slug ILIKE $"+strconv.Itoa(len(args))+")")
+		like := " LIKE " + FoldedArgSQL("$"+strconv.Itoa(len(args)))
+		conds = append(conds, "("+FoldedTitleSQL("name")+like+" OR "+FoldedTitleSQL("slug")+like+")")
 	}
 	if q.HideEmpty && q.Hierarchical {
 		conds = append(conds, "id IN ("+NonEmptyTermsSQL+")")

@@ -242,8 +242,12 @@ func (s *Store) QueryAttachments(ctx context.Context, q AttachmentQuery) ([]*Att
 	var args []any
 	add := func(v any) string { args = append(args, v); return "$" + strconv.Itoa(len(args)) }
 	if q.Search != "" {
-		p := add(likeContains(ValidText(q.Search)))
-		conds = append(conds, "(title ILIKE "+p+" OR caption ILIKE "+p+" OR description ILIKE "+p+" OR file_path ILIKE "+p+" OR alt_text ILIKE "+p+")")
+		like := " LIKE " + FoldedArgSQL(add(likeContains(ValidText(q.Search))))
+		var ors []string
+		for _, col := range []string{"title", "caption", "description", "file_path", "alt_text"} {
+			ors = append(ors, FoldedTitleSQL(col)+like)
+		}
+		conds = append(conds, "("+strings.Join(ors, " OR ")+")")
 	}
 	if len(q.MimePrefix) > 0 {
 		var ors []string

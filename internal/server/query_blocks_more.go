@@ -337,7 +337,9 @@ func registerMoreQueryBlocks(s *Server) {
 			return ""
 		}
 		form := strings.Replace(string(rc.s.commentForm(rc.c, p, rc.lb, rc.user)), `class="submit"`, `class="submit wp-block-button__link wp-element-button"`, 1)
-		return `<div ` + wrapperAttrs(ctx, b, "comment-respond") + `>` + form + `</div>`
+		// The block's classes go on #respond itself: "Reply" moves that element under the comment, and the
+		// form's styles (.wp-block-post-comments-form …) have to go with it.
+		return strings.Replace(form, `class="comment-respond"`, wrapperAttrs(ctx, b, "comment-respond"), 1)
 	})
 	blocks.RegisterDynamic("core/post-comments-count", func(ctx context.Context, b *blocks.Block, _ string) string {
 		rc, p := loopPost(ctx)
