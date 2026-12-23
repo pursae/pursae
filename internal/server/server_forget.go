@@ -40,6 +40,7 @@ var processStateForgets = []processStateForget{
 	syncMapForget("pllMediaLangSet", &pllMediaLangSet),
 	syncMapForget("pllOptionMigrated", &pllOptionMigrated),
 	syncMapForget("pllStates", &pllStates),
+	syncMapForget("restPostPassThrottles", &restPostPassThrottles),
 	syncMapForget("seogoState", &seogoState),
 	syncMapForget("wbFormLimiters", &wbFormLimiters),
 	syncMapForget("wbTemplateStates", &wbTemplateStates),
