@@ -57,7 +57,8 @@
 <label class="pf-check{{if .Form.err_rules}} has-error{{end}}"><input type="checkbox" name="rules" value="1"{{if .Form.rules}} checked{{end}}{{if .Extra.require_rules}} required{{end}} />
 {{- if .URLs.Rules}} <span>{{.T "I have read and accept the"}} <a href="{{.URLs.Rules}}" target="_blank" rel="noopener">{{.T "community rules"}}</a>.</span>{{else}} <span>{{.T "I will keep the conversation friendly and respectful."}}</span>{{end}}</label>
 {{- if .Form.err_rules}}<p class="pf-field-error">{{.Form.err_rules}}</p>{{end}}
-<label class="pf-check"><input type="checkbox" name="digest" value="1"{{if .Form.digest}} checked{{end}} /> {{.T "Email me a weekly digest of the best topics"}}</label>
+{{- if .Extra.digest}}
+<label class="pf-check"><input type="checkbox" name="digest" value="1"{{if .Form.digest}} checked{{end}} /> {{.T "Email me a weekly digest of the best topics"}}</label>{{end}}
 {{.Captcha}}
 <button type="submit" class="pf-button pf-button--primary">{{.T "Create account"}}</button>
 </form>

@@ -6707,5 +6707,64 @@
  "Search Appearance": "Arama görünümü",
  "/new-page/ or https://…": "/yeni-sayfa/ ya da https://…",
  "Update Redirection": "Yönlendirmeyi güncelle",
- "/old-page/": "/eski-sayfa/"
+ "/old-page/": "/eski-sayfa/",
+ "The best topics of the week at %s:": "%s forumunda haftanın en iyi konuları:",
+ "[%s] The best topics of the week": "[%s] Haftanın en iyi konuları",
+ "%s new reply": [
+  "%s yeni yanıt",
+  "%s yeni yanıt"
+ ],
+ "%s like": [
+  "%s beğeni",
+  "%s beğeni"
+ ],
+ "All topics:": "Bütün konular:",
+ "You get this email because you asked for a weekly digest. Stop it with one click:": "Bu e-postayı haftalık özet istediğiniz için alıyorsunuz. Tek tıkla durdurun:",
+ "Stop the weekly digest": "Haftalık özeti durdur",
+ "Stop getting the weekly digest of the best topics?": "Haftanın en iyi konularını e-postayla almayı bırakmak istiyor musunuz?",
+ "You no longer get the weekly digest.": "Haftalık özet artık gönderilmeyecek.",
+ "Stop the digest": "Özeti durdur",
+ "Posts in the forum of %s wait for a moderator.": "%s forumunda moderatör bekleyen yazılar var.",
+ "[%s] Forum posts wait for a moderator": "[%s] Forumda moderatör bekleyen yazılar var",
+ "Waiting for approval: %s": "Onay bekleyen: %s",
+ "Reported by members: %s": "Üyelerin bildirdiği: %s",
+ "- Topic “%1$s” by %2$s": "- Konu: “%1$s”, yazan %2$s",
+ "- Reply in “%1$s” by %2$s": "- “%1$s” konusunda yanıt, yazan %2$s",
+ "An administrator can switch these emails off under Forums › Settings.": "Bir yönetici bu e-postaları Forumlar › Ayarlar altından kapatabilir.",
+ "%d post waits for a moderator": [
+  "%d yazı moderatör bekliyor",
+  "%d yazı moderatör bekliyor"
+ ],
+ "reported by members": "üyelerin bildirdiği",
+ "Reported by members": "Üyelerin bildirdiği",
+ "Offer members a weekly digest of the best topics": "Üyelere haftanın en iyi konularını e-postayla almayı öner",
+ "Members choose it when they sign up or in their account. It goes out on Monday morning, in the member’s language, and only when there was something to read.": "Üyeler bunu kayıt olurken ya da hesaplarında seçer. Pazartesi sabahı, üyenin dilinde ve yalnızca okunacak bir şey varsa gönderilir.",
+ "Email moderators when a post waits for approval or is reported": "Onay bekleyen ya da bildirilen yazılar için moderatörlere e-posta gönder",
+ "At most one email an hour to the forum moderators and administrators.": "Forum moderatörlerine ve yöneticilere en fazla saatte bir e-posta.",
+ "Block and remove all posts": "Engelle ve bütün yazılarını kaldır",
+ "Block this member and mark all their topics and replies as spam? You can bring posts back under Moderation › Spam.": "Bu üye engellensin ve bütün konu ve yanıtları istenmeyen olarak işaretlensin mi? Yazıları Moderasyon › İstenmeyen altından geri getirebilirsiniz.",
+ "Member blocked. Their posts are in the spam.": "Üye engellendi. Yazıları istenmeyenlere taşındı.",
+ "%d member blocked. Their posts are in the spam.": "%d üye engellendi. Yazıları istenmeyenlere taşındı.",
+ "%d members blocked. Their posts are in the spam.": "%d üye engellendi. Yazıları istenmeyenlere taşındı.",
+ "Move their forum posts to the Trash, too": "Forum yazılarını da çöpe taşı",
+ "Otherwise these posts stay in the forum under the name “Deleted user”.": "Yoksa bu yazılar forumda “Silinmiş kullanıcı” adıyla kalır.",
+ "%d topic": [
+  "%d konu",
+  "%d konu"
+ ],
+ "%d reply": [
+  "%d yanıt",
+  "%d yanıt"
+ ],
+ "Block members": "Üyeleri engelle",
+ "Community rules": "Topluluk kuralları",
+ "New members accept the rules to sign up": "Yeni üyeler kaydolurken kuralları kabul eder",
+ "A page of this site (/rules/) or a full address. Sign-up remembers when the rules were accepted.": "Bu sitenin bir sayfası (/kurallar/) ya da tam bir adres. Kuralların ne zaman kabul edildiği kayıtta saklanır.",
+ "Social image": "Sosyal medya görseli",
+ "Shown when forum pages are shared (Open Graph / Twitter). A site path or a full address; empty uses the Pursae SEO default image (1200×630 recommended).": "Forum sayfaları paylaşılınca görünür (Open Graph / Twitter). Site içi bir yol ya da tam adres; boşsa Pursae SEO varsayılan görseli kullanılır (1200×630 önerilir).",
+ "Count members and visitors seen in the last": "Çevrimiçi sayılma süresi: son",
+ "Online": "Çevrimiçi",
+ "Email members who follow a topic when a reply is published": "Bir konuya yanıt gelince konuyu takip eden üyelere e-posta gönder",
+ "Members follow a topic from the topic page, or when they post with “Email me about replies”. Every email has a one-click way out.": "Üyeler bir konuyu konu sayfasından ya da yazarken “Biri yanıtlayınca bana e-posta gönder” kutusuyla takip eder. Her e-postada tek tıkla çıkış vardır.",
+ "Forum Settings": "Forum Ayarları"
 }

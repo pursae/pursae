@@ -964,6 +964,7 @@ type forumOverview struct {
 	PendingTopics, PendingReplies                int
 	SpamTopics, SpamReplies                      int
 	Pending, Spam                                int                // the sums
+	Reported                                     int                // posts with open reports
 	Days                                         []forumOverviewDay // 30 days, oldest first, today last
 	DayMax                                       int                // the largest day value (bar scale), >= 1
 	NewMembers, NewTopics, NewReplies            int                // the 30-day sums
@@ -993,6 +994,7 @@ func (s *Server) forumOverview(ctx context.Context, viewer *store.User) (*forumO
 		return nil, err
 	}
 	o.Pending, o.Spam = o.PendingTopics+o.PendingReplies, o.SpamTopics+o.SpamReplies
+	_, o.Reported = s.forumWaiting(ctx)
 
 	// The 30-day series, bucketed by the site's current UTC offset.
 	loc := s.loc()

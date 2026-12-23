@@ -236,6 +236,7 @@ type userDeleteData struct {
 	Others   []*store.User
 	Nonce    string
 	HasPosts bool
+	Forum    string // "2 topics, 5 replies" of these users in the forum, "" when they wrote none
 }
 
 // selectedUserIDs reads the users of a row action (user=, users=) or a bulk action (users[]=), never the current user.
@@ -272,6 +273,7 @@ func (s *Server) userDeleteConfirm(c *gin.Context) {
 	}
 	d := userDeleteData{Nonce: s.nonce(c, "delete-users")}
 	ids := map[int64]bool{}
+	topics, replies := 0, 0
 	for _, id := range selectedUserIDs(c) {
 		if id == u.ID {
 			c.String(http.StatusForbidden, "Sorry, you are not allowed to delete this user.")
@@ -285,6 +287,16 @@ func (s *Server) userDeleteConfirm(c *gin.Context) {
 		d.Targets = append(d.Targets, target)
 		ids[id] = true
 		d.HasPosts = d.HasPosts || s.userHasPosts(c, id)
+		t, r, err := s.forumMemberPosts(c, id)
+		if err != nil {
+			c.String(http.StatusInternalServerError, internalError(c, err))
+			return
+		}
+		topics, replies = topics+len(t), replies+len(r)
+	}
+	if topics+replies > 0 {
+		cat := s.catalog(c)
+		d.Forum = fmt.Sprintf(cat.N("%d topic", "%d topics", topics), topics) + ", " + fmt.Sprintf(cat.N("%d reply", "%d replies", replies), replies)
 	}
 	if len(d.Targets) == 0 {
 		c.Redirect(http.StatusFound, "/wp-admin/users")
@@ -365,6 +377,12 @@ func (s *Server) userDelete(c *gin.Context) {
 		targets = append(targets, x)
 	}
 	for _, x := range targets {
+		if opt == "delete" && c.PostForm("delete_forum") == "1" { // their forum posts have no other way out: the account is the only handle on them
+			if _, err := s.forumRemovePosts(c, x.ID, "trash", u.ID); err != nil {
+				c.String(http.StatusInternalServerError, internalError(c, err))
+				return
+			}
+		}
 		if err := s.deleteAccount(c, u, x, reassign); errors.Is(err, store.ErrLastAdministrator) {
 			c.String(http.StatusForbidden, "Sorry, you are not allowed to delete the last administrator.")
 			return

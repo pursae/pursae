@@ -702,6 +702,10 @@ func cliUserDelete(c *cli.Ctx, e *cliEnv) error {
 		to = reassign.ID
 	}
 	for _, u := range users {
+		var topics, replies []int64
+		if to == 0 {
+			topics, replies, _ = s.forumMemberPosts(ctx, u.ID)
+		}
 		// The store checks again: deleting the previous users may have made this one the last administrator.
 		if err := s.store.DeleteUser(ctx, u.ID, to); errors.Is(err, store.ErrLastAdministrator) {
 			return cli.Errorf("%s is the last administrator and cannot be deleted", u.Login)
@@ -713,6 +717,9 @@ func cliUserDelete(c *cli.Ctx, e *cliEnv) error {
 			c.Success("Removed user %d (%s); content reassigned to %d.", u.ID, u.Login, to)
 		} else {
 			c.Success("Removed user %d (%s).", u.ID, u.Login)
+			if len(topics)+len(replies) > 0 {
+				c.Warning("%d topics and %d replies stay in the forum under the name “Deleted user”.", len(topics), len(replies))
+			}
 		}
 	}
 	return e.PurgeAll(ctx)

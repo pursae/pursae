@@ -510,6 +510,9 @@ func (s *Server) forumReport(ctx context.Context, u *store.User, postID int64, r
 	_, err := s.store.Pool.Exec(ctx, `INSERT INTO forum_reports (post_id, user_id, reason, note) VALUES ($1, $2, $3, $4)
 		ON CONFLICT (post_id, user_id) WHERE user_id IS NOT NULL DO UPDATE SET reason = EXCLUDED.reason, note = EXCLUDED.note,
 			status = 'open', created_at = now(), resolved_by = NULL, resolved_at = NULL`, postID, u.ID, reason, forumPlainLine(note, 500))
+	if err == nil {
+		s.forumTellModerators(ctx)
+	}
 	return err
 }
 
@@ -674,7 +677,8 @@ func (s *Server) forumNotifyReply(ctx context.Context, replyID int64) {
 			tx.F("%1$s replied to “%2$s”:", who, t.Title) + "\n\n" + excerpt + "\n\n" +
 			s.forumReplyAnchor(mctx, t, r, nil) + "\n\n" +
 			tx.T("You get this email because you follow this topic. Stop following it:") + "\n" + s.forumUnsubLink(mctx, t.ID, x.id) + "\n"
-		s.sendMail(ctx, mail.Message{Kind: "forum_reply", To: []string{x.email}, Subject: tx.F("[%1$s] New reply to “%2$s”", site, t.Title), Body: body})
+		s.sendMail(ctx, mail.Message{Kind: "forum_reply", To: []string{x.email}, Subject: tx.F("[%1$s] New reply to “%2$s”", site, t.Title), Body: body,
+			Unsubscribe: s.forumUnsubLink(mctx, t.ID, x.id)})
 	}
 }
 

@@ -222,6 +222,7 @@ var forumAdminMessages = map[string]string{
 	"member_role":      "Forum role updated.",
 	"member_points":    "Points adjusted.",
 	"member_blocked":   "Member blocked.",
+	"member_spam_all":  "Member blocked. Their posts are in the spam.",
 	"member_unblocked": "Member unblocked.",
 	"member_verified":  "Email address marked as verified.",
 }
@@ -900,6 +901,9 @@ func (s *Server) forumAdminSettings(c *gin.Context, d *forumAdminData) bool {
 			st.RequireRules = c.PostForm("require_rules") == "1"
 			st.OnlineMinutes, _ = strconv.Atoi(strings.TrimSpace(c.PostForm("online_minutes")))
 			st.Notify = c.PostForm("notify") == "1"
+			if c.PostForm("v090") != "" {
+				st.NotifyMods, st.Digest = c.PostForm("notify_mods") == "1", c.PostForm("digest") == "1"
+			}
 			st.OGImage = c.PostForm("og_image")
 		}
 		st.GoogleClientSecret = "" // keep the stored secret
@@ -1067,6 +1071,7 @@ var forumAdminMemberDone = map[string][2]string{
 	"verify":           {"%d member marked as verified.", "%d members marked as verified."},
 	"block":            {"%d member blocked.", "%d members blocked."},
 	"unblock":          {"%d member unblocked.", "%d members unblocked."},
+	"spam_all":         {"%d member blocked. Their posts are in the spam.", "%d members blocked. Their posts are in the spam."},
 	"award":            {"Badge awarded to %d member.", "Badges awarded to %d members."},
 	"revoke":           {"Badge taken back from %d member.", "Badges taken back from %d members."},
 	"role_participant": {"%d member is now a Forum Participant.", "%d members are now Forum Participants."},
@@ -1265,6 +1270,8 @@ func (s *Server) forumAdminMemberApply(ctx context.Context, actor *store.User, o
 		switch op {
 		case "block", "unblock":
 			err = s.forumSetBlocked(ctx, actor, id, op == "block")
+		case "spam_all":
+			err = s.forumSpamMember(ctx, actor, id)
 		case "role_participant":
 			err = s.forumSetForumRole(ctx, actor, id, forumRoleParticipant)
 		case "role_moderator":
@@ -1356,7 +1363,7 @@ func (s *Server) forumAdminMembers(c *gin.Context, d *forumAdminData, notices *[
 			return false
 		}
 		id, _ := strconv.ParseInt(c.Query("user"), 10, 64)
-		if (op != "verify" && op != "block" && op != "unblock") || id <= 0 {
+		if (op != "verify" && op != "block" && op != "unblock" && op != "spam_all") || id <= 0 {
 			back()
 			return false
 		}
@@ -1430,7 +1437,7 @@ func (s *Server) forumAdminMembers(c *gin.Context, d *forumAdminData, notices *[
 	for _, m := range list {
 		d.MemberRows = append(d.MemberRows, s.forumAdminMemberRowOf(c, d, m, names, state))
 	}
-	d.Bulk = []forumAdminOpt{{"verify", "Mark as verified"}, {"block", "Block"}, {"unblock", "Unblock"}}
+	d.Bulk = []forumAdminOpt{{"verify", "Mark as verified"}, {"block", "Block members"}, {"unblock", "Unblock"}, {"spam_all", "Block and remove all posts"}}
 	if d.IsAdmin {
 		d.Bulk = append(d.Bulk, forumAdminOpt{"award", "Award badge"}, forumAdminOpt{"revoke", "Take back badge"},
 			forumAdminOpt{"role_participant", "Set role: Forum Participant"}, forumAdminOpt{"role_moderator", "Set role: Forum Moderator"})
@@ -1508,8 +1515,13 @@ func (s *Server) forumAdminMemberRowOf(c *gin.Context, d *forumAdminData, m *for
 		if m.Blocked {
 			r.Actions = append(r.Actions, act("unblock", "Unblock"))
 		} else {
-			a := act("block", "Block")
+			a := act("block", "Block member")
 			a.Confirm = "Block this member? They can still read and sign in, but cannot post."
+			r.Actions = append(r.Actions, a)
+		}
+		if m.Topics+m.Replies > 0 {
+			a := act("spam_all", "Block and remove all posts")
+			a.Confirm = "Block this member and mark all their topics and replies as spam? You can bring posts back under Moderation › Spam."
 			r.Actions = append(r.Actions, a)
 		}
 	}
@@ -1595,6 +1607,9 @@ func (s *Server) forumAdminMemberPost(c *gin.Context, d *forumAdminData) {
 	case "block", "unblock":
 		err = s.forumSetBlocked(ctx, u, target.ID, do == "block")
 		msg = map[bool]string{true: "member_blocked", false: "member_unblocked"}[do == "block"]
+	case "spam_all":
+		err = s.forumSpamMember(ctx, u, target.ID)
+		msg = "member_spam_all"
 	case "verify":
 		err = s.forumVerifyMembers(ctx, target.ID)
 		msg = "member_verified"

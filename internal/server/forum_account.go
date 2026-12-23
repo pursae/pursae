@@ -157,7 +157,7 @@ func (s *Server) forumAuthPage(c *gin.Context, view, redirect string) *forumPage
 	}
 	// v0.2.5: the rules checkbox, the community's totals ("2,140 members, 86 new topics this week")
 	// and, while waiting for the email, a few popular topics to read.
-	p.Extra["require_rules"] = s.forumLoad().RequireRules
+	p.Extra["require_rules"], p.Extra["digest"] = s.forumLoad().RequireRules, s.forumLoad().Digest
 	if st, err := s.forumStatsOf(c.Request.Context()); err == nil {
 		p.Stats = st
 	}
@@ -595,6 +595,7 @@ func (s *Server) forumAccountPage(c *gin.Context) *forumPage {
 	p.Form["bio"] = u.Profile["description"]
 	p.Form["email"] = u.Email
 	p.Form["login"] = u.Login
+	p.Extra["digest"] = s.forumLoad().Digest
 	if forumMetaBool(u.Meta, forumUMetaDigest) {
 		p.Form["digest"] = "1"
 	}

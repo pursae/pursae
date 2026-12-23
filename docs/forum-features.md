@@ -119,6 +119,12 @@ While registration is closed, Google cannot create accounts.
   topics do not stop them.
 - **Admin › Forums › Moderation**: topics and replies by status (pending, published, spam, trash), with
   search, row actions and bulk actions.
+- **Telling moderators**: the Forums menu shows how many posts wait (held for approval or reported), and
+  moderators and administrators get an e-mail in their own language: five minutes after the first such post,
+  at most once an hour, one mail for everything that waits (job `forum_mod_mail`). Off: *Forums › Settings ›
+  Notifications*.
+- **Spammers**: *Members › Block and remove all posts* (row, bulk and member screen) blocks the member and marks
+  every topic and reply as spam; *Moderation › Spam* brings single posts back.
 - **Holding posts**: optional moderation of a member's first post; posts that hit the disallowed words
   are refused.
 - **Blocking** takes `forum_participate` away (a per-user deny), so the member keeps the account but
@@ -154,7 +160,10 @@ later (`author_id` NULL) show as *Deleted user* the same way.
 
 Deleting an account (Users › Delete) keeps the likes it gave the same way: they become anonymous
 likes and its like ledger rows lose their actor, merged into the post's existing anonymous row, so
-the posts keep their counts and their authors their points however many likers are deleted.
+the posts keep their counts and their authors their points however many likers are deleted. The forum
+posts of the account are named on the confirmation screen; *Delete all content* moves them to the forum's
+Trash unless the box is cleared, in which case they stay as posts of a *Deleted user*. REST and the command
+line leave them in the forum (the command line says how many).
 
 ## The admin screen
 
@@ -162,7 +171,7 @@ the posts keep their counts and their authors their points however many likers a
 
 | Tab | Who | What |
 | --- | --- | --- |
-| Overview | moderators | totals, the moderation queue (pending and spam, linked), a 30-day bar chart of new members, topics and replies (plain CSS, no script), top contributors, recent activity |
+| Overview | moderators | totals, the moderation queue (pending, reported and spam, linked), a 30-day bar chart of new members, topics and replies (plain CSS, no script), top contributors, recent activity |
 | Forums | administrators | categories and forums: add, edit, order, close, delete (only when empty) |
 | Moderation | moderators | the queue described above |
 | Members | moderators (roles and badges: administrators) | a list table with photo, level, badges, topics, replies, points, joined, last active, status and Google. Filters (unverified, blocked, moderators, Google), search (also by email), sorting; row actions (manage, view profile, edit user, verify, block or unblock); bulk actions to verify, block, unblock, award or take back a badge and set the forum role; a per-member **Manage** page |
@@ -238,7 +247,8 @@ cached pages by `forum.js` through the REST API.
 | **New topic** | users.meta `forum_draft` | `/forums/new/` (forum picker), `?preview=1` and `draft=1` buttons; `POST forum/v1/preview`, `GET/POST/DELETE forum/v1/draft` | The picker lists every forum, closed and team-only forums disabled for members. *Preview* renders the text as it will be posted, nothing is saved. *Save draft* keeps one draft per member; posting deletes it |
 | **Follow by email** | `forum_subscriptions (topic_id, user_id)` | *Email me when someone replies* on the new-topic and reply forms, *Follow* on a topic; `POST/DELETE forum/v1/topics/<id>/subscription`; `/forums/unsubscribe/?t=&u=&k=` | A published reply (or an approved one) mails followers except its author, ≤ 500 per reply, through the mail queue. The link is an HMAC of the site secret; GET asks, POST unsubscribes (mail scanners open links). Off: *Forums › Settings › Notifications* Text and links are in the member's own language (*Language of e-mails* on the account page, shown with Pursae Multi Language; set at sign-up from the page's language) |
 | **Similar topics** | — | `.Similar` on topic and new topic; `GET forum/v1/topics/similar?q=&tags=` | Words of the title (`simple` text search) and shared tags |
-| **Sign-up choices** | users.meta `forum_rules_accepted` (RFC 3339), `forum_digest` | *Forums › Settings › Community rules* (URL, required) | The rules checkbox links the rules page; *weekly digest* is stored (and editable on the account page) for a digest sender; no digest is mailed by 0.2.5 |
+| **Sign-up choices** | users.meta `forum_rules_accepted` (RFC 3339), `forum_digest` | *Forums › Settings › Community rules* (URL, required) | The rules checkbox links the rules page; *weekly digest* is stored and editable on the account page |
+| **Weekly digest** | option `pursae_forum_digest` (the week sent) | job `forum_digest` (hourly); `/forums/unsubscribe/?u=&k=` | Monday from 09:00, site time: up to 7 published topics with the most new replies and likes of the last seven days, in the member's language. Only to members who ticked the box, confirmed their address and are not blocked; topics a membership plan hides from them are left out; no mail when nothing happened or while the site cannot send e-mail. The link works without a login (GET asks, POST stops it) and the mail carries `List-Unsubscribe` for the button of mail programs. The first digest goes out on the Monday after the forum (or this version) starts. Off: *Forums › Settings › Notifications*, which also hides the box |
 | **Change the address** | — | `forum_action=change_email` on the verify URL | Only for unconfirmed accounts: the logged-in member, or the visitor who just signed up (a signed token on the check-your-inbox step, valid 48 hours). Sends a new confirmation link |
 | **Report a post** | `forum_reports (post_id, user_id, reason, note, status)` | *Report* on each post (`spam\|abuse\|off_topic\|other` + note); `POST forum/v1/posts/<id>/report` | Members only, once per post (a second report updates it), 10 an hour. *Forums › Moderation › Reported* lists them with reasons and notes; *Dismiss Reports*, Spam or Trash closes them |
 
@@ -250,7 +260,6 @@ accepted answer and the rules URL.
 - ✗ Per-language forums or translated topics: content is shared by every language.
 - ✗ Guest posting, private or hidden forums, per-forum moderation rights (the per-forum list is for
   display), reply threading, topic merge and split, favourites, revision history.
-- ✗ Sending the weekly digest (the preference is stored).
 - ✗ Forum RSS feeds, sitemap entries for forums and topics, forum results in the site search.
 - ✗ Web Builder widgets for forum content. Web Builder themes link the forum and style it through the
   `--pf-*` tokens; the forum body is not designed in the builder.

@@ -325,7 +325,12 @@
 	<td>Count members and visitors seen in the last <input name="online_minutes" id="pf-online" type="number" value="{{.OnlineMinutes}}" class="small-text" min="1" max="60" /> minutes</td></tr>
 <tr><th scope="row">Notifications</th>
 	<td><label for="pf-notify"><input name="notify" id="pf-notify" type="checkbox" value="1"{{if .Notify}} checked{{end}} /> Email members who follow a topic when a reply is published</label>
-	<p class="description">Members follow a topic from the topic page, or when they post with &#8220;Email me about replies&#8221;. Every email has a one-click way out.</p></td></tr>
+	<p class="description">Members follow a topic from the topic page, or when they post with &#8220;Email me about replies&#8221;. Every email has a one-click way out.</p>
+	<input type="hidden" name="v090" value="1" />
+	<p><label for="pf-digest"><input name="digest" id="pf-digest" type="checkbox" value="1"{{if .Digest}} checked{{end}} /> Offer members a weekly digest of the best topics</label></p>
+	<p class="description">Members choose it when they sign up or in their account. It goes out on Monday morning, in the member&#8217;s language, and only when there was something to read.</p>
+	<p><label for="pf-notify-mods"><input name="notify_mods" id="pf-notify-mods" type="checkbox" value="1"{{if .NotifyMods}} checked{{end}} /> Email moderators when a post waits for approval or is reported</label></p>
+	<p class="description">At most one email an hour to the forum moderators and administrators.</p></td></tr>
 </tbody></table>
 <h2 class="title">Posting</h2>
 <table class="form-table" role="presentation"><tbody>

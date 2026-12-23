@@ -684,6 +684,9 @@ func (s *Server) forumCreateTopic(ctx context.Context, in forumNewTopic) (*forum
 	}
 	s.forumLedger(ctx, in.AuthorID, "topic", id, 0, at)
 	bg := s.forumAfterWrite(ctx, id, in.ForumID)
+	if in.Pending {
+		s.forumTellModerators(bg)
+	}
 	return s.forumTopicByID(bg, id)
 }
 
@@ -723,6 +726,9 @@ func (s *Server) forumCreateReply(ctx context.Context, in forumNewReply) (*forum
 	}
 	s.forumLedger(ctx, in.AuthorID, "reply", id, 0, at)
 	bg := s.forumAfterWrite(ctx, in.TopicID, forumID)
+	if in.Pending {
+		s.forumTellModerators(bg)
+	}
 	return s.forumReplyByID(bg, id)
 }
 

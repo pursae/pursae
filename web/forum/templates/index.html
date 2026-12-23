@@ -30,7 +30,7 @@
 {{- if .Weekly}}
 <section class="pf-weekly" aria-labelledby="pf-weekly-title">
 <h2 class="pf-section-title" id="pf-weekly-title">{{.T "Members of the week"}}</h2>
-<ul class="pf-member-mini">{{range .Weekly}}<li>{{forum_avatar .Author 32}}<span><a href="{{.Author.ProfileURL}}">{{.Author.DisplayName}}</a><small>{{$p.LevelName .Author.Level}} &middot; {{$p.Tf "%s points" (num .Author.Points)}}</small></span><em>+{{.Delta}}</em></li>{{end}}</ul>
+<ul class="pf-member-mini">{{range .Weekly}}<li>{{forum_avatar .Author 32}}<span><a href="{{.Author.ProfileURL}}">{{.Author.DisplayName}}</a><small>{{$p.LevelName .Author.Level}} &middot; {{$p.Count .Author.Points "%s point" "%s points"}}</small></span><em>+{{.Delta}}</em></li>{{end}}</ul>
 </section>
 {{- end}}
 </div>{{end}}

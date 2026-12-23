@@ -50,6 +50,7 @@ var coreEvents = []struct{ Name, Recurrence string }{
 	{"wb_import_cleanup", "hourly"},                 // Pursae Web Builder: delete HTML site uploads older than a day (webbuilder_siteimport_admin.go)
 	{"wpgo_geoip_update", "daily"},                  // download DB-IP's monthly IP-to-country database once it is out (geoip.go)
 	{"wp2p_cleanup", "hourly"},                      // WP to Pursae: abandoned uploads, extracted packages, expired tokens, old report lists (wp2p_admin.go)
+	{forumDigestJob, "hourly"},                      // Pursae Forum: the weekly digest, on Monday morning (forum_digest.go)
 	{"wxr_import_cleanup", "hourly"},                // Import (WXR): delete abandoned uploads older than a day (wxr_import.go)
 }
 
@@ -145,6 +146,8 @@ func (s *Server) jobHandlers() map[string]jobHandler {
 		"wp_privacy_delete_old_export_files": func(ctx context.Context, _ map[string]any) error { return s.privacyDeleteOldExports(ctx) },
 		"seogo_404_trim":                     func(ctx context.Context, _ map[string]any) error { return s.seogo404Trim(ctx) },
 		"goo_import_cleanup":                 func(ctx context.Context, _ map[string]any) error { return s.gooImportCleanup(ctx) },
+		forumDigestJob:                       func(ctx context.Context, _ map[string]any) error { return s.forumWeeklyDigest(ctx, time.Now()) },
+		forumModMailJob:                      func(ctx context.Context, _ map[string]any) error { return s.forumModMail(ctx) },
 		"wpgo_geoip_update":                  s.geoipUpdateJob,
 		"wb_import_cleanup":                  func(context.Context, map[string]any) error { s.wbWizSweep(); return nil },
 		"wxr_import_cleanup":                 func(ctx context.Context, _ map[string]any) error { s.wxrImportSweep(ctx, time.Now()); return nil },
@@ -273,6 +276,7 @@ func (s *Server) mailOnConfiguredHome(ctx context.Context, msg *mail.Message) {
 	if origin := localOrigin(ctx, home); origin != home {
 		msg.Body = strings.ReplaceAll(msg.Body, origin, home)
 		msg.HTML = strings.ReplaceAll(msg.HTML, origin, home)
+		msg.Unsubscribe = strings.ReplaceAll(msg.Unsubscribe, origin, home)
 	}
 }
 

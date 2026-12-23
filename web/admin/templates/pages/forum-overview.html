@@ -12,10 +12,11 @@
 {{if .URL}}</a>{{else}}</div>{{end}}
 {{end}}</div>
 
-<div class="pf-admin-queue{{if or .Pending .Spam}} has-items{{end}}">
+<div class="pf-admin-queue{{if or .Pending .Reported .Spam}} has-items{{end}}">
 	<span class="pf-admin-queue__title">Moderation queue</span>
-	{{if or .Pending .Spam}}
+	{{if or .Pending .Reported .Spam}}
 	<a class="pf-admin-queue__item is-pending{{if not .Pending}} is-zero{{end}}" href="/wp-admin/forum?tab=moderation&amp;view=pending"><strong>{{.Pending}}</strong> <span>waiting for approval</span></a>
+	<a class="pf-admin-queue__item is-pending{{if not .Reported}} is-zero{{end}}" href="/wp-admin/forum?tab=moderation&amp;view=reported"><strong>{{.Reported}}</strong> <span>reported by members</span></a>
 	<a class="pf-admin-queue__item is-spam{{if not .Spam}} is-zero{{end}}" href="/wp-admin/forum?tab=moderation&amp;view=spam"><strong>{{.Spam}}</strong> <span>marked as spam</span></a>
 	{{else}}
 	<span class="pf-admin-queue__clear">{{forum_icon "check" 16}}<span>Nothing is waiting for a moderator.</span></span>
@@ -96,6 +97,7 @@
 			<ul class="pf-admin-glance">
 				<li><span>Topics waiting for approval</span> <a href="/wp-admin/forum?tab=moderation&amp;view=pending">{{.PendingTopics}}</a></li>
 				<li><span>Replies waiting for approval</span> <a href="/wp-admin/forum?tab=moderation&amp;view=pending">{{.PendingReplies}}</a></li>
+				<li><span>Reported by members</span> <a href="/wp-admin/forum?tab=moderation&amp;view=reported">{{.Reported}}</a></li>
 				<li><span>Spam topics</span> <a href="/wp-admin/forum?tab=moderation&amp;view=spam">{{.SpamTopics}}</a></li>
 				<li><span>Spam replies</span> <a href="/wp-admin/forum?tab=moderation&amp;view=spam">{{.SpamReplies}}</a></li>
 				<li><span>Categories</span> <strong>{{.Categories}}</strong></li>

@@ -48,7 +48,8 @@ func (s *Server) forumAcceptsPost(c *gin.Context) bool {
 		return false
 	}
 	path := s.golylangSitePath(c, strings.Trim(c.Request.URL.Path, "/"))
-	if _, ok := forumParsePath(s.forumBase(), path); !ok {
+	rt, ok := forumParsePath(s.forumBase(), path)
+	if !ok {
 		return false
 	}
 	// Bound the body before parsing it: ParseMultipartForm only caps the memory it uses and spools
@@ -59,7 +60,10 @@ func (s *Server) forumAcceptsPost(c *gin.Context) bool {
 	if err := c.Request.ParseMultipartForm(8 << 20); err != nil && c.Request.PostForm == nil {
 		_ = c.Request.ParseForm()
 	}
-	_, ok := c.Request.PostForm["forum_action"]
+	if rt.View == forumViewUnsubscribe && c.Request.PostForm.Get("List-Unsubscribe") == "One-Click" {
+		return true // the button of a mail program (forumOneClickUnsub)
+	}
+	_, ok = c.Request.PostForm["forum_action"]
 	return ok
 }
 
@@ -80,6 +84,8 @@ func (s *Server) forumSiteIntercept(c *gin.Context, path string) bool {
 		switch {
 		case action == "unsubscribe_link": // v0.2.5: the reply email's link, signed, no login
 			s.forumUnsubPost(c, rt)
+		case action == "" && rt.View == forumViewUnsubscribe && c.PostForm("List-Unsubscribe") == "One-Click": // a mail program's button
+			s.forumOneClickUnsub(c)
 		case forumAccountActions[action]:
 			s.forumAccountPost(c, rt, action) // WP2 (forum_account.go)
 		case forumFrontActions[action]:

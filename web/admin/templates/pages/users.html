@@ -119,7 +119,8 @@
 {{if .HasPosts}}
 <fieldset><p><legend>What should be done with content owned by this user?</legend></p>
 <ul style="list-style:none;">
-	<li><input type="radio" id="delete_option0" name="delete_option" value="delete" /> <label for="delete_option0">Delete all content.</label></li>
+	<li><input type="radio" id="delete_option0" name="delete_option" value="delete" /> <label for="delete_option0">Delete all content.</label>
+	{{if .Forum}}<p class="description" style="margin:4px 24px 0;"><input type="checkbox" id="delete_forum" name="delete_forum" value="1" checked="checked" /> <label for="delete_forum"><span>Move their forum posts to the Trash, too</span> <span translate="no">({{.Forum}})</span></label><br /><span>Otherwise these posts stay in the forum under the name “Deleted user”.</span></p>{{end}}</li>
 	<li><input type="radio" id="delete_option1" name="delete_option" value="reassign" checked="checked" /> <label for="delete_option1">Attribute all content to:</label>
 	<select name="reassign_user" id="reassign_user">{{range .Others}}<option value="{{.ID}}" translate="no">{{.DisplayName}} ({{.Login}})</option>{{end}}</select></li>
 </ul></fieldset>
