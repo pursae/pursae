@@ -265,7 +265,7 @@ func (s *Server) frontAdminBar(c *gin.Context, q *siteQuery, lb *links.Builder, 
 	if u.Can("moderate_comments", nil) {
 		var pending int
 		_ = s.store.Pool.QueryRow(c, `SELECT count(*) FROM comments WHERE status='pending'`).Scan(&pending)
-		fmt.Fprintf(&sb, `<li role='group' id='wp-admin-bar-comments'><a class='ab-item' role="menuitem" href='/wp-admin/edit-comments'><span class="ab-icon" aria-hidden="true"></span><span class="ab-label awaiting-mod pending-count count-%d" aria-hidden="true">%d</span><span class="screen-reader-text comments-in-moderation-text">%d Comments in moderation</span></a></li>`, pending, pending, pending)
+		fmt.Fprintf(&sb, `<li role='group' id='wp-admin-bar-comments'><a class='ab-item' role="menuitem" href='/wp-admin/edit-comments'><span class="ab-icon" aria-hidden="true"></span><span class="ab-label awaiting-mod pending-count count-%d" aria-hidden="true">%d</span><span class="screen-reader-text comments-in-moderation-text">%s</span></a></li>`, pending, pending, moderationText(pending))
 	}
 	if u.Can("edit_posts", nil) {
 		sb.WriteString(`<li role='group' id='wp-admin-bar-new-content' class="menupop"><a class='ab-item' role="menuitem" aria-expanded="false" href='/wp-admin/post-new'><span class="ab-icon" aria-hidden="true"></span><span class="ab-label">New</span></a><div class="ab-sub-wrapper"><ul role='menu' id='wp-admin-bar-new-content-default' class="ab-submenu"><li role='group' id='wp-admin-bar-new-post'><a class='ab-item' role="menuitem" href='/wp-admin/post-new'>Post</a></li>`)

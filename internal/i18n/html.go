@@ -3,8 +3,10 @@ package i18n
 import (
 	"html"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
+	"time"
 	"unicode"
 
 	"wpgo/internal/wp"
@@ -89,6 +91,16 @@ func (c *Catalog) TranslateHTMLKeep(doc []byte, keep func(text string) bool) []b
 			}
 		} else {
 			out.WriteString(c.attrs(tag, name, attrs, kept))
+			// <th data-l10n="woocommerce">Order</th>: a word that means something else there.
+			if domain, ok := attrs.get("data-l10n"); ok && !selfClosing {
+				if end := strings.IndexByte(src[i:], '<'); end >= 0 {
+					if tr, ok := c.inDomain(domain, strings.TrimSpace(src[i:i+end])); ok {
+						out.WriteString(tr)
+						i += end
+						continue
+					}
+				}
+			}
 			// The document title: "Page &lsaquo; Plugin &lsaquo; Site &#8212; Pursae" translates every
 			// part but the site's ("Analytics &rsaquo; Orders" part by part).
 			if name == "title" {
@@ -105,7 +117,7 @@ func (c *Catalog) TranslateHTMLKeep(doc []byte, keep func(text string) bool) []b
 			if name == "label" && !selfClosing {
 				if ctl, after, ok := leadingControl(src, i); ok {
 					if inner, end, ok := inlineContent(src, after, name); ok {
-						if tr, ok := c.translateMarkup(inner); ok {
+						if tr, ok := c.translateMarkup(inner, keep); ok {
 							out.WriteString(src[i:ctl] + c.attrs(src[ctl:after], "input", scanAttrs(src[ctl:after]), kept) + tr)
 							i = end
 							continue
@@ -119,7 +131,7 @@ func (c *Catalog) TranslateHTMLKeep(doc []byte, keep func(text string) bool) []b
 			// A sentence with inline markup ("… <a href="%s">…</a>.") is one message.
 			if containers[name] && !selfClosing {
 				if inner, end, ok := inlineContent(src, i, name); ok {
-					if tr, ok := c.translateMarkup(inner); ok {
+					if tr, ok := c.translateMarkup(inner, keep); ok {
 						out.WriteString(tr)
 						i = end
 						continue
@@ -150,6 +162,27 @@ func (c *Catalog) TranslateHTMLKeep(doc []byte, keep func(text string) bool) []b
 	return []byte(out.String())
 }
 
+// inDomain translates a word the way one plugin's pack does. "Order" is a sort order in WordPress'
+// pack and a purchase in WooCommerce's: an element says which with data-l10n="woocommerce". Our own
+// strings hold such a word with the domain as its context.
+func (c *Catalog) inDomain(domain, text string) (string, bool) {
+	if domain == "" || strings.EqualFold(domain, "no") || text == "" {
+		return "", false
+	}
+	msgid := html.UnescapeString(text)
+	for _, l := range c.layers {
+		if l.domain == domain {
+			if e, ok := l.mo.entries[msgid]; ok && e[0] != msgid {
+				return html.EscapeString(e[0]), true
+			}
+		}
+	}
+	if e, _ := c.find(domain + ctxSep + msgid); e != nil {
+		return html.EscapeString(e[0]), true
+	}
+	return "", false
+}
+
 // userText reports whether an element is marked as user content: translate="no", or data-l10n="no" on
 // the site's pages, which leaves the browser's own translation of the page to the visitor.
 func userText(a attrList) bool {
@@ -168,7 +201,7 @@ func seedText(src string, i int) bool {
 	return end >= 0 && strings.TrimSpace(strings.ReplaceAll(src[i:i+end], "&nbsp;", " ")) == "Uncategorized"
 }
 
-var rawElements = map[string]bool{"script": true, "style": true, "textarea": true, "pre": true, "code": true, "template": true}
+var rawElements = map[string]bool{"script": true, "style": true, "textarea": true, "pre": true, "code": true}
 
 var voidElements = map[string]bool{"area": true, "base": true, "br": true, "col": true, "embed": true, "hr": true, "img": true,
 	"input": true, "link": true, "meta": true, "source": true, "track": true, "wbr": true}
@@ -257,54 +290,100 @@ func (c *Catalog) translateText(core string) (string, bool) {
 
 var (
 	monthNames = []string{"January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"}
-	dateRe     = regexp.MustCompile(`^(January|February|March|April|May|June|July|August|September|October|November|December) (\d{1,2}), (\d{4})$`)
+	dateRe     = regexp.MustCompile(`^([A-Z][a-z]+) (\d{1,2})(?:, (\d{4}))?(?:( at | @ |, | )(\d{1,2}):(\d{2})(?::(\d{2}))?(?: ?(am|pm|AM|PM))?)?$`)
 )
 
-// translateDate rewrites a date in WordPress' default format ("October 5, 2026", date_i18n()
-// with "F j, Y") in the language's own format and month names.
+// translateDate translates a date the way this language writes it: "December 22, 2026" is
+// "22 Aralık 2026" in Turkish, "Dec 22, 2026 at 11:58 pm" is "22 Ara 2026, 23:58" and "Nov 24" on a
+// chart "24 Kas". Order and clock come from the formats WordPress' own packs translate.
 func (c *Catalog) translateDate(plain string) (string, bool) {
 	m := dateRe.FindStringSubmatch(plain)
 	if m == nil {
 		return c.translateDateNames(plain)
 	}
-	month, ok := c.lookup(m[1])
-	if !ok {
+	names := c.DateNames()
+	month := slices.Index(monthNames, m[1]) + 1
+	date, own := c.T("F j, Y"), names.Months[max(month-1, 0)]
+	if month == 0 {
+		en := wp.EnglishDateNames()
+		month = slices.Index(en.MonthsShort[:], m[1]) + 1
+		date, own = c.T("M j, Y"), names.MonthsShort[max(month-1, 0)]
+	}
+	if month == 0 {
+		return c.translateDateNames(plain) // "Friday 5"
+	}
+	if own == m[1] && !c.has(m[1]) {
 		return "", false
 	}
-	format := c.T("F j, Y")
-	var b strings.Builder
-	for i := 0; i < len(format); i++ {
-		switch ch := format[i]; ch {
-		case 'F':
-			b.WriteString(month)
-		case 'j':
-			b.WriteString(m[2])
-		case 'd':
-			if len(m[2]) == 1 {
-				b.WriteByte('0')
-			}
-			b.WriteString(m[2])
-		case 'Y':
-			b.WriteString(m[3])
-		case 'n', 'm':
-			for k, name := range monthNames {
-				if name == m[1] {
-					if ch == 'm' && k < 9 {
-						b.WriteByte('0')
-					}
-					b.WriteString(strconv.Itoa(k + 1))
-				}
-			}
-		case '\\':
-			if i+1 < len(format) {
-				i++
-				b.WriteByte(format[i])
-			}
-		default:
-			b.WriteByte(ch)
+	day, _ := strconv.Atoi(m[2])
+	year, _ := strconv.Atoi(m[3])
+	if m[3] == "" {
+		year, date = 2000, dayAndMonth(date) // a leap year: "Feb 29" stays that day
+	}
+	hour, _ := strconv.Atoi(m[5])
+	minute, _ := strconv.Atoi(m[6])
+	second, _ := strconv.Atoi(m[7])
+	switch strings.ToLower(m[8]) {
+	case "pm":
+		hour = hour%12 + 12
+	case "am":
+		hour %= 12
+	}
+	t := time.Date(year, time.Month(month), day, hour, minute, second, 0, time.UTC)
+	if t.Day() != day || t.Month() != time.Month(month) || hour > 23 || minute > 59 {
+		return "", false
+	}
+	out := wp.FormatDateNames(t, date, names)
+	if m[5] == "" {
+		return out, true
+	}
+	clock := "H:i"
+	if m[8] != "" {
+		clock = c.T("g:i a")
+	}
+	if m[7] != "" {
+		clock = strings.Replace(clock, "i", "i:s", 1)
+	}
+	at := wp.FormatDateNames(t, clock, names)
+	if m[4] == " at " {
+		return Sprintf(c.T("%1$s at %2$s"), out, at), true
+	}
+	return out + m[4] + at, true
+}
+
+// dateArg is an argument of a pattern: a full date ("added on December 22, 2026 at 11:58 pm") in the
+// language's own form, anything else as it is.
+func (c *Catalog) dateArg(a string) string {
+	if m := dateRe.FindStringSubmatch(a); m != nil && m[3] != "" {
+		if tr, ok := c.translateDate(a); ok {
+			return tr
 		}
 	}
-	return b.String(), true
+	if t, err := time.Parse("3:04 pm", a); err == nil { // "Last checked on %1$s at %2$s."
+		return wp.FormatDateNames(t, c.T("g:i a"), c.DateNames())
+	}
+	return a
+}
+
+// dayAndMonth is a date format without its year: "j F Y" is "j F", "j. F Y" is "j. F", "F j, Y" is
+// "F j".
+func dayAndMonth(format string) string {
+	first, last := -1, -1
+	for i := 0; i < len(format); i++ {
+		switch format[i] {
+		case '\\':
+			i++
+		case 'j', 'd', 'S', 'F', 'M', 'm', 'n':
+			if first < 0 {
+				first = i
+			}
+			last = i
+		}
+	}
+	if first < 0 {
+		return format
+	}
+	return format[first : last+1]
 }
 
 // partSeps join messages that are translated one by one: "Turkey — Adana" (a country and a
@@ -439,7 +518,7 @@ var containers = map[string]bool{"p": true, "label": true, "td": true, "th": tru
 	"dd": true, "dt": true, "h1": true, "h2": true, "h3": true, "h4": true, "h5": true, "h6": true, "legend": true,
 	"figcaption": true, "button": true, "a": true, "strong": true, "em": true, "small": true, "caption": true}
 
-var inlineTags = map[string]bool{"img": true, "a": true, "strong": true, "em": true, "b": true, "i": true, "code": true, "span": true,
+var inlineTags = map[string]bool{"img": true, "a": true, "strong": true, "em": true, "b": true, "i": true, "code": true, "cite": true, "span": true,
 	"abbr": true, "br": true, "kbd": true, "small": true, "sup": true, "sub": true}
 
 // inlineContent returns the content of the element opened just before src[i] when it holds
@@ -537,16 +616,16 @@ func leadingControl(src string, i int) (int, int, bool) {
 }
 
 // translateMarkup translates inner HTML that WordPress writes as one message with markup.
-func (c *Catalog) translateMarkup(inner string) (string, bool) {
+func (c *Catalog) translateMarkup(inner string, keep func(string) bool) (string, bool) {
 	core := strings.TrimSpace(inner)
 	norm := collapseWS(core)
 	tr, ok := c.lookup(norm)
 	if !ok {
-		tr, ok = c.matchMarkup(norm)
+		tr, ok = c.matchMarkup(norm, keep)
 	}
 	if !ok { // "Howdy, %s" with the name's markup as the argument
 		c.patOnce.Do(c.buildPatterns)
-		tr, ok = matchIn(c.patterns, norm, true)
+		tr, ok = c.matchIn(c.patterns, norm, true, keep)
 	}
 	if !ok {
 		return "", false
@@ -557,7 +636,7 @@ func (c *Catalog) translateMarkup(inner string) (string, bool) {
 
 // translatableAttrs are the attributes WordPress' own strings go into.
 var translatableAttrs = map[string]bool{"title": true, "placeholder": true, "aria-label": true, "alt": true, "label": true,
-	"data-title": true, "aria-description": true}
+	"data-title": true, "data-colname": true, "aria-description": true}
 
 func (c *Catalog) attrs(tag, name string, a attrList, kept func(string) bool) string {
 	var b strings.Builder
@@ -579,7 +658,11 @@ func (c *Catalog) attrs(tag, name string, a attrList, kept func(string) bool) st
 		if core == "" || !hasLetter(core) || kept(core) {
 			continue
 		}
-		tr, ok := c.translateText(core)
+		domain, _ := a.get("data-l10n")
+		tr, ok := c.inDomain(domain, core)
+		if !ok {
+			tr, ok = c.translateText(core)
+		}
 		if !ok {
 			c.miss(core)
 			continue
@@ -614,7 +697,10 @@ type pattern struct {
 	verb  bool
 	plain string
 	// small: only words like "is", "of" and "not" between two names.
-	small bool
+	small  bool
+	markup bool // the message itself holds HTML
+	// count: a plural message that opens with its number ("%s pages"): "Entry pages" is not one.
+	count bool
 }
 
 var placeholderRe = regexp.MustCompile(`%(?:(\d+)\$)?[-+ 0#']*\d*(?:\.\d+)?([sdfuFxXeEgGc%])`)
@@ -624,7 +710,7 @@ func (c *Catalog) buildPatterns() {
 	seen := map[string]bool{}
 	narrow := map[string]*pattern{} // verb messages whose translations so far say more than the message
 	narrowKey := map[string]string{}
-	add := func(msgid string, e entry, rule *pluralRule) {
+	add := func(msgid string, e entry, rule *pluralRule, plural bool) {
 		if _, id, ok := strings.Cut(msgid, ctxSep); ok {
 			msgid = id
 		}
@@ -636,6 +722,10 @@ func (c *Catalog) buildPatterns() {
 			return
 		}
 		p, key := compilePattern(msgid, markup)
+		if p != nil {
+			p.markup = markup
+			p.count = plural && !markup && len(p.args) == 1 && strings.HasPrefix(msgid, "%")
+		}
 		if p != nil && p.verb && litWords(e[0]) > 1 {
 			// Another package may translate the same words without the noun ("%s seç").
 			if narrow[msgid] == nil {
@@ -655,11 +745,15 @@ func (c *Catalog) buildPatterns() {
 		}
 	}
 	for _, l := range c.layers {
+		counted := map[string]bool{} // the singulars of plural messages
+		for _, one := range l.mo.plurals {
+			counted[one] = true
+		}
 		for _, msgid := range sortedKeys(l.mo.entries) { // a fixed order: equally specific patterns are tried in it
-			add(msgid, l.mo.entries[msgid], l.mo.plural)
+			add(msgid, l.mo.entries[msgid], l.mo.plural, counted[msgid] || len(l.mo.entries[msgid]) > 1)
 		}
 		for _, pl := range sortedKeys(l.mo.plurals) {
-			add(pl, l.mo.entries[l.mo.plurals[pl]], l.mo.plural)
+			add(pl, l.mo.entries[l.mo.plurals[pl]], l.mo.plural, true)
 		}
 	}
 	for _, msgid := range sortedKeys(narrow) {
@@ -798,16 +892,16 @@ var tagRe = regexp.MustCompile(`<[^>]*>`)
 
 func (c *Catalog) matchPattern(text string) (string, bool) {
 	c.patOnce.Do(c.buildPatterns)
-	return matchIn(c.patterns, text, false)
+	return c.matchIn(c.patterns, text, false, nil)
 }
 
 // matchMarkup matches inner HTML against the messages that contain markup.
-func (c *Catalog) matchMarkup(inner string) (string, bool) {
+func (c *Catalog) matchMarkup(inner string, keep func(string) bool) (string, bool) {
 	c.patOnce.Do(c.buildPatterns)
-	return matchIn(c.markup, inner, true)
+	return c.matchIn(c.markup, inner, true, keep)
 }
 
-func matchIn(index map[string][]*pattern, text string, raw bool) (string, bool) {
+func (c *Catalog) matchIn(index map[string][]*pattern, text string, raw bool, keep func(string) bool) (string, bool) {
 	words := text
 	if raw {
 		words = stripTags(text)
@@ -833,6 +927,9 @@ func matchIn(index map[string][]*pattern, text string, raw bool) (string, bool) 
 			if !raw && (sentenceArg(m[1:]) || phraseArg(p, m[1:]) || !p.takes(m[1:])) {
 				continue
 			}
+			if raw && !p.markup && (halfMarkup(m[1:]) || phraseArg(p, m[1:]) || p.count && !p.takes(m[1:])) {
+				continue
+			}
 			best, bestM = p, m
 		}
 	}
@@ -843,7 +940,14 @@ func matchIn(index map[string][]*pattern, text string, raw bool) (string, bool) 
 	vals := map[int]string{}
 	count := int64(-1)
 	for i, n := range p.args {
-		vals[n] = m[i+1]
+		vals[n] = c.dateArg(m[i+1])
+		if raw {
+			// "Status: <span>Not active</span>", and the bubble in "Comments <span>3 Comments in
+			// moderation</span>": the texts in the markup are texts of the page too.
+			if strings.Contains(vals[n], "<") {
+				vals[n] = string(c.TranslateHTMLKeep([]byte(vals[n]), keep))
+			}
+		}
 		if count < 0 {
 			if v, err := strconv.ParseInt(strings.NewReplacer(",", "", ".", "", " ", "", "\u00a0", "").Replace(m[i+1]), 10, 64); err == nil {
 				count = v
@@ -866,11 +970,17 @@ func matchIn(index map[string][]*pattern, text string, raw bool) (string, bool) 
 // "Blue shirt", not the rest of "Select all items"; "%s is not %s." takes two names, not "Sending"
 // and "working".
 func (p *pattern) takes(args []string) bool {
+	if p.count && !strings.ContainsFunc(args[0], unicode.IsDigit) {
+		return false
+	}
 	if p.verb {
 		if p.plain == "" && litWords(p.forms[0]) > 1 && !strings.ContainsFunc(args[0], unicode.IsDigit) {
 			return false // it says more than the message, and the verb alone has no translation
 		}
 		f := strings.Fields(args[0])
+		if len(f) > 0 && labelNouns[f[0]] {
+			return false // "Create backup" is a label of its own, "Select order #12" is not a name
+		}
 		return len(f) < 2 || !englishWord(f[0]) || !englishWord(f[1])
 	}
 	if p.small {
@@ -882,6 +992,14 @@ func (p *pattern) takes(args []string) bool {
 	}
 	return true
 }
+
+// labelNouns are the things buttons name: after a verb they are the rest of an English label, not a
+// name to put into a message.
+var labelNouns = map[string]bool{"account": true, "backup": true, "backups": true, "category": true, "comment": true, "coupon": true,
+	"customer": true, "entry": true, "file": true, "files": true, "form": true, "image": true, "item": true, "items": true, "log": true,
+	"logs": true, "menu": true, "note": true, "notes": true, "order": true, "orders": true, "page": true, "pages": true, "plugin": true,
+	"post": true, "posts": true, "product": true, "products": true, "report": true, "settings": true, "site": true, "store": true,
+	"template": true, "theme": true, "topic": true, "user": true, "users": true}
 
 // englishWord reports whether w looks like a plain lower-case English word.
 func englishWord(w string) bool {
@@ -912,12 +1030,51 @@ func phraseArg(p *pattern, args []string) bool {
 	}
 	for _, a := range args {
 		f := strings.Fields(a)
-		if len(f) >= 2 && phraseOpeners[f[0]] {
+		if len(f) == 0 {
+			continue
+		}
+		// "All users" is not "%s users" with somebody called All, and "Duplicate “Cart” as a new draft" is
+		// not a draft of something: half a sentence in each language is worse than an English one.
+		if len(f) >= 2 && phraseOpeners[f[0]] || phraseStarts[f[0]] || quotedAndMore(a) || joinedParts(a) || slices.ContainsFunc(f[1:], func(w string) bool { return proseWords[w] }) {
 			return true
 		}
 	}
 	return false
 }
+
+// halfMarkup reports whether an argument is markup and loose text together. "Howdy, %s" takes
+// "<span>admin</span>"; "Page %s" is not "Page number <code>%page%</code>", and an icon before a label
+// is not a name.
+func halfMarkup(args []string) bool {
+	for _, a := range args {
+		a = strings.TrimSpace(a)
+		if strings.Contains(a, "<") && !(strings.HasPrefix(a, "<") && strings.HasSuffix(a, ">")) {
+			return true
+		}
+	}
+	return false
+}
+
+// joinedParts reports whether a runs over the separators of a title: "Product %s" is not the title
+// "Product Feed ‹ Pursae Pixel".
+func joinedParts(a string) bool {
+	return strings.Contains(a, " ‹ ") || strings.Contains(a, " › ")
+}
+
+// quotedAndMore reports whether a is a quoted name with more words after it: "“Cart” with Web Builder".
+func quotedAndMore(a string) bool {
+	i := strings.Index(a, "”")
+	return i > 0 && hasLetter(a[i:])
+}
+
+// phraseStarts open an English label, not a name; proseWords stand inside a sentence. Only words that
+// other languages do not write, so a title somebody typed is still taken for a name.
+var (
+	phraseStarts = map[string]bool{"All": true, "Add": true, "Allow": true, "Create": true, "Default": true, "Every": true,
+		"Last": true, "Next": true, "Not": true, "Other": true, "Per": true, "Pick": true, "Previous": true, "Show": true,
+		"Installed": true, "Native": true, "Publishing": true, "Sandboxed": true, "Your": true}
+	proseWords = map[string]bool{"and": true, "from": true, "the": true, "this": true, "when": true, "which": true, "with": true, "your": true}
+)
 
 var phraseOpeners = map[string]bool{"a": true, "an": true, "the": true, "your": true, "this": true, "these": true,
 	"those": true, "my": true, "our": true, "its": true, "their": true, "any": true, "some": true, "each": true}
@@ -1149,6 +1306,14 @@ func isLetterByte(b byte) bool { return b >= 'a' && b <= 'z' || b >= 'A' && b <=
 // DateNames are the month, weekday and am/pm names of the catalog's language, for wp.FormatDateNames;
 // a name the catalog does not translate stays English.
 func (c *Catalog) DateNames() *wp.DateNames {
+	if c == nil {
+		return wp.EnglishDateNames()
+	}
+	c.dateOnce.Do(func() { c.dates = c.dateNames() })
+	return c.dates
+}
+
+func (c *Catalog) dateNames() *wp.DateNames {
 	en := wp.EnglishDateNames()
 	tr := func(v string) string {
 		if t, ok := c.lookup(v); ok {

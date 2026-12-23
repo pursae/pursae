@@ -35,7 +35,7 @@
 {{if eq .Page ""}}
 <p class="px-sub">One event model for every ad platform, delivered from the browser and the server with the same event id.</p>
 <div class="px-cards">
-	<div class="px-card"><span class="lbl">Platforms enabled</span><span class="num">{{.ActiveCount}}</span><span class="sub">of {{len .Platforms}}</span></div>
+	<div class="px-card"><span class="lbl">Platforms enabled</span><span class="num">{{.ActiveCount}}</span><span class="sub">of {{len .Platforms}} platforms</span></div>
 	<div class="px-card"><span class="lbl">Server-side ready</span><span class="num">{{.ServerCount}}</span><span class="sub">with an API token</span></div>
 	<div class="px-card good{{if not .Delivered}} is-zero{{end}}"><span class="lbl">Delivered (7 days)</span><span class="num">{{.Delivered}}</span><span class="sub">server-side events</span></div>
 	<div class="px-card bad{{if not .Failed}} is-zero{{end}}"><span class="lbl">Failed (7 days)</span><span class="num">{{.Failed}}</span><span class="sub">see the Delivery Log</span></div>

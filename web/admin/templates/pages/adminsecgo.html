@@ -224,7 +224,7 @@
 <form method="post" action="/wp-admin/admin?page=adminsecgo-settings&amp;tab={{.Tab}}" id="adminsec-settings">
 <input type="hidden" name="_wpnonce" value="{{.Nonce}}"><input type="hidden" name="tab" value="{{.Tab}}">
 {{if eq .Tab "twofactor"}}
-{{if not .MailReady}}<div class="notice notice-warning inline"><p><strong>E-mail delivery is not set up.</strong> {{.MailWhy}} <a href="{{.MailFixURL}}">Set it up</a>. Until then nobody can enable e-mailed codes, and requirements cannot be switched on.</p></div>{{end}}
+{{if not .MailReady}}<div class="notice notice-warning inline"><p>{{.MailWhy}}</p><p>Until then nobody can enable e-mailed codes, and requirements cannot be switched on. <a href="{{.MailFixURL}}">Set it up</a></p></div>{{end}}
 <h2 class="title">Requirement per role</h2>
 <p>Users of a role that requires two-step login are reminded on every screen during the grace period; afterwards they can only reach their Security screen until it is set up. 2FA (authenticator app) always includes e-mailed codes as its fallback.</p>
 <table class="widefat striped asg-roles" style="max-width:760px"><thead><tr><th>Role</th><th>Not required</th><th>E-mailed codes (MFA)</th><th>Authenticator app (2FA)</th><th>Passkey</th></tr></thead><tbody>
@@ -315,7 +315,8 @@
 <tr><th scope="row">File editors</th><td><label><input type="checkbox" name="disable_file_edit" value="1"{{if .S.DisableFileEdit}} checked{{end}}> Disable the Theme File Editor and Plugin File Editor (DISALLOW_FILE_EDIT)</label></td></tr>
 <tr><th scope="row">Version</th><td><label><input type="checkbox" name="hide_version" value="1"{{if .S.HideVersion}} checked{{end}}> Hide the Pursae version from front-end markup and feeds (generator tag, <code>?ver=</code>)</label></td></tr>
 <tr><th scope="row">REST API</th><td><label><input type="checkbox" name="rest_restrict" value="1"{{if .S.RESTVisitors}} checked{{end}}> Only logged-in users and Application Passwords may use the REST API</label>
-	<p class="description">Visitors keep the routes the front end needs: {{range $i, $r := .RESTVisitorRoutes}}{{if $i}}, {{end}}<code>{{$r}}</code>{{end}}; plus the route prefixes below (one per line, like <code>wp/v2/posts</code>). Pursae Headless' delivery API (<code>/wp-json/headlessgo/v1</code>, <code>/api</code>, <code>/graphql</code>) has its own tokens and is not affected. Front ends and apps that read <code>wp/v2</code> without logging in stop working unless their routes are listed here.</p>
+	<p class="description">Visitors keep the routes the front end needs ({{range $i, $r := .RESTVisitorRoutes}}{{if $i}}, {{end}}<code>{{$r}}</code>{{end}}) and the route prefixes below, one per line, like <code>wp/v2/posts</code>.</p>
+	<p class="description">Pursae Headless' delivery API (<code>/wp-json/headlessgo/v1</code>, <code>/api</code>, <code>/graphql</code>) has its own tokens and is not affected. Front ends and apps that read <code>wp/v2</code> without logging in stop working unless their routes are listed here.</p>
 	<textarea name="rest_allow" rows="3" class="large-text code" aria-label="Extra REST routes for visitors">{{.S.RESTAllow}}</textarea></td></tr>
 </table>
 {{else if eq .Tab "firewall"}}
@@ -335,7 +336,7 @@
 </table>
 {{else if eq .Tab "alerts"}}
 <h2 class="title">Alerts</h2>
-{{if not .MailReady}}<div class="notice notice-warning inline"><p>{{.MailWhy}} <a href="{{.MailFixURL}}">Set it up</a> so alerts reach you.</p></div>{{end}}
+{{if not .MailReady}}<div class="notice notice-warning inline"><p>{{.MailWhy}}</p><p>Alerts cannot reach you until then. <a href="{{.MailFixURL}}">Set it up</a></p></div>{{end}}
 <table class="form-table" role="presentation">
 <tr><th scope="row">E-mail the administrator</th><td><fieldset><label><input type="checkbox" name="alert_new_ip" value="1"{{if .S.AlertNewIP}} checked{{end}}> when an administrator logs in from a new IP address</label><br>
 	<label><input type="checkbox" name="alert_lockout" value="1"{{if .S.AlertLockout}} checked{{end}}> when an IP address or username is locked out</label></fieldset></td></tr>
@@ -381,7 +382,7 @@
 <p>Checks the server binary, edited copies of the bundled theme files and the themes and uploads folders for server-side scripts. It runs every day; findings that are new are e-mailed (Settings &rsaquo; Firewall).</p>
 <form method="post" action="/wp-admin/admin?page=adminsecgo-integrity"><input type="hidden" name="_wpnonce" value="{{.Nonce}}"><p><button type="submit" class="button button-primary" id="adminsec-scan">Scan now</button></p></form>
 {{with .Integrity}}
-<p>Last scan: {{date .Scanned "Y-m-d H:i"}} &middot; {{.Files}} files &middot; version {{.Version}}{{if .Binary}} &middot; binary SHA-256 <code>{{.Binary}}</code>{{end}}</p>
+<p>Last scan: {{date .Scanned "Y-m-d H:i"}} &middot; <span>{{plural .Files "%s file" "%s files"}}</span> &middot; Pursae {{.Version}}{{if .Binary}} &middot; <span>Program file SHA-256:</span> <code>{{.Binary}}</code>{{end}}</p>
 {{range .Notes}}<p class="description">{{.}}</p>{{end}}
 <table class="wp-list-table widefat fixed striped" id="adminsec-integrity"><thead><tr><th style="width:9em">Area</th><th style="width:9em">Finding</th><th>File</th><th>Detail</th></tr></thead><tbody>
 {{range .Findings}}<tr class="{{if or (eq .Kind "suspicious") (eq .Kind "binary")}}asg-sev-warning{{else}}asg-sev-notice{{end}}"><td>{{.Area}}</td><td>{{.Kind}}</td><td><code>{{.Path}}</code></td><td>{{.Detail}}</td></tr>

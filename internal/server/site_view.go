@@ -87,6 +87,7 @@ type postView struct {
 	Class        string
 	Sticky       bool
 	ShowFeatured bool
+	FeaturedText string // the mark of a sticky post, in the page's language
 	EntryMeta    template.HTML
 	EditLink     template.HTML
 	Biography    template.HTML
@@ -239,6 +240,9 @@ func (s *Server) buildSiteView(c *gin.Context, q *siteQuery) (*siteView, error) 
 		for _, p := range posts {
 			pv := s.postView(ctx, c, p, false, lb, u)
 			pv.ShowFeatured = p.Sticky && q.Kind == "home" && q.Paged <= 1
+			if pv.ShowFeatured {
+				pv.FeaturedText = s.frontT(ctx, "Featured")
+			}
 			if p.Sticky && !pv.ShowFeatured {
 				pv.Class = strings.Replace(pv.Class, " sticky", "", 1) // only the blog's first page marks sticky posts
 			}

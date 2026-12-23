@@ -58,8 +58,8 @@ func paoEditorRow(s *Server, a paoAddon) string {
 		bkSelectName("product_addon_restrictions_type[]", a.RestrictionsType, []gooOpt{{"any_text", "Any Text"}, {"only_letters", "Only Letters"}, {"only_numbers", "Only Numbers"}, {"only_letters_numbers", "Only Letters and Numbers"}, {"email", "Only Email Address"}}) +
 		` Min <input type="number" step="any" name="product_addon_min[]" value="` + minV + `" style="width:80px"> Max <input type="number" step="any" name="product_addon_max[]" value="` + maxV + `" style="width:80px">` +
 		` <span class="description">Character limits for text, amount limits for prices and quantities.</span></td></tr>` +
-		`<tr><th>Date limits</th><td>Earliest: today + <input type="number" name="product_addon_date_min_days[]" value="` + esc(dmin) + `" style="width:70px"> days ` +
-		`Latest <input type="date" name="product_addon_date_max[]" value="` + esc(dmax) + `"> <span class="description">Date picker only. Leave empty for no limit; a negative number allows past dates.</span></td></tr>` +
+		`<tr><th>Date limits</th><td><label>Earliest: today + <input type="number" name="product_addon_date_min_days[]" value="` + esc(dmin) + `" style="width:70px"> days</label> ` +
+		`<label>Latest date: <input type="date" name="product_addon_date_max[]" value="` + esc(dmax) + `"></label> <span class="description">Date picker only. Leave empty for no limit; a negative number allows past dates.</span></td></tr>` +
 		`<tr><th>Conditional logic</th><td>Show only if the field <input type="text" name="product_addon_condition_field[]" value="` + esc(a.ConditionField) + `" class="regular-text" placeholder="Title of another field"> has the value ` +
 		`<input type="text" name="product_addon_condition_value[]" value="` + esc(a.ConditionValue) + `" class="regular-text" placeholder="Option label or text (empty: any value)"></td></tr></tbody></table></div>`
 }

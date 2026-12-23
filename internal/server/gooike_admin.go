@@ -213,6 +213,9 @@ func (s *Server) gooikeRender(c *gin.Context, page string, scan *gooikeScanResul
 	switch page {
 	case "":
 		d.Stats = s.gooikeStats(c, 30)
+		for i, day := range d.Stats.Series {
+			d.Stats.Series[i].Label = s.catalog(c).Text(day.Label)
+		}
 		d.PrivacyURL = s.gooikePrivacyURL(c, &st)
 		if d.PrivacyURL == "" {
 			notices = append(notices, notice{Type: "warning", Message: template.HTML(`<strong>Pursae Cookie:</strong> no privacy policy is linked from the banner. Choose one under <a href="/wp-admin/gooike?page=settings">Pursae Cookie &rsaquo; Settings</a> or <a href="/wp-admin/options-privacy">Settings &rsaquo; Privacy</a>.`)})
@@ -733,6 +736,7 @@ func (s *Server) gooikePreview(c *gin.Context) {
 		d.Floating, d.FloatPosition = q("floating") != "", q("float_position")
 	}
 	st = gooikeSanitize(st)
+	s.gooikeLocalize(c, &st) // the texts a visitor of the site gets
 	open := q("open")
 	if open != "prefs" && open != "none" {
 		open = "banner"
@@ -743,7 +747,7 @@ func (s *Server) gooikePreview(c *gin.Context) {
 	b.WriteString(`<link rel="stylesheet" href="` + gooikeAssets + `/gooike.css?ver=` + gooikeVersion + `">`)
 	b.WriteString(`<style>` + gooikePreviewPageCSS + gooikeCSSVars(st.Design) + gooikeCustomCSS(st.Design) + `</style></head><body class="gk-preview-page">`)
 	b.WriteString(`<header class="pv-head"><strong>` + template.HTMLEscapeString(s.settings.String("blogname")) + `</strong><nav><span></span><span></span><span></span></nav></header>`)
-	b.WriteString(`<main class="pv-main"><div class="pv-hero"></div><h1>Welcome to our site</h1><p class="pv-line"></p><p class="pv-line short"></p><div class="pv-cards"><div></div><div></div><div></div></div><p class="pv-line"></p><p class="pv-line"></p><p class="pv-line short"></p></main>`)
+	b.WriteString(`<main class="pv-main"><div class="pv-hero"></div><h1>` + s.frontE(c, "Welcome to our site") + `</h1><p class="pv-line"></p><p class="pv-line short"></p><div class="pv-cards"><div></div><div></div><div></div></div><p class="pv-line"></p><p class="pv-line"></p><p class="pv-line short"></p></main>`)
 	b.WriteString(s.gooikeMarkup(c, &st, true))
 	cfg := strings.Replace(gooikeConfigScript(&st, true, false), `"preview":true`, `"preview":true,"open":"`+open+`"`, 1)
 	b.WriteString(cfg)

@@ -439,7 +439,7 @@ func (s *Server) bkAdminList(c *gin.Context) {
 	base := "/wp-admin/goocommerce?page=bookings&post_status=" + url.QueryEscape(status) + "&filter_bookings=" + c.Query("filter_bookings") + "&m=" + url.QueryEscape(month)
 	b.WriteString(gxPagination(base, page, total, per) + `<br class="clear"></div></form>`)
 	b.WriteString(`<table class="wp-list-table widefat fixed striped posts"><thead><tr><th scope="col" class="manage-column column-booking_status">Status</th><th scope="col" class="manage-column column-booking_id column-primary">ID</th>` +
-		`<th scope="col">Booked Product</th><th scope="col">Resource</th><th scope="col"># of Persons</th><th scope="col">Booked By</th><th scope="col">Order</th><th scope="col">Start Date</th><th scope="col">End Date</th><th scope="col">Actions</th></tr></thead><tbody id="the-list">`)
+		`<th scope="col">Booked Product</th><th scope="col">Resource</th><th scope="col"># of Persons</th><th scope="col">Booked By</th><th scope="col" data-l10n="woocommerce">Order</th><th scope="col">Start Date</th><th scope="col">End Date</th><th scope="col">Actions</th></tr></thead><tbody id="the-list">`)
 	if len(list) == 0 {
 		b.WriteString(`<tr class="no-items"><td class="colspanchange" colspan="10">No Bookings found</td></tr>`)
 	}

@@ -47,7 +47,7 @@
 {{define "theme/search"}}{{template "header" .}}
 {{template "main-open" .}}
 {{$wb := .Data.wb}}{{if and $wb $wb.Main}}{{$wb.Main}}{{else}}
-	<header class="page-header"><h1 class="entry-title">Search results for: <span>{{.SearchQuery}}</span></h1></header>
+	<header class="page-header"><h1 class="entry-title">{{__ . "Search results for:"}} <span>{{.SearchQuery}}</span></h1></header>
 	<div class="page-content">
 	{{range .Posts}}{{template "content" .}}{{else}}{{template "content-none" .}}{{end}}
 	</div>

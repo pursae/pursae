@@ -423,7 +423,7 @@
 <h2>Email Stats by Subject</h2>
 <table class="wp-list-table widefat fixed striped" style="max-width:960px">
 <thead><tr><th scope="col" class="column-primary">Subject</th><th scope="col">Total</th><th scope="col">Sent</th><th scope="col">Failed</th><th scope="col">Open rate</th><th scope="col">Click rate</th><th scope="col">Last sent</th></tr></thead>
-<tbody>{{range .Stats.Subjects}}<tr><td class="column-primary"><a href="/wp-admin/admin?page=wp-mail-smtp-logs&amp;s={{.Subject}}">{{.Subject}}</a></td><td>{{.Total}}</td><td>{{.Sent}}</td><td>{{.Failed}}</td><td>{{.OpenRate}}</td><td>{{.ClickRate}}</td><td>{{.LastStr}} &middot; {{.LastMailer}}</td></tr>
+<tbody>{{range .Stats.Subjects}}<tr><td class="column-primary"><a href="/wp-admin/admin?page=wp-mail-smtp-logs&amp;s={{.Subject}}">{{.Subject}}</a></td><td>{{.Total}}</td><td>{{.Sent}}</td><td>{{.Failed}}</td><td>{{.OpenRate}}</td><td>{{.ClickRate}}</td><td><span>{{.LastStr}}</span> &middot; <span>{{.LastMailer}}</span></td></tr>
 {{else}}<tr class="no-items"><td colspan="7">{{if .O.Logs.Enabled}}No emails were sent in this period.{{else}}Reports are built from the email log. <a href="/wp-admin/admin?page=wp-mail-smtp&amp;tab=logs">Enable the email log</a> to see them.{{end}}</td></tr>{{end}}</tbody></table>
 <h2>Weekly Email Summary</h2>
 <p>{{if .O.General.SummaryDisabled}}The weekly email summary is disabled.{{else}}A summary of the week's email activity is sent to the site admin email every week.{{end}} <a href="/wp-admin/admin?page=wp-mail-smtp&amp;tab=misc">Change</a></p>
@@ -572,9 +572,9 @@
 <div class="postbox-header"><h2 class="hndle ui-sortable-handle">Pursae SMTP</h2></div>
 <div class="inside">
 <div style="display:flex;gap:16px;margin-bottom:8px">
-<div><span class="dashicons dashicons-email" style="color:#646970"></span> <strong>{{.Stats.Total}}</strong> total</div>
-<div><span class="dashicons dashicons-yes-alt" style="color:#00a32a"></span> <strong>{{.Stats.Sent}}</strong> sent</div>
-<div><span class="dashicons dashicons-dismiss" style="color:#d63638"></span> <strong>{{.Stats.Failed}}</strong> failed</div>
+<div><span class="dashicons dashicons-email" style="color:#646970"></span> <span><strong>{{.Stats.Total}}</strong> total</span></div>
+<div><span class="dashicons dashicons-yes-alt" style="color:#00a32a"></span> <span><strong>{{.Stats.Sent}}</strong> sent</span></div>
+<div><span class="dashicons dashicons-dismiss" style="color:#d63638"></span> <span><strong>{{.Stats.Failed}}</strong> failed</span></div>
 </div>
 {{.Chart}}
 <p class="description">Last 7 days{{if not .O.Logs.Enabled}} &middot; enable the email log to collect statistics{{end}}.</p>

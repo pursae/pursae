@@ -1,7 +1,7 @@
 {{/* The default loop item, singular content, no-results, and comments. */}}
 {{define "content"}}<article id="post-{{.ID}}" class="{{.Class}}">
 	<header class="entry-header">
-		{{if .ShowFeatured}}<span class="sticky-post">Featured</span>{{end}}
+		{{if .ShowFeatured}}<span class="sticky-post">{{.FeaturedText}}</span>{{end}}
 		<h2 class="entry-title"><a href="{{.Permalink}}" rel="bookmark">{{.Title}}</a></h2>
 	</header>
 	{{if .ThumbnailURL}}<a class="post-thumbnail" href="{{.Permalink}}">{{.Thumbnail}}</a>{{end}}

@@ -14,6 +14,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"wpgo/internal/i18n"
 	"wpgo/internal/links"
 	"wpgo/internal/store"
 	"wpgo/internal/wp"
@@ -382,7 +383,7 @@ func (s *Server) gooRenderEditor(c *gin.Context, p *gooProduct, isNew bool) {
 	d.ProductBase = s.gooProductBaseURL(ctx)
 	if post.PublishedAt != nil {
 		t := post.PublishedAt.In(loc)
-		stamp := wp.FormatDate(t, "M j, Y") + " at " + wp.FormatDate(t, "H:i")
+		stamp := s.adminStamp(c, t, "M j, Y", "H:i")
 		switch post.Status {
 		case "future":
 			d.DateLabel = "Scheduled for: <b>" + stamp + "</b>"
@@ -414,7 +415,7 @@ func (s *Server) gooRenderEditor(c *gin.Context, p *gooProduct, isNew bool) {
 		d.TS.Months = append(d.TS.Months, monthChoice{Value: v, Label: v + "-" + time.Month(m).String()[:3], Selected: v == d.TS.MM})
 	}
 	if !isNew {
-		d.LastEdit = "Last edited on " + wp.FormatDate(post.ModifiedAt.In(loc), "F j, Y") + " at " + wp.FormatDate(post.ModifiedAt.In(loc), "g:i a")
+		d.LastEdit = i18n.Sprintf(s.__(c, "Last edited on %1$s at %2$s"), s.adminDate(c, post.ModifiedAt.In(loc), "F j, Y"), s.adminDate(c, post.ModifiedAt.In(loc), "g:i a"))
 	}
 
 	editorPost := *post

@@ -41,7 +41,7 @@ type bmgrUserView struct {
 
 type bmgrRestoreCat struct {
 	Key, Label string
-	Rows       int64
+	Rows       int
 	Tables     int
 	Files      int
 	FilesBytes int64
@@ -522,7 +522,7 @@ func (s *Server) bmgrRestoreView(file string, m *bmgrManifest) *bmgrRestoreView 
 			byCat[t.Category] = rc
 		}
 		rc.Tables++
-		rc.Rows += t.Rows
+		rc.Rows += int(t.Rows)
 	}
 	for _, f := range m.Files {
 		for _, c := range bmgrCategories {
@@ -541,7 +541,7 @@ func (s *Server) bmgrRestoreView(file string, m *bmgrManifest) *bmgrRestoreView 
 	for _, t := range m.Content {
 		if rc := byCat[t.Category]; rc != nil {
 			rc.Tables++
-			rc.Rows += t.Rows
+			rc.Rows += int(t.Rows)
 			if c := bmgrCategoryByKey(t.Category); t.Name == "posts" {
 				rc.Items, rc.ItemsText = t.Items, c.Posts
 			}

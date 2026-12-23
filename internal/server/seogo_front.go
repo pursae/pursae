@@ -1396,10 +1396,10 @@ func (s *Server) seogoFeedContent(ctx context.Context, p *store.Post, content st
 		return "<p>" + tidySep(out, o.Separator) + "</p>"
 	}
 	if o.RSSBefore != "" {
-		content = fill(o.RSSBefore) + content
+		content = fill(s.seogoText(ctx, o.RSSBefore)) + content
 	}
 	if o.RSSAfter != "" {
-		content += fill(o.RSSAfter)
+		content += fill(s.seogoText(ctx, o.RSSAfter))
 	}
 	return content
 }

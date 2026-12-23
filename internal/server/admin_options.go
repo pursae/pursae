@@ -57,6 +57,7 @@ type optionsData struct {
 	TZ                       string // timezone_string, or "UTC+3" style for manual offsets
 	DateFormats, TimeFormats []choice
 	DateCustom, TimeCustom   bool
+	DateNow, TimeNow         string // the previews, in the site's language like the choices
 	Weekdays                 []string
 	Categories               []*store.Term
 	Pages                    []*store.Post
@@ -107,11 +108,12 @@ func (s *Server) optionsScreen(page string) gin.HandlerFunc {
 			now := time.Now().In(loc)
 			d.DateCustom, d.TimeCustom = true, true
 			site := s.siteLocale()
+			d.DateNow, d.TimeNow = s.localeDate(site, now, df), s.localeDate(site, now, tf)
 			for _, f := range []string{s.usualFormat(site, "F j, Y"), "Y-m-d", "m/d/Y", "d/m/Y"} { // the first as the site's language writes dates
 				if slices.ContainsFunc(d.DateFormats, func(o choice) bool { return o.Value == f }) {
 					continue
 				}
-				d.DateFormats = append(d.DateFormats, choice{Value: f, Label: s.siteDate(ctx, now, f), Checked: f == df})
+				d.DateFormats = append(d.DateFormats, choice{Value: f, Label: s.localeDate(site, now, f), Checked: f == df})
 				if f == df {
 					d.DateCustom = false
 				}
@@ -120,7 +122,7 @@ func (s *Server) optionsScreen(page string) gin.HandlerFunc {
 				if slices.ContainsFunc(d.TimeFormats, func(o choice) bool { return o.Value == f }) {
 					continue
 				}
-				d.TimeFormats = append(d.TimeFormats, choice{Value: f, Label: s.siteDate(ctx, now, f), Checked: f == tf})
+				d.TimeFormats = append(d.TimeFormats, choice{Value: f, Label: s.localeDate(site, now, f), Checked: f == tf})
 				if f == tf {
 					d.TimeCustom = false
 				}

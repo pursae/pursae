@@ -210,15 +210,15 @@ func (s *Server) gooAccountOrders(c *gin.Context, u *store.User, page int) strin
 	}
 	var b strings.Builder
 	b.WriteString(`<table class="woocommerce-orders-table woocommerce-MyAccount-orders shop_table shop_table_responsive my_account_orders account-orders-table"><thead><tr>`)
-	cols := [][2]string{{"order-number", "Order"}, {"order-date", "Date"}, {"order-status", "Status"}, {"order-total", "Total"}, {"order-actions", "Actions"}}
+	cols := [][2]string{{"order-number", `<span class="nobr" data-l10n="woocommerce">Order</span>`}, {"order-date", `<span class="nobr">Date</span>`}, {"order-status", `<span class="nobr">Status</span>`}, {"order-total", `<span class="nobr">Total</span>`}, {"order-actions", `<span class="nobr">Actions</span>`}}
 	for _, col := range cols {
-		b.WriteString(`<th class="woocommerce-orders-table__header woocommerce-orders-table__header-` + col[0] + `"><span class="nobr">` + col[1] + `</span></th>`)
+		b.WriteString(`<th class="woocommerce-orders-table__header woocommerce-orders-table__header-` + col[0] + `">` + col[1] + `</th>`)
 	}
 	b.WriteString(`</tr></thead><tbody>`)
 	for _, o := range orders {
 		view := s.gooEndpointURL(ctx, "myaccount", s.gooEndpointSlug("view-order"), itoa64(o.ID))
 		b.WriteString(`<tr class="woocommerce-orders-table__row woocommerce-orders-table__row--status-` + gooEsc(o.Status) + ` order">`)
-		b.WriteString(`<th class="woocommerce-orders-table__cell woocommerce-orders-table__cell-order-number" data-title="Order" scope="row"><a href="` + gooEsc(view) + `" aria-label="View order number ` + gooEsc(o.Number()) + `">#` + gooEsc(o.Number()) + `</a></th>`)
+		b.WriteString(`<th class="woocommerce-orders-table__cell woocommerce-orders-table__cell-order-number" data-title="Order" data-l10n="woocommerce" scope="row"><a href="` + gooEsc(view) + `" aria-label="View order number ` + gooEsc(o.Number()) + `">#` + gooEsc(o.Number()) + `</a></th>`)
 		t := o.DateCreated.In(s.loc())
 		b.WriteString(`<td class="woocommerce-orders-table__cell woocommerce-orders-table__cell-order-date" data-title="Date"><time datetime="` + t.Format(time.RFC3339) + `">` + wp.FormatDate(t, s.settings.String("date_format")) + `</time></td>`)
 		b.WriteString(`<td class="woocommerce-orders-table__cell woocommerce-orders-table__cell-order-status" data-title="Status">` + gooEsc(gooStatusLabel(o.Status)) + `</td>`)

@@ -211,6 +211,18 @@ func (s *Server) __(c *gin.Context, msgid string) string {
 	return msgid
 }
 
+// adminDate writes t in one of WordPress' date formats, in the admin user's language: the translated
+// format ("F j, Y" is "j F Y" in Turkish) with the translated month and day names.
+func (s *Server) adminDate(c *gin.Context, t time.Time, format string) string {
+	cat := s.catalog(c)
+	return wp.FormatDateNames(t, cat.T(format), cat.DateNames())
+}
+
+// adminStamp is a date and a time of day the way the list tables write them: "2026/12/22 at 11:54 pm".
+func (s *Server) adminStamp(c *gin.Context, t time.Time, date, clock string) string {
+	return i18n.Sprintf(s.__(c, "%1$s at %2$s"), s.adminDate(c, t, date), s.adminDate(c, t, clock))
+}
+
 // adminRequest reports whether the request is for the admin or the login screen: only those are
 // translated. Front-end pages carry the user's content.
 func (s *Server) adminRequest(c *gin.Context) bool {
@@ -447,21 +459,26 @@ func (s *Server) siteDate(ctx context.Context, t time.Time, format string) strin
 		if r := pllFrom(ctx); r != nil && r.Lang != nil {
 			locale, inLang = r.Lang.Locale, true
 			format = s.pllDateFormat(ctx, r.Lang, format)
-		} else {
+		} else if len(s.pllLanguages(ctx)) > 0 {
 			locale = "en_US" // no page language known here: the page string pass reads the English date
 		}
 	}
+	out := s.localeDate(locale, t, format)
+	if inLang {
+		pllMarkKnown(ctx, out, "") // a date is no page text to translate
+	}
+	return out
+}
+
+// localeDate writes t in a PHP date format with one language's month and weekday names.
+func (s *Server) localeDate(locale string, t time.Time, format string) string {
 	var names *wp.DateNames
 	if s.lang != nil && locale != "en_US" {
 		if cat := s.lang.Catalog(locale); !cat.Empty() {
 			names = cat.DateNames()
 		}
 	}
-	out := wp.FormatDateNames(t, format, names)
-	if inLang {
-		pllMarkKnown(ctx, out, "") // a date is no page text to translate
-	}
-	return out
+	return wp.FormatDateNames(t, format, names)
 }
 
 // siteTimeAgo is "2 hours ago" / "2 hours from now" in the page's language.

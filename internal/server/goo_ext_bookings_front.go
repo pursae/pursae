@@ -338,7 +338,7 @@ func bkAccountBookings(s *Server, c *gin.Context, arg string) template.HTML {
 			return
 		}
 		out.WriteString(`<table class="shop_table my_account_bookings"><thead><tr><th scope="col" class="booking-id">ID</th><th scope="col" class="booked-product">Booked</th>` +
-			`<th scope="col" class="order-number">Order</th><th scope="col" class="booking-start-date">Start Date</th><th scope="col" class="booking-end-date">End Date</th>` +
+			`<th scope="col" class="order-number" data-l10n="woocommerce">Order</th><th scope="col" class="booking-start-date">Start Date</th><th scope="col" class="booking-end-date">End Date</th>` +
 			`<th scope="col" class="booking-status">Status</th><th scope="col" class="booking-cancel"></th></tr></thead><tbody>`)
 		for _, b := range list {
 			name := "&ndash;"

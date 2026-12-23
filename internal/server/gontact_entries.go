@@ -382,7 +382,7 @@ func (s *Server) gontactEntriesScreen(c *gin.Context) {
 			var m map[string]string
 			_ = json.Unmarshal(raw, &m)
 			r.Summary, r.MailStatus = gontactEntrySummary(m, tagsOf(fid)), defaultStr(gontactMailLabels[r.MailStatus], r.MailStatus)
-			r.Date = at.In(s.loc()).Format("2006/01/02") + " at " + at.In(s.loc()).Format("3:04 pm")
+			r.Date = s.adminStamp(c, at.In(s.loc()), "Y/m/d", "g:i a")
 			r.ISODate = at.Format("2006-01-02T15:04:05Z07:00")
 			r.ViewURL = gontactAdminURL(gontactEntriesPage, url.Values{"entry": {itoa64(r.ID)}})
 			d.Rows = append(d.Rows, r)
@@ -514,7 +514,7 @@ func (s *Server) gontactEntryDetail(c *gin.Context, id int64) *gfEntryDetail {
 	if err != nil {
 		return nil
 	}
-	d.Date = at.In(s.loc()).Format("2006/01/02 3:04 pm")
+	d.Date = s.adminDate(c, at.In(s.loc()), "Y/m/d") + " " + s.adminDate(c, at.In(s.loc()), "g:i a")
 	var m map[string]string
 	_ = json.Unmarshal(raw, &m)
 	d.MailStatus = defaultStr(gontactMailLabels[d.MailStatus], d.MailStatus)

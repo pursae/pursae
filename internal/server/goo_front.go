@@ -290,6 +290,7 @@ func (s *Server) gooFooter(c *gin.Context, q *siteQuery) string {
 		"i18n_checkout_error":              "There was an error processing your order. Please check for any charges in your payment method and review your order history before placing the order again.",
 	}
 	params["i18n_password_show"], params["i18n_password_hide"] = "Show password", "Hide password"
+	params["i18n_close"], params["i18n_image"], params["i18n_out_of_stock"] = "Close", "Image", "Out of stock"
 	for k, v := range params {
 		if str, ok := v.(string); ok && strings.HasPrefix(k, "i18n_") {
 			params[k] = s.gooL10nText(ctx, str)

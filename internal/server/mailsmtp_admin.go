@@ -19,6 +19,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"wpgo/internal/i18n"
 	gomail "wpgo/internal/mail"
 	"wpgo/internal/netguard"
 )
@@ -878,7 +879,7 @@ func (s *Server) msReportsScreen(c *gin.Context) {
 		return
 	}
 	o := s.msLoad()
-	d := &msScreen{Page: "wp-mail-smtp-reports", O: o, Stats: st, Days: days, Chart: msChart(st)}
+	d := &msScreen{Page: "wp-mail-smtp-reports", O: o, Stats: st, Days: days, Chart: msChart(st, s.catalog(c))}
 	for _, n := range []int{7, 14, 30, 90} {
 		d.RangeOpts = append(d.RangeOpts, choice{Value: msBase + "wp-mail-smtp-reports&days=" + strconv.Itoa(n), Label: fmt.Sprintf("Last %d days", n), Checked: n == days})
 	}
@@ -886,7 +887,7 @@ func (s *Server) msReportsScreen(c *gin.Context) {
 }
 
 // msChart draws the sent/failed bar chart of the reports screen and the dashboard widget.
-func msChart(st *msStats) template.HTML {
+func msChart(st *msStats, cat *i18n.Catalog) template.HTML {
 	const w, h, pad = 640.0, 180.0, 24.0
 	n := float64(len(st.Days))
 	if n == 0 {
@@ -902,6 +903,7 @@ func msChart(st *msStats) template.HTML {
 	}
 	fmt.Fprintf(&b, `<text x="0" y="%.0f" font-size="10" fill="#646970">%d</text>`, pad/2+4, st.Max)
 	for i, d := range st.Days {
+		d.Label = cat.Text(d.Label)
 		x := pad + float64(i)*bw + bw*0.15
 		bwInner := bw * 0.7
 		hs := (h - pad/2) * float64(d.Sent) / top
@@ -1413,7 +1415,7 @@ func (s *Server) mailSMTPDashboardWidget(c *gin.Context) template.HTML {
 		return ""
 	}
 	var buf bytes.Buffer
-	if err := s.tmpl.get(false).ExecuteTemplate(&buf, "mailsmtp-widget", map[string]any{"Stats": st, "Chart": msChart(st), "O": o}); err != nil {
+	if err := s.tmpl.get(false).ExecuteTemplate(&buf, "mailsmtp-widget", map[string]any{"Stats": st, "Chart": msChart(st, s.catalog(c)), "O": o}); err != nil {
 		return template.HTML("<!-- wp-mail-smtp widget: " + template.HTMLEscapeString(err.Error()) + " -->")
 	}
 	return template.HTML(buf.String())

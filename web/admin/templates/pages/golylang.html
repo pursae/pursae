@@ -224,7 +224,7 @@
 			fetch('/wp-json/pll/v1/translate/test', {method: 'POST', credentials: 'same-origin', headers: {'X-WP-Nonce': {{$d.MT.RESTNonce}}, 'Content-Type': 'application/json'}, body: '{}'})
 			.then(function(r){ return r.json().then(function(j){ return {ok: r.ok, j: j}; }); })
 			.then(function(res){
-				if (res.ok) { out.textContent = 'Connection works. "Hello, world!" in ' + res.j.language + ': ' + res.j.sample; out.style.color = '#008a20'; }
+				if (res.ok) { out.textContent = 'Connection works. "Hello, world!" in %1$s: %2$s'.replace('%1$s', res.j.language).replace('%2$s', res.j.sample); out.style.color = '#008a20'; }
 				else { out.textContent = (res.j && res.j.message) || 'The test failed.'; out.style.color = '#d63638'; }
 			}).catch(function(){ out.textContent = 'The test failed.'; out.style.color = '#d63638'; })
 			.then(function(){ btn.disabled = false; spin.classList.remove('is-active'); });
@@ -346,7 +346,7 @@ document.querySelectorAll('.pll-configure-link').forEach(function(a){
 	});
 	document.getElementById('pll-mt-fill').addEventListener('submit', function(e){
 		var sel = document.getElementById('pll-mt-lang');
-		if (!window.confirm('Translate every string without a translation in ' + sel.options[sel.selectedIndex].text + ' with the machine translation service and save the results?')) { e.preventDefault(); return; }
+		if (!window.confirm('Translate every string without a translation in %s with the machine translation service and save the results?'.replace('%s', sel.options[sel.selectedIndex].text))) { e.preventDefault(); return; }
 		busy(true);
 	});
 	document.addEventListener('click', function(e){
@@ -651,7 +651,7 @@ html, body { height: 100%; margin: 0; overflow: hidden; background: #f0f0f1; }
 			meta.push( a ? 'Attribute: ' + a : 'Text' );
 		} );
 		$( 'pll-v-meta' ).textContent = meta.join( ' · ' );
-		$( 'pll-v-tr-label' ).textContent = editable() ? 'Translation in ' + pageLang.name : 'Translation';
+		$( 'pll-v-tr-label' ).textContent = editable() ? 'Translation in %s'.replace( '%s', pageLang.name ) : 'Translation';
 		var ta = $( 'pll-v-translation' );
 		if ( pageLang ) {
 			ta.lang = pageLang.w3c;
@@ -831,13 +831,13 @@ html, body { height: 100%; margin: 0; overflow: hidden; background: #f0f0f1; }
 			}
 		} else if ( p.tr_id ) {
 			if ( p.tr_edit_url ) {
-				box.appendChild( link( 'Edit the ' + p.target_name + ' translation in Pursae Editor', p.tr_edit_url, true ) );
+				box.appendChild( link( 'Edit the %s translation in Pursae Editor'.replace( '%s', p.target_name ), p.tr_edit_url, true ) );
 			}
 			if ( p.tr_builder_url ) {
 				box.appendChild( link( 'Edit the ' + p.target_name + ' translation in Web Builder', p.tr_builder_url, false ) );
 			}
 		} else if ( p.create_url ) {
-			box.appendChild( link( 'Create the ' + p.target_name + ' translation', p.create_url, true ) );
+			box.appendChild( link( 'Create the %s translation'.replace( '%s', p.target_name ), p.create_url, true ) );
 		}
 		if ( ! box.firstChild ) {
 			info.textContent += ' You cannot edit it.';

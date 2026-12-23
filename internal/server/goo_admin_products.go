@@ -16,7 +16,6 @@ import (
 
 	"wpgo/internal/links"
 	"wpgo/internal/store"
-	"wpgo/internal/wp"
 )
 
 // Goocommerce's catalog admin screens: Products list, the product editor (Product data box with
@@ -406,7 +405,7 @@ func (s *Server) gooProductRows(c *gin.Context, products []*gooProduct) []gooPro
 			r.DateLabel = "Last Modified"
 			t = post.ModifiedAt.In(loc)
 		}
-		r.DateValue = wp.FormatDate(t, "Y/m/d") + " at " + wp.FormatDate(t, "g:i a")
+		r.DateValue = s.adminStamp(c, t, "Y/m/d", "g:i a")
 		classes := []string{"iedit", "level-0", "post-" + id, "type-product", "status-" + p.Status, "hentry", "product-type-" + p.Type}
 		for _, ct := range cats[p.ID] {
 			classes = append(classes, "product_cat-"+ct.Slug)

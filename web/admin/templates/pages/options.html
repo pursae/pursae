@@ -59,13 +59,13 @@ Anyone can register</label></fieldset></td></tr>
 {{range .DateFormats}}<label><input type="radio" name="date_format" value="{{.Value}}"{{if .Checked}} checked="checked"{{end}} /> <span class="date-time-text format-i18n" translate="no">{{.Label}}</span><code>{{.Value}}</code></label><br />
 {{end}}<label><input type="radio" name="date_format" id="date_format_custom_radio" value="\c\u\s\t\o\m"{{if .DateCustom}} checked="checked"{{end}} /> <span class="date-time-text date-time-custom-text">Custom:<span class="screen-reader-text"> enter a custom date format in the following field</span></span></label>
 <label for="date_format_custom" class="screen-reader-text">Custom date format:</label><input type="text" name="date_format_custom" id="date_format_custom" value="{{dateFormat}}" class="small-text" />
-<br /><p><strong>Preview:</strong> <span class="example">{{date .Now ""}}</span></p></fieldset></td></tr>
+<br /><p><strong>Preview:</strong> <span class="example" translate="no">{{.DateNow}}</span></p></fieldset></td></tr>
 <tr><th scope="row">Time Format</th>
 <td><fieldset><legend class="screen-reader-text"><span>Time Format</span></legend>
 {{range .TimeFormats}}<label><input type="radio" name="time_format" value="{{.Value}}"{{if .Checked}} checked="checked"{{end}} /> <span class="date-time-text format-i18n" translate="no">{{.Label}}</span><code>{{.Value}}</code></label><br />
 {{end}}<label><input type="radio" name="time_format" id="time_format_custom_radio" value="\c\u\s\t\o\m"{{if .TimeCustom}} checked="checked"{{end}} /> <span class="date-time-text date-time-custom-text">Custom:<span class="screen-reader-text"> enter a custom time format in the following field</span></span></label>
 <label for="time_format_custom" class="screen-reader-text">Custom time format:</label><input type="text" name="time_format_custom" id="time_format_custom" value="{{timeFormat}}" class="small-text" />
-<br /><p><strong>Preview:</strong> <span class="example" translate="no">{{date .Now timeFormat}}</span></p>
+<br /><p><strong>Preview:</strong> <span class="example" translate="no">{{.TimeNow}}</span></p>
 <p class="date-time-doc"><a href="https://wordpress.org/documentation/article/customize-date-and-time-format/">Documentation on date and time formatting</a>.</p></fieldset></td></tr>
 <tr><th scope="row"><label for="start_of_week">Week Starts On</label></th>
 <td><select name="start_of_week" id="start_of_week">{{range $i, $d := .Weekdays}}<option value="{{$i}}"{{if eq $i (settingInt "start_of_week")}} selected="selected"{{end}}>{{$d}}</option>{{end}}</select></td></tr>

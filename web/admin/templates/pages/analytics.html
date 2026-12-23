@@ -122,7 +122,7 @@
 	<div class="pa-ranges" role="group" aria-label="Period">{{range .Ranges}}<a href="/wp-admin/analytics?range={{.Key}}"{{if eq .Key $d.Range.Key}} class="current" aria-current="true"{{end}}>{{.Label}}</a>{{end}}</div>
 	<span class="pa-live" title="Visitors in the last 5 minutes">{{.Realtime}} current visitor{{if ne .Realtime 1}}s{{end}}</span>
 </div>
-{{if not .HasData}}<div class="pa-notice"><p><strong>No visits recorded for {{.Range.Label}} yet.</strong> Visits are counted from the moment Pursae Analytics was activated. Signed-in users are not counted{{if not .Settings.ExcludeLoggedIn}} unless you change it in Settings{{end}}: open your site in a private window to see your own visit.</p></div>{{end}}
+{{if not .HasData}}<div class="pa-notice"><p><strong>No visits recorded in this period yet.</strong> Visits are counted from the moment Pursae Analytics was activated. Signed-in users are not counted{{if not .Settings.ExcludeLoggedIn}} unless you change it in Settings{{end}}: open your site in a private window to see your own visit.</p></div>{{end}}
 <div class="pa-cards">{{range .Cards}}<div class="pa-card"><div class="pa-label">{{.Label}}</div><div class="pa-value">{{.Value}}</div>{{if .Change}}<div class="pa-change {{if .Flat}}flat{{else if .Good}}good{{else}}bad{{end}}">{{if not .Flat}}{{if .Up}}▲{{else}}▼{{end}} {{end}}{{.Change}} <span class="screen-reader-text">compared with the previous period</span></div>{{end}}</div>{{end}}</div>
 {{if or .Chart .Map}}<div class="pa-row">
 {{if .Chart}}<div class="pa-chart"><div class="pa-legend"><span class="v">Unique visitors</span><span class="p">Page views</span></div>{{.Chart}}</div>{{end}}

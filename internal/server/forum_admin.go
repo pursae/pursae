@@ -799,7 +799,7 @@ func (s *Server) forumAdminModeration(c *gin.Context, d *forumAdminData, notices
 	for _, r := range recs {
 		it := forumAdminItem{ID: r.id, IsTopic: r.typ == "topic", Status: r.status, Spam: r.spam, IP: r.ip, ForumTitle: r.forum,
 			Author: authors[r.author], ISO: r.at.UTC().Format(time.RFC3339),
-			Date: wp.FormatDate(r.at.In(loc), dateFmt) + " at " + wp.FormatDate(r.at.In(loc), timeFmt)}
+			Date: s.adminStamp(c, r.at.In(loc), dateFmt, timeFmt)}
 		if it.IsTopic {
 			it.Title = r.title
 			it.TopicID = r.id
@@ -1019,11 +1019,11 @@ func (s *Server) forumAdminOverview(c *gin.Context, d *forumAdminData) bool {
 	if top >= 2 {
 		d.ChartMid = top / 2
 	}
-	tip := s.__(c, "%s: %d new members, %d topics, %d replies")
+	cat, tip := s.catalog(c), s.__(c, "%s: %d new members, %d topics, %d replies")
 	for i, day := range o.Days {
 		d.Chart = append(d.Chart, forumAdminBar{
-			Label:   wp.FormatDate(day.Date, "M j"),
-			Title:   fmt.Sprintf(tip, wp.FormatDate(day.Date, "F j"), day.Members, day.Topics, day.Replies),
+			Label:   cat.Text(wp.FormatDate(day.Date, "M j")),
+			Title:   fmt.Sprintf(tip, cat.Text(wp.FormatDate(day.Date, "F j")), day.Members, day.Topics, day.Replies),
 			Members: day.Members, Topics: day.Topics, Replies: day.Replies,
 			MembersPct: forumAdminPct(day.Members, top), TopicsPct: forumAdminPct(day.Topics, top), RepliesPct: forumAdminPct(day.Replies, top),
 			Tick: (len(o.Days)-1-i)%7 == 0, Today: i == len(o.Days)-1,

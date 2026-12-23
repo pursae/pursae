@@ -19,7 +19,6 @@ import (
 
 	"wpgo/internal/store"
 	"wpgo/internal/webbuilder"
-	"wpgo/internal/wp"
 )
 
 // Appearance › Theme Builder (themes?page=web-builder-templates, contract §11.1): the list of
@@ -414,7 +413,7 @@ func (s *Server) wbTemplateRow(c *gin.Context, u *store.User, t *store.WBTemplat
 		}
 	}
 	m := t.ModifiedAt.In(loc)
-	r.DateLabel, r.DateValue = "Last Modified", wp.FormatDate(m, "Y/m/d")+" at "+wp.FormatDate(m, "g:i a")
+	r.DateLabel, r.DateValue = "Last Modified", s.adminStamp(c, m, "Y/m/d", "g:i a")
 	if t.Status == webbuilder.StatusPublish {
 		r.DateLabel = "Published"
 	}

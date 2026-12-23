@@ -1689,7 +1689,7 @@ func (s *Server) gsubRelatedOrders(ctx context.Context, sub *gooSubscription) []
 func (s *Server) gsubRelatedOrdersTable(ctx context.Context, sub *gooSubscription, link func(o *gooOrder) string) string {
 	var b strings.Builder
 	b.WriteString(`<table class="shop_table shop_table_responsive my_account_orders woocommerce-orders-table woocommerce-MyAccount-orders"><thead><tr>` +
-		`<th class="order-number"><span class="nobr">Order</span></th><th class="order-date"><span class="nobr">Date</span></th>` +
+		`<th class="order-number"><span class="nobr" data-l10n="woocommerce">Order</span></th><th class="order-date"><span class="nobr">Date</span></th>` +
 		`<th class="order-status"><span class="nobr">Status</span></th><th class="order-total"><span class="nobr">Total</span></th><th class="order-relationship">Relationship</th></tr></thead><tbody>`)
 	for _, o := range s.gsubRelatedOrders(ctx, sub) {
 		rel := "Renewal Order"

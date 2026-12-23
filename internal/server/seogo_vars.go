@@ -485,6 +485,29 @@ func (s *Server) seogoTr(ctx context.Context, str string) string {
 	return str
 }
 
+// seogoOwnTexts are the texts the plugin comes with: title templates, breadcrumb labels, the feed
+// line. While the site keeps one as it is, it is ours to translate, like any other text.
+var seogoOwnTexts = func() map[string]bool {
+	o := seogoDefaults()
+	m := map[string]bool{o.BCHome: true, o.BCArchive: true, o.BCSearch: true, o.BC404: true, o.RSSAfter: true, seogoTypeArchiveTitle: true}
+	for _, t := range o.Types {
+		m[t.Title] = true
+	}
+	return m
+}()
+
+// seogoTypeArchiveTitle is Rank Math's default for the archive of a post type.
+const seogoTypeArchiveTitle = "%pt_plural% Archive %page% %sep% %sitename%"
+
+// seogoText is a template or label of the settings in the request language: the translation entered
+// in Languages › Translations, else, for a text nobody changed, the one of the language files.
+func (s *Server) seogoText(ctx context.Context, str string) string {
+	if t := s.seogoTr(ctx, str); t != str || !seogoOwnTexts[str] {
+		return t
+	}
+	return s.frontT(ctx, str)
+}
+
 // seogoTypeLabels are the labels of a post type (products included).
 func seogoTypeLabels(typ string) typeLabels {
 	if typ == "product" {

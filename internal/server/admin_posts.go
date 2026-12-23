@@ -20,6 +20,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"wpgo/internal/caps"
+	"wpgo/internal/i18n"
 	"wpgo/internal/links"
 	"wpgo/internal/store"
 	"wpgo/internal/wp"
@@ -523,7 +524,7 @@ func (s *Server) postRows(c *gin.Context, d *postsListData, posts []*store.Post,
 		acfgoTaxRow(&r, typ, taxes, allTerms[p.ID], d.Hidden)
 
 		t := p.Date().In(loc)
-		stamp := wp.FormatDate(t, "Y/m/d") + " at " + wp.FormatDate(t, "g:i a")
+		stamp := s.adminStamp(c, t, "Y/m/d", "g:i a")
 		switch p.Status {
 		case "publish", "private":
 			r.DateLabel = "Published"
@@ -531,7 +532,7 @@ func (s *Server) postRows(c *gin.Context, d *postsListData, posts []*store.Post,
 			r.DateLabel = "Scheduled"
 		default:
 			r.DateLabel = "Last Modified"
-			stamp = wp.FormatDate(p.ModifiedAt.In(loc), "Y/m/d") + " at " + wp.FormatDate(p.ModifiedAt.In(loc), "g:i a")
+			stamp = s.adminStamp(c, p.ModifiedAt.In(loc), "Y/m/d", "g:i a")
 		}
 		r.DateValue = stamp
 		classes := []string{"iedit", "level-0", "post-" + itoa64(p.ID), "type-" + p.Type, "status-" + p.Status}
@@ -1990,11 +1991,11 @@ func (s *Server) renderClassicEdit(c *gin.Context, p *store.Post, isNew bool) {
 		d.DateInput, d.TimeInput = t.Format("2006-01-02"), t.Format("15:04")
 		switch p.Status {
 		case "future":
-			d.DateLabel = "Scheduled for: <b>" + wp.FormatDate(t, "M j, Y") + " at " + wp.FormatDate(t, "H:i") + "</b>"
+			d.DateLabel = "Scheduled for: <b>" + s.adminStamp(c, t, "M j, Y", "H:i") + "</b>"
 		case "publish", "private":
-			d.DateLabel = "Published on: <b>" + wp.FormatDate(t, "M j, Y") + " at " + wp.FormatDate(t, "H:i") + "</b>"
+			d.DateLabel = "Published on: <b>" + s.adminStamp(c, t, "M j, Y", "H:i") + "</b>"
 		default:
-			d.DateLabel = "Schedule for: <b>" + wp.FormatDate(t, "M j, Y") + " at " + wp.FormatDate(t, "H:i") + "</b>"
+			d.DateLabel = "Schedule for: <b>" + s.adminStamp(c, t, "M j, Y", "H:i") + "</b>"
 		}
 	} else {
 		d.DateLabel = "Publish <b>immediately</b>"
@@ -2044,9 +2045,10 @@ func (s *Server) renderClassicEdit(c *gin.Context, p *store.Post, isNew bool) {
 		d.BlockURL = "/wp-admin/post?post=" + itoa64(p.ID) + "&action=edit&classic-editor__forget"
 	}
 	if !isNew {
-		d.LastEdit = "Last edited on " + wp.FormatDate(p.ModifiedAt.In(loc), "F j, Y") + " at " + wp.FormatDate(p.ModifiedAt.In(loc), "g:i a")
+		on, at := s.adminDate(c, p.ModifiedAt.In(loc), "F j, Y"), s.adminDate(c, p.ModifiedAt.In(loc), "g:i a")
+		d.LastEdit = i18n.Sprintf(s.__(c, "Last edited on %1$s at %2$s"), on, at)
 		if ed, err := s.store.UserByID(c, p.AuthorID); err == nil {
-			d.LastEdit = "Last edited by " + ed.DisplayName + " on " + wp.FormatDate(p.ModifiedAt.In(loc), "F j, Y") + " at " + wp.FormatDate(p.ModifiedAt.In(loc), "g:i a")
+			d.LastEdit = i18n.Sprintf(s.__(c, "Last edited by %1$s on %2$s at %3$s"), ed.DisplayName, on, at)
 		}
 	}
 	s.enqueueMedia(c, p.ID)

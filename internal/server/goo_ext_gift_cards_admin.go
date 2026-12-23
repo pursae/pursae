@@ -96,7 +96,7 @@ func (s *Server) gcAdminList(c *gin.Context) {
 		html.EscapeString(c.Query("s")) + `"> <input type="submit" class="button" value="Search Gift Cards"></p></form>`)
 	b.WriteString(`<div class="tablenav top">` + gxPagination("/wp-admin/goocommerce?page=gift-cards&status="+url.QueryEscape(status), page, total, per) + `<br class="clear"></div>`)
 	b.WriteString(`<table class="wp-list-table widefat fixed striped"><thead><tr><th scope="col" class="column-primary">Code</th><th scope="col">Recipient</th><th scope="col">Sender</th><th scope="col">Initial</th>` +
-		`<th scope="col">Balance</th><th scope="col">Status</th><th scope="col">Expires</th><th scope="col">Order</th><th scope="col">Created</th></tr></thead><tbody>`)
+		`<th scope="col">Balance</th><th scope="col">Status</th><th scope="col">Expires</th><th scope="col" data-l10n="woocommerce">Order</th><th scope="col">Created</th></tr></thead><tbody>`)
 	if len(cards) == 0 {
 		b.WriteString(`<tr class="no-items"><td colspan="9">No gift cards found.</td></tr>`)
 	}
@@ -267,7 +267,7 @@ func (s *Server) gcAdminEdit(c *gin.Context) {
 		`<tr><th>Message</th><td><textarea name="message" rows="3" class="large-text">`+html.EscapeString(g.Message)+`</textarea></td></tr>`+
 		`<tr><th>Expiration date</th><td><input type="date" name="expires" value="`+exp+`"></td></tr></tbody></table><p><button type="submit" class="button button-primary">Save gift card</button></p>`))
 	b.WriteString(`<h3>Adjust balance</h3>` + form("adjust", `<input type="text" name="adjust_amount" class="wc_input_price" placeholder="+10 or -5"> <input type="text" name="adjust_note" placeholder="Note" class="regular-text"> <button type="submit" class="button">Adjust</button>`))
-	b.WriteString(`</div></div><div class="postbox"><div class="postbox-header"><h2>Activity</h2></div><div class="inside"><table class="widefat striped"><thead><tr><th>Date</th><th>Event</th><th>Amount</th><th>Order</th><th>User</th><th>Note</th></tr></thead><tbody>`)
+	b.WriteString(`</div></div><div class="postbox"><div class="postbox-header"><h2>Activity</h2></div><div class="inside"><table class="widefat striped"><thead><tr><th>Date</th><th>Event</th><th>Amount</th><th data-l10n="woocommerce">Order</th><th>User</th><th>Note</th></tr></thead><tbody>`)
 	acts := s.gcActivities(ctx, g.ID)
 	if len(acts) == 0 {
 		b.WriteString(`<tr><td colspan="6">No activity.</td></tr>`)

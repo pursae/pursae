@@ -241,12 +241,13 @@ func (s *Server) gooCmpBar(c *gin.Context) template.HTML {
 			`<form method="post" action="" class="goo-compare-form"><input type="hidden" name="goo_module" value="compare"><input type="hidden" name="goo_compare_action" value="remove">` +
 			`<input type="hidden" name="product_id" value="` + itoa64(p.ID) + `"><button type="submit" class="goo-compare-remove" data-product_id="` + itoa64(p.ID) +
 			`" aria-label="` + gooEsc("Remove "+p.Name+" from comparison") + `">&times;</button></form></li>`)
+		s.gooKeep(c, gooEsc(p.Name))
 	}
 	b.WriteString(`</ul><div class="goo-compare-bar-actions"><a class="button alt goo-compare-now" href="` + gooEsc(s.gooPageURL(ctx, "compare")) + `">Compare now <span class="count">(` +
 		strconv.Itoa(len(prods)) + `)</span></a>` +
 		`<form method="post" action="" class="goo-compare-form"><input type="hidden" name="goo_module" value="compare"><input type="hidden" name="goo_compare_action" value="clear">` +
 		`<button type="submit" class="button goo-compare-clear">Clear</button></form></div></div></div>`)
-	return template.HTML(b.String())
+	return template.HTML(s.gooL10n(c, b.String()))
 }
 
 // gooCmpFooter prints the compare bar and the module's assets.

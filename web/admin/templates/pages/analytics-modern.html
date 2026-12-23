@@ -19,7 +19,7 @@ pages/analytics.html. Reuses the dashboard's tray parts (modern/home.css). */}}
 		<span class="pm-an-live" title="Visitors in the last 5 minutes"><span class="pm-dot pm-dot--live" aria-hidden="true"></span><b>{{.Realtime}}</b> <span>{{if eq .Realtime 1}}current visitor{{else}}current visitors{{end}}</span></span>
 	</div>
 
-	{{if not .HasData}}<div class="pm-card pm-an-empty"><span class="dashicons dashicons-chart-area" aria-hidden="true"></span><p><strong>No visits recorded for {{.Range.Label}} yet.</strong> Visits are counted from the moment Pursae Analytics was activated. Signed-in users are not counted{{if not .Settings.ExcludeLoggedIn}} unless you change it in Settings{{end}}: open your site in a private window to see your own visit.</p></div>{{end}}
+	{{if not .HasData}}<div class="pm-card pm-an-empty"><span class="dashicons dashicons-chart-area" aria-hidden="true"></span><p><strong>No visits recorded in this period yet.</strong> Visits are counted from the moment Pursae Analytics was activated. Signed-in users are not counted{{if not .Settings.ExcludeLoggedIn}} unless you change it in Settings{{end}}: open your site in a private window to see your own visit.</p></div>{{end}}
 
 	<div class="pm-an-row">
 	<section class="pm-tray" aria-labelledby="pm-an-overview">

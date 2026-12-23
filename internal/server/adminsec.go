@@ -718,6 +718,15 @@ func (s *Server) asRoleNames(ctx context.Context) []store.Role {
 			roles = append(roles, store.Role{Slug: r, Name: strings.ToUpper(r[:1]) + r[1:]})
 		}
 	}
+	if c, ok := ctx.(*gin.Context); ok { // a screen: the names as WordPress' packs have them
+		roles = append([]store.Role(nil), roles...)
+		for i := range roles {
+			name := roles[i].Name
+			if roles[i].Name = s.catalog(c).X(name, "User role"); roles[i].Name == name {
+				roles[i].Name = s.catalog(c).T(name) // Pursae's own roles
+			}
+		}
+	}
 	return roles
 }
 

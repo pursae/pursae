@@ -1805,7 +1805,7 @@ func (s *Server) gmemAdminMembers(c *gin.Context) {
 			`<tr><th><label for="status">Status</label></th><td>` + gxaSelect("status", "status", gmemStatuses, m.Status, "") + `</td></tr>` +
 			`<tr><th>Member since</th><td>` + s.gxaDate(&start) + `</td></tr>` +
 			`<tr><th><label for="end_date">Expires</label></th><td><input type="date" id="end_date" name="end_date" value="` + s.gxaInputDate(m.End, false) + `"> <label><input type="checkbox" name="end_never" value="1"> Never</label></td></tr>` +
-			`<tr><th>Order</th><td>` + gxaOrderLink(m.OrderID) + `</td></tr>` +
+			`<tr><th data-l10n="woocommerce">Order</th><td>` + gxaOrderLink(m.OrderID) + `</td></tr>` +
 			`<tr><th><label for="note">Add note</label></th><td><textarea id="note" name="note" rows="3" class="large-text"></textarea></td></tr>` +
 			`</tbody></table></div></div></div><p class="submit"><button type="submit" class="button button-primary">Save Member</button></p></form>`)
 		b.WriteString(`<form method="post" action="/wp-admin/goocommerce?page=memberships"><input type="hidden" name="_wpnonce" value="` + nonce + `"><input type="hidden" name="member_action" value="cancel"><input type="hidden" name="id" value="` + itoa64(m.ID) + `"><button type="submit" class="button cancel-membership">Cancel Membership</button></form>`)

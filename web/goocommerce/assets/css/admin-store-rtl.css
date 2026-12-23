@@ -56,8 +56,8 @@ mark.order-status.status-pending{background:#e5e5e5;color:#454545}
 .order_data_column .form-field{margin:9px 0 0;padding:0}
 .order_data_column .form-field label{display:block;padding:0 0 3px;color:#777}
 .order_data_column .form-field input,.order_data_column .form-field select,.order_data_column .form-field textarea{width:100%;max-width:100%}
-.order_data_column .form-field-wide input.hour,.order_data_column .form-field-wide input.minute{width:3.5em}
-.order_data_column .form-field-wide input.date-picker{width:9em}
+.order_data_column .form-field-wide input.hour,.order_data_column .form-field-wide input.minute{width:3.2em;padding:0 4px;text-align:center;-moz-appearance:textfield}.order_data_column input.hour::-webkit-inner-spin-button,.order_data_column input.minute::-webkit-inner-spin-button{display:none}
+.order_data_column .form-field-wide input.date-picker{width:8em}
 .order_data_column div.edit_address{display:none;overflow:hidden}
 .order_data_column.editing div.edit_address{display:flex;flex-wrap:wrap;gap:0 4%}
 .order_data_column.editing div.edit_address .form-field{width:48%}
@@ -129,7 +129,7 @@ ul.order_notes .delete_note{color:#a00;margin-right:6px;font-size:11px}
 .add_note textarea{width:100%}
 .add_note #order_note_type{max-width:60%}
 ul.order_actions li{margin:6px 0;display:flex;gap:6px;align-items:center}
-ul.order_actions li select{flex:1}
+ul.order_actions li select{flex:1;min-width:0}
 ul.order_actions li #delete-action{flex:1}
 ul.order_actions .submitdelete{color:#a00}
 .order_download_permissions .wc-metabox{border:1px solid #eee;margin:0 0 8px;padding:8px}

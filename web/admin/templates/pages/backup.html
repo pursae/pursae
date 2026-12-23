@@ -253,7 +253,7 @@
 <div class="bmgr-cat">
 	<input type="checkbox" name="cat" value="{{.Key}}" id="rcat-{{.Key}}" checked>
 	<label for="rcat-{{.Key}}"><b>{{.Label}}</b>{{if .NoPosts}}<span class="d">{{.NoPosts}}</span>{{end}}</label>
-	<em>{{if index .ItemsText 0}}<span>{{plural .Items (index .ItemsText 0) (index .ItemsText 1)}}</span> · {{end}}{{if .Tables}}{{.Rows}} rows in {{.Tables}} tables{{end}}{{if and .Tables .Files}} · {{end}}{{if .Files}}{{.Files}} files ({{.FilesText}}){{end}}</em>
+	<em>{{if index .ItemsText 0}}<span>{{plural .Items (index .ItemsText 0) (index .ItemsText 1)}}</span> · {{end}}{{if .Tables}}<span>{{plural .Rows "%s database row" "%s database rows"}}</span>{{end}}{{if and .Tables .Files}} · {{end}}{{if .Files}}<span>{{plural .Files "%s file" "%s files"}}</span> ({{.FilesText}}){{end}}</em>
 </div>
 {{end}}
 </div>

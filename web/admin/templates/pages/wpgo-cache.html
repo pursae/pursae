@@ -17,9 +17,9 @@
 		<p style="font-size:28px;margin:.2em 0;color:{{if .Enabled}}#00a32a{{else}}#d63638{{end}}">{{if .Enabled}}ON{{else}}OFF{{end}}</p>
 		<p class="description">{{if .Enabled}}Public pages are served from memory.{{else}}Turn it on under <a href="/wp-admin/admin?page=wpgo-cache-settings">Cache</a>.{{end}}</p></div></div>
 	<div class="postbox" style="margin:0"><div class="inside"><h3 style="margin:.5em 0">Cached Pages</h3>
-		<p style="font-size:28px;margin:.2em 0">{{num .Stats.Entries}}</p><p class="description">{{.Size}} in memory{{if .Stats.DiskEntries}}, {{.Stats.DiskEntries}} on disk{{end}}</p></div></div>
+		<p style="font-size:28px;margin:.2em 0">{{num .Stats.Entries}}</p><p class="description"><span>{{.Size}} in memory</span>{{if .Stats.DiskEntries}}, <span>{{.Stats.DiskEntries}} on disk</span>{{end}}</p></div></div>
 	<div class="postbox" style="margin:0"><div class="inside"><h3 style="margin:.5em 0">Hit Ratio</h3>
-		<p style="font-size:28px;margin:.2em 0">{{if .HitPct}}{{.HitPct}}{{else}}&ndash;{{end}}</p><p class="description">{{num .Stats.Hits}} hits &middot; {{num .Stats.Misses}} misses since start</p></div></div>
+		<p style="font-size:28px;margin:.2em 0">{{if .HitPct}}{{.HitPct}}{{else}}&ndash;{{end}}</p><p class="description"><span>{{num .Stats.Hits}} hits</span> &middot; <span>{{num .Stats.Misses}} misses since start</span></p></div></div>
 	<div class="postbox" style="margin:0"><div class="inside"><h3 style="margin:.5em 0">Crawler</h3>
 		<p style="font-size:28px;margin:.2em 0">{{if .Warming}}Running&hellip;{{else if .WarmAt}}{{.Warm.Warmed}} warmed{{else}}Idle{{end}}</p>
 		<p class="description">{{if .WarmAt}}Last run {{.WarmAt}}: {{.Warm.Done}}/{{.Warm.Total}} URLs, {{.Warm.AlreadyCached}} already cached, {{.Warm.Failed}} failed.{{else}}Warm the cache from the Toolbox.{{end}}</p></div></div>

@@ -200,8 +200,7 @@ func (s *Server) gontactList(c *gin.Context) {
 	names := map[int64]string{}
 	for _, f := range forms {
 		row := gfListRow{ID: f.ID, Title: f.Title, Shortcode: f.Shortcode(), CanEdit: u.Can("publish_pages", nil),
-			Date: f.Date.In(s.loc()).Format("2006/01/02 at 3:04 pm"), ISODate: f.Date.Format("2006-01-02T15:04:05Z07:00")}
-		row.Date = f.Date.In(s.loc()).Format("2006/01/02") + " at " + f.Date.In(s.loc()).Format("3:04 pm")
+			Date: s.adminStamp(c, f.Date.In(s.loc()), "Y/m/d", "g:i a"), ISODate: f.Date.Format("2006-01-02T15:04:05Z07:00")}
 		if n, ok := names[f.AuthorID]; ok {
 			row.Author = n
 		} else if a, err := s.store.UserByID(c, f.AuthorID); err == nil {

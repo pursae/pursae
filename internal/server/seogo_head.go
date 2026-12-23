@@ -28,16 +28,16 @@ func (sc *seogoCtx) title() string {
 	case sc.singular():
 		tpl = seogoMeta(sc.Post.Meta, "title")
 		if tpl == "" && sc.Kind == "front-page" {
-			tpl = sc.s.seogoTr(sc.ctx, o.Types["home"].Title)
+			tpl = sc.s.seogoText(sc.ctx, o.Types["home"].Title)
 		}
 	case sc.Term != nil:
 		tpl = seogoMeta(sc.Term.Meta, "title")
 	}
 	if tpl == "" {
-		tpl = sc.s.seogoTr(sc.ctx, o.Types[sc.typeKey()].Title)
+		tpl = sc.s.seogoText(sc.ctx, o.Types[sc.typeKey()].Title)
 	}
 	if tpl == "" && sc.Kind == "post-type-archive" {
-		tpl = "%pt_plural% Archive %page% %sep% %sitename%" // Rank Math's default
+		tpl = sc.s.seogoText(sc.ctx, seogoTypeArchiveTitle)
 	}
 	if tpl == "" {
 		tpl = "%title% %page% %sep% %sitename%"
@@ -52,13 +52,13 @@ func (sc *seogoCtx) description() string {
 	case sc.singular():
 		tpl = seogoMeta(sc.Post.Meta, "description")
 		if tpl == "" && sc.Kind == "front-page" {
-			tpl = sc.s.seogoTr(sc.ctx, o.Types["home"].Description)
+			tpl = sc.s.seogoText(sc.ctx, o.Types["home"].Description)
 		}
 	case sc.Term != nil:
 		tpl = seogoMeta(sc.Term.Meta, "description")
 	}
 	if tpl == "" {
-		tpl = sc.s.seogoTr(sc.ctx, o.Types[sc.typeKey()].Description)
+		tpl = sc.s.seogoText(sc.ctx, o.Types[sc.typeKey()].Description)
 	}
 	return cut(sc.replace(tpl), 320)
 }

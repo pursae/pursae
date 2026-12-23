@@ -567,7 +567,7 @@ func (s *Server) msReport(ctx context.Context, days int) (*msStats, error) {
 		var last time.Time
 		if rows.Scan(&r.Subject, &r.Total, &r.Sent, &r.Failed, &r.Tracked, &r.Opened, &r.Clicked, &last, &r.LastMailer) == nil {
 			r.OpenRate, r.ClickRate = msRate(r.Opened, r.Tracked), msRate(r.Clicked, r.Tracked)
-			r.LastStr = last.In(loc).Format("Jan 2, 3:04 pm")
+			r.LastStr = last.In(loc).Format("Jan 2, 2006 3:04 pm")
 			r.LastMailer = msMailerTitle(r.LastMailer)
 			st.Subjects = append(st.Subjects, r)
 		}

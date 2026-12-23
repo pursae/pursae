@@ -752,7 +752,7 @@ func (s *Server) gooReviewForm(c *gin.Context, p *gooProduct, first bool) string
 	if u == nil {
 		b.WriteString(`<p class="comment-notes"><span id="email-notes">Your email address will not be published.</span> <span class="required-field-message">Required fields are marked <span class="required">*</span></span></p>`)
 	} else {
-		b.WriteString(`<p class="logged-in-as">Logged in as ` + gooEsc(u.DisplayName) + `.</p>`)
+		b.WriteString(`<p class="logged-in-as">` + s.frontEf(ctx, "Logged in as %s", gooEsc(u.DisplayName)) + `.</p>`)
 	}
 	if s.gooOptBool("enable_review_rating") {
 		reqMark, reqAttr := "", ""

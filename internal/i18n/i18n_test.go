@@ -234,8 +234,8 @@ func TestEscapeAndLanguages(t *testing.T) {
 	if got := m.Installed(); len(got) != 1 || got[0] != "pl_PL" {
 		t.Errorf("Installed: %v", got)
 	}
-	if rebrandString("Contact Form 7 and Pursae Contact Form") != "Pursae Contact Form and Pursae Contact Form" {
-		t.Error(rebrandString("Contact Form 7 and Pursae Contact Form"))
+	if rebrandString("Contact Form 7 and Pursae Contact Form", "de_DE") != "Pursae Contact Form and Pursae Contact Form" {
+		t.Error(rebrandString("Contact Form 7 and Pursae Contact Form", "de_DE"))
 	}
 }
 
@@ -543,6 +543,7 @@ func TestTranslateHTMLShortPatternSkipsPhrase(t *testing.T) {
 		{`<h1>Select Header</h1>`, `<h1>Seç: Header</h1>`},
 		{`<h1>Select a default language</h1>`, `<h1>Select a default language</h1>`},
 		{`<h1>Select the theme</h1>`, `<h1>Select the theme</h1>`},
+		{`<h1>Select order #12</h1>`, `<h1>Select order #12</h1>`},                    // a label of its own, not "Select" + a name
 		{`<h1>Search results for: the cat</h1>`, `<h1>Arama sonuçları: the cat</h1>`}, // a long pattern keeps any argument
 	} {
 		if got := string(c.TranslateHTML([]byte(tc.input))); got != tc.want {

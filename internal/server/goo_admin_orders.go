@@ -7,6 +7,7 @@ import (
 	"html/template"
 	"log"
 	"net/http"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -14,6 +15,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"wpgo/internal/i18n"
 	"wpgo/internal/store"
 	"wpgo/internal/wp"
 )
@@ -35,6 +37,8 @@ type gooOrderRow struct {
 	Billing     template.HTML
 	ShipTo      template.HTML
 	ShipVia     string
+	ViaText     string // "via <method>" in the user's language
+	ShipViaText string
 	Total       template.HTML
 	Via         string
 	Email       string
@@ -268,7 +272,14 @@ func (s *Server) gooAdminOrders(c *gin.Context) {
 	}
 	refunded := s.gooTotalsRefunded(ctx, gooOrderIDs(orders))
 	for _, o := range orders {
-		d.Rows = append(d.Rows, s.gooOrderRowOf(ctx, o, refunded[o.ID]))
+		r := s.gooOrderRowOf(ctx, o, refunded[o.ID])
+		if r.Via != "" {
+			r.ViaText = i18n.Sprintf(s.__(c, "via %s"), r.Via)
+		}
+		if r.ShipVia != "" {
+			r.ShipViaText = i18n.Sprintf(s.__(c, "via %s"), r.ShipVia)
+		}
+		d.Rows = append(d.Rows, r)
 	}
 	d.BaseURL = gooAdminURL("orders", "status", c.Query("status"), "s", d.Search, "m", d.Month, "_customer_user", d.Customer)
 	d.Pager = newGooPager(d.BaseURL, q.Page, q.PerPage, total)
@@ -763,6 +774,30 @@ type gooTotalLine struct {
 	Class string
 }
 
+// gooStatusNoteRe finds the status names in a note of the store itself, which is stored in English.
+var gooStatusNoteRe = regexp.MustCompile(`^((?s).*?)\s*Order status changed from ([\p{L}\p{N} -]+) to ([\p{L}\p{N} -]+)\.$`)
+
+// gooNoteText is an order note in the language of the user who reads it, as far as the note is one
+// sentence about a new status: the page translation cannot see the status names inside it.
+func (s *Server) gooNoteText(c *gin.Context, note string) string {
+	m := gooStatusNoteRe.FindStringSubmatch(note)
+	cat := s.catalog(c)
+	if m == nil || cat.Empty() {
+		return note
+	}
+	name := func(status string) string {
+		if t := cat.X(status, "Order status"); t != status {
+			return t
+		}
+		return cat.T(status)
+	}
+	out := i18n.Sprintf(cat.T("Order status changed from %1$s to %2$s."), name(m[2]), name(m[3]))
+	if m[1] != "" {
+		out = cat.Text(m[1]) + " " + out
+	}
+	return out
+}
+
 type gooNoteRow struct {
 	ID       int64
 	Content  template.HTML
@@ -931,14 +966,14 @@ func (s *Server) gooOrderEditView(c *gin.Context, o *gooOrder) *gooOrderEditData
 	d.PayMethod = o.PaymentMethod
 	var meta []string
 	if o.PaymentMethodTitle != "" {
-		line := "Payment via " + o.PaymentMethodTitle
+		line := i18n.Sprintf(s.__(c, "Payment via %s"), o.PaymentMethodTitle)
 		if o.TransactionID != "" {
 			line += " (" + o.TransactionID + ")"
 		}
 		meta = append(meta, line)
 	}
 	if o.DatePaid != nil {
-		meta = append(meta, "Paid on "+o.DatePaid.In(s.loc()).Format("January 2, 2006 @ 3:04 pm"))
+		meta = append(meta, i18n.Sprintf(s.__(c, "Paid on %1$s at %2$s"), s.adminDate(c, o.DatePaid.In(s.loc()), "F j, Y"), s.adminDate(c, o.DatePaid.In(s.loc()), "g:i a")))
 	}
 	d.PaidLine = strings.Join(meta, ". ")
 	if d.PaidLine != "" {
@@ -1061,10 +1096,10 @@ func (s *Server) gooOrderEditView(c *gin.Context, o *gooOrder) *gooOrderEditData
 	}
 	for _, r := range refunds {
 		row := gooRefundRow{ID: r.ID, Amount: s.gooPriceIn(r.Total, cur), Reason: r.RefundReason,
-			Label: "Refund #" + itoa64(r.ID) + " – " + r.DateCreated.In(s.loc()).Format("January 2, 2006 @ 3:04 pm")}
+			Label: i18n.Sprintf(s.__(c, "Refund #%1$s – %2$s"), itoa64(r.ID), s.adminStamp(c, r.DateCreated.In(s.loc()), "F j, Y", "g:i a"))}
 		if r.RefundedBy != 0 {
 			if u, err := s.store.UserByID(ctx, r.RefundedBy); err == nil {
-				row.Label += " by " + u.DisplayName
+				row.Label += " " + i18n.Sprintf(s.__(c, "by %s"), u.DisplayName)
 			}
 		}
 		d.Refunds = append(d.Refunds, row)
@@ -1120,8 +1155,11 @@ func (s *Server) gooOrderEditView(c *gin.Context, o *gooOrder) *gooOrderEditData
 	// Notes.
 	notes, _ := s.gooOrderNotes(ctx, o.ID, false)
 	for _, n := range notes {
-		row := gooNoteRow{ID: n.ID, Content: template.HTML(wp.KsesPost(n.Content)), Customer: n.IsCustomer,
-			Date: "added on " + n.CreatedAt.In(s.loc()).Format("January 2, 2006 at 3:04 pm"), By: n.AddedBy}
+		row := gooNoteRow{ID: n.ID, Content: template.HTML(wp.KsesPost(s.gooNoteText(c, n.Content))), Customer: n.IsCustomer,
+			Date: i18n.Sprintf(s.__(c, "added on %s"), s.adminStamp(c, n.CreatedAt.In(s.loc()), "F j, Y", "g:i a"))}
+		if n.AddedBy != "" {
+			row.By = i18n.Sprintf(s.__(c, "by %s"), n.AddedBy)
+		}
 		row.Class = "note"
 		if n.IsCustomer {
 			row.Class += " customer-note"

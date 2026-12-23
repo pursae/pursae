@@ -253,7 +253,7 @@
 <div id="woocommerce-order-notes" class="postbox"><div class="postbox-header"><h2 class="hndle">Order notes</h2></div><div class="inside">
 <ul class="order_notes">
 {{range .Notes}}<li rel="{{.ID}}" class="{{.Class}}"><div class="note_content"><p>{{.Content}}</p></div>
-<p class="meta"><abbr class="exact-date">{{.Date}}</abbr>{{if .By}} by {{.By}}{{end}}
+<p class="meta"><abbr class="exact-date">{{.Date}}</abbr>{{if .By}} <span translate="no">{{.By}}</span>{{end}}
 <button type="submit" class="delete_note button-link" name="goo_do" value="delete_note:{{.ID}}" role="button">Delete note</button></p></li>
 {{else}}<li class="no-items">There are no notes yet.</li>{{end}}
 </ul>

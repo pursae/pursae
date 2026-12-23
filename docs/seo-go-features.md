@@ -198,4 +198,6 @@ Hooks into shared files are one or two lines each and are marked "Pursae SEO". T
 - **Languages.** `og:locale`, `og:locale:alternate` (the page's other languages), schema `inLanguage`
   (FAQ and HowTo included), `%sitename%`/`%sitedesc%`, `og:site_name` and the WebSite node follow the
   request language; the Home crumb links to the language's home. The Search Appearance templates and
-  breadcrumb labels are listed in Languages › Translations (group "Pursae SEO").
+  breadcrumb labels are listed in Languages › Translations (group "Pursae SEO"). A template or label
+  that nobody changed is translated by the language files: on a Turkish site the title of a category
+  is "Haberler arşivleri - Site" although the settings screen shows `%term_title% Archives …`.

@@ -227,7 +227,7 @@
 	<td class="sort"></td>
 	<td class="file_name"><input type="text" class="input_text" placeholder="File name" name="{{.Prefix}}_names{{.Suffix}}[]" value="{{if .D}}{{.D.Name}}{{end}}" /><input type="hidden" name="{{.Prefix}}_hashes{{.Suffix}}[]" value="{{if .D}}{{.D.ID}}{{end}}" /></td>
 	<td class="file_url"><input type="text" class="input_text" placeholder="http://" name="{{.Prefix}}_urls{{.Suffix}}[]" value="{{if .D}}{{.D.File}}{{end}}" /></td>
-	<td class="file_url_choose" width="1%"><a href="#" class="button upload_file_button" data-choose="Choose file" data-update="Insert file URL">Choose&nbsp;file</a></td>
+	<td class="file_url_choose" width="1%"><a href="#" class="button upload_file_button" data-choose="Choose file" data-update="Insert file URL">Choose file</a></td>
 	<td width="1%"><a href="#" class="delete">Delete</a></td>
 </tr>{{end}}
 

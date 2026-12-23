@@ -104,12 +104,8 @@ type subDef struct {
 }
 
 func adminMenu(pending int, cache bool) []menuDef {
-	var comments string
-	if pending > 0 {
-		comments = fmt.Sprintf(`Comments <span class="awaiting-mod count-%d"><span class="pending-count" aria-hidden="true">%d</span><span class="comments-in-moderation-text screen-reader-text">%d Comments in moderation</span></span>`, pending, pending, pending)
-	} else {
-		comments = `Comments <span class="awaiting-mod count-0"><span class="pending-count" aria-hidden="true">0</span><span class="comments-in-moderation-text screen-reader-text">0 Comments in moderation</span></span>`
-	}
+	comments := fmt.Sprintf(`Comments <span class="awaiting-mod count-%d"><span class="pending-count" aria-hidden="true">%d</span><span class="comments-in-moderation-text screen-reader-text">%s</span></span>`,
+		pending, pending, moderationText(pending))
 	menu := []menuDef{
 		{slug: "", title: "Dashboard", cap: "read", id: "menu-dashboard", icon: "dashicons-dashboard", sub: []subDef{
 			{slug: "", title: "Home", cap: "read"},

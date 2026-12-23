@@ -336,7 +336,7 @@ func (m *Manager) readScriptTranslations(locale, rel, plugin string) []byte {
 	if err != nil {
 		return nil
 	}
-	return localeData(b, plugin != "")
+	return localeData(b, plugin != "", locale)
 }
 
 // PluginScriptTranslations merges every JSON file of a plugin pack (for bundles whose
@@ -354,7 +354,7 @@ func (m *Manager) PluginScriptTranslations(locale, plugin string) []byte {
 			continue
 		}
 		var msgs map[string]json.RawMessage
-		if json.Unmarshal(localeData(b, true), &msgs) != nil {
+		if json.Unmarshal(localeData(b, true, locale), &msgs) != nil {
 			continue
 		}
 		for k, v := range msgs {
@@ -370,7 +370,7 @@ func (m *Manager) PluginScriptTranslations(locale, plugin string) []byte {
 	return out
 }
 
-func localeData(b []byte, brand bool) []byte {
+func localeData(b []byte, brand bool, locale string) []byte {
 	var f struct {
 		LocaleData map[string]map[string]json.RawMessage `json:"locale_data"`
 	}
@@ -394,7 +394,7 @@ func localeData(b []byte, brand bool) []byte {
 				continue
 			}
 			for i := range forms {
-				forms[i] = rebrandString(forms[i])
+				forms[i] = rebrandString(forms[i], locale)
 			}
 			msgs[k], _ = json.Marshal(forms)
 		}

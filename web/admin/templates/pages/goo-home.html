@@ -15,7 +15,7 @@
 </tbody></table>
 <p><a href="/wp-admin/goocommerce?page=analytics">View detailed stats</a></p></div></div>
 <div class="postbox"><div class="postbox-header"><h2 class="hndle">Recent orders</h2></div><div class="inside">
-<table class="widefat striped"><thead><tr><th>Order</th><th>Date</th><th>Status</th><th>Total</th></tr></thead><tbody>
+<table class="widefat striped"><thead><tr><th data-l10n="woocommerce">Order</th><th>Date</th><th>Status</th><th>Total</th></tr></thead><tbody>
 {{range .Recent}}<tr><td><a href="{{.EditURL}}" translate="no">#{{.Number}} {{.Name}}</a></td><td>{{.Date}}</td><td>{{template "goo-store-status-mark" .}}</td><td>{{.Total}}</td></tr>{{else}}<tr><td colspan="4">No orders yet.</td></tr>{{end}}
 </tbody></table>
 <p><a href="/wp-admin/goocommerce?page=orders">View all orders</a></p></div></div>

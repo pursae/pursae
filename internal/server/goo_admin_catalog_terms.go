@@ -384,7 +384,7 @@ func (s *Server) gooReviewRow(c *gin.Context, cm *store.Comment, posts map[int64
 			r.ProductView = s.gooPermalink(ctx, gp)
 		}
 	}
-	r.Date = wp.FormatDate(cm.CreatedAt.In(s.loc()), "Y/m/d") + " at " + wp.FormatDate(cm.CreatedAt.In(s.loc()), "g:i a")
+	r.Date = s.adminStamp(c, cm.CreatedAt.In(s.loc()), "Y/m/d", "g:i a")
 	classes := []string{"comment", "review"}
 	switch cm.Status {
 	case "pending":

@@ -958,7 +958,7 @@ func (s *Server) gptsAdmin(c *gin.Context) {
 		b.WriteString(`<form method="get" action="/wp-admin/goocommerce"><input type="hidden" name="page" value="points-and-rewards"><input type="hidden" name="tab" value="log">` +
 			`<div class="tablenav top"><div class="alignleft actions"><input type="number" name="customer" placeholder="Customer ID" value="` + map[bool]string{true: itoa64(customer), false: ""}[customer != 0] + `"> <input type="submit" class="button" value="Filter"></div>` +
 			gxaPagination(base, page, 20, total) + `</div></form>`)
-		b.WriteString(`<table class="wp-list-table widefat fixed striped"><thead><tr><th class="column-primary">Customer</th><th>Points</th><th>Event</th><th>Order</th><th>Date</th></tr></thead><tbody>`)
+		b.WriteString(`<table class="wp-list-table widefat fixed striped"><thead><tr><th class="column-primary">Customer</th><th>Points</th><th>Event</th><th data-l10n="woocommerce">Order</th><th>Date</th></tr></thead><tbody>`)
 		if len(entries) == 0 {
 			b.WriteString(`<tr class="no-items"><td colspan="5">No points log entries found.</td></tr>`)
 		}

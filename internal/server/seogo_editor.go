@@ -294,6 +294,18 @@ func bodyString(r *restRequest, c *gin.Context, key string) string {
 	return v
 }
 
+// seogoInLanguage gives the hints of an analysis in the language of the user who reads them.
+func (s *Server) seogoInLanguage(c *gin.Context, a seogoAnalysis) seogoAnalysis {
+	cat := s.catalog(c)
+	if cat.Empty() {
+		return a
+	}
+	for i := range a.Results {
+		a.Results[i].Text = cat.Text(a.Results[i].Text)
+	}
+	return a
+}
+
 // seogoRESTAnalyze analyzes unsaved editor values: the resolved snippet and both analyses.
 func (s *Server) seogoRESTAnalyze(c *gin.Context, r *restRequest) {
 	ctx := c.Request.Context()
@@ -349,8 +361,8 @@ func (s *Server) seogoRESTAnalyze(c *gin.Context, r *restRequest) {
 		out["description_fallback"] = sc.excerpt(false)
 	}
 	if s.seogoOpts().Modules["analysis"] {
-		out["seo"] = seogoAnalyzeSEO(in)
-		out["readability"] = seogoAnalyzeReadability(in)
+		out["seo"] = s.seogoInLanguage(c, seogoAnalyzeSEO(in))
+		out["readability"] = s.seogoInLanguage(c, seogoAnalyzeReadability(in))
 	}
 	out["og_image"] = ""
 	if img := sc.image("og_image"); img != nil {

@@ -250,7 +250,7 @@ func (e *cliEnv) Server(ctx context.Context) (*Server, error) {
 //   - gocdnOffloadInline, so Pursae CDN bucket copies finish before the process exits.
 //
 // Groups that need more (theme packages: s.loadThemePackages(); templates: newTemplates(s);
-// languages: s.initLanguages(); the plugin runtime) add it themselves and document the cost.
+// the plugin runtime) add it themselves and document the cost.
 func (e *cliEnv) cliServer(ctx context.Context, st *store.Store, set *settings.Store) *Server {
 	secret := e.cfg.Secret
 	if secret == "" {
@@ -286,6 +286,7 @@ func (e *cliEnv) cliServer(ctx context.Context, st *store.Store, set *settings.S
 		}
 	}
 	gocdnOffloadInline = true
+	s.initLanguages() // read when a text is needed: pages a plugin makes get their titles in the site language
 	s.acfgoLoadRegistry(ctx)
 	return s
 }

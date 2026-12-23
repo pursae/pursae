@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"github.com/gin-gonic/gin"
+	"wpgo/internal/i18n"
 )
 
 // Goocommerce › Extensions: WooCommerce's premium extensions, built in as modules that start switched
@@ -233,7 +234,7 @@ func (s *Server) gooAdminExtSettings(c *gin.Context) {
 			break
 		}
 	}
-	s.adminPage(c, "goocommerce?page=extensions", e.Name+" settings", "goocommerce_page_goo-extensions", "admin/goo-ext-settings",
+	s.adminPage(c, "goocommerce?page=extensions", i18n.Sprintf(s.__(c, "%s settings"), s.__(c, e.Name)), "goocommerce_page_goo-extensions", "admin/goo-ext-settings",
 		map[string]any{"Ext": e, "On": s.gooExtOn(key), "Form": s.gooExtFieldsHTML(c.Request.Context(), e.Fields, s.gooExtSettings(key)),
 			"Nonce": s.nonce(c, "goo-ext-"+key)}, gooFlash(c)...)
 }

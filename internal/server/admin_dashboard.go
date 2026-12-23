@@ -148,13 +148,13 @@ func (s *Server) dashboard(c *gin.Context) {
 		tf := s.settings.String("time_format")
 		switch {
 		case y == ty && m == tm && dd == td:
-			return "Today, " + wp.FormatDate(t, tf)
+			return s.__(c, "Today") + ", " + s.adminDate(c, t, tf)
 		case now.AddDate(0, 0, 1).Format("2006-01-02") == t.Format("2006-01-02"):
-			return "Tomorrow, " + wp.FormatDate(t, tf)
+			return s.__(c, "Tomorrow") + ", " + s.adminDate(c, t, tf)
 		case y == ty:
-			return wp.FormatDate(t, "M jS") + " " + wp.FormatDate(t, tf)
+			return s.adminDate(c, t, "M jS") + " " + s.adminDate(c, t, tf)
 		}
-		return wp.FormatDate(t, "M jS Y") + " " + wp.FormatDate(t, tf)
+		return s.adminDate(c, t, "M jS Y") + " " + s.adminDate(c, t, tf)
 	}
 	title := func(p *store.Post) string {
 		if strings.TrimSpace(p.Title) == "" {

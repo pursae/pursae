@@ -55,7 +55,7 @@ func (s *Server) wbLoadSubmissions(c *gin.Context, d *wbSettingsData) {
 			docs[x.PostID] = labels
 		}
 		row := wbSubmissionRowOf(x)
-		row.Date = s.siteDate(c, x.CreatedAt.In(s.loc()), defaultStr(s.settings.String("date_format"), "F j, Y")+" "+defaultStr(s.settings.String("time_format"), "g:i a"))
+		row.Date = s.localeDate(s.userLocale(c), x.CreatedAt.In(s.loc()), defaultStr(s.settings.String("date_format"), "F j, Y")+" "+defaultStr(s.settings.String("time_format"), "g:i a"))
 		row.Spam = wbSpamReasons[x.Spam]
 		for i, f := range row.Fields {
 			if l := labels[x.SectionID+"/field_"+f.Name]; l != "" {

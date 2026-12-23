@@ -610,7 +610,7 @@ func (s *Server) gpreAdmin(c *gin.Context) {
 			`<td>` + s.gxaDateTime(po.Availability) + `</td><td>` + map[string]string{"upfront": "Upfront", "upon_release": "Upon release"}[po.WhenToCharge] + `</td>` +
 			`<td>` + strconv.Itoa(len(byProduct[id])) + `</td><td><a class="button" href="/wp-admin/goocommerce?page=pre-orders&amp;tab=actions&amp;product_id=` + itoa64(id) + `">Actions</a></td></tr>`)
 	}
-	b.WriteString(`</tbody></table><h2>Pre-orders</h2><table class="wp-list-table widefat fixed striped"><thead><tr><th class="column-primary">Order</th><th>Customer</th><th>Product</th><th>Status</th><th>Release date</th><th>Total</th></tr></thead><tbody>`)
+	b.WriteString(`</tbody></table><h2>Pre-orders</h2><table class="wp-list-table widefat fixed striped"><thead><tr><th class="column-primary" data-l10n="woocommerce">Order</th><th>Customer</th><th>Product</th><th>Status</th><th>Release date</th><th>Total</th></tr></thead><tbody>`)
 	if len(all) == 0 {
 		b.WriteString(`<tr class="no-items"><td colspan="6">No pre-orders found.</td></tr>`)
 	}
