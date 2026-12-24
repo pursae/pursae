@@ -192,7 +192,7 @@
 	<input type="hidden" name="module" value="navigation" /><input type="hidden" name="_wpnonce" value="{{$d.Nonce}}" />
 	<table class="form-table" role="presentation">
 	{{range $d.Navs}}{{$nav := .}}<tr><th scope="row"><a href="/wp-admin/site-editor?postType=wp_navigation&amp;postId={{.ID}}" translate="no">{{.Title}}</a></th>
-		<td>{{range .Langs}}<p><label><span style="display:inline-block;min-width:10em" translate="no">{{.Name}}</span> <select name="nav[{{$nav.ID}}][{{.Slug}}]"><option value="0">The same menu</option>{{$sel := .Selected}}{{range $d.Navs}}{{if ne .ID $nav.ID}}<option value="{{.ID}}" translate="no"{{if eq .ID $sel}} selected="selected"{{end}}>{{.Title}}</option>{{end}}{{end}}</select></label></p>{{end}}</td></tr>{{end}}
+		<td>{{range .Langs}}<p><label><span style="display:inline-block;min-width:10em" translate="no">{{.Name}}</span> <select name="nav[{{$nav.ID}}][{{.Slug}}]"><option value="0">The same menu</option>{{$sel := .Selected}}{{if .Hidden}}<option value="{{.Selected}}" selected="selected" translate="no">{{.Hidden}}</option>{{end}}{{range $d.Navs}}{{if ne .ID $nav.ID}}<option value="{{.ID}}" translate="no"{{if eq .ID $sel}} selected="selected"{{end}}>{{.Title}}</option>{{end}}{{end}}</select></label></p>{{end}}</td></tr>{{end}}
 	</table>
 	<p class="description">A menu that is deleted or no longer published is replaced by the original one.</p>
 	<p class="submit"><a class="button pll-cancel" href="/wp-admin/admin?page=mlang_settings">Cancel</a> <input type="submit" class="button button-primary" value="Save Changes" /></p>

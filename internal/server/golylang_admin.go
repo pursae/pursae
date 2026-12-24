@@ -692,7 +692,7 @@ func (s *Server) pllSettingsScreen(c *gin.Context) {
 	for _, sl := range pllSyncLabels {
 		d.SyncItems = append(d.SyncItems, pllChoice{sl[0], sl[1], o.syncs(sl[0])})
 	}
-	d.Navs = s.pllNavRows(ctx, o)
+	d.Navs = s.pllNavRows(c, o)
 	var notices []notice
 	if e := c.Query("pll_error"); e != "" {
 		notices = append(notices, notice{Type: "error", Message: template.HTML(html.EscapeString(e)), Dismissible: true})
@@ -756,7 +756,12 @@ func (s *Server) pllSettingsSave(c *gin.Context) {
 			o.Taxonomies = append(o.Taxonomies, v)
 		}
 	case "navigation":
-		o.NavBlocks = s.pllNavFromForm(c)
+		navs, err := s.pllNavFromForm(c, o)
+		if err != nil {
+			c.String(http.StatusInternalServerError, internalError(c, err))
+			return
+		}
+		o.NavBlocks = navs
 	case "sync":
 		o.Sync = []string{}
 		for _, sl := range pllSyncLabels {

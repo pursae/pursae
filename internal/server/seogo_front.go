@@ -1144,7 +1144,6 @@ func (s *Server) seogoAfterSave(ctx context.Context, p *store.Post) {
 	if !s.seogoOn() || p == nil {
 		return
 	}
-	s.seogoLinkChanged(p.ID)
 	o := s.seogoOpts()
 	if p.Status == "publish" && o.Modules["redirections"] && o.AutoRedirect {
 		pathOf := func(link string) string {

@@ -44,10 +44,16 @@ func restNavigationFields(out, extra map[string]any) {
 // both create a fallback menu.
 var navFallbackMu sync.Mutex
 
-// latestNavigation is WP_Navigation_Fallback::get_most_recently_published_navigation().
+// latestNavigation is WP_Navigation_Fallback::get_most_recently_published_navigation(). A menu made for
+// one language (Languages › Settings › Navigation menus) counts only when there is no other.
 func (s *Server) latestNavigation(ctx context.Context) *store.Post {
-	ps, _, err := s.store.QueryPosts(ctx, store.PostQuery{Types: []string{"wp_navigation"}, Statuses: []string{"publish"},
-		OrderBy: "date", Order: "desc", PerPage: 1, Page: 1})
+	q := store.PostQuery{Types: []string{"wp_navigation"}, Statuses: []string{"publish"},
+		OrderBy: "date", Order: "desc", PerPage: 1, Page: 1, ExcludeID: s.pllNavTranslations(ctx)}
+	ps, _, err := s.store.QueryPosts(ctx, q)
+	if err == nil && len(ps) == 0 && len(q.ExcludeID) > 0 {
+		q.ExcludeID = nil
+		ps, _, err = s.store.QueryPosts(ctx, q)
+	}
 	if err != nil || len(ps) == 0 {
 		return nil
 	}

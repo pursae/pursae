@@ -465,6 +465,7 @@ type seogoLinkIndex struct {
 	posts map[int64]*seogoLinkPost
 	rows  map[int64]seogoLinkRow
 	at    time.Time
+	reads int // how many times posts changed
 
 	changedMu sync.Mutex
 	changed   map[int64]bool
@@ -477,7 +478,8 @@ const (
 
 var seogoLinkSeed = maphash.MakeSeed()
 
-// seogoLinkChanged notes that a post was saved, trashed or deleted.
+// seogoLinkChanged notes that a post was saved, trashed or deleted. purgePost calls it, which every change
+// of a post ends with: noted before the change, a list loaded in between would read the post as it was.
 func (s *Server) seogoLinkChanged(id int64) {
 	x := &s.seogoLinks
 	x.changedMu.Lock()
@@ -493,6 +495,9 @@ func (s *Server) seogoLinkChanged(id int64) {
 // seogoLinkRows is the link counter's row of every published post by ID, in every language. fresh reads all
 // posts again. Nil when they could not be read (the request ended, for one).
 func (s *Server) seogoLinkRows(ctx context.Context, fresh bool) map[int64]seogoLinkRow {
+	if fresh {
+		return s.seogoLinkFresh(ctx)
+	}
 	x := &s.seogoLinks
 	x.mu.Lock()
 	defer x.mu.Unlock()
@@ -500,7 +505,7 @@ func (s *Server) seogoLinkRows(ctx context.Context, fresh bool) map[int64]seogoL
 	changed := x.changed
 	x.changed = nil
 	x.changedMu.Unlock()
-	all := fresh || x.posts == nil || time.Since(x.at) >= seogoLinkIndexTTL || len(changed) > seogoLinkChunk
+	all := x.posts == nil || time.Since(x.at) >= seogoLinkIndexTTL || len(changed) > seogoLinkChunk
 	if !all && len(changed) == 0 {
 		return x.rows
 	}
@@ -508,10 +513,22 @@ func (s *Server) seogoLinkRows(ctx context.Context, fresh bool) map[int64]seogoL
 	if !all {
 		ids := slices.Sorted(maps.Keys(changed))
 		got, err := s.seogoLinkPosts(ctx, ids, types)
+		var hidden []int64 // not listed, before and now: a draft, or an unpublished page with published child pages
+		for _, id := range ids {
+			if x.posts[id] == nil && got[id] == nil {
+				hidden = append(hidden, id)
+			}
+		}
+		if err == nil && len(hidden) > 0 {
+			err = s.store.Pool.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM posts WHERE parent_id = ANY($1) AND type = ANY($2))`, hidden, types).Scan(&all)
+		}
 		if err != nil {
-			x.posts, x.rows = nil, nil // the changes are taken from the list: read everything next time
+			for _, id := range ids { // for the next request
+				s.seogoLinkChanged(id)
+			}
 			return nil
 		}
+		x.reads++
 		for _, id := range ids {
 			old, now := x.posts[id], got[id]
 			// The address of a page is part of the addresses of its child pages.
@@ -530,18 +547,46 @@ func (s *Server) seogoLinkRows(ctx context.Context, fresh bool) map[int64]seogoL
 	if all {
 		x.posts, x.rows = nil, nil
 		at := time.Now()
-		ids, err := s.store.PublishedIDs(ctx, types)
-		if err != nil {
-			return nil
-		}
-		posts, err := s.seogoLinkPosts(ctx, ids, types)
+		posts, err := s.seogoLinkAll(ctx, types)
 		if err != nil {
 			return nil
 		}
 		x.posts, x.at = posts, at
+		x.reads++
 	}
 	x.rows = s.seogoLinkTally(x.posts)
 	return x.rows
+}
+
+// seogoLinkFresh reads all posts for the Link Counter screen. Other requests go on with the kept index
+// meanwhile; the new one takes its place unless that changed during the reading.
+func (s *Server) seogoLinkFresh(ctx context.Context) map[int64]seogoLinkRow {
+	x := &s.seogoLinks
+	x.mu.Lock()
+	reads := x.reads
+	x.mu.Unlock()
+	at := time.Now()
+	posts, err := s.seogoLinkAll(ctx, s.sitemapPostTypes(ctx))
+	if err != nil {
+		return nil
+	}
+	rows := s.seogoLinkTally(posts)
+	x.mu.Lock()
+	defer x.mu.Unlock()
+	if x.reads == reads {
+		x.posts, x.rows, x.at = posts, rows, at
+		x.reads++
+	}
+	return rows
+}
+
+// seogoLinkAll reads the links of every published post.
+func (s *Server) seogoLinkAll(ctx context.Context, types []string) (map[int64]*seogoLinkPost, error) {
+	ids, err := s.store.PublishedIDs(ctx, types)
+	if err != nil {
+		return nil, err
+	}
+	return s.seogoLinkPosts(ctx, ids, types)
 }
 
 // seogoLinkPosts reads the links of the published ones among the posts ids.
@@ -581,7 +626,7 @@ func (s *Server) seogoLinkPosts(ctx context.Context, ids []int64, types []string
 			out[p.ID] = l
 		}
 	}
-	return out, nil
+	return out, ctx.Err() // an ended request left the addresses without their parent page, category or language
 }
 
 // seogoLinkTally counts the incoming links: how many other posts link to each post.

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"html"
 	"mime"
+	"net"
 	"net/url"
 	"path"
 	"regexp"
@@ -483,7 +484,7 @@ type embedProvider struct {
 	player func(u *url.URL) string
 	ratio  float64 // height / width; 0 = the fixed height
 	height int
-	width  int  // the player is no wider (a post of a social network); 0 = the content's width
+	width  int  // a post of a social network: the player is no wider; 0 = the content's width
 	parent bool // the player wants to know the site it is on (Twitch's parent parameter)
 }
 
@@ -492,10 +493,12 @@ var (
 	embedDigits = regexp.MustCompile(`^\d{4,20}$`)
 	embedHexRe  = regexp.MustCompile(`^[0-9a-f]{6,20}$`)
 	// A clip's and a channel's name on Twitch, and the addresses of Twitch that look like a channel.
-	embedClipRe      = regexp.MustCompile(`^[A-Za-z0-9_-]{6,100}$`)
-	embedTwitchRe    = regexp.MustCompile(`^[A-Za-z0-9_]{3,25}$`)
-	embedTwitchPages = []string{"directory", "downloads", "jobs", "login", "prime", "search", "settings", "signup", "store", "subscriptions", "turbo", "videos", "wallet"}
-	embedStartRe     = regexp.MustCompile(`^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s?)?$`)
+	embedClipRe   = regexp.MustCompile(`^[A-Za-z0-9_-]{6,100}$`)
+	embedTwitchRe = regexp.MustCompile(`^[A-Za-z0-9_]{3,25}$`)
+	// Words Instagram has where an account's name can stand; /share/p/… holds no post's ID but a redirect's.
+	embedInstagramPages = []string{"share", "stories", "explore", "accounts", "direct", "reels"}
+	embedTwitchPages    = []string{"directory", "downloads", "jobs", "login", "prime", "search", "settings", "signup", "store", "subscriptions", "turbo", "videos", "wallet"}
+	embedStartRe        = regexp.MustCompile(`^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s?)?$`)
 )
 
 func embedPath(u *url.URL) []string {
@@ -560,9 +563,12 @@ func embedVimeo(u *url.URL) string {
 func embedTwitch(u *url.URL) string {
 	p := embedPath(u)
 	clip := ""
+	host := strings.ToLower(u.Hostname())
 	switch {
-	case strings.EqualFold(u.Hostname(), "clips.twitch.tv") && len(p) == 1:
+	case host == "clips.twitch.tv" && len(p) == 1:
 		clip = p[0]
+	case host != "twitch.tv" && host != "www.twitch.tv" && host != "m.twitch.tv": // dev., status., help. …
+		return ""
 	case len(p) == 3 && p[1] == "clip":
 		clip = p[2]
 	case len(p) == 2 && p[0] == "videos" && embedDigits.MatchString(p[1]):
@@ -579,7 +585,7 @@ func embedTwitch(u *url.URL) string {
 // embedInstagram shows a post, a reel or a video, with or without the account in its address.
 func embedInstagram(u *url.URL) string {
 	p := embedPath(u)
-	if len(p) == 3 {
+	if len(p) == 3 && !slices.Contains(embedInstagramPages, strings.ToLower(p[0])) {
 		p = p[1:]
 	}
 	if len(p) != 2 || !slices.Contains([]string{"p", "reel", "tv"}, p[0]) || !embedIDRe.MatchString(p[1]) {
@@ -608,7 +614,7 @@ func embedFacebookPost(u *url.URL) string {
 		return ""
 	}
 	clean := url.URL{Scheme: "https", Host: "www.facebook.com", Path: u.Path}
-	return "https://www.facebook.com/plugins/post.php?show_text=true&width=500&href=" + url.QueryEscape(clean.String())
+	return "https://www.facebook.com/plugins/post.php?show_text=true&width=auto&href=" + url.QueryEscape(clean.String())
 }
 
 // embedProviders are the sites whose addresses become a player, first match wins. Each must be one of
@@ -681,15 +687,13 @@ func (s *Server) embedPlayerOf(ctx context.Context, raw string, width, height in
 			continue
 		}
 		if p.parent {
-			at := s.links(ctx).HomeURL("/")
-			if l := s.pllCurrent(ctx); l != nil {
-				at = s.pllHomeURL(ctx, l) // a language can have a domain of its own
-			}
-			home, err := url.Parse(at)
-			if err != nil || home.Hostname() == "" {
+			hosts := s.siteHosts(ctx)
+			if len(hosts) == 0 {
 				return "", ""
 			}
-			src += "&parent=" + url.QueryEscape(home.Hostname())
+			for _, h := range hosts {
+				src += "&parent=" + url.QueryEscape(h)
+			}
 		}
 		if width <= 0 {
 			width = 640
@@ -703,17 +707,56 @@ func (s *Server) embedPlayerOf(ctx context.Context, raw string, width, height in
 				height = int(float64(width)*p.ratio + 0.5)
 			}
 			style += fmt.Sprintf("; aspect-ratio: %d / %d", width, height)
-			if u := strings.Contains(raw, "/shorts/"); u {
+			if strings.Contains(raw, "/shorts/") || (p.name == "Facebook" && strings.HasPrefix(u.Path, "/reel/")) {
 				width, height = 360, 640
 				style = "max-width: 100%; border: 0; aspect-ratio: 9 / 16"
 			}
 		} else if height <= 0 {
 			height = p.height
 		}
-		return fmt.Sprintf(`<iframe title="%s" width="%d" height="%d" src="%s" style="%s" loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>`,
-			s.frontEf(ctx, "Embedded content from %s", p.name), width, height, html.EscapeString(src), style), p.name
+		size := fmt.Sprintf(`width="%d" height="%d"`, width, height)
+		if p.width > 0 {
+			// Not as an attribute: from both the block editor works out an aspect ratio and stretches the post to it.
+			size = fmt.Sprintf(`width="%d"`, width)
+			style += fmt.Sprintf("; height: %dpx", height)
+		}
+		return fmt.Sprintf(`<iframe title="%s" %s src="%s" style="%s" loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>`,
+			s.frontEf(ctx, "Embedded content from %s", p.name), size, html.EscapeString(src), style), p.name
 	}
 	return "", ""
+}
+
+// siteHosts are the host names the site's pages can be on: the home address, the domain or subdomain of
+// every language, and each of them with and without www. They come from the settings, never from the
+// request, so a cached page is right on all of them.
+func (s *Server) siteHosts(ctx context.Context) []string {
+	homes := []string{s.links(ctx).Home}
+	if s.golylangOn() {
+		for _, l := range s.pllLanguages(ctx) {
+			homes = append(homes, s.pllHomeURL(ctx, l))
+		}
+	}
+	var hosts []string
+	for _, home := range homes {
+		u, err := url.Parse(home)
+		if err != nil || u.Hostname() == "" {
+			continue
+		}
+		host := strings.ToLower(u.Hostname())
+		twin, www := strings.CutPrefix(host, "www.")
+		if !www {
+			twin = "www." + host
+		}
+		if !strings.Contains(host, ".") || net.ParseIP(host) != nil {
+			twin = host
+		}
+		for _, h := range []string{host, twin} {
+			if !slices.Contains(hosts, h) {
+				hosts = append(hosts, h)
+			}
+		}
+	}
+	return hosts
 }
 
 // embedOrLink is a player for u: the provider's, the browser's for a media file, else a link.

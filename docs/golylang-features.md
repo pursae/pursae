@@ -108,7 +108,9 @@ by hand is translated under Languages › Translations.
 A language can have another menu instead: **Languages › Settings › Navigation menus** lists the navigation
 menus of the Site Editor with a choice for each language beside the default one (`nav_blocks` option). The
 page then shows the chosen menu wherever a Navigation block has the original. "The same menu", a deleted or
-unpublished choice and an empty one keep the original.
+unpublished choice and an empty one keep the original. An unpublished choice stays saved and counts again
+once the menu is published. A block that names no menu takes the latest one that is not another menu's
+choice, and a language that becomes the default one keeps its menus.
 
 A static front page needs a published translation before a language has its own home page. Until then the
 language's address redirects to the default language with a temporary redirect (302), and the page has no

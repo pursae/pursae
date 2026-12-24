@@ -90,6 +90,55 @@ func TestNavigationMenuPerLanguage(t *testing.T) {
 	}
 	check("the chosen menu is a draft", tr, ref, "Mainitem")
 
+	chosen := func(step string, want int64) {
+		t.Helper()
+		if got := srv.pllOpts().NavBlocks[itoa64(main)]["tr"]; got != want {
+			t.Errorf("%s: the choice is %d, want %d", step, got, want)
+		}
+	}
+	// Saving the form keeps a choice that is a draft just now, and shows it.
+	if _, page, _ := get(t, c, settings); !strings.Contains(page, `<option value="`+itoa64(trMenu)+`" selected="selected" translate="no">Menü (#`+itoa64(trMenu)+`) — Unpublished</option>`) {
+		t.Error("the unpublished choice is not shown")
+	}
+	save(trMenu)
+	chosen("saved while the choice is a draft", trMenu)
+	exec := func(sql string, args ...any) {
+		t.Helper()
+		if _, err := srv.store.Pool.Exec(ctx, sql, args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	exec(`UPDATE posts SET status = 'publish' WHERE id = $1`, trMenu)
+	exec(`UPDATE posts SET status = 'draft' WHERE id = $1`, main)
+	if code, _, _ := post(t, c, base+"/wp-admin/admin?page=mlang_settings", url.Values{"module": {"navigation"}, "_wpnonce": {formNonce(t, page)}}); code != http.StatusFound {
+		t.Fatalf("save: %d", code)
+	}
+	chosen("saved while the original is a draft", trMenu)
+	exec(`UPDATE posts SET status = 'publish' WHERE id = $1`, main)
+
+	// The Turkish menu is the newest: a block without a menu still takes the original.
+	exec(`UPDATE posts SET published_at = now() WHERE id = $1`, trMenu)
+	exec(`UPDATE posts SET published_at = now() + interval '-1 hour' WHERE id = $1`, main)
+	check("English, the Turkish menu is newer", en, "", "Mainitem")
+	check("Turkish, the Turkish menu is newer", tr, "", "Turkishitem")
+
+	// Turkish becomes the default language and keeps its menu.
+	o := srv.pllOpts()
+	o.DefaultLang = "tr"
+	if err := srv.pllSaveOpts(ctx, o); err != nil {
+		t.Fatal(err)
+	}
+	srv.pllFlush()
+	check("Turkish is the default language", tr, ref, "Turkishitem")
+	if _, page, _ := get(t, c, settings); !strings.Contains(page, `name="`+field+`"`) {
+		t.Error("the choice of the default language is not listed")
+	}
+	o.DefaultLang = "en"
+	if err := srv.pllSaveOpts(ctx, o); err != nil {
+		t.Fatal(err)
+	}
+	srv.pllFlush()
+
 	save(draft) // not a published menu: refused
 	if got := srv.pllOpts().NavBlocks; len(got) != 0 {
 		t.Errorf("a draft was accepted: %v", got)

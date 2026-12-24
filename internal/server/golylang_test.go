@@ -413,7 +413,7 @@ func TestGolylangURLModes(t *testing.T) {
 	if got := srv.pllConvert(ctx, root, root+"/x/", de, "post", o); got != "https://example.de/x/" {
 		t.Errorf("domains: %s", got)
 	}
-	// Twitch's player is told the domain of the page's language, or it refuses to play there.
+	// Twitch's player is told every domain the page can be on, or it refuses to play there.
 	saved := srv.pllOpts()
 	if err := srv.pllSaveOpts(ctx, o); err != nil {
 		t.Fatal(err)
@@ -422,9 +422,11 @@ func TestGolylangURLModes(t *testing.T) {
 		gc, _ := gin.CreateTestContext(httptest.NewRecorder())
 		gc.Request = httptest.NewRequest(http.MethodGet, "/", nil)
 		gc.Set(pllGinKey, &pllReq{srv: srv, Lang: l, Front: true})
-		want := map[string]string{"en": "parent=example.com\" style", "de": "parent=example.de\" style"}[l.Slug]
-		if got := srv.embedPlayer(gc, "https://www.twitch.tv/some_channel", 0, 0); !strings.Contains(got, want) {
-			t.Errorf("Twitch in %s: %s", l.Slug, got)
+		got := srv.embedPlayer(gc, "https://www.twitch.tv/some_channel", 0, 0)
+		for _, host := range []string{"example.com", "www.example.com", "example.de", "www.example.de"} {
+			if !regexp.MustCompile(`parent=` + regexp.QuoteMeta(host) + `["&]`).MatchString(got) {
+				t.Errorf("Twitch in %s is not told %s: %s", l.Slug, host, got)
+			}
 		}
 	}
 	if err := srv.pllSaveOpts(ctx, saved); err != nil {

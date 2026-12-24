@@ -91,13 +91,57 @@ func TestSEOGoLinkIndexFollowsSaves(t *testing.T) {
 	if rows := srv.seogoLinkRows(gone, false); rows != nil {
 		t.Errorf("an ended request got %d rows", len(rows))
 	}
+	if srv.seogoLinks.posts[target.ID] == nil {
+		t.Error("an ended request threw the index away")
+	}
 	check("after an ended request", map[int64]int{target.ID: 0, from.ID: 0})
-
 	_, page, _ := get(t, c, ts.URL+"/wp-admin/seogo?page=links&filter=orphaned")
 	if !strings.Contains(page, ">target<") || strings.Contains(page, ">idle<") {
 		t.Error("the Link Counter screen does not list the orphaned posts")
 	}
+	index := srv.seogoLinks.posts[target.ID]
+	if rows := srv.seogoLinkRows(gone, true); rows != nil || srv.seogoLinks.posts[target.ID] != index {
+		t.Errorf("an ended visit to the Link Counter got %d rows or threw the index away", len(rows))
+	}
+	// The posts were read, but the request ended while their addresses were made.
+	if _, err := srv.seogoLinkPosts(endedContext{ctx}, []int64{target.ID}, []string{"post"}); err == nil {
+		t.Error("the addresses of an ended request are kept")
+	}
+
+	// A list loaded between the hooks of a trashed post and the change itself reads the post as published.
+	from.Content = `<a href="/target/">a</a> <a href="/hidden/leaf/">b</a>`
+	save(from)
+	check("linked again", map[int64]int{target.ID: 1})
+	srv.afterPostSave(ctx, from)
+	srv.seogoLinkRows(ctx, false)
+	if err := srv.store.TrashPost(ctx, from.ID); err != nil {
+		t.Fatal(err)
+	}
+	srv.purgePostAgain(ctx, from)
+	check("trashed", map[int64]int{target.ID: 0})
+	if err := srv.store.UntrashPost(ctx, from.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := srv.store.UpdatePost(ctx, from, 1); err != nil {
+		t.Fatal(err)
+	}
+	srv.purgePostAgain(ctx, from)
+
+	// The address of a published page has the slug of its parent, a draft too.
+	hidden := add("page", "secret", 0, "")
+	leaf := add("page", "leaf", hidden.ID, "")
+	hidden.Status = "draft"
+	save(hidden)
+	check("draft parent", map[int64]int{target.ID: 1, leaf.ID: 0})
+	hidden.Slug = "hidden"
+	save(hidden)
+	check("draft parent renamed", map[int64]int{leaf.ID: 1})
 }
+
+// endedContext is the context of a request that ended just now: nothing waits for it any more.
+type endedContext struct{ context.Context }
+
+func (endedContext) Err() error { return context.Canceled }
 
 // The filter views of the posts list are counted together; a score that is no score does not empty them.
 func TestSEOGoListFilterCounts(t *testing.T) {
