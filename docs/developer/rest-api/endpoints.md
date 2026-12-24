@@ -18,6 +18,10 @@ ones; `HEAD` works wherever `GET` does and `PUT`/`PATCH` wherever `POST` does.
 - `search` uses at most 200 characters and 32 words; `-word` excludes items containing that word.
   A search stops after 5 seconds.
 - `GET /wp-json/<namespace>` (for example `/wp-json/wp/v2`) lists that namespace and its routes.
+- Error `message`s are for people: a signed-in user (cookie and nonce) reads them in their own language, a
+  visitor in the page's or the site's. Requests with an application password, an OAuth token or a store key
+  get English, or the user's language with `?_locale=user`. Programs should look at `code`, which never
+  changes.
 
 ## Posts, pages, blocks (`wp/v2`)
 

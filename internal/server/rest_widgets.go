@@ -776,7 +776,7 @@ func (api *restAPI) batch(c *gin.Context, r *restRequest) {
 				method, "/wp-json"+path, bytes.NewReader(body))
 		}
 		if req == nil {
-			responses = append(responses, map[string]any{"body": restError{Code: "rest_batch_not_allowed", Message: "The requested route does not support batch requests.",
+			responses = append(responses, map[string]any{"body": restError{Code: "rest_batch_not_allowed", Message: restMsg(c, "The requested route does not support batch requests."),
 				Data: map[string]any{"status": http.StatusBadRequest}}, "status": http.StatusBadRequest, "headers": map[string]string{}})
 			continue
 		}
@@ -862,7 +862,7 @@ func (api *restAPI) batchProblem(c *gin.Context, item any) (*restError, int) {
 			data = map[string]any{}
 		}
 		data["status"] = status
-		return &restError{Code: code, Message: msg, Data: data}, status
+		return &restError{Code: code, Message: restMsg(c, msg), Data: data}, status
 	}
 	m, method, path := batchItem(item)
 	if !batchAllowed(method, path) {

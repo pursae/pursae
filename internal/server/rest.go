@@ -52,7 +52,7 @@ func restErr(c *gin.Context, status int, code, msg string, extra ...map[string]a
 			data[k] = v
 		}
 	}
-	c.AbortWithStatusJSON(status, restError{Code: code, Message: msg, Data: data})
+	c.AbortWithStatusJSON(status, restError{Code: code, Message: restMsg(c, msg), Data: data})
 }
 
 // restInternalMessage replaces the message of an error that carried database detail (restInternalError).
@@ -437,6 +437,7 @@ func (api *restAPI) serve(c *gin.Context, route string) {
 	c.Header("X-Content-Type-Options", "nosniff")
 	c.Header("Link", `<`+s.links(c).HomeURL("/wp-json/")+`>; rel="https://api.w.org/"`)
 	c.Set(restHomeKey, strings.TrimSuffix(s.links(c).Home, "/"))
+	c.Set(restTextKey, func(msg string) string { return s.restText(c, msg) })
 
 	// Method override is POST-only. A GET ?_method=DELETE (or a GET carrying
 	// X-HTTP-Method-Override) must stay a GET: otherwise a link or an <img> can
