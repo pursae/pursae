@@ -103,6 +103,9 @@ type Server struct {
 	// focal point and moved paths (media_replace.go).
 	mediaIdx mediaIndex
 
+	// seogoLinks is Pursae SEO's text link counter (seogo_admin.go).
+	seogoLinks seogoLinkIndex
+
 	wbWizMutationMu sync.Mutex // serializes updates to site imports and their removal records
 
 	// geo is the local IP-to-country database (geoip.go).

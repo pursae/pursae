@@ -77,12 +77,6 @@ var processStateHas = map[string]func(s *Server) bool{
 		_, ok := seogoIndexNowHistory.m[s]
 		return ok
 	},
-	"seogoLinkCache": func(s *Server) bool {
-		seogoLinkCache.Lock()
-		defer seogoLinkCache.Unlock()
-		_, ok := seogoLinkCache.m[s]
-		return ok
-	},
 	"seogoRedirects": func(s *Server) bool {
 		seogoRedirects.Lock()
 		defer seogoRedirects.Unlock()
@@ -151,9 +145,6 @@ func fillProcessState(t *testing.T, s *Server) {
 	seogoIndexNowHistory.Lock()
 	seogoIndexNowHistory.m[s] = nil
 	seogoIndexNowHistory.Unlock()
-	seogoLinkCache.Lock()
-	seogoLinkCache.m[s] = seogoLinkCacheEntry{}
-	seogoLinkCache.Unlock()
 	seogoRedirects.Lock()
 	seogoRedirects.m[s] = &seogoRedirectCache{}
 	seogoRedirects.Unlock()

@@ -10,6 +10,15 @@ under a new `## [x.y.z] - YYYY-MM-DD` heading, which `tools/release.sh` publishe
 
 ## [Unreleased]
 
+### Fixed
+
+- Pursae SEO: the posts list no longer takes many seconds on a site with thousands of posts when the Link Counter is
+  on. All posts are read once, in a fraction of the time, and after a save only the saved post is read again. The
+  counts of the filter views come from one query instead of five.
+  ([#372](https://github.com/pursae/pursae/issues/372))
+- Pursae SEO: with a language chosen in the admin bar, incoming links from posts in other languages count too, and a
+  page load that was cut short no longer leaves wrong link counts for five minutes.
+
 ## [0.9.1] - 2026-12-24
 
 ### Fixed

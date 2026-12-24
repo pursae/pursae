@@ -1,13 +1,16 @@
 package server
 
 import (
+	"cmp"
 	"context"
 	"encoding/csv"
 	"encoding/json"
 	"fmt"
+	"hash/maphash"
 	"html"
 	"html/template"
 	"io"
+	"maps"
 	"net/http"
 	"net/url"
 	"regexp"
@@ -184,17 +187,7 @@ func (s *Server) seogoAdmin(c *gin.Context) {
 		d.Data["Rows"] = s.seogo404Rows(ctx, c.Query("s"))
 		d.Data["Search"] = c.Query("s")
 	case "links":
-		rows := s.seogoLinkCounts(ctx)
-		if c.Query("filter") == "orphaned" {
-			var keep []seogoLinkRow
-			for _, r := range rows {
-				if r.Inbound == 0 {
-					keep = append(keep, r)
-				}
-			}
-			rows = keep
-		}
-		d.Data["Rows"] = rows
+		d.Data["Rows"] = s.seogoLinkCounts(ctx, c.Query("filter") == "orphaned")
 		d.Data["Filter"] = c.Query("filter")
 	case "bulk":
 		types := s.sitemapPostTypes(ctx)
@@ -457,125 +450,200 @@ type seogoLinkRow struct {
 	Cornerstone                 bool
 }
 
-// seogoLinkCounts counts the links of every published post of the sitemap post types (Yoast's text
-// link counter). Posts are read in pages so memory stays flat on big sites; only the anchors of
-// each post are kept, not its content.
-func (s *Server) seogoLinkCounts(ctx context.Context) []seogoLinkRow {
+// seogoLinkPost is what the link counter keeps of one published post: its row, with Internal and External
+// filled, and the addresses of its internal links, hashed (the texts of a big site would fill the memory).
+type seogoLinkPost struct {
+	row     seogoLinkRow
+	targets []uint64
+}
+
+// seogoLinkIndex is the text link counter (Yoast's) of one server: every published post of the sitemap post
+// types. Reading all of them takes seconds on a big site, so it is kept for a few minutes; a saved post is
+// noted in changed and read again alone.
+type seogoLinkIndex struct {
+	mu    sync.Mutex // held while the index is read, so requests at the same time share one reading
+	posts map[int64]*seogoLinkPost
+	rows  map[int64]seogoLinkRow
+	at    time.Time
+
+	changedMu sync.Mutex
+	changed   map[int64]bool
+}
+
+const (
+	seogoLinkIndexTTL = 5 * time.Minute
+	seogoLinkChunk    = 500 // posts read at once, so memory stays flat on big sites
+)
+
+var seogoLinkSeed = maphash.MakeSeed()
+
+// seogoLinkChanged notes that a post was saved, trashed or deleted.
+func (s *Server) seogoLinkChanged(id int64) {
+	x := &s.seogoLinks
+	x.changedMu.Lock()
+	defer x.changedMu.Unlock()
+	if x.changed == nil {
+		x.changed = map[int64]bool{}
+	}
+	if len(x.changed) <= seogoLinkChunk { // with more, all posts are read again
+		x.changed[id] = true
+	}
+}
+
+// seogoLinkRows is the link counter's row of every published post by ID, in every language. fresh reads all
+// posts again. Nil when they could not be read (the request ended, for one).
+func (s *Server) seogoLinkRows(ctx context.Context, fresh bool) map[int64]seogoLinkRow {
+	x := &s.seogoLinks
+	x.mu.Lock()
+	defer x.mu.Unlock()
+	x.changedMu.Lock()
+	changed := x.changed
+	x.changed = nil
+	x.changedMu.Unlock()
+	all := fresh || x.posts == nil || time.Since(x.at) >= seogoLinkIndexTTL || len(changed) > seogoLinkChunk
+	if !all && len(changed) == 0 {
+		return x.rows
+	}
+	types := s.sitemapPostTypes(ctx)
+	if !all {
+		ids := slices.Sorted(maps.Keys(changed))
+		got, err := s.seogoLinkPosts(ctx, ids, types)
+		if err != nil {
+			x.posts, x.rows = nil, nil // the changes are taken from the list: read everything next time
+			return nil
+		}
+		for _, id := range ids {
+			old, now := x.posts[id], got[id]
+			// The address of a page is part of the addresses of its child pages.
+			if t := cmp.Or(now, old); t != nil && (t.row.Type == "page" || siteTypeHierarchical(t.row.Type)) &&
+				(old == nil || now == nil || old.row.URL != now.row.URL) {
+				all = true
+				break
+			}
+			if now == nil {
+				delete(x.posts, id)
+			} else {
+				x.posts[id] = now
+			}
+		}
+	}
+	if all {
+		x.posts, x.rows = nil, nil
+		at := time.Now()
+		ids, err := s.store.PublishedIDs(ctx, types)
+		if err != nil {
+			return nil
+		}
+		posts, err := s.seogoLinkPosts(ctx, ids, types)
+		if err != nil {
+			return nil
+		}
+		x.posts, x.at = posts, at
+	}
+	x.rows = s.seogoLinkTally(x.posts)
+	return x.rows
+}
+
+// seogoLinkPosts reads the links of the published ones among the posts ids.
+func (s *Server) seogoLinkPosts(ctx context.Context, ids []int64, types []string) (map[int64]*seogoLinkPost, error) {
 	lb := s.links(ctx)
 	home := strings.TrimSuffix(lb.HomeURL("/"), "/")
-	byPath := map[string]int{}
-	var rows []seogoLinkRow
-	var hrefs [][]string
-	types := s.sitemapPostTypes(ctx)
-	const per = 500
-	for page := 1; ; page++ {
-		posts, _, err := s.store.QueryPosts(ctx, store.PostQuery{Types: types, Statuses: []string{"publish"}, PerPage: per, Page: page, OrderBy: "id", Order: "asc"})
-		if err != nil || len(posts) == 0 {
-			break
+	out := make(map[int64]*seogoLinkPost, len(ids))
+	for chunk := range slices.Chunk(ids, seogoLinkChunk) {
+		posts, err := s.store.PostsByIDs(ctx, chunk)
+		if err != nil {
+			return nil, err
 		}
 		for _, p := range posts {
-			i := len(rows)
-			u := lb.Permalink(p)
-			rows = append(rows, seogoLinkRow{ID: p.ID, Title: p.Title, URL: u, Type: p.Type, EditURL: "/wp-admin/post?post=" + itoa64(p.ID) + "&action=edit",
-				Cornerstone: seogoMeta(p.Meta, "cornerstone") == "1"})
-			byPath["/"+normPath(u)] = i
-			byPath["/?p="+itoa64(p.ID)] = i
-			byPath["/?page_id="+itoa64(p.ID)] = i
-			var hs []string
+			if p.Status != "publish" || !slices.Contains(types, p.Type) {
+				continue
+			}
+			l := &seogoLinkPost{row: seogoLinkRow{ID: p.ID, Title: p.Title, URL: lb.Permalink(p), Type: p.Type,
+				EditURL: "/wp-admin/post?post=" + itoa64(p.ID) + "&action=edit", Cornerstone: seogoMeta(p.Meta, "cornerstone") == "1"}}
 			for _, m := range anchorRe.FindAllStringSubmatch(p.Content, -1) {
-				hs = append(hs, m[1])
+				href := strings.TrimSpace(m[1])
+				if href == "" || strings.HasPrefix(href, "#") || strings.HasPrefix(href, "mailto:") {
+					continue
+				}
+				if strings.Contains(href, "://") && !strings.HasPrefix(href, home) {
+					l.row.External++
+					continue
+				}
+				l.row.Internal++
+				path, _, _ := strings.Cut(strings.TrimPrefix(href, home), "#")
+				if !strings.HasPrefix(path, "/?") {
+					path = "/" + normPath(path)
+				}
+				if key := maphash.String(seogoLinkSeed, path); !slices.Contains(l.targets, key) {
+					l.targets = append(l.targets, key)
+				}
 			}
-			hrefs = append(hrefs, hs)
-		}
-		if len(posts) < per {
-			break
-		}
-	}
-	front := int64(0)
-	if s.settings.String("show_on_front") == "page" {
-		front = int64(s.settings.Int("page_on_front"))
-	}
-	for i := range rows {
-		seen := map[int]bool{}
-		for _, raw := range hrefs[i] {
-			href := strings.TrimSpace(raw)
-			if href == "" || strings.HasPrefix(href, "#") || strings.HasPrefix(href, "mailto:") {
-				continue
-			}
-			if strings.Contains(href, "://") && !strings.HasPrefix(href, home) {
-				rows[i].External++
-				continue
-			}
-			rows[i].Internal++
-			path := strings.TrimPrefix(href, home)
-			if j := strings.Index(path, "#"); j >= 0 {
-				path = path[:j]
-			}
-			key := "/" + normPath(path)
-			if strings.HasPrefix(path, "/?") {
-				key = path
-			}
-			if j, ok := byPath[key]; ok && j != i && !seen[j] {
-				seen[j] = true
-				rows[j].Inbound++
-			}
+			out[p.ID] = l
 		}
 	}
-	if front > 0 { // the front page is linked from every page through the site title
-		for i := range rows {
-			if rows[i].ID == front {
-				rows[i].Inbound = max(rows[i].Inbound, 1)
+	return out, nil
+}
+
+// seogoLinkTally counts the incoming links: how many other posts link to each post.
+func (s *Server) seogoLinkTally(posts map[int64]*seogoLinkPost) map[int64]seogoLinkRow {
+	byPath := make(map[uint64]int64, 3*len(posts))
+	for id, l := range posts {
+		for _, path := range []string{"/" + normPath(l.row.URL), "/?p=" + itoa64(id), "/?page_id=" + itoa64(id)} {
+			key := maphash.String(seogoLinkSeed, path)
+			byPath[key] = max(byPath[key], id)
+		}
+	}
+	inbound := make(map[int64]int, len(posts))
+	for id, l := range posts {
+		seen := make([]int64, 0, 8) // one post can link to another by several addresses
+		for _, key := range l.targets {
+			if to, ok := byPath[key]; ok && to != id && !slices.Contains(seen, to) {
+				seen = append(seen, to)
+				inbound[to]++
 			}
 		}
+	}
+	if s.settings.String("show_on_front") == "page" { // the front page is linked from every page through the site title
+		if front := int64(s.settings.Int("page_on_front")); front > 0 {
+			inbound[front] = max(inbound[front], 1)
+		}
+	}
+	rows := make(map[int64]seogoLinkRow, len(posts))
+	for id, l := range posts {
+		r := l.row
+		r.Inbound = inbound[id]
+		rows[id] = r
 	}
 	return rows
 }
 
-// The link index (every post's link counts) is cached for a few minutes and dropped whenever a post
-// is saved, so the Dashboard's orphan count and the posts list's incoming links do not rescan every
-// post on each request.
-var seogoLinkCache = struct {
-	sync.Mutex
-	m map[*Server]seogoLinkCacheEntry
-}{m: map[*Server]seogoLinkCacheEntry{}}
-
-type seogoLinkCacheEntry struct {
-	rows map[int64]seogoLinkRow
-	at   time.Time
-}
-
-// seogoLinkIndex is seogoLinkCounts by post ID, cached.
-func (s *Server) seogoLinkIndex(ctx context.Context) map[int64]seogoLinkRow {
-	seogoLinkCache.Lock()
-	if e, ok := seogoLinkCache.m[s]; ok && time.Since(e.at) < 5*time.Minute {
-		seogoLinkCache.Unlock()
-		return e.rows
-	}
-	seogoLinkCache.Unlock()
-	rows := map[int64]seogoLinkRow{}
-	for _, r := range s.seogoLinkCounts(ctx) {
-		rows[r.ID] = r
-	}
-	seogoLinkCache.Lock()
-	seogoLinkCache.m[s] = seogoLinkCacheEntry{rows, time.Now()}
-	seogoLinkCache.Unlock()
-	return rows
+// seogoLinkCounts is the Link Counter screen: the rows of the request's language in the order of their IDs,
+// read from the posts again. With orphans, only those no other post links to.
+func (s *Server) seogoLinkCounts(ctx context.Context, orphans bool) []seogoLinkRow {
+	return s.seogoLinkOwn(ctx, s.seogoLinkRows(ctx, true), orphans)
 }
 
 func (s *Server) seogoOrphanCount(ctx context.Context) int {
-	n := 0
-	for _, r := range s.seogoLinkIndex(ctx) {
-		if r.Inbound == 0 {
-			n++
-		}
-	}
-	return n
+	return len(s.seogoLinkOwn(ctx, s.seogoLinkRows(ctx, false), true))
 }
 
-func (s *Server) seogoOrphanCacheDrop() {
-	seogoLinkCache.Lock()
-	delete(seogoLinkCache.m, s)
-	seogoLinkCache.Unlock()
+// seogoLinkOwn picks the rows of the request's language, only the orphans if asked, sorted by ID.
+func (s *Server) seogoLinkOwn(ctx context.Context, rows map[int64]seogoLinkRow, orphans bool) []seogoLinkRow {
+	ids := make([]int64, 0, len(rows))
+	for id, r := range rows {
+		if !orphans || r.Inbound == 0 {
+			ids = append(ids, id)
+		}
+	}
+	if s.pllCurrent(ctx) != nil {
+		ids = s.store.OwnLanguage(ctx, ids)
+	}
+	slices.Sort(ids)
+	out := make([]seogoLinkRow, len(ids))
+	for i, id := range ids {
+		out[i] = rows[id]
+	}
+	return out
 }
 
 type seogoBulkRow struct {
@@ -1327,9 +1395,9 @@ func seogoScoreBand(v string, na bool) (class, label string) {
 // seogoListFilters are the filter views of the posts list: query value, label, SQL condition on posts.
 var seogoListFilters = []struct{ Key, Label, Cond string }{
 	{"nofocus", "No focus keyphrase", `coalesce(meta->>'_seogo_focus', meta->>'_yoast_wpseo_focuskw', meta->>'rank_math_focus_keyword', '') = ''`},
-	{"seo_bad", "SEO: Needs improvement", `coalesce(meta->>'_seogo_seo_score', meta->>'_yoast_wpseo_linkdex', '') ~ '^[0-9]+$' AND coalesce(meta->>'_seogo_seo_score', meta->>'_yoast_wpseo_linkdex')::int < 41 AND coalesce(meta->>'_seogo_focus', meta->>'_yoast_wpseo_focuskw', meta->>'rank_math_focus_keyword', '') <> ''`},
-	{"seo_good", "SEO: Good", `coalesce(meta->>'_seogo_seo_score', meta->>'_yoast_wpseo_linkdex', '') ~ '^[0-9]+$' AND coalesce(meta->>'_seogo_seo_score', meta->>'_yoast_wpseo_linkdex')::int >= 71`},
-	{"read_bad", "Readability: Needs improvement", `coalesce(meta->>'_seogo_read_score', meta->>'_yoast_wpseo_content_score', '') ~ '^[0-9]+$' AND coalesce(meta->>'_seogo_read_score', meta->>'_yoast_wpseo_content_score')::int < 41`},
+	{"seo_bad", "SEO: Needs improvement", `coalesce(meta->>'_seogo_seo_score', meta->>'_yoast_wpseo_linkdex', '') ~ '^[0-9]{1,9}$' AND coalesce(meta->>'_seogo_seo_score', meta->>'_yoast_wpseo_linkdex')::int < 41 AND coalesce(meta->>'_seogo_focus', meta->>'_yoast_wpseo_focuskw', meta->>'rank_math_focus_keyword', '') <> ''`},
+	{"seo_good", "SEO: Good", `coalesce(meta->>'_seogo_seo_score', meta->>'_yoast_wpseo_linkdex', '') ~ '^[0-9]{1,9}$' AND coalesce(meta->>'_seogo_seo_score', meta->>'_yoast_wpseo_linkdex')::int >= 71`},
+	{"read_bad", "Readability: Needs improvement", `coalesce(meta->>'_seogo_read_score', meta->>'_yoast_wpseo_content_score', '') ~ '^[0-9]{1,9}$' AND coalesce(meta->>'_seogo_read_score', meta->>'_yoast_wpseo_content_score')::int < 41`},
 	{"noindex", "Set to noindex", `coalesce(meta->>'_seogo_noindex', meta->>'_yoast_wpseo_meta-robots-noindex', '') IN ('1','2')`},
 }
 
@@ -1369,9 +1437,15 @@ func (s *Server) seogoPostColumns(c *gin.Context, d *postsListData, posts []*sto
 	if strings.Contains(base, "?") {
 		sep = "&"
 	}
-	for _, f := range seogoListFilters {
-		var n int
-		_ = s.store.Pool.QueryRow(c.Request.Context(), `SELECT count(*) FROM posts WHERE type = $1 AND status <> 'trash' AND `+f.Cond, typ).Scan(&n)
+	// One query for all of them: each reads every post's fields.
+	counts := make([]int, len(seogoListFilters))
+	cols, dest := make([]string, len(counts)), make([]any, len(counts))
+	for i, f := range seogoListFilters {
+		cols[i], dest[i] = `count(*) FILTER (WHERE `+f.Cond+`)`, &counts[i]
+	}
+	_ = s.store.Pool.QueryRow(c.Request.Context(), `SELECT `+strings.Join(cols, ", ")+` FROM posts WHERE type = $1 AND status <> 'trash'`, typ).Scan(dest...)
+	for i, f := range seogoListFilters {
+		n := counts[i]
 		if n > 0 || active == f.Key {
 			d.Statuses = append(d.Statuses, statusLink{"seo_" + f.Key, f.Label, base + sep + "seo_filter=" + f.Key, n, active == f.Key})
 			if active == f.Key {
@@ -1389,7 +1463,7 @@ func (s *Server) seogoPostColumns(c *gin.Context, d *postsListData, posts []*sto
 	o := s.seogoOpts()
 	var inbound map[int64]seogoLinkRow
 	if o.Modules["links"] {
-		inbound = s.seogoLinkIndex(c.Request.Context())
+		inbound = s.seogoLinkRows(c.Request.Context(), false)
 	}
 	home := strings.TrimSuffix(s.links(c).HomeURL("/"), "/")
 	// The list loads its rows without bodies (NoContent); the link counts read them, so the shown
