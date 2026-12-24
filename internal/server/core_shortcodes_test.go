@@ -137,8 +137,7 @@ func TestAutoEmbed(t *testing.T) {
 		{block("https://www.twitch.tv/some_channel/clip/BraveClip"), `clip=BraveClip&amp;parent=`},
 		{block("https://www.instagram.com/reel/C1a2B3c4D5e/?igsh=x"), `width="480" height="780" src="https://www.instagram.com/reel/C1a2B3c4D5e/embed/"`},
 		{block("https://www.instagram.com/someone/p/C1a2B3c4D5e/"), `https://www.instagram.com/p/C1a2B3c4D5e/embed/"`},
-		{block("https://x.com/someone/status/1234567890123456789?s=20"), `https://platform.twitter.com/embed/Tweet.html?dnt=true&amp;id=1234567890123456789"`},
-		{block("https://twitter.com/someone/status/1234567890123456789"), `id=1234567890123456789"`},
+		{block("https://x.com/someone/status/1234567890123456789"), `<a href="https://x.com/someone/status/1234567890123456789">`},
 		{block("https://www.facebook.com/watch/?v=10153231379946729"), `plugins/video.php?show_text=false&amp;href=https%3A%2F%2Fwww.facebook.com%2Fwatch%2F%3Fv%3D10153231379946729"`},
 		{block("https://www.facebook.com/somepage/posts/pfbid0abc?ref=x"), `plugins/post.php?show_text=true&amp;width=500&amp;href=https%3A%2F%2Fwww.facebook.com%2Fsomepage%2Fposts%2Fpfbid0abc"`},
 		{block("https://example.org/an-article"), `<a href="https://example.org/an-article">https://example.org/an-article</a>`},
@@ -153,7 +152,6 @@ func TestAutoEmbed(t *testing.T) {
 		`<p>Watch https://youtu.be/dQw4w9WgXcQ</p>`, // part of a sentence
 		`<p>https://www.twitch.tv/directory</p>`,
 		`<p>https://www.instagram.com/someone/</p>`,
-		`<p>https://x.com/someone</p>`,
 		`<p>https://www.facebook.com/somepage</p>`,
 		`<p><a href="https://youtu.be/dQw4w9WgXcQ">https://youtu.be/dQw4w9WgXcQ</a></p>`,
 		`<pre>https://youtu.be/dQw4w9WgXcQ</pre>`,
@@ -198,7 +196,7 @@ func TestEmbedProvidersHaveConsent(t *testing.T) {
 	seen := map[string]bool{}
 	for _, u := range []string{"https://youtu.be/dQw4w9WgXcQ", "https://vimeo.com/123456", "https://dai.ly/x8abcde", "https://www.tiktok.com/@a/video/123456789",
 		"https://open.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC", "https://soundcloud.com/artist/song", "https://www.twitch.tv/some_channel",
-		"https://clips.twitch.tv/BraveClip", "https://www.instagram.com/p/C1a2B3c4D5e/", "https://x.com/a/status/123456", "https://www.facebook.com/reel/123456",
+		"https://clips.twitch.tv/BraveClip", "https://www.instagram.com/p/C1a2B3c4D5e/", "https://www.facebook.com/reel/123456",
 		"https://www.facebook.com/a/posts/b"} {
 		player, name := s.embedPlayerOf(context.Background(), u, 0, 0)
 		m := src.FindStringSubmatch(player)

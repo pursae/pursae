@@ -588,13 +588,6 @@ func embedInstagram(u *url.URL) string {
 	return "https://www.instagram.com/" + p[0] + "/" + p[1] + "/embed/"
 }
 
-func embedX(u *url.URL) string {
-	if p := embedPath(u); len(p) >= 3 && p[1] == "status" && embedDigits.MatchString(p[2]) {
-		return "https://platform.twitter.com/embed/Tweet.html?dnt=true&id=" + p[2]
-	}
-	return ""
-}
-
 // embedFacebookVideo plays a video or reel; embedFacebookPost shows a post. Facebook answers with an
 // error in the frame for what is not public.
 func embedFacebookVideo(u *url.URL) string {
@@ -619,7 +612,8 @@ func embedFacebookPost(u *url.URL) string {
 }
 
 // embedProviders are the sites whose addresses become a player, first match wins. Each must be one of
-// gooikeEmbeds, so the consent banner can hold it back.
+// gooikeEmbeds, so the consent banner can hold it back. A post on X stays a link: its frame is empty
+// without X's own script.
 var embedProviders = []embedProvider{
 	{"YouTube", []string{"youtube.com", "youtu.be", "youtube-nocookie.com"}, embedYouTube, 9.0 / 16, 0, 0, false},
 	{"Vimeo", []string{"vimeo.com"}, embedVimeo, 9.0 / 16, 0, 0, false},
@@ -661,7 +655,6 @@ var embedProviders = []embedProvider{
 	}, 0, 166, 0, false},
 	{"Twitch", []string{"twitch.tv"}, embedTwitch, 9.0 / 16, 0, 0, true},
 	{"Instagram", []string{"instagram.com"}, embedInstagram, 0, 780, 480, false},
-	{"X", []string{"x.com", "twitter.com"}, embedX, 0, 600, 550, false},
 	{"Facebook", []string{"facebook.com"}, embedFacebookVideo, 9.0 / 16, 0, 0, false},
 	{"Facebook", []string{"facebook.com"}, embedFacebookPost, 0, 600, 500, false},
 }
