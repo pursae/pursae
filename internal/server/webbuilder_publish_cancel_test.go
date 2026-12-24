@@ -26,13 +26,15 @@ type wbRecorderServer struct {
 	mu   sync.Mutex
 	rec  *httptest.ResponseRecorder
 	took time.Duration
+	came chan struct{}
 	done chan struct{}
 }
 
 func newWBRecorderServer(t *testing.T, h http.Handler) (*httptest.Server, *wbRecorderServer) {
 	t.Helper()
-	s := &wbRecorderServer{h: h, done: make(chan struct{}, 1)}
+	s := &wbRecorderServer{h: h, came: make(chan struct{}, 1), done: make(chan struct{}, 1)}
 	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		s.came <- struct{}{}
 		start := time.Now()
 		rec := httptest.NewRecorder()
 		s.h.ServeHTTP(rec, r)
@@ -43,6 +45,17 @@ func newWBRecorderServer(t *testing.T, h http.Handler) (*httptest.Server, *wbRec
 	}))
 	t.Cleanup(ts.Close)
 	return ts, s
+}
+
+// arrived returns once the request reached the handler: a client that goes away earlier, on a busy
+// machine, never sends it.
+func (s *wbRecorderServer) arrived(t *testing.T) {
+	t.Helper()
+	select {
+	case <-s.came:
+	case <-time.After(20 * time.Second):
+		t.Fatal("the publish request did not reach the handler")
+	}
 }
 
 // wait returns the handler's answer once it finished.
@@ -409,6 +422,7 @@ func TestWBKeptSectionsEndedRequestStoresNothing(t *testing.T) {
 	defer restoreLog()
 	reqCtx, cancel := context.WithCancel(context.Background())
 	wbPublishRequest(t, author.c, reqCtx, ts.URL, post.ID, author.nonce, wbrPublishBody(loaded, render, 1, "publish", nil))
+	served.arrived(t)
 	time.Sleep(100 * time.Millisecond) // the publish waits for a runtime
 	cancel()
 	rec, took := served.wait(t)
@@ -457,6 +471,7 @@ func TestWBServerRenderEndedRequestStoresNothing(t *testing.T) {
 	second := wbrPublishBody(doc, render, before.Rev, "draft", map[string]any{"title": "Render Page v2", "slug": "render-page"})
 	second["serverRender"] = true
 	wbPublishRequest(t, admin.c, reqCtx, ts.URL, page.ID, admin.nonce, second)
+	served.arrived(t)
 	time.Sleep(200 * time.Millisecond) // the publish reached its server render and waits for a runtime
 	cancel()
 	rec, took := served.wait(t)
