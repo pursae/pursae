@@ -10,6 +10,12 @@ under a new `## [x.y.z] - YYYY-MM-DD` heading, which `tools/release.sh` publishe
 
 ## [Unreleased]
 
+### Added
+
+- Languages: a Navigation block can show another menu in each language (Languages › Settings › Navigation menus).
+- Embeds: the address of an Instagram post or reel, a post on X, a public Facebook post or video, and a Twitch video,
+  clip or channel becomes a player, on the page and in the editor. The consent banner holds them back like the others.
+
 ### Fixed
 
 - Pursae SEO: the posts list no longer takes many seconds on a site with thousands of posts when the Link Counter is

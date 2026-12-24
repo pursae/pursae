@@ -105,6 +105,11 @@ keeps the original. An address typed by hand (`/about/`, with or without a `#par
 it is the address of a post, page, category or tag of this site, the home page or the forum. A label typed
 by hand is translated under Languages › Translations.
 
+A language can have another menu instead: **Languages › Settings › Navigation menus** lists the navigation
+menus of the Site Editor with a choice for each language beside the default one (`nav_blocks` option). The
+page then shows the chosen menu wherever a Navigation block has the original. "The same menu", a deleted or
+unpublished choice and an empty one keep the original.
+
 A static front page needs a published translation before a language has its own home page. Until then the
 language's address redirects to the default language with a temporary redirect (302), and the page has no
 `hreflang` for it.
@@ -141,6 +146,7 @@ language's address redirects to the default language with a temporary redirect (
 | Feature | |
 |---|---|
 | Appearance > Menus > Manage Locations: one location per language ("Primary Menu English", "Primary Menu Français"); `nav_menus` option | ✅ |
+| Languages > Settings > Navigation menus (Pursae): a menu per language for the Navigation block of block themes; `nav_blocks` option | ✅ |
 | "Language switcher" box in Appearance > Menus (adds the "Languages" item) | ✅ on the front end the item expands into one item per language |
 | Switcher options on the menu item (show flags, hide names, hide current, force home, hide if no translation) | ◐ set through the item's CSS classes (`pll-show-flags`, `pll-hide-names`, `pll-hide-current`, `pll-force-home`, `pll-hide-if-no-translation`), as Pursae's menu items have no meta fields |
 | Language switcher block (`polylang/language-switcher`, block editor, Site Editor and block widgets): dropdown, names, flags, force home, hide current, hide if no translation | ✅ as a list the languages stand on one line without bullets (override `ul.wp-block-polylang-language-switcher` in the theme for another look) |

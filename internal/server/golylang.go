@@ -58,7 +58,8 @@ type pllOptions struct {
 	Sync         []string                               `json:"sync"`          // synchronized fields
 	Domains      map[string]string                      `json:"domains"`       // language slug => URL (force_lang 3)
 	DefaultLang  string                                 `json:"default_lang"`
-	NavMenus     map[string]map[string]map[string]int64 `json:"nav_menus"` // theme > location > lang > menu id
+	NavMenus     map[string]map[string]map[string]int64 `json:"nav_menus"`  // theme > location > lang > menu id
+	NavBlocks    map[string]map[string]int64            `json:"nav_blocks"` // navigation post id > lang > navigation post id (golylang_navigation.go)
 	// Pro
 	MediaDuplicate bool `json:"media_duplicate"` // create all media translations at upload
 	ShareSlugs     bool `json:"share_slugs"`     // translations may share a slug (golylang_slugs.go)
@@ -109,6 +110,13 @@ func (o pllOptions) clone() pllOptions {
 			menus[theme] = lm
 		}
 		o.NavMenus = menus
+	}
+	if o.NavBlocks != nil {
+		blocks := make(map[string]map[string]int64, len(o.NavBlocks))
+		for id, langs := range o.NavBlocks {
+			blocks[id] = maps.Clone(langs)
+		}
+		o.NavBlocks = blocks
 	}
 	return o
 }

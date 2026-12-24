@@ -454,6 +454,12 @@ func (s *Server) pllSaveLanguage(ctx context.Context, f *pllLanguage, isNew bool
 				}
 			}
 		}
+		for _, m := range o.NavBlocks {
+			if id, ok := m[old]; ok {
+				delete(m, old)
+				m[f.Slug] = id
+			}
+		}
 		_ = s.pllSaveOpts(ctx, o)
 		// The string translations are cached by language code (the rows followed the code by ON
 		// UPDATE CASCADE): the old code's cache would leave the language untranslated.
@@ -556,6 +562,9 @@ func (s *Server) pllDeleteLanguageWith(ctx context.Context, l *pllLanguage, mode
 			delete(m, l.Slug)
 		}
 	}
+	for _, m := range o.NavBlocks {
+		delete(m, l.Slug)
+	}
 	if o.DefaultLang == l.Slug {
 		o.DefaultLang = ""
 		if rest := s.pllLanguages(ctx); len(rest) > 0 {
@@ -588,7 +597,8 @@ type pllSettingsData struct {
 	SyncItems   []pllChoice
 	Nonce       string
 	Module      string
-	MT          pllMTView // Machine translation module (golylang_mt.go)
+	MT          pllMTView   // Machine translation module (golylang_mt.go)
+	Navs        []pllNavRow // Navigation menus module (golylang_navigation.go)
 }
 
 type pllChoice struct {
@@ -646,6 +656,7 @@ func (s *Server) pllSettingsScreen(c *gin.Context) {
 			Description: "Activate languages and translations for media only if you need to translate the text attached to the media: the title, the alternative text, the caption, the description... Note that the file is not duplicated."},
 		{Key: "cpt", Title: "Custom post types and Taxonomies", Description: "Activate languages and translations management for the custom post types and the taxonomies."},
 		{Key: "sync", Title: "Synchronization", Description: "The synchronization options allow to maintain exact same values (or translations in the case of taxonomies and page parent) of meta content between the translations of a post or page."},
+		{Key: "navigation", Title: "Navigation menus", Description: "Give the Navigation block of block themes a menu of its own in each language. Without one, the links of the menu lead to the translations of their pages."},
 		{Key: "translate-slugs", Title: "Translate slugs", Pro: true, Toggle: true, Active: o.TranslateSlugs,
 			Description: "Allows to translate the category, tag, author and search bases in URLs. The bases are translated in Languages > Translations, group URL slugs."},
 		{Key: "share-slugs", Title: "Share slugs", Pro: true, Toggle: true, Active: o.ShareSlugs,
@@ -681,6 +692,7 @@ func (s *Server) pllSettingsScreen(c *gin.Context) {
 	for _, sl := range pllSyncLabels {
 		d.SyncItems = append(d.SyncItems, pllChoice{sl[0], sl[1], o.syncs(sl[0])})
 	}
+	d.Navs = s.pllNavRows(ctx, o)
 	var notices []notice
 	if e := c.Query("pll_error"); e != "" {
 		notices = append(notices, notice{Type: "error", Message: template.HTML(html.EscapeString(e)), Dismissible: true})
@@ -743,6 +755,8 @@ func (s *Server) pllSettingsSave(c *gin.Context) {
 		for _, v := range c.PostFormArray("taxonomies[]") {
 			o.Taxonomies = append(o.Taxonomies, v)
 		}
+	case "navigation":
+		o.NavBlocks = s.pllNavFromForm(c)
 	case "sync":
 		o.Sync = []string{}
 		for _, sl := range pllSyncLabels {

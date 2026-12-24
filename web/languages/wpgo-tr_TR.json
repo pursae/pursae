@@ -10362,5 +10362,10 @@
  "Unknown starter design.": "Bilinmeyen başlangıç tasarımı.",
  "Unknown template type.": "Bilinmeyen şablon türü.",
  "Too many code hashes.": "Çok fazla kod özeti var.",
- "Too many trusted design kits.": "Çok fazla güvenilen tasarım kiti var."
+ "Too many trusted design kits.": "Çok fazla güvenilen tasarım kiti var.",
+ "Navigation menus": "Gezinme menüleri",
+ "Give the Navigation block of block themes a menu of its own in each language. Without one, the links of the menu lead to the translations of their pages.": "Blok temalarındaki Gezinme bloğuna her dilde ayrı bir menü verin. Ayrı menü seçilmezse menünün bağlantıları sayfaların çevirilerine gider.",
+ "There is no navigation menu, or no second language yet. Navigation menus are made in the Site Editor (Appearance > Editor).": "Henüz gezinme menüsü ya da ikinci bir dil yok. Gezinme menüleri Site Düzenleyici'de (Görünüm > Düzenleyici) oluşturulur.",
+ "The same menu": "Aynı menü",
+ "A menu that is deleted or no longer published is replaced by the original one.": "Silinen ya da yayından kaldırılan bir menünün yerine asıl menü gösterilir."
 }

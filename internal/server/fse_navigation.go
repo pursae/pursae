@@ -28,6 +28,7 @@ import (
 //   - "ref" names a wp_navigation post as in WordPress; when no wp_navigation post has that id it
 //     names a classic nav menu (sites from before wp_navigation), whose items render as navigation
 //     links/submenus and whose name is the navigation's name.
+//     Pursae Multi Language can name another navigation post for the page's language.
 //   - With no inner blocks and no ref, the most recently published wp_navigation post is used, else
 //     the menu assigned to the theme's first location (else "primary"), else the page list. A page
 //     view never creates a navigation post (WordPress' get_fallback() does; here only the editor's
@@ -319,7 +320,7 @@ func renderNavigationBlock(ctx context.Context, b *blocks.Block, _ string) strin
 	useFallback := len(inner) == 0
 	if ref > 0 {
 		inner = nil
-		if blks, title, ok := rc.s.navigationPostBlocks(ctx, int64(ref)); ok {
+		if blks, title, ok := rc.s.navigationInLanguage(ctx, int64(ref)); ok {
 			// get_inner_blocks_from_navigation_post(): a published wp_navigation post's blocks and title.
 			inner, menuName = blks, title
 			useFallback = len(inner) == 0
@@ -345,7 +346,9 @@ func renderNavigationBlock(ctx context.Context, b *blocks.Block, _ string) strin
 		// (without creating one on a page view), else the classic menu, else the page list below.
 		cacheDep(ctx, "archive:wp_navigation", "archive:page") // the fallback is a navigation menu, a classic menu (its pages' titles and links) or the page list
 		if p := rc.s.latestNavigation(ctx); p != nil {
-			inner = navInnerFromContent(p.Content)
+			if inner, _, _ = rc.s.navigationInLanguage(ctx, p.ID); len(inner) == 0 {
+				inner = navInnerFromContent(p.Content)
+			}
 		}
 		if len(inner) == 0 {
 			// Resolved once per request (resolvedMenuAt): the view resolved the same locations.
