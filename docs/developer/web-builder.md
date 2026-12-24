@@ -135,7 +135,7 @@ finds Image, "carousel" finds Slider, and accents do not matter. The editor open
 Studio) you used last; the choice is kept per user (`mode`).
 
 **On a phone** (narrower than 768 px) the page and the panel take turns, with a switch at the bottom of the
-screen, and Publish stays in the top bar. The page starts at phone width, where style changes apply to phones
+screen; the page switcher, the edit history and Publish stay in the top bar. The page starts at phone width, where style changes apply to phones
 only, as the switch says; **Desktop** next to it shows the wide page. The structure panel, the list of
 site parts and dragging are for larger screens.
 
