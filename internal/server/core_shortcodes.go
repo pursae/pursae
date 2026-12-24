@@ -681,7 +681,11 @@ func (s *Server) embedPlayerOf(ctx context.Context, raw string, width, height in
 			continue
 		}
 		if p.parent {
-			home, err := url.Parse(s.links(ctx).HomeURL("/"))
+			at := s.links(ctx).HomeURL("/")
+			if l := s.pllCurrent(ctx); l != nil {
+				at = s.pllHomeURL(ctx, l) // a language can have a domain of its own
+			}
+			home, err := url.Parse(at)
 			if err != nil || home.Hostname() == "" {
 				return "", ""
 			}
