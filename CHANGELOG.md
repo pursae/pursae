@@ -30,6 +30,8 @@ under a new `## [x.y.z] - YYYY-MM-DD` heading, which `tools/release.sh` publishe
   768 and 1023 pixels the page switcher is there too.
 - Web Builder: the page switcher and the theme library name pages, posts and template types in the user's language, and
   a template made from "Site parts" gets a title in that language.
+- Plugins: activating or updating a plugin no longer fails with "plugin is not loaded" on a slow server. The check that
+  carries changes to other instances every 10 seconds could unload a plugin while it was still being compiled.
 
 ## [0.9.0] - 2026-12-23
 
