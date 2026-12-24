@@ -10,6 +10,8 @@ under a new `## [x.y.z] - YYYY-MM-DD` heading, which `tools/release.sh` publishe
 
 ## [Unreleased]
 
+## [0.9.1] - 2026-12-24
+
 ### Fixed
 
 - Cash on delivery: the fee is not charged when nothing is left to collect at the door. A gift card that covered the
