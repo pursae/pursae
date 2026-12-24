@@ -105,6 +105,7 @@ const (
 	forumMetaLikesSeed  = "_forum_likes_seed"    // topic/reply: demo likes added to the counted ones
 	forumUMetaRules     = "forum_rules_accepted" // users.meta: when the member accepted the community rules (RFC 3339)
 	forumUMetaDigest    = "forum_digest"         // users.meta: wants the weekly digest
+	forumUMetaDigestWk  = "forum_digest_week"    // users.meta: the week (its Monday) of the member's last digest
 	forumUMetaDraft     = "forum_draft"          // users.meta: the new-topic draft (forumDraft)
 )
 

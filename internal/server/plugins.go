@@ -12,6 +12,7 @@ import (
 	"html/template"
 	"io"
 	"log/slog"
+	"maps"
 	"net"
 	"net/http"
 	"net/url"
@@ -60,6 +61,44 @@ type pluginSystem struct {
 	// Active plugins this process could not load (loadActivePlugin): not retried on every sync tick.
 	failMu sync.Mutex
 	fails  map[string]pluginLoadFail
+
+	// Plugins this process activates, replaces or deletes (changing): the sync loop leaves them alone.
+	changeMu sync.Mutex
+	changes  map[string]pluginChange
+}
+
+// pluginChange counts the changes of one plugin that are under way, and every start and end of one.
+type pluginChange struct{ open, steps int }
+
+// changing marks slug as being changed by this process until done is called. Its row and the runtime
+// differ meanwhile, for as long as compiling the plugin takes.
+func (ps *pluginSystem) changing(slug string) (done func()) {
+	step := func(open int) {
+		ps.changeMu.Lock()
+		defer ps.changeMu.Unlock()
+		if ps.changes == nil {
+			ps.changes = map[string]pluginChange{}
+		}
+		c := ps.changes[slug]
+		ps.changes[slug] = pluginChange{open: c.open + open, steps: c.steps + 1}
+	}
+	step(1)
+	return func() { step(-1) }
+}
+
+// changesNow is a snapshot for unchangedSince.
+func (ps *pluginSystem) changesNow() map[string]pluginChange {
+	ps.changeMu.Lock()
+	defer ps.changeMu.Unlock()
+	return maps.Clone(ps.changes)
+}
+
+// unchangedSince reports that this process is not changing slug and has not since the snapshot.
+func (ps *pluginSystem) unchangedSince(slug string, then map[string]pluginChange) bool {
+	ps.changeMu.Lock()
+	defer ps.changeMu.Unlock()
+	c := ps.changes[slug]
+	return c.open == 0 && c.steps == then[slug].steps
 }
 
 // trusted is a snapshot of every trusted signing key.
@@ -186,13 +225,15 @@ func (s *Server) pluginSyncLoop(ctx context.Context) {
 }
 
 // syncPluginsOnce loads, unloads or reloads plugins whose database state differs from the loaded
-// state. A difference must be seen on two consecutive ticks before it is acted on, so a local
-// activate (load first, UPDATE a moment later) is never undone by the poll.
+// state. A difference must be seen on two consecutive ticks before it is acted on, and a plugin this
+// process is changing itself is left alone (changing): a local activate (load first, UPDATE when the
+// plugin is compiled, which takes longer than two ticks on a small server) is never undone by the poll.
 func (s *Server) syncPluginsOnce(ctx context.Context, pending map[string]string) {
 	rt := s.plugins.rt
 	if rt == nil {
 		return
 	}
+	before := s.plugins.changesNow() // before the rows are read: they may be older than a change
 	rows, err := s.store.Pool.Query(ctx, `SELECT slug, status, version, permissions FROM plugins`)
 	if err != nil {
 		return
@@ -240,6 +281,10 @@ func (s *Server) syncPluginsOnce(ctx context.Context, pending map[string]string)
 		}
 	}
 	for slug, act := range want {
+		if !s.plugins.unchangedSince(slug, before) {
+			delete(pending, slug)
+			continue
+		}
 		if pending[slug] != act {
 			pending[slug] = act // first sighting: act only if it is still there next tick
 			continue
@@ -1266,6 +1311,7 @@ func (s *Server) pluginAction(c *gin.Context, action, slug string) {
 		fail(errors.New("That plugin is not installed."))
 		return
 	}
+	defer s.plugins.changing(slug)()
 	ctx := c.Request.Context()
 	switch action {
 	case "activate":
@@ -1623,6 +1669,9 @@ func (s *Server) installAndReload(ctx context.Context, data []byte, source, want
 			Scan(&installed, &status, &oldSource, &perms, &digest, &signer)
 	}
 	updated = installed != ""
+	if updated {
+		defer s.plugins.changing(slug)()
+	}
 	if status == "active" {
 		if u, ok := ctx.Value(extActorCtx{}).(*store.User); ok && !u.Can("activate_plugins", nil) {
 			// Replacing an active plugin runs the new code at once: that is activating it.

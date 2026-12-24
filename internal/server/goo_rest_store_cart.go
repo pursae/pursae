@@ -6,6 +6,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"html"
+	"maps"
 	"net/http"
 	"net/url"
 	"regexp"
@@ -884,7 +885,30 @@ func (s *Server) gooStoreCheckoutPut(c *gin.Context, req *restRequest) {
 		sess.Data.ChosenPayment = pm
 		sess.touch()
 	}
-	s.gooStoreRespond(c, http.StatusOK, s.gooStoreCheckoutJSON(c, s.gooStoreDraftOrder(c), nil))
+	o := s.gooStoreDraftOrder(c)
+	if o != nil && s.gooContractsOn() {
+		o = s.gooStoreWithInvoice(c.Request.Context(), o, gooObj(req.Body["billing_address"]))
+	}
+	s.gooStoreRespond(c, http.StatusOK, s.gooStoreCheckoutJSON(c, o, nil))
+}
+
+// gooStoreWithInvoice is a copy of the draft with the invoice fields of the request, for the contract
+// texts of this answer. The draft itself does not keep them: the order takes them from the checkout.
+func (s *Server) gooStoreWithInvoice(ctx context.Context, o *gooOrder, billing map[string]any) *gooOrder {
+	form := url.Values{}
+	d := &gooCheckoutData{Fields: map[string]string{}}
+	for k, v := range billing {
+		form.Set("billing_"+k, gooStr(v))
+		d.Fields["billing_"+k] = gooStr(v)
+	}
+	s.gooReadExtraBilling(ctx, form, d)
+	cp := *o
+	cp.Meta = maps.Clone(o.Meta)
+	if cp.Meta == nil {
+		cp.Meta = map[string]any{}
+	}
+	gooExtraBillingToOrder(&cp, d)
+	return &cp
 }
 
 // gooStoreCheckoutPost places the order: the request becomes the checkout form and runs through

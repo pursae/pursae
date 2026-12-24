@@ -27,7 +27,37 @@ type Email struct {
 	ReplyTo             string
 	Subject, Text, HTML string
 	Attachments         []Attachment
+	Unsubscribe         string // Message.Unsubscribe
 	Raw                 []byte // RFC 5322 message (Gmail, Microsoft Graph, Amazon SES); it has no Bcc header
+}
+
+// unsubHeaders are the List-Unsubscribe headers as name and value, none without a usable address.
+func (e Email) unsubHeaders() [][2]string {
+	u := cleanUnsubscribe(e.Unsubscribe)
+	if u == "" {
+		return nil
+	}
+	return [][2]string{{"List-Unsubscribe", "<" + u + ">"}, {"List-Unsubscribe-Post", "List-Unsubscribe=One-Click"}}
+}
+
+// headerMap adds the unsubscribe headers to a provider's name → value object of extra headers; nil when
+// there is nothing to send.
+func (e Email) headerMap(h map[string]string) map[string]string {
+	for _, x := range e.unsubHeaders() {
+		if h == nil {
+			h = map[string]string{}
+		}
+		h[x[0]] = x[1]
+	}
+	return h
+}
+
+// headerList is the same for the providers that take a list of objects with these key names.
+func (e Email) headerList(l []map[string]string, nameKey, valueKey string) []map[string]string {
+	for _, x := range e.unsubHeaders() {
+		l = append(l, map[string]string{nameKey: x[0], valueKey: x[1]})
+	}
+	return l
 }
 
 func b64(d []byte) string { return base64.StdEncoding.EncodeToString(d) }
@@ -80,7 +110,10 @@ type API struct {
 	Debug  io.Writer // request line, status and response body, optional
 }
 
-// APIMailers lists the mailers API.Send handles.
+// APIMailers lists the mailers API.Send handles. The List-Unsubscribe headers go with all of them but
+// Brevo (takes no standard headers), MailerSend (only on its larger plans, an error on the others), Zoho
+// Mail (has no field for headers), SMTP.com and Mailjet (not confirmed by their documentation): there the
+// link in the text is the way out.
 var APIMailers = []string{"sendlayer", "smtpcom", "sendinblue", "mailgun", "sendgrid", "postmark", "sparkpost", "amazonses",
 	"gmail", "outlook", "zoho", "elasticemail", "mailjet", "mailersend", "resend", "smtp2go", "mandrill"}
 
@@ -186,6 +219,9 @@ func (a *API) Send(ctx context.Context, e Email) (string, error) {
 			l, _ := body["Attachments"].([]map[string]string)
 			body["Attachments"] = append(l, map[string]string{"Content": b64(at.Data), "Type": ctype(at), "Filename": at.Name, "Disposition": "attachment"})
 		}
+		if h := e.headerMap(nil); h != nil {
+			body["Headers"] = h
+		}
 		r.body = jsonBody(body)
 	case "smtpcom":
 		if err := need("api_key", "channel"); err != nil {
@@ -277,6 +313,9 @@ func (a *API) Send(ctx context.Context, e Email) (string, error) {
 		if reply != nil {
 			f.Set("h:Reply-To", e.ReplyTo)
 		}
+		for _, x := range e.unsubHeaders() {
+			f.Set("h:"+x[0], x[1])
+		}
 		for _, c := range e.Cc {
 			f.Add("cc", c)
 		}
@@ -335,6 +374,9 @@ func (a *API) Send(ctx context.Context, e Email) (string, error) {
 		}
 		body := map[string]any{"personalizations": []any{pers}, "from": map[string]string{"email": e.FromEmail, "name": e.FromName},
 			"subject": e.Subject, "content": content}
+		if h := e.headerMap(nil); h != nil {
+			body["headers"] = h
+		}
 		if reply != nil {
 			body["reply_to"] = map[string]string{"email": reply.Email}
 		}
@@ -361,6 +403,9 @@ func (a *API) Send(ctx context.Context, e Email) (string, error) {
 		}
 		if s := a.opt("message_stream"); s != "" {
 			body["MessageStream"] = s
+		}
+		if h := e.headerList(nil, "Name", "Value"); h != nil {
+			body["Headers"] = h
 		}
 		if len(e.Cc) > 0 {
 			body["Cc"] = strings.Join(e.Cc, ",")
@@ -401,8 +446,12 @@ func (a *API) Send(ctx context.Context, e Email) (string, error) {
 		if reply != nil {
 			content["reply_to"] = e.ReplyTo
 		}
+		var hdrs map[string]string
 		if len(e.Cc) > 0 {
-			content["headers"] = map[string]string{"CC": strings.Join(e.Cc, ", ")}
+			hdrs = map[string]string{"CC": strings.Join(e.Cc, ", ")}
+		}
+		if hdrs = e.headerMap(hdrs); hdrs != nil {
+			content["headers"] = hdrs
 		}
 		var al []map[string]string
 		for _, at := range atts {
@@ -486,6 +535,9 @@ func (a *API) Send(ctx context.Context, e Email) (string, error) {
 		content := map[string]any{"From": from, "Subject": e.Subject, "Body": parts}
 		if reply != nil {
 			content["ReplyTo"] = e.ReplyTo
+		}
+		if h := e.headerMap(nil); h != nil {
+			content["Headers"] = h
 		}
 		rcpts := map[string]any{"To": e.To}
 		if len(e.Cc) > 0 {
@@ -575,6 +627,9 @@ func (a *API) Send(ctx context.Context, e Email) (string, error) {
 		r.url = a.url("https://api.resend.com/emails")
 		r.header["Authorization"] = "Bearer " + a.opt("api_key")
 		body := map[string]any{"from": from, "to": e.To, "subject": e.Subject, "text": text}
+		if h := e.headerMap(nil); h != nil {
+			body["headers"] = h
+		}
 		if html != "" {
 			body["html"] = html
 		}
@@ -605,8 +660,12 @@ func (a *API) Send(ctx context.Context, e Email) (string, error) {
 		if html != "" {
 			body["html_body"] = html
 		}
+		var hdrs []map[string]string
 		if reply != nil {
-			body["custom_headers"] = []map[string]string{{"header": "Reply-To", "value": e.ReplyTo}}
+			hdrs = append(hdrs, map[string]string{"header": "Reply-To", "value": e.ReplyTo})
+		}
+		if hdrs = e.headerList(hdrs, "header", "value"); hdrs != nil {
+			body["custom_headers"] = hdrs
 		}
 		if len(e.Cc) > 0 {
 			body["cc"] = e.Cc
@@ -641,8 +700,12 @@ func (a *API) Send(ctx context.Context, e Email) (string, error) {
 		if html != "" {
 			m["html"] = html
 		}
+		var hdrs map[string]string
 		if reply != nil {
-			m["headers"] = map[string]string{"Reply-To": e.ReplyTo}
+			hdrs = map[string]string{"Reply-To": e.ReplyTo}
+		}
+		if hdrs = e.headerMap(hdrs); hdrs != nil {
+			m["headers"] = hdrs
 		}
 		if len(cc) > 0 {
 			m["preserve_recipients"] = true // show the Cc header to every recipient

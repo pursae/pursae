@@ -39,7 +39,7 @@ export function HistoryButton() {
   const [open, setOpen] = useState(false)
   const anchor = useRef<HTMLDivElement>(null)
   const panel = useRef<HTMLDivElement>(null)
-  const [pos, setPos] = useState<{ left: number; top: number } | null>(null)
+  const [pos, setPos] = useState<{ left: number; top: number; width: number } | null>(null)
   const [now, setNow] = useState(() => Date.now())
   const { entries, cursor } = b.history
 
@@ -50,9 +50,10 @@ export function HistoryButton() {
     const track = () => {
       const r = anchor.current?.getBoundingClientRect()
       if (r) {
-        const left = Math.max(8, Math.min(r.left, window.innerWidth - WIDTH - 8))
+        const width = Math.min(WIDTH, window.innerWidth - 16)
+        const left = Math.max(8, Math.min(r.left, window.innerWidth - width - 8))
         const top = r.bottom + 8
-        setPos((p) => (p && p.left === left && p.top === top ? p : { left, top }))
+        setPos((p) => (p && p.left === left && p.top === top && p.width === width ? p : { left, top, width }))
       }
       raf = requestAnimationFrame(track)
     }
@@ -108,7 +109,7 @@ export function HistoryButton() {
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: -6, scale: 0.98 }}
               transition={{ duration: 0.16 }}
-              style={{ position: 'fixed', left: pos.left, top: pos.top, width: WIDTH, zIndex: 900, transformOrigin: 'top left' }}
+              style={{ position: 'fixed', left: pos.left, top: pos.top, width: pos.width, zIndex: 900, transformOrigin: 'top left' }}
               className="flex max-h-[min(560px,calc(100vh-80px))] flex-col overflow-hidden rounded-xl border border-white/10 bg-[#1e2025] text-ink-200 shadow-2xl shadow-black/60"
             >
               <div className="flex items-center gap-2 border-b border-white/[0.07] py-2 pl-3.5 pr-2">

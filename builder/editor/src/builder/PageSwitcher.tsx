@@ -93,33 +93,37 @@ export function PageSwitcher({ template }: { template: boolean }) {
 
   const status = statusLabel(b.pageStatus, b.dirty)
   const title = b.page.title?.trim() || (template ? t('Untitled template') : t('Home page'))
+  // A narrow window has room for the icon only; a failed save shows there too.
   const block = (
     <>
-      <FileText size={14} className="text-ink-500" />
-      <span className="max-w-[220px] truncate font-medium text-ink-100">{title}</span>
-      <span data-wb-page-status={b.pageStatus ?? ''} className={cn('whitespace-nowrap rounded-full px-1.5 py-px text-[10.5px] font-medium transition-colors', status.tone === 'live' ? 'bg-emerald-400/12 text-emerald-300' : status.tone === 'pending' ? 'bg-sky-400/12 text-sky-300' : 'bg-amber-400/12 text-amber-300')}>
-        {status.text}
+      {b.saveState === 'failed' ? <CloudAlert size={15} role="img" aria-label={t('Not saved – retrying')} className="text-red-300 lg:hidden" /> : <FileText size={15} className="text-ink-300 lg:hidden" />}
+      <span className="flex items-center gap-2 max-lg:hidden">
+        <FileText size={14} className="text-ink-500" />
+        <span className="max-w-[220px] truncate font-medium text-ink-100">{title}</span>
+        <span data-wb-page-status={b.pageStatus ?? ''} className={cn('whitespace-nowrap rounded-full px-1.5 py-px text-[10.5px] font-medium transition-colors', status.tone === 'live' ? 'bg-emerald-400/12 text-emerald-300' : status.tone === 'pending' ? 'bg-sky-400/12 text-sky-300' : 'bg-amber-400/12 text-amber-300')}>
+          {status.text}
+        </span>
+        {b.saveState === 'failed' ? (
+          <span role="status" className="flex items-center gap-1 whitespace-nowrap text-[11px] font-medium text-red-300">
+            <CloudAlert size={13} />
+            {t('Not saved – retrying')}
+          </span>
+        ) : (
+          <span role="status" title={b.saveState === 'saving' ? t('Saving') : t('Saved')} className="flex items-center gap-1 text-[11px] text-ink-500 2xl:w-[86px]">
+            {b.saveState === 'saving' ? <LoaderCircle size={12} className="animate-spin" /> : <CloudCheck size={13} className="text-emerald-400/80" />}
+            <span className="hidden 2xl:inline">{b.saveState === 'saving' ? t('Saving') : t('Saved')}</span>
+          </span>
+        )}
       </span>
-      {b.saveState === 'failed' ? (
-        <span role="status" className="flex items-center gap-1 whitespace-nowrap text-[11px] font-medium text-red-300">
-          <CloudAlert size={13} />
-          {t('Not saved – retrying')}
-        </span>
-      ) : (
-        <span role="status" title={b.saveState === 'saving' ? t('Saving') : t('Saved')} className="flex items-center gap-1 text-[11px] text-ink-500 2xl:w-[86px]">
-          {b.saveState === 'saving' ? <LoaderCircle size={12} className="animate-spin" /> : <CloudCheck size={13} className="text-emerald-400/80" />}
-          <span className="hidden 2xl:inline">{b.saveState === 'saving' ? t('Saving') : t('Saved')}</span>
-        </span>
-      )}
     </>
   )
-  const BTN = 'hidden h-[51px] items-center gap-2 border-r border-white/[0.07] px-4 text-[12.5px] transition-colors hover:bg-white/[0.03] lg:flex'
+  const BTN = 'flex h-[51px] items-center gap-2 px-4 text-[12.5px] transition-colors hover:bg-white/[0.03] max-md:px-2.5 md:border-r md:border-white/[0.07]'
 
   // No navigator on this host: the block opens the settings dialog as before.
   if (!host.navigator) {
     return (
       <Tip label={template ? t('Template settings') : t('Page settings and SEO')}>
-        <button type="button" onClick={() => b.setDialog('settings')} className={BTN}>
+        <button type="button" aria-label={template ? t('Template settings') : t('Page settings and SEO')} onClick={() => b.setDialog('settings')} className={BTN}>
           {block}
         </button>
       </Tip>
@@ -156,20 +160,20 @@ export function PageSwitcher({ template }: { template: boolean }) {
   const ROW = 'flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-[12.5px] text-ink-100 outline-none transition-colors hover:bg-white/[0.07] focus-visible:bg-white/[0.07] disabled:opacity-60'
   let lastGroup = ''
   return (
-    <div ref={ref} className="relative hidden h-[51px] border-r border-white/[0.07] lg:flex">
+    <div ref={ref} className="relative flex h-[51px] md:border-r md:border-white/[0.07]">
       <button
         type="button"
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-label={t('Switch page or template')}
         onClick={() => (open ? close() : (setOpen(true), window.setTimeout(() => input.current?.focus(), 0)))}
-        className={cn('flex h-full items-center gap-2 px-4 text-[12.5px] transition-colors hover:bg-white/[0.03]', open && 'bg-white/[0.03]')}
+        className={cn('flex h-full items-center gap-2 px-4 text-[12.5px] transition-colors hover:bg-white/[0.03] max-md:px-2.5', open && 'bg-white/[0.03]')}
       >
         {block}
-        <ChevronDown size={14} className={cn('text-ink-400 transition-transform', open && 'rotate-180')} />
+        <ChevronDown size={14} className={cn('text-ink-400 transition-transform max-md:hidden', open && 'rotate-180')} />
       </button>
       {open && (
-        <div role="dialog" aria-label={t('Switch page or template')} onKeyDown={onKey} className="absolute left-1/2 top-full z-[60] mt-1.5 w-[340px] -translate-x-1/2 rounded-lg border border-white/10 bg-[#202227] p-1 shadow-xl shadow-black/40">
+        <div role="dialog" aria-label={t('Switch page or template')} onKeyDown={onKey} className="absolute left-1/2 top-full z-[60] mt-1.5 w-[340px] -translate-x-1/2 max-md:fixed max-md:inset-x-3 max-md:top-[52px] max-md:w-auto max-md:translate-x-0 rounded-lg border border-white/10 bg-[#202227] p-1 shadow-xl shadow-black/40">
           <button
             type="button"
             className={ROW}

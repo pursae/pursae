@@ -46,8 +46,8 @@ type forumDigestProgress struct {
 
 // forumWeeklyDigest mails last week's best topics to the members who asked for it, on Monday morning, each
 // in their own language. A member gets nothing when there is nothing to read, when they are blocked or
-// never confirmed their address. A run that was cut short goes on where it stopped: a member may miss a
-// digest then, but never gets one twice.
+// never confirmed their address. A run that was cut short goes on where it stopped: each member is marked
+// right before their mail, so nobody gets one twice and at most the member of that moment misses it.
 func (s *Server) forumWeeklyDigest(ctx context.Context, now time.Time) error {
 	if !s.forumOn() || !s.forumLoad().Digest {
 		return nil
@@ -85,18 +85,40 @@ func (s *Server) forumWeeklyDigest(ctx context.Context, now time.Time) error {
 		if len(ids) == 0 {
 			break
 		}
-		p.After = ids[len(ids)-1]
-		if err := s.settings.Set(ctx, map[string]any{forumDigestState: p}); err != nil {
-			return err
-		}
 		for _, id := range ids {
+			mine, err := s.forumDigestClaim(ctx, id, week)
+			if err != nil {
+				return err
+			}
+			if !mine {
+				continue
+			}
 			if u, err := s.store.UserByID(ctx, id); err == nil {
 				s.forumDigestSend(ctx, u, topics)
 			}
 		}
+		p.After = ids[len(ids)-1]
+		if err := s.settings.Set(ctx, map[string]any{forumDigestState: p}); err != nil {
+			return err
+		}
 	}
 	p.Done = true
 	return s.settings.Set(ctx, map[string]any{forumDigestState: p})
+}
+
+// forumDigestClaim marks that a member gets the digest of week now; false when an earlier run, cut short,
+// did it already.
+func (s *Server) forumDigestClaim(ctx context.Context, userID int64, week string) (bool, error) {
+	raw, err := json.Marshal(map[string]string{forumUMetaDigestWk: week})
+	if err != nil {
+		return false, err
+	}
+	tag, err := s.store.Pool.Exec(ctx, `UPDATE users SET meta = coalesce(meta, '{}'::jsonb) || $2::jsonb
+		WHERE id = $1 AND coalesce(meta->>'`+forumUMetaDigestWk+`', '') < $3`, userID, raw, week)
+	if err != nil {
+		return false, err
+	}
+	return tag.RowsAffected() == 1, nil
 }
 
 // forumDigestMembers are the next members who want the digest and may get it.

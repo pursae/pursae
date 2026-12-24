@@ -145,7 +145,7 @@ export function TopBar() {
   return (
     <header className="relative z-50 flex h-[52px] shrink-0 items-center border-b border-white/[0.07] bg-ink-900">
       {/* left */}
-      <div className="flex min-w-0 flex-1 items-center gap-1 pl-3">
+      <div className="flex min-w-0 flex-1 items-center gap-1 pl-3 max-md:flex-none max-md:gap-0 max-md:pl-1">
         <Logo />
         <AnimatePresence initial={false}>
           {studio && (
@@ -166,16 +166,18 @@ export function TopBar() {
           )}
         </AnimatePresence>
         <IconBtn icon={Undo2} label={t('Undo')} kbd="⌘Z" disabled={!b.canUndo} onClick={() => b.dispatch({ type: 'undo' })} />
-        <IconBtn icon={Redo2} label={t('Redo')} kbd="⇧⌘Z" disabled={!b.canRedo} onClick={() => b.dispatch({ type: 'redo' })} />
-        <span className="max-md:hidden">
-          <HistoryButton />
+        {/* No room on the narrowest phones; the history has it too. */}
+        <span className="max-[379px]:hidden">
+          <IconBtn icon={Redo2} label={t('Redo')} kbd="⇧⌘Z" disabled={!b.canRedo} onClick={() => b.dispatch({ type: 'redo' })} />
         </span>
+        <HistoryButton />
       </div>
 
       {/* center */}
-      <div className="flex h-full items-center border-x border-white/[0.07] max-md:hidden">
+      <div className="flex h-full items-center border-x border-white/[0.07] max-md:border-x-0">
         <PageSwitcher template={template} />
-        <div className="flex h-full items-center gap-1 px-3">
+        {/* On a phone the bar at the bottom has the page's width. */}
+        <div className="flex h-full items-center gap-1 px-3 max-md:hidden">
           {DEVICES.map(({ d, icon: I, label }) => (
             <Tip key={d} label={label}>
               <button type="button" aria-label={label} aria-pressed={b.device === d} onClick={() => b.setDevice(d)} className={cn('relative grid h-[52px] w-10 place-items-center transition-colors', b.device === d ? 'text-accent-soft' : 'text-ink-400 hover:text-ink-100')}>
@@ -188,7 +190,7 @@ export function TopBar() {
       </div>
 
       {/* right */}
-      <div className="flex flex-1 items-center justify-end gap-1 pr-3">
+      <div className="flex flex-1 items-center justify-end gap-1 pr-3 max-md:gap-0 max-md:pr-2">
         {extra != null && extra !== false && (
           <div data-wb-topbar-extra="" className="mr-1 flex min-w-0 items-center gap-1 max-md:hidden">
             {extra}
@@ -223,7 +225,7 @@ export function TopBar() {
           onClick={b.publish}
           disabled={!b.dirty || b.publishState === 'busy'}
           className={cn(
-            'relative flex h-8 min-w-[104px] items-center justify-center gap-1.5 overflow-hidden rounded-lg px-4 text-[12.5px] font-semibold transition-colors duration-300',
+            'relative flex h-8 min-w-[104px] items-center justify-center gap-1.5 overflow-hidden rounded-lg px-4 max-md:ml-1.5 max-md:min-w-[84px] max-md:px-2.5 text-[12.5px] font-semibold transition-colors duration-300',
             b.dirty || b.publishState === 'busy' ? 'bg-accent text-white hover:bg-[#6b89ff]' : 'bg-white/[0.06] text-ink-400',
           )}
         >

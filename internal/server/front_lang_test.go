@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"html"
 	"net/http"
 	"net/url"
 	"os"
@@ -300,6 +301,73 @@ func TestNavigationFollowsLanguage(t *testing.T) {
 	}
 	if strings.Contains(body, "About our shop") {
 		t.Error("the Turkish page shows the English title of a translated page")
+	}
+}
+
+// An address typed by hand leads to the translation too, whatever it points to; other sites, unknown
+// addresses and pages without a published translation stay as they were typed.
+func TestNavigationTypedAddressFollowsLanguage(t *testing.T) {
+	base, c, srv, create := frontLangTwo(t)
+	ctx := context.Background()
+	about := create("pages", "About our shop", "publish", "en", 0)
+	create("pages", "Dükkânımız", "publish", "tr", about)
+	news := create("pages", "News desk", "publish", "en", 0)
+	create("pages", "Haber masası", "draft", "tr", news)
+	hello := create("posts", "Hello reader", "publish", "en", 0)
+	merhaba := create("posts", "Merhaba okur", "publish", "tr", hello)
+	term := func(name, lang string, of int64) int64 {
+		t.Helper()
+		body := map[string]any{"name": name, "lang": lang}
+		if of > 0 {
+			body["translations"] = map[string]any{"en": of}
+		}
+		code, obj, _ := pllREST(t, c, base, http.MethodPost, "/wp-json/wp/v2/categories", body)
+		if code != http.StatusCreated {
+			t.Fatalf("category %s: %d %v", name, code, obj)
+		}
+		return int64(obj["id"].(float64))
+	}
+	term("Recipes", "tr", term("Cooking", "en", 0))
+	en := create("posts", "Menu page", "publish", "en", 0)
+	tr := create("posts", "Menü sayfası", "publish", "tr", en)
+	item := func(label, u string) string {
+		return `<!-- wp:navigation-link {"label":"` + label + `","url":"` + u + `","kind":"custom"} /-->`
+	}
+	path := func(id int64) string { // posts have the date in their address
+		t.Helper()
+		_, _, loc := get(t, c, base+"/?p="+itoa64(id))
+		return strings.TrimPrefix(loc, base)
+	}
+	nav := `<!-- wp:navigation -->` + item("About our shop", "/about-our-shop/") + item("Who we are", base+"/about-our-shop") + item("Find us", "/about-our-shop/?from=menu#map") +
+		item("Greeting", path(hello)) + item("News desk", "/news-desk/") + item("Food", "/category/cooking/") + item("Nowhere", "/no-such-page/") +
+		item("Elsewhere", "https://example.test/about-our-shop/") + item("Part", "#about-our-shop") + item("Turkish one", "/tr/dukkanimiz/") + `<!-- /wp:navigation -->`
+	for _, id := range []int64{en, tr} {
+		if _, err := srv.store.Pool.Exec(ctx, `UPDATE posts SET content = $1 WHERE id = $2`, nav, id); err != nil {
+			t.Fatal(err)
+		}
+	}
+	links := func(id int64) map[string]string {
+		t.Helper()
+		_, _, loc := get(t, c, base+"/?p="+itoa64(id))
+		_, body, _ := get(t, c, loc)
+		out := map[string]string{}
+		for _, m := range regexp.MustCompile(`href="([^"]+)"[^>]*><span class="wp-block-navigation-item__label">([^<]+)<`).FindAllStringSubmatch(body, -1) {
+			out[html.UnescapeString(m[2])] = strings.TrimPrefix(html.UnescapeString(m[1]), base)
+		}
+		return out
+	}
+	for id, want := range map[int64]map[string]string{
+		en: {"About our shop": "/about-our-shop/", "Who we are": "/about-our-shop", "Find us": "/about-our-shop/?from=menu#map", "Greeting": path(hello), "News desk": "/news-desk/",
+			"Food": "/category/cooking/", "Nowhere": "/no-such-page/", "Elsewhere": "https://example.test/about-our-shop/", "Part": "#about-our-shop", "Turkish one": "/about-our-shop/"},
+		tr: {"Dükkânımız": "/tr/dukkanimiz/", "Who we are": "/tr/dukkanimiz/", "Find us": "/tr/dukkanimiz/?from=menu#map", "Greeting": path(merhaba), "News desk": "/news-desk/",
+			"Food": "/tr/category/recipes/", "Nowhere": "/no-such-page/", "Elsewhere": "https://example.test/about-our-shop/", "Part": "#about-our-shop", "Turkish one": "/tr/dukkanimiz/"},
+	} {
+		got := links(id)
+		for label, u := range want {
+			if got[label] != u {
+				t.Errorf("page %d: %q leads to %q, want %q", id, label, got[label], u)
+			}
+		}
 	}
 }
 

@@ -10,6 +10,31 @@ under a new `## [x.y.z] - YYYY-MM-DD` heading, which `tools/release.sh` publishe
 
 ## [Unreleased]
 
+## [0.9.1] - 2026-12-24
+
+### Fixed
+
+- Cash on delivery: the fee is not charged when nothing is left to collect at the door. A gift card that covered the
+  whole order also paid the fee, and a free order cost the fee alone.
+- Store API: the pre-information form and the sales contract in the answer to `PUT /checkout` have the invoice fields
+  the customer just sent. (The order had them already.)
+- Forum: a weekly digest run that was cut short (a restart) left out up to 200 members. It now goes on with the next
+  member, and still never writes to one twice.
+- Forum: the one-click unsubscribe button of mail programs also works when the site sends through SendLayer, Mailgun,
+  SendGrid, Postmark, SparkPost, Elastic Email, Resend, SMTP2GO or Mandrill. With Brevo, MailerSend, Zoho Mail,
+  SMTP.com and Mailjet the link in the e-mail stays the way out.
+- Languages: an address typed by hand into a Navigation block leads to the published translation of the post, page,
+  category or tag it belongs to. Only links picked from the list did.
+- REST API: error messages follow the reader's language, so the block editor, the Web Builder and the shop's cart no
+  longer show English errors on a Turkish site. Programs that sign in with an application password, OAuth or a store
+  key still get English unless they add `?_locale=user`; error codes are the same for everyone.
+- Web Builder on phones: the top bar has the page switcher and the edit history, and shows when a save failed. Between
+  768 and 1023 pixels the page switcher is there too.
+- Web Builder: the page switcher and the theme library name pages, posts and template types in the user's language, and
+  a template made from "Site parts" gets a title in that language.
+- Plugins: activating or updating a plugin no longer fails with "plugin is not loaded" on a slow server. The check that
+  carries changes to other instances every 10 seconds could unload a plugin while it was still being compiled.
+
 ## [0.9.0] - 2026-12-23
 
 ### Added

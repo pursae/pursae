@@ -1,13 +1,17 @@
 package server
 
 import (
+	"bytes"
 	"context"
 	"crypto/ed25519"
 	"crypto/rand"
 	"encoding/json"
+	"fmt"
+	"net/http"
 	"net/url"
 	"strings"
 	"testing"
+	"time"
 
 	"wpgo/internal/plugins"
 )
@@ -38,6 +42,98 @@ func TestPluginSyncAppliesPermissionChanges(t *testing.T) {
 	srv.syncPluginsOnce(ctx, pending)
 	if again, _ := srv.plugins.rt.Plugin("shortcode-demo"); again != p {
 		t.Fatal("reloaded although nothing changed")
+	}
+}
+
+// Activating, replacing or deleting a plugin takes seconds on a small server (its code is compiled),
+// and its row and the runtime differ meanwhile: the sync loop must not undo the change halfway.
+func TestPluginSyncLeavesChangesInProgressAlone(t *testing.T) {
+	ts, c, srv := testServerBuilderOff(t)
+	installAndLogin(t, ts, c)
+	installDemo(t, srv)
+	ctx := context.Background()
+	const slug = "shortcode-demo"
+	pending := map[string]string{}
+	// during runs change while the sync loop ticks far more often than it ever does.
+	during := func(name string, change func() error) {
+		t.Helper()
+		done := make(chan error, 1)
+		go func() { done <- change() }()
+		for ticks := 0; ; ticks++ {
+			select {
+			case err := <-done:
+				if err != nil {
+					t.Fatalf("%s: %v", name, err)
+				}
+				if ticks < 2 {
+					t.Errorf("%s: the sync loop ran %d times meanwhile, want 2 or more", name, ticks)
+				}
+				return
+			default:
+				srv.syncPluginsOnce(ctx, pending)
+				time.Sleep(5 * time.Millisecond)
+			}
+		}
+	}
+	running := func(name, version string) {
+		t.Helper()
+		if p, ok := srv.plugins.rt.Plugin(slug); !ok || p.Manifest().Version != version {
+			t.Errorf("%s: version %s is not running", name, version)
+		}
+		var reason string
+		if err := srv.store.Pool.QueryRow(ctx, `SELECT disabled_reason FROM plugins WHERE slug = $1 AND status = 'active'`, slug).Scan(&reason); err != nil || reason != "" {
+			t.Errorf("%s: row after the change: reason %q, %v", name, reason, err)
+		}
+	}
+	pass, _ := mcpTestAgent(t, ts.URL, c, "Plugins full", nil)
+	call := func(action string) func() error {
+		return func() error {
+			if code, out := fscCall(t, ts.URL, pass, http.MethodPost, "/pursae/v1/plugins/"+slug+"/"+action, map[string]any{}); code != http.StatusOK {
+				return fmt.Errorf("%d %v", code, out)
+			}
+			return nil
+		}
+	}
+	if err := call("deactivate")(); err != nil {
+		t.Fatal(err)
+	}
+	during("activate", call("activate"))
+	old, ok := srv.plugins.rt.Plugin(slug)
+	if !ok {
+		t.Fatal("not running after the activation")
+	}
+	version := old.Manifest().Version
+	running("activate", version)
+
+	// A new version of the active plugin.
+	data := demoPackage(t)
+	pkg, err := plugins.LoadPackage(bytes.NewReader(data), int64(len(data)), nil, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	manifest := bytes.Replace(pkg.ManifestJSON, []byte(`"`+version+`"`), []byte(`"9.0.0"`), 1)
+	extras := map[string][]byte{}
+	for k, v := range pkg.Assets {
+		extras["assets/"+strings.TrimPrefix(k, "assets/")] = v
+	}
+	var buf bytes.Buffer
+	if err := plugins.WritePackage(&buf, manifest, pkg.Wasm, extras, nil); err != nil {
+		t.Fatal(err)
+	}
+	during("replace", func() error {
+		_, _, err := srv.installAndReload(ctx, buf.Bytes(), pluginSourceUpload, slug, true)
+		return err
+	})
+	running("replace", "9.0.0")
+
+	// Once the change is done the loop follows the database again.
+	if _, err := srv.store.Pool.Exec(ctx, `UPDATE plugins SET status = 'inactive' WHERE slug = $1`, slug); err != nil {
+		t.Fatal(err)
+	}
+	srv.syncPluginsOnce(ctx, pending)
+	srv.syncPluginsOnce(ctx, pending)
+	if _, ok := srv.plugins.rt.Plugin(slug); ok {
+		t.Error("a plugin deactivated on another instance still runs")
 	}
 }
 

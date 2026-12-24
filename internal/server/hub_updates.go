@@ -235,6 +235,7 @@ func (s *Server) hubUpdatePlugin(ctx context.Context, slug string) (*plugins.Man
 			return nil, err
 		}
 	}
+	defer s.plugins.changing(slug)()
 	active := status == "active"
 	if active && s.plugins.rt != nil {
 		_ = s.plugins.rt.Unload(ctx, slug)

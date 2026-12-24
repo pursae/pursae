@@ -280,6 +280,52 @@ func TestAPIMailersCcBccAttachments(t *testing.T) {
 	}
 }
 
+// The one-click way out of a digest goes with every provider that takes extra headers, beside the headers
+// already used for Reply-To and Cc; the others get no field they could refuse.
+func TestAPIMailersUnsubscribe(t *testing.T) {
+	const link = "https://example.test/forum/unsubscribe/?u=5&k=abc"
+	want := map[string]string{
+		"sendlayer":    `"Headers":{"List-Unsubscribe":"<` + link + `>","List-Unsubscribe-Post":"List-Unsubscribe=One-Click"}`,
+		"sendgrid":     `"headers":{"List-Unsubscribe":"<` + link + `>","List-Unsubscribe-Post":"List-Unsubscribe=One-Click"}`,
+		"resend":       `"headers":{"List-Unsubscribe":"<` + link + `>","List-Unsubscribe-Post":"List-Unsubscribe=One-Click"}`,
+		"elasticemail": `"Headers":{"List-Unsubscribe":"<` + link + `>","List-Unsubscribe-Post":"List-Unsubscribe=One-Click"}`,
+		"sparkpost":    `"headers":{"CC":"cc@example.test","List-Unsubscribe":"<` + link + `>","List-Unsubscribe-Post":"List-Unsubscribe=One-Click"}`,
+		"mandrill":     `"headers":{"List-Unsubscribe":"<` + link + `>","List-Unsubscribe-Post":"List-Unsubscribe=One-Click","Reply-To":"reply@example.test"}`,
+		"postmark":     `"Headers":[{"Name":"List-Unsubscribe","Value":"<` + link + `>"},{"Name":"List-Unsubscribe-Post","Value":"List-Unsubscribe=One-Click"}]`,
+		"smtp2go":      `"custom_headers":[{"header":"Reply-To","value":"reply@example.test"},{"header":"List-Unsubscribe","value":"<` + link + `>"},{"header":"List-Unsubscribe-Post","value":"List-Unsubscribe=One-Click"}]`,
+		"mailgun":      url.Values{"h:List-Unsubscribe": {"<" + link + ">"}}.Encode(),
+	}
+	opts := map[string]string{"api_key": "k", "secret_key": "s", "domain": "d", "channel": "c", "server_api_token": "k", "client_id": "a", "client_secret": "s", "region": "eu-west-1",
+		"access_token": "t", "account_id": "1"}
+	for _, m := range mail.APIMailers {
+		send := func(unsub string) string {
+			var body string
+			ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				b, _ := io.ReadAll(r.Body)
+				body = string(b)
+				_, _ = w.Write([]byte(map[string]string{"mailjet": `{"Messages":[{"Status":"success"}]}`, "mandrill": `[{"status":"sent"}]`}[m]))
+			}))
+			defer ts.Close()
+			if _, err := (&mail.API{Mailer: m, Opts: opts, Base: ts.URL}).Send(context.Background(), mail.Email{FromEmail: "f@example.test", To: []string{"t@example.test"},
+				Cc: []string{"cc@example.test"}, ReplyTo: "reply@example.test", Subject: "s", Text: "t", Unsubscribe: unsub, Raw: []byte("From: x\r\n\r\nHi")}); err != nil {
+				t.Errorf("%s: %v", m, err)
+			}
+			return body
+		}
+		body := send(link)
+		if w := want[m]; w != "" && !strings.Contains(body, w) {
+			t.Errorf("%s lacks %s:\n%s", m, w, body)
+		} else if w == "" && strings.Contains(body, "Unsubscribe") {
+			t.Errorf("%s got a header field it may refuse:\n%s", m, body)
+		}
+		for _, bad := range []string{"", "https://example.test/\r\nBcc: x@example.test", "javascript:alert(1)"} {
+			if body := send(bad); strings.Contains(body, "Unsubscribe") {
+				t.Errorf("%s sent a header for %q:\n%s", m, bad, body)
+			}
+		}
+	}
+}
+
 func TestAPIErrors(t *testing.T) {
 	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if strings.Contains(r.URL.Path, "mandrill") || strings.HasSuffix(r.URL.Path, "send.json") {
