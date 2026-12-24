@@ -402,7 +402,7 @@ func forumPrivacyExporter(ctx context.Context, s *Server, email string) []export
 // forumPrivacyEraseMeta are the users.meta keys the forum eraser removes: what the member set up or
 // was given in the forum. The sign-in keys (linked Google account, verified address, confirmation
 // state) stay with the account, which still signs in with them.
-var forumPrivacyEraseMeta = []string{forumUMetaDraft, forumUMetaRules, forumUMetaDigest, forumUMetaBadges, forumUMetaAvatar}
+var forumPrivacyEraseMeta = []string{forumUMetaDraft, forumUMetaRules, forumUMetaDigest, forumUMetaDigestWk, forumUMetaBadges, forumUMetaAvatar}
 
 // forumPrivacySignInMeta are the users.meta keys of the account's forum sign-in, kept by the eraser.
 var forumPrivacySignInMeta = []string{forumUMetaGoogleSub, forumUMetaGoogleEmail, forumUMetaEmailVerified}

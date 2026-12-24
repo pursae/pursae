@@ -689,7 +689,7 @@ func (s *Server) msSendVia(ctx context.Context, o *msOptions, conn *msConn, base
 	}
 	api := &gomail.API{Mailer: conn.Mailer, Opts: opts, Client: msHTTP, Base: msTestBase, Debug: debug}
 	res.MessageID, res.Err = api.Send(ctx, gomail.Email{FromName: from.Name, FromEmail: from.Address, To: msg.To, Cc: msg.Cc, Bcc: msg.Bcc,
-		ReplyTo: msg.ReplyTo, Subject: msg.Subject, Text: msg.Body, HTML: msg.HTML, Attachments: msg.Attachments, Raw: raw})
+		ReplyTo: msg.ReplyTo, Subject: msg.Subject, Text: msg.Body, HTML: msg.HTML, Attachments: msg.Attachments, Unsubscribe: msg.Unsubscribe, Raw: raw})
 	return res
 }
 

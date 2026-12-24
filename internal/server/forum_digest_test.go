@@ -196,6 +196,59 @@ func TestForumDigestWaitsForMail(t *testing.T) {
 	}
 }
 
+// A run that stops in the middle of a page of members (a restart) goes on with the rest of them: nobody is
+// left out and nobody gets two.
+func TestForumDigestCutShort(t *testing.T) {
+	fx := forumFrontStart(t, false)
+	srv, ctx := fx.srv, fx.ctx
+	srv.cfg.SMTPHost = "smtp.example.test"
+	monday := time.Date(2026, 11, 9, forumDigestHour, 30, 0, 0, srv.loc())
+	logins := []string{"ada", "ben", "cem", "deb"}
+	ids := map[string]int64{}
+	for _, l := range logins {
+		_, ids[l] = fx.member(t, l, "forum_participant")
+		if err := srv.forumSetUserMeta(ctx, ids[l], map[string]any{forumUMetaDigest: true}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := srv.forumCreateTopic(ctx, forumNewTopic{ForumID: fx.forum.ID, AuthorID: 1, Title: "News", Content: "<p>x</p>", At: monday.AddDate(0, 0, -1)}); err != nil {
+		t.Fatal(err)
+	}
+	if err := srv.forumWeeklyDigest(ctx, monday.AddDate(0, 0, -7)); err != nil { // starts the clock
+		t.Fatal(err)
+	}
+	// What a run leaves that stopped after its second member: both marked and written to, no progress saved.
+	week := monday.Format("2006-01-02")
+	topics, err := srv.forumDigestPick(ctx, monday.AddDate(0, 0, -7), monday)
+	if err != nil || len(topics) != 1 {
+		t.Fatalf("topics: %v %v", topics, err)
+	}
+	for _, l := range logins[:2] {
+		if mine, err := srv.forumDigestClaim(ctx, ids[l], week); err != nil || !mine {
+			t.Fatalf("claim: %v %v", mine, err)
+		}
+		u, err := srv.store.UserByID(ctx, ids[l])
+		if err != nil {
+			t.Fatal(err)
+		}
+		srv.forumDigestSend(ctx, u, topics)
+	}
+	for _, at := range []time.Time{monday.Add(time.Hour), monday.Add(2 * time.Hour)} {
+		if err := srv.forumWeeklyDigest(ctx, at); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, l := range logins {
+		if n, _, _, _ := forumMailTo(t, srv, "forum_digest", l+"@example.test"); n != 1 {
+			t.Errorf("%s got %d digests, want 1", l, n)
+		}
+	}
+	// A new week starts from the beginning.
+	if mine, err := srv.forumDigestClaim(ctx, ids["ada"], monday.AddDate(0, 0, 7).Format("2006-01-02")); err != nil || !mine {
+		t.Errorf("next week: %v %v", mine, err)
+	}
+}
+
 // Held and reported posts reach the moderators: a number in the menu, a row on the overview, and one mail
 // for everything that came in, not one for each post.
 func TestForumModeratorsHear(t *testing.T) {

@@ -16,6 +16,11 @@ under a new `## [x.y.z] - YYYY-MM-DD` heading, which `tools/release.sh` publishe
   whole order also paid the fee, and a free order cost the fee alone.
 - Store API: the pre-information form and the sales contract in the answer to `PUT /checkout` have the invoice fields
   the customer just sent. (The order had them already.)
+- Forum: a weekly digest run that was cut short (a restart) left out up to 200 members. It now goes on with the next
+  member, and still never writes to one twice.
+- Forum: the one-click unsubscribe button of mail programs also works when the site sends through SendLayer, Mailgun,
+  SendGrid, Postmark, SparkPost, Elastic Email, Resend, SMTP2GO or Mandrill. With Brevo, MailerSend, Zoho Mail,
+  SMTP.com and Mailjet the link in the e-mail stays the way out.
 
 ## [0.9.0] - 2026-12-23
 
