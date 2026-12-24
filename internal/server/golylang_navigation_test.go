@@ -43,7 +43,7 @@ func TestNavigationMenuPerLanguage(t *testing.T) {
 		_, body, _ = strings.Cut(body, "<main")
 		body, _, _ = strings.Cut(body, "</main>")
 		var out []string
-		for _, l := range []string{"Mainitem", "Turkishitem", "Draftitem"} {
+		for _, l := range []string{"Mainitem", "Turkishitem", "Draftitem", "Footeritem"} {
 			if strings.Contains(body, ">"+l+"<") {
 				out = append(out, l)
 			}
@@ -133,6 +133,17 @@ func TestNavigationMenuPerLanguage(t *testing.T) {
 	if _, page, _ := get(t, c, settings); !strings.Contains(page, `name="`+field+`"`) {
 		t.Error("the choice of the default language is not listed")
 	}
+	// Each menu is the other's choice now, and an older menu is no reason to show that one.
+	footer := menu("Footer", "Footeritem", "publish")
+	exec(`UPDATE posts SET published_at = now() + interval '-2 hours' WHERE id = $1`, footer)
+	o.NavBlocks[itoa64(trMenu)] = map[string]int64{"en": main}
+	if err := srv.pllSaveOpts(ctx, o); err != nil {
+		t.Fatal(err)
+	}
+	check("menus of each other, English", en, "", "Mainitem")
+	check("menus of each other, Turkish", tr, "", "Turkishitem")
+	delete(o.NavBlocks, itoa64(trMenu))
+	exec(`DELETE FROM posts WHERE id = $1`, footer)
 	o.DefaultLang = "en"
 	if err := srv.pllSaveOpts(ctx, o); err != nil {
 		t.Fatal(err)

@@ -85,7 +85,7 @@ func TestSEOGoLinkIndexFollowsSaves(t *testing.T) {
 	check("draft", map[int64]int{target.ID: 0})
 
 	// A request that ends while the posts are read leaves no half index behind.
-	srv.seogoLinkChanged(from.ID)
+	srv.seogoLinkChanged(from.ID, from.Type)
 	gone, cancel := context.WithCancel(ctx)
 	cancel()
 	if rows := srv.seogoLinkRows(gone, false); rows != nil {
@@ -136,6 +136,23 @@ func TestSEOGoLinkIndexFollowsSaves(t *testing.T) {
 	hidden.Slug = "hidden"
 	save(hidden)
 	check("draft parent renamed", map[int64]int{leaf.ID: 1})
+
+	// Its child pages move up when it is deleted for good.
+	from.Content = `<a href="/leaf/">a</a>`
+	save(from)
+	check("linked to the later address", map[int64]int{leaf.ID: 0})
+	if err := srv.store.DeletePost(ctx, hidden.ID); err != nil {
+		t.Fatal(err)
+	}
+	srv.purgePostAgain(ctx, hidden)
+	check("draft parent deleted", map[int64]int{leaf.ID: 1})
+
+	// Many posts at once, without a note for each.
+	if _, err := srv.store.Pool.Exec(ctx, `UPDATE posts SET status = 'draft' WHERE id = $1`, from.ID); err != nil {
+		t.Fatal(err)
+	}
+	srv.seogoLinkForget()
+	check("everything changed", map[int64]int{leaf.ID: 0})
 }
 
 // endedContext is the context of a request that ended just now: nothing waits for it any more.

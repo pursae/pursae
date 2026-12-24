@@ -555,6 +555,7 @@ func (s *Server) pllDeleteLanguageWith(ctx context.Context, l *pllLanguage, mode
 	s.pllFlush()
 	s.pllFlushStrings() // its string translations went with it (ON DELETE CASCADE)
 	s.pllMediaLangsForget()
+	s.seogoLinkForget() // its posts went to the Trash, became drafts or got other addresses
 	o := s.pllOpts()
 	delete(o.Domains, l.Slug)
 	for _, locs := range o.NavMenus {

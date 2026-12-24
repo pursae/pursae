@@ -743,6 +743,9 @@ func (s *Server) siteHosts(ctx context.Context) []string {
 			continue
 		}
 		host := strings.ToLower(u.Hostname())
+		if ascii, err := cspIDNA.ToASCII(host); err == nil {
+			host = ascii // müller.example is xn--mller-kva.example to other sites
+		}
 		twin, www := strings.CutPrefix(host, "www.")
 		if !www {
 			twin = "www." + host

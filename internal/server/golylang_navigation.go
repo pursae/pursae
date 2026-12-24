@@ -116,7 +116,8 @@ func (s *Server) pllNavFromForm(c *gin.Context, o pllOptions) (map[string]map[st
 	return out, nil
 }
 
-// pllNavTranslations are the menus that stand for another, published one in some language.
+// pllNavTranslations are the menus that stand for another, published one in some language. Two menus that
+// stand for each other (the default language was changed) are both originals.
 func (s *Server) pllNavTranslations(ctx context.Context) []int64 {
 	if !s.golylangOn() {
 		return nil
@@ -132,7 +133,8 @@ func (s *Server) pllNavTranslations(ctx context.Context) []int64 {
 	var out []int64
 	for _, id := range published {
 		for _, own := range navs[itoa64(id)] {
-			if own != id && !slices.Contains(out, own) {
+			back := slices.Contains(slices.Collect(maps.Values(navs[itoa64(own)])), id)
+			if own != id && !back && !slices.Contains(out, own) {
 				out = append(out, own)
 			}
 		}

@@ -241,3 +241,18 @@ func TestGooikeScanFindsPlayers(t *testing.T) {
 		}
 	}
 }
+
+func TestSiteHosts(t *testing.T) {
+	for home, want := range map[string]string{
+		"https://shop.example":        "shop.example www.shop.example",
+		"https://www.Shop.example/a":  "www.shop.example shop.example",
+		"https://müller-shop.example": "xn--mller-shop-9db.example www.xn--mller-shop-9db.example",
+		"http://localhost:8080":       "localhost",
+		"http://192.168.1.5:8080":     "192.168.1.5",
+	} {
+		s := &Server{settings: settings.New(nil), cfg: config.Config{SiteURL: home}}
+		if got := strings.Join(s.siteHosts(context.Background()), " "); got != want {
+			t.Errorf("%s: %q, want %q", home, got, want)
+		}
+	}
+}

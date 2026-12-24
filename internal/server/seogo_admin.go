@@ -468,7 +468,8 @@ type seogoLinkIndex struct {
 	reads int // how many times posts changed
 
 	changedMu sync.Mutex
-	changed   map[int64]bool
+	changed   map[int64]bool // post id > its address is part of the addresses of its child pages
+	forget    bool           // read all posts again
 }
 
 const (
@@ -478,9 +479,10 @@ const (
 
 var seogoLinkSeed = maphash.MakeSeed()
 
-// seogoLinkChanged notes that a post was saved, trashed or deleted. purgePost calls it, which every change
-// of a post ends with: noted before the change, a list loaded in between would read the post as it was.
-func (s *Server) seogoLinkChanged(id int64) {
+// seogoLinkChanged notes that a post was saved, trashed or deleted. purgePost and gooPurgeProduct call it,
+// which changes of a single post end with: noted before the change, a list loaded in between would read
+// the post as it was.
+func (s *Server) seogoLinkChanged(id int64, typ string) {
 	x := &s.seogoLinks
 	x.changedMu.Lock()
 	defer x.changedMu.Unlock()
@@ -488,8 +490,16 @@ func (s *Server) seogoLinkChanged(id int64) {
 		x.changed = map[int64]bool{}
 	}
 	if len(x.changed) <= seogoLinkChunk { // with more, all posts are read again
-		x.changed[id] = true
+		x.changed[id] = typ == "page" || siteTypeHierarchical(typ)
 	}
+}
+
+// seogoLinkForget notes that many posts changed at once (a deleted language, removed demo content).
+func (s *Server) seogoLinkForget() {
+	x := &s.seogoLinks
+	x.changedMu.Lock()
+	defer x.changedMu.Unlock()
+	x.forget = true
 }
 
 // seogoLinkRows is the link counter's row of every published post by ID, in every language. fresh reads all
@@ -502,10 +512,10 @@ func (s *Server) seogoLinkRows(ctx context.Context, fresh bool) map[int64]seogoL
 	x.mu.Lock()
 	defer x.mu.Unlock()
 	x.changedMu.Lock()
-	changed := x.changed
-	x.changed = nil
+	changed, forget := x.changed, x.forget
+	x.changed, x.forget = nil, false
 	x.changedMu.Unlock()
-	all := x.posts == nil || time.Since(x.at) >= seogoLinkIndexTTL || len(changed) > seogoLinkChunk
+	all := forget || x.posts == nil || time.Since(x.at) >= seogoLinkIndexTTL || len(changed) > seogoLinkChunk
 	if !all && len(changed) == 0 {
 		return x.rows
 	}
@@ -513,19 +523,24 @@ func (s *Server) seogoLinkRows(ctx context.Context, fresh bool) map[int64]seogoL
 	if !all {
 		ids := slices.Sorted(maps.Keys(changed))
 		got, err := s.seogoLinkPosts(ctx, ids, types)
-		var hidden []int64 // not listed, before and now: a draft, or an unpublished page with published child pages
+		var hidden []int64 // pages not listed, before and now: their child pages can be published
 		for _, id := range ids {
-			if x.posts[id] == nil && got[id] == nil {
+			if changed[id] && x.posts[id] == nil && got[id] == nil {
 				hidden = append(hidden, id)
 			}
 		}
 		if err == nil && len(hidden) > 0 {
-			err = s.store.Pool.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM posts WHERE parent_id = ANY($1) AND type = ANY($2))`, hidden, types).Scan(&all)
+			// The child pages of a deleted one have moved up already, so it is enough that it is gone.
+			err = s.store.Pool.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM posts WHERE parent_id = ANY($1) AND type = ANY($2))
+				OR (SELECT count(*) FROM posts WHERE id = ANY($1)) < $3`, hidden, types, len(hidden)).Scan(&all)
 		}
 		if err != nil {
-			for _, id := range ids { // for the next request
-				s.seogoLinkChanged(id)
+			x.changedMu.Lock() // for the next request
+			if x.changed == nil {
+				x.changed = map[int64]bool{}
 			}
+			maps.Copy(x.changed, changed)
+			x.changedMu.Unlock()
 			return nil
 		}
 		x.reads++

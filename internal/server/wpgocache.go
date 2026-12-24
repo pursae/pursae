@@ -343,7 +343,7 @@ func (s *Server) addRenderedCacheDeps(c *gin.Context) {
 func (s *Server) purgePost(ctx context.Context, p *store.Post) {
 	s.seogoRT().llms.clear() // kept without page caching too (seogo_llms.go)
 	if p != nil {
-		s.seogoLinkChanged(p.ID)
+		s.seogoLinkChanged(p.ID, p.Type)
 		s.gocdnPurgePostPages(ctx, p) // CDNs that cache HTML (gocdn_housekeeping.go)
 	}
 	c := s.currentCache()
