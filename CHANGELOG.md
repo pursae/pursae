@@ -10,6 +10,13 @@ under a new `## [x.y.z] - YYYY-MM-DD` heading, which `tools/release.sh` publishe
 
 ## [Unreleased]
 
+### Fixed
+
+- Cash on delivery: the fee is not charged when nothing is left to collect at the door. A gift card that covered the
+  whole order also paid the fee, and a free order cost the fee alone.
+- Store API: the pre-information form and the sales contract in the answer to `PUT /checkout` have the invoice fields
+  the customer just sent. (The order had them already.)
+
 ## [0.9.0] - 2026-12-23
 
 ### Added

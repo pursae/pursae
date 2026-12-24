@@ -239,27 +239,52 @@ func init() {
 
 // gooCODFee adds the fee of Cash on delivery while that method is chosen.
 func gooCODFee(s *Server, ctx context.Context, cart *gooCart) {
-	if cart.sess == nil {
+	if cart.sess == nil || cart.noCODFee {
 		return
 	}
-	chosen, form := cart.sess.Data.ChosenPayment, gooPayInstForm(cart.c)
-	if form != nil {
+	chosen := cart.sess.Data.ChosenPayment
+	if form := gooPayInstForm(cart.c); form != nil {
 		chosen = form.Get("payment_method")
 	}
-	shown := ""
-	if chosen == "cod" && gooPayCartHasGoods(cart) {
-		if gw := s.gooGateway("cod"); gw != nil && gw.Enabled() && gw.Available(s, cart.c, cart) {
-			if v := s.gooParseAmount(s.gooGatewaySetting("cod", "fee")); v != nil && *v > 0 {
-				cart.AddFee(gooCODFeeID, s.gooL10nf(ctx, "Cash on delivery fee"), *v, s.gooGatewaySetting("cod", "fee_taxable") == "yes", "")
-				shown = strconv.FormatFloat(*v, 'f', -1, 64)
-			}
+	if chosen != "cod" || !gooPayCartHasGoods(cart) {
+		return
+	}
+	if gw := s.gooGateway("cod"); gw != nil && gw.Enabled() && gw.Available(s, cart.c, cart) {
+		if v := s.gooParseAmount(s.gooGatewaySetting("cod", "fee")); v != nil && *v > 0 {
+			cart.AddFee(gooCODFeeID, s.gooL10nf(ctx, "Cash on delivery fee"), *v, s.gooGatewaySetting("cod", "fee_taxable") == "yes", "")
 		}
 	}
-	// Any calculation other than the order submission itself is what the customer sees.
-	// (The Store API has no form until its checkout is posted; it shows the fee after PUT /checkout.)
-	if gooTotalsShown(cart) && (form == nil || !cart.c.GetBool(gooStoreAPIKey)) {
-		gooRememberCODFee(cart, shown)
+}
+
+func (cart *gooCart) codFee() *gooFee {
+	for _, f := range cart.Fees {
+		if f.ID == gooCODFeeID {
+			return f
+		}
 	}
+	return nil
+}
+
+// onlyCODFeeLeft reports whether the calculated cart costs nothing without its cash on delivery fee: a
+// gift card, a coupon or a free product paid for everything else. Gift cards are applied after the fee,
+// so a total up to the fee means that they cover the rest.
+func (cart *gooCart) onlyCODFeeLeft() bool {
+	f := cart.codFee()
+	return f != nil && cart.Total <= f.Total+f.Tax+1e-6
+}
+
+// rememberCODFeeShown notes the fee of the totals the customer sees: any calculation other than the order
+// submission itself. (The Store API has no form until its checkout is posted; it shows the fee after
+// PUT /checkout.)
+func (cart *gooCart) rememberCODFeeShown() {
+	if cart.sess == nil || !gooTotalsShown(cart) || gooPayInstForm(cart.c) != nil && cart.c.GetBool(gooStoreAPIKey) {
+		return
+	}
+	shown := ""
+	if f := cart.codFee(); f != nil {
+		shown = strconv.FormatFloat(f.Amount, 'f', -1, 64)
+	}
+	gooRememberCODFee(cart, shown)
 }
 
 func gooRememberCODFee(cart *gooCart, v string) {
@@ -278,10 +303,7 @@ func gooCODFeeCheck(s *Server, ctx context.Context, cart *gooCart, o *gooOrder) 
 	if cart == nil || cart.sess == nil {
 		return nil
 	}
-	for _, f := range cart.Fees {
-		if f.ID != gooCODFeeID {
-			continue
-		}
+	if f := cart.codFee(); f != nil {
 		v := strconv.FormatFloat(f.Amount, 'f', -1, 64)
 		if shown, _ := cart.sess.Data.Extra[gooCODShownKey].(string); shown != v {
 			gooRememberCODFee(cart, v)

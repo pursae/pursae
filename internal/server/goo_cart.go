@@ -99,6 +99,7 @@ type gooCart struct {
 	ShippingTaxes                      map[int64]float64
 	SurchargeBase                      float64 // the total before payment surcharges (gooCartSurchargeHooks)
 
+	noCODFee    bool // Calculate: the cart has nothing to collect at the door
 	TaxLocation gooLocation
 	rateCache   map[string][]gooTaxRate // tax rates looked up by Calculate, reused for the request
 	errors      []string                // validation messages produced while loading (removed items, coupons)
@@ -737,8 +738,19 @@ func (cart *gooCart) taxLocation() gooLocation {
 	return loc
 }
 
-// Calculate is WC_Cart::calculate_totals().
+// Calculate is WC_Cart::calculate_totals(). A cash on delivery fee that would be the only thing left to
+// collect is taken out again: the totals are calculated once more without it.
 func (cart *gooCart) Calculate() {
+	cart.noCODFee = false
+	cart.calculateTotals()
+	if cart.onlyCODFeeLeft() {
+		cart.noCODFee = true
+		cart.calculateTotals()
+	}
+	cart.rememberCODFeeShown()
+}
+
+func (cart *gooCart) calculateTotals() {
 	s := cart.s
 	ctx := cart.c.Request.Context()
 	dp := s.gooDecimals()
