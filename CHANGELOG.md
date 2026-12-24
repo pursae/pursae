@@ -10,6 +10,8 @@ under a new `## [x.y.z] - YYYY-MM-DD` heading, which `tools/release.sh` publishe
 
 ## [Unreleased]
 
+## [0.9.2] - 2026-12-24
+
 ### Added
 
 - Languages: a Navigation block can show another menu in each language (Languages › Settings › Navigation menus).
