@@ -268,7 +268,7 @@ func (s *Server) wbRESTThemes(c *gin.Context, r *restRequest) {
 			card.Error = perr.Error()
 		} else if pack != nil {
 			for _, t := range pack.Templates {
-				card.Templates = append(card.Templates, wbThemeCardPart{Key: t.Key, Type: t.Type, Label: webbuilder.TemplateTypeLabels[webbuilder.TemplateType(t.Type)]})
+				card.Templates = append(card.Templates, wbThemeCardPart{Key: t.Key, Type: t.Type, Label: s.wbTemplateTypeLabel(c, webbuilder.TemplateType(t.Type))})
 			}
 			for _, p := range pack.Pages {
 				card.Pages = append(card.Pages, wbThemeCardPart{Key: p.Key, Label: p.Title})

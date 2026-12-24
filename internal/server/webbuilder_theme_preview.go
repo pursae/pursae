@@ -55,7 +55,7 @@ func (s *Server) wbRESTThemePreview(c *gin.Context, r *restRequest) {
 		resp.Parts = append(resp.Parts, wbThemePreviewPart{Key: key, Type: typ, Label: label, Doc: res.JSON})
 	}
 	for _, t := range pack.Templates {
-		add(t.Key, t.Type, webbuilder.TemplateTypeLabels[webbuilder.TemplateType(t.Type)], t.Doc)
+		add(t.Key, t.Type, s.wbTemplateTypeLabel(c, webbuilder.TemplateType(t.Type)), t.Doc)
 	}
 	for _, p := range pack.Pages {
 		add(p.Key, "page", p.Title, p.Doc)

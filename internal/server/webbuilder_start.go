@@ -313,12 +313,12 @@ func (s *Server) wbSiteParts(c *gin.Context) []webbuilder.SitePart {
 		}
 		if layout != nil && (pt.Type == webbuilder.TemplateHeader || pt.Type == webbuilder.TemplateFooter) {
 			if pt.Type == webbuilder.TemplateHeader {
-				out = append(out, webbuilder.SitePart{Type: webbuilder.TemplateLayout, Label: webbuilder.TemplateTypeLabels[webbuilder.TemplateLayout],
+				out = append(out, webbuilder.SitePart{Type: webbuilder.TemplateLayout, Label: s.wbTemplateTypeLabel(c, webbuilder.TemplateLayout),
 					Status: webbuilder.SitePartReady, ID: layout.ID, Edit: lb.HomeURL(wbEditURL(layout.ID))})
 			}
 			continue
 		}
-		label := webbuilder.TemplateTypeLabels[pt.Type]
+		label := s.wbTemplateTypeLabel(c, pt.Type) // also the title of the template it creates
 		q := url.Values{"page": {webbuilder.ThemeBuilderPage}, "action": {"create"}, "type": {string(pt.Type)},
 			"starter": {string(pt.Starter)}, "title": {label}, "_wpnonce": {nonce}}
 		part := webbuilder.SitePart{Type: pt.Type, Label: label, Status: webbuilder.SitePartMissing,

@@ -10296,5 +10296,11 @@
  "title and content are required.": "Başlık ve içerik zorunludur.",
  "Changing the administration email address needs an application password with full access.": "Yönetici e-posta adresini değiştirmek için tam erişimli bir uygulama parolası gerekir.",
  "Built-in plugins cannot be deleted; deactivate them instead.": "Yerleşik eklentiler silinemez, bunun yerine devre dışı bırakın.",
- "A content type or component with this ID already exists.": "Bu kimlikte bir içerik türü ya da bileşen zaten var."
+ "A content type or component with this ID already exists.": "Bu kimlikte bir içerik türü ya da bileşen zaten var.",
+ "Front Page": "Ana sayfa",
+ "Popup": "Açılır pencere",
+ "Search Results": "Arama sonuçları",
+ "Single Page": "Tek sayfa",
+ "Single Post": "Tek yazı",
+ "Single Product": "Tek ürün"
 }

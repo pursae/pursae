@@ -26,6 +26,10 @@ under a new `## [x.y.z] - YYYY-MM-DD` heading, which `tools/release.sh` publishe
 - REST API: error messages follow the reader's language, so the block editor, the Web Builder and the shop's cart no
   longer show English errors on a Turkish site. Programs that sign in with an application password, OAuth or a store
   key still get English unless they add `?_locale=user`; error codes are the same for everyone.
+- Web Builder on phones: the top bar has the page switcher and the edit history, and shows when a save failed. Between
+  768 and 1023 pixels the page switcher is there too.
+- Web Builder: the page switcher and the theme library name pages, posts and template types in the user's language, and
+  a template made from "Site parts" gets a title in that language.
 
 ## [0.9.0] - 2026-12-23
 

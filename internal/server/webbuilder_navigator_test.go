@@ -62,6 +62,23 @@ func TestWBNavigator(t *testing.T) {
 		}
 	}
 
+	// On a Turkish site the names of the types are Turkish.
+	if err := srv.settings.Set(t.Context(), map[string]any{"WPLANG": "tr_TR"}); err != nil {
+		t.Fatal(err)
+	}
+	_, v, _ = admin.do(http.MethodGet, "/web-builder/v2/navigator", nil, nil)
+	if ts = rows(v, "templates"); len(ts) != 1 || ts[0]["typeLabel"] != "Üst bilgi" {
+		t.Errorf("template row on a Turkish site %v", ts)
+	}
+	for _, r := range rows(v, "posts") {
+		if want := map[any]string{"page": "Sayfalar", "post": "Yazılar"}[r["postType"]]; r["typeLabel"] != want {
+			t.Errorf("post row on a Turkish site %v, want %q", r, want)
+		}
+	}
+	if err := srv.settings.Set(t.Context(), map[string]any{"WPLANG": ""}); err != nil {
+		t.Fatal(err)
+	}
+
 	// Editor: no templates, every page.
 	ed := wbrUser(t, srv, base, "nav-editor", "editor")
 	code, v, _ = ed.do(http.MethodGet, "/web-builder/v2/navigator", nil, nil)

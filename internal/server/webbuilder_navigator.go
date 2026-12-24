@@ -9,6 +9,11 @@ import (
 	"wpgo/internal/webbuilder"
 )
 
+// wbTemplateTypeLabel is a template type's name in the user's language.
+func (s *Server) wbTemplateTypeLabel(c *gin.Context, t webbuilder.TemplateType) string {
+	return s.__(c, webbuilder.TemplateTypeLabels[t])
+}
+
 // wbRESTNavigator is GET navigator: the editor's page switcher list. Templates need
 // edit_theme_options; posts are the newest-modified ones of each enabled post type that the user may
 // edit (only their own without edit_others_<type>s), trash and auto-drafts excluded. One query per
@@ -30,7 +35,7 @@ func (s *Server) wbRESTNavigator(c *gin.Context, r *restRequest) {
 		}
 		for _, t := range list {
 			out.Templates = append(out.Templates, webbuilder.NavigatorTemplate{ID: t.ID, Title: t.Title, Type: t.Type,
-				TypeLabel: webbuilder.TemplateTypeLabels[t.Type], Status: t.Status, EditURL: lb.HomeURL(wbEditURL(t.ID)),
+				TypeLabel: s.wbTemplateTypeLabel(c, t.Type), Status: t.Status, EditURL: lb.HomeURL(wbEditURL(t.ID)),
 				Disabled: t.Status != "publish"})
 		}
 	}
@@ -56,9 +61,9 @@ func (s *Server) wbRESTNavigator(c *gin.Context, r *restRequest) {
 			restErr(c, http.StatusInternalServerError, "db_error", "Could not read the posts.")
 			return
 		}
-		label := labels[typ]
-		if label == "" {
-			label = typ
+		label := typ
+		if l := labels[typ]; l != "" {
+			label = s.__(c, l)
 		}
 		for _, p := range posts {
 			if !s.wbEditable(u, p) {
