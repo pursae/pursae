@@ -101,8 +101,9 @@ language packs and Pursae's own translations. A translation entered under Langua
 Links follow the language too. The site title and the logo lead to the home page of the page's language.
 An item of a Navigation block leads to the published translation of its post, page, category or tag, and
 shows that translation's title if its label was the original's title; without a published translation it
-keeps the original. An address typed by hand is changed only when it is the home page or the forum. A
-label typed by hand is translated under Languages › Translations.
+keeps the original. An address typed by hand (`/about/`, with or without a `#part`) works the same way when
+it is the address of a post, page, category or tag of this site, the home page or the forum. A label typed
+by hand is translated under Languages › Translations.
 
 A static front page needs a published translation before a language has its own home page. Until then the
 language's address redirects to the default language with a temporary redirect (302), and the page has no

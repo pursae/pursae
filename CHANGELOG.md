@@ -21,6 +21,8 @@ under a new `## [x.y.z] - YYYY-MM-DD` heading, which `tools/release.sh` publishe
 - Forum: the one-click unsubscribe button of mail programs also works when the site sends through SendLayer, Mailgun,
   SendGrid, Postmark, SparkPost, Elastic Email, Resend, SMTP2GO or Mandrill. With Brevo, MailerSend, Zoho Mail,
   SMTP.com and Mailjet the link in the e-mail stays the way out.
+- Languages: an address typed by hand into a Navigation block leads to the published translation of the post, page,
+  category or tag it belongs to. Only links picked from the list did.
 
 ## [0.9.0] - 2026-12-23
 

@@ -711,6 +711,8 @@ func navItemURL(ctx context.Context, rc *renderCtx, b *blocks.Block, n navTarget
 		return rc.lb.Permalink(n.post), true
 	case n.term != nil:
 		return rc.lb.TermLink(n.term), true
+	case n.url != "":
+		return n.url, true
 	}
 	link, ok := b.Attrs["url"].(string)
 	if ok && link != "" {
