@@ -483,13 +483,19 @@ type embedProvider struct {
 	player func(u *url.URL) string
 	ratio  float64 // height / width; 0 = the fixed height
 	height int
+	width  int  // the player is no wider (a post of a social network); 0 = the content's width
+	parent bool // the player wants to know the site it is on (Twitch's parent parameter)
 }
 
 var (
-	embedIDRe    = regexp.MustCompile(`^[A-Za-z0-9_-]{6,64}$`)
-	embedDigits  = regexp.MustCompile(`^\d{4,20}$`)
-	embedHexRe   = regexp.MustCompile(`^[0-9a-f]{6,20}$`)
-	embedStartRe = regexp.MustCompile(`^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s?)?$`)
+	embedIDRe   = regexp.MustCompile(`^[A-Za-z0-9_-]{6,64}$`)
+	embedDigits = regexp.MustCompile(`^\d{4,20}$`)
+	embedHexRe  = regexp.MustCompile(`^[0-9a-f]{6,20}$`)
+	// A clip's and a channel's name on Twitch, and the addresses of Twitch that look like a channel.
+	embedClipRe      = regexp.MustCompile(`^[A-Za-z0-9_-]{6,100}$`)
+	embedTwitchRe    = regexp.MustCompile(`^[A-Za-z0-9_]{3,25}$`)
+	embedTwitchPages = []string{"directory", "downloads", "jobs", "login", "prime", "search", "settings", "signup", "store", "subscriptions", "turbo", "videos", "wallet"}
+	embedStartRe     = regexp.MustCompile(`^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s?)?$`)
 )
 
 func embedPath(u *url.URL) []string {
@@ -550,9 +556,73 @@ func embedVimeo(u *url.URL) string {
 	return ""
 }
 
+// embedTwitch plays a video, a clip or a channel's live stream.
+func embedTwitch(u *url.URL) string {
+	p := embedPath(u)
+	clip := ""
+	switch {
+	case strings.EqualFold(u.Hostname(), "clips.twitch.tv") && len(p) == 1:
+		clip = p[0]
+	case len(p) == 3 && p[1] == "clip":
+		clip = p[2]
+	case len(p) == 2 && p[0] == "videos" && embedDigits.MatchString(p[1]):
+		return "https://player.twitch.tv/?autoplay=false&video=v" + p[1]
+	case len(p) == 1 && embedTwitchRe.MatchString(p[0]) && !slices.Contains(embedTwitchPages, strings.ToLower(p[0])):
+		return "https://player.twitch.tv/?autoplay=false&channel=" + p[0]
+	}
+	if !embedClipRe.MatchString(clip) {
+		return ""
+	}
+	return "https://clips.twitch.tv/embed?autoplay=false&clip=" + clip
+}
+
+// embedInstagram shows a post, a reel or a video, with or without the account in its address.
+func embedInstagram(u *url.URL) string {
+	p := embedPath(u)
+	if len(p) == 3 {
+		p = p[1:]
+	}
+	if len(p) != 2 || !slices.Contains([]string{"p", "reel", "tv"}, p[0]) || !embedIDRe.MatchString(p[1]) {
+		return ""
+	}
+	return "https://www.instagram.com/" + p[0] + "/" + p[1] + "/embed/"
+}
+
+func embedX(u *url.URL) string {
+	if p := embedPath(u); len(p) >= 3 && p[1] == "status" && embedDigits.MatchString(p[2]) {
+		return "https://platform.twitter.com/embed/Tweet.html?dnt=true&id=" + p[2]
+	}
+	return ""
+}
+
+// embedFacebookVideo plays a video or reel; embedFacebookPost shows a post. Facebook answers with an
+// error in the frame for what is not public.
+func embedFacebookVideo(u *url.URL) string {
+	p := embedPath(u)
+	clean := url.URL{Scheme: "https", Host: "www.facebook.com", Path: u.Path}
+	switch {
+	case len(p) >= 3 && p[1] == "videos" && embedDigits.MatchString(p[len(p)-1]), len(p) == 2 && p[0] == "reel" && embedDigits.MatchString(p[1]):
+	case len(p) == 1 && p[0] == "watch" && embedDigits.MatchString(u.Query().Get("v")):
+		clean.RawQuery = "v=" + u.Query().Get("v")
+	default:
+		return ""
+	}
+	return "https://www.facebook.com/plugins/video.php?show_text=false&href=" + url.QueryEscape(clean.String())
+}
+
+func embedFacebookPost(u *url.URL) string {
+	if p := embedPath(u); len(p) != 3 || p[1] != "posts" {
+		return ""
+	}
+	clean := url.URL{Scheme: "https", Host: "www.facebook.com", Path: u.Path}
+	return "https://www.facebook.com/plugins/post.php?show_text=true&width=500&href=" + url.QueryEscape(clean.String())
+}
+
+// embedProviders are the sites whose addresses become a player, first match wins. Each must be one of
+// gooikeEmbeds, so the consent banner can hold it back.
 var embedProviders = []embedProvider{
-	{"YouTube", []string{"youtube.com", "youtu.be", "youtube-nocookie.com"}, embedYouTube, 9.0 / 16, 0},
-	{"Vimeo", []string{"vimeo.com"}, embedVimeo, 9.0 / 16, 0},
+	{"YouTube", []string{"youtube.com", "youtu.be", "youtube-nocookie.com"}, embedYouTube, 9.0 / 16, 0, 0, false},
+	{"Vimeo", []string{"vimeo.com"}, embedVimeo, 9.0 / 16, 0, 0, false},
 	{"Dailymotion", []string{"dailymotion.com", "dai.ly"}, func(u *url.URL) string {
 		p := embedPath(u)
 		id := ""
@@ -565,13 +635,13 @@ var embedProviders = []embedProvider{
 			return ""
 		}
 		return "https://geo.dailymotion.com/player.html?video=" + id
-	}, 9.0 / 16, 0},
+	}, 9.0 / 16, 0, 0, false},
 	{"TikTok", []string{"tiktok.com"}, func(u *url.URL) string {
 		if p := embedPath(u); len(p) == 3 && p[1] == "video" && embedDigits.MatchString(p[2]) {
 			return "https://www.tiktok.com/embed/v2/" + p[2]
 		}
 		return ""
-	}, 0, 740},
+	}, 0, 740, 0, false},
 	{"Spotify", []string{"open.spotify.com"}, func(u *url.URL) string {
 		p := embedPath(u)
 		if len(p) == 3 && strings.HasPrefix(p[0], "intl-") {
@@ -581,21 +651,32 @@ var embedProviders = []embedProvider{
 			return ""
 		}
 		return "https://open.spotify.com/embed/" + p[0] + "/" + p[1]
-	}, 0, 352},
+	}, 0, 352, 0, false},
 	{"SoundCloud", []string{"soundcloud.com"}, func(u *url.URL) string {
 		if p := embedPath(u); len(p) < 2 {
 			return ""
 		}
 		clean := url.URL{Scheme: "https", Host: "soundcloud.com", Path: u.Path}
 		return "https://w.soundcloud.com/player/?visual=false&show_artwork=true&url=" + url.QueryEscape(clean.String())
-	}, 0, 166},
+	}, 0, 166, 0, false},
+	{"Twitch", []string{"twitch.tv"}, embedTwitch, 9.0 / 16, 0, 0, true},
+	{"Instagram", []string{"instagram.com"}, embedInstagram, 0, 780, 480, false},
+	{"X", []string{"x.com", "twitter.com"}, embedX, 0, 600, 550, false},
+	{"Facebook", []string{"facebook.com"}, embedFacebookVideo, 9.0 / 16, 0, 0, false},
+	{"Facebook", []string{"facebook.com"}, embedFacebookPost, 0, 600, 500, false},
 }
 
 // embedPlayer is the player of a provider's address, "" for an address without one.
 func (s *Server) embedPlayer(ctx context.Context, raw string, width, height int) string {
+	out, _ := s.embedPlayerOf(ctx, raw, width, height)
+	return out
+}
+
+// embedPlayerOf is embedPlayer with the provider's name.
+func (s *Server) embedPlayerOf(ctx context.Context, raw string, width, height int) (player, provider string) {
 	u, err := url.Parse(strings.TrimSpace(raw))
 	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.User != nil {
-		return ""
+		return "", ""
 	}
 	host := strings.ToLower(u.Hostname())
 	for _, p := range embedProviders {
@@ -604,10 +685,20 @@ func (s *Server) embedPlayer(ctx context.Context, raw string, width, height int)
 		}
 		src := p.player(u)
 		if src == "" {
-			return ""
+			continue
+		}
+		if p.parent {
+			home, err := url.Parse(s.links(ctx).HomeURL("/"))
+			if err != nil || home.Hostname() == "" {
+				return "", ""
+			}
+			src += "&parent=" + url.QueryEscape(home.Hostname())
 		}
 		if width <= 0 {
 			width = 640
+		}
+		if p.width > 0 {
+			width = min(width, p.width)
 		}
 		style := "max-width: 100%; border: 0"
 		if p.ratio > 0 {
@@ -623,9 +714,9 @@ func (s *Server) embedPlayer(ctx context.Context, raw string, width, height int)
 			height = p.height
 		}
 		return fmt.Sprintf(`<iframe title="%s" width="%d" height="%d" src="%s" style="%s" loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>`,
-			s.frontEf(ctx, "Embedded content from %s", p.name), width, height, html.EscapeString(src), style)
+			s.frontEf(ctx, "Embedded content from %s", p.name), width, height, html.EscapeString(src), style), p.name
 	}
-	return ""
+	return "", ""
 }
 
 // embedOrLink is a player for u: the provider's, the browser's for a media file, else a link.

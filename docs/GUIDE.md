@@ -424,7 +424,8 @@ first build; make sure Docker has network access. Later builds are cached.
   click" work on the site.
 - **Shortcodes and embeds** — WordPress' `[caption]`, `[gallery]`, `[audio]`, `[video]`, `[playlist]`
   (one player per track) and `[embed]`; an address on a line of its own becomes a player for YouTube,
-  Vimeo, Dailymotion, TikTok, Spotify, SoundCloud and media files, and a link for any other site.
+  Vimeo, Dailymotion, TikTok, Spotify, SoundCloud, Twitch, Instagram, X and Facebook (public posts and
+  videos) and media files, and a link for any other site.
 - **Search** — finds words whatever accents they are typed with ("cicek" finds "çiçek"), the last
   word also as the beginning of a word, and lists titles spelled like the search first. The same
   holds for posts, categories, files, people, products, orders and coupons in the admin.
