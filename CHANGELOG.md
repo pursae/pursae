@@ -10,7 +10,7 @@ under a new `## [x.y.z] - YYYY-MM-DD` heading, which `tools/release.sh` publishe
 
 ## [Unreleased]
 
-## [0.9.2] - 2026-12-24
+## [0.9.2] - 2026-12-25
 
 ### Added
 
@@ -24,6 +24,17 @@ under a new `## [x.y.z] - YYYY-MM-DD` heading, which `tools/release.sh` publishe
   on. All posts are read once, in a fraction of the time, and after a save only the saved post is read again. The
   counts of the filter views come from one query instead of five.
   ([#372](https://github.com/pursae/pursae/issues/372))
+- SQLite: after going back from 0.9.x to an older release (the automatic rollback, "Reinstall version …" or an older
+  program), posts, pages and products can be saved again and an older backup can be restored. The search index of 0.9.0
+  used a function the older releases do not have. PostgreSQL sites were not affected.
+- Backups: a backup of a site with an empty (`null`) setting can be restored. Dismissing a pending change of the
+  administration e-mail address or the Web Builder's update notice, or removing a theme's demo content, left such a
+  setting, and the whole restore stopped at it. Backups made earlier restore too.
+- Languages: with "Detect browser language" on, the home page opens for visitors whose language the static front page is
+  not translated into, or only as a draft. They were sent back and forth without end.
+- Synced patterns: a text with overrides that holds a capital "İ" no longer leaves pieces of the old text on the page,
+  and unusual letters no longer make every page that shows the pattern fail. The same mistake is fixed in link
+  addresses that end in ".php", in the open tracking of e-mails and in plugins that change the page's HTML.
 - Pursae SEO: with a language chosen in the admin bar, incoming links from posts in other languages count too, and a
   page load that was cut short no longer leaves wrong link counts for five minutes.
 

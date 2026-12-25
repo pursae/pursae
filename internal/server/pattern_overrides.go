@@ -120,8 +120,9 @@ func patternOverrideBlock(b *blocks.Block, overrides map[string]any) bool {
 }
 
 var (
-	tagOpenRe = map[string]*regexp.Regexp{}
-	attrRe    = map[string]*regexp.Regexp{}
+	tagOpenRe  = map[string]*regexp.Regexp{}
+	tagCloseRe = map[string]*regexp.Regexp{}
+	attrRe     = map[string]*regexp.Regexp{}
 )
 
 func tagOpen(tag string) *regexp.Regexp { return tagOpenRe[tag] }
@@ -131,6 +132,7 @@ func init() {
 		for _, t := range m {
 			for _, tag := range t.tags {
 				tagOpenRe[tag] = regexp.MustCompile(`(?i)<` + tag + `(?:\s[^>]*)?>`)
+				tagCloseRe[tag] = regexp.MustCompile(`(?i)</` + tag + `\s*>`)
 			}
 			if t.attr != "" {
 				attrRe[t.attr] = regexp.MustCompile(`(?i)(\s)` + t.attr + `\s*=\s*("[^"]*"|'[^']*'|[^\s"'>]+)`)
@@ -150,11 +152,12 @@ func setFirstTagInner(s string, tags []string, inner string) string {
 	if best == nil {
 		return s
 	}
-	closeAt := strings.Index(strings.ToLower(s[best[1]:]), "</"+tag)
-	if closeAt < 0 {
+	// Searched in s itself: a lower-cased copy has other offsets ("İ" gets shorter, "Ⱥ" longer).
+	end := tagCloseRe[tag].FindStringIndex(s[best[1]:])
+	if end == nil {
 		return s
 	}
-	return s[:best[1]] + inner + s[best[1]+closeAt:]
+	return s[:best[1]] + inner + s[best[1]+end[0]:]
 }
 
 // setFirstTagAttr sets attribute attr of the first tag element in s to value (escaped).

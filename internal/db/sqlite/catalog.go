@@ -621,9 +621,9 @@ func (c catalog) insertJSON(ctx context.Context, table string, cols []string, ro
 	if err != nil {
 		return 0, err
 	}
-	types := map[string]string{}
+	types, required := map[string]string{}, map[string]bool{}
 	for _, ci := range info {
-		types[ci.name] = baseType(ci.typ)
+		types[ci.name], required[ci.name] = baseType(ci.typ), ci.notNull
 	}
 	list := make([]string, len(cols))
 	vals := make([]string, len(cols))
@@ -637,8 +637,13 @@ func (c catalog) insertJSON(ctx context.Context, table string, cols []string, ro
 		get := `json_extract(r.value, ` + path + `)`
 		switch typ {
 		case "jsonb", "json":
-			// the value's JSON text; a JSON null is SQL NULL, as jsonb_populate_recordset reads it
-			vals[i] = `CASE json_type(r.value, ` + path + `) WHEN 'null' THEN NULL ELSE r.value -> ` + path + ` END`
+			// the value's JSON text; a JSON null is SQL NULL, as jsonb_populate_recordset reads it, but the
+			// value null in a column that is NOT NULL (db.InsertJSONRows)
+			null := `NULL`
+			if required[col] {
+				null = `'null'`
+			}
+			vals[i] = `CASE json_type(r.value, ` + path + `) WHEN 'null' THEN ` + null + ` ELSE r.value -> ` + path + ` END`
 		case "boolean", "bool":
 			vals[i] = `CASE json_type(r.value, ` + path + `) WHEN 'true' THEN 1 WHEN 'false' THEN 0 WHEN 'null' THEN NULL ELSE ` + get + ` END`
 		case "timestamptz", "timestamp", "timestamp with time zone", "timestamp without time zone":

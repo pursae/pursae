@@ -37,6 +37,28 @@ func TestApplyPatternOverrides(t *testing.T) {
 	}
 }
 
+// The old text goes completely, whatever letters it holds: "İ" is shorter in lower case and "Ⱥ" longer, so a
+// position found in a lower-cased copy left pieces of the text behind, or pointed past its end.
+func TestSetFirstTagInner(t *testing.T) {
+	for _, tc := range []struct {
+		in   string
+		tags []string
+		want string
+	}{
+		{"<p>İstanbul ofisimiz</p>", []string{"p"}, "<p>NEW</p>"},
+		{"\n<h2 class=\"a\">İLETİŞİM BİLGİLERİ</h2>\n", []string{"h1", "h2"}, "\n<h2 class=\"a\">NEW</h2>\n"},
+		{"<p>" + strings.Repeat("Ⱥ", 12) + "</p>", []string{"p"}, "<p>NEW</p>"},
+		{"<P>Old</P >", []string{"p"}, "<P>NEW</P >"},
+		{`<div><a href="/"><abbr>İK</abbr> Old</a></div>`, []string{"a", "button"}, `<div><a href="/">NEW</a></div>`},
+		{"<p>never closed", []string{"p"}, "<p>never closed"},
+		{"<p>a</pre>", []string{"p"}, "<p>a</pre>"},
+	} {
+		if got := setFirstTagInner(tc.in, tc.tags, "NEW"); got != tc.want {
+			t.Errorf("%q: %q, want %q", tc.in, got, tc.want)
+		}
+	}
+}
+
 // A synced pattern instance with overrides shows its own text on the site.
 func TestPatternOverridesOnSite(t *testing.T) {
 	ts, c, srv := testServerBuilderOff(t)

@@ -407,3 +407,44 @@ func TestBmgrPartialRestoreKeepsLinksOnSQLite(t *testing.T) {
 		}
 	}
 }
+
+// TestBmgrRestoreKeepsJSONNull: a setting with the value null (a dismissed notice stores one) is restored as
+// that. It used to stop the whole restore, the database's NOT NULL refusing it.
+func TestBmgrRestoreKeepsJSONNull(t *testing.T) {
+	for name, open := range map[string]func(*testing.T) db.DB{
+		"sqlite":   func(t *testing.T) db.DB { return bmgrTestSQLite(t) },
+		"postgres": bmgrTestPG,
+	} {
+		t.Run(name, func(t *testing.T) {
+			ctx := context.Background()
+			src := open(t)
+			for _, q := range []string{
+				`INSERT INTO settings (key, value) VALUES ('null_setting', 'null'), ('plain_setting', '"x"'), ('nested_null', '{"a": null}')`,
+				`INSERT INTO users (id, login, email, password_hash, nicename, display_name, meta) VALUES (5, 'u', 'u@x.test', 'h', 'u', 'U', 'null')`,
+			} {
+				if _, err := src.Exec(ctx, q); err != nil {
+					t.Fatal(err)
+				}
+			}
+			a := bmgrTestExport(t, src)
+			dst := open(t)
+			bmgrTestRestore(t, dst, a)
+			bmgrTestCompare(t, name, a, bmgrTestExport(t, dst))
+			var value, meta string
+			if err := dst.QueryRow(ctx, `SELECT value::text FROM settings WHERE key = 'null_setting'`).Scan(&value); err != nil || value != "null" {
+				t.Errorf("the setting is %q, %v; want null", value, err)
+			}
+			if err := dst.QueryRow(ctx, `SELECT meta::text FROM users WHERE id = 5`).Scan(&meta); err != nil || meta != "null" {
+				t.Errorf("the user's meta is %q, %v; want null", meta, err)
+			}
+			// The same rows merged into a site that has them, and a column that may be empty stays empty.
+			row := `[{"key": "plain_setting", "value": null}]`
+			if n, err := db.UpsertJSONRows(ctx, dst, "settings", "key", []string{"key", "value"}, row); err != nil || n != 1 {
+				t.Errorf("UpsertJSONRows: %d, %v", n, err)
+			}
+			if err := dst.QueryRow(ctx, `SELECT value::text FROM settings WHERE key = 'plain_setting'`).Scan(&value); err != nil || value != "null" {
+				t.Errorf("the merged setting is %q, %v; want null", value, err)
+			}
+		})
+	}
+}

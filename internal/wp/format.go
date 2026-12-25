@@ -18,6 +18,24 @@ var accentMap = map[rune]string{
 	'đ': "d", 'Đ': "D", 'ł': "l", 'Ł': "L", 'þ': "th", 'Þ': "TH", 'ð': "d", 'Ð': "D",
 }
 
+// LowerASCII lowercases ASCII letters only, so byte offsets match the input: a position found in the
+// strings.ToLower copy of a text is wrong in the text itself as soon as it holds "İ" or "Ⱥ", whose
+// lower-case letters have another length.
+func LowerASCII(s string) string {
+	for i := 0; i < len(s); i++ {
+		if c := s[i]; 'A' <= c && c <= 'Z' {
+			b := []byte(s)
+			for j := i; j < len(b); j++ {
+				if 'A' <= b[j] && b[j] <= 'Z' {
+					b[j] += 'a' - 'A'
+				}
+			}
+			return string(b)
+		}
+	}
+	return s
+}
+
 // RemoveAccents is remove_accents(): maps accented Latin letters to ASCII. Only marks on Latin letters
 // are dropped; other scripts keep theirs (a Devanagari vowel sign or virama is part of the letter).
 func RemoveAccents(s string) string {

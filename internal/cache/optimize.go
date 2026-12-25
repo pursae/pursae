@@ -5,6 +5,8 @@ import (
 	"path"
 	"strconv"
 	"strings"
+
+	"wpgo/internal/wp"
 )
 
 // segment is a slice of the document: either ordinary markup ("normal") or a block
@@ -26,7 +28,7 @@ func Optimize(doc []byte, o OptimizeConfig) []byte {
 		return doc
 	}
 	src := string(doc)
-	lc := asciiLower(src)
+	lc := wp.LowerASCII(src)
 	segs := splitSegments(src, lc)
 
 	var out strings.Builder
@@ -62,7 +64,7 @@ func Optimize(doc []byte, o OptimizeConfig) []byte {
 			if at := findTag(ltext, "head", 0); at >= 0 {
 				if end := tagEnd(text, at); end >= 0 {
 					text = text[:end+1] + originHints(o) + preloadLinks(o.Preload, src) + text[end+1:]
-					ltext = asciiLower(text)
+					ltext = wp.LowerASCII(text)
 					headDone = true
 				}
 			}
@@ -239,7 +241,7 @@ func parseAttrs(tag string) map[string]string {
 		for j < len(tag) && !isSpace(tag[j]) && tag[j] != '=' && tag[j] != '>' && !(tag[j] == '/' && j+1 < len(tag) && tag[j+1] == '>') {
 			j++
 		}
-		name := asciiLower(tag[ns:j])
+		name := wp.LowerASCII(tag[ns:j])
 		for j < len(tag) && isSpace(tag[j]) {
 			j++
 		}
@@ -291,7 +293,7 @@ func insertAttrs(tag string, gt int, extra string) string {
 // tags) lacking a loading attribute. The first skip images of the document stay eager, and the
 // very first one gets fetchpriority="high": it is most likely the LCP image.
 func lazyImages(text string, count *int, skip int) string {
-	lc := asciiLower(text)
+	lc := wp.LowerASCII(text)
 	var b strings.Builder
 	last, from := 0, 0
 	for {
@@ -379,7 +381,7 @@ func deferScript(seg, docLC string, o OptimizeConfig) string {
 	if handle == "" {
 		return seg
 	}
-	if strings.Contains(docLC, asciiLower(handle)+"-js-after") {
+	if strings.Contains(docLC, wp.LowerASCII(handle)+"-js-after") {
 		return seg // an inline script runs right after it and expects it loaded
 	}
 	return insertAttrs(open, gt, " defer") + seg[gt+1:]
@@ -443,7 +445,7 @@ func collapseWhitespace(text string, prevTag, nextTag bool) string {
 // removableComment reports whether an HTML comment can go when minifying: everything except
 // conditional comments and ones marked to stay (<!--noptimize-->, <!--wpgo-keep ...-->).
 func removableComment(c string) bool {
-	lc := asciiLower(c)
+	lc := wp.LowerASCII(c)
 	for _, keep := range []string{"<!--[if", "<![endif]", "<!--<![endif]", "noptimize", "wpgo-keep", "google_ad"} {
 		if strings.Contains(lc, keep) {
 			return false
@@ -463,7 +465,7 @@ func countSpace(s string, i int) int {
 // preloadLinks renders <link rel="preload"> tags, skipping assets already preloaded.
 func preloadLinks(assets []PreloadAsset, doc string) string {
 	var b strings.Builder
-	lcDoc := asciiLower(doc)
+	lcDoc := wp.LowerASCII(doc)
 	for _, a := range assets {
 		if a.Href == "" || (a.IfDocContains != "" && !strings.Contains(doc, a.IfDocContains)) {
 			continue
@@ -490,22 +492,6 @@ func preloadLinks(assets []PreloadAsset, doc string) string {
 }
 
 func isSpace(c byte) bool { return c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '\f' }
-
-// asciiLower lowercases ASCII letters only, so byte offsets match the input.
-func asciiLower(s string) string {
-	for i := 0; i < len(s); i++ {
-		if c := s[i]; 'A' <= c && c <= 'Z' {
-			b := []byte(s)
-			for j := i; j < len(b); j++ {
-				if 'A' <= b[j] && b[j] <= 'Z' {
-					b[j] += 'a' - 'A'
-				}
-			}
-			return string(b)
-		}
-	}
-	return s
-}
 
 // delayScript turns a script that matches a delay pattern into an inert one that the delay loader
 // starts on the first interaction: an external script keeps its URL in data-wpgo-src, an inline one
@@ -576,7 +562,7 @@ func delayLoader(timeout int, strictNonce bool) string {
 }
 
 func injectBeforeBodyEnd(doc, add string) string {
-	if i := strings.LastIndex(asciiLower(doc), "</body>"); i >= 0 {
+	if i := strings.LastIndex(wp.LowerASCII(doc), "</body>"); i >= 0 {
 		return doc[:i] + add + doc[i:]
 	}
 	return doc + add
@@ -602,7 +588,7 @@ func originHints(o OptimizeConfig) string {
 // url() contents are kept as they are; anything unusual leaves the element unchanged.
 func minifyStyle(seg string) string {
 	gt := tagEnd(seg, 0)
-	end := strings.LastIndex(asciiLower(seg), "</style")
+	end := strings.LastIndex(wp.LowerASCII(seg), "</style")
 	if gt < 0 || end <= gt {
 		return seg
 	}

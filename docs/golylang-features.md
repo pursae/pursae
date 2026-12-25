@@ -62,7 +62,7 @@ translation](#machine-translation) with DeepL, Google or an OpenAI-compatible AP
 |---|---|
 | Module list table with Settings, Activate and Deactivate actions, inline configuration rows, Cancel and Save Changes | ✅ |
 | **URL modifications**: `force_lang` 0 (from content) / 1 (directory) / 2 (subdomain) / 3 (domains, with one URL per language), the plain-permalink variant ("from the code in the URL", `?lang=`), "Hide URL language information for default language", "Remove/Keep /language/ in pretty permalinks", domain validation messages | ✅ |
-| **Detect browser language**: Accept-Language with q-values matched on the full tag, then the primary subtag; `Vary: Accept-Language`; cookie first | ✅ |
+| **Detect browser language**: Accept-Language with q-values matched on the full tag, then the primary subtag; `Vary: Accept-Language`; cookie first. A language the static front page has no published translation in is skipped: the default language's home page answers | ✅ |
 | **Media**: translate media, Pro "automatically duplicate media in all languages" | ✅ with a different design: one Media Library item and one file per upload, with its alternative text, title, caption and description translated per language (see [Media](#media)). Duplication at upload is not needed, so the settings row only explains this and REST `media.duplicate` is always false |
 | **Record strings on pages** (Pursae) | ✅ on by default; see [Automatic string capture](#automatic-string-capture) |
 | **Custom post types and Taxonomies**: checkbox lists of non-builtin public types and taxonomies | ✅ |

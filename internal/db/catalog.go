@@ -3,6 +3,7 @@ package db
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/jackc/pgx/v5"
@@ -102,12 +103,16 @@ func RowJSONSQL(ctx context.Context, q Reader, table, alias string) (string, err
 
 // InsertJSONRows inserts rows (a JSON array of objects as RowJSONSQL renders them) into the cols
 // of public table table, as jsonb_populate_recordset reads them; rows whose "key" is one of skipKeys
-// are left out when skipKeys is non-nil. See Catalog.InsertJSON.
+// are left out when skipKeys is non-nil. A JSON null for a jsonb column that is NOT NULL is the value
+// null, not a missing one: the row it was rendered from held it. See Catalog.InsertJSON.
 func InsertJSONRows(ctx context.Context, q Querier, table string, cols []string, rows string, skipKeys []string) (int64, error) {
 	if c := catalogOf(q); c != nil {
 		return c.InsertJSON(ctx, table, cols, rows, skipKeys)
 	}
-	stmt := insertJSONStmt(table, cols)
+	stmt, err := insertJSONStmt(ctx, q, table, cols)
+	if err != nil {
+		return 0, err
+	}
 	args := []any{rows}
 	if skipKeys != nil {
 		stmt += ` WHERE r.key <> ALL($2::text[])`
@@ -118,14 +123,28 @@ func InsertJSONRows(ctx context.Context, q Querier, table string, cols []string,
 }
 
 // insertJSONStmt is the PostgreSQL INSERT of a JSON array ($1) of rows into cols of table.
-func insertJSONStmt(table string, cols []string) string {
-	list := make([]string, len(cols))
+func insertJSONStmt(ctx context.Context, q Querier, table string, cols []string) (string, error) {
+	qt := pgx.Identifier{"public", table}.Sanitize()
+	// jsonb_populate_recordset turns a JSON null into SQL NULL, which these columns refuse.
+	rows, err := q.Query(ctx, `SELECT attname::text FROM pg_attribute
+		WHERE attrelid = to_regclass($1) AND attnum > 0 AND NOT attisdropped AND attnotnull AND atttypid = 'jsonb'::regtype`, qt)
+	if err != nil {
+		return "", err
+	}
+	required, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		return "", err
+	}
+	list, vals := make([]string, len(cols)), make([]string, len(cols))
 	for j, c := range cols {
 		list[j] = pgx.Identifier{c}.Sanitize()
+		vals[j] = "r." + list[j]
+		if slices.Contains(required, c) {
+			vals[j] = "COALESCE(" + vals[j] + ", 'null'::jsonb)"
+		}
 	}
-	qt := pgx.Identifier{"public", table}.Sanitize()
-	return `INSERT INTO ` + qt + ` (` + strings.Join(list, ",") + `) SELECT ` + strings.Join(list, ",") +
-		` FROM jsonb_populate_recordset(NULL::` + qt + `, $1::jsonb) r`
+	return `INSERT INTO ` + qt + ` (` + strings.Join(list, ",") + `) SELECT ` + strings.Join(vals, ",") +
+		` FROM jsonb_populate_recordset(NULL::` + qt + `, $1::jsonb) r`, nil
 }
 
 // UpsertJSONRows is InsertJSONRows for rows that may exist already: a row whose unique column key
@@ -134,7 +153,11 @@ func UpsertJSONRows(ctx context.Context, q Querier, table, key string, cols []st
 	if c := catalogOf(q); c != nil {
 		return c.UpsertJSON(ctx, table, key, cols, rows)
 	}
-	tag, err := q.Exec(ctx, insertJSONStmt(table, cols)+OnConflictUpdate(key, cols), rows)
+	stmt, err := insertJSONStmt(ctx, q, table, cols)
+	if err != nil {
+		return 0, err
+	}
+	tag, err := q.Exec(ctx, stmt+OnConflictUpdate(key, cols), rows)
 	return tag.RowsAffected(), err
 }
 

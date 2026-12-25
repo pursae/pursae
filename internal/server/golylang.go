@@ -929,6 +929,11 @@ func (s *Server) pllFront(c *gin.Context) bool {
 					pref = l
 				}
 			}
+			if !pref.IsDefault && !s.pllHomeIn(c, pref) {
+				// A static front page without a published translation: the language's home sends the visitor
+				// back here, over and over. The default language's home answers instead.
+				pref = def
+			}
 			if !pref.IsDefault || !o.HideDefault {
 				if target := s.pllHomeURL(ctx, pref); target != "" && !pllSameURL(target, c) {
 					c.Header("Vary", "Accept-Language")

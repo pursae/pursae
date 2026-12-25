@@ -15,6 +15,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"wpgo/internal/webbuilder"
+	"wpgo/internal/wp"
 )
 
 // Exact HTML import (1:1): the page is drawn by a real browser, never guessed from the source.
@@ -217,7 +218,7 @@ func (s *Server) mcpWBImportHTMLExact(c *gin.Context, args map[string]any) (any,
 			b += "/"
 		}
 		tag := `<base href="` + b + `">`
-		if i := strings.Index(strings.ToLower(html), "<head>"); i >= 0 {
+		if i := strings.Index(wp.LowerASCII(html), "<head>"); i >= 0 {
 			html = html[:i+6] + tag + html[i+6:]
 		} else {
 			html = tag + html

@@ -36,6 +36,7 @@ import (
 	"wpgo/internal/store"
 	"wpgo/internal/textfold"
 	"wpgo/internal/webbuilder"
+	"wpgo/internal/wp"
 )
 
 // Plugins are signed zip packages holding a WebAssembly module and a plugin.json manifest. They run
@@ -434,7 +435,7 @@ func maskedScript(markup, tok string) string {
 	if i < 0 {
 		return ""
 	}
-	lower := strings.ToLower(markup)
+	lower := wp.LowerASCII(markup)
 	for _, f := range [][3]string{{"<script", "</script", ">"}, {"&lt;script", "&lt;/script", "&gt;"}} {
 		start := strings.LastIndex(lower[:i], f[0])
 		if start < 0 || strings.Contains(lower[start:i], f[2]) {
