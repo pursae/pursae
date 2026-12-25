@@ -179,7 +179,6 @@ func TestSEOGoAdminToolsAllTypes(t *testing.T) {
 	if n := srv.seogoOrphanCount(ctx); n < 60 {
 		t.Errorf("orphan count %d", n)
 	}
-	srv.seogoOrphanCacheDrop()
 	stats := srv.seogoDashboardStats(ctx)
 	if stats["Total"].(int) < 60 {
 		t.Errorf("dashboard total %v", stats["Total"])

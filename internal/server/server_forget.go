@@ -79,11 +79,6 @@ var processStateForgets = []processStateForget{
 		delete(seogoIndexNowHistory.m, s)
 		seogoIndexNowHistory.Unlock()
 	}},
-	{"seogoLinkCache", func(s *Server) {
-		seogoLinkCache.Lock()
-		delete(seogoLinkCache.m, s)
-		seogoLinkCache.Unlock()
-	}},
 	{"seogoRedirects", func(s *Server) {
 		seogoRedirects.Lock()
 		delete(seogoRedirects.m, s)

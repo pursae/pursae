@@ -2,6 +2,7 @@ package sqlite
 
 import (
 	"context"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -113,5 +114,59 @@ func TestOldSlugLookupUsesIndex(t *testing.T) {
 	}
 	if !strings.Contains(strings.Join(plan, "\n"), "posts_old_slug") {
 		t.Errorf("plan does not use posts_old_slug:\n%s\n%s", strings.Join(plan, "\n"), q)
+	}
+}
+
+// releasedFunctions are the SQL functions of this package that Pursae 0.8.7 has. A trigger, index or view that
+// calls one it lacks breaks every write to its table after a site went back to that release ("no such
+// function"), although no table changed: the expand/contract rule covers them too. A newer function may join
+// the list once no release a site can go back to lacks it.
+var releasedFunctions = map[string]bool{"pursae_fold": true, "pursae_jhas": true, "pursae_jtext": true, "pursae_lower": true,
+	"pursae_regexp_replace": true, "pursae_stem": true, "pursae_translate": true, "pursae_ts": true, "pursae_upper": true}
+
+func TestSchemaRunsOnOlderReleases(t *testing.T) {
+	d := openTest(t)
+	ctx := context.Background()
+	if err := Migrate(ctx, d); err != nil {
+		t.Fatal(err)
+	}
+	rows, err := d.pool.QueryContext(ctx, `SELECT name, sql FROM sqlite_schema WHERE sql LIKE '%pursae\_%' ESCAPE '\'`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rows.Close()
+	seen := 0
+	for rows.Next() {
+		var name, sql string
+		if err := rows.Scan(&name, &sql); err != nil {
+			t.Fatal(err)
+		}
+		seen++
+		for _, m := range regexp.MustCompile(`\bpursae_\w+`).FindAllString(sql, -1) {
+			if !releasedFunctions[m] {
+				t.Errorf("%s uses %s, which Pursae 0.8.7 does not have: write it with functions of that release", name, m)
+			}
+		}
+	}
+	if err := rows.Err(); err != nil || seen == 0 {
+		t.Fatalf("%d schema objects read, %v", seen, err)
+	}
+
+	// The triggers fold as the search does: the letters are db.FoldSQL's, and every letter comes out the same.
+	from, to := db.FoldFirst+db.FoldLetters+db.FoldMarks, db.FoldFirst+db.FoldPlain
+	for _, trigger := range []string{"posts_fts_insert", "posts_fts_update"} {
+		var sql string
+		if err := d.pool.QueryRowContext(ctx, `SELECT sql FROM sqlite_schema WHERE name = ?1`, trigger).Scan(&sql); err != nil {
+			t.Fatal(err)
+		}
+		if n := strings.Count(sql, ", '"+from+"', '"+to+"')"); n != 3 {
+			t.Errorf("%s folds %d columns with the letters of db.FoldSQL, want 3", trigger, n)
+		}
+	}
+	for _, s := range []string{db.FoldLetters, strings.ToUpper(db.FoldLetters), "IŞIK İstanbul Çiçek", "e\u0301 i\u0307 İ", "Ⱥ ß 漢字 Ελλάδα"} {
+		var got string
+		if err := d.pool.QueryRowContext(ctx, `SELECT pursae_translate(pursae_lower(?1), ?2, ?3)`, s, from, to).Scan(&got); err != nil || got != FoldAccents(s) {
+			t.Errorf("the triggers fold %q to %q, the search to %q (%v)", s, got, FoldAccents(s), err)
+		}
 	}
 }

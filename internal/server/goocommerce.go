@@ -595,6 +595,7 @@ func (s *Server) gooPurgeProduct(ctx context.Context, p *gooProduct) {
 	if p == nil {
 		return
 	}
+	s.seogoLinkChanged(p.ID, "product")
 	tags := []string{"goo:product:" + itoa64(p.ID), "goo:shop", "post:" + itoa64(p.ID), "home", "search"}
 	if p.ParentID != 0 {
 		tags = append(tags, "goo:product:"+itoa64(p.ParentID), "post:"+itoa64(p.ParentID))

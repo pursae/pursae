@@ -17,6 +17,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	gomail "wpgo/internal/mail"
+	"wpgo/internal/wp"
 )
 
 // Open/click tracking and delivery status for Pursae SMTP.
@@ -77,7 +78,7 @@ func (s *Server) msApplyTracking(home, id string, opens, clicks bool, msg gomail
 	}
 	if opens {
 		pix := `<img src="` + html.EscapeString(home+msTrackBase+"/t/o/"+id+".gif") + `" width="1" height="1" alt="" style="display:none" />`
-		if i := strings.LastIndex(strings.ToLower(h), "</body>"); i >= 0 {
+		if i := strings.LastIndex(wp.LowerASCII(h), "</body>"); i >= 0 {
 			h = h[:i] + pix + h[i:]
 		} else {
 			h += pix

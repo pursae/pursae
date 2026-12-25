@@ -62,7 +62,7 @@ translation](#machine-translation) with DeepL, Google or an OpenAI-compatible AP
 |---|---|
 | Module list table with Settings, Activate and Deactivate actions, inline configuration rows, Cancel and Save Changes | ✅ |
 | **URL modifications**: `force_lang` 0 (from content) / 1 (directory) / 2 (subdomain) / 3 (domains, with one URL per language), the plain-permalink variant ("from the code in the URL", `?lang=`), "Hide URL language information for default language", "Remove/Keep /language/ in pretty permalinks", domain validation messages | ✅ |
-| **Detect browser language**: Accept-Language with q-values matched on the full tag, then the primary subtag; `Vary: Accept-Language`; cookie first | ✅ |
+| **Detect browser language**: Accept-Language with q-values matched on the full tag, then the primary subtag; `Vary: Accept-Language`; cookie first. A language the static front page has no published translation in is skipped: the default language's home page answers | ✅ |
 | **Media**: translate media, Pro "automatically duplicate media in all languages" | ✅ with a different design: one Media Library item and one file per upload, with its alternative text, title, caption and description translated per language (see [Media](#media)). Duplication at upload is not needed, so the settings row only explains this and REST `media.duplicate` is always false |
 | **Record strings on pages** (Pursae) | ✅ on by default; see [Automatic string capture](#automatic-string-capture) |
 | **Custom post types and Taxonomies**: checkbox lists of non-builtin public types and taxonomies | ✅ |
@@ -105,6 +105,14 @@ keeps the original. An address typed by hand (`/about/`, with or without a `#par
 it is the address of a post, page, category or tag of this site, the home page or the forum. A label typed
 by hand is translated under Languages › Translations.
 
+A language can have another menu instead: **Languages › Settings › Navigation menus** lists the navigation
+menus of the Site Editor with a choice for each language beside the default one (`nav_blocks` option). The
+page then shows the chosen menu wherever a Navigation block has the original. "The same menu", a deleted or
+unpublished choice and an empty one keep the original. An unpublished choice stays saved and counts again
+once the menu is published. A block that names no menu takes the latest one that is not just another menu's
+choice (two menus that are each other's choice both count), and a language that becomes the default one keeps
+its menus.
+
 A static front page needs a published translation before a language has its own home page. Until then the
 language's address redirects to the default language with a temporary redirect (302), and the page has no
 `hreflang` for it.
@@ -141,6 +149,7 @@ language's address redirects to the default language with a temporary redirect (
 | Feature | |
 |---|---|
 | Appearance > Menus > Manage Locations: one location per language ("Primary Menu English", "Primary Menu Français"); `nav_menus` option | ✅ |
+| Languages > Settings > Navigation menus (Pursae): a menu per language for the Navigation block of block themes; `nav_blocks` option | ✅ |
 | "Language switcher" box in Appearance > Menus (adds the "Languages" item) | ✅ on the front end the item expands into one item per language |
 | Switcher options on the menu item (show flags, hide names, hide current, force home, hide if no translation) | ◐ set through the item's CSS classes (`pll-show-flags`, `pll-hide-names`, `pll-hide-current`, `pll-force-home`, `pll-hide-if-no-translation`), as Pursae's menu items have no meta fields |
 | Language switcher block (`polylang/language-switcher`, block editor, Site Editor and block widgets): dropdown, names, flags, force home, hide current, hide if no translation | ✅ as a list the languages stand on one line without bullets (override `ul.wp-block-polylang-language-switcher` in the theme for another look) |

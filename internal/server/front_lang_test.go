@@ -2,8 +2,10 @@ package server
 
 import (
 	"context"
+	"errors"
 	"html"
 	"net/http"
+	"net/http/cookiejar"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -402,6 +404,65 @@ func TestLanguageHomeWithoutTranslation(t *testing.T) {
 	if _, body, _ := get(t, c, base+"/"); !strings.Contains(body, `hreflang="tr"`) {
 		t.Error("the home page does not announce the published Turkish version")
 	}
+}
+
+// The home page opens for a visitor whose browser (or language cookie) prefers a language the static front page
+// is not published in; it used to send them to that language and back without end.
+func TestBrowserLanguageHomeWithoutTranslation(t *testing.T) {
+	base, c, srv, create := frontLangTwo(t)
+	ctx := context.Background()
+	front := create("pages", "Welcome", "publish", "en", 0)
+	set := func(hide bool) {
+		t.Helper()
+		o := srv.pllOpts()
+		o.Browser, o.HideDefault = true, hide
+		if err := srv.settings.Set(ctx, map[string]any{"show_on_front": "page", "page_on_front": front, golylangOption: o}); err != nil {
+			t.Fatal(err)
+		}
+		srv.purgeAll(ctx)
+	}
+	// open follows the redirects of a Turkish visitor to / and returns where they end.
+	open := func(cookie string) (string, int) {
+		t.Helper()
+		jar, _ := cookiejar.New(nil)
+		visitor := &http.Client{Jar: jar, CheckRedirect: func(req *http.Request, via []*http.Request) error {
+			req.Header.Del("Referer") // Go names the page before; a browser does not, and a visit from this site is a choice of language
+			if len(via) > 5 {
+				return errors.New("redirected without end")
+			}
+			return nil
+		}}
+		req, _ := http.NewRequest(http.MethodGet, base+"/", nil)
+		req.Header.Set("Accept-Language", "tr-TR,tr;q=0.9,en;q=0.5")
+		if cookie != "" {
+			jar.SetCookies(req.URL, []*http.Cookie{{Name: pllCookie, Value: cookie, Path: "/"}})
+		}
+		resp, err := visitor.Do(req)
+		if err != nil {
+			t.Errorf("cookie %q: %v", cookie, err)
+			return "", 0
+		}
+		resp.Body.Close()
+		return strings.TrimPrefix(resp.Request.URL.String(), base), resp.StatusCode
+	}
+	check := func(state, hidden, shown string) {
+		t.Helper()
+		for hide, want := range map[bool]string{true: hidden, false: shown} {
+			set(hide)
+			for _, cookie := range []string{"", "tr"} {
+				if at, code := open(cookie); at != want || code != http.StatusOK {
+					t.Errorf("%s, default language hidden %v, cookie %q: %s %d, want %s 200", state, hide, cookie, at, code, want)
+				}
+			}
+		}
+	}
+	check("no translation", "/", "/en/")
+	tr := create("pages", "Hoş geldiniz", "draft", "tr", front)
+	check("a draft", "/", "/en/")
+	if code, obj, _ := pllREST(t, c, base, http.MethodPost, "/wp-json/wp/v2/pages/"+itoa64(tr), map[string]any{"status": "publish"}); code != http.StatusOK {
+		t.Fatalf("publish: %d %v", code, obj)
+	}
+	check("published", "/tr/", "/tr/")
 }
 
 // Words with another meaning elsewhere and attributes in a theme's markup.

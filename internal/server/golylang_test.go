@@ -9,11 +9,14 @@ import (
 	"mime/multipart"
 	"net/http"
 	"net/http/cookiejar"
+	"net/http/httptest"
 	"net/url"
 	"regexp"
 	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/gin-gonic/gin"
 )
 
 // golylangToggle clicks Activate or Deactivate of Golylang on the Plugins screen.
@@ -409,6 +412,25 @@ func TestGolylangURLModes(t *testing.T) {
 	o.Domains = map[string]string{"en": "https://example.com", "de": "https://example.de"}
 	if got := srv.pllConvert(ctx, root, root+"/x/", de, "post", o); got != "https://example.de/x/" {
 		t.Errorf("domains: %s", got)
+	}
+	// Twitch's player is told every domain the page can be on, or it refuses to play there.
+	saved := srv.pllOpts()
+	if err := srv.pllSaveOpts(ctx, o); err != nil {
+		t.Fatal(err)
+	}
+	for _, l := range []*pllLanguage{en, de} {
+		gc, _ := gin.CreateTestContext(httptest.NewRecorder())
+		gc.Request = httptest.NewRequest(http.MethodGet, "/", nil)
+		gc.Set(pllGinKey, &pllReq{srv: srv, Lang: l, Front: true})
+		got := srv.embedPlayer(gc, "https://www.twitch.tv/some_channel", 0, 0)
+		for _, host := range []string{"example.com", "www.example.com", "example.de", "www.example.de"} {
+			if !regexp.MustCompile(`parent=` + regexp.QuoteMeta(host) + `["&]`).MatchString(got) {
+				t.Errorf("Twitch in %s is not told %s: %s", l.Slug, host, got)
+			}
+		}
+	}
+	if err := srv.pllSaveOpts(ctx, saved); err != nil {
+		t.Fatal(err)
 	}
 	o.ForceLang = 2
 	o.HideDefault = true

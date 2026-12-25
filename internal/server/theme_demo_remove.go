@@ -324,6 +324,7 @@ func (s *Server) removeDemo(ctx context.Context, slug string) (*demoRemoval, err
 	if err := s.settings.Set(ctx, map[string]any{demoRecordKey(slug): nil}); err != nil {
 		return nil, err
 	}
+	s.seogoLinkForget()
 	s.purgeAll(ctx)
 	return res, nil
 }

@@ -242,7 +242,7 @@ var gooikeEmbeds = []struct {
 	{"soundcloud", "SoundCloud", []string{"w.soundcloud.com", "api.soundcloud.com"}, nil, []gooikeCookieRow{
 		{Name: "sc_anonymous_id", Provider: "SoundCloud", Purpose: "Identifies an anonymous listener of the embedded player.", Duration: "10 years"},
 	}},
-	{"instagram", "Instagram", []string{"instagram.com"}, []string{"instagram.com/embed.js"}, []gooikeCookieRow{
+	{"instagram", "Instagram", []string{"instagram.com", "www.instagram.com"}, []string{"instagram.com/embed.js"}, []gooikeCookieRow{
 		{Name: "csrftoken", Provider: "Instagram", Purpose: "Protects the embedded Instagram post against forged requests.", Duration: "1 year"},
 		{Name: "mid", Provider: "Instagram", Purpose: "Identifies the browser for embedded Instagram content.", Duration: "13 months"},
 		{Name: "ig_did", Provider: "Instagram", Purpose: "Identifies the device for embedded Instagram content.", Duration: "1 year"},

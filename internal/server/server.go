@@ -35,7 +35,7 @@ import (
 // Version is shown in the admin footer and the generator meta tag, sent to Pursae Manager and compared
 // with its core releases. It is a variable so release builds set it:
 // go build -ldflags "-X wpgo/internal/server.Version=0.2.0" ./cmd/wpgo
-var Version = "0.9.1"
+var Version = "0.9.2"
 
 type Server struct {
 	cfg      config.Config
@@ -102,6 +102,9 @@ type Server struct {
 	// mediaIdx holds the uploads paths of replaced and re-cropped attachments: their file version,
 	// focal point and moved paths (media_replace.go).
 	mediaIdx mediaIndex
+
+	// seogoLinks is Pursae SEO's text link counter (seogo_admin.go).
+	seogoLinks seogoLinkIndex
 
 	wbWizMutationMu sync.Mutex // serializes updates to site imports and their removal records
 

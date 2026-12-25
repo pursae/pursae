@@ -47,7 +47,9 @@ version applied, so the previous release must still run on the new schema. New m
 the expand/contract rule that guarantees this ([schema changes](#schema-changes)); a few older
 ones did not (`0028`, `0038`, `0105` drop tables or columns), and their release notes ask for a
 backup. After `0122` (accent-free search) a previous release runs normally, but its search finds
-words typed with accents only in titles until it is updated again.
+words typed with accents only in titles until it is updated again. With SQLite that holds from `0125`
+(0.9.2) on: a site that went back from 0.9.0 or 0.9.1 to 0.8.x cannot save posts, pages or products
+(*no such function: pursae_fold_accents*), and updating it to 0.9.2 or newer repairs it.
 
 **Automatic updates.** Dashboard › Updates › *Automatic updates* (off by default, option
 `pursae_core_auto_update`) lets the daily Manager check (`wpgo_hub_check`) install a newer release
@@ -249,6 +251,10 @@ For contributors: how a migration keeps the previous release working, so an upda
   retype anything the previous release still reads or writes. To remove or change something,
   release N stops using it (and, for a rename, writes both the old and the new place); release
   N+1 or later drops it. The previous minor release then still runs on the new schema.
+- **SQL functions count as schema.** A SQLite trigger, index or view that calls a function only the new
+  binary registers breaks every write to its table once the previous release runs again. Write it with
+  functions that release has; `TestSchemaRunsOnOlderReleases` (`internal/db/sqlite/guard_test.go`) holds
+  the list.
 - **Mark the contract step.** A migration that drops a table or column, changes a column's type
   or renames anything carries a `-- pursae:contract` comment that says which release stopped
   using it. `TestMigrationsExpandContract` (`internal/db/migrations_lint_test.go`) fails on such

@@ -132,7 +132,7 @@
 	<td class="plugin-title column-primary"><strong>{{.Title}}</strong>{{if .Pro}} <span class="post-state">Pro</span>{{end}}
 		<div class="row-actions visible">
 		{{if .Unavailable}}<span class="description">Not available</span>{{else}}
-		{{if or (eq .Key "url") (eq .Key "cpt") (eq .Key "sync") (eq .Key "machine-translation") (and (eq .Key "media") .Active)}}<span class="configure"><a href="/wp-admin/admin?page=mlang_settings&amp;module={{.Key}}#pll-module-{{.Key}}" class="pll-configure-link" data-module="{{.Key}}" title="Configure this module">Settings</a>{{if .Toggle}} | {{end}}</span>{{end}}
+		{{if or (eq .Key "url") (eq .Key "cpt") (eq .Key "sync") (eq .Key "navigation") (eq .Key "machine-translation") (and (eq .Key "media") .Active)}}<span class="configure"><a href="/wp-admin/admin?page=mlang_settings&amp;module={{.Key}}#pll-module-{{.Key}}" class="pll-configure-link" data-module="{{.Key}}" title="Configure this module">Settings</a>{{if .Toggle}} | {{end}}</span>{{end}}
 		{{if .Toggle}}{{if .Active}}<span class="deactivate"><a href="/wp-admin/admin?page=mlang_settings&amp;pll_action=deactivate&amp;module={{.Key}}&amp;_wpnonce={{$d.Nonce}}">Deactivate</a></span>{{else}}<span class="activate"><a href="/wp-admin/admin?page=mlang_settings&amp;pll_action=activate&amp;module={{.Key}}&amp;_wpnonce={{$d.Nonce}}">Activate</a></span>{{end}}{{end}}
 		{{end}}
 		</div></td>
@@ -186,6 +186,17 @@
 	<ul class="pll-inline-block-list">{{range $d.SyncItems}}<li style="display:inline-block;min-width:14em"><label><input name="sync[{{.Value}}]" type="checkbox" value="1"{{if .Checked}} checked="checked"{{end}} /> {{.Label}}</label></li>{{end}}</ul>
 	<p class="submit"><a class="button pll-cancel" href="/wp-admin/admin?page=mlang_settings">Cancel</a> <input type="submit" class="button button-primary" value="Save Changes" /></p>
 	</form>
+{{else if eq .Key "navigation"}}
+	{{if not $d.Navs}}<p class="description">There is no navigation menu, or no second language yet. Navigation menus are made in the Site Editor (Appearance &gt; Editor).</p>{{else}}
+	<form method="post" action="/wp-admin/admin?page=mlang_settings">
+	<input type="hidden" name="module" value="navigation" /><input type="hidden" name="_wpnonce" value="{{$d.Nonce}}" />
+	<table class="form-table" role="presentation">
+	{{range $d.Navs}}{{$nav := .}}<tr><th scope="row"><a href="/wp-admin/site-editor?postType=wp_navigation&amp;postId={{.ID}}" translate="no">{{.Title}}</a></th>
+		<td>{{range .Langs}}<p><label><span style="display:inline-block;min-width:10em" translate="no">{{.Name}}</span> <select name="nav[{{$nav.ID}}][{{.Slug}}]"><option value="0">The same menu</option>{{$sel := .Selected}}{{if .Hidden}}<option value="{{.Selected}}" selected="selected" translate="no">{{.Hidden}}</option>{{end}}{{range $d.Navs}}{{if ne .ID $nav.ID}}<option value="{{.ID}}" translate="no"{{if eq .ID $sel}} selected="selected"{{end}}>{{.Title}}</option>{{end}}{{end}}</select></label></p>{{end}}</td></tr>{{end}}
+	</table>
+	<p class="description">A menu that is deleted or no longer published is replaced by the original one.</p>
+	<p class="submit"><a class="button pll-cancel" href="/wp-admin/admin?page=mlang_settings">Cancel</a> <input type="submit" class="button button-primary" value="Save Changes" /></p>
+	</form>{{end}}
 {{else if eq .Key "machine-translation"}}
 	<form method="post" action="/wp-admin/admin?page=mlang_settings" id="pll-mt-form">
 	<input type="hidden" name="module" value="machine-translation" /><input type="hidden" name="_wpnonce" value="{{$d.Nonce}}" />

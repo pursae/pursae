@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"strconv"
 	"sync"
 	"time"
 
@@ -175,6 +176,12 @@ func (api *restAPI) oembedProxy(c *gin.Context, r *restRequest) {
 	}
 	data, err := fetchOEmbed(c.Request.Context(), c.Query("url"), c.Query("maxwidth"))
 	if err != nil {
+		// Sites without an open oEmbed service (Instagram, Facebook, Twitch): the player the page will show.
+		width, _ := strconv.Atoi(c.Query("maxwidth"))
+		if player, name := api.s.embedPlayerOf(c.Request.Context(), c.Query("url"), width, 0); player != "" {
+			restJSON(c, http.StatusOK, map[string]any{"version": "1.0", "type": "rich", "provider_name": name, "title": "", "html": player})
+			return
+		}
 		restErr(c, http.StatusNotFound, "oembed_invalid_url", "Not Found")
 		return
 	}

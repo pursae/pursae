@@ -29,6 +29,11 @@ func TestCleanURL(t *testing.T) {
 			t.Errorf("CleanURL(%q) = %q, want %q", in, got, want)
 		}
 	}
+	for _, in := range []string{"ȺȺȺȺȺ.php", "İİİ.php"} { // letters whose lower case has another length
+		if got := CleanURL(in); got != "http://"+in {
+			t.Errorf("CleanURL(%q) = %q", in, got)
+		}
+	}
 	if got := CleanURL("ftp://x", "http", "https"); got != "" {
 		t.Errorf("custom protocols: got %q", got)
 	}

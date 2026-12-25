@@ -841,6 +841,10 @@ func TestMailSMTPTrackingRewrite(t *testing.T) {
 	if !strings.Contains(out.HTML, `/t/o/abc.gif`) || strings.Index(out.HTML, "/t/o/abc.gif") > strings.Index(out.HTML, "</body>") {
 		t.Fatalf("pixel missing or after </body>: %s", out.HTML)
 	}
+	turkish := gomail.Message{HTML: "<html><body><p>" + strings.Repeat("İ", 20) + "</p></BODY></html>"}
+	if o := s.msApplyTracking("https://site.test", "abc", true, false, turkish); !strings.HasPrefix(o.HTML, strings.TrimSuffix(turkish.HTML, "</BODY></html>")+"<img ") || !strings.HasSuffix(o.HTML, "/></BODY></html>") {
+		t.Fatalf("pixel not right before </BODY>: %s", o.HTML)
+	}
 	if o := s.msApplyTracking("https://site.test", "abc", false, false, in); o.HTML != in.HTML {
 		t.Fatal("message changed with tracking off")
 	}

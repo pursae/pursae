@@ -1207,7 +1207,13 @@ func (s *Store) OwnLanguage(ctx context.Context, ids []int64) []int64 {
 	return out
 }
 
-// ids runs a query for a few ids and returns them in order.
+// PublishedIDs returns the ids of every published post of types, in order and in every language. With
+// PostsByIDs it goes through a big site once: QueryPosts by page sorts and skips all rows before each page.
+func (s *Store) PublishedIDs(ctx context.Context, types []string) ([]int64, error) {
+	return s.ids(ctx, `SELECT id FROM posts WHERE type = ANY($1) AND status = 'publish'`, types)
+}
+
+// ids runs a query for ids and returns them in order.
 func (s *Store) ids(ctx context.Context, sql string, args ...any) ([]int64, error) {
 	rows, err := s.Pool.Query(ctx, sql, args...)
 	if err != nil {

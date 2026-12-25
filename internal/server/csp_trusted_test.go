@@ -129,6 +129,10 @@ func TestCSPSecurityScreen(t *testing.T) {
 func TestMaskNoncePlaceholderScripts(t *testing.T) {
 	a := cspnonce.Attr()
 	in := `<script` + a + `>ok()</script><p>x</p><iframe srcdoc="&lt;script nonce=&#34;` + cspnonce.Placeholder + `&#34;&gt;s()&lt;/script&gt;"></iframe>`
+	turkish := "<p>" + strings.Repeat("İ", 60) + "</p>" + in // letters whose lower case has another length
+	if out := maskNoncePlaceholder(turkish, func(m string) string { return m }); out != turkish {
+		t.Errorf("a page with Turkish capitals: %s", out)
+	}
 	if out := maskNoncePlaceholder(in, func(m string) string { return m + "<p>more</p>" }); out != in+"<p>more</p>" {
 		t.Fatalf("kept: %s", out)
 	}

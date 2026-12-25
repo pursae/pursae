@@ -68,7 +68,7 @@ func EscURL(raw string, protocols ...string) string {
 }
 
 func looksLikePHPFile(u string) bool {
-	i := strings.Index(strings.ToLower(u), ".php")
+	i := strings.Index(LowerASCII(u), ".php")
 	if i <= 0 {
 		return false
 	}

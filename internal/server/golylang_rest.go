@@ -388,7 +388,7 @@ func (s *Server) registerGolylangREST() {
 		o := s.pllOpts()
 		return map[string]any{"force_lang": o.ForceLang, "domains": o.Domains, "hide_default": o.HideDefault, "rewrite": o.Rewrite,
 			"redirect_lang": false, "browser": o.Browser, "media_support": o.MediaSupport, "post_types": o.PostTypes,
-			"taxonomies": o.Taxonomies, "sync": o.Sync, "default_lang": defaultSlug(s.pllDefault(c)), "nav_menus": o.NavMenus,
+			"taxonomies": o.Taxonomies, "sync": o.Sync, "default_lang": defaultSlug(s.pllDefault(c)), "nav_menus": o.NavMenus, "nav_blocks": o.NavBlocks,
 			"media": map[string]any{"duplicate": false}, "version": Version}
 	}
 	api.register(pllRESTNamespace, "/pll/v1/settings", map[string]restHandler{
