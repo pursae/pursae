@@ -10,6 +10,10 @@ under a new `## [x.y.z] - YYYY-MM-DD` heading, which `tools/release.sh` publishe
 
 ## [Unreleased]
 
+### Fixed
+
+- Store pages no longer fail for a signed-in customer who has saved addresses and no stored session.
+
 ## [0.9.2] - 2026-12-25
 
 ### Added
