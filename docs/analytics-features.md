@@ -13,6 +13,7 @@ screen and the REST route answer 404, and the menu entry is gone. Deactivating k
 | `internal/server/analytics.go` | settings, on/off, plugin row, menu, routes, the footer script |
 | `internal/server/analytics_collect.go` | `POST /wpgo-analytics/collect`: filters, visitor hash, sources, devices, countries |
 | `internal/server/analytics_admin.go`, `web/admin/templates/pages/analytics.html` | the Analytics screen, `GET /pursae/v1/analytics` |
+| `internal/server/analytics_popular.go` | `GET /pursae/v1/analytics/popular`, the most read posts |
 | `internal/db/migrations/0096_analytics.sql` | `analytics_events`, `analytics_salts` |
 | `internal/server/analytics_test.go` | unit and integration tests |
 
@@ -75,6 +76,11 @@ default 395; a daily job deletes older events), and "Delete all statistics".
 
 - `GET /pursae/v1/analytics?range=today|7d|30d|month|90d|12m` (`manage_options`, scope `settings`):
   summary, reports and Web Vitals as JSON.
+- `GET /pursae/v1/analytics/popular?range=7d&limit=5&type=post`: the most read published posts, for a theme's or a
+  plugin's "Most read" list. Off for visitors until "Let themes and plugins show the most read posts"
+  (`public_popular`) is on; only administrators get the number of views. It looks at the 200 most viewed addresses of
+  the period, adds up the addresses of one post, and keeps the ranking for 5 minutes. An address that names no post
+  by its path (plain `?p=12` permalinks) cannot be counted: visits are stored without the query string.
 - `/pursae/v1/options/analytics`: the settings, like the other built-in plugins.
 
 ## Not in 0.1

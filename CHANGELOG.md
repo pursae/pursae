@@ -10,6 +10,13 @@ under a new `## [x.y.z] - YYYY-MM-DD` heading, which `tools/release.sh` publishe
 
 ## [Unreleased]
 
+### Added
+
+- Pursae Analytics: themes and plugins can show the most read posts with `GET /pursae/v1/analytics/popular`
+  (`range`, `limit` and `type`). It is off until "Let themes and plugins show the most read posts" is on in
+  Analytics › Settings, and the number of views stays with administrators.
+  ([#379](https://github.com/pursae/pursae/issues/379))
+
 ## [0.9.2] - 2026-12-25
 
 ### Added

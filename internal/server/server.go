@@ -46,6 +46,8 @@ type Server struct {
 	web      fs.FS
 
 	userStyles sync.Map // theme slug → user global styles (block_supports.go userStylesFor)
+	// popularPosts keeps the most read posts per period and type for some minutes (analytics_popular.go).
+	popularPosts analyticsPopularCache
 	// schemaGuard caches the schema check of this binary against the database (schema_guard.go).
 	schemaGuard schemaGuardState
 	// themeLibrary is the directory source of the theme library (PURSAE_THEME_LIBRARY_DIR): one theme
