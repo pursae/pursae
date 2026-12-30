@@ -156,10 +156,10 @@ func TestAnalyticsFlow(t *testing.T) {
 		t.Error("no Analytics menu")
 	}
 	_, set, _ := get(t, c, base+"/wp-admin/analytics?tab=settings")
-	if code, _, loc := post(t, c, base+"/wp-admin/analytics?tab=settings", url.Values{"_wpnonce": {formNonce(t, set)}, "retention_days": {"90"}, "vitals": {"1"}, "vitals_sample": {"50"}}); code != http.StatusFound || !strings.Contains(loc, "saved=1") {
+	if code, _, loc := post(t, c, base+"/wp-admin/analytics?tab=settings", url.Values{"_wpnonce": {formNonce(t, set)}, "retention_days": {"90"}, "vitals": {"1"}, "vitals_sample": {"50"}, "public_popular": {"1"}}); code != http.StatusFound || !strings.Contains(loc, "saved=1") {
 		t.Fatalf("save settings: %d %s", code, loc)
 	}
-	if st := srv.analyticsLoad(); st.RetentionDays != 90 || st.VitalsSample != 50 || st.ExcludeLoggedIn || st.TrackOutbound {
+	if st := srv.analyticsLoad(); st.RetentionDays != 90 || st.VitalsSample != 50 || st.ExcludeLoggedIn || st.TrackOutbound || !st.PublicPopular {
 		t.Errorf("settings: %+v", st)
 	}
 

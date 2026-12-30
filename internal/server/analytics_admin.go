@@ -174,6 +174,7 @@ func (s *Server) analyticsAdmin(c *gin.Context) {
 			TrackOutbound: c.PostForm("track_outbound") == "1", TrackDownloads: c.PostForm("track_downloads") == "1",
 			TrackForms: c.PostForm("track_forms") == "1", Track404: c.PostForm("track_404") == "1",
 			Vitals: c.PostForm("vitals") == "1", VitalsSample: analyticsAtoi(c.PostForm("vitals_sample"), 100),
+			PublicPopular: c.PostForm("public_popular") == "1",
 		}
 		if err := s.analyticsSave(c, st); err != nil {
 			c.String(http.StatusInternalServerError, internalError(c, err))

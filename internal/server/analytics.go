@@ -49,8 +49,9 @@ type analyticsSettings struct {
 	TrackDownloads  bool   `json:"track_downloads"`
 	TrackForms      bool   `json:"track_forms"`
 	Track404        bool   `json:"track_404"`
-	Vitals          bool   `json:"vitals"`        // Core Web Vitals
-	VitalsSample    int    `json:"vitals_sample"` // percent of page views that measure them
+	Vitals          bool   `json:"vitals"`         // Core Web Vitals
+	VitalsSample    int    `json:"vitals_sample"`  // percent of page views that measure them
+	PublicPopular   bool   `json:"public_popular"` // anyone may read GET /pursae/v1/analytics/popular (analytics_popular.go)
 }
 
 func analyticsDefaults() analyticsSettings {

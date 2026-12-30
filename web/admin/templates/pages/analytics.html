@@ -96,6 +96,11 @@
 	<label><input type="checkbox" name="vitals" value="1"{{if .Settings.Vitals}} checked{{end}} /> Measure loading, responsiveness and stability (LCP, INP, CLS, FCP, TTFB) in visitors’ browsers</label><br />
 	<label for="pa-sample">Measure</label> <input type="number" name="vitals_sample" id="pa-sample" min="1" max="100" value="{{.Settings.VitalsSample}}" class="small-text" /> % of page views
 </fieldset></td></tr>
+<tr><th scope="row">Popular posts</th><td><fieldset>
+	<label><input type="checkbox" name="public_popular" value="1"{{if .Settings.PublicPopular}} checked{{end}} /> Let themes and plugins show the most read posts</label>
+	<p class="description">Anyone can then read which published posts are read the most, in order, at <code>/wp-json/pursae/v1/analytics/popular</code></p>
+	<p class="description">The number of views is shown to administrators only.</p>
+</fieldset></td></tr>
 <tr><th scope="row"><label for="pa-retention">Keep statistics for</label></th><td>
 	<input type="number" name="retention_days" id="pa-retention" min="30" max="3650" value="{{.Settings.RetentionDays}}" class="small-text" /> days
 	<p class="description">Older visits are deleted every night.</p>

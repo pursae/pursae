@@ -70,6 +70,8 @@ func (s *Server) registerPursaeREST() {
 
 	// Pursae Analytics: the overview's numbers for a period (analytics_admin.go).
 	api.register(pursaeNS, "/pursae/v1/analytics", map[string]restHandler{http.MethodGet: guard("manage_options", s.pursaeAnalytics)}, nil)
+	// The most read posts, for themes and plugins: public once Analytics › Settings allows it (analytics_popular.go).
+	api.register(pursaeNS, "/pursae/v1/analytics/popular", map[string]restHandler{http.MethodGet: s.pursaeAnalyticsPopular}, nil)
 
 	api.register(pursaeNS, "/pursae/v1/cache", map[string]restHandler{http.MethodGet: guard("manage_options", s.pursaeCacheStatus)}, nil)
 	api.register(pursaeNS, "/pursae/v1/csp-reports", map[string]restHandler{ // CSP violation reports (csp_report.go)
