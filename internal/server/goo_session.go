@@ -237,6 +237,13 @@ func (s *Server) gooLoadSession(ctx context.Context, sess *gooSession) bool {
 
 // gooLoadCustomerFromUser fills the session addresses from the customer's saved ones (user meta).
 func (s *Server) gooLoadCustomerFromUser(sess *gooSession, meta map[string]any) {
+	// A new session has no address maps yet.
+	if sess.Data.Customer.Billing == nil {
+		sess.Data.Customer.Billing = map[string]string{}
+	}
+	if sess.Data.Customer.Shipping == nil {
+		sess.Data.Customer.Shipping = map[string]string{}
+	}
 	for _, f := range gooAddressKeys {
 		if v, ok := meta["billing_"+f].(string); ok && v != "" && sess.Data.Customer.Billing[f] == "" {
 			sess.Data.Customer.Billing[f] = v
