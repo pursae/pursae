@@ -10,6 +10,11 @@ under a new `## [x.y.z] - YYYY-MM-DD` heading, which `tools/release.sh` publishe
 
 ## [Unreleased]
 
+### Fixed
+
+- Web Builder forms: with storing messages switched off, a message sent suspiciously fast no longer goes to webhooks
+  and mailing lists. It is still mailed with "(suspicious)" in the subject.
+
 ## [0.9.2] - 2026-12-25
 
 ### Added

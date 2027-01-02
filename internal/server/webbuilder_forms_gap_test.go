@@ -335,3 +335,36 @@ func TestWebBuilderFormWebhooks(t *testing.T) {
 		}
 	}
 }
+
+// A suspicious message reaches no webhook and no mailing list. With submissions not kept there is no
+// Suspicious list to hold it back, so a fast one is only mailed (marked); a normal one goes everywhere.
+func TestWebBuilderFormSuspiciousNotDelivered(t *testing.T) {
+	w := wbformStart(t)
+	ctx := context.Background()
+	if err := w.srv.settings.Set(ctx, map[string]any{wbFormStoreOption: false, wbFormWebhookOption: "https://a.example.test/h",
+		"web_builder_form_brevo_api_key": "xkeysib-0123456789", "web_builder_form_brevo_list": "7"}); err != nil {
+		t.Fatal(err)
+	}
+	wbfSetContent(t, w.srv, w.page.ID, wbfCustom, map[string]string{
+		webbuilder.FormKeyFields: `[{"id":"email","type":"email","label":"Mail"}]`, webbuilder.FormKeyList: "brevo"})
+	deliveries := func() (n int) {
+		if err := w.srv.store.Pool.QueryRow(ctx, `SELECT count(*) FROM jobs WHERE name = $1`, gontactWebhookJob).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	send := func(ms string) {
+		t.Helper()
+		if code, out, _ := w.submit(t, nil, w.page.ID, wbfCustom, url.Values{"email": {"ada@example.test"}, "wb_t": {ms}}, true); code != http.StatusOK {
+			t.Fatalf("wb_t=%s: %d %v", ms, code, out)
+		}
+	}
+	send("900")
+	if n, mails := deliveries(), mailJobs(t, w.srv); n != 0 || len(mails) != 1 {
+		t.Fatalf("fast message: %d deliveries, %d mails; want 0 and 1", n, len(mails))
+	}
+	send("9000")
+	if n, mails := deliveries(), mailJobs(t, w.srv); n != 2 || len(mails) != 2 {
+		t.Fatalf("normal message: %d deliveries, %d mails; want 2 and 2", n, len(mails))
+	}
+}

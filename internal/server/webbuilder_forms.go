@@ -218,7 +218,9 @@ func (s *Server) wbRESTForm(c *gin.Context, r *restRequest) {
 		return
 	}
 	mailErr := s.wbFormMail(ctx, p, link, schema, clean, clientIP(c), spam, files...)
-	if mailErr == nil || stored != nil { // accepted; otherwise the visitor is asked to send it again
+	// Accepted; otherwise the visitor is asked to send it again. A fast message that could not be kept
+	// is only mailed with its mark: webhooks and mailing lists never get a suspicious one.
+	if spam == "" && (mailErr == nil || stored != nil) {
 		s.wbFormWebhooks(ctx, p, link, schema, clean, subID, userID)
 		s.wbFormListQueue(ctx, p.ID, schema, clean, userID)
 	}
