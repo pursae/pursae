@@ -334,7 +334,8 @@ Settings › Discussion › Disallowed Comment Keys) is answered like any other,
 **Suspicious** with the reason, and no email, webhook or mailing list gets it. **Not spam** moves it to the
 messages and sends what was held back; attached files are not kept. Suspicious messages are deleted after 30
 days. A message with missing or wrong fields always gets its errors, however fast it was sent. With storing
-switched off, a message that was only fast is mailed with "(suspicious)" in the subject.
+switched off, a message that was only fast is mailed with "(suspicious)" in the subject; webhooks and mailing
+lists still do not get it.
 
 When the server refuses a message, the published page writes under each field what is wrong with it (the field's own
 error message, else a text for the reason in the page's language) and ties the text to the field with
